@@ -100,9 +100,11 @@
 /* What there is to do elsewhere, when nothing is left to do here. */
 .ok-cl-only a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; font-weight: 620; text-underline-offset: 0.2em; }
 /* What has just been done is said under the work: neither whom to call nor what is being written stays behind it. */
-.ok-split:has(.ok-done) .ok-cl-do { padding-bottom: 8rem; }
+.ok-split:has(.ok-done) > .ok-cl { padding-bottom: 11rem; }
 @media (min-width: 51.25rem) { .ok-cl ~ .ok-done-place, .ok-cl > .is-late[data-foot] { left: var(--cl-1); } }
 @media (min-width: 64rem) {
+  .ok-split:has(.ok-done) > .ok-cl { padding-bottom: 0; }
+  .ok-split:has(.ok-done) .ok-cl-do { padding-bottom: 8rem; }
   .ok-cl[data-known] ~ .ok-done-place, .ok-cl[data-known] > .is-late[data-foot] { right: var(--cl-3); }
   /* A question that is under its note, in sight, is not said again. */
   .ok-cl[data-known] :is([data-beside], .ok-cl-part:has([data-beside]):not(:has(.ok-cl-lines > :not([data-beside])))) { display: none; }
