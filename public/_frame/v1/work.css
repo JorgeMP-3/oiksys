@@ -241,6 +241,11 @@
 
   /* A page with no columns of its own: one sheet under the bar, which is on the ground of the application as the menu at the side was. */
   .ok-frame.is-bar.is-sheet > .ok-page { background: var(--ok-surface); }
+  /* What moves is what is under the bar, and in a page of two parts each one by itself. The window moves only with an application (below). */
+  .ok-frame.is-bar.is-sheet { height: calc(100dvh - var(--ok-strip, 0px)); }
+  .ok-frame.is-bar.is-sheet > .ok-page { height: 100%; min-height: 0; }
+  .ok-frame.is-bar.is-sheet .ok-stage { overflow: auto; }
+  .ok-frame.is-bar.is-sheet .ok-views { display: flex; flex: none; padding-inline: var(--ok-topbar-pad); }
   .is-sheet .ok-topbar { --ok-topbar-field: var(--ok-surface); background: var(--ok-bg); }
   .is-sheet .ok-topbar-own:hover { background: var(--ok-surface); }
   .is-sheet .ok-stage.is-old { padding-inline: var(--ok-topbar-pad); }
@@ -261,7 +266,7 @@
   .ok-work .ok-who.is-bar .ok-avatar { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
   .ok-who.is-bar .ok-who-menu { width: 16rem; }
   .ok-who.is-bar .ok-who-menu a { display: flex; align-items: center; gap: 0.625rem; min-height: var(--ok-h-lg); padding: 0 0.625rem; border-radius: var(--ok-r-ctl); color: var(--ok-fg); font-size: var(--ok-t-body); text-decoration: none; }
-  .ok-who.is-bar .ok-who-menu a:hover { background: var(--ok-surface-2); }
+  .ok-who.is-bar .ok-who-menu a:is(:hover, [aria-current]) { background: var(--ok-surface-2); }
   .ok-who.is-bar .ok-who-menu a .ok-ic { display: none; }
 
   /* On the blue ground, which the page gives in --ok-topbar-ground. What opens over it has its own. "hero-whole": in a page whose first
@@ -814,12 +819,10 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .is-module > .ok-page { overflow-x: clip; }
 .is-module .ok-stage { word-spacing: normal; }
 @media (min-width: 60rem) {
-  .ok-frame.is-module { height: auto; min-height: 100dvh; }
-  .is-module > .ok-side { position: sticky; top: 0; height: 100dvh; }
+  .ok-frame.is-bar.is-module { height: auto; min-height: 100dvh; }
   .is-module .ok-topbar { position: relative; }
-  .is-module > .ok-page { height: auto; min-height: 100dvh; }
-  .is-module .ok-band { position: relative; }
-  .is-module .ok-stage { overflow: visible; }
+  .ok-frame.is-bar.is-module > .ok-page { height: auto; min-height: 100dvh; }
+  .ok-frame.is-bar.is-module .ok-stage { overflow: visible; }
 }
 /* What the tabs take of the foot of a phone, and the clock of its top, for what the module keeps there (mount.js). A dialog goes
    over them. The bar of before was a little taller than the band: what stays under it leaves no gap. */

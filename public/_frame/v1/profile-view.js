@@ -13,7 +13,7 @@ import { recordView } from "./agent-record-view.js";
 import D from "./es-agent-record.js";
 import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile-model.js";
 import { connectHref, planeProjectCount } from "./plane-link.js";
-import { addressOf, IN_BAR, IN_MENU, keysOf, orderOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
+import { addressOf, IN_BAR, keysOf, orderOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
 import { longMoment, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, linkButton, loading, menu as list, onNarrow, problemLine, walk } from "./work-controls.js";
 
@@ -124,7 +124,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       ${from ? quiet(from) : nothing}
       ${own.mine && own.view.shared ? html`<p class="ok-note">${m.team}</p>` : nothing}
       <ol class="ok-order" aria-label=${m.order}>${repeat(on, (one) => one.id, (one, i) => html`
-        ${i === IN_BAR ? html`<li class="ok-order-line" aria-hidden="true">${m.bar}</li>` : i === IN_MENU ? html`<li class="ok-order-line" aria-hidden="true">${m.rail(W.frame.all)}</li>` : nothing}
+        ${i === IN_BAR ? html`<li class="ok-order-line" aria-hidden="true">${m.bar}</li>` : nothing}
         <li data-menu=${one.id}><b>${one.title}</b>${one.id === "home" ? quiet(m.fixed) : html`<span>
           <button type="button" class="ok-btn is-icon is-quiet is-up" data-key="up" aria-label=${m.up(one.title)} ?disabled=${i < 2} @click=${(event) => step(one.id, -1, event)}>${icon("down")}</button>
           <button type="button" class="ok-btn is-icon is-quiet" data-key="down" aria-label=${m.lower(one.title)} ?disabled=${i === on.length - 1} @click=${(event) => step(one.id, 1, event)}>${icon("down")}</button>

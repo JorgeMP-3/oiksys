@@ -73,7 +73,8 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
   const side = menu.slice(0, IN_MENU), underAll = ![...side, ...foot].some((item) => item.id === current);
   // On the phone, a page that has no place of its own in the bar is under «Menú».
   const tabs = [...menu.slice(0, IN_TABS), ...(all ? [{ ...all, label: t.allShort }] : [])], tab = tabs.some((item) => item.id === current) ? current : "all";
-  const here = { id: named, title: /class="ok-band-title"[^>]*>([^<]*)</.exec(html)?.[1] ?? "", href: [...menu, ...foot, ...(data.catalogue ?? []).flatMap((group) => group.items)].find((item) => item.id === named && !item.out)?.href };
+  // Its name leads to it, except the one of a page inside another, as a written guide of Ayuda.
+  const title = /class="ok-band-title"[^>]*>([^<]*)</.exec(html)?.[1] ?? "", here = { id: named, title, href: [...foot, ...(data.catalogue ?? []).flatMap((group) => group.items)].find((item) => !item.out && (item.id === named || item.id === current) && esc(item.label) === title)?.href };
   const catalogue = data.catalogue ?? [], make = data.can?.includes("tools") ? PAGES.guias + "?abrir=crear" : null;
   const late = data.partial?.includes("tools"), without = make && !catalogue.some((group) => group.id === "tools" && group.items.length);
   const note = late ? `${esc(T.all.toolsDown)} <a href="${esc(all?.href ?? "")}">${esc(T.all.toolsAgain)}</a>` : without ? esc(T.all.noTools) : "";
@@ -85,7 +86,7 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
   const marks = {
     pages: pagesOf(catalogue, all, here), own: ownOf(catalogue, face, current), day: `<time class="ok-topbar-day" datetime="${date}" data-ok-day><b>${esc(weekday)}</b> <span>${esc(day)}</span></time>`,
     catalogue: catalogue.filter((group) => group.items.length || notes[group.id] || (group.id === "tools" && make)).map(groupOf(make, notes)).join(""),
-    menu: entries(side, current), foot: entries(foot, underAll ? "all" : current), tabs: entries(tabs, tab, inLines),
+    menu: entries(side, current), foot: entries(foot, current), tabs: entries(tabs, tab, inLines),
     name: esc(person.name), role: esc(person.role), initials: face,
     // Data, not a script: the browser never runs this type, and «<» cannot close it.
     data: `<script type="application/json" id="ok-data">${JSON.stringify({ ...data, search }).replaceAll("<", "\\u003c")}</script>`,

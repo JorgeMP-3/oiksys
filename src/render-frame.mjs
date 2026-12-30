@@ -186,7 +186,7 @@ export const accessDeniedPage = ({ site, lockup }) => outsidePage({ site, lockup
  * already escaped; `script` is its module script, which starts the frame (shell.js) and then its own content.
  */
 export function frameDocument({ site, lockup, title, current, main, script, styles = [], panel = false }) {
-  return workDocument({ site, lockup, current, title: title.split(" · ")[0], script, styles, fresh: false, main: `<main class="ok-sheet${panel ? " is-bare" : ""}" id="ok-main" tabindex="-1">\n${main}\n</main>` });
+  return workDocument({ site, lockup, bar: true, sheet: true, current, title: title.split(" · ")[0], script, styles, fresh: false, main: `<main class="ok-sheet${panel ? " is-bare" : ""}" id="ok-main" tabindex="-1">\n${main}\n</main>` });
 }
 
 // The entry of Guías that explains each application: its video once recorded, else its script.
