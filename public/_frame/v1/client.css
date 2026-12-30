@@ -73,7 +73,7 @@
 
 /* The bar over it, in its three columns: the ground of each one reaches the top of the window. */
 @media (min-width: 60rem) {
-  .ok-work:has(.ok-cl) { --ok-topbar-cols: minmax(0, 1fr); }
+  .ok-work:has(.ok-cl) { --ok-topbar-cols: minmax(0, 1fr) auto; }
   .ok-work:has(.ok-cl[data-known]) { --ok-topbar-cols: minmax(0, 1fr) var(--cl-3); --ok-topbar-me-ground: var(--ok-surface-2); }
   .ok-work:has(.ok-cl) .ok-topbar-main { background: linear-gradient(to right, var(--ok-hero) var(--cl-1), var(--ok-bg) 0); }
   .ok-work:has(.ok-cl) .ok-topbar-main > .ok-brand { width: calc(var(--cl-1) - var(--ok-topbar-pad)); padding-right: 1rem; color: var(--ok-on-hero); --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); }
