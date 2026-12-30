@@ -1827,7 +1827,7 @@ class Installation(unittest.TestCase):
             module.review(directory)
         said = unwrapped(review.getvalue())
         for expected in (card["purpose"], "plane-tasks.copy@1", "«Crear y copiar tareas» (crear)", "la persona dice que sí en Inicio",
-                         "item, copies (client, title, due, replace (text, with))", "título, de quién, para cuándo, etiquetas, texto. Como máximo, 40",
+                         "item, copies (client, title, due, replace (text, with))", card["input"]["copies"]["fields"]["replace"]["fields"]["text"]["help"], "título, de quién, para cuándo, etiquetas, texto. Como máximo, 40",
                          "Sale a Plane", "no lo puede deshacer", "/api/tareas/v1/hecha", "description_html, target_date", "autorizar en Mi perfil que su agente prepare",
                          "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ assignees"):
             self.assertIn(expected, said)
@@ -2956,7 +2956,7 @@ class Installation(unittest.TestCase):
         source.mkdir(exist_ok=True)
         known = ["identidad:person"]
         # A release with the requests of people and not yet those of their agents has `requests.mjs` and not the scope.
-        for file, scope in (("context.mjs", "context:read"), ("requests.mjs", None), ("requests-agent.mjs", "requests:agent"), ("app-reads.mjs", "apps:read"), ("task-proposals.mjs", "apps:propose")):
+        for file, scope in (("context.mjs", "context:read"), ("proposed-texts.mjs", "context:propose"), ("requests.mjs", None), ("requests-agent.mjs", "requests:agent"), ("app-reads.mjs", "apps:read"), ("task-proposals.mjs", "apps:propose")):
             (source / file).touch()
             known += [scope] * bool(scope)
             module.configure(self.state, "test", self.ops["door"]())

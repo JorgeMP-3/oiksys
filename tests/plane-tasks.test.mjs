@@ -12,7 +12,7 @@ import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
 import { planeReader } from "../deploy/plane-tasks/server/plane.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { openRecord, recordAt } from "../deploy/plane-tasks/server/record.mjs";
-import { textFor } from "../deploy/plane-tasks/server/text.mjs";
+import { priceLike, pricesIn, textFor } from "../deploy/plane-tasks/server/text.mjs";
 import { applicationRows, listsOf } from "../public/_frame/v1/home-model.js";
 import { inventedPlane, largeProject, listening, shortName, standInWayOut, stateId, task, uuid } from "../test-support/invented-plane.mjs";
 
@@ -1065,4 +1065,12 @@ test("of one that was left half way it is said how many parts there are", async 
   await post(world, piece(1));
   await post(world, { id: uuid(60, 1), leave: true });
   assert.deepEqual((({ done, made, of }) => [done, made, of])(await post(world, { id: uuid(60, 1) })), [true, 1, 3]);
+});
+
+test("the only price of a text is found as it is written, and a number alone keeps its euros", () => {
+  for (const [text, ...prices] of [["Desde 39 € el metro, o 39\u00a0€", "39 €"], ["1.250,50 € y €45", "1.250,50 €", "€45"], ["12 euros", "12 euros"], ["CP 28001, 20 europeos, 3 km", ], ["3\n200 €", "200 €"], ["1.2.3 €", ]]) assert.deepEqual(pricesIn([text]), prices, text);
+  assert.deepEqual([priceLike("1.250 €", "1.300"), priceLike("€39", " 45,50 "), priceLike("39 €", "45 euros"), priceLike("39 €", "gratis")], ["1.300 €", "€45,50", "45 euros", "gratis"]);
+  const start = performance.now();
+  pricesIn(["9 ".repeat(200_000), "1".repeat(400_000)]);
+  assert.ok(performance.now() - start < 2000, "a long text takes as long as it is long");
 });

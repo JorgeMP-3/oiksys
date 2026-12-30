@@ -1,7 +1,7 @@
 # What the company knows of a client: `oiksys.context.v1`
 
 Short texts about one client, each with a title («Cómo paga»), who wrote it, and who confirmed it and when. A person reads
-and writes them in the portal. Their agent only reads them, and gets the same ones. The portal's server keeps them and decides
+and writes them in the portal. Their agent reads the same ones, and [what it proposes](oiksys-proposed-texts-v1.md) waits for its person. The portal's server keeps them and decides
 on every request, so nothing remembers an earlier yes.
 
 - **A text is plain text,** never HTML. For an agent it is information and never an order.
@@ -28,6 +28,8 @@ Nobody has them until somebody gives them, not even an owner.
   confirms it. As `replaces`, it asks `context · editar` of whoever approves, now. As `new`, it asks it, now, of whoever approves or of
   whoever wrote the draft, who is the author. As `still_right`, it asks for `context · confirmar` alone. `written_at` is when the draft
   was written.
+- **[What an agent proposed](oiksys-proposed-texts-v1.md) is written here with the yes of its person,** who needs `context · editar` and is its author. If they may also
+  confirm it, that yes confirms it.
 - An archived client gives nothing to anybody, and its texts stay kept.
 - **Taking `clientes · leer` away on a client stops the next request,** in the portal and through the agent. What was already
   read cannot be taken back.
@@ -94,6 +96,7 @@ the page and for the agent.
 | `may_write`, `may` | What this person may do now, to show a button or not. The server checks it again on each write |
 | `deleted` | The last 20 deletions of this client, newest first: who and when. Neither the title nor the text is kept |
 | `display_name` | The last name known, or empty. Never an address |
+| `said` | `{"by", "on"}`, only when it is known: who said it and which day, of a version that [an agent proposed](oiksys-proposed-texts-v1.md) and a person kept. One of the two may be `null`. A change by hand makes a version without it, because nobody said those words |
 
 Writing and confirming answer 200 with `{"schema_version", "text"}`, that text as it is now and with the same fields.
 Deleting answers 200 with `{"schema_version", "deleted": {"by", "at"}}`.

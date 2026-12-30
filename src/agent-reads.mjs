@@ -8,12 +8,12 @@ import { UUID } from "./roles.mjs";
 export const AGENT_READS_SCHEMA = "oiksys.agent-reads.v1", READS_DAYS = 30, READS_MOST = 100;
 const DAY = 86_400_000;
 
-// `known`: the texts of a client. The rest is a request about it: `read` and also `drafted`, whose answer gives the question to the
-// agent. What an agent asks are its own words, and `listed` gives none.
+// `known`: the texts of a client. The rest is a request about it: `read` and also `drafted` and `prepared_message`, whose answer gives the
+// question to the agent. What an agent asks are its own words, and `listed` gives none.
 const GIVEN = `SELECT connection_id AS agent, person_id AS person, program, client_id, true AS known, at FROM oiksys_context_reads
     WHERE client_id = ANY($1) AND at >= $2 AND ($3::text IS NULL OR person_id = $3)
   UNION ALL SELECT l.connection, l.person, l.program, q.client_id, false, l.at FROM oiksys_request_log l JOIN oiksys_requests q ON q.id = l.request_id
-    WHERE q.client_id = ANY($1) AND l.at >= $2 AND ($3::text IS NULL OR l.person = $3) AND l.connection IS NOT NULL AND l.action IN ('read', 'drafted')`;
+    WHERE q.client_id = ANY($1) AND l.at >= $2 AND ($3::text IS NULL OR l.person = $3) AND l.connection IS NOT NULL AND l.action IN ('read', 'drafted', 'prepared_message')`;
 
 export class AgentReads {
   /** context: the ContextStore, which says which clients somebody reads and which day it is in the company. */
