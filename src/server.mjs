@@ -1452,6 +1452,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             if (!result.image) return json(res, 200, result);
             return res.writeHead(200, { "content-type": "image/png", "content-security-policy": "default-src 'none'; sandbox", "cross-origin-resource-policy": "same-origin" }).end(result.image);
           } catch (error) {
+            // A body that is too large is left half read and its connection ends: said here, so that nobody asks the next thing through it.
+            if (error.status === 413) res.setHeader("connection", "close");
             if (error instanceof ContextError || (error instanceof OAuthError && [400, 413, 415].includes(error.status)))
               return json(res, error.status, { error: { code: error instanceof ContextError ? error.code : error.status === 400 ? "invalid_request" : error.code }, ...error.extra });
             throw error;
