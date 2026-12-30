@@ -65,7 +65,9 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     // It stays open while she is in it, and says for whom it waits.
     assert.match(await row(answerer.page, ASKED).evaluate((one) => one.textContent), /Le toca a Lucía/);
     assert.equal(await turn(answerer.page).innerText(), "Le toca a Lucía");
-    await button(panel(answerer.page), "Esto lo contesta: guardarlo y terminar").waitFor();
+    // A question is not what answers it: only a reply is.
+    await button(panel(answerer.page), "Escribir lo que se guarda").waitFor();
+    assert.equal(await button(panel(answerer.page), "Esto lo contesta: guardarlo y terminar").count(), 0);
 
     // Lucía finds her question, with who has answered, and it says that it is her turn.
     await asker.home();

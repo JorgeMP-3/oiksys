@@ -99,13 +99,15 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
   const askDiscard = (draft, front) => ask({ title: Q.discard.title, text: Q.discard.text, body: (shut) => html`${box("", draft)}${askEnd(shut, button({ label: Q.discard.yes, variant: "primary", click: () => { shut(); answers.discard(front); } }))}` });
   function waiting(request, state) {
     const { busy, front, changed, box } = state, may = changed ? { ...NOTHING, draft: request.may.draft } : request.may;
-    const said = Boolean(request.messages?.length), acts = [may.draft && !changed && button({ label: answers.half(request.id) ? Q.resume : said ? L.keep : Q.write, variant: box?.ready || said ? undefined : "primary", disabled: Boolean(busy), click: () => answers.write(front) }), talk.opens(request, state)].filter(Boolean);
+    const said = Boolean(request.messages?.length), ready = Boolean(box?.ready && !box.beside), ends = talk.closes(request, state);
+    // What their agent wrote goes before the answer, and from their own reply it is kept with its words (talk-view.js).
+    const acts = [may.draft && !changed && !(said && (ready || ends) && !answers.half(request.id)) && button({ label: answers.half(request.id) ? Q.resume : said ? L.keep : Q.write, variant: ready || said ? undefined : "primary", disabled: Boolean(busy), click: () => answers.write(front) }), talk.opens(request, state)].filter(Boolean);
     if (!said) return html`${known({ ...request, may }, state)}
       ${told(state)}
       ${acts.length ? html`<div class="ok-panel-do">${acts}</div>` : nothing}`;
     // After a conversation, what is already written is looked at only by whoever wants to.
     const there = request.review?.texts.length ? html`<details class="ok-talk-known"><summary>${Q.known.name}</summary>${known({ ...request, may }, state)}</details>` : nothing, wrong = told(state);
-    return acts.length || there !== nothing || wrong !== nothing ? html`<section class="ok-talk-paper is-more">${there}${wrong}${acts.length ? html`<div class="ok-talk-do">${acts}</div>` : nothing}</section>` : nothing;
+    return acts.length || there !== nothing || wrong !== nothing ? html`${wrong}${acts.length ? html`<div class="ok-talk-do">${acts}</div>` : nothing}${there}` : nothing;
   }
   function answered({ client, answer: { by, at, choice, text, deleted } }) {
     const href = clientPageOf(client.id, PAGES.clients);
@@ -120,10 +122,10 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
     if (kind === "loading") return loading();
     if (kind === "gone") return html`${quiet(Q.gone)}${talk.lost(state, L.away)}`;
     if (!request) return problemLine(Q.down, retry(() => answers.look()));
-    const said = talk.thread(request, state), box = talk.box(request, state);
+    const said = talk.thread(request, state), talked = Boolean(request.messages?.length), drafts = Boolean(request.draft);
     if (request.state === "answered") return html`${talk.lost(state, L.over)}${answered(request)}${said}`;
     // What their agent prepared to say goes before the answer. Without it, the answer there is goes first.
-    return html`${differs(state)}${said}${request.draft && !state.box?.ready ? html`${drafted(request, state)}${box}` : html`${box}${request.draft ? drafted(request, state) : waiting(request, state)}`}`;
+    return html`${differs(state)}${said}${drafts && !state.box?.ready ? html`${drafted(request, state)}${talk.box(request, state)}` : talked && !drafts ? talk.box(request, state, waiting(request, state)) : html`${talk.box(request, state)}${drafts ? drafted(request, state) : waiting(request, state)}`}`;
   }
   function panel(row) {
     const state = answers.open(row.id), { request } = state, href = clientPageOf(row.client.id, PAGES.clients), talked = Boolean(request?.messages?.length);
@@ -189,7 +191,7 @@ export function askingView({ asking, me = "", name = "", timeZone, people, nameO
   const under = (text, client) => asking.of(client).answered.filter(({ answered }) => answered.text_id === text.id).map((one) => (one.last ? recalled(client, one) : quiet(Q.own.answers(lineOf(one.question)))));
   /** What was said before that text was kept, folded under it. It is read when somebody opens it. */
   function recalled(client, one) {
-    const { kind, request } = asking.recalled(one.id) ?? {}, who = here.talk.otherOf(one);
+    const { kind, request } = asking.recalled(one.id) ?? {}, who = one.answered.by;
     return html`<details class="ok-talk-recalled" @toggle=${(event) => { if (event.target.open) asking.recall(one.id); }}><summary>${who ? C.with(here.talk.call(who, one)) : C.of}</summary>
       ${kind === "ready" ? html`${here.talk.whole(request)}${quiet(C.who)}` : kind === "down" ? problemLine(C.down, retry(() => asking.recall(one.id, true))) : quiet(C.reading)}</details>`;
   }
@@ -199,7 +201,7 @@ export function askingView({ asking, me = "", name = "", timeZone, people, nameO
     const { talks: all = [], open, lost } = asking.of(client);
     if (!all.length && !lost) return nothing;
     return html`<div class="ok-saids">${all.map((one) => {
-      const own = one.asked_by.id === me, whole = open === one.id, now = whole ? asking.answers.state()?.request ?? one : one, other = here.talk.otherOf(now), [whose, more] = here.talk.turnOf(now), problem = asking.problem(one.id), seeing = asking.busy(one.id) === "seen";
+      const own = one.asked_by.id === me, whole = open === one.id, read = whole ? asking.answers.state()?.request : null, now = read?.turn ? read : one, other = here.talk.otherOf(now), [whose, more] = here.talk.turnOf(now, true), problem = asking.problem(one.id), seeing = asking.busy(one.id) === "seen";
       const turns = one.turn === "asker" ? own : one.your_turn, sees = own && turns && one.last, shut = button({ label: C.shut, about: lineOf(one.question), variant: "quiet", click: () => asking.show(client, one.id) });
       const opens = (label, variant) => button({ label, about: lineOf(one.question), variant, click: () => asking.show(client, one.id, true) });
       return html`<section class="ok-said" ?data-mine=${turns} aria-labelledby="ok-q-${one.id}" aria-busy=${asking.busy(one.id) ? "true" : nothing}>

@@ -6,11 +6,11 @@ const letters = (n) => (n === 1 ? "sobra 1 letra" : `sobran ${n} letras`);
 
 export default catalogue({
   // The rows of Inicio. The title is always the question.
-  row: { prepared: "Mensaje sin enviar", toSend: "Tu agente ha escrito un mensaje", says: (who) => `${who} te ha contestado`, keep: "Queda guardar lo acordado", them: (who) => `Le toca a ${who}` },
+  row: { prepared: "Mensaje sin enviar", toSend: "Tu agente ha escrito un mensaje", says: (who) => `${who} te ha contestado`, saw: (who) => `${who} lo ha visto`, keep: "Queda guardar lo acordado", them: (who) => `Le toca a ${who}` },
   // Whose turn it is, and since when.
   turn: {
     you: "Te toca a ti", them: (who) => `Le toca a ${who}`, area: "Espera a quien puede contestar", replied: (who) => `${who} te ha contestado`,
-    asked: (who, when) => `${who} te lo preguntó ${when}`, back: (who, when, ago) => `${who} te lo preguntó ${when}, y te ha contestado ${ago}`, more: (who, when) => `${who} te ha escrito ${when}`,
+    asked: (who, when) => `${who} te lo preguntó ${when}`, back: (who, when, ago) => `${who} te lo preguntó ${when}, y te ha contestado ${ago}`, again: (who, ago) => `${who} te ha contestado ${ago}`, more: (who, when) => `${who} te ha escrito ${when}`,
     keep: "Queda guardar en qué habéis quedado", saw: (who) => `${who} lo ha visto. Queda guardar en qué habéis quedado`, saw_: (who) => `${who} lo ha visto`,
     sent: (when) => `Se lo has enviado ${when}`, wrote: (who, when) => `${who} le ha escrito ${when}`, yours: (when) => `Se lo preguntaste ${when}`, youSaw: (when) => `Lo has visto ${when}`,
   },
