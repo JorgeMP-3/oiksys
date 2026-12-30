@@ -75,6 +75,13 @@ test("Plane, the mail and the passwords are in Menú completo for everybody of t
   }
 });
 
+test("each page lights its own name in the bar once: beside the others, or the menu itself on the page that is called as it is", () => {
+  const bar = (current, title) => writeFrame(`<body data-ok-current="${current}"><h1 class="ok-band-title">${title}</h1><nav><!--ok:pages--></nav></body>`, { person: { name: "Ana", role: "Admin" }, menu: [], foot: [],
+    data: { catalogue: [{ id: "pages", items: [{ id: "home", label: "Inicio", href: "/next/", icon: "home" }] }, { id: "applications", items: [{ id: "crm", label: "CRM", href: "/crm/", icon: "crm" }] }] } });
+  const lit = (html) => Array.from(html.matchAll(/<(a|summary)[^>]* aria-current="page"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)/g), ([, tag, name]) => [tag, name]);
+  assert.deepEqual([lit(bar("home", "Inicio")), lit(bar("help", "Ayuda")), lit(bar("help", "Aplicaciones"))], [[["a", "Inicio"]], [["a", "Ayuda"]], [["summary", "Aplicaciones"]]]);
+});
+
 test("Menú completo says which module does not answer and why the tools are not there, and the pages that hang from Ayuda leave it marked", () => {
   const person = { name: "Ana", role: "Admin" }, foot = [{ id: "all", label: "Menú completo", href: "/next/todo/", icon: "all" }, { id: "help", label: "Ayuda", href: "/next/guias/", icon: "help" }];
   const items = [{ id: "crm", label: "CRM", href: "/crm/", icon: "crm", health: "crm" }, { id: "boards", label: "Tableros", href: "/tableros/", icon: "boards" }];

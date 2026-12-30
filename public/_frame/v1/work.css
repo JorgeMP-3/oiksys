@@ -198,7 +198,7 @@
   .ok-topnav-more > summary::-webkit-details-marker { display: none; }
   :is(.ok-topnav > ul > li > a, .ok-topnav-more > summary)::after { content: ""; position: absolute; inset: auto 0.875rem 0.375rem; height: 3px; background: var(--ok-topbar-line, var(--ok-accent)); opacity: 0; }
   :is(.ok-topnav > ul > li > a, .ok-topnav-more > summary):hover::after { opacity: 0.4; }
-  :is(.ok-topnav > ul > li > a[aria-current], .ok-topnav-more[open] > summary)::after { opacity: 1; }
+  :is(.ok-topnav > ul > li > a[aria-current], .ok-topnav-more[open] > summary, .ok-topnav-more > summary[aria-current])::after { opacity: 1; }
   /* The name of a page that is not in the bar: it is the title of the page too, and a long one ends in «…». */
   .ok-topnav > ul, .ok-topnav { min-width: 0; }
   .ok-topbar-main > .ok-topnav:has(.ok-topnav-here) { flex: 0 1 auto; }
