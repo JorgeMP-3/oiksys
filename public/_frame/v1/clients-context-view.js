@@ -7,6 +7,7 @@ import K from "./es-context.js";
 import { ask, askEnd, button, icon, linkButton, problemLine } from "./work-controls.js";
 import { quoted } from "./agent-reads.js";
 import { momentOf } from "./clients-context.js";
+import { dayOf } from "./proposed-texts-view.js";
 
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const whoOf = (person) => person?.display_name || K.someone;
@@ -17,13 +18,13 @@ const HEAD = 150;
 
 /**
  * @param {{ context: ReturnType<typeof import("./clients-context.js").createContext>, asked: ReturnType<typeof import("./requests-view.js").askingView>, timeZone?: string, textsOf: (client: string) => object[], nameOf: (client: string) => string, readsOf: (client: string) => object | undefined, again: (client: string) => unknown, reads: string, denied: () => string, permissions: string | null }} o
- *   readsOf: what the agents of this person read of the client (agent-reads.js). again: reading it again. reads: where all of it is
+ *   offered: what the agent of this person proposes to be known, and what nobody has written (proposed-texts-view.js). readsOf: what the agents of this person read of the client (agent-reads.js). again: reading it again. reads: where all of it is
  *   denied: whom to ask for the permission, in words. permissions: where it is given
  * @returns {{ block: (answer: object, client: string) => unknown, follow: () => void }}  `follow`, after drawing the page: the form opens and closes as its state says
  */
-export function contextView({ context, asked, timeZone, textsOf, nameOf, readsOf, again, reads, denied, permissions }) {
+export function contextView({ context, asked, timeZone, offered, textsOf, nameOf, readsOf, again, reads, denied, permissions }) {
   const when = (iso) => momentOf(iso, Date.now(), timeZone);
-  const saidOf = ({ written_by: author, written_at: at, confirmed }) => [K.wrote(whoOf(author), when(at)), confirmed && K.confirmed(whoOf(confirmed.by), when(confirmed.at))].filter(Boolean).join(" ");
+  const saidOf = ({ said, written_by: author, written_at: at, confirmed }) => [said && K.said(said.by, dayOf(said.on)), K.wrote(whoOf(author), when(at)), confirmed && K.confirmed(whoOf(confirmed.by), when(confirmed.at))].filter(Boolean).join(" ");
 
   // ── The texts ──
   // Only a version returned by the page can be marked. The link carries positions, never the words.
@@ -69,14 +70,15 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, readsOf
   function block(answer, client) {
     link = new URLSearchParams(location.search);
     if (answer.kind === "denied") return html`${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}`;
-    const { texts, writes, deleted: [gone] } = answer, halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id)), first = !texts.length && !loose.length && !asked.waits(client), begins = first && !writes;
+    const { texts, writes, deleted: [gone] } = answer, halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id)), first = !texts.length && !loose.length && !asked.waits(client) && !offered.waits(client), begins = first && !writes;
     const acts = [writes && !loose.some(([, own]) => !own.version) && button({ label: first ? K.acts.first : K.acts.more, variant: first ? "primary" : undefined, click: () => context.write(client) }), asked.button(client, begins)].filter(Boolean);
-    return html`${repeat(texts, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id)))}
+    return html`${offered.block(client)}${repeat(texts, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id)))}
       ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
       ${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
       ${asked.own(client)}
       ${acts.length ? html`<div class="ok-known-do">${acts}</div>` : nothing}
       ${asked.alone(client)}
+      ${offered.missing(client)}
       ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}
       ${agentLine(client, texts.length > 0)}`;
   }
