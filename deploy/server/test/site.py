@@ -1875,7 +1875,7 @@ class Installation(unittest.TestCase):
         shutil.copytree(args.directory, directory)
         file = directory / module.MANIFEST
         previous, manifest = module.read(file), module.read(file)
-        self.assertEqual(manifest["agent_operations"][1:], [card], "the contract shows the card of Tareas")
+        self.assertEqual(manifest["agent_operations"][1], card, "the contract shows the card of Tareas")
         del previous["agent_operations"][1:]
         file.write_text(json.dumps(manifest))
         with redirect_stdout(StringIO()) as review:
@@ -1884,14 +1884,15 @@ class Installation(unittest.TestCase):
         for expected in (card["purpose"], "plane-tasks.copy@1", "«Crear y copiar tareas» (crear)", "la persona dice que sí en Inicio",
                          "item, copies (client, title, due, replace (text, with))", card["input"]["copies"]["fields"]["replace"]["fields"]["text"]["help"], "título, de quién, para cuándo, etiquetas, texto. Como máximo, 40",
                          "Sale a Plane", "no lo puede deshacer", "/api/tareas/v1/hecha", "description_html, target_date", "autorizar en Mi perfil que su agente prepare",
-                         "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ assignees"):
+                         "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ assignees",
+                         "plane-tasks.finish@2", "plane-tasks.handover@2", "tasks (item, to)", "The name of who receives it", "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ state"):
             self.assertIn(expected, said)
-        prepared, done = said.split("Con el sí, lee y escribe:")
+        prepared, done = said.split("Con el sí, lee y escribe:")[:2]
         self.assertNotIn("POST", prepared[prepared.index("Al prepararlo solo lee:"):])
         self.assertIn("POST", done)
         policies = {"read_instances": {"plane-tasks.mine@1": "a" * 32}}
         changed = module.prepare_reads(policies, manifest, previous)
-        self.assertEqual(list(changed), ["plane-tasks.copy@1"])
+        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.finish@2", "plane-tasks.handover@2"])
         self.assertEqual(policies["read_instances"]["plane-tasks.mine@1"], "a" * 32)
         first = policies["read_instances"]["plane-tasks.copy@1"]
         # A card that asks for something else starts again without anybody's consent, and the old one is read beside it.
