@@ -5,7 +5,7 @@ import { addressOf, agentRows, applicationRows, byClient, clientsIn, countOf, fl
 import { refsOf } from "../public/_frame/v1/client-id.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import { longDay, shortDay } from "../public/_frame/v1/work-dates.js";
+import { agoMoment, forDay, longDay, shortDay, todayParts } from "../public/_frame/v1/work-dates.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
@@ -286,4 +286,15 @@ test("a row is finished in Inicio only when the application says how", () => {
   assert.deepEqual(sentBy({ ...good, revision: 0, completion: { label: "Ha llegado", past: "Apuntada" } })[0].finish, { url: VISITS.home, revision: 0, label: "Ha llegado", past: "Apuntada", about: "" });
   for (const wrong of [{ revision: undefined }, { revision: "" }, { revision: 1.5 }, { revision: "x".repeat(201) }, { completion: true }, { completion: {} }, { completion: { ...completion, label: " " } }, { completion: { ...completion, label: "x".repeat(41) } },
     { completion: { ...completion, past: 7 } }, { completion: { ...completion, past: "x".repeat(61) } }, { completion: { ...completion, about: "x".repeat(161) } }, { completion: { ...completion, about: "" } }]) assert.throws(() => sentBy({ ...good, ...wrong }), { status: 502 }, JSON.stringify(wrong));
+});
+
+test("what a thing is for, and since when somebody waits, as a person would say it", () => {
+  const now = new Date(2026, 11, 30, 10, 20), ago = (...at) => agoMoment(new Date(...at).toISOString(), now);
+  assert.deepEqual(["2026-12-31", "2026-12-30", "2026-12-29", "2026-12-27", "2026-11-12", "mañana"].map((day) => forDay(day, now)), ["para mañana", "para hoy", "era para ayer", "era para el domingo 27", "era para el 12 de noviembre", ""]);
+  assert.deepEqual([ago(2026, 11, 30, 10, 20), ago(2026, 11, 30, 10, 19), ago(2026, 11, 30, 10, 0), ago(2026, 11, 30, 9, 5), ago(2026, 11, 29, 16, 20), ago(2026, 11, 28, 16, 20), ago(2026, 10, 12, 9), ago(2025, 10, 12, 9), agoMoment(null, now)],
+    ["ahora mismo", "hace un minuto", "hace 20 minutos", "hoy a las 9:05", "ayer a las 16:20", "el lunes a las 16:20", "el 12 de noviembre", "el 12 de noviembre de 2025", ""]);
+});
+test("the day of the bar is the one of the company", () => {
+  const now = new Date("2026-12-30T23:30:00Z");
+  assert.deepEqual([todayParts(now, "Europe/Madrid"), todayParts(now, "America/Bogota").date, todayParts(now, "Nowhere/None").name.length > 4], [{ date: "2026-12-31", name: "Jueves", day: "31 de diciembre" }, "2026-12-30", true]);
 });

@@ -17,7 +17,7 @@ import { momentsOf } from "./later.js";
 import { agentFace, face } from "./faces.js";
 import { shot } from "./wall.js";
 import { vars } from "./set-vars.js";
-import { beside } from "./home-beside.js";
+import { beside, clientMark } from "./home-beside.js";
 import { together } from "./together.js";
 
 const t = T.home, a = T.actions;
@@ -58,7 +58,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
    */
   async function readClients(sure = false) {
     const mine = ++reading, late = () => mine !== reading;
-    const found = await read("/api/bff/v1/my-clients").then(({ clients, plane_membership_known: known }) => ({ clients: clients.map(({ id, name }) => ({ id, name })), known }))
+    const found = await read("/api/bff/v1/my-clients").then(({ clients, plane_membership_known: known }) => ({ clients: clients.map(({ id, name, logo }) => ({ id, name, logo })), known }))
       .catch((error) => ({ clients: [403, 404].includes(error?.status) ? [] : null, failed: true }));
     if (late()) return;
     const asks = !found.failed && !found.clients.length && data.can?.includes("clients");
@@ -97,7 +97,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (row.due) return html`<span class="ok-turn-see">${leaf(row)}</span>`;
     return html`<span class="ok-turn-see">${person?.name ? face(person, "l") : row.author || row.sender ? face({ name: row.author || row.sender }, "l") : iconOf(row)}</span>`;
   }
-  const mark = (client) => (client?.name ? html`<span class="ok-client-mark" title=${client.name} aria-hidden="true">${[...client.name][0].toUpperCase()}</span>` : nothing);
+  // Its logo, when it has one, is with the clients of this person: until they are read, its first letter.
+  const mark = (client) => (client?.name ? clientMark({ ...client, logo: ui.clients?.find(({ id }) => id === client.id)?.logo }) : nothing);
 
   // ── The list ──────────────────────────────────────────────────────────────
   function problemOfRow(row, problem) {

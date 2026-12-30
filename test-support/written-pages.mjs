@@ -12,6 +12,6 @@ export async function writePages(context, { matrix, user, readable = ["anuncios"
   const written = personMenu({ matrix, user, see: open, readable: new Set(readable), connected: true, workspace: "demo", gallery: false, search: false, tools: [], events: false, approve: false });
   await context.route((url) => url.pathname.startsWith("/next/"), async (route) => {
     const answer = await route.fetch(), body = await answer.text();
-    await route.fulfill({ response: answer, body: body.includes("<!--ok:menu-->") ? writeFrame(body, written) : body });
+    await route.fulfill({ response: answer, body: /<!--ok:(?:menu|pages)-->/.test(body) ? writeFrame(body, written) : body });
   });
 }

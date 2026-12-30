@@ -82,9 +82,9 @@ export async function openLayer({ series, at, changed = () => {}, find = null, b
   }
   function decide(piece, answer) {
     const field = box.querySelector("textarea"), words = answer.words ? field?.value ?? "" : "", { picture } = shown(piece);
-    const { press, lacks: missing } = pressOf(piece, answer.id, { words, seen: picture && seen.has(picture.src) ? picture.src : null, last: decisions.of(piece.key)?.press });
+    const { press, lacks: missing } = pressOf({ ...piece, shows: shown(piece) }, answer.id, { words, seen: picture && seen.has(picture.src) ? picture.src : null, last: decisions.of(piece.key)?.press });
     if (!press) { lacks = missing === "words" ? { over: words.trim().length - answer.words.most } : null; draw(); return field?.focus(); }
-    if (!decisions.hold({ key: piece.key, id: piece.id, title: nameOf(piece), past: answer.past, words: press.words, answer: answer.id, press })) return;
+    if (!decisions.hold({ key: piece.key, id: piece.id, title: nameOf(piece), past: answer.past, words: press.words, action: "answer", answer: answer.id, press })) return;
     calm = performance.now() + CALM;
     writing = null; lacks = null;
     draw();
