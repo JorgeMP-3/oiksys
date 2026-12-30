@@ -127,8 +127,8 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   the day says in which group it goes, by [the day of the company](#data), and without one it is «Sin fecha». The row opens the page of the application with `?item=<id>`. An answer with
   something else, such as a `due` that is not a day or a `client` without `id` and `name`, is not believed by halves: Inicio says that
   the application could not be read. A text that is too long is cut with «…»: 200 characters in
-  `title` and in the name, 120 in `context` and 2,000 in `text`. It can also bring [its picture, who asks for it, what is asked and
-  its hour](#what-an-item-can-show).
+  `title` and in the name, 120 in `context` and 2,000 in `text`. It can also bring [its picture, who asks for it, what is asked, its
+  hour and the version before](#what-an-item-can-show), and, beside `items`, [what was done lately](#what-was-done-lately).
 - **An answer that is not whole says so, and of which clients.** The rows that come are good, and others of this person may be missing.
   `incomplete`, beside `items`, says it. The difference is whether asking again may bring them:
 
@@ -147,6 +147,7 @@ again.** Nothing it sends is taken for HTML, nor for a link.
 - **A row leaves Inicio when the application stops sending it,** and only then. Inicio keeps nothing of it, and asks again each time
   somebody comes back to the tab.
 - **A row can be finished in Inicio** if the application offers it, item by item: [how](#finishing-a-row-of-an-application). The one that does not offer it does nothing.
+- **Or answered,** when there is more than one thing to say, or something to write: [how](#answering-a-row-of-an-application).
 - **`interfaz.cliente`** becomes `endpoint` on a block `app:<nombre>`. A GET with `?client=<cl_…>` returns
   `{ "schema_version": "oiksys-work.v1", "client_id": "cl_…", "items": [{ "label": "Próxima cita", "text": "28 dic · 17:30 · Clase de piano" }] }`.
   With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
@@ -181,7 +182,8 @@ these names, that nobody read. A portal of before does not know them, so the app
 ```json
 { "id": "…", "title": "Cartel de Reyes", "due": "2026-12-31", "client": { "id": "cl_…" }, "context": "Por aprobar, versión 2", "text": "",
   "picture": { "src": "/api/campanas/v1/imagen?v=…", "small": "/api/campanas/v1/miniatura?v=…", "width": 1080, "height": 1350, "alt": "Cartel de Reyes, versión 2" },
-  "person": { "id": "<uuid>" }, "asks": "espera tu visto bueno", "since": "2026-12-30T08:12:00.000Z", "time": "17:30" }
+  "person": { "id": "<uuid>" }, "asks": "espera tu visto bueno", "since": "2026-12-30T08:12:00.000Z", "time": "17:30",
+  "before": { "picture": { "…": "…" }, "person": { "id": "<uuid>" }, "text": "El precio, a 18 €", "at": "2026-12-28T15:20:00.000Z" } }
 ```
 
 | Field | What it is | Rule |
@@ -194,6 +196,7 @@ these names, that nobody read. A portal of before does not know them, so the app
 | `asks` | What that person asks of whoever looks, as it is said **after their name**: «Nora **espera tu visto bueno**». Only when somebody waits for this person | 1 to 80 characters, on one line. Without a name, the page begins with it: «Espera tu visto bueno» |
 | `since` | Since when it waits | An instant with its zone |
 | `time` | Its hour on the day of `due`, where the company is | `HH:MM`, of 24 hours. A title that begins with it and « · », as «17:30 · Clase de piano», is for a portal of before: this one takes it off |
+| `before` | The version before of a piece that comes back, so that whoever looks sees what the new one answers. Only the last one, and only when a change was asked for in it | [Below](#the-version-before) |
 
 A `person` without `asks` is who made it or noted it, and nobody waits. What the application may not say of this person it does not
 send: an item is only of a client that they read, and `asks` is only for who can do it now.
@@ -217,6 +220,32 @@ application, a page, `data:`, or a way out of the folder, written in any form, i
 **The portal keeps no copy.** The gateway puts `Cache-Control: private, no-store` on the answer. The rows do not wait for the pictures: they
 arrive after them. A row that leaves takes its picture with it.
 
+##### The version before
+
+| Field | What it is | Rule |
+|---|---|---|
+| `before.text` | What was asked for, in the words of whoever asked | 1 to 2,000 characters, with its lines. Without it there is no `before` |
+| `before.person` | Who asked for it | As `person` |
+| `before.at` | When | An instant with its zone |
+| `before.picture` | What that version was like | As `picture`. Without it, the words stay |
+
+If nothing was asked for in the last version that was decided, there is none: what was approved and came back again answers to nobody.
+
+##### What was done lately
+
+`recent`, beside `items`, is what was approved **since yesterday began, where the company is**, of the clients that this person reads:
+
+```json
+{ "schema_version": "oiksys-work.v1", "items": [],
+  "recent": [{ "id": "…", "title": "Cuentos a media tarde", "client": { "id": "cl_…" }, "picture": { "…": "…" }, "person": { "id": "<uuid>" }, "state": "Aprobada", "at": "2026-12-30T08:30:00.000Z" }] }
+```
+
+- Each one has an `id`, a `title`, a `state` in 1 to 40 characters and `at`, the instant when it was done. `person` is who did it. `client` and `picture` are the ones of an item. It opens with `?item=<id>`.
+- The last one goes first, and there are 20 at most. One that is not right is left out.
+- **It is apart because nobody has to do anything with it.** It is not counted, it is in no group, and it does not keep Inicio from saying that nothing is
+  left. A portal of before does not read it: the application never puts it in `items`.
+- A piece that waits again, because another version has come, is in `items` and not here.
+
 ##### The pieces of a client
 
 The block of `interfaz.cliente` can bring, beside `items`, the pieces of that client:
@@ -236,6 +265,9 @@ The block of `interfaz.cliente` can bring, beside `items`, the pieces of that cl
 - What waits for this person in one of them is in its row of Inicio, with the same `id`.
 
 [Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour and who noted it.
+
+**What is drawn today:** Inicio and the page of a client read all of this, and their pages still show the words. The ones that draw it come with
+the new Inicio.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
@@ -389,6 +421,7 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 |---|---|---|
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}`. It cannot be taken back |
 | The one of an application, with the name that it gives | The address of its `interfaz.inicio` | `{ id, revision, done: true }`. [Finishing a row of an application](#finishing-a-row-of-an-application) |
+| One of the answers of an application, with its name | The same | `{ id, revision, answer, key, words }`. [Answering a row of an application](#answering-a-row-of-an-application) |
 
 The permission is checked **again** on each request, whatever the page had:
 
@@ -460,6 +493,53 @@ The page does its part: it does not use a reading of that application that began
 
 *Proved:* (T) each row of the tables, with an invented application; the list read again with the question open; a reading that ends after the answer; two people at once, one write; two presses; the answer that never comes. In a real browser, on a phone and on a wide screen: finishing one, the question closed without an
 answer, and somebody without the permission, who has no button and gets a `403` asking directly.
+
+### Answering a row of an application
+
+Some things are not finished: they are answered. «Aprobar» and «Pedir un cambio» are two answers to the same poster, and the second one has to say
+which change. An application offers them on each item that **this person may answer now**, and only on those:
+
+```json
+{ "id": "…", "title": "Cartel de Reyes", "client": { "id": "cl_…" }, "picture": { "…": "…" }, "revision": 2,
+  "answers": [{ "id": "approve", "label": "Aprobar", "past": "Aprobada", "about": "La versión 2 queda como la buena." },
+    { "id": "changes", "label": "Pedir un cambio", "past": "Cambio pedido", "words": { "label": "Qué hay que cambiar", "most": 2000 } }] }
+```
+
+| Field | Rule |
+|---|---|
+| `answers` | 1 to 3. The first one is the one that the page draws as the main one |
+| `id` | Its name for the application: 1 to 40 letters without accent, numbers, `-` and `_`. No other one of the item has it |
+| `label`, `past`, `about` | As in `completion`: what the button says, what is said once it is done and, optional, what it does and for whom. 40, 60 and 160 characters |
+| `words` | Only when that answer needs something written, and then it cannot be sent without it. `label`, what is asked for, in 1 to 60 characters. `most`, how much fits, from 1 to 2,000 |
+| `revision` | The one of [finishing](#finishing-a-row-of-an-application). Here it says which version the answer is about |
+
+With one that is not right, or without `revision`, **none is offered** and the row stays: it opens in the application. It is not as with `completion`, because an
+application of before may have sent something with this name. With `answers`, the page does not offer `completion` too: that one is then for a portal of before.
+
+**What is sent** is a `POST` to the address of `interfaz.inicio`, with `{ "id", "revision", "answer": "changes", "key": "<uuid>", "words": "El precio, a 18 €" }`. Done, the
+answer is a `200` with `"done": true`.
+
+- **Nobody answers about what they have not seen.** If the item has a `picture`, its answers wait until that one, whole, has loaded in front of the person. `revision` is the one that came
+  with it. If the list is read again meanwhile and it is another one, it has to be seen too.
+- **`key` is the press.** The same answer, about the same revision and with the same words, has the same `key`, also when it is sent again because nobody knows
+  whether it arrived. The application keeps it with what it writes, and answers the second one as the first: the same press twice is one decision.
+- **What is recorded is what would be recorded in the application,** by the same write: with the same author, the same version and the same words.
+
+**The application checks everything again,** as when a row is finished: the pass, the client, `revision` in the same write, and the permission as the last question, asked at that
+moment. It also checks its own rules, that the page does not know: in Campañas, whoever uploaded a version does not decide on it.
+
+The page says the same as when a row is finished, and tells apart two ways of being late:
+
+| Answer | What the page says |
+|---|---|
+| `409` `newer_version` | «Ha llegado una versión nueva y no se ha enviado nada. Mírala antes de decidir.», and the row with the new one |
+| `409` `already_answered` | «Ya estaba decidido antes de tu respuesta». It does not say who: it may have been this person, in another window |
+| Any other `409` | «Alguien lo ha cambiado antes», or «Ya no está en tu lista» |
+
+[Campañas](../../deploy/campaigns) offers it. **No page has these buttons yet:** they come with the new Inicio, and until then the row opens in Campañas.
+
+*Proved:* (T) the two answers with the real Campañas and the state of Inicio; a newer version, one already decided, the same press twice, whoever uploaded it and whoever loses the permission or the client meanwhile; an answer
+that is not right; the picture that has not loaded, or is another one.
 
 ## 4. Clientes
 
