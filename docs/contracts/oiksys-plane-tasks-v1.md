@@ -307,6 +307,7 @@ From a task of theirs that is not a step, a person copies it to another client. 
 | `POST /api/tareas/v1/aprobada` | Only with the pass of an approved part. Its `id` is the one of the piece here. It starts only if what it would create now has the same seals. The page never says it was left half way: the portal goes on with it |
 | `GET /api/tareas/v1/hecha?id=` | Only with that pass and for that part. What is written down here of it |
 | `replace` | Up to 5 pairs, `text` and `with`, in the title, the steps and the text, each exactly as it is read. Words that are not there are 409 `text_missing`, and words that change style half way, such as «desde **39 €**», 409 `text_split`: the price would have stayed as it was |
+| `replace` without `text` | The agent does not see the text of the piece, and its person says «en ese, a 45 €». So it is the only price in euros that there is in the title, the steps and the text. With none it is 409 `price_missing`, with two different ones `price_several`. A number alone in `with` keeps the euros as they were written |
 | Labels and people | The ones that go without anybody choosing: those of `choices` that the piece has and exist there, of its kind and of `carried`. Who is not in that project is said by name, and their step stays without anybody |
 | Somebody who leaves in between | Nothing is created without them on its own, as the page does: that part stops with `changed` |
 

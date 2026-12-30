@@ -6,7 +6,7 @@ was cut without asking again. An agent never says yes, by any way.
 
 Finishing a task and handing one over still follow [their own contract](oiksys-task-proposals-v1.md). They move here later.
 
-**State:** Tareas 1.8.0 offers the first change, copying a piece with its steps. (T) marks what a test proves, in
+**State:** Tareas 1.8.0 offers copying a piece with its steps. Citas 1.4.0 offers [moving an appointment](#moving-an-appointment). (T) marks what a test proves, in
 `tests/proposals-company.test.mjs` unless another one is named.
 
 ## 1. The card
@@ -27,7 +27,8 @@ steps, to other clients:
       "title": { "type": "string", "maxLength": 255, "optional": true },
       "due": { "type": "date", "optional": true },
       "replace": { "type": "list", "maxItems": 5, "optional": true, "fields": {
-        "text": { "type": "string", "maxLength": 200 }, "with": { "type": "string", "maxLength": 200 }
+        "text": { "type": "string", "maxLength": 200, "optional": true, "help": "The words to change, exactly as they are in the piece. Leave it out to change its only price, whatever it is now" },
+        "with": { "type": "string", "maxLength": 200 }
       } }
     } }
   },
@@ -71,7 +72,8 @@ steps, to other clients:
 `list` has `maxItems`, up to 40, and its own `fields`, with two lists at most one inside the other. `client`, the
 name or the identifier of a client, and `project-item`, the identifier of a task as a read gives it, have `action`:
 the permission that the person needs there, `leer` or the one of the change. At least one of the two is needed, and
-neither can be optional. `optional: true` says that the rest may be missing.
+neither can be optional. `optional: true` says that the rest may be missing. `help`, up to 200 characters, tells the agent what a name alone does not say.
+Whoever installs reads it too.
 
 `review-app`, `add-app` and `update-app` show all of it before asking. Each change gets its random identifier in
 `read_instances`, as the reads do, so a package that alters the card starts again without anybody's consent.
@@ -85,7 +87,8 @@ that is named, `leer` and the action that the card asks for there.
 The agent finds it in the `changes` of [`list_app_reads`](oiksys-app-reads-v1.md), with its `purpose`, the name of the program and
 its `input`, and calls `prepare_change(operation, input)` once with everything its person asked for. The connector posts to
 `/internal/proposals/v1/prepare`, with `apps:propose`, the four fields of the connection, `operation` and `input`. The portal looks
-for each client among the ones that this person has there now. A client that does not exist, one that they do not have and a name
+for each client among the ones that this person has there now. Whole words of its name are enough when they are of only one of them, because
+the person reads the whole name before the yes: «Benimar». A client that does not exist, one that they do not have and a name
 that fits two give the same 404, and so does a task of a project that they do not have (T).
 
 Then it posts `{"input"}` to `prepare` of the program, with the [pass of an agent](oiksys-identity-v1.md#the-pass) that says the
@@ -112,7 +115,7 @@ The agent gets `{"result": "prepared", "operation", "subject", "things", "until"
 |---|---|
 | 400 `invalid_request`, with `field` | The input is not the one of the card. `field` says where: `copies.0.due` |
 | 404 `not_found` | The permission, the consent, a client or a task is not there for this person. It never says which |
-| 409 `refused`, with `reason` | It cannot be done like that. `no_project`, with the `client`, and `too_many` are of the portal. Tareas has `same_client`, `repeated`, `is_a_step`, `outside`, `text_missing`, `text_split`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
+| 409 `refused`, with `reason` | It cannot be done like that. `no_project`, with the `client`, and `too_many` are of the portal. Tareas has `same_client`, `repeated`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
 | 409 `already_proposed` | The same change waits for a yes, or is being done |
 | 409 `program_off` | The company has the program [turned off for agents](oiksys-app-reads-v1.md#company-switches). Only for whoever could do it: the permission, the client and the consent are looked at first (T) |
 | 429 `proposal_limit` | A list waits for 24 hours. There are five waiting for each person, three for each connection, and twenty and ten prepared in a day, counted together with [the ones of a task](oiksys-task-proposals-v1.md#preparation) |
@@ -160,10 +163,34 @@ asked for, and every request asks `/me` again. There the portal gives `approval`
 each thing was when it was seen. The program works it out again from what there is now, and **the
 [way out](oiksys-way-out-v1.md#who-asks-and-for-what) compares each change with it just before it leaves,** whatever the program asks for.
 
+With `leaves: false`, the portal asks for no project, even for a client with a link to Plane. In both passes `proyectos` is empty,
+`approval.project` is null, and the program checks the seal itself before changing its own data.
+
 When a part stops the portal asks the program, with `GET` and `?id=` in `check`, what is there. The program answers `items` from what it wrote
 down: nothing leaves, and it needs no permission that may be gone. If after 48 hours nobody has answered, everything of that part is `unknown`.
 Inicio says which things are done, which are not, and which nobody knows about. It stays until the person has read it, or for a week.
 Of a client that they no longer have it only says how many things there were and what became of them (T).
+
+### Moving an appointment
+
+[`appointments.move@1`](../../deploy/appointments/oiksys-modulo.json) needs `appointments:editar` and its own consent.
+An agent calls `prepare_change` with that operation and e.g. `{"client":"Obrador Lumbre","date":"2030-01-15","time":"12:00"}`.
+The new date and time are in the company's zone, in YYYY-MM-DD and 24-hour HH:MM. Without an original date and time,
+Citas chooses the [next appointment](oiksys-app-reads-v1.md) at preparation. To name another upcoming appointment, give both
+`from_date` and `from_time`. A malformed slot (`invalid_slot`), a destination that has passed (`past_slot`), no match
+(`no_appointment`), two at that time (`ambiguous_slot`) or the same destination (`same_slot`) give 409 `refused`
+after the portal has checked the input and the client. This operation never makes or cancels an appointment.
+
+Only the agent's live pass may post to `/api/citas/v1/propuesta`. Citas supplies both slots in `subject`.
+The reason is the single item's title, for the person alone. The approval binds the client, appointment, revision,
+original slot, reason and destination. Only its approved pass may post to `/api/citas/v1/aprobada`. A move, a cancellation
+or a recorded arrival since preparation stops the part with `appointment_moved`, `appointment_cancelled` or
+`appointment_arrived`. Even a move to the proposed destination by someone else is a conflict.
+
+Citas saves the move and its receipt (part, person, appointment and time of writing) in one SQLite transaction.
+It keeps the receipt for 730 days, independently of later edits or cancellation. Repeating the approved request
+returns the original success. `GET /api/citas/v1/hecha?id=…` accepts only a signed pass for that part and returns
+only `{"items":["done"]}` or `{"items":[]}` (T, `tests/appointment-proposals.test.mjs`, `tests/appointments-application.test.mjs`).
 
 ## 5. What is kept
 

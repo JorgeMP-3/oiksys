@@ -64,6 +64,7 @@ import { PHOTO_BODY, handlePhoto, photoRoute } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { AgentReads, agentReadsRoute, handleAgentReads } from "./agent-reads.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
+import { ProposedTexts, createProposedTextsService, handleProposedTexts, proposedTextsRoute } from "./proposed-texts.mjs";
 import { problemError, problemStore } from "./problems.mjs";
 import { API as PROBLEMS, LIMITS as PROBLEM_LIMITS } from "../public/_frame/v1/problems-model.js";
 import { administrators } from "./administrators.mjs";
@@ -227,11 +228,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
   const context = new ContextStore(db, permissions, now), cards = new ClientCards(context);
   const requests = new RequestStore(db, permissions, context, permissions.editable, now);
+  const proposedTexts = new ProposedTexts(context, cards, requests);
   const agentReads = new AgentReads(context, TIME_ZONE);
   const problems = problemStore(db, now);
   const contextService = createContextService({ store: context, cards, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const requestsService = createRequestsService({ store: new AgentRequests(requests), services: config.permissions?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
+  const proposedTextsService = createProposedTextsService({ store: proposedTexts, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now, cuts: context.cuts,
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
@@ -1007,6 +1011,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (await listService(req, res)) return;
     if (await contextService(req, res)) return;
     if (await requestsService(req, res)) return;
+    if (await proposedTextsService(req, res)) return;
     if (await directoryService(req, res)) return;
     if (await jevService(req, res)) return;
     if (await outboxService(req, res)) return;
@@ -1436,12 +1441,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             throw error;
           }
         }
-        if (contextRoute(path) || requestsRoute(path)) {
+        if (contextRoute(path) || requestsRoute(path) || proposedTextsRoute(path)) {
           if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : [handleContext, context];
-            return json(res, 200, await handle(store, { path, search: url.search, method: req.method, identity, body: () => requestBody(req),
+            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : [handleContext, context];
+            return json(res, 200, await handle(store, { path, search: url.search, method: req.method, identity, personId: () => ownId(session), body: () => requestBody(req),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) }));
           } catch (error) {
             if (error instanceof ContextError || (error instanceof OAuthError && [400, 413, 415].includes(error.status)))
@@ -2033,10 +2038,26 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (!publishedTools) throw new OAuthError(404, "not_found");
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
-          const body = JSON.stringify({ schema_version: "oiksys-herramientas.menu.v1", herramientas: await usableTools(identity, session) });
+          const allowed = await usableTools(identity, session, true);
+          const editable = new Set(handedIn && identity.is_guest === false && session.tokens.provider !== "sonda" && allowed.length
+            ? (await db.query("SELECT DISTINCT tool_id FROM tool_bundles WHERE tool_id = ANY($1) AND source_commit IS NOT NULL", [allowed.map(tool => tool.id)])).map(row => row.tool_id) : []);
+          const body = JSON.stringify({ schema_version: "oiksys-herramientas.menu.v1", herramientas: allowed.map(({ id, ...tool }) =>
+            editable.has(id) ? { ...tool, edicion: true } : tool) });
           res.setHeader("Content-Type", "application/json; charset=utf-8");
           if (conditionalEtag(req, res, body)) return;
           return res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(body);
+        }
+        const editTool = path.match(/^\/api\/herramientas\/v1\/([a-z][a-z0-9-]{1,30}[a-z0-9])\/edicion$/)?.[1];
+        if (editTool !== undefined) {
+          if (!handedIn || session.tokens.provider === "sonda") throw new OAuthError(404, "not_found");
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          const version = url.searchParams.get("version");
+          if (url.search && (url.searchParams.size !== 1 || !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(version))) throw new OAuthError(400, "invalid_request");
+          const plan = await handedIn.edit(editTool, identity, version, manifest => mayUse(identity, manifest, toolPermission));
+          if (!plan) throw new OAuthError(404, "not_found");
+          res.setHeader("Cache-Control", "private, no-store");
+          res.setHeader("Content-Disposition", `attachment; filename="${editTool}-${version ?? plan.published.version}.json"`);
+          return json(res, 200, plan);
         }
         // May whoever is looking use this tool now, and in which version? The relay asks before each read, so that
         // withdrawing the permission or publishing another version also cuts off a box already open. What they may not:

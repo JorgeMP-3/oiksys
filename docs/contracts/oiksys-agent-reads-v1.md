@@ -9,7 +9,7 @@ Nothing is written for this. Each answer to an agent already leaves its line in 
 | What it is | Where it is kept | In the answer |
 |---|---|---|
 | The texts of a client were given to an agent, also when there was none yet | [`oiksys_context_reads`](oiksys-context-v1.md#for-the-agent-of-a-person), with a client | `known` |
-| A request about a client was given to an agent: `read`, and `drafted`, whose answer carries the question | [`oiksys_request_log`](oiksys-requests-v1.md#what-is-recorded), with a connection. The client is that of the request, also of one deleted since | `questions` |
+| A request about a client was given to an agent: `read`, and `drafted` and `prepared_message`, whose answer carries the question | [`oiksys_request_log`](oiksys-requests-v1.md#what-is-recorded), with a connection. The client is that of the request, also of one deleted since | `questions` |
 
 They are two different things to have read, and one call may be both: a request whose answer is a text of the client leaves the two.
 

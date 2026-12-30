@@ -787,6 +787,11 @@ The agent may remember earlier answers.
 for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
 contains the date and time in the company zone. The reason remains private.
 
+**Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.0 or later. Give the person **Agentes → Editar**
+and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora
+de una cita» in **Mi perfil**. Ask «Pasa la cita de la panadería al martes a las doce». Check the client, reason and both times
+in **Inicio**. Only «Mover la cita» there [changes the appointment](contracts/oiksys-proposals-v1.md#moving-an-appointment).
+
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that
 agent is refused, and so is renewing its access. To come back, the person pastes the same line again. In the one of

@@ -49,7 +49,7 @@ function resolve(fields, given, clients, named, at = "") {
     else if (spec.type === "date") out[name] = realDay(value) ? value : wrong(name);
     else if (spec.type === "client") {
       if (!text(value, 200) || /[\p{Cc}\p{Cf}]/u.test(value)) wrong(name);
-      out[name] = reach(clientCalled(clients, value)).id;
+      out[name] = reach(clientCalled(clients, value, { part: true })).id;
     } else if (spec.type === "project-item") {
       const [project, item, ...rest] = typeof value === "string" ? value.split(".") : [];
       if (rest.length || !UUID.test(project) || !UUID.test(item)) wrong(name);
@@ -122,7 +122,7 @@ export class Proposals {
   /** Every client that this person reaches in the program now. `does`: whether they may do this change there. */
   async clients(tx, person, op) {
     const of = (app, action, projects) => this.permissions.clients(person, app, action, tx, projects);
-    const listed = new Set((await of("clientes", "leer")).clientes), reads = await of(op.dueno, "leer", true), does = new Set((await of(op.dueno, op.permission)).clientes);
+    const listed = new Set((await of("clientes", "leer")).clientes), reads = await of(op.dueno, "leer", op.leaves), does = new Set((await of(op.dueno, op.permission)).clientes);
     const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id", [reads.clientes.filter(id => listed.has(id))]);
     return rows.map(row => ({ ...row, project: reads.proyectos?.[row.id] ?? null, does: does.has(row.id) }));
   }
@@ -250,7 +250,7 @@ export class Proposals {
     if (waits && !open) return null;
     const clients = open?.clients ?? (op ? await this.still(tx, row.person_id, op, JSON.parse(row.named), true) : new Map()), one = active.find(({ id }) => id === row.connection_id);
     const shown = { id: row.id, operation: row.operation, purpose: op?.purpose ?? null, program: row.program, verified: Boolean(one?.verified) && one.program === row.program,
-      at: iso(row.made), state: row.result, leaves: op?.program ?? null, undo: op?.undo ?? false,
+      at: iso(row.made), state: row.result, leaves: op?.leaves ? op.program : null, undo: op?.undo ?? false,
       parts: parts.map(part => {
         const client = clients.get(part.client_id), words = client && part.shown ? JSON.parse(part.shown) : null, outcome = part.outcome ? JSON.parse(part.outcome) : null;
         return { client: client ? { id: client.id, name: client.name } : null, things: part.things, items: words?.items ?? null, text: words?.text ?? null, without: words?.without ?? null,

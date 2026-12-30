@@ -20,6 +20,21 @@ directory. After a cut, `start` removes any unfinished staging before backups re
 collector to look now and receive a status. The key stays out of responses, pages, logs and trial files.
 The same goes for the key of the application that an owner [connects from Administración](#connecting-github).
 
+## From the kit
+
+`proponer` retains the commit from which the work started in the local `.oiksys-repository.json`. Saving a draft does not advance it. The confirmation covers the destination, the starting point, the source including the audience and the built tree. A new delivery requires the expected tip of `main` and an atomic fast-forward of the branch with a new tag. A retry of an identical tag and tree succeeds without another commit.
+
+For a colleague, the private ZIP carries a versioned `oiksys-transfer-v2` header in `PROPUESTA.md`: tool reference, tree, source commit, expected tip and previous proposed tree (`-` for absent fields), then optionally base64url of a JSON pair of requester and restored version. A maker without an account can continue if the last file they prepared has exactly the tree now at the tip. The colleague confirms the header and tree together. Older files must be proposed again. These are safeguards against accidentally losing work. They grant no authority and cannot prevent a writer bypassing the kit.
+
+## Changing a published tool
+
+`GET /api/herramientas/v1/{nombre}/edicion` downloads a private, uncached JSON file. It requires a team session and current use of the tool, or administration. Guests and probe sessions have no access. An administrator may request `?version=0.1.0` for a previously published version, including while withdrawn. A private, present, unarchived repository and an unchanged tag pinned to the published source are required. No access or missing publication gives 404. Bad parameters give 400.
+
+- `schema_version: "oiksys-edit.v1"`, `name`, `repository`, `requested` (the signed-in display name or null), `published: {version, commit}` and `restore` (same shape or null). The live link, or last withdrawn link for an administrator, chooses the publication. A pending registration is never the starting point.
+- `reviewed` is SHA-256 of JSON.stringify of the most recently reviewed tip (published commit, or the latest returned delivery's commit). This lets the agent compare with Git without revealing a trial digest, an unpublished source identifier, a return note or any credentials. An unmatched tip stops the kit until the other proposal has been decided and a fresh file obtained.
+- `continuar` reads only known source files into a new directory, gives them a higher number and optionally runs Git's three-way file merge with a local copy. Restoration reads the selected source. Both require a new proposal, build, trial and explicit publication. A changed publication that no longer matches the delivery's recorded base gives 409 `base_changed` on update. This also covers a returned version published while another is being prepared.
+- A file is a reference for the kit. It grants no Git or portal rights. The collector still only reads. Anyone able to write Git directly can bypass the kit's merge check. A human must review the source.
+
 ## What the collector leaves
 
 ```text
@@ -125,9 +140,10 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
   that change, and is `null` if there is none.
 - `has` and `holds`, only with something `published`: who has it now, and the name of that, for withdrawing it.
 - `withdrawn` is `{version, at, by}` while the tool is withdrawn, also in an `update`. There, `begins` is everybody who will have it.
-- `owner` is what the manifest says. It proves nothing and gives no permission, so the pages say it as «Según su archivo, la hizo…». `owner_before`, only in an
+- `owner` is what the manifest says. It proves nothing and gives no permission, so the pages say it as «Según su archivo, responde…». `owner_before`, only in an
   `update`: `{name, same_name}`, who made the version in use by its own file, if it is not the same name and address, and `null` if it is. Whoever administers reads both
-  names before publishing. `same_name` is true if only the address is another. Which account of GitHub uploaded it is not shown: only the real GitHub can tell.
+  names before publishing. `same_name` is true if only the address is another. The responsible person can differ from the requester or submitter.
+- `history` is the accepted deliveries in a private, available repository, newest first. Each has `version`, `requested`, `submitted`, `owner`, `restore` (a version number), `published` (null or `{by, at}`) and `recoverable`. Unknown names and source versions are null. The collector reads the kit’s `Delivery:` JSON line on the tag commit and the responsible person from its manifest. These names are claims. The publisher comes from the authenticated registration in `tool_bundles`. A moved tag is ineligible for recovery. A reclaimed trial keeps its history. Older entries may have no attribution.
 - `reader` and `returned`, only in a `new` or an `update`: who would read why it is returned, and what was said if it was
   (`{reason, at, by, reader}`, with names). `arrived` is when its copy came.
 
