@@ -31,7 +31,8 @@ export default catalogue({
     changed: (who) => `${who || "Alguien"} lo ha cambiado mientras escribías. Lo tuyo sigue aquí: si lo guardas, queda en su lugar.`, unread: "Alguien lo ha cambiado antes y no se ha podido leer qué pone. Prueba otra vez.",
   },
   down: phrase`No se han podido leer los datos de ${agree("este", "esta")} cliente.`,
-  removed: (name) => `Has quitado a ${name}`, did: { card: "Guardado", contact: "Guardado", removed: "Quitado", kept: "No se ha quitado" },
+  removed: (name) => `Has quitado a ${name}`, did: { card: "Guardado", contact: "Guardado", removed: "Quitado", kept: "No se ha quitado", waits: "Te sigue esperando" },
+  decided: { sending: "Enviando tu respuesta…" },
   ago: { now: "Ahora mismo", minutes: (n) => (n === 1 ? "Hace un minuto" : `Hace ${n} minutos`) },
   // The answer to a question that comes from a note, under it.
   answer: {

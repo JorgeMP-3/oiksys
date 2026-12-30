@@ -72,7 +72,7 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
  * @param {{ clients: object, context: ReturnType<typeof import("./clients-context.js").createContext>, blocks: object[], data: object, costs: Function, manages: boolean, connect?: () => Promise<string | null>, administrators?: () => Promise<string | null> }} o
  *   connect: where this person connects their account with Plane, or null when only who administers can. administrators: their names, in words
  */
-export function mountClients(place, { clients, context, card, people, notes, decisions, asks, open, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
+export function mountClients(place, { clients, context, card, people, notes, decisions, decided = () => false, asks, open, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
   // What is only of this screen: whether the blocks of the open client are out, and the question that is open.
   const ui = { whole: false, filter: false, connect: undefined }, seen = { open: null, focus: null, problem: null, waits: "" }, at = heights(), left = settling(place, ".is-own");
   let question = null;
@@ -199,7 +199,7 @@ export function mountClients(place, { clients, context, card, people, notes, dec
     const link = location.origin + location.pathname + clients.link(one.id), copy = (what, did) => navigator.clipboard.writeText(what).then(() => clients.tell(did, one.name), () => clients.tell(did === "link" ? "notCopied" : "notCopiedReference", what));
     return [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }];
   }
-  const client = clientView({ clients, data, blocks, known, card, people, blockOf, period, away, refOf, notRead, names: namesOf, fits, acts, open, draw: () => draw() });
+  const client = clientView({ clients, data, blocks, known, card, people, decided, blockOf, period, away, refOf, notRead, names: namesOf, fits, acts, open, draw: () => draw() });
   /** What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. */
   function page(one) {
     ui.whole ||= !clients.workReading() && !blocks.some((block) => fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
@@ -229,6 +229,19 @@ export function mountClients(place, { clients, context, card, people, notes, dec
   }
 
   // ── The page ──────────────────────────────────────────────────────────────
+  /** An answer about a piece can be taken back while it is on its way, also with the piece closed. */
+  function sending() {
+    const held = decisions.held(), last = held ?? decisions.last();
+    return last?.action === "answer" && (held || last.kind === "sending") ? doneLine({ done: { title: last.title }, name: C.decided.sending, undo: held ? takeBack : undefined, dismiss: decisions.flush }) : null;
+  }
+  function takeBack() {
+    const one = decisions.undo(), here = clients.client();
+    if (!one) return;
+    clients.tell("waits", one.title);
+    // What they had written is in front of them again.
+    if (one.words && here && clients.rowsOf(here.id).some(({ key }) => key === one.key)) client.again(here, one);
+    else document.querySelector(".ok-cl-press button")?.focus({ preventScroll: true });
+  }
   // The rows grow when what waits for each client arrives: not under a finger.
   const draw = unmoved(place, () => {
     const state = clients.state(), { list: all, chosen, done, focus } = state, one = clients.client(), side = chosen.kind !== "list" && all.kind === "ready", open = one && side ? one.id : null, opened = open !== seen.open;
@@ -243,7 +256,7 @@ export function mountClients(place, { clients, context, card, people, notes, dec
     render(html`<div class="ok-split is-clients" ?data-side=${side}>
       ${list()}
       ${keyed(open, !side ? nothing : one ? page(one) : html`<article class="ok-panel">${empty(t.unknown, button({ label: t.list, click: () => clients.open(null) }))}</article>`)}
-      ${leaving ? doneLine({ done: { title: "" }, name: C.removed(leaving.name), undo: card.undo, dismiss: card.leave }) : doneLine({ done, name: done && (t.did[done.action] ?? K.did[done.action] ?? C.did[done.action]), problem: done?.problem?.kind === "unseen" ? lacking(1) : undefined, undo: done?.undo && clients.undo, dismiss: clients.dismiss })}
+      ${leaving ? doneLine({ done: { title: "" }, name: C.removed(leaving.name), undo: card.undo, dismiss: card.leave }) : sending() ?? doneLine({ done, name: done && (done.past ?? t.did[done.action] ?? K.did[done.action] ?? C.did[done.action]), problem: done?.problem?.kind === "unseen" ? lacking(1) : undefined, undo: done?.undo && clients.undo, dismiss: clients.dismiss })}
     </div>`, place);
     // What waits changes with each source that answers: nothing comes up under the finger.
     const waits = open ? clients.workOf(open).map(({ key }) => key).join(" ") : "";
