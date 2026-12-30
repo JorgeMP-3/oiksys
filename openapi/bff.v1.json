@@ -12232,6 +12232,7 @@
                           "reads": { "type": "array", "items": {
                             "type": "object", "required": ["id", "purpose", "stamp", "allowed"], "additionalProperties": false,
                             "properties": {
+                              "disabled": { "type": "string", "minLength": 1, "description": "Program disabled for agents by the company" },
                               "id": { "type": "string" }, "purpose": { "type": "string" },
                               "stamp": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "allowed": { "type": "boolean" }
                             }
@@ -12239,6 +12240,7 @@
                           "proposals": { "type": "array", "items": {
                             "type": "object", "required": ["id", "purpose", "stamp", "allowed", "proposal"], "additionalProperties": false,
                             "properties": {
+                              "disabled": { "type": "string", "minLength": 1, "description": "Program disabled for agents by the company" },
                               "id": { "type": "string" }, "purpose": { "type": "string" },
                               "stamp": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "allowed": { "type": "boolean" }, "proposal": { "const": true }
                             }
@@ -16831,9 +16833,15 @@
           }
         } } } },
         "responses": {
-          "200": { "description": "Permitted operations only", "content": { "application/json": { "schema": {
+          "200": { "description": "Permitted operations and explanations for programs already available to this connection", "content": { "application/json": { "schema": {
             "type": "object", "required": ["operations"], "properties": {
               "disabled": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+              "missing_permissions": { "type": "array", "items": {
+                "type": "object", "additionalProperties": false, "required": ["app", "purpose", "permission"],
+                "properties": {
+                  "app": { "type": "string" }, "purpose": { "type": "string" }, "permission": { "type": "string" }
+                }
+              } },
               "operations": { "type": "array", "items": {
                 "type": "object", "additionalProperties": false, "required": ["id", "purpose", "inputs"],
                 "properties": {
