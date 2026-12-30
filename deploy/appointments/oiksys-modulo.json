@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "appointments",
   "tipo": "aplicacion",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "titulo": "Citas",
   "descripcion": "Quién viene cada día, a qué hora y para qué.",
   "ruta": "/citas/",
@@ -18,6 +18,19 @@
     "output": { "maxItems": 1, "statuses": ["complete"], "fields": {
       "date": { "type": "date" }, "time": { "type": "time" }
     } }
+  }, {
+    "id": "appointments.move", "version": "1", "dueno": "appointments", "tipo": "accion",
+    "purpose": "Preparar un cambio de día u hora de una cita",
+    "permisos": ["appointments:editar"], "por_cliente": true, "datos_personales": true,
+    "input": {
+      "client": { "type": "client", "action": "editar" },
+      "date": { "type": "date", "help": "New date, YYYY-MM-DD" },
+      "time": { "type": "string", "maxLength": 5, "help": "New time, HH:MM on the company clock" },
+      "from_date": { "type": "date", "optional": true, "help": "Leave both from_date and from_time out for the next appointment. For another one, give the original date and time the person named" },
+      "from_time": { "type": "string", "maxLength": 5, "optional": true, "help": "Original time, HH:MM, only with from_date" }
+    },
+    "prepare": "/api/citas/v1/propuesta", "do": "/api/citas/v1/aprobada", "check": "/api/citas/v1/hecha",
+    "leaves": false, "undo": false, "shows": ["title"], "maxItems": 1
   }],
   "datos_propios": { "base": "SQLite", "que": "El día, la hora y el motivo de cada cita, y quién la apuntó", "datos_personales": true, "retencion_dias": 730 },
   "publicacion": { "nivel": "general" },

@@ -29,6 +29,11 @@ LOOK = ('No confirmation. Do not retry or report a change. Tell the person to lo
         'If it is not there, nothing was prepared and they can ask you again.')
 # Why a list of changes was not prepared. The person has every client that is named here, so it can be said.
 CHANGE_REFUSALS = {
+    'no_appointment': 'There is no matching upcoming appointment. Check «Citas» with the person.',
+    'ambiguous_slot': 'More than one appointment starts then. Ask the person to move the right one in «Citas».',
+    'same_slot': 'The appointment is already at that time.',
+    'past_slot': 'The proposed time has passed. Ask for a future date and time.',
+    'invalid_slot': 'Use YYYY-MM-DD and HH:MM. For a specific appointment give both from_date and from_time.',
     'no_project': 'That client has no project in Plane yet. Whoever administers links it in «Clientes».',
     'same_client': 'The piece is already of that client. Ask which other client they mean.',
     'repeated': 'The same client is there twice. Ask which one they mean.',
@@ -176,7 +181,7 @@ def register(server, bridge):
             where = f' Look at `{field}`.' if re.fullmatch(r'[a-z0-9_.]{1,80}', field) else ''
             return f'No change prepared. The input is not the one that `list_app_reads` gives for this change.{where} Correct it once.'
         if status in (403, 404):
-            return ('No change prepared. Explain all possibilities without guessing: no single client or task that this person has matches, '
+            return ('No change prepared. Explain all possibilities without guessing: no single client or item that this person has matches, '
                     'or permission is missing. Ask for the full name. Do not try other names.')
         if status == 429 and code == 'try_later':
             return 'Plane is busy. Ask again in a minute. Do not retry automatically.'
@@ -213,7 +218,9 @@ def register(server, bridge):
             if body['result'] != 'prepared' or body['operation'] != operation:
                 raise ToolError(LOOK)
             clients = [{key: one[key] for key in ('name', 'things', 'without')} for one in body['clients']]
-            message = 'Waiting for the person to read and approve it in «Te toca», all of it with one yes. It waits there for 24 hours. NOTHING has been created yet. Say the whole name of each client.'
+            effect = 'The appointment has NOT moved yet.' if operation == 'appointments.move@1' else 'NOTHING has been created yet.'
+            message = ('Waiting for the person to read and approve it in «Te toca», all of it with one yes. '
+                       f'It waits there for 24 hours. {effect} Say the whole name of each client.')
             if any(one['without'] for one in clients):
                 message += ' Where `without` is true something does not go to that client: the person sees what in «Te toca».'
             return {'result': 'prepared', 'subject': body['subject'], 'things': body['things'], 'clients': clients,

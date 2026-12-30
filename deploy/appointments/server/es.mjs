@@ -2,11 +2,16 @@
 // with a word of its own for its clients reads that one (docs/contracts/oiksys-shell-v1.md). What the server says has no such word.
 const { clientText = (text) => text, agree = (masculine) => masculine } = globalThis.oiksysWords ?? {};
 const refused = clientText("Ya no puedes apuntar citas de ese cliente. Lo da quien administra, en Administración.");
+const dayOf = (date, other = "") => new Date(date + "T12:00:00Z").toLocaleDateString("es-ES",
+  { timeZone: "UTC", weekday: "long", day: "numeric", ...(date.slice(0, 7) !== other.slice(0, 7) && { month: "long" }),
+    ...(date.slice(0, 4) !== other.slice(0, 4) && { year: "numeric" }) }).replace(",", "");
 
 export default {
   title: "Citas", make: "Nueva cita", loading: "Cargando las citas…", home: "Volver a Inicio",
   previous: "Semana anterior", next: "Semana siguiente", today: "Hoy", none: "No hay citas esta semana.", noneToday: "Hoy no hay citas.",
   row: (time, reason) => `${time} · ${reason}`, visit: (day, time, reason) => `${day} · ${time} · ${reason}`,
+  reschedule: (from, to) => from.date === to.date ? `del ${dayOf(from.date)}, de las ${from.time} a las ${to.time}`
+    : `del ${dayOf(from.date, to.date)} a las ${from.time} al ${dayOf(to.date)} a las ${to.time}`,
   last: "Última cita", unmarked: "Última sin marcar", coming: "Próxima cita", hidden: "Sin nombre",
   // What the search of the portal says of one. `kind`: any of them is found by it.
   found: { kind: "cita", came: "Vino", unmarked: "Sin marcar si vino" },

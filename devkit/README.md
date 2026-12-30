@@ -65,6 +65,7 @@ From the folder of the tool:
 | Command | What it does |
 |---|---|
 | `cuenta` | Explains [first sign-in](publishing.md#what-the-person-needs) in two sentences without connecting |
+| `continuar <file.json> <new directory> [--reunir <local directory>]` | [Change or recover a published tool](publishing.md#change-a-published-tool) using the file from Herramientas |
 | `entorno` | Checks Node, pnpm, Git and, optional, GitHub's `gh` |
 | `crear <name> [--titulo "…"] [--completo [--alcance persona\|herramienta\|cliente]]` | Makes a tool from a template, in `herramientas/<name>/` |
 | `preparar <folder> [--no-publicadas]` | Writes its `oiksys/` folder again: do it when the kit changes |

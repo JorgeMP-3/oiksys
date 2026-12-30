@@ -14,6 +14,7 @@ import { WRITTEN_GUIDES } from "../src/guides.mjs";
 import { personMenu } from "../src/person-menu.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 import H from "../public/_frame/v1/es-help.js";
+import { NOW } from "../public/_frame/v1/help-model.js";
 import { PARTS } from "../public/_frame/v1/profile-rows.js";
 import P from "../public/_frame/v1/es-profile.js";
 import T from "../public/_frame/v1/es.js";
@@ -51,11 +52,11 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=|\{[a-zA-Z]+\}/, "no bridge, no inline styles and no marker without a value");
 
-  // Ayuda answers it in a few lines, and leads from there to this page (tests/frame-first-day-guide.test.mjs says the same of its own).
+  // Ayuda has no answer of its own for it any more: «Qué hay en cada sitio» says where each thing is, and the address of the
+  // answer that is gone opens that one (NOW, help-model.js). Inicio leads here while the installation says the interface is new.
   const guides = await (await on.request("/next/guias/", cookie)).text();
   const { guides: written, whole } = JSON.parse(/data-ok-help="([^"]*)"/.exec(guides)[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&"));
-  assert.equal(whole.interfaz, INTERFACE_GUIDE);
-  assert.equal(H.answers.interfaz[1], "La interfaz nueva");
+  assert.deepEqual([whole.interfaz, Object.hasOwn(H.answers, "interfaz"), NOW.interfaz, Object.hasOwn(H.answers, NOW.interfaz)], [undefined, false, "sitios", true]);
   assert.deepEqual(written.filter((one) => one.href && !one.href.startsWith("/next/")), [], "no written guide leads to the earlier frame");
   // A video recorded with the interface of before (content/guides.json, old_interface) says so, and so do the two whose
   // steps are told again (es-help.js, `retold`). The two that only showed that interface are not here: an answer took the
@@ -145,16 +146,18 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   assert.doesNotMatch(text.replace("El menú ya no se agrupa por áreas", ""), /tu panel|por áreas|agrupan sus aplicaciones/, "what the interface of before had");
 
   // The search: what it finds, how many letters and its keys are the ones of the script and of its texts.
-  const shell = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8"), search = await readFile(join(root, "public/_frame/v1/search.js"), "utf8");
+  const way = await readFile(join(root, "public/_frame/v1/search-open.js"), "utf8"), search = await readFile(join(root, "public/_frame/v1/search.js"), "utf8");
   // What it finds is taken from the box's own words, so it follows them when the box finds more.
   assert.match(T.search.hint, /^Buscar \S/);
-  assert.ok(text.includes(`Encuentra ${T.search.hint.slice("Buscar ".length)}.`) && text.includes("Escribe al menos dos letras") && T.search.short === "Escribe al menos dos letras");
-  assert.match(shell, /event\.key === "\/" \? [^\n]* : event\.key\.toLowerCase\(\) === "k" && \(event\.ctrlKey \|\| event\.metaKey\)/);
+  assert.ok(text.includes(`Encuentra ${T.search.hint.slice("Buscar ".length)}.`) && text.includes("escribe al menos dos letras") && T.search.short === "Escribe al menos dos letras");
+  assert.match(way, /key === "\/" \? [^\n]* : key\.toLowerCase\(\) === "k" && \(ctrlKey \|\| metaKey\)/);
+  assert.ok(text.includes("Pulsa «/» en cualquier página"));
   assert.ok(text.includes("/Va al buscador. También Ctrl+K, o ⌘+K en un Mac."));
   assert.match(search, /event\.key === "ArrowDown" \|\| event\.key === "ArrowUp"/);
   assert.match(search, /event\.key !== "Enter"/);
-  assert.ok(text.includes("muévete con las flechas y pulsa Intro"));
-  assert.ok(search.includes('event.key === "Escape"') && text.includes("⌘+K en un Mac. Esc lo cierra."));
+  assert.ok(text.includes("elige con las flechas e Intro"));
+  // A dialog opened so closes with Esc by itself.
+  assert.ok(way.includes("layer.showModal()") && /<dialog [^>]*data-ok-search-layer/.test(await readFile(join(root, "src/render-search.mjs"), "utf8")) && text.includes("⌘+K en un Mac. Esc lo cierra."));
   // In the lists of Inicio and Clientes: the arrows go from one row to another, and Esc closes what is open beside.
   assert.match(await readFile(join(root, "public/_frame/v1/work-controls.js"), "utf8"), /\{ ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 \}/);
   assert.ok(text.includes("FlechasEn una lista, pasan de una fila a otra.") && text.includes("EscCierra lo que tengas abierto al lado de la lista."));

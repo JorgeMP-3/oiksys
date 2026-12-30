@@ -1,7 +1,7 @@
 // OikSys frame v1 · the answers of Ayuda, for the search of any page. Ayuda is written by the server for each person, with the
 // answers and the guides of their company: it is read once, when somebody searches, and its own rules say which ones are for them
 // (help-model.js). No DOM here but the reading of that page.
-import { guidesFor, hasOf, having } from "./help-model.js";
+import { guidesFor, hasOf, having, saidBy } from "./help-model.js";
 import { ask } from "./session.js";
 import { fold } from "./search-model.js";
 import W from "./es-work.js";
@@ -16,10 +16,9 @@ export function aboutIn(html, parse = (text) => new DOMParser().parseFromString(
 }
 /** The answers for this person, in the order of Ayuda: { id, title, about, also }. `session`: what only the session says, as in help.js; null when it could not be read. */
 export function answersOf(about, data, session) {
-  const items = (data.catalogue ?? []).flatMap((group) => group.items), clients = items.find((item) => item.id === "clients")?.label ?? "", { capabilities: can } = session ?? {};
+  const items = (data.catalogue ?? []).flatMap((group) => group.items), clients = items.find((item) => item.id === "clients")?.label ?? "";
   const names = { who: H.problems.anyone, own: data.can?.includes("own_permissions") === true, clients, all: W.frame.all, me: H.me.name, mine: W.home.views.mine, arrived: W.home.views.arrived };
-  const own = session ? { views: session.views === true, keys: about.tokens && can?.personal_tokens === true, invitations: can?.invitations === true, noInvitations: can?.invitations !== true } : {};
-  const known = { ...about, ...own, wide: true };
+  const known = { ...about, ...(session && saidBy(session, about)), wide: true };
   return guidesFor(known, hasOf(data, known), names).flatMap((group) => group.items);
 }
 /** The ones a text names: by their title, their line or the other words they have, never by a step. A title goes first. */
