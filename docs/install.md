@@ -367,7 +367,7 @@ Appointments of more than 730 days ago are deleted. To take the application away
 **What Citas does not do**, to know it before a company counts on it:
 
 - **It does not say that two appointments clash.** It knows the client, the day and the time, and not who attends, where or for
-  how long. Two at the same time are saved without a warning.
+  how long. Two at the same time are saved without a warning. Only [a move that an agent prepares](contracts/oiksys-proposals-v1.md#moving-an-appointment) warns its person.
 - **It does not repeat an appointment.** A weekly class is noted once for each week.
 - **It does not divide a client.** Whoever sees the appointments of a client sees all of them, with what each one is for, and
   «Ha llegado» is also for all. For a part that not everybody may see, register another client.
@@ -628,7 +628,6 @@ sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs IDENTIFIER
 
 **What Campañas does not do**, to know it before a company counts on it:
 
-- **It does not say who.** An application does not receive the names of people yet: it says «tú» or «otra persona», and keeps the identifier.
 - **An approval is not taken back**, and nobody deletes a piece from the page nor gives it another name. If something is wrong, another version is uploaded.
 - **It takes pictures only.** Of a PDF or a video, a picture of it is uploaded.
 - **It is for the team.** A client who signs in as a guest does not open it.
