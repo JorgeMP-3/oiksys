@@ -298,7 +298,5 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     point: (is) => { const first = state.view === "mine" && !state.open && flat(listsOf([...rows(), ...held()], { now: now(), timeZone }), "mine").find(is); if (first) set({ only: kept(""), ...letIn(), focus: { key: first.key, at: Date.now() } }); },
     /** The network is back: what could not be read is asked for again. */
     back: track(() => Promise.all(Object.keys(state.sources).filter((id) => state.sources[id].kind === "down").map((id) => load(id)))),
-    /** Everything in the lists, for the search box. */
-    found: () => ["mine", "arrived"].flatMap((view) => flat(whole_, view).map((row) => ({ title: row.title, url: addressOf("", { view, open: row.key }), context: T.home.views[view] }))),
   };
 }

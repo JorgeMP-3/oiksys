@@ -111,7 +111,9 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
   ];
 }
 
-export async function search(adapters, context, timeoutMs = SEARCH_TIMEOUT_MS) {
+/** `mark`: what this person may do now, as one text (`permissions.mark`). Without it, or if it comes late, the answer does not have it. */
+export async function search(adapters, context, timeoutMs = SEARCH_TIMEOUT_MS, mark = null) {
+  const marked = mark && Promise.race([Promise.resolve().then(mark).catch(() => null), new Promise(resolve => { setTimeout(resolve, timeoutMs, null).unref(); })]);
   const sections = await Promise.all(adapters.map(async adapter => {
     let timer;
     try {
@@ -125,5 +127,6 @@ export async function search(adapters, context, timeoutMs = SEARCH_TIMEOUT_MS) {
       return {fuente:adapter.fuente, estado:'error', resultados:[]};
     } finally { clearTimeout(timer); }
   }));
-  return {schema_version:'oiksys-busqueda.v1', fuentes:sections};
+  const marks = await marked;
+  return {schema_version:'oiksys-busqueda.v1', fuentes:sections, ...(marks ? {permisos:marks} : {})};
 }

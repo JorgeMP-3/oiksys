@@ -400,19 +400,24 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.deepEqual([escape.prevented, page.panel.hidden, page.input.getAttribute("aria-expanded"), page.open.getAttribute("aria-expanded"), page.box.hasAttribute("data-open"), page.input.hasAttribute("aria-activedescendant"), page.active === page.outside, page.input.value],
       [true, true, "false", "false", false, false, true, "mot"]);
     assert.equal(press("Escape").prevented, false);
-    // Coming back shows the same list without asking again; ↓ opens a closed list.
+    // Nothing of what was found stays in the closed box: a client may not be theirs any more when they come back, so it is asked again.
+    assert.deepEqual([page.options().length, page.note.textContent], [0, ""]);
     page.input.focus();
-    assert.deepEqual([page.panel.hidden, page.options().length, page.asked.length], [false, 1, 2]);
+    assert.deepEqual([page.panel.hidden, page.options().length, page.asked.length], [false, 0, 2]);
+    t.mock.timers.tick(200);
+    page.asked[2].answer(200, answer([client("cl_levante", "Panadería Calamiga")], []));
+    await settled();
+    assert.deepEqual([page.options().length, page.asked.length], [1, 3]);
     // The mouse on the list does not take the focus; leaving the box closes it, and takes back what was being asked.
     assert.equal(page.panel.fire("mousedown").prevented, true);
     page.type("moto");
     t.mock.timers.tick(200);
     page.outside.focus();
-    assert.deepEqual([page.panel.hidden, page.asked[2].signal.aborted, page.box.hasAttribute("data-open")], [true, true, false]);
+    assert.deepEqual([page.panel.hidden, page.asked[3].signal.aborted, page.box.hasAttribute("data-open")], [true, true, false]);
     // What was left half-way is asked again on the way back.
     page.input.focus();
     t.mock.timers.tick(200);
-    assert.deepEqual([page.panel.hidden, page.asked.length, page.asked[3].url], [false, 4, "/api/bff/v1/buscar?q=moto"]);
+    assert.deepEqual([page.panel.hidden, page.asked.length, page.asked[4].url], [false, 5, "/api/bff/v1/buscar?q=moto"]);
     // The button of narrow screens closes it too, and the focus goes back to where it came from.
     page.close.fire("click");
     assert.deepEqual([page.panel.hidden, page.active === page.outside], [true, true]);
