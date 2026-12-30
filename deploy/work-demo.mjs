@@ -1,7 +1,6 @@
 // What the invented agency answers about the work of a person: the reads Inicio and Clientes are drawn from, in the shape
 // their owners give them today. It is only for the examples. Everything is kept in memory and shared by whoever opens the
 // example. Dates are counted from today.
-import { approvalRequest } from "../src/format-approvals.mjs";
 
 const ZONE = "Europe/Madrid", DAY_MS = 86400_000;
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -50,7 +49,7 @@ const START = {
       { id: "n2", kind: "state", who: "luis", piece: "Vídeo de Elena en la óptica", value: "En revisión", client: client(1), text: "", ago: 4 },
       { id: "n3", kind: "comment", who: "marta", piece: "Banner de desayunos de equipo", client: client(2), text: "Ya está con el logotipo nuevo.", ago: 50, read: true },
     ],
-    agents: [{ id: uuid(901), agent: ["Agente de informes", agent("a")], title: "El resumen de la semana está listo", body: "Puedes consultar el coste por contacto de tus campañas.", ago: 6, link: "/next/resultados/" }],
+    agents: [{ id: uuid(901), agent: ["Agente de informes", agent("a")], title: "El resumen de la semana está listo", body: "Puedes consultar el coste por contacto de tus campañas.", ago: 6 }],
     offers: [{ id: "o1", name: "Oferta de la habitación Albor", client: client(0), state: "vencida", ads: ["Albor, imagen con precio", "Albor, vídeo corto", "Albor, carrusel"] }],
     alerts: [{ ad: "Salida tardía, carrusel", client: client(0), value: "la misma persona lo ha visto 4 veces" }, { ad: "Segunda montura gratis", client: client(1), value: "el contacto cuesta el doble que hace un mes" }],
   }),
@@ -61,7 +60,7 @@ const PHASE = { doing: "producing", todo: "briefing" };
 const VERDICT = { bad: "mal", warn: "vigilar" };
 const kindOf = (one) => (/^Vídeo/.test(one.name) ? "video" : "design");
 const ROUTES = {
-  "/api/sections/plan": "tasks", "/api/sections/studio": "pieces", "/api/sections/paid": "signals",
+  "/api/sections/plan": "tasks", "/pieces": "pieces", "/api/sections/paid": "signals",
   "/api/sections/notifications": "notifications", "/api/reception/v1/summary": "reception", "/api/agentes/v2/notices": "agents",
 };
 
@@ -79,7 +78,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
   const error = (status, code) => [status, { error: { code } }];
   const sources = company === "agency" ? Object.values(ROUTES) : [];
   function answer(method, url, body, context = {}) {
-    const { me = first, visible = clients, allowed = sources, approve = true, results = true } = context;
+    const { me = first, visible = clients, allowed = sources } = context;
     const directory = new Map(visible.map(c => [c.id, c]));
     const client = id => directory.has(id) ? { id, name: directory.get(id).name } : null;
     const projectOf = id => directory.get(id)?.plane_project_id ?? directory.get(id)?.plane ?? null;
@@ -104,7 +103,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
     const measured = (rowsOf) => clients.flatMap(({ id }, i) => (!directory.has(id) || !inPlane({ client: id }) || !FIGURES[i] || (query.has("project_id") && projectOf(id) !== query.get("project_id")) ? []
       : rowsOf(i).map(row => ({ client: client(id), project: { id: projectOf(id), name: client(id).name }, currency: "EUR", period: { from: day(-30), to: day(-1) }, ...row }))));
     const refused = source => !sources.includes(source) ? error(404, "not_found") : allowed.includes(source) ? null : error(403, "forbidden");
-    // The counts of Bandeja, each one only for who sees its department.
+    // The notice counts, each one only for who sees its department.
     if (method === "GET" && path === "/api/sections/notices") {
       if (!sources.length) return error(404, "not_found");
       const counted = (source, count) => (allowed.includes(source) ? { count, more: false } : undefined);
@@ -126,7 +125,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
           performance: measured(i => (ADVERTS[i] ?? []).map(([name, verdict, spend, cpl]) => ({ creative: { name }, verdict: VERDICT[verdict], metrics: { spend, leads: Math.round(spend / cpl), cpl } }))),
           pending: own.filter(one => PHASE[one.state]).map(one => ({ ...pieceOf(one), phase: PHASE[one.state] })),
           to_review: own.filter(one => one.state === "review" && inside(ago(one.ago))).map(one => ({
-            ...pieceOf(one), what: "format", note: one.note, author: person(one.author), reviewers: [person(one.author === olga ? luis : olga)], since: ago(one.ago), ...(approve ? { approval: approval(one) } : {}),
+            ...pieceOf(one), what: "format", note: one.note, author: person(one.author), reviewers: [person(one.author === olga ? luis : olga)], since: ago(one.ago),
           })) }];
       }
       if (route === "notifications") {
@@ -144,7 +143,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       }
       if (route === "agents") {
         const notices = world.agents.map(one => ({ id: one.id, agent_id: one.agent[1], agent_name: one.agent[0],
-          title: one.title, body: one.body, read: seen.has(me + one.id), created_at: ago(one.ago), link: results ? one.link : null }));
+          title: one.title, body: one.body, read: seen.has(me + one.id), created_at: ago(one.ago), link: null }));
         return [200, { schema_version: "oiksys.agents.v2", unread: notices.filter(one => !one.read).length, notices }];
       }
       return [200, { schema_version: "nexo-paid.v1", ready_to_publish: { items: ready() }, next_cursor: {},
@@ -152,24 +151,6 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
         alerts: { items: mine("alerts").map(one => ({ ad: { name: one.ad }, client: client(one.client), verdict: "vigilar", value: one.value })) },
         offer_alerts: { items: mine("offers").map(one => ({ work_item: { id: one.id, name: one.name },
           client: client(one.client), state: one.state, active_ads: one.ads.length, ads: one.ads.map(name => ({ name })) })) } }];
-    }
-    function approval(one) {
-      return { project_id: projectOf(one.client) ?? uuid(1), work_item_id: uuid(100 + one.n),
-        execution_id: uuid(one.n), expected_review_version: 0, expected_issue_revision: "2026-12-01T00:00:00Z", artifact_sha256: "a".repeat(64) };
-    }
-    if (method === "POST" && path === "/api/sections/studio/format-approvals") {
-      if (refused("pieces")) return refused("pieces");
-      if (!approve) return error(403, "forbidden");
-      try { approvalRequest(body, "demo"); } catch { return error(422, "invalid_request"); }
-      return [200, { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: body.items.map(item => {
-        const { execution_id } = item, one = mine("pieces").find(piece => uuid(piece.n) === execution_id);
-        const no = (code, status) => ({ execution_id, status: "failed", error: { code, status } });
-        if (!one) return no("not_found", 404);
-        if (one.author === me) return no("author_cannot_approve", 403);
-        if (one.state !== "review" || Object.entries(approval(one)).some(([key, expected]) => item[key] !== expected)) return no("changed", 409);
-        Object.assign(one, { state: "approved", approvedAt: now().toISOString() });
-        return { execution_id, status: "approved", review_version: 1 };
-      }) }];
     }
     const read = method === "POST" && /^\/api\/agentes\/v2\/notices\/([\w-]+)\/read$/.exec(path)?.[1];
     if (!read) return null;

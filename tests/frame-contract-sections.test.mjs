@@ -95,23 +95,18 @@ const project = { name: "Client", identifier: "CLI" };
 const counter = { count: 2, more: false };
 const row = { work_item: work, project, client: { name: "Client" }, ad: { name: "Ad" }, creative: { name: "Creative" }, name: "Work", href: "/demo/work/", date: "2026-11-01", due_date: "2026-11-01", phase: "producing", kind: "design", what: "proposal", assignees: [{ display_name: "Person" }], reviewers: [{ display_name: "Person" }], value: 1, formats: ["story"], verdict: { state: "vigilar" }, metrics: { spend: "10", impressions: 2, ctr: "2", leads: 1, cpl: "10" }, period: { from: "2026-11-01", to: "2026-11-02" }, currency: "EUR", delivery: { href: "/demo/work/" }, state: "vencida", valid_until: "2026-11-01", active_ads: 1, ads: [{ name: "Ad", href: "/demo/ad/" }] };
 const segment = { unit: "lead", status: "complete", table: { total: { total: { current: 2, previous: 1 } }, rows: [{ brand: "Brand", vehicle: "catalogue", channels: { total: { current: 2, previous: 1 } }, meta: { current: 2, previous: 1 } }] }, models: { rows: [{ brand: "Brand", model: "Model", vehicle: "catalogue", channels: { total: { current: 2, previous: 1 } } }] }, series: { granularity: "week", current: [], previous: [] } };
-const planner = JSON.parse(await readFile(new URL("./fixtures/planificador/noviembre.json", import.meta.url)));
 const sections = {
   notices: { schema_version: "nexo-avisos.v1", workspace_slug: "demo", inbox: counter, to_review: counter, ready_to_publish: counter, alerts: counter, offer_alerts: counter },
   notifications: { schema_version: "nexo-notificaciones.v1", workspace_slug: "demo", href: "/demo/notifications/", unread: { total: 2, mentions: 1 }, items: [{ kind: "state", value: "Done", actor: { display_name: "Person" }, work_item: work, project, created_at: "2026-11-01T09:00:00Z", read: false }] },
   inbox: { schema_version: "nexo-recepcion.v1", total: 1, next_cursor: { items: "next" }, items: [{ channel: "email", received_at: "2026-11-01T09:00:00Z", last_message_at: "2026-11-01T09:00:00Z", title: "Subject", summary: "Summary", sender: "Person", forwarded: false, unassigned: false, project, href: "/demo/inbox/" }] },
   plan: { schema_version: "nexo-plan.v1", workspace_slug: "demo", state: "available", areas: ["hoy", "ofertas", "recepcion"], items: [{ rank: 1, title: "Work", reason: "Due", href: "/demo/work/", urgent: true, scope: "personal", date: "2026-11-01", source: { section: "hoy" } }], sources: { hoy: { state: "available" } }, more: false },
-  planner,
-  studio: { schema_version: "nexo-estudio.v1", pending: [row], to_review: [row], performance: [row], next_cursor: { pending: "next", to_review: null, performance: null } },
   paid: { schema_version: "nexo-paid.v1", ready_to_publish: [row], stats: [row], alerts: [row], offer_alerts: [row], next_cursor: { ready_to_publish: null, stats: null, alerts: null, offer_alerts: "next" } },
-  results: { schema_version: "nexo-resultados.v1", report: { project_id: PROJECT, project_name: "Client", totals: [segment], sources: [{ name: "CRM", provider: "crm", tables: [segment] }] }, unavailable: [{ dimension: "comercial" }] },
 };
 const sectionKeys = {
   notices: "schema_version workspace_slug inbox to_review ready_to_publish alerts offer_alerts",
   notifications: "schema_version workspace_slug href unread items", inbox: "schema_version total next_cursor items",
-  plan: "schema_version workspace_slug state areas items sources more", planner: "schema_version generated_at today month previous_month periods projects current previous next_cursor decision",
-  studio: "schema_version pending to_review performance next_cursor", paid: "schema_version ready_to_publish stats alerts offer_alerts next_cursor",
-  results: "schema_version report unavailable",
+  plan: "schema_version workspace_slug state areas items sources more",
+  paid: "schema_version ready_to_publish stats alerts offer_alerts next_cursor",
 };
 // Unlike an equality assertion, this permits values to change while checking every
 // represented nested field and its type, including populated arrays and nullable cursors.
@@ -132,14 +127,13 @@ function shape(actual, sample, path = "response") {
 test("Section reads preserve the frame's Plane response fields and access rules", async t => {
   const f = await fixture(t), owner = await f.login(), guest = await f.login(PROJECT, 5);
   for (const [section, body] of Object.entries(sections)) {
-    const path = `/api/sections/${section}` + (section === "results" ? `?project_id=${PROJECT}&from=2026-10-01&to=2026-10-20&compare_from=2026-09-01&compare_to=2026-09-20` : "");
+    const path = `/api/sections/${section}`;
     f.setSectionBody(body);
     const anonymous = await f.request(path); assert.equal(anonymous.status, 401, path);
     const guestResponse = await f.request(path, { session: guest });
     assert.deepEqual(anonymous.body, { error: "authentication_required" });
-    if (section !== "results") assert.deepEqual(guestResponse.body, { error: "forbidden" });
-    assert.equal(guestResponse.status, section === "results" ? 200 : 403, path);
-    if (section === "results") { assert.deepEqual(Object.keys(guestResponse.body).sort(), sectionKeys[section].split(" ").sort()); shape(guestResponse.body, body, `${path} guest`); }
+    assert.deepEqual(guestResponse.body, { error: "forbidden" });
+    assert.equal(guestResponse.status, 403, path);
     const response = await f.request(path, { session: owner });
     assert.equal(response.status, 200, path);
     assert.deepEqual(Object.keys(response.body).sort(), sectionKeys[section].split(" ").sort(), path);

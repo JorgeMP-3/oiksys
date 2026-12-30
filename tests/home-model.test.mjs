@@ -1,18 +1,15 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, applicationRows, byClient, clientsIn, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, pieceRows, placeOf, proposalRows, receptionRows, signalRows, taskRows, onlyOf, unclear } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, clientsIn, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, placeOf, proposalRows, receptionRows, signalRows, taskRows, onlyOf, unclear } from "../public/_frame/v1/home-model.js";
 import { refsOf } from "../public/_frame/v1/client-id.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { longDay, shortDay } from "../public/_frame/v1/work-dates.js";
-import { approvalsOf } from "../public/format-candidates.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
 const tasks = (...items) => taskRows({ schema_version: "nexo-plan.v1", items: items.map((own) => ({ source: { section: "hoy" }, title: "Entregar", href: "/demo/1", ...own })) }, { link });
-const studio = (...to_review) => ({ schema_version: "nexo-estudio.v1", to_review });
-const approvalOf = (execution_id) => ({ project_id: "p", work_item_id: "w", execution_id, expected_review_version: 0, expected_issue_revision: "r", artifact_sha256: "a" });
 
 test("a task proposal identifies its agent, marks an unverified name and bounds what is drawn", () => {
   const agent = (program, verified) => proposalRows({ proposals: [{ id: "p", at: now.toISOString(), program, verified,
@@ -25,12 +22,6 @@ test("a task proposal identifies its agent, marks an unverified name and bounds 
 
 test("a task opens where it lives, whatever its answer says: OikSys changes nothing in Plane", () => {
   assert.deepEqual(tasks({}, { id: "t1", revision: 1, can: ["done", "assign"] }).map((row) => [row.actions, row.href]), [[["openPlane"], "https://plane.example/demo/1"], [["openPlane"], "https://plane.example/demo/1"]]);
-});
-
-test("a piece is decided only by whoever approves, and only with the data of its approval", () => {
-  const format = { what: "format", work_item: { name: "Banner", href: "/demo/2" }, project: { name: "Uno" }, approval: approvalOf("e1") }, proposal = { work_item: { name: "Propuesta", href: "/demo/3" }, what: "proposal" };
-  assert.deepEqual(pieceRows(studio(format), { link, approves: false }), []);
-  assert.deepEqual(pieceRows(studio(format, proposal), { link, approves: true }).map((row) => row.actions), [["review", "approve", "openPlane"], ["openPlane"]], "as Plane answers today");
 });
 
 test("a conversation opens in its application, and only at the address of one", () => {
@@ -80,16 +71,16 @@ test("without Recepción, what waits to be classified comes from Plane, with its
 });
 
 test("a list that is not the one of the contract is a failure, never an empty list", () => {
-  for (const read of [() => taskRows({}, { link }), () => pieceRows({ schema_version: "nexo-estudio.v1" }, { link }), () => pieceRows({ schema_version: "nexo-estudio.v1", to_review: { state: "unavailable", items: [] } }, { link, approves: true }), () => receptionRows({ items: [] }), () => notificationRows(null, { link }), () => signalRows({}, {})]) assert.throws(read, { status: 502 });
+  for (const read of [() => taskRows({}, { link }), () => receptionRows({ items: [] }), () => notificationRows(null, { link }), () => signalRows({}, {})]) assert.throws(read, { status: 502 });
 });
 
 test("work, decisions and signals are yours; what somebody said has arrived", () => {
-  const rows = [...tasks(...[["a", "2026-12-24"], ["b", "2026-12-25"], ["c", null], ["d", "2027-02-01"]].map(([id, date]) => ({ id, title: id, date }))), ...pieceRows(studio({ what: "format", work_item: { name: "Banner" }, approval: approvalOf("e") }), { link, approves: true }),
+  const rows = [...tasks(...[["a", "2026-12-24"], ["b", "2026-12-25"], ["c", null], ["d", "2027-02-01"]].map(([id, date]) => ({ id, title: id, date }))),
     ...agentRows([{ id: "n1", title: "Listo", created_at: "2026-12-25T08:00:00Z", read: false }, { id: "n2", title: "Visto", created_at: "2026-12-24T08:00:00Z", read: true }])];
   const lists = listsOf(rows, { now });
-  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.id)]), [["first", ["a"]], ["today", ["b", "e"]], ["later", ["d"]], ["undated", ["c"]]]);
+  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.id)]), [["first", ["a"]], ["today", ["b"]], ["later", ["d"]], ["undated", ["c"]]]);
   assert.deepEqual([lists.arrived, lists.seen].map((part) => part.map((row) => row.id)), [["n1"], ["n2"]]);
-  assert.equal(countOf(lists), 5);
+  assert.equal(countOf(lists), 4);
   assert.equal(nextTo(flat(lists, "mine"), "tasks:a"), "tasks:b");
   assert.equal(nextTo(flat(lists, "mine"), "tasks:c"), "tasks:d", "the last one leaves the focus in the one before");
 });
@@ -140,19 +131,6 @@ test("the adverts that go badly are one row, and it says whose each one is", () 
   assert.equal(read(["Nova", "Uno"], ["Otro", "Uno"])[0].client.name, "Uno");
 });
 
-test("a piece is approved from Inicio with the same rule as from Piezas: a format, with its whole approval, and once", () => {
-  const approval = approvalOf("e1"), item = (name, own = {}) => ({ what: "format", work_item: { name, href: "/demo/" + name }, approval, ...own });
-  const items = [item("formato"), item("propuesta", { what: "proposal", approval: approvalOf("e2") }), item("a medias", { approval: { execution_id: "e3" } }), item("repetida"), item("sin datos", { approval: undefined })];
-  const rows = pieceRows({ schema_version: "nexo-estudio.v1", to_review: items }, { link, approves: true });
-  assert.deepEqual(rows.map((row) => [row.title, row.actions.includes("approve")]), [["formato", true], ["propuesta", false], ["a medias", false], ["repetida", false], ["sin datos", false]]);
-  assert.deepEqual(rows.map((row) => Boolean(row.approval)), approvalsOf(items).map(Boolean));
-  assert.ok(rows.every((row) => row.actions.includes("openPlane")), "the rest open where they live");
-  assert.equal(new Set(rows.map((row) => row.key)).size, rows.length, "two rows are never the same one");
-  assert.deepEqual(rows.slice(0, 3).map((row) => row.key), ["pieces:e1", "pieces:e2", "pieces:e3"], "the page of a client leads by it also to the ones that only open");
-  assert.equal(pieceRows({ schema_version: "nexo-estudio.v1", to_review: [item("repetida", { what: "proposal" }), items[0]] }, { link, approves: true })[1].key, "pieces:e1", "of two with one execution, the one that is decided");
-  assert.deepEqual(pieceRows({ schema_version: "nexo-estudio.v1", to_review: items }, { link }), []);
-});
-
 test("signals are still readable in Inicio without linking to a retired page", async () => {
   const answer = { schema_version: "nexo-paid.v1", offer_alerts: { items: [{ work_item: { id: "o1", name: "Oferta" }, state: "vencida", active_ads: 1 }] }, alerts: { items: [{ ad: { name: "Anuncio" } }] }, ready_to_publish: { items: [{ work_item: { name: "Pieza" } }] } };
   const { sources } = homeReads({ data: { sources: ["signals"] }, read: async () => answer, pages: PAGES });
@@ -172,46 +150,22 @@ test("the address says the view, the open row and the client, and keeps what it 
 
 test("the example agency answers rows that can be drawn, and the workshop has none of its applications", () => {
   const clients = ["Uno", "Dos", "Tres", "Cuatro"].map((name, i) => ({ id: "cl_" + String(i).padStart(26, "0"), name })), ask = (company, path) => workDemo({ company, clients }).answer("GET", new URL(path, "http://localhost"));
-  const [, plan] = ask("agency", "/api/sections/plan"), [, pieces] = ask("agency", "/api/sections/studio"), [, talks] = ask("agency", "/api/reception/v1/summary");
+  const [, plan] = ask("agency", "/api/sections/plan"), [, talks] = ask("agency", "/api/reception/v1/summary");
   assert.equal(taskRows(plan, { link }).length, 5);
-  assert.ok(pieceRows(pieces, { link, approves: true }).every((row) => row.actions.includes("approve")));
   assert.ok(receptionRows(talks).every((row) => row.href));
   for (const path of ["/api/sections/plan", "/api/agentes/v2/notices", "/api/sections/notices"]) assert.equal(ask("workshop", path)[0], 404);
-});
-
-test("in the example, what is approved can then be published, and every page counts the same", () => {
-  const clients = ["Uno", "Dos", "Tres", "Cuatro"].map((name, i) => ({ id: "cl_" + String(i).padStart(26, "0"), name })), demo = workDemo({ company: "agency", clients }), get = (path) => demo.answer("GET", new URL(path, "http://localhost"))[1];
-  const said = () => { const paid = get("/api/sections/paid"), counts = get("/api/sections/notices"); return { ready: paid.ready_to_publish.items.map((one) => one.work_item.name), counted: [counts.ready_to_publish.count, counts.to_review.count], review: get("/api/sections/studio").to_review.length }; };
-  const before = said(), [piece] = get("/api/sections/studio").to_review;
-  assert.deepEqual(before.counted, [before.ready.length, before.review]);
-  const [, answer] = demo.answer("POST", new URL("/api/sections/studio/format-approvals", "http://localhost"), { request_id: "00000000-0000-4000-8000-0000000000aa", items: [piece.approval] });
-  assert.equal(answer.results[0].status, "approved");
-  const after = said();
-  assert.deepEqual([after.ready.includes(piece.work_item.name), after.ready.length, after.review], [true, before.ready.length + 1, before.review - 1]);
-  assert.deepEqual(after.counted, [after.ready.length, after.review]);
-  // The other lists of Resumen and Piezas have what they had, and the filters of the page work.
-  const paid = get("/api/sections/paid"), studio = get("/api/sections/studio");
-  for (const items of [paid.stats.items, paid.alerts.items, paid.offer_alerts.items, studio.performance, studio.pending]) assert.ok(items.length);
-  // Who is not in the project of a client reads none of its figures there, as in Plane.
-  const asked = demo.answer("GET", new URL("/api/sections/paid", "http://localhost"), undefined, { visible: clients.map((one) => ({ ...one, plane: "plane-" + one.id })), projects: new Set(["plane-" + clients[0].id]) })[1];
-  assert.deepEqual(asked.stats.items.map((one) => one.client.name), ["Uno"]);
-  const who = studio.pending[0].assignees[0].id, mine = get("/api/sections/studio?assignee_ids=" + who).pending;
-  assert.ok(mine.length && mine.length < studio.pending.length && mine.every((one) => one.assignees[0].id === who));
-  assert.ok(studio.to_review.every((one) => one.reviewers.length && one.reviewers[0].id !== one.author.id), "nobody reviews their own");
 });
 
 test("the list of Clientes gets what Inicio has about each one: any source, in its order, and nothing for who has nothing", () => {
   const clients = [{ id: "cl_1", name: "Uno" }, { id: "cl_2", name: "Dos", plane: "p2" }, { id: "cl_3", name: "Tres" }, { id: "cl_4", name: "Igual" }, { id: "cl_5", name: "Igual" }], open = { link: (href) => href };
   const rows = [
     ...taskRows({ schema_version: "nexo-plan.v1", sources: { hoy: { state: "available" } }, items: [{ id: "t1", title: "Medir", date: "2026-12-29", client: { id: "cl_1", name: "Uno" }, source: { section: "hoy" } }] }, open),
-    // Plane names the project, and Recepción only the name: it counts when it can only be of one.
-    ...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [{ what: "format", work_item: { id: "w", name: "Carrusel" }, project: { id: "p2", name: "Otro nombre" }, approval: approvalOf("e1"), can: ["approve"] }] }, { ...open, approves: true }),
     ...receptionRows({ schema_version: "oiksys.reception.summary.v1", items: ["Tres", "Igual"].map((name) => ({ id: "r" + name, title: "Hola", client: { name }, unassigned: false })) }),
     ...signalRows({ schema_version: "nexo-paid.v1", alerts: { items: ["cl_1", "cl_2", "cl_2"].map((id, i) => ({ ad: { name: "ad" + i }, client: { id, name: id } })) } }, { ads: "/r/" }),
   ];
   const said = byClient(listsOf(rows, { now }), clients), of = (id) => (said.get(id) ?? []).map((one) => [one.place, one.title]);
   assert.deepEqual(of("cl_1"), [["mine", "Un anuncio necesita que lo mires"], ["mine", "Medir"]]);
-  assert.deepEqual(of("cl_2"), [["mine", "Carrusel"], ["mine", "2 anuncios necesitan que los mires"]]);
+  assert.deepEqual(of("cl_2"), [["mine", "2 anuncios necesitan que los mires"]]);
   assert.deepEqual([of("cl_3"), of("cl_4"), of("cl_5")], [[["arrived", "Hola"]], [], []]);
 });
 
@@ -238,9 +192,6 @@ test("what the plan brings from the offers and from the conversations is a row t
   assert.deepEqual(mine(rows), [["first", ["Cosa paid"]], ["today", ["Cosa recepcion"]], ["undated", ["Cosa hoy", "Repetida"]]], "the day a message arrived is not a deadline");
   const inbox = inboxRows({ schema_version: "nexo-recepcion.v1", items: [{ id: "m1", title: "Mensaje", href: "/demo/recepcion" }] }, { link });
   assert.deepEqual(mine([...rows, ...paid({ offer_alerts: [offer] }), ...inbox]).flatMap(([, titles]) => titles).sort(), ["Cosa hoy", "Mensaje", "Oferta ha caducado y sus anuncios siguen", "Repetida"], "its own source knows more of it");
-  // Another matter of the same work: a piece to review is not the offer that has to be renewed.
-  const review = pieceRows({ schema_version: "nexo-estudio.v1", to_review: [{ work_item: { name: "Banner", href: "/demo/paid" } }] }, { link, approves: true });
-  assert.ok(mine([...rows, ...review]).flatMap(([, titles]) => titles).includes("Cosa paid"));
   assert.equal(taskRows(plan([from("hoy", { title: "" })]), { link })[0].title, "Revisa en Plane");
 });
 
@@ -273,13 +224,6 @@ test("a list comes alone or as items, and with another page its count is «at le
   assert.equal(byClient(listsOf(several, { now }), [{ id: "cl_1", name: "Uno" }]).get("cl_1")[0].title, "Al menos un anuncio necesita que lo mires");
 });
 
-test("Inicio reads the first page of the pieces, and says that there are more to whoever approves them", async () => {
-  const read = async (can, more) => (await homeReads({ data: { can, sources: ["pieces"] }, pages: { studio: "/p/" }, read: async () => ({ ...studio(), ...more }) }).sources.pieces()).more, next = { next_cursor: { to_review: "c" } };
-  assert.deepEqual([await read(["approve"]), await read(["approve"], next), await read([], next)], [[], [{ id: "pieces", href: "/p/" }], []]);
-});
-
-// The rows of the applications of the installation (oiksys-work.v1, «Installed applications»).
-const VISITS = { id: "visits", label: "Citas", icon: "apps", href: "/visits/", home: "/api/visits/v1/home" }, sentBy = (...items) => applicationRows({ schema_version: "oiksys-work.v1", items }, VISITS);
 test("a row of an application opens in it, goes with its day and is beside its client with the identifier alone", () => {
   const rows = sentBy({ id: "a/b", title: "09:15 · Clase", due: "2026-12-25", client: { id: "cl_1" }, href: "https://evil.example/", revision: 0 }, { id: "c", title: "Taller", due: null, client: null });
   assert.deepEqual(rows.map(({ key, label, href, actions, client, due }) => [key, label, href, actions, client, due]), [["app:visits:a/b", "Citas", "/visits/?item=a%2Fb", ["open"], { id: "cl_1", name: "" }, "2026-12-25"], ["app:visits:c", "Citas", "/visits/?item=c", ["open"], null, null]], "a revision alone offers nothing");

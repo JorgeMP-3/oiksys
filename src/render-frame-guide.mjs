@@ -61,7 +61,7 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
   const t = T.interfaceGuide, f = T.frame, g = T.guides, i = T.inicio;
   // The names the texts mention are the menu's own, and those of the blocks, the ones they had.
   const names = { ...guideMenu(matrix), look: P.look.title,
-    notices: i.notices.title, quick: i.quick.title, work: i.work.title, notifications: i.notifications.title, org: i.org.title, ownClients: i.clients, inbox: i.inbox.title,
+    notices: i.notices.title, quick: i.quick.title, work: i.work.title, notifications: i.notifications.title, ownClients: i.clients, inbox: i.inbox.title,
     role: P.post.title, permissions: P.can.title, agent: P.agent.title, session: P.out, skip: f.skip, issues: PROBLEMS,
     views: P.menu.title, posts: P.posts.title, plane: P.plane.title, keys: P.keys.title, stored: P.stored.title, secondFactor: P.second.title,
     // What the search finds is what its own box says («Buscar clientes y herramientas»): if that grows, so does this.

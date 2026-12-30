@@ -9,11 +9,10 @@ import { promisify } from "node:util";
 import { startExample } from "../deploy/example/server.mjs";
 import { planBlockOf } from "../public/_frame/v1/clients-model.js";
 import { areas } from "../public/_frame/v1/plan-model.js";
-import { currentMonth, monthName, shiftMonth } from "../public/planner-model.js";
 import { INSTALLATION, SITE } from "../src/installation.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
-const SIMULATED = ["/api/sections/plan", "/api/sections/planner", "/api/sections/results", "/api/sections/notifications", "/api/bff/v1/my-clients", "/api/bff/v1/my-permissions", "/api/bff/v1/my-tools", "/api/bff/v1/buscar?q=lumen",
+const SIMULATED = ["/api/sections/plan", "/api/sections/notifications", "/api/bff/v1/my-clients", "/api/bff/v1/my-permissions", "/api/bff/v1/my-tools", "/api/bff/v1/buscar?q=lumen",
   "/api/anuncios/v1/me", "/api/issues/", "/api/agentes/v2/notices", "/api/reception/v1/summary"];
 const read = async (demo, path, cookie = "") => fetch(demo.address + path, { redirect: "manual", headers: { cookie, accept: "text/html,application/json" } });
 const signIn = async (demo, who) => (await read(demo, "/__entrar?quien=" + who)).headers.getSetCookie()[0].split(";")[0];
@@ -110,73 +109,6 @@ test("the example company", async t => {
     }
     assert.ok(SITE.devkitUrl.startsWith(hosts.at(-1)));
     assert.equal((await read(demo, "/demo-app/otra/", ana)).status, 404);
-  });
-});
-
-// Plan has campaigns the day somebody opens the example, whichever it is, and its views, «Por área» and the page of a
-// client say the same of each one.
-test("Plan of the example company lives in the month in course", async t => {
-  const demo = await startExample({ port: 0, signIn: true });
-  t.after(demo.close);
-  t.mock.timers.enable({ apis: ["Date"], now: new Date() });
-  await t.test("the page of a campaign says the name Plan gives it now, also when the month changes on a running server", async () => {
-    t.mock.timers.setTime(Date.parse("2026-12-31T22:59:00Z"));
-    const owner = await signIn(demo, "dueno"), said = [];
-    for (const [now, month] of [["2026-12-31T22:59:00Z", "2026-12"], ["2026-12-31T23:01:00Z", "2027-01"]]) {
-      t.mock.timers.setTime(Date.parse(now));
-      const { current, previous } = await (await read(demo, "/api/sections/planner?month=" + month, owner)).json();
-      for (const { work_item: { href, name } } of [...current, ...previous]) {
-        const page = await read(demo, new URL(href, demo.address).pathname, owner);
-        assert.ok((await page.text()).includes(name), `${href} at ${now}: ${name}`);
-      }
-      said.push(current[0].work_item);
-    }
-    assert.equal(said[0].href, said[1].href);
-    assert.notEqual(said[0].name, said[1].name);
-  });
-  // Each instant, and the month it is in Madrid: the fourth is already March there, the last already January.
-  for (const [now, month] of [["2026-12-26T09:00:00Z", "2026-12"], ["2027-01-31T12:00:00Z", "2027-01"], ["2027-02-10T12:00:00Z", "2027-02"], ["2027-02-28T23:30:00Z", "2027-03"],
-    ["2027-03-01T08:00:00Z", "2027-03"], ["2027-12-15T12:00:00Z", "2027-12"], ["2028-02-29T12:00:00Z", "2028-02"], ["2028-12-31T23:30:00Z", "2029-01"]]) await t.test(now, async () => {
-    t.mock.timers.setTime(Date.parse(now));
-    const owner = await signIn(demo, "dueno");
-    const plan = async (month, more = "") => { const answer = await read(demo, `/api/sections/planner?month=${month}${more}`, owner); assert.equal(answer.status, 200); return answer.json(); };
-    assert.equal(currentMonth(), month);
-    const [before, own, after] = [await plan(shiftMonth(month, -1)), await plan(month), await plan(shiftMonth(month, 1))];
-    const today = own.today;
-    assert.equal(today.slice(0, 7), month);
-    assert.ok(own.current.length && own.previous.length && before.current.length, "both months have campaigns");
-    // One campaign is the same whichever month it is seen from.
-    assert.deepEqual([own.previous, after.previous, after.current], [before.current, own.current, []]);
-    for (const value of [before, own]) assert.ok(areas(value).some(({ items }) => items.length), `«Por área» of ${value.month}`);
-    for (const [from, to] of [["origin", own.previous], ["continued", own.current]])
-      for (const row of [...own.current, ...own.previous].filter(row => row[from])) assert.ok(to.some(other => other.work_item.key === row[from].key), `${row.work_item.key} ${from}`);
-
-    for (const value of [before, own, after]) {
-      assert.deepEqual([value.previous_month, value.next_cursor], [shiftMonth(value.month, -1), { current: null, previous: null }]);
-      for (const [, date] of JSON.stringify(value).matchAll(/"(\d{4}-\d\d-\d\d)"/g)) assert.equal(new Date(date + "T12:00:00Z").toISOString().slice(0, 10), date, "a day of the calendar");
-      for (const [list, of] of [["current", value.month], ["previous", value.previous_month]]) {
-        const period = value.periods[list];
-        if (of > month) assert.equal(period, null); else assert.ok(period.from === of + "-01" && period.to.startsWith(of) && period.to <= today, `${of} until ${period.to}`);
-        for (const { work_item: { name }, offer } of value[list]) {
-          const said = /(\p{L}+) (\d\d)$/u.exec(name);
-          if (said) assert.deepEqual(said.slice(1), [monthName(of), of.slice(2, 4)], name);
-          if (offer.valid_until) assert.equal(offer.expired, offer.valid_until < today, `${name}: ${offer.valid_until}`);
-        }
-        for (const { project, cycles } of value.projects) {
-          if (cycles[list].state === "available") assert.equal(cycles[list].name, of);
-          else assert.ok(!value[list].length || project.identifier === "MOT", `${project.name} has a cycle in ${of}`);
-        }
-      }
-    }
-
-    // The block of a client counts the pieces Plan has of that client, under the same name.
-    const { clients } = await (await read(demo, "/api/bff/v1/my-clients", owner)).json(), inPlane = clients.filter(client => client.plane_project_id);
-    assert.ok(inPlane.filter(({ plane_project_id: id }) => own.current.some(row => row.project_id === id)).length > 1, "pieces of several clients");
-    for (const { name, plane_project_id: id } of inPlane) {
-      const block = planBlockOf(await plan(month, "&project_id=" + id));
-      assert.equal(own.projects.find(({ project }) => project.id === id).project.name, name);
-      assert.deepEqual(block, planBlockOf({ ...own, current: own.current.filter(row => row.project_id === id) }), name);
-    }
   });
 });
 

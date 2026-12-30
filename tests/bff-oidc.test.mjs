@@ -207,7 +207,7 @@ test("Plane sections require a link after authentication and permission checks",
   await f.db.run("INSERT INTO identities VALUES ($1, 'Person', false)", [PLANE]);
   await f.db.run("INSERT INTO role_assignments VALUES ($1, 'admin', $2, $3)", [PLANE, OWNER, Date.now()]);
   const cookie = f.sessionCookie(await (await f.login()).callback());
-  const paths = ['results?project_id='+PLANE+'&from=2026-01-01&to=2026-01-02&compare_from=2025-01-01&compare_to=2025-01-02','studio','paid','inbox','notifications','notices','plan','planner'].map(s => '/api/sections/' + s);
+  const paths = ['paid','inbox','notifications','notices','plan'].map(s => '/api/sections/' + s);
   for (const path of paths) {
     assert.equal((await f.request(path)).status, 401, path);
     for (let i = 0; i < 2; i++) {
@@ -281,7 +281,7 @@ test('Connected sections retain their responses and a lost link cannot serve cac
   const original = await store.get(cookie.split('=')[1]);
   f.planeAs.expiresIn = 3600;
   assert.equal((await f.connect(cookie)).status,303);
-  const paths = ['results?project_id='+PLANE+'&from=2026-01-01&to=2026-01-02&compare_from=2025-01-01&compare_to=2025-01-02','studio','paid','inbox','notifications','notices','plan','planner'].map(s=>'/api/sections/'+s);
+  const paths = ['paid','inbox','notifications','notices','plan'].map(s=>'/api/sections/'+s);
   const snapshot = [];
   for (const path of paths) {
     const r = await f.request(path,{headers:{cookie}});

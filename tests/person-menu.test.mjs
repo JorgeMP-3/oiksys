@@ -55,14 +55,14 @@ test("a page that is in no list of the menu is under «Menú», on a computer an
 });
 
 test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {
-  const sources = (more, sees = () => true) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), workspace: "demo", events: true, approve: true, tools: [], ...more }).data;
-  assert.deepEqual(sources({ connected: true }).sources, ["tasks", "pieces", "reception", "requests", "context", "unconfirmed", "signals", "notifications", "agents", "clients"]);
+  const sources = (more, sees = () => true) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), workspace: "demo", events: true, tools: [], ...more }).data;
+  assert.deepEqual(sources({ connected: true }).sources, ["tasks", "reception", "requests", "context", "unconfirmed", "signals", "notifications", "agents", "clients"]);
   const ADMIN = { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, lists = (more) => sources(more).catalogue[0].items.some((item) => item.href === "/next/herramientas/");
   assert.deepEqual([lists({ handedIn: true, user: ADMIN }), lists({ handedIn: true }), lists({ user: ADMIN })], [true, false, false], "only whoever administers, and only in a company with a collector");
   assert.equal(sources({ connected: true, handedIn: true }).sources[1], "handed", "only in a company with a collector, and before what is long");
   const without = sources({ connected: false });
   assert.deepEqual([without.sources, without.notes], [["reception", "requests", "context", "unconfirmed", "agents", "clients"], ["connect_plane"]]);
-  assert.deepEqual(sources({ connected: true }, id => id !== "home").sources, ["pieces", "signals"], "whoever does not have Inicio has none of its lists");
+  assert.deepEqual(sources({ connected: true }, id => id !== "home").sources, ["signals"], "whoever does not have Inicio has none of its lists");
 });
 
 test("Plane, the mail and the passwords are in Menú completo for everybody of the team, also before connecting an account", () => {
@@ -91,9 +91,9 @@ test("Menú completo says which module does not answer and why the tools are not
 });
 
 test("Todo lists first what a person uses, and last the administration and their account", () => {
-  const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["home", "clients", "studio"] });
+  const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["home", "clients", "guias"] });
   const [pages] = page.data.catalogue;
-  assert.deepEqual(pages.items.slice(0, 3).map(item => item.id), ["home", "clients", "studio"]);
+  assert.deepEqual(pages.items.slice(0, 3).map(item => item.id), ["home", "clients", "guias"]);
   assert.deepEqual(pages.items.slice(-2).map(item => item.id), ["administration", "perfil"]);
   assert.equal(page.data.guides, true, "this company has the sheets and the written guides");
   assert.equal(page.data.news, true, "and it has published news");
@@ -188,23 +188,24 @@ test("the first document uses this session and the current panel, even with a ch
     return res.text();
   }
   const first = await open(ana);
-  assert.deepEqual(links(first), ["/next/", "/next/resultados/", "/anuncios/", "/next/estudio/", "/next/clientes/", "/next/planificador/"]);
+  assert.deepEqual(links(first), ["/next/", "/anuncios/", "/next/clientes/"]);
   assert.equal(data(first).person.name, name);
   assert.equal(data(first).search, true);
   assert.ok(ids(first).includes("tool:propia"));
   assert.doesNotMatch(first, /<img src=x>|<!--ok:|administration/);
   assert.match(first, /Ana &lt;\/script&gt;/);
   assert.ok(!first.includes(tool));
-  const { view } = await write(ana, "/api/views/v1", "POST", { name: "Mine", menu: ["home", "clients", "studio", "tool:" + tool, "ads"] });
+  const { view } = await write(ana, "/api/views/v1", "POST", { name: "Mine", menu: ["home", "clients", "tool:" + tool, "ads"] });
   await write(ana, "/api/views/v1/active", "PUT", { view_id: view.id });
-  assert.deepEqual(links(await open(ana)), ["/next/", "/next/clientes/", "/next/estudio/", "/m/propia/", "/anuncios/"]);
-  await write(admin, "/api/admin/access", "PUT", { version: 0, changes: [{ role: "paid", section: "studio", level: "none" }] });
+  assert.deepEqual(links(await open(ana)), ["/next/", "/next/clientes/", "/m/propia/", "/anuncios/"]);
+  await write(admin, "/api/admin/access", "PUT", { version: 0, changes: [{ role: "paid", section: "paid", level: "none" }] });
   await db.run("UPDATE permisos_herramientas_persona SET permitido=false WHERE user_id=$1", [ANA]);
   await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer','[]',$2,0)", [ANA, OWNER]);
   const closed = await open(ana, "/next/clientes/", { headers: { range: "bytes=0-9", "if-none-match": "*" } });
   assert.deepEqual(links(closed), ["/next/", "/next/clientes/"]);
+  assert.ok(!data(closed).sources.includes("signals"));
   assert.doesNotMatch(closed, /"studio"|"ads"|tool:propia/);
-  assert.equal((await f.request("/api/sections/studio", ana)).status, 403);
+  assert.equal((await f.request("/api/sections/paid", ana)).status, 403);
   const query = db.query.bind(db);
   const failLevels = t.mock.method(db, "query", (sql, ...args) => {
     if (sql.includes("FROM role_access")) throw new Error("Cannot read the current levels");
@@ -216,7 +217,7 @@ test("the first document uses this session and the current panel, even with a ch
   failLevels.mock.restore();
   const own = await open(bea);
   assert.equal(data(own).person.id, BEA);
-  assert.deepEqual(links(own), ["/next/", "/next/resultados/", "/crm/", "/next/estudio/", "/next/webs/", "/next/clientes/"]);
+  assert.deepEqual(links(own), ["/next/", "/crm/", "/next/webs/", "/next/clientes/"]);
   assert.doesNotMatch(own, /Ana|propia|administration|"ads"|"boards"/);
   const { permissions } = await f.server.websStore.settings();
   permissions.read = { all_internal: false, roles: [], user_ids: [] };

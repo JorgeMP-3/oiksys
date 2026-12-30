@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { clientReads } from "../public/_frame/v1/clients-reads.js";
-import { pieceRows } from "../public/_frame/v1/home-model.js";
 
 const ADS = "/api/anuncios/v1", period = { query: "period=last_30_days" };
 const refused = (status) => Object.assign(new Error("refused"), { status });
@@ -52,25 +51,4 @@ test("the block of an application is asked for by client, and is shown only when
   for (let n = 0; n < 3; n++) await assert.rejects(read(client), { status: 502 });
   assert.equal(asked[0], "/api/visits/v1/client?client=a%26b");
   assert.equal(reads.block("app:none"), null);
-});
-
-test("a piece of a client opens in Inicio only when Inicio has it, and where it lives when not", async () => {
-  const PROJECT = "/api/sections/studio?project_id=p1", piece = (id) => ({ work_item: { name: id, href: "/demo/" + id }, approval: { execution_id: id } });
-  const ask = async (pieces, before = async () => {}) => {
-    const asked = [], own = clientReads({ link: (href) => href, work: { sources: pieces ? { pieces: async () => { asked.push("pieces"); return pieces(); } } : {} },
-      read: async (url) => { asked.push(url); return url === PROJECT ? { schema_version: "nexo-estudio.v1", pending: [], to_review: [piece("e1"), piece("e2")], next_cursor: {} } : { schema_version: "oiksys.bff-my-clients.v1", clients: [] }; } });
-    await before(own);
-    asked.length = 0;
-    return { keys: (await own.block("studio").read({ id: "cl_a", plane: "p1" })).review.items.map((one) => [one.key, one.href]), asked };
-  };
-  const homeOf = (...items) => async () => pieceRows({ schema_version: "nexo-estudio.v1", to_review: items }, { link: (href) => href, approves: true }), home = homeOf(piece("e1")), one = [["pieces:e1", "/demo/e1"], [null, "/demo/e2"]], none = [[null, "/demo/e1"], [null, "/demo/e2"]];
-  assert.deepEqual(await ask(home), { keys: one, asked: [PROJECT, "pieces"] }, "a client opened by its address");
-  assert.deepEqual(await ask(home, (own) => own.work.pieces()), { keys: one, asked: [PROJECT] }, "the list has asked already");
-  assert.deepEqual((await ask(home, async (own) => { await own.work.pieces(); await own.clients(); })).asked, [PROJECT, "pieces"], "and what it knew ends when it is read again");
-  assert.deepEqual(await ask(async () => { throw refused(503); }), { keys: none, asked: [PROJECT, "pieces"] }, "the pieces of the client do not depend on it");
-  assert.deepEqual(await ask(null), { keys: none, asked: [PROJECT] }, "who does not review");
-  // Of two pieces with one execution, Inicio opens one by that name. The other one must not lead to it, where it would be approved by mistake.
-  const other = { ...piece("e1"), work_item: { name: "another", href: "/demo/another" } };
-  assert.deepEqual((await ask(homeOf(other, piece("e1")))).keys, none, "Inicio opens the other one by that name");
-  assert.deepEqual((await ask(homeOf(piece("e1"), other))).keys, one);
 });

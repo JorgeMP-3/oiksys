@@ -28,17 +28,17 @@ const NONE = "(sin rol)", CLIENT_TEAM = "client (equipo)";
 
 // The frame's menu of each role: above, each area with its entries (Plane where the installation has it), and the foot.
 const MENU = {
-  admin: { top: ["home", "plan", "clients"], studio: ["studio", "webs", "plane"], paid: ["ads", "boards", "results", "crm"], foot: ["administration"] },
-  management: { top: ["home", "plan", "clients"], studio: ["studio", "webs", "plane"], paid: ["ads", "boards", "results", "crm"], foot: ["administration"] },
-  studio: { top: ["home", "plan", "clients"], studio: ["studio", "webs", "plane"], paid: ["ads", "boards", "results", "crm"], foot: [] },
-  paid: { top: ["home", "plan", "clients"], studio: ["studio", "webs", "plane"], paid: ["ads", "boards", "results", "crm"], foot: [] },
-  accounts: { top: ["home", "plan", "clients"], studio: ["studio", "webs", "plane"], paid: ["ads", "boards", "results", "crm"], foot: [] },
-  agile: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["results", "crm"], foot: [] },
+  admin: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["ads", "boards", "crm"], foot: ["administration"] },
+  management: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["ads", "boards", "crm"], foot: ["administration"] },
+  studio: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["ads", "boards", "crm"], foot: [] },
+  paid: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["ads", "boards", "crm"], foot: [] },
+  accounts: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["ads", "boards", "crm"], foot: [] },
+  agile: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["crm"], foot: [] },
   administration: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["crm"], foot: ["administration"] },
-  client: { top: [], studio: [], paid: ["results"], foot: [] },
+  client: { top: [], studio: [], paid: [], foot: [] },
   // A stale client assignment on a team member cannot grant a section closed by the matrix.
-  [CLIENT_TEAM]: { top: ["clients"], studio: [], paid: ["results"], foot: [] },
-  [NONE]: { top: ["home", "clients"], studio: ["studio", "webs", "plane"], paid: ["results"], foot: [] },
+  [CLIENT_TEAM]: { top: ["clients"], studio: [], paid: [], foot: [] },
+  [NONE]: { top: ["home", "clients"], studio: ["webs", "plane"], paid: [], foot: [] },
 };
 // Who administers by default (setting administran.roles). Gerencia / CEO and Administración are in it: whoever gets one
 // of those roles can change roles and permissions for everyone.
@@ -88,8 +88,8 @@ test("nobody sees in the menu a section their role has as «none», and «Sin ac
 
 test("without a role, the menu only grows with what their permissions let them read; with a role or as a guest, nothing", () => {
   const all = new Set(["anuncios", "crm", "tableros"]);
-  assert.deepEqual(menuOf(NONE, all), { ...MENU[NONE], paid: ["ads", "boards", "results", "crm"] });
-  assert.deepEqual(menuOf(NONE, new Set(["crm"])), { ...MENU[NONE], paid: ["results", "crm"] });
+  assert.deepEqual(menuOf(NONE, all), { ...MENU[NONE], paid: ["ads", "boards", "crm"] });
+  assert.deepEqual(menuOf(NONE, new Set(["crm"])), { ...MENU[NONE], paid: ["crm"] });
   for (const role of matrix.roles.map((r) => r.id)) assert.deepEqual(menuOf(role, all), MENU[role], role);
 });
 
@@ -114,7 +114,7 @@ test("who administers by default: «Administrador», «Gerencia / CEO» and «Ad
 test("the BFF: each role gets from the sections and the administration what its row says, and nothing more", async (t) => {
   const { server, signIn, request } = await bff(t);
   // A section of the API is gated by the matrix section it serves.
-  const API = { results: "results", studio: "studio", paid: "paid", notices: "home", plan: "home", planner: "plan" };
+  const API = { paid: "paid", notices: "home", plan: "home" };
   const ADMIN_API = ["/api/admin/permisos", "/api/admin/access", "/api/admin/roles", "/api/admin/people", "/api/admin/audit", "/api/admin/config"];
   const cases = [...matrix.roles.filter((r) => r.id !== "client").map((r) => [r.id, ANA]), [NONE, ANA], [CLIENT_TEAM, ANA], ["client", GUEST]];
   for (const [role, id] of cases) {

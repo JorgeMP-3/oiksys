@@ -199,35 +199,27 @@ test("after the last application is removed each independent service can still s
   });
 });
 
-test("section filters preserve opaque cursor and restrict dates, identity and granularity",()=>{
+test("section filters preserve opaque cursor and restrict dates and identity",()=>{
   const read=(section,query)=>sectionParams(section,new URLSearchParams(query));
-  assert.deepEqual(read("studio","mine=1&cursor_pending=.opaque%3Asigned"),{mine:"1",cursor_pending:".opaque:signed"});
+  assert.deepEqual(read("paid","mine=1&cursor_alerts=.opaque%3Asigned"),{mine:"1",cursor_alerts:".opaque:signed"});
   assert.deepEqual(read("paid",""),{});
-  assert.deepEqual(read("studio","project_ids="+OWNER+"&assignee_ids="+OWNER+"&kind=video"),{project_ids:OWNER,assignee_ids:OWNER,kind:"video"});
-  assert.deepEqual(read("today",""),{});assert.throws(()=>read("today","mine=1"),{status:400});
+  assert.deepEqual(read("paid","project_ids="+OWNER+"&assignee_ids="+OWNER),{project_ids:OWNER,assignee_ids:OWNER});
+  assert.deepEqual(read("plan",""),{});assert.throws(()=>read("plan","mine=1"),{status:400});
   assert.throws(()=>read("paid","kind=video"),{status:400});assert.throws(()=>read("paid","cursor_pending=opaque"),{status:400});
-  const report=`project_id=${OWNER}&from=2026-10-01&to=2026-10-20&compare_from=2026-09-01&compare_to=2026-09-20`;
-  assert.equal(read("results",report+"&granularity=week").granularity,"week");
   for(const query of ["workspace=other","user_id="+OWNER,"view_as=admin","limit=200","mine=true","mine=0&mine=1","cursor=opaque","cursor_pending=","kind=other","project_ids="+OWNER+","+OWNER,"project_ids="+OWNER+"&project_id="+OWNER,"mine=1&assignee_ids="+OWNER,"from=2026-01-01&to=2026-07-01","project_id=","from=2026-02-30&to=2026-03-01","from=2026-10-01","from=2026-10-02&to=2026-10-01"])
-    assert.throws(()=>read("studio",query),{status:400});
-  for(const query of [report+"&granularity=month",report+"&mine=1",report.replace("2026-09-01","2026-09-30"),"project_id="+OWNER]) assert.throws(()=>read("results",query),{status:400});
+    assert.throws(()=>read("paid",query),{status:400});
 });
 
-test("Resultados accepts 180 inclusive days and rejects day 181 in either period",()=>{
-  const read=query=>sectionParams("results",new URLSearchParams(query));
-  const query={project_id:OWNER,from:"2026-01-01",to:"2026-06-29",compare_from:"2025-01-01",compare_to:"2025-06-29"};
+test("Paid accepts 180 inclusive days and rejects day 181",()=>{
+  const read=query=>sectionParams("paid",new URLSearchParams(query));
+  const query={project_id:OWNER,from:"2026-01-01",to:"2026-06-29"};
   assert.deepEqual(read(query),query);
   assert.throws(()=>read({...query,to:"2026-06-30"}),{status:400});
-  assert.throws(()=>read({...query,compare_to:"2025-06-30"}),{status:400});
 });
 
-test("format approval flag defaults off and alone selects the additional scope",async t=>{
+test("a retired approval flag cannot extend the login scope",async t=>{
   const {env}=await external(t);
-  assert.equal((await loadConfig(env)).formatApprovalsEnabled,false);
-  assert.equal((await loadConfig({...env,OIKSYS_FORMAT_APPROVALS_ENABLED:"0"})).formatApprovalsEnabled,false);
-  assert.equal((await loadConfig({...env,OIKSYS_FORMAT_APPROVALS_ENABLED:"1",OIKSYS_OAUTH_SCOPE:"nexo nexo.approve offline_access"})).formatApprovalsEnabled,true);
-  await assert.rejects(()=>loadConfig({...env,OIKSYS_OAUTH_SCOPE:"nexo nexo.approve offline_access"}));
-  await assert.rejects(()=>loadConfig({...env,OIKSYS_FORMAT_APPROVALS_ENABLED:"true"}));
+  await assert.rejects(()=>loadConfig({...env,OIKSYS_FORMAT_APPROVALS_ENABLED:"1",OIKSYS_OAUTH_SCOPE:"nexo nexo.approve offline_access"}));
 });
 
 test('the gate requires the own login and a private token different from the OIDC client', async t => {

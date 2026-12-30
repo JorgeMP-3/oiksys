@@ -97,7 +97,7 @@ test("Webs requires a current grant in the page, API, menu and views. A future s
     assert.equal(entryVisible(rolesMatrix, user, row.access, id), false);
     assert.equal(sectionVisible(rolesMatrix, user, user.role, id), false);
   }
-  for (const path of ["/next/webs/", "/api/webs", "/api/sections/studio"])
+  for (const path of ["/next/webs/", "/api/webs"])
     assert.equal((await f.request(path, denied)).status, 403, path);
   for (const path of ["/webs/", "/next/webs/", "/next/webs/index.html"]) {
     const response = await f.request(path, denied, { headers: { accept: "text/html" } });
@@ -107,7 +107,7 @@ test("Webs requires a current grant in the page, API, menu and views. A future s
   }
   assert.equal((await f.request("/webs/", member)).headers.get("location"), "/next/webs/");
   assert.equal((await f.request("/api/webs", member)).status, 200);
-  assert.equal((await f.request("/api/sections/studio", member)).status, 403);
+  assert.equal((await f.request("/api/sections/studio", member)).status, 410);
 });
 
 test("old profile proposals can be read and replaced without losing preferences or accepting retired options", async t => {

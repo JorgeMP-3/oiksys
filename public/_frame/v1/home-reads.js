@@ -1,6 +1,6 @@
 // OikSys frame v1 · what waits for this person: one read per source, each with its own permission, and the server says in
 // the page which ones there are. Inicio lists them and Clientes says them beside each client, so the two say the same.
-import { about, proposalRows, agentRows, applicationRows, clientRows, incomingReader, notificationRows, pieceRows, planeLink, problemRows, signalRows, taskRows } from "./home-model.js";
+import { about, proposalRows, agentRows, applicationRows, clientRows, incomingReader, notificationRows, planeLink, problemRows, signalRows, taskRows } from "./home-model.js";
 import { parseAgentNotices } from "../../agent-notices.js";
 import { answersRead, readRequests } from "./requests.js";
 import { changesSeen, readChanges } from "./context-changes.js";
@@ -12,14 +12,9 @@ import { handedRows } from "./handed-in-home.js";
  * @returns {{ sources: Record<string, (from?: string) => Promise<object[] & { next?: string }>> }}
  */
 export function homeReads({ data, read, pages }) {
-  const may = (what) => (data.can ?? []).includes(what), link = (href) => planeLink(href, { plane: data.plane, workspace: data.workspace });
+  const link = (href) => planeLink(href, { plane: data.plane, workspace: data.workspace });
   const READS = {
     tasks: async () => taskRows(await read("/api/sections/plan"), { link, plane: data.workspace ? link(`/${encodeURIComponent(data.workspace)}/`) : null }),
-    pieces: async () => {
-      const all = await read("/api/sections/studio"), approves = may("approve");
-      // The list comes by pages, and Inicio reads the first one: the rest is in Piezas, and it says so.
-      return Object.assign(pieceRows(all, { link, approves }), about({ more: approves && all.next_cursor?.to_review ? [{ id: "pieces", href: pages.studio }] : [] }));
-    },
     reception: incomingReader({ read, link }),
     signals: async () => signalRows(await read("/api/sections/paid"), { link }),
     notifications: async () => notificationRows(await read("/api/sections/notifications"), { link }),
