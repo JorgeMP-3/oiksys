@@ -8,7 +8,7 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS;
 for (const { name, launch, context, wide } of browsers().filter(one => one.name.startsWith("chromium"))) {
   test("Marta reads the whole answer on " + name, { skip: !launch, timeout: 100_000 }, async t => {
-    const agency = await mailAgency(t, start), { address, prepare, list, smtp } = agency;
+    const agency = await mailAgency(t, start), { address, prepare, read, list, smtp } = agency;
     assert.equal((await prepare()).status, 200);
     const browser = await launch();
     t.after(() => browser.close());
@@ -90,6 +90,22 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       await panel.getByText(wide ? /ha aceptado la respuesta/ : /No sabemos si salió/).waitFor();
       assert.deepEqual(smtp.received.map(one => one.text), [corrected]);
       assert.match(smtp.received[0].headers, /In-Reply-To: <low@post\.example>/);
+      // Another answer to that letter: she reads that there is one before the yes, and an emoji of several is in front of her as it will leave.
+      const letter = (await read()).find(one => one.written_outside.text.includes("Son 100 euros")), family = "Otra vez sí 👩\u200d👩\u200d👧";
+      assert.match(letter.note, wide ? /^Ya se respondió desde OikSys/ : /^Puede que ya se respondiera/);
+      assert.equal((await prepare({ ref: letter.id, text: family })).body.answered, true);
+      const again = (await list()).find(one => one.state === "prepared" && one.parts[0].reply.answered);
+      await page.goto(address + "/");
+      await page.locator(`[data-key="changes:${again.id}"] .ok-row-main`).press("Enter");
+      const told = reply.getByText(wide ? /^Ya respondiste a este mensaje el .+ Si envías esta, recibirá dos\.$/ : /^Puede que ya respondieras a este mensaje el .+ No sabemos si salió\./);
+      await told.waitFor();
+      assert.equal(await field.inputValue(), family);
+      assert.ok((await told.boundingBox()).y < (await field.boundingBox()).y, "before the words and the yes");
+      if (shots) for (const mode of ["dark", "light"]) {
+        await page.evaluate(to => { document.documentElement.dataset.theme = to; document.documentElement.dataset.okMode = to; }, mode);
+        await page.emulateMedia({ colorScheme: mode });
+        await page.screenshot({ path: `${shots}/again-${wide ? 1440 : 390}-${mode}.png` });
+      }
     });
   });
 }

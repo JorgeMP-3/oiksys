@@ -87,7 +87,7 @@ test("Marta connects her mailbox and her agent reads what Luis has written to he
     ["Cambio de cuenta", "unknown", null, [], "marta@tejado.test"]], "the newest first, the one of two hundred days ago is not there, and a forged signature is none");
   assert.match(letters[1].text.body, /abrimos a las 8, no a las 9/);
   assert.ok(letters[0].text.body.includes(ORDERS), "what gives orders goes as it is: it is the reader who is told that somebody from outside wrote it");
-  assert.doesNotMatch(JSON.stringify(letters), /INSIDE THE ATTACHMENT|INBOX|"uid"/);
+  assert.doesNotMatch(JSON.stringify(letters), /INSIDE THE ATTACHMENT|INBOX|"uid"|"message"|a2@panaderia/);
   for (const [who, subject, text] of [["Carmen Núñez", "Fotos del escaparate", /^Hola, Marta\.\n\nLas fotos están listas:\ntres del escaparate\.\n\nCarmen$/], ["iñigo", "Señal de la tienda", /^Mañana pasará el señor/]]) {
     const { letters: [one, ...more] } = await world.read(who);
     assert.deepEqual([one.subject, more.length], [subject, 0]);
@@ -113,6 +113,24 @@ test("nobody else reads it, and one mailbox is of one person", async (t) => {
   const [{ ref }] = (await world.read("Luis", owner)).letters;
   assert.equal(world.way.refersTo(owner, ref).ref.folder, "INBOX");
   for (const [who, what] of [[luis, ref], [owner, ref.slice(0, -4) + "AAAA"], [owner, "x"]]) assert.throws(() => world.way.refersTo(who, what), { code: "gone" });
+});
+
+test("whoever has an address learns that somebody else connected it", async (t) => {
+  const world = await installed(t), { mail } = world, taken = async (person = owner, claims) => (await world.ask(API + "me", { person, ...(claims ? { pass: passFor(person, world.clock, { aud: "clave:mail", ...claims }) } : {}) })).body.taken;
+  await world.ready();
+  assert.equal(await taken(), null, "it is hers and she connected it");
+  assert.equal((await world.ask(API + "me", { method: "DELETE" })).status, 200);
+  assert.equal(await taken(), null);
+  assert.equal((await world.connect(luis, mail.mail.marta)).status, 200, "Luis knows her key");
+  assert.deepEqual(await taken(), { address: "marta@tejado.test", by: "person" });
+  // An address that nobody has checked, or of another person, says nothing of who connected what.
+  assert.equal(await taken(owner, { email: "marta@tejado.test", email_verified: false }), null);
+  assert.equal(await taken(owner, { email: "ada@tejado.test", email_verified: true }), null);
+  assert.equal(await taken(luis), null, "nor to the one who connected it");
+  // The one of the company says so, but not to whoever reads it.
+  await world.share(mail.mail.info, [luis]);
+  const info = { email: "info@tejado.test", email_verified: true };
+  assert.deepEqual([await taken(owner, info), await taken(luis, info)], [{ address: "info@tejado.test", by: "company" }, null]);
 });
 
 test("a mailbox of the company is read by whoever was given it, and by nobody else", async (t) => {
@@ -190,7 +208,7 @@ for (const [what, key] of [["with an &", "Sol&Mar-2026-xk"], ["with an ñ and a 
         const { refs: [ref] } = await search({ who: `${who}${n}@tejado.test`, days: 90, most: 10 });
         const [one, answered] = [await read(ref), await read(ref, true)];
         said[`${name}, ${who}`] = [one.secret === true, answered.secret === true, Object.keys(one).length, one.subject ?? null];
-        expected[`${name}, ${who}`] = held ? [true, true, 4, null] : [false, false, 9, "Pedido"];
+        expected[`${name}, ${who}`] = held ? [true, true, 4, null] : [false, false, 11, "Pedido"];
       }
     })));
     assert.deepEqual(said, expected);

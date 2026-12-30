@@ -6,6 +6,8 @@
 // They draw nothing, or show the rest in another order: the orders of direction, and the «tag» characters and the others of
 // their plane. The ones that emojis and some languages need, as U+200D, are not here.
 export const UNSEEN = /[\u202a-\u202e\u2066-\u2069\u{e0000}-\u{e0fff}]/gu;
+// What joins several emojis in one, 👩‍👩‍👧. It draws nothing, and it hides nothing between two of them.
+export const JOINED = /(?<=\p{Extended_Pictographic}[\ufe0f\u{1f3fb}-\u{1f3ff}]?)\u200d(?=\p{Extended_Pictographic})/gu;
 // With something that can be seen.
 const SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u;
 

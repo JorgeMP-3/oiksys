@@ -122,6 +122,12 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       return { id, ref };
     } catch { throw new Failure("gone"); }
   }
+  /** Whether its person has answered a letter already: from here, with its day, or with another program, which marks it in the mailbox. */
+  const markOf = (one, { at, message, from }) => createHmac("sha256", hide).update(JSON.stringify(["answered", one.address, at, message, from.address])).digest("hex");
+  function answerTo(who, one, letter) {
+    const sent = letter.message ? keep.answered(who, markOf(one, letter)) : null;
+    return sent ? { answered: sent.result === "accepted" ? "sent" : "maybe", answered_at: day(sent.at) } : { answered: letter.answered ? "outside" : null, answered_at: null };
+  }
   /** Who asks and what, from the portal and while the call goes on: neither the application nor the agent can say another thing. */
   async function live(pass) {
     const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
@@ -176,7 +182,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       for (const ref of refs) {
         // Somebody took it away meanwhile: it is no longer there to be read, and the rest is.
         const letter = await read(ref).catch((error) => { if (error.code !== "gone") throw error; whole = false; return null; });
-        if (letter) found.push({ ...letter, ref: referenceOf(id, one, letter.ref), mailbox: one.address });
+        if (letter) { const { message, ...given } = letter; found.push({ ...given, ref: referenceOf(id, one, letter.ref), mailbox: one.address, ...answerTo(id, one, letter) }); }
       }
       return { found, whole };
     })).catch((error) => ({ failure: error instanceof Failure ? error.code : "unreachable" }))));
@@ -201,7 +207,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const outgoing = keep.sending(pass.sub);
     const connected = send && outgoing?.mailbox === one.mailbox && outgoing.generation === generation && shown(outgoing).state === "connected";
     // IMAP INTERNALDATE, already bound by the stamp. Never trust a Date header or the agent's clock.
-    return { one, thread, preview: { ...visible, received_at: letter.at, stamp, send: connected ? outgoing.id : null } };
+    return { one, thread, letter, preview: { ...visible, received_at: letter.at, ...answerTo(pass.sub, one, letter), stamp, send: connected ? outgoing.id : null } };
   }
   // Once an outside submission is possible, an interrupted request can only look up its receipt.
   function result(pass) {
@@ -216,8 +222,11 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (!seal?.send || typeof seal.text !== "string" || !seal.text.trim() || seal.text.length > 2048) no(403, "forbidden");
     if (keep.outcome(part, pass.sub)) return result(pass);
     // Re-read the original after the yes. Only the server determines where the reply goes.
-    const { one, thread, preview } = await original(pass, generation, seal.ref, closed);
-    if (!preview.send || Object.keys(preview).some(name => preview[name] !== seal[name])) no(409, "changed");
+    const { one, thread, letter, preview } = await original(pass, generation, seal.ref, closed);
+    // The yes was given to what was read. If the letter has been answered since, that was not there. A draft from before this was said has no word of it.
+    const unseen = now_ => ["answered", "answered_at"].some(name => now_[name] !== (seal[name] ?? null));
+    if (!preview.send || Object.keys(preview).some(name => !name.startsWith("answered") && preview[name] !== seal[name])) no(409, "changed");
+    if (unseen(preview)) no(409, "answered");
     const same = () => {
       const current = keep.own(pass.sub), outgoing = keep.sending(pass.sub);
       if (current?.id !== one.id || current.generation !== generation || shown(current).state !== "connected"
@@ -232,7 +241,9 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
           const fresh = await live(pass);
           if (fresh.agents_generation !== generation || JSON.stringify(fresh.approval) !== JSON.stringify(approval) || closed.aborted) no(403, "forbidden");
           same();
-          if (!keep.claim(part, pass.sub, messageId)) no(409, "already_asked");
+          // From here to the receipt there is no wait: of two answers to the same letter, the second finds the first.
+          if (unseen(answerTo(pass.sub, one, letter))) no(409, "answered");
+          if (!keep.claim(part, pass.sub, messageId, markOf(one, letter))) no(409, "already_asked");
         } }));
       keep.accepted(part);
     } catch (error) {
@@ -278,7 +289,12 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   const day = (at) => (at ? new Date(at).toISOString() : null);
   // A year is long: whoever has less than a month is told.
   const shown = (one) => ({ address: one?.address ?? null, state: !one ? "not_connected" : one.state === "refused" || one.until <= now() || keep.keyOf(one) === null ? "reconnect" : "connected", since: day(one?.since), until: day(one?.until) });
-  const about = (pass, generation, administers, replies) => ({ schema_version: "oiksys.mail.v1", ...shown(alive(pass.sub, generation)), suggested: pass.email_verified ? pass.email : null, program, steps, limit: provider.limit, days: DAYS, administers,
+  /** Who else has the address of this person connected, `person` or `company`, when the portal has checked that it is theirs. Nobody else tells them. */
+  function takenFrom(pass) {
+    const box = pass.email_verified === true && keep.named(String(pass.email ?? "").toLowerCase()), one = box && keep.connections().find(({ mailbox, does }) => mailbox === box.id && does === "read");
+    return one && one.person !== pass.sub && !keep.readers(box.id).some(({ person: who }) => who === pass.sub) ? { address: box.address, by: one.shared ? "company" : "person" } : null;
+  }
+  const about = (pass, generation, administers, replies) => ({ schema_version: "oiksys.mail.v1", ...shown(alive(pass.sub, generation)), suggested: pass.email_verified ? pass.email : null, program, steps, limit: provider.limit, days: DAYS, administers, taken: takenFrom(pass),
     send: !send ? "unavailable" : !replies ? "not_allowed" : shown(keep.sending(pass.sub)).state,
     shared: keep.shared(pass.sub).filter(({ given }) => given === generation).map((one) => ({ address: one.address, state: shown(one).state })) });
 
