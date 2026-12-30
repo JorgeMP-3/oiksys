@@ -108,6 +108,35 @@ test("cut half way it goes on by itself, each task is there once, and meanwhile 
   assert.deepEqual(names(workshop), four);
 });
 
+test("the portal dies while Plane is creating the second task, and the one that opens afterwards finishes, each task once", { timeout: 120_000 }, async (t) => {
+  const { Proposals } = await import("../src/proposals.mjs"), born = t.mock.method(Proposals.prototype, "follow");
+  const { company, member, agent, lists, decide, made, until } = await agency(t, start), { plane, db } = company, first = born.mock.calls[0].this;
+  born.mock.restore();
+  assert.equal((await company.prepare(agent, { item: PIECE, copies: BOTH })).status, 200);
+  const second = new Proposals(first.reads, first.tasks);
+  t.after(() => second.close());
+  let posts = 0;
+  plane.after = async ({ method }) => {
+    if (method !== "POST" || ++posts !== 2) return;
+    // Nothing that it had in memory is there any more, and it does not write anything else either. The doors ask the new one.
+    const gone = async () => { throw new Error("the process is gone"); };
+    first.db = { query: gone, run: gone, tx: gone };
+    for (const name of ["me", "list"]) first[name] = (one) => second[name](one);
+  };
+  assert.equal((await decide(member, (await lists())[0], "approve")).status, 200);
+  for (const end = Date.now() + 30_000; posts < 2 && Date.now() < end;) await new Promise((go) => setTimeout(go, 20));
+  await first.settled();
+  assert.ok(posts >= 2 && made(cafe).length < 4, "it was cut half way");
+  assert.deepEqual((await db.query("SELECT state, outcome FROM oiksys_proposal_parts ORDER BY n")), Array(2).fill({ state: "waiting", outcome: null }));
+  // Half a minute later: the part was still of the one that died.
+  await second.follow();
+  assert.equal((await db.query("SELECT 1 FROM oiksys_proposal_parts WHERE outcome IS NOT NULL")).length, 0);
+  await db.run("UPDATE oiksys_proposal_parts SET next=0");
+  await second.follow();
+  assert.deepEqual(outcomes(await until(ended, member, 60_000)), Array(2).fill(["done", null, 4, Array(4).fill("done")]));
+  assert.deepEqual([made(cafe).length, made(workshop).length], [4, 4]);
+});
+
 test("whoever loses the client or the agent half way creates nothing more, and what is there is said", { timeout: 120_000 }, async (t) => {
   const { company, owner, member, a, b, c, agent, set, lists, decide, made, until } = await agency(t, start), { plane } = company;
   const prepared = async () => { const said = await company.prepare(agent, { item: PIECE, copies: BOTH }); assert.equal(said.status, 200, JSON.stringify(said.body)); return (await lists())[0]; };
