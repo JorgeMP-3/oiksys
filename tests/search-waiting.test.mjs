@@ -186,7 +186,10 @@ test("an application that looks by itself is told each word with the clients cal
     "/api/visits/v1/buscar?word=lumbre+cl_b": foundBy([visit("1", "2027-01-20"), visit("2", "2025-11-03", { state: "Vino", done: true })], { more: true }) }, looking);
   own.waiting.ask("Lumbre");
   await settled();
-  const { groups, ...rest } = own.find("Lumbre", "m1");
+  const { groups: whole, ...rest } = own.find("Lumbre", "m1"), groups = whole.map(({ id, items }) => ({ id, items: items.map(({ row, ...item }) => item) }));
+  // One with its picture opens in large, with what the layer draws of it.
+  const [[{ row }, bare]] = whole.map(({ items }) => items);
+  assert.deepEqual([bare.row, row.key, row.client, row.today, row.shows.picture.src, row.answering], [undefined, "app:tasks:7", { id: "cl_b", name: "Obrador Lumbre" }, TODAY, "/api/tasks/v1/imagen?v=1", undefined]);
   assert.deepEqual(groups, [
     { id: "app:tasks", items: [{ title: "Cartel de otoño", context: "Campañas. Obrador Lumbre. Aprobada", url: "/tasks/?item=7", look: { picture: "/api/tasks/v1/miniatura?v=1" } }, { title: "Vídeo", context: "Campañas. Obrador Lumbre. Por aprobar. Vence mañana", url: "/tasks/?item=8", look: { icon: "tasks" } },
       { title: "Vídeo", context: "Campañas. Obrador Lumbre. Nora espera tu visto bueno. Vence mañana", url: "/tasks/?item=9", look: { icon: "tasks" } }] },

@@ -91,7 +91,8 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
     for (const app of lookers) clients().then(async (called) => {
       const { url, cut } = askedOf(app.search, text, called), { found, more } = foundOf(await read(url, { timeout: ANSWERS }), app);
       await namePeople(read, found.map(({ shows }) => shows));
-      return { cut, more, found: found.map((one) => ({ ...one, client: { name: called.get(one.client) ?? "" } })) };
+      for (const { client } of found) client.name = called.get(client.id) ?? "";
+      return { cut, more, found };
     }).catch((error) => (isAbsent(error) ? { found: [] } : null)).then((answer) => {
       if (looked !== mine) return;
       mine.asked.delete("app:" + app.id);
@@ -99,10 +100,10 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
       changed();
     });
   }
-  /** One that an application has found, as a row of Inicio says it. The day of what is done and has no hour says nothing now. */
-  function foundItem(app, { title, shows, client, state, done, due, href }, today) {
-    const day = done && !shows.hour ? null : due, { also, ...item } = itemOf({ source: "app:" + app.id, label: app.label, icon: app.icon, href, title, client, context: state, shows, due: day, urgency: day && day < today ? "late" : "", today });
-    return item;
+  /** One that an application has found. The day of what is done and has no hour says nothing now. One with its picture opens over the page: `row`. */
+  function foundItem(row, today) {
+    const day = row.done && !row.shows.hour ? null : row.due, { also, ...item } = itemOf({ ...row, context: row.state, due: day, urgency: day && day < today ? "late" : "", today });
+    return row.shows.picture ? { ...item, row: { ...row, today } } : item;
   }
 
   /** The line under a row: what it is and of whom, what is asked of this person, and for when. */
@@ -159,7 +160,7 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
       for (const app of lookers) {
         const id = "app:" + app.id, answer = looked.answers.get(id);
         if (!answer) { (looked.asked.has(id) ? pending : failed).push(app.label); continue; }
-        if (answer.found.length) found.set(id, answer.found.map((one) => foundItem(app, one, today)).map((item) => ({ item, named: named(item.title) })));
+        if (answer.found.length) found.set(id, answer.found.map((one) => foundItem(one, today)).map((item) => ({ item, named: named(item.title) })));
         if (answer.more) more.push(id);
         if (answer.cut) partial.push(app.label);
       }

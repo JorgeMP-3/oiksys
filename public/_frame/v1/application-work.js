@@ -91,16 +91,20 @@ export function worksOf(body, { endpoint, href }) {
 }
 
 /**
- * What an application finds of what somebody looks for («What an application finds»), whether it waits for them or not. An answer
- * that is not right is not believed by halves.
- * @param {{ search: string, href: string }} app
+ * What an application finds of what somebody looks for («What an application finds»), whether it waits for them or not, each one as a
+ * row of Inicio. An answer that is not right is not believed by halves.
+ * @param {{ id: string, label: string, icon: string, search: string, home?: string, href: string }} app
  */
-export function foundOf(body, { search, href }) {
+export function foundOf(body, { id: app, label, icon, search, home, href }) {
   const all = body?.schema_version === "oiksys-work.v1" && Array.isArray(body.found) ? body.found : [null], seen = new Set();
   const right = (item) => typeof item?.id === "string" && item.id.trim() && !seen.has(item.id) && seen.add(item.id) && line(item.title, LONG.title);
   if (!all.every(right)) throw new Error("invalid_application");
-  return { more: body.more === true, found: all.map((item) => ({ id: item.id, title: line(item.title, LONG.title), shows: shownOf(item, search), client: typeof item.client?.id === "string" ? item.client.id : "", state: line(item.state, LONG.state), done: item.done === true,
-    due: DAY.test(item.due ?? "") && displayDate(item.due) ? item.due : null, href: `${href}?item=${encodeURIComponent(item.id)}` })) };
+  return { more: body.more === true, found: all.map((item) => {
+    const answers = home ? answersOf(item) : [];
+    return { source: "app:" + app, key: `app:${app}:${item.id}`, id: item.id, title: line(item.title, LONG.title), label, icon, client: { id: typeof item.client?.id === "string" ? item.client.id : null, name: "" }, state: line(item.state, LONG.state), done: item.done === true,
+      due: DAY.test(item.due ?? "") && displayDate(item.due) ? item.due : null, body: lines(item.text, LONG.words), shows: shownOf(item, search), href: `${href}?item=${encodeURIComponent(item.id)}`,
+      ...(answers.length ? { answering: { url: home, revision: item.revision, answers } } : {}) };
+  }) };
 }
 
 /**

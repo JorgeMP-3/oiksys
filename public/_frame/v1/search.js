@@ -38,6 +38,8 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
   // drawn: the groups the list has now, each as text and with its links; placed: their order while the same text is looked for.
   // own and help: what looks through what waits for this person and through Ayuda, once their scripts are here; late: whether some of it has not answered yet.
   let chosen = false, drawn = [], placed = [], own = null, help = null, late = false;
+  // The options that open over this page.
+  const pieces = new WeakSet();
   const waiting = () => Boolean(timer || flight);
   // Until the menu is known it finds the sheets and the guides; with it, also what this person's menu has. Where the server wrote
   // the page, search-help.js finds them better, by what they say.
@@ -116,6 +118,7 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     for (const { group, text } of all.slice(kept)) {
       const links = group.items.map((item, i) => el("a", { class: "ok-search-option", role: "option", id: `ok-search-o-${options.length + i}`, href: item.url, tabindex: "-1", "aria-selected": "false", ...(item.out ? { target: "_blank", rel: "noopener" } : {}) },
         lookOf(item.look), el("span", {}, el("b", { text: item.title }), item.context ? el("small", { text: item.context }) : null)));
+      for (const [i, item] of group.items.entries()) if (item.row) { pieces.add(links[i]); links[i].addEventListener("click", (event) => large(event, item)); }
       const node = el("div", { role: "presentation" }, ...links);
       list.append(node);
       drawn.push({ text, node, options: links });
@@ -136,8 +139,15 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     if (eager && options[0] && !offer) go(options[0]);
     if (!late) eager = false;
   }
-  /** Another program opens beside this page, as everywhere else. */
-  const go = (option) => (option.getAttribute("target") ? option.click() : location.assign(option.getAttribute("href")));
+  /** A piece opens over this page, in large (layer.js). Without that, or for whoever presses for another tab, its link leads to its application. */
+  function large(event, { url, row }) {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    layer.close();
+    import("./layer.js").then(({ openLayer }) => openLayer({ series: [row] })).catch(() => location.assign(url));
+  }
+  /** What opens over this page, or beside it in another program, is pressed. */
+  const go = (option) => (option.getAttribute("target") || pieces.has(option) ? option.click() : location.assign(option.getAttribute("href")));
   function settle() {
     clearTimeout(timer);
     timer = 0;
