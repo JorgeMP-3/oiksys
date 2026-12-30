@@ -68,9 +68,17 @@
 .ok-lead-paper .ok-panel-text { font-size: 1rem; }
 .ok-lead-paper .ok-btn { min-height: 2.75rem; }
 /* One that has the whole place, up to its edges (`whole`, home-view.js). */
-.ok-lead.is-whole { display: block; height: 100%; padding: 0; overflow: auto; background: var(--ok-raised); color: var(--ok-fg); scrollbar-width: thin; }
-.ok-lead.is-whole > .ok-panel { max-width: 60rem; padding: 2rem var(--pad, 1.25rem) 2.5rem; }
+.ok-home-lead:has(> .is-whole) { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ok-lead.is-whole { display: block; min-height: 100%; padding: 0; overflow: auto; background: var(--ok-raised); color: var(--ok-fg); scrollbar-width: thin; }
+.ok-lead.is-whole > .ok-panel { max-width: 60rem; padding: 2rem var(--pad, var(--ok-gutter)) 2.5rem; }
 .ok-lead.is-whole .ok-panel-top > button { display: none; }
+/* Its yes and its no stay in sight at the end of the window (work.css), from edge to edge, and over the line of what has just been done. */
+.ok-lead.is-whole:has(> .ok-panel > .ok-change-foot) { overflow: visible; }
+.ok-lead.is-whole > .ok-panel:has(> .ok-change-foot) { padding-bottom: 0; }
+@media (min-width: 45rem) {
+  .ok-lead.is-whole .ok-change-foot { margin-inline: calc(-1 * var(--pad, var(--ok-gutter))); padding-inline: var(--pad, var(--ok-gutter)); background: var(--ok-raised); }
+  .ok-home:has(.ok-done) .ok-lead.is-whole .ok-change-foot { bottom: 3.5rem; }
+}
 
 /* ── What waits ─────────────────────────────────────────────────────────── */
 .ok-home .ok-turns { --ok-around: var(--ok-surface); display: flex; flex-direction: column; min-width: 0; background: var(--ok-surface); }
