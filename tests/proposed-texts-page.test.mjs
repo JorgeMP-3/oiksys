@@ -43,7 +43,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await way.click();
     await sentence(page).waitFor();
     // One leads, with who said it and which day. The others are in sight, and where it would live, it has a dashed edge.
-    assert.match(await stage(page).innerText(), /^OE\s+Tu agente propone cuatro datos de este cliente\s+Los dejó «Claude Code» .+\. Solo los ves tú\s+Seguir luego\s+Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+IS\s+Lo dijo Irene Salas, el 14 de diciembre\s+Sí, guardarlo\s*S?\s+Corregirlo\s*C?\s+Tirarlo\s*T?\s+Lo que guardes lo leerán \S+ personas, contigo, y sus agentes\.$/);
+    assert.match(await stage(page).innerText(), /^OE\s+Tu agente propone cuatro datos de este cliente\s+Los dejó «Claude Code» .+\. Solo los ves tú\s+Seguir luego\s+Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+IS\s+Lo dijo Irene Salas, el 14\sde\sdiciembre\s+Sí, guardarlo\s*S?\s+Corregirlo\s*C?\s+Tirarlo\s*T?\s+Lo que guardes lo leerán \S+ personas, contigo, y sus agentes\.$/);
     assert.match(await here(page).innerText(), /^Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+Propuesta\. Solo la ves tú$/);
     assert.deepEqual([await marks(page), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], [["open", "", "", ""], true], "nothing goes out at the side");
     // What nobody has written, of the things that are worth knowing of anybody. The others wait already.
@@ -63,7 +63,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await button(page, "Sí, guardarlo: Quién aprueba").click(); await calm(page);
     await button(page, "Tirarlo: Cómo hablarle").click();
     await known(page).waitFor();
-    assert.match(await known(page).innerText(), /Quién aprueba[\s\S]+Las piezas las aprueba Irene Salas\.[\s\S]+Lo dijo Irene Salas, el 14 de diciembre/);
+    assert.match(await known(page).innerText(), /Quién aprueba[\s\S]+Las piezas las aprueba Irene Salas\.[\s\S]+Lo dijo Irene Salas, el 14\sde\sdiciembre/);
     // The one with a private reason is looked at twice, and corrected where it is.
     await stage(page).getByText("Puede ser algo privado. Léelo dos veces.").waitFor(); await calm(page);
     await button(page, "Corregirlo: Los viernes").click();
@@ -72,7 +72,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     assert.deepEqual([await stage(page).getByText("Puede ser algo privado").count(), await here(page).innerText().then((all) => all.includes("médico"))], [0, false]);
     await page.getByLabel("El dato").press("Enter");
     await stage(page).getByText("Las fotos son siempre suyas.").waitFor();
-    assert.match(await stage(page).innerText(), /Se dijo el 9 de diciembre\. No se sabe quién/);
+    assert.match(await stage(page).innerText(), /Se dijo el 9\sde\sdiciembre\. No se sabe quién/);
     // Whoever leaves the page does not lose what they had decided, and comes back to where they were.
     await page.reload();
     await known(page).nth(1).waitFor(); await sentence(page).waitFor();
@@ -100,6 +100,9 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await stage(page).getByText("Has tirado uno").waitFor();
     assert.match(await stage(page).innerText(), /Tirado: Las fotos son siempre suyas\./);
     await page.getByLabel("Nadie lo ha escrito aún.").fill("A 30 días."); await page.keyboard.press("Enter");
+    // She threw away how to speak to them, so that is missing too.
+    await stage(page).getByText("Falta saber cómo hablarle").waitFor();
+    await page.getByLabel("Nadie lo ha escrito aún.").fill("De tú."); await page.keyboard.press("Enter");
     await stage(page).getByText("Ya sabemos lo que hacía falta").waitFor();
     await button(page, "Ver el cliente").click();
     await stage(page).waitFor({ state: "detached" });
