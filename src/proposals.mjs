@@ -354,7 +354,8 @@ export class Proposals {
     // The name of the piece was read in one client. Without that one, it is not said.
     shown.subject = JSON.parse(row.named).every(({ id }) => clients.has(id)) ? row.subject : null;
     // While the company has the program turned off for agents it is seen, and nobody can say yes to it.
-    return waits ? { ...shown, seen: version([row.id, shown]), ...((await programState(tx, open.op.dueno)).enabled ? {} : { disabled: true }) } : shown;
+    // One that was taken back says when that yes was: another from before it, still on its way, is not good for what waits now, although it says the same.
+    return waits ? { ...shown, seen: version([row.id, shown, ...(row.decided === null ? [] : [row.decided])]), ...((await programState(tx, open.op.dueno)).enabled ? {} : { disabled: true }) } : shown;
   }
   async #faces(tx, people) {
     const ids = [...new Set(people.filter(Boolean))];
@@ -399,7 +400,8 @@ export class Proposals {
         const parts = await tx.query("SELECT 1 FROM oiksys_proposal_parts WHERE proposal_id=$1", [row.id]);
         const back = await tx.query("UPDATE oiksys_proposal_parts SET next=NULL WHERE proposal_id=$1 AND state='waiting' AND tries=0 AND reason IS NULL AND outcome IS NULL AND next>$2 RETURNING 1", [row.id, this.now()]);
         if (back.length !== parts.length) fail(409, "begun");
-        await tx.run("UPDATE oiksys_proposals SET result='prepared', decided=NULL WHERE id=$1", [row.id]);
+        // When the yes was stays, and makes `seen` another one (view).
+        await tx.run("UPDATE oiksys_proposals SET result='prepared' WHERE id=$1", [row.id]);
         await this.record(tx, row, "undone");
         return "undone";
       }

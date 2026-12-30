@@ -127,7 +127,9 @@ test("for some seconds a yes can be taken back from any page, and then it cannot
   const twice = await Promise.all([decide(member, one, "undo"), decide(member, one, "undo")]);
   assert.deepEqual(twice.map(({ status, body }) => [status, body.result ?? null]).sort(), [[200, "undone"], [404, null]]);
   const [again] = await lists();
-  assert.deepEqual([again.state, again.seen, again.yes_at], ["prepared", one.seen, undefined]);
+  assert.deepEqual([again.state, again.parts, again.seen === one.seen, again.yes_at], ["prepared", one.parts, false, undefined]);
+  const late = await decide(member, one, "approve");
+  assert.deepEqual([late.status, late.body.error.code], [409, "changed"], "a yes from before it was taken back");
   await new Promise((go) => setTimeout(go, 3000));
   assert.deepEqual([changes(plane).length, (await lists())[0].state], [0, "prepared"], "nothing begins by itself");
   assert.equal((await decide(member, again, "approve")).status, 200);

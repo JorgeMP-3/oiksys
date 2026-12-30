@@ -141,6 +141,7 @@ If somebody is called another way, or another person comes to look the same, a l
 Only in the browser, with the session, the origin and the CSRF check: `GET` and `POST /api/bff/v1/proposals`
 ([its fields](../../openapi/bff.v1.json)). The yes carries `seen`, which is of what was on the screen. If anything of
 that is no longer so, it is 409 `changed`, nothing is done and it is shown again. Two devices cannot say yes twice.
+Each time that a yes is taken back `seen` changes: another yes from before, that arrives late, is `changed` too (T, `tests/mail-replies.test.mjs`).
 
 If the person loses a client of the list, the permission or the agent, the list is not shown and cannot be approved.
 While the company has the program turned off for agents, the list is shown with `disabled: true`, a yes is 409 `program_off` and it can be discarded (T).
