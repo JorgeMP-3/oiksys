@@ -44,7 +44,7 @@ function gate(most) {
 export function repeated(key) {
   // In base64 it reads in three ways, by what is before it. The characters at both ends that share something else are left out.
   const coded = (before) => Buffer.from(" ".repeat(before) + key).toString("base64").slice([0, 2, 3][before], Math.floor((before + key.length) * 4 / 3));
-  const written = [key, encodeURIComponent(key), JSON.stringify(key).slice(1, -1), coded(0), coded(1), coded(2)].map((text) => text.toLowerCase());
+  const written = [key, encodeURIComponent(key), JSON.stringify(key).slice(1, -1), coded(0), coded(1), coded(2), Buffer.from(key).toString("latin1")].map((text) => text.toLowerCase());
   const every = (text, size, step) => Array.from({ length: Math.floor((text.length - size) / step) + 1 }, (_, n) => text.slice(n * step, n * step + size));
   // Sixteen in a row always have one of these eights whole. It is looked for in one pass, and only then the sixteen, as the start of a key is public.
   const long = key.length >= 32, eights = new RegExp([...new Set(written.flatMap((text) => (long ? every(text, 8, 8) : [text])))].map(RegExp.escape).join("|"));

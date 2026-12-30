@@ -47,7 +47,9 @@ function fill(box, letters) {
 export async function inventedMail({ now = Date.now(), domain = "tejado.test", name = "localhost", host = "127.0.0.1", port = 0, plainPort = 0, credentials, keys: given = {} } = {}) {
   const mail = { marta: "marta@" + domain, luis: "luis@" + domain, info: "info@" + domain };
   const keys = Object.fromEntries(Object.entries(mail).map(([who, address]) => [address, given[who] ?? `clave-inventada-${who}-1234`]));
-  const server = imapkit({ plugins: ["IDLE", "UIDPLUS", "ID"], uidvalidity: "perAccount", storage: { INBOX: { messages: [] } }, users: Object.fromEntries(Object.entries(keys).map(([user, password]) => [user, { password }])), tls: { port, host }, ...(credentials ? { credentials } : {}) });
+  // LOGIN takes no key with an accent: a real server offers this other way, and so does this one when it has to.
+  const signIn = Object.values(keys).every((key) => /^[ -~]*$/.test(key)) ? [] : ["AUTH-PLAIN"];
+  const server = imapkit({ plugins: ["IDLE", "UIDPLUS", "ID", ...signIn], uidvalidity: "perAccount", storage: { INBOX: { messages: [] } }, users: Object.fromEntries(Object.entries(keys).map(([user, password]) => [user, { password }])), tls: { port, host }, ...(credentials ? { credentials } : {}) });
   await server.start(plainPort, host);
   const box = (address) => server.control.account(address);
   fill(box(mail.marta), lettersOf({ now, host: name, marta: mail.marta }));
