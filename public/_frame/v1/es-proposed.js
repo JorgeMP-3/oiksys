@@ -5,6 +5,8 @@ const many = (n) => (n === 1 ? "una cosa" : `${n} cosas`);
 
 export default catalogue({
   title: (n) => (n ? `Tu agente propone ${many(n)}` : "Ya has decidido todo lo que proponía tu agente"),
+  // One client in «Te toca» of Inicio.
+  row: { title: (n, client) => `Tu agente propone ${many(n)} de ${client}`, label: "Lo que sabemos", alone: "Solo lo ves tú" },
   // `readers`: how many of the team read it now, this person among them.
   who: (readers) => (readers === null ? "Solo lo ves tú." : readers <= 1 ? phrase`Solo lo ves tú. Lo que guardes lo leerá quien lleve este cliente.` : `Solo lo ves tú. Lo que guardes lo leerán ${readers} personas y sus agentes.`),
   noKeep: "Ya no tienes permiso para escribir de este cliente. Puedes tirarlas, o pedir ese permiso a quien administra.",

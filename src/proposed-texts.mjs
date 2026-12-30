@@ -13,6 +13,7 @@ export const AT_ONCE = 10, WAITING_HERE = 20, WAITING_MOST = 100, WAITS_FOR = 30
 
 const sameWords = (one, two) => one.title === two.title && one.text === two.text;
 const asSaid = ({ said_by: by, said_on: on }) => by || on ? { by, on } : null;
+const sameSaid = (one, two) => (one?.by ?? null) === (two?.by ?? null) && (one?.on ?? null) === (two?.on ?? null);
 
 export class ProposedTexts {
   /** context: the ContextStore, which decides. cards: the ClientCards. requests: the RequestStore, which knows who reads a client. */
@@ -58,32 +59,34 @@ export class ProposedTexts {
   }
 
   // The writes. Whoever calls holds the lock that the changes of permissions, roles and clients take.
-  /** The words that nobody decided about in time go, of anybody. */
-  forget(tx) {
+  /** The words that nobody decided about in time go, of anybody. `busy`: what to do with the ones that somebody else is writing. */
+  forget(tx, busy = "") {
     const now = this.now();
-    return tx.run("UPDATE oiksys_proposed_texts SET title=NULL, body=NULL, said_by=NULL, said_on=NULL, decided_at=$1, outcome='expired' WHERE decided_at IS NULL AND at <= $2", [now, now - WAITS_FOR]);
+    return tx.run(`UPDATE oiksys_proposed_texts SET title=NULL, body=NULL, said_by=NULL, said_on=NULL, decided_at=$1, outcome='expired'
+      WHERE id IN (SELECT id FROM oiksys_proposed_texts WHERE decided_at IS NULL AND at <= $2 FOR UPDATE ${busy})`, [now, now - WAITS_FOR]);
   }
+  /** With the timer of the portal: they go also when nobody comes any more. It waits for nobody, so it holds no yes back. */
+  async prune() { return this.db.tx(tx => this.forget(tx, "SKIP LOCKED")); }
   decide(tx, id, outcome, textId = null, version = null) {
     return tx.run("UPDATE oiksys_proposed_texts SET title=NULL, body=NULL, said_by=NULL, said_on=NULL, decided_at=$2, outcome=$3, text_id=$4, text_version=$5 WHERE id=$1", [id, this.now(), outcome, textId, version]);
   }
-  /** The proposal, for the person it is of, and what they may do on that client. To anybody else it does not exist. */
+  /** The proposal, for the person it is of. To anybody else it does not exist. Whoever calls has looked at what they may do. */
   async open(tx, me, clientId, id) {
-    const access = await this.context.access(tx, me.id, clientId);
     await this.forget(tx);
     const [row] = await tx.query("SELECT * FROM oiksys_proposed_texts WHERE id=$1 AND person=$2 AND client_id=$3 AND outcome IS DISTINCT FROM 'expired'", [id, me.person, clientId]);
-    return { access, row: row ?? fail(404, "not_found") };
+    return row ?? fail(404, "not_found");
   }
   /** The yes to one, with the words that were in front. `over`: the version of the text that it takes the place of, as it was seen, or null. */
   async keep(tx, me, clientId, id, { title, text, said, over }) {
-    const { access, row } = await this.open(tx, me, clientId, id), words = { title, text };
+    const access = await this.context.access(tx, me.id, clientId), row = await this.open(tx, me, clientId, id), words = { title, text };
     if (!access.edit) fail(403, "forbidden");
     const done = async kept => ({ text: await this.context.one(tx, access, me.id, me.owner, clientId, kept) });
     if (row.outcome === "thrown") fail(409, "already_thrown");
     if (row.outcome !== null) {
-      // The answer to this same yes was lost. With other words, it was another yes, in another tab.
-      const [was] = await tx.query("SELECT title, body AS text FROM oiksys_context_versions WHERE context_id=$1 AND version=$2", [row.text_id, row.text_version]);
-      if (was && !sameWords(was, words)) fail(409, "already_kept");
-      return was ? done(row.text_id) : { text: null };
+      // The answer to this same yes was lost. With other words, or of somebody else, it was another yes, in another tab. Of a text that was deleted since, nobody can tell.
+      const [was] = await tx.query("SELECT title, body AS text, said_by, said_on FROM oiksys_context_versions WHERE context_id=$1 AND version=$2", [row.text_id, row.text_version]);
+      if (!was || !sameWords(was, words) || !sameSaid(asSaid(was), said)) fail(409, "already_kept");
+      return done(row.text_id);
     }
     const [target] = row.over_id ? await this.context.texts(tx, clientId, row.over_id) : [];
     // What it would replace is not what they saw: somebody changed it, or deleted it.
@@ -95,7 +98,9 @@ export class ProposedTexts {
     return done(kept);
   }
   async discard(tx, me, clientId, id) {
-    const { row } = await this.open(tx, me, clientId, id);
+    // Seeing the client is enough: the words are theirs, also when they may no longer read what is known of it.
+    await this.context.client(tx, me.id, clientId);
+    const row = await this.open(tx, me, clientId, id);
     if (row.outcome === "kept" || row.outcome === "corrected") fail(409, "already_kept");
     if (row.outcome === null) await this.decide(tx, id, "thrown");
     return { thrown: true };

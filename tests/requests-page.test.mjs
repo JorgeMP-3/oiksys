@@ -58,6 +58,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     const id = await client(page, called);
     await block(page).getByRole("button", { name: /^(Preguntar|Preguntar otra cosa|Seguir escribiendo)$/ }).click();
     await form(page).locator("textarea").fill(question);
+    // The first one to choose may be where the button that opened this was.
+    await calm(page);
     await form(page).getByRole("radio", { name: whom }).check();
     await calm(page);
     await button(form(page), "Preguntar").click();
