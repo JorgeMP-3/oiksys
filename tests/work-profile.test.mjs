@@ -19,7 +19,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
 
   open("each part opens, touched in the list and loaded with its own address", "/next/perfil/?rol=paid", LIST, async ({ page, origin }) => {
     const rows = await page.locator(".ok-list-area .ok-row-main[href*='ver=']").evaluateAll((all) => all.map((row) => row.getAttribute("href")));
-    assert.deepEqual(rows.map((href) => new URLSearchParams(href.split("?")[1]).get("ver")).sort(), [...PARTS].sort());
+    assert.deepEqual(rows.map((href) => new URLSearchParams(href.split("?")[1]).get("ver")).sort(), PARTS.filter((id) => id !== "registro").sort(), "the record of the agents is there for whoever has something in it (tests/agent-record-page.test.mjs)");
     for (const href of rows) {
       await page.goto(origin + "/next/perfil/");
       await page.locator(`.ok-row-main[href="${href}"]`).click();

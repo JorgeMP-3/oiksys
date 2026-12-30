@@ -68,9 +68,17 @@
 .ok-lead-paper .ok-panel-text { font-size: 1rem; }
 .ok-lead-paper .ok-btn { min-height: 2.75rem; }
 /* One that has the whole place, up to its edges (`whole`, home-view.js). */
-.ok-lead.is-whole { display: block; height: 100%; padding: 0; overflow: auto; background: var(--ok-raised); color: var(--ok-fg); scrollbar-width: thin; }
-.ok-lead.is-whole > .ok-panel { max-width: 60rem; padding: 2rem var(--pad, 1.25rem) 2.5rem; }
+.ok-home-lead:has(> .is-whole) { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ok-lead.is-whole { display: block; min-height: 100%; padding: 0; overflow: auto; background: var(--ok-raised); color: var(--ok-fg); scrollbar-width: thin; }
+.ok-lead.is-whole > .ok-panel { max-width: 60rem; padding: 2rem var(--pad, var(--ok-gutter)) 2.5rem; }
 .ok-lead.is-whole .ok-panel-top > button { display: none; }
+/* Its yes and its no stay in sight at the end of the window (work.css), from edge to edge, and over the line of what has just been done. */
+.ok-lead.is-whole:has(> .ok-panel > .ok-change-foot) { overflow: visible; }
+.ok-lead.is-whole > .ok-panel:has(> .ok-change-foot) { padding-bottom: 0; }
+@media (min-width: 45rem) {
+  .ok-lead.is-whole .ok-change-foot { margin-inline: calc(-1 * var(--pad, var(--ok-gutter))); padding-inline: var(--pad, var(--ok-gutter)); background: var(--ok-raised); }
+  .ok-home:has(.ok-done) .ok-lead.is-whole .ok-change-foot { bottom: 3.5rem; }
+}
 
 /* ── What waits ─────────────────────────────────────────────────────────── */
 .ok-home .ok-turns { --ok-around: var(--ok-surface); display: flex; flex-direction: column; min-width: 0; background: var(--ok-surface); }
@@ -174,8 +182,10 @@
   .ok-topbar[data-ok-ground="hero"] { transition: none; }
   .ok-work[data-ok-current="home"] .ok-topbar-main { color: var(--on-lead); }
   .ok-home { display: grid; grid-template-columns: minmax(0, 1fr) var(--beside); grid-template-rows: auto 1fr; align-items: start; }
-  .ok-home-lead { grid-area: 1 / 1; height: var(--stage); --ph: calc(var(--stage) - 4rem); overflow: hidden; }
-  .ok-lead:not(.is-whole) { height: 100%; padding: 0.5rem var(--pad) 2.75rem; }
+  /* It grows with a long name or many words: cut, on a low screen nobody would reach its buttons. */
+  .ok-home-lead { grid-area: 1 / 1; min-height: var(--stage); --ph: calc(var(--stage) - 4rem); overflow: clip; }
+  .ok-lead.is-whole { height: var(--stage); }
+  .ok-lead:not(.is-whole) { min-height: var(--stage); padding: 0.5rem var(--pad) 2.75rem; }
   .ok-lead[data-kind="panel"] { align-items: stretch; }
   .ok-lead[data-kind="panel"] > * { align-self: center; }
   .ok-home .ok-turns { grid-area: 1 / 2 / 3 / 3; position: sticky; top: var(--ok-topbar-h); height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); padding: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -217,7 +227,9 @@
   .ok-work[data-ok-current="home"] { --beside: clamp(28.75rem, 15.2vw, 33.75rem); --around-w: 34.5vw; --ok-topbar-cols: minmax(0, 1fr) var(--beside) var(--around-w); --ok-topbar-me-ground: var(--ok-bg); --full: calc(100dvh - var(--ok-strip, 0px)); }
   .ok-topbar-me { padding-left: var(--ok-topbar-pad); }
   .ok-home { grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--beside) var(--around-w); height: var(--full); margin-top: calc(-1 * var(--ok-topbar-h)); align-items: stretch; }
-  .ok-home-lead { grid-area: 1 / 1; height: auto; padding-top: var(--ok-topbar-h); --ph: calc(var(--full) - 14.375rem); }
+  .ok-home-lead { grid-area: 1 / 1; min-height: 0; padding-top: var(--ok-topbar-h); --ph: calc(var(--full) - 14.375rem); overflow: auto; scrollbar-width: thin; }
+  .ok-lead.is-whole { height: 100%; }
+  .ok-lead:not(.is-whole) { min-height: 100%; }
   .ok-home .ok-turns { grid-area: 1 / 2; position: static; height: auto; padding-top: calc(var(--ok-topbar-h) - 1.125rem); }
   .ok-home-under { grid-area: 1 / 3; padding: var(--ok-topbar-h) 0 2.25rem; overflow: auto; scrollbar-width: thin; }
   .ok-home-under > section { padding-top: 2.875rem; }
@@ -261,6 +273,7 @@
   .ok-recent .ok-wall { --rh: calc((var(--around-w) - 2 * var(--ok-topbar-pad) - 4rem) / 4.8); }
 }
 
+@media (min-width: 60rem) { .ok-lead.is-coming > .ok-lead-text { display: none; } }
 /* ── A phone: the one that leads, then the list and the rest. What opens takes the page ──────── */
 @media (max-width: 59.99rem) {
   .ok-home { display: flex; flex-direction: column; }
@@ -292,8 +305,12 @@
   .ok-ruler ul { display: grid; gap: 0.875rem; }
   .ok-ruler li { position: relative; inset: auto; width: auto; padding-left: 0.875rem; }
   .ok-ruler li::before { inset: 0 auto 0 0; height: 100%; background: var(--ok-accent); }
-  .ok-theirs ul, .ok-programs ul { grid-template-columns: 1fr 1fr; }
+  /* Two in each line, or one with very large letters. */
+  .ok-theirs ul, .ok-programs ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7.75rem, 40%)), 1fr)); }
   .ok-theirs-see { height: 11.25rem; }
+  /* While it is read, the one that leads holds the page: the list comes under it with everything else, and nothing is pushed. */
+  .ok-lead.is-coming { align-content: start; min-height: calc(100svh - 11rem); }
+  .ok-home:has(.is-coming) :is(.ok-turns, .ok-home-under) { display: none; }
   .ok-work[data-ok-open] :is(.ok-turns, .ok-home-under) { display: none; }
   .ok-work[data-ok-open] .ok-home-lead { flex: 1; }
   /* The bar of the phone is not there, and neither is its place. */
@@ -303,6 +320,16 @@
   .ok-lead:not(.is-whole) { grid-template-columns: minmax(0, 1fr) auto; }
   .ok-lead[data-kind="picture"] .ok-lead-sheets { --h: min(24rem, calc(44cqi / var(--r))); }
 }
+/* With very large letters the name has the whole line, under what is seen of it. */
+@container ok-list (max-width: 17rem) {
+  .ok-work .ok-turn { grid-template-columns: auto minmax(0, 1fr); row-gap: 0.5rem; }
+  .ok-work .ok-turn > .ok-client-mark { grid-area: 1 / 2; justify-self: end; }
+  .ok-work .ok-turn > .ok-row-main { grid-area: 2 / 1 / 3 / -1; }
+}
+/* What has just been done stays at the foot until it is closed: the end of each part can be brought out from under it. */
+.ok-home:has(.ok-done) > .ok-home-under, .ok-work[data-ok-open] .ok-home:has(.ok-done) > .ok-home-lead > .is-whole { padding-bottom: 11rem; }
+@media (min-width: 60rem) { .ok-home:has(.ok-done) > .ok-turns { padding-bottom: 11rem; scroll-padding-bottom: 5rem; } }
+@media (max-width: 59.99rem) { .ok-work[data-ok-open] .ok-home:has(.ok-done) > .ok-home-lead { padding-bottom: 11rem; } }
 @media (prefers-reduced-motion: no-preference) {
   .ok-lead { animation: ok-lead-in 0.18s ease-out; }
   @keyframes ok-lead-in { from { opacity: 0.35; } }

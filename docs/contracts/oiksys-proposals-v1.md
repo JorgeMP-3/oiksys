@@ -4,9 +4,7 @@ A connected agent can leave a change **prepared** in any program that declares i
 everything that is going to be done and says yes **once**. OikSys then does it, piece by piece, and finishes what
 was cut without asking again. An agent never says yes, by any way.
 
-Finishing a task and handing one over still follow [their own contract](oiksys-task-proposals-v1.md). They move here later.
-
-**State:** Tareas 1.8.0 offers copying a piece with its steps. Citas 1.4.0 offers [moving an appointment](#moving-an-appointment). (T) marks what a test proves, in
+**State:** Tareas 1.9.0 offers copying a piece with its steps and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment). (T) marks what a test proves, in
 `tests/proposals-company.test.mjs` unless another one is named.
 
 ## 1. The card
@@ -72,7 +70,8 @@ steps, to other clients:
 `list` has `maxItems`, up to 40, and its own `fields`, with two lists at most one inside the other. `client`, the
 name or the identifier of a client, and `project-item`, the identifier of a task as a read gives it, have `action`:
 the permission that the person needs there, `leer` or the one of the change. At least one of the two is needed, and
-neither can be optional. `optional: true` says that the rest may be missing. `help`, up to 200 characters, tells the agent what a name alone does not say.
+neither can be optional. `person` is somebody of the company, by the name that the person says, who has to reach the clients named in the
+same fields: it needs a `client` or a `project-item` beside it and cannot be optional either. `optional: true` says that the rest may be missing. `help`, up to 200 characters, tells the agent what a name alone does not say.
 Whoever installs reads it too.
 
 `review-app`, `add-app` and `update-app` show all of it before asking. Each change gets its random identifier in
@@ -80,7 +79,9 @@ Whoever installs reads it too.
 
 ### A personal reply
 
-The only action with `por_cliente: false` is [mail.reply@1](oiksys-mail-v1.md#preparing-a-reply). It requires `servidor.correo`, leaves through the mail service, has no `salida` or project, and takes exactly two strings, `ref` and `text`. It needs no client permission. It needs both mail permissions (`leer` and `responder`), a writing agent and both original grants. A fresh grant cannot revive a draft. It has one part, with `client: null`, `reply: {from, to, check, ready}` and the complete text. The agent gets the name of the operation as subject and an empty client list.
+The only action with `por_cliente: false` is [mail.reply@1](oiksys-mail-v1.md#preparing-a-reply). It requires `servidor.correo`, leaves through the mail service, has no `salida` or project, and takes exactly two strings, `ref` and `text`. It needs no client permission. It needs both mail permissions (`leer` and `responder`), a writing agent and both original grants. A fresh grant cannot revive a draft. It has one part, with `client: null`, `reply: {from, to, check, received_at, ready}` and the complete text. The agent gets the name of the operation as subject and an empty client list.
+
+`reply.received_at` is the original message's arrival in UTC. It is included in `seen` and the seal. The proposal's own `at` is when the agent prepared the answer. Older proposals without an arrival time have `received_at: null` and `ready: false`. Their drafts can be discarded but cannot be approved.
 
 ## 2. Consent and preparation
 
@@ -96,13 +97,13 @@ the person reads the whole name before the yes: «Benimar». A client that does 
 that fits two give the same 404, and so does a task of a project that they do not have (T).
 
 Then it posts `{"input"}` to `prepare` of the program, with the [pass of an agent](oiksys-identity-v1.md#the-pass) that says the
-operation. In that input each client is already its identifier. `/me` gives for that pass only the clients that were named. The
+operation. In that input each client and each person is already its identifier. `/me` gives for that pass only the clients that were named. The
 program reads what there is **now** and answers what would be done. What the agent says of a task is never shown as if it was so.
 
 ```json
 { "operation": "plane-tasks.copy@1", "subject": "Cartel de otoño", "parts": [ {
   "client": { "id": "cl_…" }, "do": { },
-  "items": [ { "title": "Diseño · Cartel de otoño", "who": ["Nora"], "due": null, "labels": [], "seal": { } } ],
+  "items": [ { "title": "Diseño · Cartel de otoño", "who": [{ "name": "Nora", "person": "…" }], "due": null, "labels": [], "seal": { } } ],
   "text": "…",
   "without": [ { "kind": "person", "name": "Leo", "item": 1 }, { "kind": "label", "name": "Urgente" }, { "kind": "pictures", "count": 2 } ]
 } ] }
@@ -111,18 +112,28 @@ program reads what there is **now** and answers what would be done. What the age
 A **part** is what is done in one go, in one client. `do` and `seal` are of the program: the portal keeps them and
 gives them back as they were. `seal` says what each thing has to be, so that the program and its way out can tell
 whether it is still what was seen. `without` says what does not go: `person`, `label`, `pictures`, `mentions` and `links`.
+In `who`, `name` is how the program calls that person and `person` is who they are in OikSys, or null when it does not know. When the
+input names people, each part also has `people`, the identifiers of the ones that it is for, only among the ones that were named for that client.
 
 The agent gets `{"result": "prepared", "operation", "subject", "things", "until", "clients": [{"name", "things", "without"}]}`. There
 `without` is only yes or no: who does not go, by name, is for its person.
 
+**A name of a person.** Accents and capitals do not matter, and whole words of a name are enough when they are of only one person of the
+company: «Lucía». The whole name is read before the yes. A name is of nobody, with the same 404, when it is of the person who asks, when
+somebody else is called the same or would look the same on a screen (an accent, a letter of another alphabet, a character that is not seen),
+or when that person does not reach the client in that program. Each name that does not match counts, and it is written down before anybody is looked for: after five in ten
+minutes that connection gets 429 `too_many_names`, also for a right one. Only an identifier, the person, the connection and the time are kept.
+If somebody is called another way, or another person comes to look the same, a list that waits is not shown any more (T, `tests/proposals-tasks.test.mjs`).
+
 | It answers | When |
 |---|---|
 | 400 `invalid_request`, with `field` | The input is not the one of the card. `field` says where: `copies.0.due` |
-| 404 `not_found` | The permission, the consent, a client or a task is not there for this person. It never says which |
-| 409 `refused`, with `reason` | It cannot be done like that. `no_project`, with the `client`, and `too_many` are of the portal. Tareas has `same_client`, `repeated`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
-| 409 `already_proposed` | The same change waits for a yes, or is being done |
+| 404 `not_found` | The consent is not there, or a client or a person that was named is of nobody, of two or out of the reach of this person. It never says which |
+| 409 `refused`, with `reason` | It cannot be done like that, and the clients were right. `no_project` and `no_permission`, with the `client`, that this person sees, and `too_many` are of the portal. Tareas has `no_kinds` and `kinds_unreadable`, when the company [has not said its kinds of piece](oiksys-plane-tasks-v1.md#the-kinds-of-piece) or the file cannot be read, `not_theirs`, of a task of somebody else or that is not there, `same_client`, `repeated`, `is_over`, `only_inside`, `shared`, `cannot_receive`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
+| 409 `already_proposed` | The same change waits for a yes, or is being done, also with its clients or tasks in another order |
 | 409 `program_off` | The company has the program [turned off for agents](oiksys-app-reads-v1.md#company-switches). Only for whoever could do it: the permission, the client and the consent are looked at first (T) |
-| 429 `proposal_limit` | A list waits for 24 hours. There are five waiting for each person, three for each connection, and twenty and ten prepared in a day, counted together with [the ones of a task](oiksys-task-proposals-v1.md#preparation) |
+| 429 `proposal_limit` | A list waits for 24 hours. There are five waiting for each person, three for each connection, and twenty and ten prepared in a day |
+| 429 `too_many_names` | Five names of people that did not match, in ten minutes, from this connection |
 | 429 `try_later` | The program outside, or its way out, admits no more from an agent in this minute |
 
 ## 3. The yes
@@ -135,8 +146,17 @@ If the person loses a client of the list, the permission or the agent, the list 
 While the company has the program turned off for agents, the list is shown with `disabled: true`, a yes is 409 `program_off` and it can be discarded (T).
 
 `GET` gives the lists that wait, the ones that are being done and the ones whose result has not been read. `POST` takes
-`{"id", "decision": "approve", "seen"}`, and `discard` or `read` without `seen`. Whoever administers is nobody here: the list of another
-person is 404 (T). In Inicio everything is above the button: a list has one yes, after its last line.
+`{"id", "decision": "approve", "seen"}`, and `undo`, `discard` or `read` without `seen`. Whoever administers is nobody here: the list of another
+person is 404 (T). In Inicio everything comes before the button, that is always in sight:
+a list has one yes. When the same is done for several clients, what is not the same for all of them is marked.
+
+In `items`, each one of `who` has `name`, as it was read, and `id` and `photo` when they are of the team now, for their face. Without them
+the page draws the initials. Whoever sees the list is of the team, which already sees those photos.
+
+**Taking it back.** The yes is kept at once and nothing begins until six seconds later. The list says both moments: `yes_at` and `begins_at`. Until then `undo`,
+from any page of that person, leaves the list as it was, waiting for a yes. It is the server that waits, so closing the page changes nothing. Once the
+first part has begun it is 409 `begun`, and nothing is undone. An `undo` and the first part cannot both win (T, `tests/proposals-tasks.test.mjs`).
+What is not done 24 hours after `yes_at` stops.
 
 Only for `mail.reply@1` the approval also requires `text`, the complete reviewed message. The server stores it in the displayed part and its seal in the approval transaction. A draft prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
 
@@ -163,12 +183,14 @@ A part ends as `done`, or as `stopped` with a reason:
   the program is on again, within the same 24 hours. The yes was for what was seen, and that has not changed (T).
 - If what would be done is no longer what was seen, that part stops with `changed` and nothing of it is created: another title, another text, a new step, somebody
   who left the project. The others go on (T).
+- If whoever was going to receive something no longer reaches that client or is called another way, that part stops with `cannot_receive` and the others go on (T,
+  `tests/proposals-tasks.test.mjs`).
 - If the person loses a client that a part needs, that part stops with `client`. If they lose the permission, the consent or the agent, all that is left stops with
   `access` (T).
 
 The pass has `canal: "approved"`, the operation, the list and the part. It only exists while that part is being
-asked for, and every request asks `/me` again. There the portal gives `approval`: `id`, `part`, `operation`, `client`, `project` and `seal`, what
-each thing was when it was seen. The program works it out again from what there is now, and **the
+asked for, and every request asks `/me` again. There the portal gives `approval`: `id`, `part`, `operation`, `client`, `project`, `seal`, what
+each thing was when it was seen, and `people` if the part names somebody. The program works it out again from what there is now, and **the
 [way out](oiksys-way-out-v1.md#who-asks-and-for-what) compares each change with it just before it leaves,** whatever the program asks for.
 
 With `leaves: false`, the portal asks for no project, even for a client with a link to Plane. In both passes `proyectos` is empty,
@@ -178,6 +200,31 @@ When a part stops the portal asks the program, with `GET` and `?id=` in `check`,
 down: nothing leaves, and it needs no permission that may be gone. If after 48 hours nobody has answered, everything of that part is `unknown`.
 Inicio says which things are done, which are not, and which nobody knows about. It stays until the person has read it, or for a week.
 Of a client that they no longer have it only says how many things there were and what became of them (T).
+
+### Finishing tasks and handing them over
+
+[`plane-tasks.finish@2` and `plane-tasks.handover@2`](../../deploy/plane-tasks/oiksys-modulo.json) need `plane-tasks:terminar` and `plane-tasks:pasar`, each with its own
+consent. The input is `{"tasks": [{"item"}]}`, and `{"tasks": [{"item", "to"}]}` to hand over, up to 15, of any of their clients. Each task is a part, so one that
+has changed stops alone. The ones of a client go together. This replaces `oiksys.task-proposals.v1`, one task at a time: its consents do not pass to these cards,
+and what was waiting there when the portal is updated ends as expired.
+
+| It is not prepared | When |
+|---|---|
+| 404 | The task is not there, or is not of whoever asks |
+| `is_over` | It is already finished or cancelled |
+| `only_inside` | The project has several states that finish a task, so only a person can choose, in Plane |
+| `shared` | Somebody else has it too: handing it over would take it from them |
+| `cannot_receive` | The person who was named has not connected their account, is not in that project of Plane, or does not reach it in Tareas |
+| `repeated` | The same task twice |
+
+The `seal` of a task that is already there says which one it is, its `revision`, its `state` and its `people`, all as they were read, and `change`: the only field that will
+change, with its value. To hand over it has `to`, who receives it. Tareas reads the task again and changes it only if all of that is still so.
+If it already is as it was going to be, it is `done` and nothing leaves. The way out compares it too, with the last time that this part read the task,
+and to hand over it checks that `people` of `/me` still has whoever receives it and that the account is the one that they have connected now.
+A task that OikSys finished and somebody opens again afterwards stays open, also when the answer had been lost (T, `tests/proposals-tasks.test.mjs`, `tests/way-out.test.mjs`).
+
+**What cannot be avoided.** Plane does not say whether a task has changed in the moment between that last reading and the change. Plane replaces the whole list of
+who has a task, so somebody who is added to it in that instant loses it.
 
 ### Moving an appointment
 
@@ -212,5 +259,5 @@ only `{"items":["done"]}` or `{"items":[]}` (T, `tests/appointment-proposals.tes
 ## 5. What is kept
 
 The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. After that, only who, with which connection, which change, in which
-clients, how many things and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T).
+clients, how many things, who received it and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T).
 Its person and whoever administers [read it](oiksys-agent-reads-v1.md#the-changes-that-it-proposed), of the clients that they see.

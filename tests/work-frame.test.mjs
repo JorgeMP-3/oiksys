@@ -25,7 +25,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
         for (const path of PAGES) {
           await page.goto(origin + path, { waitUntil: "load" });
           seen.push(await page.evaluate(() => {
-            const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = [...document.querySelectorAll("[data-ok-search-input], [data-ok-search-open]")].find((one) => one.offsetParent);
+            const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = document.querySelector("[data-ok-search-open]");
             return { bar: Boolean(document.querySelector(".ok-topbar")) && innerWidth >= 960, title: box(document.querySelector(".ok-band-title")), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
           }));
         }
@@ -205,6 +205,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.locator(".ok-row-main", { hasText: "Panadería Calamiga" }).click();
       await page.locator("#ok-client-title").waitFor();
       await page.goBack();
+      await page.locator("[data-ok-search-open]").click();
       await page.locator("[data-ok-search-input]").fill("nortelia");
       await page.getByRole("option", { name: /^Óptica Nortelia/ }).first().waitFor();
       await page.keyboard.press("Escape");

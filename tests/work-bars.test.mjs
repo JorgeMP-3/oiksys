@@ -12,8 +12,8 @@ const covered = (page) => page.evaluate(() => {
   return bar && !bar.contains(own) ? `«${(own.ariaLabel || own.innerText).trim().slice(0, 40)}» under ${bar.className}` : null;
 });
 const PAGES = ["/next/", "/next/clientes/"];
-// Every page that says what has just been done, with its list and with something open. `do`: with buttons at the foot of a phone.
-const SAY = [["/next/"], ["/next/", ".ok-row-main"], ["/next/clientes/"], ["/next/clientes/", ".ok-client a"], ["/next/guias/?ver=problemas"], ["/next/guias/?ver=problemas", ".ok-row-main"]];
+// Every page that says what has just been done, with its list and with something open. In Inicio the first row leads already, and a press on it opens it where it is. `do`: with buttons at the foot of a phone.
+const SAY = [["/next/"], ["/next/", ".ok-turn:nth-child(2) .ok-row-main"], ["/next/clientes/"], ["/next/clientes/", ".ok-client a"], ["/next/guias/?ver=problemas"], ["/next/guias/?ver=problemas", ".ok-row-main"]];
 const LONG = "¿Les podemos ofrecer un 10 % de descuento si adelantan el pago de los tres primeros meses, o eso lo tiene que decidir antes la gerencia, co…";
 /** With that line on the page, how much of the end of each part stays under it when somebody goes to the end. */
 const under = (page, title) => page.evaluate(async (title) => {
@@ -68,12 +68,14 @@ for (const { name, launch, context } of browsers(["computer"])) {
         if (item) await page.locator(item).first().click();
         await page.locator(item ? ".ok-panel, .ok-lead, .ok-cl-do" : ".ok-row, .ok-client").first().waitFor();
         await page.waitForLoadState("networkidle");
+        await page.waitForTimeout(800); // What was opened without leaving the page brings its blocks later, and the end moves.
         assert.deepEqual(await under(page, LONG), { over: [], acts: Boolean(acts) }, `${path} ${item ?? ""}`);
       }
     });
 
     open("after «Visto» with the keyboard, the next rows are not behind the line that says it", { width: 720, height: 450 }, "/next/?rol=admin&ver=llegado", ".ok-row", async ({ page }) => {
-      await page.locator(".ok-row-main").first().press("Enter");
+      // What an agent tells is what is seen here.
+      await page.locator('.ok-turn[data-key^="agents:"] .ok-row-main').first().press("Enter");
       await page.locator(".ok-lead-do button", { hasText: "Visto" }).first().focus();
       await page.keyboard.press("Enter");
       await page.waitForSelector(".ok-done");

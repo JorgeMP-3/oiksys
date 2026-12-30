@@ -46,7 +46,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     // The exact words, all of them, the client, who would read them and from where they come.
     await opens("45 días");
     assert.equal(await panel(page).locator(".ok-panel-text").evaluate((one) => getComputedStyle(one).whiteSpace.startsWith("pre") ? one.textContent : null), LONG);
-    assert.match(await panel(page).innerText(), /Pregunta sin enviar[\s\S]*Cliente\s+Hotel Cala Surna\s+A quién\s+.*Olga Ejemplo.*de Administrador\s+La preparó\s+Tu agente \(Claude Code\), hoy a las \d\d:\d\d[\s\S]*Todavía no la ha visto nadie\. Si la envías, sale en tu nombre, con estas palabras\./);
+    assert.match(await panel(page).innerText(), /Cliente\s+Hotel Cala Surna\s+A quién\s+.*Olga Ejemplo.*de Administrador\s+La preparó\s+Tu agente \(Claude Code\), hoy a las \d\d:\d\d[\s\S]*Todavía no la ha visto nadie\. Si la envías, sale en tu nombre, con estas palabras\./);
     assert.deepEqual([await panel(page).getByRole("button").allInnerTexts().then((all) => all.map((one) => one.trim()).filter(Boolean)), await panel(page).evaluate((one) => one.scrollWidth <= one.clientWidth)], [["Enviar", "Cambiar", "Descartar"], true]);
     assert.deepEqual([writes, await hers()], [[], [[], []]], "reading it sends nothing");
     await button(panel(page), "Enviar").click();
@@ -74,7 +74,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
 
     await opens(GONE);
     await button(panel(page), "Descartar").click();
-    await form(page).getByText("No la ha visto nadie. Se borra y no se puede recuperar.").waitFor();
+    await form(page).getByText("No la ha visto nadie. Se borra y no se puede recuperar.").waitFor(); await calm(page);
     await button(form(page), "Cancelar").click(); await form(page).waitFor({ state: "detached" }); await calm(page);
     await button(panel(page), "Descartar").click(); await calm(page);
     await button(form(page), "Descartar").click();

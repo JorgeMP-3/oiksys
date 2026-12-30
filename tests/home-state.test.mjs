@@ -358,6 +358,16 @@ test("what waits behind the line is late one by one: a row on screen that change
   assert.deepEqual(await Promise.all([said(plan(offer), signals()), said(plan(offer, work("a", "2026-12-26")), signals()), said(signals(), plan(offer, work("b", "2026-12-21"))), said(plan(offer), [...signals(), ...plan(work("c", "2026-12-21"))])]), [[1, 0], [1, 0], [1, 1], [2, 1]]);
 });
 
+test("nothing leads until the list is shown, and then the first of all of them does", async () => {
+  let come;
+  const home = createHome({ sources: { own: async () => [task("own", "2026-12-28")], asked: () => new Promise((done) => { come = done; }) }, calm: () => true, send: async () => null, address: { search: () => "", push() {}, replace() {} } }), start = home.start();
+  await new Promise((done) => setTimeout(done, 20));
+  assert.deepEqual([home.state().together, home.front()], [false, null]);
+  come([task("asked", "2026-12-25")]);
+  await start;
+  assert.equal(home.find(home.front()).id, "asked");
+});
+
 test("the first one leads until somebody chooses another, and it does not change by itself in front of them", async () => {
   let all = [task("a", "2026-12-26"), task("b", "2026-12-27")];
   const { home } = await setup({ sources: { cards: async () => all } }), key = (id) => home.find(home.front())?.id === id;
@@ -379,13 +389,14 @@ test("what has been answered leaves the list at once, and comes back when it is 
   const { home, rows } = await setup({ sources: { cards: async () => [task("a", "2026-12-26"), task("b", "2026-12-27")] } }), first = home.front();
   home.aside(first, true);
   assert.deepEqual([rows(), home.find(home.front()).id, home.row(first).id], [["b"], "b", "a"], "whoever has it open still finds it");
+  assert.equal(home.late(), 0, "nothing has come: it is on its way");
   home.aside(first, false);
   assert.deepEqual([rows(), home.front() !== first], [["a", "b"], true]);
 });
 
 test("what is left for later is apart, is not counted and does not lead", async () => {
   const left = new Set(["b"]), { home, rows } = await setup({ later: (row) => left.has(row.id), sources: { cards: async () => [task("a", "2026-12-26"), task("b", "2026-12-27")] } });
-  assert.deepEqual([rows(), home.later().map(({ id }) => id), home.left()], [["a"], ["b"], 1]);
+  assert.deepEqual([rows(), home.later().map(({ id }) => id), home.left(), home.late()], [["a"], ["b"], 1, 0], "and it is not one that has just come");
   left.clear();
   home.again();
   assert.deepEqual([rows(), home.later()], [["a", "b"], []]);

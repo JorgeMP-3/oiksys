@@ -29,8 +29,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   // `last`: the row that is open, or the last one that was, as it was seen: once it has gone, only here is its title.
   let last = null;
   const inFront = () => { last = (state.open && find(state.open)) || last; };
-  /** The row in front: the one that is open or, in «Te toca», the first one. In «Avisos» somebody has to open it: having it in front is having read it. */
-  const front = () => (state.open && find(state.open) ? state.open : state.view === "mine" ? state.lead : null);
+  /** The row in front: the one that is open or, in «Te toca», the first one. In «Avisos» somebody has to open it: having it in front is having read it. Until the list is shown nobody knows which one is the first. */
+  const front = () => (state.open && find(state.open) ? state.open : state.view === "mine" && state.together ? state.lead : null);
   /** It does not change by itself in front of somebody. When it goes, the next one takes its place. */
   const leading = (before) => {
     const keys = state.view === "mine" ? flat(lists, "mine").map((row) => row.key) : [], at = before.indexOf(state.lead);
@@ -110,7 +110,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   // What a slow source brings once the list is on screen does not push the rows that somebody is about to press: it is
   // held, and the page says how many there are until they ask to see them.
   const held = () => Object.values(state.sources).flatMap((source) => source.held?.rows ?? []);
-  const withHeld = (more = []) => listsOf([...rows(), ...held(), ...more], { now: now(), timeZone });
+  // What was left for later, or is on its way, is not one more.
+  const withHeld = (more = []) => listsOf([...rows(), ...held(), ...more].filter(waitsHere), { now: now(), timeZone });
   /** What cannot wait of what came late: behind a line that only counts, nobody would hurry. It is looked at row by row: one that is on screen can change its group when another source brings it too. */
   const pressing = (more) => { const seen = new Set(flat(lists, "mine").map((row) => row.key)); return flat(withHeld(more), "mine").filter((row) => !seen.has(row.key) && cannotWait(row)); };
   const pushes = (answer) => state.together && flat(lists, state.view).length > 0 && !answer.rows.some((row) => row.key === state.open) && flat(withHeld(answer.rows), state.view).length > flat(lists, state.view).length;
@@ -292,7 +293,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     urgent: () => (state.view === "mine" ? Math.min(pressing().filter((row) => row.urgency !== "late").length, waiting()) : 0),
     show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
     /** Puts the focus on the first row of «Te toca» that is one of these, also when it is one that came late. */
-    point: (is) => { const first = state.view === "mine" && !state.open && flat(listsOf([...rows(), ...held()], { now: now(), timeZone }), "mine").find(is); if (first) set({ ...letIn(), focus: { key: first.key, at: Date.now() } }); },
+    point: (is) => { const first = state.view === "mine" && !state.open && flat(withHeld(), "mine").find(is); if (first) set({ ...letIn(), focus: { key: first.key, at: Date.now() } }); },
     /** The network is back: what could not be read is asked for again. */
     back: track(() => Promise.all(Object.keys(state.sources).filter((id) => state.sources[id].kind === "down").map((id) => load(id)))),
   };

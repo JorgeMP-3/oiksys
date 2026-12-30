@@ -67,6 +67,8 @@ function crm(answer, { costs }) {
 const BLOCKS = {
   ads, attention, crm,
 };
+// What an application says in more letters than this is a sentence, and not a figure.
+const SENTENCE = 28;
 const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.archived ? "repeatedArchived" : "repeated"](problem.name) : ["changed", "renamed"].includes(problem.kind) && problem.name ? t.form[problem.kind](problem.name) : typeof t.form[problem.kind] === "string" ? t.form[problem.kind] : problemText(problem));
 
 /**
@@ -83,20 +85,21 @@ export function mountClients(place, { clients, context, proposed, card, people, 
   // Whom to ask for access. Without their names, «quien administra»; whoever administers too asks somebody else.
   const named = asking({ names: administrators, anyone: manages ? t.another : t.anyone, tell: () => draw() });
 
-  const owns = Boolean(data.can?.includes("own_permissions")), admin = pageOf(data, "administration"), nameOf = (id) => clients.state().list.clients.find((one) => one.id === id)?.name ?? "", asked = askingView({ asking: asks, timeZone: data.time_zone, nameOf,
+  const owns = Boolean(data.can?.includes("own_permissions")), admin = pageOf(data, "administration"), nameOf = (id) => clients.state().list.clients.find((one) => one.id === id)?.name ?? "", asked = askingView({ asking: asks, people, me: data.person?.id ?? "", name: data.person?.name, timeZone: data.time_zone, nameOf,
     // It is given to somebody else: `permissions` is about one's own.
     alone: () => named(owns ? Q.alone.own : Q.alone.other), administration: owns ? admin : null });
   const offered = proposedView({ proposed, me: data.person ?? {}, people, nameOf, timeZone: data.time_zone, draw: () => draw(), textOf: (client, id) => clients.said(client, "context")?.texts?.find((one) => one.id === id),
     note: { of: context.noted, type: context.note, save: context.noteSave, write: (client, title) => context.write(client, null, title),
       asks: (client) => !asks.alone(client), ask: (client, title) => { asks.ask(client); if (!asks.form().question) asks.type({ question: P.end.question(title) }); } } });
   const under = noteAnswersView({ me: data.person ?? { id: "" }, people, notes, decisions, rowsOf: clients.rowsOf, homeOf: (id) => PAGES.home + addressOf("", { view: "mine", open: "requests:" + id }), dayOf: (iso) => dayIn(iso, Date.now(), data.time_zone) });
-  const known = contextView({ offered, answersUnder: under.under, me: data.person?.id ?? "", people, draw: () => draw(), context, asked, timeZone: data.time_zone, textsOf: (id) => clients.said(id, "context")?.texts ?? [], nameOf, readsOf: (id) => clients.said(id, "reads")?.of, again: () => clients.retry("reads"), reads: PAGES.perfil + "?ver=agente",
+  const known = contextView({ offered, answersUnder: under.under, me: data.person?.id ?? "", people, draw: () => draw(), context, asked, timeZone: data.time_zone, textsOf: (id) => clients.said(id, "context")?.texts ?? [], nameOf, readsOf: (id) => clients.said(id, "reads")?.of, again: () => clients.retry("reads"), reads: PAGES.perfil + "?ver=registro",
     denied: () => named(owns ? K.denied.own : K.denied.other), permissions: pageOf(data, "permissions") });
 
   const written = cardView({ card, nameOf });
 
   /** Two clients with the same name are told apart wherever their name is. */
-  const refOf = (id) => { const ref = clients.refOf(id); return ref ? html`<small class="ok-ref">${T.home.which.ref(ref)}</small>` : nothing; };
+  /** Which of the ones of the same name: after it, or in a line of its own. */
+  const refOf = (id, alone = false) => { const ref = clients.refOf(id), said = ref && T.home.which.ref(ref); return ref ? html`<small class="ok-ref">${alone ? said.replace(/^ · /, "") : said}</small>` : nothing; };
 
   // ── The list ──────────────────────────────────────────────────────────────
   function clientRow(one, open, known) {
@@ -191,7 +194,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     const href = block.href && (app ? `${block.href}?client=${encodeURIComponent(one.id)}` : ["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), part = id === "attention", name = part ? t.attention.name : block.label;
     const said = () => kind === "loading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`
       : kind === "down" ? problemLine(t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
-      : app ? html`<dl class="ok-about">${answer.items.map((item) => html`<div><dt>${item.label}</dt><dd>${item.text}</dd></div>`)}</dl>`
+      : app ? html`<dl class="ok-about">${answer.items.map((item) => html`<div><dt>${item.label}</dt><dd ?data-long=${item.text.length > SENTENCE}>${item.text}</dd></div>`)}</dl>`
       : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
       : BLOCKS[id](answer, { retry: () => clients.retry(id), href: block.href, costs: (own) => costs(own, clients.answer("ads")) });
     return html`<section class="ok-block-of" data-block=${id} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" ? "true" : nothing}>
@@ -204,7 +207,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     const link = location.origin + location.pathname + clients.link(one.id), copy = (what, did) => navigator.clipboard.writeText(what).then(() => clients.tell(did, one.name), () => clients.tell(did === "link" ? "notCopied" : "notCopiedReference", what));
     return [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }];
   }
-  const client = clientView({ clients, data, blocks, known, offered, card, people, decided, blockOf, period, away, refOf, notRead, names: namesOf, fits, acts, open, draw: () => draw() });
+  const client = clientView({ clients, data, blocks, known, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, fits, acts, open, draw: () => draw() });
   /** What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. */
   function page(one) {
     ui.whole ||= !clients.workReading() && !blocks.some((block) => fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");

@@ -94,7 +94,8 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     if (!name.startsWith("chromium")) return; // Only Chromium can be told how much the camera and the clock take.
     const own = await page.context().newCDPSession(page), { top: clock = 0, left = 0, right = 0 } = insets;
     await own.send("Emulation.setSafeAreaInsetsOverride", { insets });
-    if (opened) { await page.locator(".ok-row-main").first().click(); await page.waitForSelector("[data-ok-open] .ok-lead"); await page.evaluate(() => scrollTo(0, 0)); }
+    // A press just as the list moves does nothing (`settling`): it is given once everything is in its place.
+    if (opened) { await page.waitForLoadState("networkidle"); await page.waitForTimeout(400); await page.locator(".ok-row-main").first().click(); await page.waitForSelector("[data-ok-open] .ok-lead"); await page.evaluate(() => scrollTo(0, 0)); }
     const parts = { logo: ".ok-brand-mark", name: ".ok-brandset", company: ".ok-brand-company", account: ".ok-avatar" };
     const look = (y) => page.evaluate(([y, parts, clock]) => {
       scrollTo(0, y);

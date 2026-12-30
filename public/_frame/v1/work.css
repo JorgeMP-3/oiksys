@@ -208,14 +208,15 @@
   .ok-frame.is-bar > .ok-page { height: auto; min-height: calc(100dvh - var(--ok-strip, 0px)); box-shadow: none; background: var(--ok-bg); }
   .ok-frame.is-bar .ok-stage { overflow: visible; }
   .ok-frame.is-bar .ok-views { display: none; }
-  .ok-topbar { position: sticky; z-index: 14; top: 0; display: grid; grid-template-columns: var(--ok-topbar-cols, minmax(0, 1fr) auto); height: var(--ok-topbar-h); }
+  .ok-topbar { position: sticky; z-index: 14; top: 0; display: grid; grid-template: minmax(0, 1fr) / var(--ok-topbar-cols, minmax(0, 1fr) auto); height: var(--ok-topbar-h); }
   .ok-topbar-main { display: flex; align-items: center; grid-column: 1; min-width: 0; padding: 0 var(--ok-topbar-pad); background: var(--ok-topbar-ground, transparent); }
   .ok-topbar-me { display: flex; align-items: center; justify-content: flex-end; grid-column: -2; gap: 0.75rem; min-width: 0; padding: 0 var(--ok-topbar-pad) 0 1.75rem; background: var(--ok-topbar-me-ground, transparent); }
-  .ok-work .ok-topbar-main > .ok-brand { display: flex; flex: 0 0 auto; min-width: 0; }
+  .ok-work .ok-topbar-main > .ok-brand { display: flex; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  .ok-topbar-main > .ok-topnav { flex: none; }
   .ok-topbar-main .ok-brandset { font-size: 1.1875rem; }
   .ok-work .ok-topbar-main .is-beside > .ok-brand-mark { width: 2.25rem; height: 2.25rem; }
-  .ok-topbar-main .ok-brand-company { font-size: 0.9375rem; }
-  .ok-topbar-main > .ok-topnav { display: block; margin-left: clamp(1.5rem, 6vw, 8rem); }
+  .ok-work .ok-topbar-main .ok-brand-company { display: -webkit-box; overflow: hidden; font-size: 0.9375rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .ok-topbar-main > .ok-topnav { display: block; margin-left: clamp(0.75rem, 12vw - 5.4rem, 8rem); }
   .ok-topnav > ul { display: flex; }
   .ok-topnav > ul > li > a, .ok-topnav-more > summary { position: relative; display: block; padding: 0.75rem 0.875rem; color: inherit; font-size: 1.0625rem; font-weight: 620; line-height: 1.4; text-decoration: none; white-space: nowrap; list-style: none; cursor: pointer; }
   .ok-topnav-more > summary::-webkit-details-marker { display: none; }
@@ -232,9 +233,8 @@
   .ok-topbar .ok-band { position: static; flex: 1; justify-content: flex-end; min-width: 0; min-height: 0; padding: 0 0 0 1rem; border: 0; background: none; }
   .ok-topbar .ok-band-title { position: absolute; width: 1px; height: 1px; flex: none; clip-path: inset(50%); }
   .ok-topbar .ok-band-back { display: none; }
-  .ok-topbar [data-ok-search] { flex: 0 1 20.625rem; min-width: 5.5rem; }
-  .ok-topbar :is([data-ok-search-open]:only-child, .ok-search) { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.875rem; padding: 0 0.75rem 0 0.875rem; border: 0; border-radius: var(--ok-r-ctl); background: var(--ok-topbar-field, var(--ok-surface-2)); color: inherit; font: 400 1rem / 1 var(--ok-font); text-align: left; cursor: pointer; }
-  .ok-topbar :is([data-ok-search-open]:only-child, .ok-search) kbd { margin-left: auto; border-color: currentColor; }
+  .ok-topbar .ok-search-box { flex: 0 1 20.625rem; min-width: 5.5rem; }
+  .ok-topbar .ok-search-open { min-height: 2.875rem; padding-left: 0.875rem; background: var(--ok-topbar-field, var(--ok-surface-2)); color: inherit; }
 
   .ok-topbar-day { margin-right: auto; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.25; white-space: nowrap; }
   .ok-topbar-day b { display: block; color: var(--ok-fg); font-size: 1.125rem; font-weight: 720; letter-spacing: -0.015em; }
@@ -260,18 +260,16 @@
   .ok-topbar[data-ok-ground="hero"] .ok-topbar-main { color: var(--ok-on-hero); }
   .ok-topbar[data-ok-ground="hero"] .ok-topbar-main > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: inherit; }
   .ok-topbar[data-ok-ground="hero"] .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
-  .ok-topbar[data-ok-ground="hero"] :is(.ok-search:not(:focus-within), [data-ok-search-open]:only-child) :is(.ok-ic, kbd, .ok-search-input)::placeholder { color: inherit; opacity: 0.93; }
-  .ok-topbar[data-ok-ground="hero"] .ok-search:not(:focus-within) :is(.ok-search-input, kbd) { color: inherit; }
-  .ok-topbar[data-ok-ground="hero"] .ok-search:focus-within { background: var(--ok-surface); color: var(--ok-fg-3); }
+  .ok-topbar[data-ok-ground="hero"] .ok-search-open:hover { background: color-mix(in srgb, var(--ok-on-hero) 22%, transparent); }
   .ok-topbar[data-ok-ground="hero"] .ok-topbar-main > :is(.ok-brand, .ok-topnav, .ok-band) :is(a, summary, button):focus-visible { outline-color: currentColor; }
 }
 @media (min-width: 60rem) and (max-width: 85rem) {
   .ok-work:has(.ok-topbar) { --ok-topbar-pad: 1.75rem; }
-  .ok-topbar [data-ok-search] { flex-basis: 14.375rem; }
+  .ok-topbar .ok-search-box { flex-basis: 14.375rem; }
   .ok-topbar-me { padding-left: 1.375rem; gap: 0.5rem; }
 }
 @media (min-width: 60rem) and (max-width: 63.99rem) {
-  .ok-topbar [data-ok-search] { flex-basis: 8rem; }
+  .ok-topbar .ok-search-box { flex-basis: 8rem; }
   .ok-topbar-main > .ok-topnav { margin-left: 0.5rem; }
 }
 @media (min-width: 105rem) { .ok-work:has(.ok-topbar) { --ok-topbar-pad: 3rem; } }
@@ -603,6 +601,16 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-known-text[data-long], .ok-known-before .ok-known-text { font-size: 1rem; }
 .ok-known-before { display: grid; gap: 0.25rem; min-width: 0; padding: 0.625rem 0.75rem; border-left: 3px solid var(--ok-line-strong); background: var(--ok-surface-2); overflow-wrap: anywhere; }
 .ok-mail-reply { display: grid; gap: 0.5rem; overflow-wrap: anywhere; min-width: 0; }
+/* The yes and the no of a list of changes are always in sight, however long it is: what they do goes with them where there is room for both. On a phone
+   there is no bar at the bottom while something is open. */
+.ok-change-foot { display: contents; }
+.ok-apart { background: none; color: inherit; font-weight: 650; text-decoration: underline 2px var(--ok-accent); text-underline-offset: 0.2em; }
+.ok-panel:has(> .ok-change-foot) { padding-bottom: 0; }
+.ok-change-foot > .ok-known-do { position: sticky; z-index: 3; bottom: 0; margin-inline: calc(-1 * var(--ok-gutter)); padding: 0.75rem var(--ok-gutter) calc(0.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
+@media (min-width: 45rem) {
+  .ok-change-foot { position: sticky; z-index: 3; bottom: 0; display: grid; gap: 0.75rem; margin-inline: calc(1px - 1.5rem) -1.5rem; padding: 0.875rem 1.5rem 1.25rem calc(1.5rem - 1px); border-top: 1px solid var(--ok-line); background: var(--ok-surface-2); }
+  .ok-change-foot > .ok-known-do { position: static; margin: 0; padding: 0; border: 0; background: none; }
+}
 .ok-panel:has(.ok-mail-reply) .ok-known-do .ok-btn { min-height: 2.75rem; }
 .ok-mail-reply .ok-field { margin-block-start: 1rem; }
 .ok-mail-reply textarea.ok-input { field-sizing: content; min-height: 7rem; width: 100%; max-height: none; }

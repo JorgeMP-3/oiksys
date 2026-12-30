@@ -170,7 +170,7 @@ The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits 
 
 ### Finishing (step 2)
 
-A [proposal approved in Inicio](oiksys-task-proposals-v1.md) uses this same operation with a fresh session pass. In that case the way out also requires the project to have only one completed state.
+What an agent leaves prepared and its person approves in Inicio [follows its own contract](oiksys-proposals-v1.md#finishing-tasks-and-handing-them-over), with `/api/tareas/v1/propuesta`, `aprobada` and `hecha`. The checks below are the same, and the project needs to have only one state for it.
 
 `POST /api/tareas/v1/inicio`, `{"id", "revision", "done": true}`: [the address and the body of any application that lets a row be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application), which also says what the page answers to each case.
 Each task of a client where this person has `terminar` carries `completion`: «Terminar», «Terminada» and «Queda terminada en Plane para todo el equipo, con tu nombre.» The rows that are not a task never do. After the three things above:
@@ -188,7 +188,7 @@ Each task of a client where this person has `terminar` carries `completion`: «T
 ### Handing over (step 3)
 
 It is done from the page of the task, in Tareas. `GET /api/tareas/v1/tarea` says with `hand` whether this person may hand it over, and with `shared`, whether it has more people: then there is no button, and the page says that it is changed in Plane.
-A [handover approved in Inicio](oiksys-task-proposals-v1.md#handover) uses the same POST with the bound recipient and a one-use session approval.
+The one that an agent leaves prepared [is described with its list](oiksys-proposals-v1.md#finishing-tasks-and-handing-them-over).
 
 `GET /api/tareas/v1/personas?item=` gives who can receive it, `{"people": [{"id", "name"}]}`, and `POST /api/tareas/v1/pasar`, `{"item", "revision", "to"}`, hands it over, `to` being one of those `id`. It is the same, with these differences:
 

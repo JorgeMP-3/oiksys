@@ -2,7 +2,7 @@
    the right, still. Colours, type and shape come from tokens.css; faces, logos and the wall of pieces, from pieces.css.
    --top is what the frame has over the page, and --pad, the margin of its three columns. */
 
-.ok-work { --cl-1: 20rem; --cl-3: 23.25rem; --cl-ground: var(--ok-surface); --cl-lead: var(--ok-bg); }
+.ok-work { --cl-1: min(20rem, 28vw); --cl-3: min(23.25rem, 33vw); --cl-ground: var(--ok-surface); --cl-lead: var(--ok-bg); }
 [data-ok-mode="dark"] .ok-work { --cl-ground: var(--ok-bg); --cl-lead: var(--ok-surface); }
 .ok-work .ok-split.is-clients[data-side] { display: block; height: auto; }
 .ok-work .is-clients[data-side] > .ok-list-area { display: none; }
@@ -21,7 +21,7 @@
 /* The bar over it, in its three columns: the ground of each one reaches the top of the window. */
 @media (min-width: 60rem) {
   .ok-work:has(.ok-cl) { --ok-topbar-cols: minmax(0, 1fr) auto; }
-  .ok-work:has(.ok-cl[data-known]) { --ok-topbar-cols: minmax(0, 1fr) var(--cl-3); --ok-topbar-me-ground: var(--ok-surface-2); }
+  .ok-work:has(.ok-cl[data-known]) { --ok-topbar-cols: minmax(0, 1fr) minmax(max-content, var(--cl-3)); --ok-topbar-me-ground: var(--ok-surface-2); }
   .ok-work:has(.ok-cl) .ok-topbar-main { background: linear-gradient(to right, var(--ok-hero) var(--cl-1), var(--cl-ground) 0); }
   .ok-work:has(.ok-cl) .ok-topbar-main > .ok-brand { width: calc(var(--cl-1) - var(--ok-topbar-pad)); padding-right: 1rem; color: var(--ok-on-hero); --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); }
   .ok-work:has(.ok-cl) .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
@@ -42,13 +42,15 @@
 .ok-work .ok-cl-who .ok-btn.is-quiet { border-color: transparent; }
 .ok-work .ok-cl-who :is(a, button, li, h2):focus-visible { outline-color: currentColor; }
 /* As large as its longest word lets it: --n is how many letters that has. */
-.ok-work .ok-cl-name { margin-top: 1.375rem; font: 860 clamp(1.5rem, calc((var(--c1) - 2 * var(--pad)) / (var(--n) * 0.665)), calc(var(--c1) * 0.166)) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; outline: none; }
+.ok-work .ok-cl-name { margin-top: 1.375rem; font: 860 clamp(1.25rem, calc((var(--c1) - 2 * var(--pad)) / (var(--n) * 0.665)), calc(var(--c1) * 0.166)) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; outline: none; }
 .ok-cl-name .ok-ref { display: block; margin-top: 0.5rem; color: inherit; font: 500 0.875rem / 1.2 var(--ok-font); letter-spacing: 0; }
 .ok-cl-line { margin-top: 0.75rem !important; font-size: 1.125rem; line-height: 1.35; overflow-wrap: anywhere; }
 .ok-cl-people { display: grid; gap: 1.5rem; margin-top: 1.625rem; }
 .ok-cl-person { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 0.875rem; align-items: center; outline: none; }
 .ok-cl-person b { display: block; font-weight: 680; line-height: 1.3; overflow-wrap: anywhere; }
 .ok-cl-person small { display: block; font-size: 0.9375rem; line-height: 1.35; overflow-wrap: anywhere; }
+/* Without a colour of its own, its initial is seen over the one of the page. */
+.ok-work .ok-cl-who .ok-logo.is-none { background: var(--c, var(--ok-on-hero)); color: var(--i, var(--ok-hero)); }
 .ok-work .ok-cl-who .ok-face { background: var(--ok-on-hero); color: var(--ok-hero); }
 [data-ok-mode="dark"] .ok-work .ok-cl-who .ok-face { background: var(--ok-surface-2); color: var(--ok-fg); }
 .ok-work .ok-cl-who a { color: inherit; }
@@ -100,7 +102,11 @@
 /* What has just been done is said under the work: neither whom to call nor what is being written stays behind it. */
 .ok-split:has(.ok-done) .ok-cl-do { padding-bottom: 8rem; }
 @media (min-width: 51.25rem) { .ok-cl ~ .ok-done-place, .ok-cl > .is-late[data-foot] { left: var(--cl-1); } }
-@media (min-width: 64rem) { .ok-cl[data-known] ~ .ok-done-place, .ok-cl[data-known] > .is-late[data-foot] { right: var(--cl-3); } }
+@media (min-width: 64rem) {
+  .ok-cl[data-known] ~ .ok-done-place, .ok-cl[data-known] > .is-late[data-foot] { right: var(--cl-3); }
+  /* A question that is under its note, in sight, is not said again. */
+  .ok-cl[data-known] :is([data-beside], .ok-cl-part:has([data-beside]):not(:has(.ok-cl-lines > :not([data-beside])))) { display: none; }
+}
 .ok-cl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem 1.625rem; margin-bottom: 1.375rem; }
 .ok-cl-head > :nth-child(2) { margin-left: auto; }
 .ok-cl-part > .ok-cl-h { margin-bottom: 1rem; }
@@ -131,7 +137,8 @@
 .ok-work .ok-cl .ok-block-of > header > a { color: inherit; font-size: 1rem; font-weight: 620; }
 .ok-work .ok-cl .ok-about dt { color: var(--ok-fg-2); font-size: 0.9375rem; }
 .ok-work .ok-cl .ok-about dd { margin: 0; font-size: 1.375rem; font-weight: 640; line-height: 1.25; overflow-wrap: anywhere; }
-
+/* A sentence is read, and is not a figure. */
+.ok-work .ok-cl .ok-about dd[data-long] { font-size: 1.0625rem; font-weight: 500; line-height: 1.4; }
 
 /* ── What is known ──────────────────────────────────────────────────────── */
 .ok-cl-known { position: sticky; top: var(--ok-topbar-h, 0px); display: flex; flex-direction: column; min-width: 0; height: var(--full); --ok-around: var(--ok-surface-2); background: var(--ok-surface-2); }
@@ -155,6 +162,11 @@
 .ok-cl-known .ok-known-text { font-size: 1.0625rem; line-height: 1.36; }
 .ok-cl-known .ok-known-by { display: flex; align-items: center; gap: 0.5625rem; margin-top: 0.5625rem; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.3; }
 .ok-work .ok-cl-known .ok-known-by .ok-face { --s: 1.875rem; }
+.ok-cl-known .ok-known-by small { display: block; font-size: inherit; }
+/* What an agent proposes goes first, apart from what is already known; and what nobody has written, last. */
+.ok-cl-known .ok-pt { margin: 1rem 0 1.25rem; }
+.ok-cl-known .ok-pt-lacks { margin-top: 1.75rem; }
+.ok-work .ok-cl-known .ok-pt-lacks > p > .ok-btn { display: flex; margin: 0.25rem 0 0 -0.75rem; }
 .ok-cl-known .ok-known > :is(.ok-known-do, .ok-known-before, .ok-known-half, .ok-problem, .ok-quiet) { margin-top: 0.75rem; }
 /* Somebody asks, and this note is the answer: a line at its side, as on what is open. */
 .ok-known-ask { display: grid; gap: 0.625rem; margin-top: 0.875rem; padding: 0.875rem 1rem; box-shadow: inset 0.25rem 0 0 var(--ok-accent); background: var(--ok-surface); font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
@@ -190,7 +202,7 @@
 
 /* ── The widths: a laptop, the usual one, a large screen ────────────────── */
 @media (max-width: 85rem) {
-  .ok-work { --cl-1: 17.75rem; --cl-3: 21rem; }
+  .ok-work { --cl-1: min(17.75rem, 28vw); --cl-3: min(21rem, 33vw); }
   .ok-cl { --pad: 1.75rem; }
   .ok-cl-lead { gap: 1.875rem; }
   .ok-cl-person.is-first > .ok-cl-phone { font-size: 1.5625rem; }
@@ -198,7 +210,7 @@
   .ok-known-new { padding-left: 1.375rem; }
 }
 @media (min-width: 105rem) {
-  .ok-work { --cl-1: 24.5rem; --cl-3: 27.5rem; }
+  .ok-work { --cl-1: min(24.5rem, 28vw); --cl-3: min(27.5rem, 33vw); }
   .ok-cl { --pad: 3rem; font-size: 1.125rem; }
   .ok-work .ok-cl-h { font-size: 1.875rem; }
   .ok-work .ok-cl-known .ok-known h4 { font-size: 1.25rem; }
@@ -217,10 +229,11 @@
   .ok-cl[data-lead] > .ok-cl-main { display: grid; grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr); }
   .ok-cl-do { height: 100%; min-height: 0; overflow: auto; scrollbar-width: thin; padding-bottom: 2.25rem; }
   /* With nothing that waits, the work goes on the left and the rest beside it. */
-  .ok-cl:not([data-lead]) .ok-cl-do:has(> .is-work ~ :is(.ok-cl-part, .ok-blocks)) { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-content: start; }
+  .ok-cl:not([data-lead]) .ok-cl-do:has(> .is-work ~ :is(.ok-cl-part, .ok-blocks)) { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: repeat(11, auto) 1fr; }
   .ok-cl:not([data-lead]) .ok-cl-do:has(> .is-work ~ :is(.ok-cl-part, .ok-blocks)) > :not(.is-work) { grid-column: 2; }
   .ok-cl:not([data-lead]) .ok-cl-do:has(> .is-work ~ :is(.ok-cl-part, .ok-blocks)) > .ok-now { grid-column: 1 / -1; }
-  .ok-cl:not([data-lead]) .ok-cl-do > .is-work { grid-column: 1; grid-row: 2 / span 12; }
+  .ok-cl:not([data-lead]) .ok-cl-do > .is-work { grid-column: 1; grid-row: 1 / span 12; }
+  .ok-cl:not([data-lead]) .ok-cl-do > .ok-now ~ .is-work { grid-row: 2 / span 11; }
   .ok-cl:not([data-lead]) .is-work + :is(.ok-cl-part, .ok-blocks) { padding-top: 2.25rem; }
   .ok-work .ok-cl .ok-wall b { font-size: 1rem; }
   .ok-cl-lead, .ok-cl-lead.is-words { grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 2.75rem; min-height: 0; padding: 2.5rem var(--pad); overflow: auto; }
@@ -232,7 +245,7 @@
   .ok-work .ok-cl-say .ok-btn { min-height: 3.625rem; padding-inline: 1.625rem; font-size: 1.1875rem; }
   .ok-work .ok-cl-tasks a { grid-template-columns: 7.75rem minmax(0, 1fr); min-height: 4rem; }
   .ok-cl-line { font-size: 1.3125rem; }
-  .ok-work .ok-cl-name { font-size: clamp(1.5rem, calc((var(--c1) - 2 * var(--pad)) / (var(--n) * 0.665)), calc(var(--c1) * 0.172)); }
+  .ok-work .ok-cl-name { font-size: clamp(1.25rem, calc((var(--c1) - 2 * var(--pad)) / (var(--n) * 0.665)), calc(var(--c1) * 0.172)); }
   .ok-cl-people { gap: 2.25rem; margin-top: 2.5rem; }
   .ok-cl-person.is-first > .ok-cl-phone { font-size: 2.375rem; }
   .ok-cl-phone { font-size: 1.5rem; }

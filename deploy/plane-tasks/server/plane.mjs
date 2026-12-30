@@ -155,6 +155,19 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       throw refusal(error);
     }
   }
+  /** A task as it is at this moment, whoever has it, or null: it is not there. For what an agent prepared, asked with the words that its card declares. */
+  async function current({ project, id, ask, end }) {
+    try {
+      return await settled(project, async () => {
+        const one = bodyOf(await ask(`${project}/work-items/${id}/?${QUERY},parent`, end).catch(() => missing("unread")));
+        if (one?.id !== id || !Array.isArray(one.assignees) || typeof one.state?.id !== "string" || typeof one.state.group !== "string" || typeof one.updated_at !== "string" || one.parent === undefined) missing("unread");
+        return { title: String(one.name ?? "").trim(), due: DAY.test(one.target_date) ? one.target_date : null, state: one.state.id, open: !CLOSED.has(one.state.group), people: one.assignees, revision: one.updated_at, step: one.parent !== null };
+      });
+    } catch (error) {
+      if (error.why === "outside") return null;
+      throw refusal(error);
+    }
+  }
   /** The states of a project in which a task is finished: which one each is, and its name. */
   async function endings({ project, ask, end }) {
     try {
@@ -278,5 +291,5 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   }
   /** What this person had read of a project is no longer so. Of the others nothing is touched: nobody has asked yet whether this one may change anything. */
   function forget(who, project) { const key = keyOf(who, project); kept.delete(key); forgotten.set(key, {}); }
-  return { list, one, endings, members, labels, piece, steps, find, create, called, ended, marks, assigned, assign, change, forget };
+  return { list, one, current, endings, members, labels, piece, steps, find, create, called, ended, marks, assigned, assign, change, forget };
 }

@@ -75,11 +75,13 @@ export function clientPage({ rows, blocks, today, timeZone }) {
     last: [...visits.values()].filter(({ done, due }) => done && due).sort((a, b) => (a.due + a.hour > b.due + b.hour ? -1 : 1)).map((one) => ({ ...one, said: T.next.last(one.name, onDay(one.due, today)) })) };
 }
 
+/** What Inicio says beside a thing, without the name of this client. What it puts together says there the names of all of them, which are not for here. */
+const besides = ({ source, context, client }) => (["ads", "ready"].includes(source) ? "" : (context ?? "").split(" · ").filter((part) => part !== client?.name).join(" · "));
 /** What leads, in words: its name with its day, and who asks for it. */
 export function leadOf({ row, title, due, late }, today) {
   const shows = row.shows ?? null, name = shows?.name || title, person = shows?.person?.name ? shows.person : null, day = due && displayDate(due) ? (late ? onDay(due, today) : namedDay(due, today)) : "";
   return { name, title: !day ? name : late ? T.lead.late(name, day) : T.lead.due(name, day), picture: shows?.picture ?? null, person, since: shows?.since ?? row.at ?? null,
-    asks: person && shows.asks ? T.lead.asks(callsOf([person.name])(person.name), shows.asks) : row.source === "requests" ? row.context : row.context && !shows ? row.context : row.label ?? "" };
+    asks: person && shows.asks ? T.lead.asks(callsOf([person.name])(person.name), shows.asks) : row.source === "requests" ? row.context : (!shows && besides(row)) || (row.label ?? "") };
 }
 
 const fold = (letter) => letter.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase() || letter;
