@@ -2,7 +2,8 @@
    the right, still. Colours, type and shape come from tokens.css; faces, logos and the wall of pieces, from pieces.css.
    --top is what the frame has over the page, and --pad, the margin of its three columns. */
 
-.ok-work { --cl-1: 20rem; --cl-3: 23.25rem; }
+.ok-work { --cl-1: 20rem; --cl-3: 23.25rem; --cl-ground: var(--ok-surface); --cl-lead: var(--ok-bg); }
+[data-ok-mode="dark"] .ok-work { --cl-ground: var(--ok-bg); --cl-lead: var(--ok-surface); }
 .ok-work .ok-split.is-clients[data-side] { display: block; height: auto; }
 .ok-work .is-clients[data-side] > .ok-list-area { display: none; }
 
@@ -19,11 +20,13 @@
 @media (min-width: 60rem) {
   .ok-work:has(.ok-cl) { --ok-topbar-cols: minmax(0, 1fr) auto; }
   .ok-work:has(.ok-cl[data-known]) { --ok-topbar-cols: minmax(0, 1fr) var(--cl-3); --ok-topbar-me-ground: var(--ok-surface-2); }
-  .ok-work:has(.ok-cl) .ok-topbar-main { background: linear-gradient(to right, var(--ok-hero) var(--cl-1), var(--ok-bg) 0); }
+  .ok-work:has(.ok-cl) .ok-topbar-main { background: linear-gradient(to right, var(--ok-hero) var(--cl-1), var(--cl-ground) 0); }
   .ok-work:has(.ok-cl) .ok-topbar-main > .ok-brand { width: calc(var(--cl-1) - var(--ok-topbar-pad)); padding-right: 1rem; color: var(--ok-on-hero); --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); }
   .ok-work:has(.ok-cl) .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
   .ok-work:has(.ok-cl) .ok-topnav { margin-left: calc(var(--ok-topbar-pad) - 0.875rem); }
   .ok-work:has(.ok-cl) .ok-band-action { display: none; }
+  /* How many clients there are goes with the name of the page, which the bar does not write. */
+  .ok-work[data-ok-current="clients"] .ok-topbar .ok-band-count { display: none; }
 }
 [data-ok-mode="dark"] .ok-work:has(.ok-cl[data-known]) { --ok-topbar-me-ground: var(--ok-surface); }
 
@@ -43,6 +46,7 @@
 .ok-cl-person b { display: block; font-weight: 680; line-height: 1.3; overflow-wrap: anywhere; }
 .ok-cl-person small { display: block; font-size: 0.9375rem; line-height: 1.35; overflow-wrap: anywhere; }
 .ok-work .ok-cl-who .ok-face { background: var(--ok-on-hero); color: var(--ok-hero); }
+[data-ok-mode="dark"] .ok-work .ok-cl-who .ok-face { background: var(--ok-surface-2); color: var(--ok-fg); }
 .ok-work .ok-cl-who a { color: inherit; }
 .ok-work .ok-cl-who a:not(.ok-btn) { text-decoration: none; }
 .ok-work .ok-cl-who a:not(.ok-btn):hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
@@ -64,10 +68,8 @@
 .ok-cl-who [data-found], .ok-cl-person[data-found] { box-shadow: 0 0 0 0.625rem color-mix(in srgb, currentColor 16%, transparent), -0.875rem 0 0 0 currentColor; }
 
 /* ── What waits: the largest thing of the page ──────────────────────────── */
-.ok-cl-main { container: ok-cl / inline-size; min-width: 0; }
-[data-ok-mode="dark"] .ok-cl-main { background: var(--ok-bg); }
-.ok-cl-lead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2.5rem; align-items: center; padding: 1.75rem var(--pad); background: color-mix(in srgb, var(--ok-bg) 82%, var(--ok-line)); }
-[data-ok-mode="dark"] .ok-cl-lead { background: var(--ok-surface); }
+.ok-cl-main { container: ok-cl / inline-size; min-width: 0; min-height: var(--full); background: var(--cl-ground); }
+.ok-cl-lead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2.5rem; align-items: center; padding: 1.75rem var(--pad); background: var(--cl-lead); }
 .ok-cl-lead.is-words { grid-template-columns: minmax(0, 1fr); padding-block: 2.5rem; }
 /* As high as there is, and whole: a wide one is as wide as its column lets it, and its height follows. */
 .ok-cl-sheet { --sheet: clamp(15.625rem, calc(100dvh - 36.875rem), 28.75rem); display: block; width: min(46cqi, calc(var(--sheet) * var(--r))); }
@@ -96,10 +98,10 @@
 .ok-work .ok-cl-rest { display: inline-flex; align-items: center; min-height: 2.75rem; margin: 0.75rem 1.25rem 0 0; padding: 0; border: 0; background: none; color: inherit; font: 620 var(--ok-t-lead) / 1.2 var(--ok-font); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .ok-cl-tasks > li { border-top: 1px solid var(--ok-line); }
 .ok-cl-tasks > li:last-child { border-bottom: 1px solid var(--ok-line); }
-.ok-work .ok-cl-tasks a { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 1rem; align-items: center; min-height: 3.75rem; padding: 0.625rem 0; color: inherit; line-height: 1.35; text-decoration: none; }
+.ok-work .ok-cl-tasks a { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1rem; align-items: center; min-height: 3.75rem; padding: 0.625rem 0; color: inherit; line-height: 1.35; text-decoration: none; }
 .ok-cl-tasks time { font: 600 0.94em / 1.4 var(--ok-font-num); letter-spacing: -0.03em; }
 .ok-cl-tasks span { overflow-wrap: anywhere; }
-.ok-cl-tasks a:hover > span:not(.ok-face), .ok-cl-lines a:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
+.ok-cl-tasks a:hover > span, .ok-cl-lines a:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
 .ok-work .ok-cl-lines a { display: grid; gap: 0.125rem; min-height: 2.75rem; padding: 0.625rem 0; color: inherit; text-decoration: none; }
 .ok-cl-lines b { font-weight: 660; line-height: 1.3; overflow-wrap: anywhere; }
 .ok-cl-lines small { display: flex; flex-wrap: wrap; gap: 0 0.75rem; color: var(--ok-fg-2); font-size: 0.9375rem; }
@@ -202,8 +204,7 @@
   .ok-work .ok-cl-say h3 { font-size: clamp(2.5rem, 1.7vw, 3.75rem); }
   .ok-cl-ask { margin: 1.5rem 0 1.875rem !important; }
   .ok-work .ok-cl-say .ok-btn { min-height: 3.625rem; padding-inline: 1.625rem; font-size: 1.1875rem; }
-  .ok-work .ok-cl-tasks a { grid-template-columns: 7.75rem minmax(0, auto) minmax(2rem, 1fr); min-height: 4rem; }
-  .ok-work .ok-cl-tasks .ok-face { justify-self: start; }
+  .ok-work .ok-cl-tasks a { grid-template-columns: 7.75rem minmax(0, 1fr); min-height: 4rem; }
   .ok-cl-line { font-size: 1.3125rem; }
   .ok-work .ok-cl-name { font-size: clamp(1.5rem, calc((var(--c1) - 2 * var(--pad)) / (var(--n) * 0.665)), calc(var(--c1) * 0.172)); }
   .ok-cl-people { gap: 2.25rem; margin-top: 2.5rem; }
@@ -236,7 +237,8 @@
   .ok-cl-head > :nth-child(2) { margin-left: 0; }
   .ok-cl-filter { margin-left: -0.75rem; }
   .ok-work .ok-cl-filter button { min-height: 2.75rem; }
-  .ok-work .ok-cl-tasks a { grid-template-columns: 5.5rem minmax(0, 1fr) auto; gap: 0.625rem; }
+  .ok-work .ok-cl-tasks a { grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.625rem; }
+  .ok-cl-main { min-height: 0; }
   .ok-cl-do { padding-bottom: 2.5rem; }
   .ok-cl-known { position: static; height: auto; }
   .ok-cl-scroll { overflow: visible; padding: 1.625rem 1.25rem 0.875rem; }

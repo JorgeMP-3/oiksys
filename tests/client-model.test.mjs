@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ago, clientPage, dayOf, leadOf, lineOf, marked, onDay, says, wordsOf } from "../public/_frame/v1/client-model.js";
-import { lineOfClient } from "../public/_frame/v1/home-beside.js";
 
 const TODAY = "2026-12-30", ZONE = "Europe/Madrid", picture = { src: "/api/campanas/v1/imagen?v=1", small: "/api/campanas/v1/miniatura?v=1", width: 1080, height: 1350, alt: "Cartel" };
 const piece = (id, own = {}) => ({ id, name: "Pieza " + id, hour: "", picture, person: { id: "p", name: "Nora" }, state: "Aprobada", done: true, due: null, since: "2026-12-22T10:00:00Z", href: "/campanas/?item=" + id, ...own });
@@ -54,12 +53,4 @@ test("what is known is found without accents or capitals, by all its words, and 
   assert.equal(says(text, wordsOf("roscón febrero")), false);
   assert.deepEqual(marked("Roscón de Reyes", wordsOf("roscon")), [["Roscón", true], [" de Reyes", false]]);
   assert.equal(marked("<b>Día</b> 𝒜", wordsOf("dia")).map(([part]) => part).join(""), "<b>Día</b> 𝒜", "nothing is lost or changed");
-});
-
-test("under a client, the first sentence that is true, and nothing while nobody knows", () => {
-  const of = (rows, works = null) => lineOfClient({ rows, today: TODAY, works });
-  assert.equal(of([]), "");
-  assert.equal(of([], "none"), "Aún no tiene piezas");
-  assert.equal(of([{ due: TODAY, today: TODAY, shows: { hour: "12:30" } }, row("a").row]), "Cita hoy, a las 12:30");
-  assert.equal(of([row("a").row]), "Una pieza te espera");
 });

@@ -8,7 +8,7 @@ export default catalogue({
   work: { name: "El trabajo", all: "Todo", going: "En marcha", done: "Terminado", show: "Qué trabajo se ve", none: { going: "No hay nada en marcha.", done: "Todavía no hay nada terminado." },
     empty: phrase`Todavía no hay piezas de ${agree("este", "esta")} cliente.`, first: (app) => `Subir la primera en ${app}`, rest: (n) => (n === 1 ? "Ver la que falta" : `Ver las ${n} que faltan`), more: (n, app) => `${n} más en ${app}` },
   piece: { on: (state, day) => `${state} ${day}`, due: (state, day) => `${state}, para ${day}`, late: (state, day) => `${state}. Era para ${day}` },
-  tasks: { name: "Lo que falta por hacer", open: (place) => `Abrir en ${place}`, none: phrase`No te toca nada de ${agree("este", "esta")} cliente.`, noDay: "sin día" },
+  tasks: { name: "Lo que te falta por hacer", all: "Las de todos, en Plane", open: (place) => `Abrir ${place}`, noDay: "sin día" },
   next: { name: "Lo próximo", at: (what, hour) => `${what}, a las ${hour}`, last: (what, day) => `${what}, ${day}` },
   known: { find: "Buscar en lo que sabemos", example: "Fotos, horario, a quién avisar…", none: (words) => `Nadie ha apuntado nada sobre «${words}».`, write: "Si lo sabes, apúntalo aquí abajo.",
     new: "Apunta algo nuevo", title: "Cómo se llama, en dos o tres palabras", save: "Guardar", you: (day) => `Lo confirmaste ${day}`, confirmed: (who, day) => `Lo confirmó ${who} ${day}`, wrote: (who, day) => `Lo escribió ${who} ${day}`, yours: (day) => `Lo escribiste ${day}`, waits: "falta confirmarlo" },

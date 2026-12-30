@@ -49,7 +49,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, answer
     const by = confirmed ? confirmed.by : author, moment = confirmed ? confirmed.at : at, day = dayIn(moment, Date.now(), timeZone), own = Boolean(me) && by?.id === me;
     return html`<p class="ok-known-by">${face(people.of(by), "s")}<span><time datetime=${moment ?? nothing} title=${when(moment)}>${confirmed ? (own ? C.known.you(day) : C.known.confirmed(whoOf(by), day)) : own ? C.known.yours(day) : C.known.wrote(whoOf(by), day)}</time>${confirmed ? nothing : html`, <span data-warn>${C.known.waits}</span>`}</span></p>`;
   }
-  function textOf(text, client, own, words) {
+  function textOf(text, client, own, words, answers) {
     const now = found(text.id, text, words), { confirmed, last_confirmed: last, may = {} } = text, doing = context.busy(text.id), problem = context.problem(text.id);
     if (now.title !== text.title && !words.length && link.has("corregir") && text.may?.edit) corrects = () => context.write(client, text);
     const why = problem && (typeof K.acted[problem.kind] === "string" ? K.acted[problem.kind] : (K.acted[problem.kind] ?? K.acted.down)[problem.action]);
@@ -58,7 +58,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, answer
       <header><h4 id="ok-k-${text.id}" tabindex="-1">${now.title}</h4>${quietly.length && !doing ? menu({ title: text.title, items: quietly, trigger: { label: `${T.more}: ${text.title}`, icon: "dots", only: true, variant: "quiet" } }) : nothing}</header>
       <p class="ok-known-text">${now.text}</p>
       ${source(text)}
-      ${asked.under(text, client)}${answersUnder(text, client)}
+      ${asked.under(text, client)}${answers}
       ${last ? box(K.before, found(text.id, { ...last, title: last.title === text.title ? "" : last.title }), K.confirmed(whoOf(last.confirmed?.by), when(last.confirmed?.at))) : nothing}
       ${why ? problemLine(why) : nothing}
       ${own ? half(client, text.id, K.half.change, own) : nothing}
@@ -88,10 +88,12 @@ export function contextView({ me, people, draw, context, asked, timeZone, answer
     if (answer.kind === "denied") return html`<div class="ok-cl-scroll">${top}${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}</div>`;
     if (find.client !== client) find = { client, words: "" };
     const { texts, writes, deleted: [gone] } = answer, noted = context.noted(client), halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id) && id !== noted?.id), first = !texts.length && !loose.length && !asked.waits(client);
-    const words = texts.length < MANY ? [] : wordsOf(find.words), shown = words.length ? texts.filter((one) => says(one, words)) : texts, asks = asked.button(client, first && !writes);
+    const words = texts.length < MANY ? [] : wordsOf(find.words), answers = new Map(texts.map((one) => [one.id, answersUnder(one, client)])),
+      // The one that somebody waits for goes first; the others stay in their order.
+      shown = [...(words.length ? texts.filter((one) => says(one, words)) : texts)].sort((a, b) => Boolean(answers.get(b.id).length) - Boolean(answers.get(a.id).length)), asks = asked.button(client, first && !writes);
     return html`<div class="ok-cl-scroll">${top}
       ${texts.length < MANY ? nothing : html`<label class="ok-cl-find">${icon("search")}<input type="search" aria-label=${C.known.find} placeholder=${C.known.example} autocomplete="off" spellcheck="false" .value=${find.words} @input=${(event) => { find = { client, words: event.target.value }; draw(); }}></label>`}
-      <ul class="ok-knowns">${repeat(shown, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id), words))}</ul>
+      <ul class="ok-knowns">${repeat(shown, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id), words, answers.get(text.id)))}</ul>
       ${words.length && !shown.length ? html`<p class="ok-cl-nothing" role="status">${C.known.none(find.words.trim())}${writes ? " " + C.known.write : ""}</p>` : nothing}
       ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
       ${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}

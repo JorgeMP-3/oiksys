@@ -506,7 +506,6 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.goBack();
       await client(page, "Academia Trazal").getByRole("link").click();
       const line = await firstLine(page, "Falta por leer: tus tareas y CRM.");
-      assert.equal(await page.getByText("No queda nada por hacer").count(), 0);
       down = false;
       await line.getByRole("button", { name: "Reintentar" }).click();
       await line.waitFor({ state: "detached" });
@@ -572,7 +571,7 @@ for (const { name, wide, launch, context } of browsers()) {
         const missing = async () => {
           await panel.getByText("Tu cuenta no está conectada con Plane: faltan tus tareas y lo demás que haya allí de este cliente.").waitFor();
           await page.waitForLoadState("networkidle");
-          assert.deepEqual([await panel.getByText("No queda nada por hacer").count(), await panel.getByText(/conectada con Plane/).count()], [0, 1]);
+          assert.equal(await panel.getByText(/conectada con Plane/).count(), 1);
         };
         await page.goto(list + "?vinculo=falta&clientes=sin-plane");
         await lacks.waitFor();

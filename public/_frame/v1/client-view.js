@@ -91,15 +91,14 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
       ${rest("work", now, WALL, T.work.rest)}
       ${page.more.map((one) => html`<a class="ok-cl-rest" href=${one.href}>${T.work.more(one.n, one.app)}</a>`)}</section>`;
   }
-  function task(one) {
-    const { row } = one, [by] = row.people ?? [], out = Boolean(row.out);
-    return html`<li data-key=${one.key}><a href=${row.href ?? inHome(one)} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}><time datetime=${one.due ?? nothing} ?data-late=${one.late}>${one.due ? datedDay(one.due) : T.tasks.noDay}</time><span>${one.title}</span>${face(people.of(by ?? data.person), "m")}</a></li>`;
-  }
-  function tasks({ tasks: list }) {
-    const tools = app("plane-tasks") ?? null, sure = !clients.workReading() && !clients.workLacks().length;
-    if (!list.length && !(clients.hasTasks() && sure)) return away();
-    return html`<section class="ok-cl-part" aria-labelledby="ok-p-tasks"><header class="ok-cl-head"><h3 class="ok-cl-h" id="ok-p-tasks">${T.tasks.name}</h3>${tools ? html`<a href=${tools.href}>${T.tasks.open(tools.label)}</a>` : nothing}</header>
-      ${list.length ? html`<ul class="ok-cl-tasks is-own">${repeat(some("tasks", list, TASKS), ({ key }) => key, task)}</ul>${rest("tasks", list, TASKS, T.lead.rest)}` : quiet(T.tasks.none)}${away()}</section>`;
+  const task = (one) => html`<li data-key=${one.key}><a href=${one.row.href ?? inHome(one)} target=${one.row.out ? "_blank" : nothing} rel=${one.row.out ? "noopener" : nothing}><time datetime=${one.due ?? nothing} ?data-late=${one.late}>${one.due ? datedDay(one.due) : T.tasks.noDay}</time><span>${one.title}</span></a></li>`;
+  /** The ones of whoever looks, and the way to the ones of everybody, which OikSys does not have. */
+  function tasks(one, { tasks: list }) {
+    const own = app("plane-tasks"), root = data.plane && data.workspace && `${data.plane}/${encodeURIComponent(data.workspace)}/`;
+    const all = root ? html`<a href=${root + (one.plane ? `projects/${encodeURIComponent(one.plane)}/issues/` : "")} target="_blank" rel="noopener">${T.tasks.all}</a>` : own ? html`<a href=${own.href}>${T.tasks.open(own.label)}</a>` : nothing;
+    if (!list.length) return html`${away()}${root ? html`<p class="ok-cl-part ok-cl-only">${all}</p>` : nothing}`;
+    return html`<section class="ok-cl-part" aria-labelledby="ok-p-tasks"><header class="ok-cl-head"><h3 class="ok-cl-h" id="ok-p-tasks">${T.tasks.name}</h3>${all}</header>
+      <ul class="ok-cl-tasks is-own">${repeat(some("tasks", list, TASKS), ({ key }) => key, task)}</ul>${rest("tasks", list, TASKS, T.lead.rest)}${away()}</section>`;
   }
   /** What could not be read, or has not come: once, and with one button for all of it. */
   function lacking(one, own) {
@@ -126,7 +125,7 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
         <div class="ok-cl-do">${lacking(one, own)}
           ${lines("others", T.lead.others, now.others)}
           ${work(one, now)}
-          ${tasks(now)}
+          ${tasks(one, now)}
           ${lines("arrived", T.lead.arrived, now.arrived)}
           ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
           ${dated.length ? html`<div class="ok-blocks">${period()}${repeat(dated, ({ id }) => id, (block) => blockOf(block, one))}</div>` : nothing}
