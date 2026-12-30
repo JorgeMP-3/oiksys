@@ -181,6 +181,11 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const f = await bff(t, { buildPages: true, views: true, signer });
   const { db, permisosStore: store } = f.server;
   const { APP_OF } = await import("../public/_frame/v1/menu-model.js");
+  const { RETIRED } = await import("../public/_frame/v1/pages.js");
+  for (const [id, path] of Object.entries(RETIRED)) {
+    assert.equal(availableName(id), false, id);
+    assert.equal(availableName(path.split("/").at(-2)), false, path);
+  }
   for (const name of Object.keys(APP_OF)) assert.equal(availableName(name), false, "Menu alias " + name);
   for (const entry of await readdir(f.dist, { withFileTypes: true })) {
     if (entry.isDirectory()) assert.equal(availableName(entry.name), false, "Portal directory /" + entry.name + "/ must be reserved");

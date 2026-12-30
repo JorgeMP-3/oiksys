@@ -47,8 +47,8 @@ test("a view never makes appear what menuFor did not give, and what it leaves ou
 test("the entries of the view go at the top in its order, Inicio first; the rest, in its area in the usual order", () => {
   const today = menuOf("admin");
   const shown = menuWithView(today, active(["crm", "tool:bbb", "studio", "home"]), PATHS);
-  assert.deepEqual(shown.top.map((item) => item.id), ["home", "tray", "crm", "m:resumen", "studio", "plan", "clients"], "Bandeja stays right after Inicio; plan, not listed, stays in the top group after the view's entries");
-  assert.deepEqual(shown.areas.map((area) => [area.id, area.items.map((item) => item.id)]), [["studio", ["webs", "plane"]], ["paid", ["paid", "ads", "boards", "results"]]]);
+  assert.deepEqual(shown.top.map((item) => item.id), ["home", "crm", "m:resumen", "studio", "plan", "clients"], "Plan, not listed, stays in the top group after the view's entries");
+  assert.deepEqual(shown.areas.map((area) => [area.id, area.items.map((item) => item.id)]), [["studio", ["webs", "plane"]], ["paid", ["ads", "boards", "results"]]]);
   assert.deepEqual(shown.tools.map((item) => item.id), ["m:ejemplo"]);
   // Estudio keeps Plane's link even when all its entries went to the top.
   const bare = menuWithView(today, active(["home", "studio", "webs"]), PATHS);

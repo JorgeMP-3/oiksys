@@ -13,7 +13,7 @@ from plane_mcp.models import AgentConnection, OAuthCode
 
 router = APIRouter(tags=['nexo'])
 NO_STORE = {'Cache-Control': 'no-store', 'Pragma': 'no-cache'}
-SECTIONS = {'me', 'hoy', 'resultados', 'estudio', 'paid', 'recepcion', 'notificaciones', 'avisos', 'hoy-jev', 'plan', 'estudio-orientacion', 'estudio-aporta-ia', 'planificador'}
+SECTIONS = {'me', 'resultados', 'estudio', 'paid', 'recepcion', 'notificaciones', 'avisos', 'hoy-jev', 'plan', 'estudio-orientacion', 'estudio-aporta-ia', 'planificador'}
 DEPARTMENT_PARAMS = {'project_id', 'project_ids', 'assignee_ids', 'mine', 'from', 'to'}
 
 
@@ -82,9 +82,11 @@ async def section(request: Request):
         return failure('invalid_workspace', 400)
     access, credential = context
     name = request.url.path.rsplit('/', 1)[-1]
+    if name == 'hoy':
+        return failure('section_retired', 410)
     allowed = ({'areas'} if name == 'plan' else
                {'month', 'type', 'project_id', 'project_ids', 'cursor_current', 'cursor_previous'}
-               if name == 'planificador' else set() if name in ('me', 'hoy', 'notificaciones', 'avisos') else
+               if name == 'planificador' else set() if name in ('me', 'notificaciones', 'avisos') else
                {'project_id', 'from', 'to', 'compare_from', 'compare_to', 'granularity'}
                if name == 'resultados' else {'project_id'} if name == 'hoy-jev' else {'project_id', 'project_ids', 'cursor_items'}
                if name == 'recepcion' else DEPARTMENT_PARAMS | {'kind'}
@@ -107,7 +109,7 @@ async def section(request: Request):
             if (value['user']['id'] != access.user_id or str(UUID(value['user']['id'])) != access.user_id
                     or value['workspace']['slug'] != workspace):
                 return failure('section_unavailable', 503)
-        elif name in ('resultados', 'hoy', 'recepcion', 'notificaciones', 'avisos', 'hoy-jev', 'plan', 'estudio-orientacion', 'estudio-aporta-ia') and value.get('workspace_slug') != workspace:
+        elif name in ('resultados', 'recepcion', 'notificaciones', 'avisos', 'hoy-jev', 'plan', 'estudio-orientacion', 'estudio-aporta-ia') and value.get('workspace_slug') != workspace:
             return failure('section_unavailable', 503)
         return JSONResponse(value, headers=NO_STORE)
     except plane.PlaneError as exc:

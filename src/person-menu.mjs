@@ -53,7 +53,6 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   pages.push(clients);
   daily.push(clients);
   const home = see("home");
-  if (SERVICES.plane && home) pages.push(entry("tray", T.frame.entries.tray, PAGES.tray));
   // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line: the portal
   // keeps it (docs/contracts/oiksys-problems-v1.md), or Incidencias where it is installed.
   const problems = !SITE.issuesEnabled;
@@ -84,7 +83,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
 
   // Their agents and Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is
   // said about it. Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
-  const sources = [["tasks", linked && home], ["handed", handedIn && home], ["pieces", linked && index.has("studio") && approve], ["reception", plane && home], ["requests", home], ["context", home], ["unconfirmed", home], ["signals", linked && index.has("paid")],
+  const sources = [["tasks", linked && home], ["handed", handedIn && home], ["pieces", linked && index.has("studio") && approve], ["reception", plane && home], ["requests", home], ["context", home], ["unconfirmed", home], ["signals", linked && see("paid")],
     ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["problems", problems && home]].filter(([, on]) => on).map(([id]) => id);
   const can = [], notes = [], blocks = [];
   if (linked && index.has("studio") && approve) can.push("approve");

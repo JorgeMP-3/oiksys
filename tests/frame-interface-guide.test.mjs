@@ -67,7 +67,7 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
 test("the table «Antes → Ahora» has every entry of the menu of the frame, with its name and its address", () => {
   const html = mainOf(interfaceGuidePage({ site, lockup: "", matrix }));
   const entries = menuEntries(), help = [["aplicaciones", "Aplicaciones", "/next/guias/?tipo=aplicaciones"], ["guias", "Guías", "/next/guias/"], ["noticias", "Novedades", "/next/guias/?ver=novedades"], ["incidencias", "Problemas", "/next/guias/?ver=problemas"], ["conexiones", "Cómo se conecta", "/next/guias/?abrir=conexiones"]];
-  assert.deepEqual(entries.map((item) => item.id).sort(), ["administration", "ads", "boards", "clients", "correo", "crm", "home", "paid", "plan", "plane", "results", "studio", "tray", "vault", "webs"]);
+  assert.deepEqual(entries.map((item) => item.id).sort(), ["administration", "ads", "boards", "clients", "correo", "crm", "home", "plan", "plane", "results", "studio", "vault", "webs"]);
   // A row that opens outside (Plane, the mail, the passwords) opens beside, as the menu opens it, and says so.
   for (const item of entries) assert.ok(html.includes(`<a class="ok-link" href="${item.href}"${item.out ? ' target="_blank" rel="noopener"' : ""}>${item.label}</a>${item.out ? " (se abre en otra pestaña)" : ""}</td></tr>`), `missing in the guide: ${item.id} (${item.label})`);
   assert.deepEqual(entries.filter((item) => item.out).map((item) => item.id), ["plane", "correo", "vault"]);
@@ -75,10 +75,8 @@ test("the table «Antes → Ahora» has every entry of the menu of the frame, wi
   const rows = interfaceRows({ matrix, site });
   assert.deepEqual(rows.map((row) => row.id).sort(), [...entries.map((item) => item.id), ...help.map(([id]) => id)].sort());
   const row = (id) => rows.find((r) => r.id === id);
-  // Clientes and Bandeja are the frame's own: the guide says they did not exist before.
   assert.deepEqual(row("clients"), { id: "clients", before: ["No existía"], place: "Menú completo", label: "Clientes", href: "/next/clientes/" });
-  assert.deepEqual(row("tray"), { id: "tray", before: ["No existía"], place: "Menú completo", label: "Bandeja", href: "/next/bandeja/" });
-  assert.deepEqual(rows.map((r) => r.id).slice(0, 3), ["home", "tray", "clients"]);
+  assert.deepEqual(rows.map((r) => r.id).slice(0, 2), ["home", "clients"]);
   // Each role has its own menu: what is true for everybody is that the rest is in «Menú completo».
   assert.equal(row("home").place, "Tu menú");
   assert.deepEqual(row("plan"), { id: "plan", before: ["General", "Planificador"], place: "Menú completo", label: "Plan", href: "/next/planificador/" });

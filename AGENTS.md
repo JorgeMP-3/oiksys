@@ -17,6 +17,10 @@ Decided by the owner on 2026-12-23.
 - **If in doubt, deny.** A permission that cannot be read is a no. An unknown figure is `null`, never zero.
 - **What a piece promises is in `docs/contracts/`.** Change the contract and the code together.
 
+## Skills
+
+In `.agents/skills/`; Claude Code reads the same ones through `.claude/skills`. Use `oiksys-build` before writing code and again before joining it, and `hard-bug` for a fault that a first correction did not end.
+
 ## Run and test
 
 - `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm start` open the example company at <http://localhost:4393/>.

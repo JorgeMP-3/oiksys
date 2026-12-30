@@ -2,6 +2,7 @@
 // A view is a named arrangement: which menu entries a person sees first and which blocks make up their Inicio.
 // It holds catalogue IDs and nothing else. **A view never grants access**: every answer is filtered for whoever
 // reads it, every write is checked against the writer's own catalogue, and no API reads a view to decide access.
+import { currentSection } from "../public/_frame/v1/pages.js";
 import T from "./es.mjs";
 import { randomUUID } from "node:crypto";
 import { holdsAddress } from "./characters.mjs";
@@ -46,7 +47,7 @@ export async function forgetPerson(tx, ids) {
  */
 export function entryVisible(matrix, person, levels, id) {
   const section = matrix.sections.find(s => s.id === id);
-  if (!section || section.status === "soon" || FRAME_ONLY.has(id) || person.is_guest !== false) return false;
+  if (!section || !currentSection(section) || FRAME_ONLY.has(id) || person.is_guest !== false) return false;
   // Every saved view needs its home entry. Its data blocks still require their own section level.
   if (id === "home") return true;
   if (!person.role) return ["results", "studio", "paid", "webs"].includes(id);

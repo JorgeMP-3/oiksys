@@ -38,12 +38,12 @@ test("views and tools share one deadline and can fail independently", async () =
 
 test("every icon the frame asks for has its own drawing", async () => {
   const scripts = new URL("../public/_frame/v1/", import.meta.url), files = (await readdir(scripts)).filter(name => /^(work-|home|clients|all)[a-z-]*\.js$/.test(name)).map(name => new URL(name, scripts));
-  const asked = new Set([...MATRIX.sections.map(section => section.icon ?? section.id), ...HELP.map(([, , icon]) => icon), "clients", "tray", "tools", "profile", "plane", "all", "help", "tool"]);
+  const asked = new Set([...MATRIX.sections.map(section => section.icon ?? section.id), ...HELP.map(([, , icon]) => icon), "clients", "tools", "profile", "plane", "all", "help", "tool"]);
   for (const file of [...files, new URL("../src/frame-person.mjs", import.meta.url), new URL("../src/render-layout.mjs", import.meta.url)])
     for (const [, name] of (await readFile(file, "utf8")).matchAll(/(?:\b(?:icon|glyph)\(|icon: )"([a-z]+)"/g)) asked.add(name);
   assert.ok(asked.size > 25);
   assert.deepEqual([...asked].filter(name => !ICONS[name]), []);
-  const pages = ["clients", "tray", "tools", "profile", "administration", "home", ...HELP.map(([, , icon]) => icon)].map(name => ICONS[name]);
+  const pages = ["clients", "tools", "profile", "administration", "home", ...HELP.map(([, , icon]) => icon)].map(name => ICONS[name]);
   assert.equal(new Set(pages).size, pages.length);
 });
 
@@ -188,8 +188,7 @@ test("the first document uses this session and the current panel, even with a ch
     return res.text();
   }
   const first = await open(ana);
-  // Resumen is the second one of Paid Media until Piezas and Resultados have what it does (docs/interface-plan.md).
-  assert.deepEqual(links(first), ["/next/", "/next/paid-media/", "/next/resultados/", "/anuncios/", "/next/estudio/", "/next/clientes/"]);
+  assert.deepEqual(links(first), ["/next/", "/next/resultados/", "/anuncios/", "/next/estudio/", "/next/clientes/", "/next/planificador/"]);
   assert.equal(data(first).person.name, name);
   assert.equal(data(first).search, true);
   assert.ok(ids(first).includes("tool:propia"));
@@ -217,7 +216,7 @@ test("the first document uses this session and the current panel, even with a ch
   failLevels.mock.restore();
   const own = await open(bea);
   assert.equal(data(own).person.id, BEA);
-  assert.deepEqual(links(own), ["/next/", "/next/resultados/", "/crm/", "/next/estudio/", "/next/paid-media/", "/next/webs/"]);
+  assert.deepEqual(links(own), ["/next/", "/next/resultados/", "/crm/", "/next/estudio/", "/next/webs/", "/next/clientes/"]);
   assert.doesNotMatch(own, /Ana|propia|administration|"ads"|"boards"/);
   const { permissions } = await f.server.websStore.settings();
   permissions.read = { all_internal: false, roles: [], user_ids: [] };

@@ -187,12 +187,7 @@ test("with no session only the sign-in; each page returns after signing in and t
   const video=await f.authenticated(cookie,"/guias/video/x.mp4");
   assert.equal(video.status,200);assert.equal(video.headers.get("cache-control"),"private, max-age=3600, must-revalidate");assert.equal(await video.text(),"video");
   assert.equal((await f.authenticated(cookie,"/roles.json")).status,200);
-  const tray = "/next/bandeja/?ver=todo";
-  const trayLogin = await f.beginLogin(OWNER, "?" + new URLSearchParams({ next: tray }));
-  const trayBack = await f.request(trayLogin.callback, { headers: { cookie: trayLogin.flow } });
-  assert.equal(trayBack.status, 303);
-  assert.equal(trayBack.headers.get("location"), tray);
-  for(const next of ["//evil.test/","https://evil.test/","/\\evil.test","/aplicaciones/?x=1","/aplicaciones/#app","/shell/","/../","/%2e%2e/","/Aplicaciones/","/a/".repeat(80),tray+"&next=//evil.test/"]){
+  for(const next of ["//evil.test/","https://evil.test/","/\\evil.test","/aplicaciones/?x=1","/aplicaciones/#app","/shell/","/../","/%2e%2e/","/Aplicaciones/","/a/".repeat(80),"/next/bandeja/?ver=todo"]){
     const login=await f.beginLogin(OWNER,"?"+new URLSearchParams({next}));
     const back=await f.request(login.callback,{headers:{cookie:login.flow}});
     assert.equal(back.status,303,next);assert.equal(back.headers.get("location"),"/",next);
@@ -522,9 +517,10 @@ test("section HTTP preserves team/mine/cursor and rejects user-controlled author
   assert.equal((await f.authenticated(login.cookie,"/api/sections/studio?"+query)).status,200);
   const forwarded=new URLSearchParams(f.calls.findLast(call=>call.path==="/nexo/estudio").query);
   assert.equal(forwarded.get("workspace"),"demo"); assert.equal(forwarded.get("mine"),"1");assert.equal(forwarded.get("cursor_pending"),".opaque:signed");
-  assert.equal((await f.authenticated(login.cookie,"/api/sections/today")).status,200);
-  assert.equal(new URLSearchParams(f.calls.findLast(call=>call.path==="/nexo/hoy").query).toString(),"workspace=demo");
-  assert.equal((await f.authenticated(login.cookie,"/api/sections/today?mine=1")).status,400);
+  const gone = await f.authenticated(login.cookie, "/api/sections/today");
+  assert.equal(gone.status, 410);
+  assert.deepEqual(await gone.json(), { error: { code: "section_retired", replacement: "/api/sections/plan" } });
+  assert.equal(f.calls.some(call => call.path === "/nexo/hoy"), false);
   const before=f.calls.filter(call=>call.path==="/nexo/estudio").length;
   for(const invalid of ["workspace=foreign","user_id="+GUEST,"mine=1&mine=0","limit=51","cursor=opaque","cursor_pending="])
     assert.equal((await f.authenticated(login.cookie,"/api/sections/studio?"+invalid)).status,400);
@@ -678,7 +674,7 @@ test("Paid forwards only its offer-alert cursor with the native filters",async t
   for(const invalid of ["cursor_offer_alerts=", "cursor_offer_alerts=one&cursor_offer_alerts=two", "cursor_offer_alerts=space+inside", "cursor_offer_alerts="+"x".repeat(4097), "cursor_pending=opaque", "cursor_offer_alerts=ok&view_as=admin"])
     assert.equal((await f.authenticated(login.cookie,"/api/sections/paid?"+invalid)).status,400);
   assert.equal(f.calls.filter(call=>call.path==="/nexo/paid").length,before);
-  for(const section of ["today","inbox","studio","results"])
+  for(const section of ["plan","inbox","studio","results"])
     assert.equal((await f.authenticated(login.cookie,"/api/sections/"+section+"?cursor_offer_alerts=opaque")).status,400);
 });
 

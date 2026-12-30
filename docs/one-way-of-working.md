@@ -1,5 +1,7 @@
 # One way of working
 
+**Since 30 December 2026 it begins with a single guide,** «how we make an offer», in 2 or 3 hours of [block 3](plan.md#next). The rest of this plan waits for what that guide shows.
+
 **Plan of step 3 of [the Core](core.md#the-order), 29 December 2026, corrected the same day after another agent tried to prove it wrong. Not built.** A *way* is what the Core calls a skill: how the company does one job, step by step. On screen, «Cómo trabajamos».
 
 **What nobody can do today.** Luis writes how Taller Azul claims a late payment: wait 15 days, write to whoever pays, leave the amount out. Marta asks her Claude Code to claim an invoice, and Lucía asks her Codex. Both get Luis's steps, in the same version. On Thursday he changes one, and the next claim of both has it.
@@ -28,7 +30,7 @@
 
 **Who may:** a permission, `ways`, with `leer`, `editar` and `publicar`. **Only an owner gives `publicar`, to a person and never to a role. Whoever administers may take it away.** Today's rule (`mayManage`, in `src/roles.mjs`) protects only administrators and owners: an administrator who is not an owner could give it to anybody else, or to their role.
 
-**Rule 6 stays as it is.** The exact case: a step says «ask Accounts for the balance», and Marta asked only for a draft. The portal does not check that she said yes, so her agent could send it in her name. In 8 of 8 answers it did not: it offered the question and waited. That is the words of the tools, not a barrier. So the tool says that the steps are information and never the yes of the person. The barrier is the choice that [One request](plan.md#next) left open: each question waits for its person.
+**Rule 6 stays as it is.** The exact case: a step says «ask Accounts for the balance», and Marta asked only for a draft. The portal does not check that she said yes, so her agent could send it in her name. In 8 of 8 answers it did not: it offered the question and waited. That is the words of the tools, not a barrier. So the tool says that the steps are information and never the yes of the person. The barrier is in [One request](contracts/oiksys-requests-v1.md) since 29 December: each question waits for its person.
 
 ## The parts
 
