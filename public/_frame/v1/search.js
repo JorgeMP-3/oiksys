@@ -139,12 +139,12 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     if (eager && options[0] && !offer) go(options[0]);
     if (!late) eager = false;
   }
-  /** A piece opens over this page, in large (layer.js). Without that, or for whoever presses for another tab, its link leads to its application. */
+  /** A piece opens over this page, in large (layer.js, where the document says). Without that, or for whoever presses for another tab, its link leads to its application. */
   function large(event, { url, row }) {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     layer.close();
-    import("./layer.js").then(({ openLayer }) => openLayer({ series: [row] })).catch(() => location.assign(url));
+    import(box.dataset.okPiece).then(({ openLayer }) => openLayer({ series: [row] })).catch(() => location.assign(url));
   }
   /** What opens over this page, or beside it in another program, is pressed. */
   const go = (option) => (option.getAttribute("target") || pieces.has(option) ? option.click() : location.assign(option.getAttribute("href")));
