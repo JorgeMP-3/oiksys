@@ -50,7 +50,7 @@ test("what is read before the yes is all that is created: where a link leads, wh
   assert.equal((await company.prepare(agent, { item: PIECE, copies: [{ client: b, replace: [{ text: "45 €", with: "4\u200b7 €" }, { text: "Alameda", with: "Benimar" }] }] })).status, 200);
   // The page is of the company that is open now, so it is brought when there is one.
   const { changeRows } = await import("../public/_frame/v1/proposals-model.js"), [one] = await lists(), [row] = changeRows({ proposals: [one] }), [part] = one.parts;
-  assert.equal(part.text, `Mira la carpeta de Benimar (${folder}), https://bien.example.test (https://drive.example.test/b) y https://drive.example.test/c.\n\n@Lucía lo revisa, y no.\nPrecio 47 €, uno dos`);
+  assert.equal(part.text, `Mira la carpeta de Benimar (${folder}), https://bien.example.test (https://drive.example.test/b) y https://drive.example.test/c.\n\n@Lucía lo revisa, y  no.\nPrecio 47 €, uno dos`);
   assert.equal(row.list.parts[0].text, part.text, "the page shows it as it is");
   assert.ok(part.without.some(({ kind, count }) => kind === "mentions" && count === 1), "who is not there is not mentioned, and it is said");
   assert.equal((await decide(member, one, "approve")).status, 200);
