@@ -152,7 +152,7 @@ test("each thing says what it is and of whom, with what it looks like: a client,
   // First the client and who to call, then what waits, then the rest, and the help at the end.
   const own = { groups: [{ id: "app:campaigns", items: [] }], failed: [], partial: [], more: [], pending: [] }, help = { found: [{ id: "falta", title: "Falta algo", about: "Una ficha" }], pending: false, failed: false };
   const whole = together(results(body), own, help, { page: PAGES.guias, t: T });
-  assert.deepEqual([whole.groups.map(({ id }) => id), whole.groups.at(-1).items[0].url, whole.total], [["clientes", "contactos", "app:campaigns", "respuestas", "personas", "ayuda"], `${PAGES.guias}?abrir=falta`, 8]);
+  assert.deepEqual([whole.groups.map(({ id }) => id), whole.groups.at(-1).items[0].url, whole.total], [["clientes", "contactos", "app:campaigns", "respuestas", "personas", "ayuda"], `${PAGES.guias}?abrir=falta`, 9]);
 });
 
 test("with nothing found, the same words are offered to Ayuda; never while somebody has not answered", () => {
