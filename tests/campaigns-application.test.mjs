@@ -300,13 +300,13 @@ test("an opening survives closing the application. After a week the mark leaves 
   assert.ok(reopened.find(id(1)));
 });
 
-test("only opening the full picture or the detail counts. A session is no pass to the work list", async t => {
+test("only opening the detail counts: a picture, also the large one, is drawn by Inicio. A session is no pass to the work list", async t => {
   const { app, call } = await serverWith(t, story());
   first(app);
   assert.equal((await call(approver, "work-notices", undefined, { at: "/internal/" })).status, 401);
-  for (const address of ["lista", "inicio", "miniatura?v=" + id(101)]) assert.equal((await call(approver, address)).status, 200);
+  for (const address of ["lista", "inicio", "miniatura?v=" + id(101), "imagen?v=" + id(101)]) assert.equal((await call(approver, address)).status, 200);
   assert.deepEqual(app.waiting()[0].opened, []);
-  assert.equal((await call(approver, "imagen?v=" + id(101))).status, 200);
+  assert.equal((await call(approver, "pieza?item=" + id(1))).status, 200);
   assert.deepEqual(app.waiting()[0].opened, [approver]);
   waiting(app, 102);
   app.add({ ...poster, after: 1, picture: id(102) }, uploader);
