@@ -55,6 +55,7 @@ test("Architecture in Ayuda: every part, every connection and every owner of the
   const text = installationText(withNames(await readFile(new URL("../content/what-lives-where.md", import.meta.url), "utf8")));
   const model = architectureModel(map, catalog, site), html = connectionsText({ model, text });
   const before = await readFile(join(out, "next/conexiones/index.html"), "utf8"), help = await readFile(join(out, "next/guias/index.html"), "utf8");
+  for (const page of [before, help]) assert.doesNotMatch(page, /\bWebs\b|Vista sirve los archivos/);
   assert.ok(help.includes(`<template data-ok-connections>${html}</template>`));
   assertCspSafeHtml(help, "next/guias/index.html");
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
