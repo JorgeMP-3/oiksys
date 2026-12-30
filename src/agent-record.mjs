@@ -5,7 +5,7 @@ import { iso } from "./context.mjs";
 import { APPS, INSTALLED } from "./modules.mjs";
 
 const DAY = 86_400_000, MINUTE = 60_000;
-// What the portal read to prepare a change of one task is in the log of the reads with the name of that change.
+// Until 30 December 2026 what the portal read to prepare a change of one task went to the log of the reads, with the name of that change.
 const PREPARED = ["plane-tasks.finish@1", "plane-tasks.handover@1"];
 const NAMES = new Map(APPS.map(app => [app.id, app.label]));
 // The manifest makes the identifier of an operation begin with its application: also of a version that is no longer installed.
@@ -19,21 +19,23 @@ export async function sight(tx, permissions, looking, apps) {
   return app => open.get(app) ?? new Map();
 }
 
-/** What was asked of each application: a row for each day, agent and the same clients asked for, also when there was nothing of them. The read that the
- * portal makes to prepare a change is not here: the agent never gets it. */
+/** What was asked of each application: a row for each day, agent and the same clients asked for, also when there was nothing of them. What the portal
+ * read to prepare a change is not here: the agent never got it. */
 export const askedRows = (tx, { since, person, timeZone }) => tx.query(`SELECT to_char(to_timestamp(at / 1000.0) AT TIME ZONE $3, 'YYYY-MM-DD') AS day, person_id AS person, connection_id AS agent,
     (array_agg(program ORDER BY at DESC) FILTER (WHERE program IS NOT NULL))[1] AS program, operation, clients, count(*)::int AS times, max(at) AS at
   FROM oiksys_app_reads WHERE at >= $1 AND ($2::text IS NULL OR person_id = $2) AND operation <> ALL($4) GROUP BY 1, 2, 3, operation, clients`, [since, person, timeZone, PREPARED]);
 
-/** Everything that is written down of the changes of which something happened in these days, whole: the yes may be of the day before. There are two
- * places: the ones of one task (oiksys.task-proposals.v1), and the lists with one yes (oiksys.proposals.v1), which have a part for each client. */
+/** Everything that is written down of the changes of which something happened in these days, whole: the yes may be of the day before. They are lists with
+ * one yes (oiksys.proposals.v1), which have a part for each client or each task, and the ones of one task of before 31 December 2026, in their own place.
+ * Who receives a part is in the log, and until then in the part itself. */
 export async function changeRows(tx, { since, person }) {
   const of = log => `proposal_id IN (SELECT proposal_id FROM ${log} WHERE at >= $1 AND ($2::text IS NULL OR person_id = $2))`;
   const tasks = await tx.query(`SELECT proposal_id, person_id AS person, connection_id AS agent, program, action, client_id, item, receiver_id, event, at
     FROM oiksys_task_proposal_log WHERE ${of("oiksys_task_proposal_log")} ORDER BY id`, [since, person]);
   const lists = await tx.query(`SELECT proposal_id, person_id AS person, connection_id AS agent, program, operation AS action, event, at
     FROM oiksys_proposal_log WHERE part_id IS NULL AND event <> 'ended' AND ${of("oiksys_proposal_log")} ORDER BY id`, [since, person]);
-  const parts = Map.groupBy(await tx.query(`SELECT p.proposal_id, p.client_id, p.things, p.state IN ('done', 'stopped') AS over, p.outcome, (SELECT max(g.at) FROM oiksys_proposal_log g WHERE g.part_id = p.id) AS at, l.project_id::text AS project
+  const parts = Map.groupBy(await tx.query(`SELECT p.proposal_id, p.client_id, p.things, p.state IN ('done', 'stopped') AS over, p.outcome, (SELECT max(g.at) FROM oiksys_proposal_log g WHERE g.part_id = p.id) AS at, l.project_id::text AS project,
+      COALESCE((SELECT max(g.receiver_id::text) FROM oiksys_proposal_log g WHERE g.part_id = p.id), p.people::jsonb->0->>'id') AS receiver_id
     FROM oiksys_proposal_parts p LEFT JOIN oiksys_client_plane_links l ON l.client_id = p.client_id AND l.valid_to IS NULL WHERE p.proposal_id = ANY($1) ORDER BY p.proposal_id, p.n`, [[...new Set(lists.map(row => row.proposal_id))]]), row => row.proposal_id);
   return [...tasks, ...lists.map(row => ({ ...row, parts: (parts.get(row.proposal_id) ?? []).map(({ outcome, ...part }) => ({ ...part, ...counted(outcome ? JSON.parse(outcome) : []) })) }))];
 }
@@ -81,8 +83,9 @@ export function changeLines(changes, sees, client = null) {
       const own = clients.get(id) ?? { id, name: names.get(id), things: 0, made: 0, unknown: 0 };
       clients.set(id, Object.assign(own, { things: own.things + things, made: own.made + made, unknown: own.unknown + unknown }));
     }
-    const projects = [...new Set(parts.filter(part => part.unknown).map(part => part.project ?? null))];
-    return [{ ...one, app, clients: [...clients.values()], projects, ...(one.parts && one.state === "doing" ? { state: endOf(parts), at: Math.max(one.at, ...parts.map(part => part.at ?? 0)) } : {}) }];
+    // Of a list, only when everything in sight is for the same person.
+    const to = new Set(one.parts ? parts.map(part => part.receiver_id ?? null) : [one.receiver_id]), projects = [...new Set(parts.filter(part => part.unknown).map(part => part.project ?? null))];
+    return [{ ...one, app, clients: [...clients.values()], projects, receiver_id: to.size === 1 ? [...to][0] : null, ...(one.parts && one.state === "doing" ? { state: endOf(parts), at: Math.max(one.at, ...parts.map(part => part.at ?? 0)) } : {}) }];
   }).sort((a, b) => b.at - a.at);
 }
 function endOf(parts) {
