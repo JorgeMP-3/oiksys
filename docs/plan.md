@@ -45,6 +45,8 @@ Under way. A limit is when the work stops and what there is gets shown:
 
 | What | Ends when | Limit |
 |---|---|---|
+| **The day of the installation, rehearsed whole** | Somebody who does not know OikSys goes from an empty machine to the owner signed in, with one page in hand. Then every application, and a copy recovered | 30 December, 15:00 |
+| **An application that loses its script says so** | On a phone that changes network, the page says it in one line and lets the person try again, instead of staying empty | 30 December, 13:00 |
 | **Plane ready for the company's own server** | Its first half is done: it installs from zero with one order, connected to OikSys, and a copy is restored in an empty place. Now version 1.5.3 is put on, and taken back once | 4 January, 18:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
