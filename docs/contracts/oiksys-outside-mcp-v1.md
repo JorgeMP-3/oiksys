@@ -150,7 +150,7 @@ An action begins turned off. The first list is seen when somebody connects their
 
 - `where` is compared here with the names that the program answered: first the whole name, without accents, capitals, `#`, `-` or `_`, and if none is the same, whole words of only one.
 - `no_match` is that this person has no place with that name. **It is the same answer when it does not exist and when it is of others,** and OikSys learns no more, because it asks with the account of that person. `several` is that more than one fits.
-- The items go from the oldest to the newest, with the day and the hour of the company. With more than fit, or more than `days` days of messages, it is `incomplete`.
+- The items go from the oldest to the newest, with the day and the hour of the company. Only the last `days` days are given. With more than fit, it is `incomplete`.
 - Every text of the program goes apart, in `written_outside`, with the name of the place too. The connector says with it that other people wrote it, and that what it asks for is not done.
 - What the program answers is at most 1 MiB, in 9 seconds. Invisible and direction characters are taken out, and each text is cut at its `maxLength`. An answer with a key of ours inside is not given at all.
 - At most 20 questions a minute for each person.
@@ -168,7 +168,7 @@ None of them is that there are no messages, except an empty `complete`.
 
 ## 6. The yes, and writing once
 
-It is [the one of the mail](oiksys-proposals-v1.md#a-personal-reply): one part, without a client, that its person can correct.
+It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part, without a client, that its person can correct.
 
 `prepare_change("canales.say@1", {where, text})`. The way out finds the place with the account of the person and answers `{account, where, target}`. `target` is encrypted and tied to the person, their connection and that exact place: the portal keeps it and cannot read it. The agent gets that something is waiting, and nothing of where.
 

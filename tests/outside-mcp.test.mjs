@@ -180,9 +180,9 @@ test("a strange answer is that it does not answer, and the program for everybody
   for (let n = 0; n < 45; n++) chat.write("C01", "nora", "Mensaje " + n, Date.now() + n);
   const { body } = await read(mine, "Obrador Lumbre");
   assert.deepEqual([body.status, body.items.length, body.items.at(-1).written_outside.text], ["incomplete", 40, "Mensaje 44"]);
-  const { settings, version } = (await owner.api("/api/admin/settings")).body, one = settings.find(({ key }) => key === "agent_program.canales");
+  const { settings, version } = (await owner.api("/api/admin/config")).body, one = settings.find(({ key }) => key === "agent_program.canales");
   assert.deepEqual([one.label, one.value, one.actions], ["Canales", true, "/api/canales/_key/actions"]);
-  assert.equal((await owner.api("/api/admin/settings", "PUT", { version, values: { "agent_program.canales": false } })).status, 200);
+  assert.equal((await owner.api("/api/admin/config", "PUT", { version, values: { "agent_program.canales": false } })).status, 200);
   chat.asked.length = 0;
   assert.equal((await read(mine, "Obrador Lumbre")).body.error.code, "program_off");
   assert.equal((await prepare(mine, "Obrador Lumbre", "Hola")).body.error.code, "program_off");
