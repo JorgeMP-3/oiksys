@@ -3,6 +3,7 @@
 // (tests/admin-state.test.mjs). A request is sent once: when nobody knows whether it was saved, the person checks.
 import { changed, isUuid, levelOf, permitBack, permitChange, same, settingOf, thingOf, union, valueOf } from "./admin-model.js";
 import { changeProblem } from "./work-actions.js";
+import { URL_GITHUB } from "./admin-github.js";
 
 export const URLS = { roles: "/api/admin/roles", permits: "/api/admin/permisos", access: "/api/admin/access", config: "/api/admin/config", clients: "/api/admin/client-registry", matrix: "/roles.json", accounts: "/api/admin/identities",
   factor: "/api/admin/mfa", invites: "/api/admin/invitations", membership: "/api/admin/membership", guests: "/api/admin/clients", whatsapp: "/api/admin/whatsapp-binding", adopted: "/api/admin/adopted-enrollments", departures: "/api/equipo/v1/bajas",
@@ -86,6 +87,7 @@ export const ACTIONS = {
   whatsappOff: { ask: ({ person }) => [URLS.whatsapp, { action: "revoke", person_id: person.id }] },
   adopted: { ask: ({ person, request }) => [`${URLS.adopted}/${encodeURIComponent(person.id)}/resend`, { request_id: request }] },
   disconnect: { ask: ({ agent }) => [`${URLS.agents}/${agent.id}`, {}, "DELETE"], needs: "agents", left: ({ agent }) => ({ connected }) => connected?.agents.some((one) => one.id === agent.id && !one.connected) === true },
+  githubOff: { ask: ({ organisation }) => [`${URL_GITHUB}/disconnect`, { organisation }], needs: "github", left: ({ organisation }) => ({ github }) => github?.kind === "ready" && github.organisation !== organisation },
   token: { ask: ({ token }) => [`${URLS.tokens}/${token.id}`, {}, "DELETE"] },
   adopt: { run: adopt },
 };

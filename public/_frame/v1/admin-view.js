@@ -14,7 +14,7 @@ import { ask, askEnd, button, detailPanel, doneLine, empty, facts, focusRow, ico
 import { moreOf, problemWords } from "./admin-more.js";
 import { companyOf } from "./company-view.js";
 
-const p = A.permits, f = A.forms, GRAVE = new Set(["off", "cancelInvite", "unlink", "whatsappOff", "token", "disconnect"]);
+const p = A.permits, f = A.forms, GRAVE = new Set(["off", "cancelInvite", "unlink", "whatsappOff", "token", "disconnect", "githubOff"]);
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 /** Lines of the same thing that cover the same are one: «Ver y editar». */
 const bundles = (lines) => { const of = new Map(); for (const line of lines) { const key = `${line.thing.id} ${JSON.stringify(line.value)} ${line.invalid}`; of.set(key, { ...line, key, actions: [...(of.get(key)?.actions ?? []), line.action] }); } return [...of.values()]; };
@@ -232,6 +232,7 @@ export function mountAdmin(place, { admin, company, data }) {
     if (action === "factor") return { title: own.title(whose, form.required), text: own.text(form.required), yes: own.yes(form.required) };
     if (action === "config") return { title: A.settings[form.topic][0] };
     if (action === "disconnect") return { title: own.title(form.agent.program, form.name), text: own.text, yes: own.yes, grave };
+    if (action === "githubOff") return { title: own.title(form.organisation), text: own.text, yes: own.yes, grave };
     if (action === "token") return { title: own.title(form.token.prefix, form.name), text: own.text, yes: own.yes, grave };
     if (action === "adopt") return { title: own.title(form.links.length, form.back), text: own.text(form.names, form.back), yes: own.yes(form.back), grave };
     const text = typeof own.text === "function" ? own.text(["resend", "retry"].includes(action) ? who.invite.email : whose) : own.text;

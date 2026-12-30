@@ -3,6 +3,7 @@
 // from the address of its API, and follows it nowhere else.
 import { createHash } from "node:crypto";
 import { secretErrors } from "../../devkit/check/check.mjs";
+import { apiOf } from "./git-app.mjs";
 
 export const LIMITS = { repositories: 1000, versions: 300, files: 2000, file: 5_000_000, all: 40_000_000,
   json: 4_000_000, commits: 500, requests: 5000, bytes: 120_000_000, duration: 70_000 };
@@ -16,11 +17,12 @@ const after = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return 
 export const refuse = (reason) => Object.assign(new Error(reason), { refused: reason });
 const down = (reason, host = false) => Object.assign(new Error(reason), { reason, host });
 
-/** @param {{ address: string, key: string, fetchImpl?: typeof fetch }} options `address`: the organisation, as in the kit */
-export function repositories({ address, key, fetchImpl = fetch, limits = LIMITS }) {
-  const { origin, hostname, pathname, protocol } = new URL(address), owner = pathname.slice(1);
-  if (!NAME.test(owner) || (protocol !== "https:" && !(protocol === "http:" && ["localhost", "127.0.0.1"].includes(hostname)))) throw new Error("invalid_address");
-  const api = hostname === "github.com" ? "https://api.github.com" : `${origin}/api/v3`;
+/** @param {{ address: string, key: string, app?: boolean, fetchImpl?: typeof fetch }} options `address`: the organisation, as in the kit. `app`: the key is the pass of an application */
+export function repositories({ address, key, app = false, fetchImpl = fetch, limits = LIMITS }) {
+  const owner = new URL(address).pathname.slice(1), api = apiOf(address);
+  if (!NAME.test(owner)) throw new Error("invalid_address");
+  // An application is asked for what it has been given, and a token for what the organisation has.
+  const every = app ? "/installation/repositories" : `/orgs/${owner}/repos`, listOf = (value) => (app ? value?.repositories : value);
   let deadline, left, requests;
   const checked = new Set();
   function begin() {
@@ -70,10 +72,10 @@ export function repositories({ address, key, fetchImpl = fetch, limits = LIMITS 
   }
 
   // `more`: there are more than fit, and these are the first ones in the order of the host.
-  async function pages(route, most) {
+  async function pages(route, most, pick = (value) => value) {
     const all = [];
     for (let page = 1; all.length <= most; page++) {
-      const some = await ask(`${route}?per_page=100&page=${page}`);
+      const some = pick(await ask(`${route}?per_page=100&page=${page}`));
       if (!Array.isArray(some) || some.length > 100) throw down("unreachable");
       all.push(...some);
       if (some.length < 100) break;
@@ -84,14 +86,14 @@ export function repositories({ address, key, fetchImpl = fetch, limits = LIMITS 
   return {
     async list() {
       begin();
-      const { all, more } = await pages(`/orgs/${owner}/repos`, LIMITS.repositories);
+      const { all, more } = await pages(every, LIMITS.repositories, listOf);
       return { more, repositories: all.filter((one) => Number.isSafeInteger(one?.id) && typeof one.name === "string" && NAME.test(one.name))
         // What does not say that it is private is taken for public.
         .map((one) => ({ id: one.id, name: one.name, private: one.private === true, archived: one.archived === true })) };
     },
     /** After a fault of one repository: whether the host still answers. It throws if it does not. */
     async answers() {
-      try { await ask(`/orgs/${owner}/repos?per_page=1`); } catch (error) { throw Object.assign(error, { host: true }); }
+      try { await ask(`${every}?per_page=1`); } catch (error) { throw Object.assign(error, { host: true }); }
     },
     /** `nearly`: the last tag that is not a version and looks like a later one, so that whoever put it knows. */
     async versions(name) {

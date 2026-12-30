@@ -245,10 +245,10 @@ export const LEVELS = ["full", "partial", "none"];
 export const levelOf = (access, role, section) => { const level = access?.access?.[role]?.[section]; return LEVELS.includes(level) ? level : "none"; };
 export const settingOf = (config, key) => list(config?.settings).find((one) => one.key === key) ?? null;
 /** The topics of Ajustes this company has, each with the settings it changes. */
-export function topicsOf({ config, tokens, local, agents, connected = false }) {
+export function topicsOf({ config, tokens, local, agents, connected = false, github = false }) {
   const topics = [["admins", ["administran.roles"]], ["factor", ["mfa.roles"]], ["guests", ["clientes.pueden_entrar", "personas.incluir_clientes"]], ["entry", ["entrada.un_boton"]], ["jev", ["jev.imagenes", "jev.fotogramas"]]];
   return [...topics.map(([id, keys]) => ({ id, settings: keys.map((key) => settingOf(config, key)).filter(Boolean) })).filter((topic) => topic.settings.length),
-    ...(connected ? [{ id: "connected", settings: [] }] : []), ...(tokens ? [{ id: "tokens", settings: [] }] : []), ...(agents ? [{ id: "agents", settings: [], href: "/agentes/" }] : []), ...(local ? [] : [{ id: "adoption", settings: [] }])];
+    ...(github ? [{ id: "github", settings: [] }] : []), ...(connected ? [{ id: "connected", settings: [] }] : []), ...(tokens ? [{ id: "tokens", settings: [] }] : []), ...(agents ? [{ id: "agents", settings: [], href: "/agentes/" }] : []), ...(local ? [] : [{ id: "adoption", settings: [] }])];
 }
 /** Only what is different is sent. */
 export const settingChanges = (settings, draft) => Object.fromEntries(settings.filter((one) => Object.hasOwn(draft, one.key) && !same(one.value, draft[one.key])).map((one) => [one.key, draft[one.key]]));
