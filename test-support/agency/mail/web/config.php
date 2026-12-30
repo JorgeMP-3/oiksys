@@ -5,6 +5,7 @@ $config['imap_conn_options'] = $tls;
 $config['smtp_conn_options'] = $tls;
 $config['product_name'] = 'Correo de Agencia Tejado';
 $config['language'] = 'es_ES';
+$config['timezone'] = 'Europe/Madrid'; // The hours that OikSys says.
 $config['date_format'] = 'd/m/Y';
 $config['date_long'] = 'd/m/Y H:i';
 $config['no_save_sent_messages'] = true; // The server keeps the copy (config/sent.pcre).
