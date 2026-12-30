@@ -256,10 +256,11 @@ export function applicationRows(value, app) {
   const rows = value.items.map((item) => {
     if (!item || !right(item) || !finishes(item)) invalid(source);
     seen.add(item.id);
-    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item, answers = answersOf(item);
+    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item, shows = shownOf(item, app.home ?? "");
+    // Nobody decides about a picture that they cannot see: with one that was left out, it is answered in its application.
+    const answers = item.picture != null && !shows.picture ? [] : answersOf(item);
     return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, client, context: cut(item.context, LONG.context), due: day(item.due), body: cut(item.text, LONG.text),
-      // What the page of each day will draw of it (application-work.js). The list of today does not.
-      shows: shownOf(item, app.home ?? ""), href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
+      shows, href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
       ...(completion ? { finish: { url: app.home, revision: item.revision, label: text(completion.label), past: text(completion.past), about: text(completion.about) } } : {}),
       ...(answers.length ? { answering: { url: app.home, revision: item.revision, answers } } : {}) });
   });
@@ -275,7 +276,9 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * toca»: what cannot wait, and then by day. What waits for a person and has no day is for today.
  * @param {object[]} all  the rows of every source that answered, in any order
  * @param {{ now?: Date, timeZone?: string }} [o]  `timeZone`, the company's: today is its day, wherever this browser is. A row with a `today` of its own keeps it
- * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[] }}
+ * What has an hour that has not come yet, today or another day, waits for nobody: it is what the day brings (`coming`), by its hour.
+ * Once it has come, it is one more of «Te toca».
+ * @returns {{ mine: { id: string, rows: object[] }[], coming: object[], arrived: object[], seen: object[] }}
  */
 export function listsOf(all, { now = new Date(), timeZone } = {}) {
   // What the plan brings from the offers or from the conversations is said by their own source when it has it too, which
@@ -285,17 +288,37 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
   const rows = all.filter((one) => !(one.from && one.href && told.has(`${one.from} ${one.href}`))).map((one) => (inPlan(one) ? { ...one, urgent: inPlan(one).urgent, shared: inPlan(one).shared } : one));
   // Each row carries the day it was compared with: whoever writes «hoy» beside it says the same as its group.
   const companyDay = localDay(now, timeZone);
-  const mine = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : one.source === "unconfirmed" ? "unconfirmed" : "undated" }; });
+  const hourNow = inZone(timeZone, { hour: "2-digit", minute: "2-digit" }).format(now), ahead = ({ due, today, shows }) => Boolean(shows?.hour && due) && (due > today || (due === today && shows.hour > hourNow));
+  const all_ = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : one.source === "unconfirmed" ? "unconfirmed" : "undated" }; }), mine = all_.filter((one) => !ahead(one));
   const byDay = (id) => mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0), days = DAYS.map((id) => ({ id, rows: byDay(id) }));
   return {
     // The oldest of what is late is the first of all.
     mine: [{ id: "first", rows: days.flatMap(({ rows }) => rows.filter(cannotWait)) }, ...days.map(({ id, rows }) => ({ id, rows: rows.filter((one) => !cannotWait(one)) }))].filter((group) => group.rows.length),
+    coming: all_.filter(ahead).sort((a, b) => `${a.due} ${a.shows.hour}` < `${b.due} ${b.shows.hour}` ? -1 : 1),
     arrived: newest(rows.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rows.filter((one) => one.kind === "notice" && !one.unread)),
   };
 }
 
 /** What goes first: a row past its day, or that somebody marked as urgent. */
 export const cannotWait = (one) => one.urgency === "late" || one.urgent;
+
+const DAY_MS = 86_400_000, daysTo = ({ due, today }) => (due ? Math.round((Date.parse(due + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / DAY_MS) : null);
+/**
+ * **The order of what waits, and the only place where it is.** First, what somebody cannot go on with until this person answers:
+ * what is late, for today or for tomorrow, by its day, and then what has no day. After it, their own work: what cannot wait, what
+ * is for today or goes wrong, and the rest by its day. Between two that are equal, the one that has waited longer.
+ */
+function turnOf(row) {
+  const days = daysTo(row), asked = row.kind === "decision" && row.source !== "unconfirmed";
+  if (asked && days !== null && days <= 1) return days < 0 ? 0 : 1 + days;
+  if (asked && days === null) return 3;
+  if (cannotWait(row)) return 4;
+  if (days === 0 || row.kind === "signal") return 5;
+  return days !== null ? 6 : row.source === "unconfirmed" ? 7 : 8;
+}
+const waitsSince = (row) => { const at = Date.parse(row.shows?.since ?? row.since ?? row.at ?? ""); return Number.isFinite(at) ? at : Infinity; };
+export const inOrder = (rows) => rows.map((row, i) => ({ row, i, turn: turnOf(row), due: row.due ?? "9", urgent: row.urgent ? 0 : 1, since: waitsSince(row) }))
+  .sort((a, b) => a.turn - b.turn || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) || a.urgent - b.urgent || (a.since === b.since ? 0 : a.since - b.since) || a.i - b.i).map(({ row }) => row);
 
 // Whose a row is: its client, or the ones of everything it brings together.
 const ownersOf = (row) => (row.client ? [row.client] : (row.ads ?? []).map((ad) => ad.client)).filter((one) => one?.id || one?.name);
@@ -347,7 +370,7 @@ export function byClient(lists, clients) {
     const each = row.client ? [idOf(row.client)] : (row.ads ?? []).map((ad) => idOf(ad.client));
     for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), label: row.label ?? t.sources[row.source], due: row.due, today: row.today, late: row.urgency === "late", urgent: row.urgent, place, href: row.inClient ?? null }]);
   };
-  for (const { rows } of lists.mine) for (const row of rows) say(row, "mine");
+  for (const row of [...flat(lists, "mine"), ...lists.coming ?? []]) say(row, "mine");
   for (const row of lists.arrived) say(row, "arrived");
   return out;
 }
@@ -366,8 +389,8 @@ export const pageOf = ({ catalogue = [], person, can }, id) => {
   if (!mine || !href) return href;
   return can?.includes("own_permissions") ? href + (person?.id ? `?abre=${person.id}` : "") : null;
 };
-/** The rows of a view one after the other, as the arrows walk them. */
-export const flat = (lists, view) => (view === "mine" ? lists.mine.flatMap((group) => group.rows) : lists[view]);
+/** The rows of a view one after the other, as they are read and as the arrows walk them. */
+export const flat = (lists, view) => (view === "mine" ? inOrder(lists.mine.flatMap((group) => group.rows)) : lists[view]);
 
 /** The row the focus goes to when `key` leaves: the next one, the one before if it was the last, or null. */
 export function nextTo(rows, key) {

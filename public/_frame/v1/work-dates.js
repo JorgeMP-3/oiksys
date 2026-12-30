@@ -44,3 +44,26 @@ export function longMoment(iso, now = new Date()) {
   const day = local(at), days = distance(day, now);
   return `${days === 0 ? "hoy" : days === -1 ? "ayer" : longDay(day, now)}, ${new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(at)}`;
 }
+/** What something is for, after its name: «para mañana», «para el jueves 8», «era para ayer». */
+export function forDay(day, now = new Date()) {
+  if (!DAY.test(day ?? "")) return "";
+  const days = distance(day, now);
+  if (days < 0) return `era para ${days === -1 ? "ayer" : "el " + format(day, days > -7 ? { weekday: "long", day: "numeric" } : { day: "numeric", month: "long" })}`;
+  return `para ${namedDay(day, now)}`;
+}
+/** Since when, as somebody says it: «hace 20 minutos», «hoy a las 9:05», «ayer a las 16:20», «el lunes a las 16:20», «el 12 de noviembre». */
+export function agoMoment(iso, now = new Date()) {
+  const at = new Date(iso ?? NaN);
+  if (Number.isNaN(at.getTime())) return "";
+  const minutes = Math.floor((now - at) / 60_000), day = local(at), days = distance(day, now), hour = new Intl.DateTimeFormat("es-ES", { hour: "numeric", minute: "2-digit" }).format(at);
+  if (minutes >= 0 && minutes < 60) return minutes < 1 ? "ahora mismo" : minutes === 1 ? "hace un minuto" : `hace ${minutes} minutos`;
+  if (days === 0 || days === -1) return `${days ? "ayer" : "hoy"} a las ${hour}`;
+  return days < 0 && days > -7 ? `el ${format(day, { weekday: "long" })} a las ${hour}` : `el ${format(day, { day: "numeric", month: "long", ...(day.slice(0, 4) === today(now).slice(0, 4) ? {} : { year: "numeric" }) })}`;
+}
+/** Today, as the bar at the top says it: its date, the day of the week and the day of the month. `timeZone`: the one of the company. */
+export function todayParts(now = new Date(), timeZone) {
+  let date;
+  try { date = new Intl.DateTimeFormat("sv-SE", { timeZone }).format(now); } catch { date = local(now); }
+  const name = format(date, { weekday: "long" });
+  return { date, name: name[0].toUpperCase() + name.slice(1), day: format(date, { day: "numeric", month: "long" }) };
+}
