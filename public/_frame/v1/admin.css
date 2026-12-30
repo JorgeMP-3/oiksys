@@ -24,6 +24,7 @@
 @media (pointer: coarse) { .adm-row .ok-row-main { min-height: 2.75rem; align-content: center; } }
 .adm-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; align-items: baseline; padding: 0.75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); }
 .adm-entry > span { max-width: 44rem; overflow-wrap: anywhere; }
+.adm-entry small { display: block; margin-top: 0.125rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 /* The two lists of the record, and what is chosen of the one of the agents. */
 .adm-lists { max-width: 26rem; margin: 0.75rem var(--ok-gutter) 0; }
 .adm-lists button { min-height: 2.75rem; padding: 0.25rem 0.5rem; line-height: 1.2; }

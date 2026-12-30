@@ -4,6 +4,7 @@
 // reads it, every write is checked against the writer's own catalogue, and no API reads a view to decide access.
 import T from "./es.mjs";
 import { randomUUID } from "node:crypto";
+import { holdsAddress } from "./characters.mjs";
 import { UUID } from "./roles.mjs";
 import { clientText } from "../public/_frame/v1/client-words.js";
 import { CLIENT_NOUN } from "./installation.mjs";
@@ -104,7 +105,7 @@ export class ViewsStore {
   #view(row, catalogue) {
     return { id: row.id, name: row.name, description: row.description,
       // A name with @ is an address: it does not come out, as in the directory.
-      author: row.author_id && row.author_active ? { id: row.author_id, name: row.author_name?.includes("@") ? "" : row.author_name ?? "" } : null, shared: row.shared === true,
+      author: row.author_id && row.author_active ? { id: row.author_id, name: holdsAddress(row.author_name ?? "") ? "" : row.author_name ?? "" } : null, shared: row.shared === true,
       menu: parse(row.menu).filter(id => catalogue.entryIds.has(id)), inicio: parse(row.inicio).filter(id => catalogue.blockIds.has(id)),
       revision: Number(row.revision), updated_at: new Date(Number(row.updated_at)).toISOString() };
   }

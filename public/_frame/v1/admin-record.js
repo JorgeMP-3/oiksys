@@ -1,6 +1,8 @@
 // OikSys frame v1 · the record of Administración, told: one sentence for each change. No DOM and no requests
 // (tests/admin-record.test.mjs). An act this page does not know is said with its own name, never hidden.
 import A from "./es-admin.js";
+import { quoted } from "./agent-reads.js";
+import { programName } from "./agents-model.js";
 
 const r = A.record;
 const plainValue = (value, roleName) => (value === true ? A.yes.toLowerCase() : value === false ? A.no.toLowerCase() : Array.isArray(value) ? A.list(value.map(roleName)) || r.noRoles : value == null ? r.nothing : String(value));
@@ -22,7 +24,7 @@ export function sentenceOf(entry, { config, access, permits, who, roleName, scop
   if (entry.kind === "membresia") return r.type(actor, target, r.types[entry.before], r.types[entry.after] ?? entry.after);
   if (entry.action === "client_renamed" && entry.before && entry.after) return r.renamed(actor, r.clientVerbs.client_renamed, entry.before, entry.after);
   if (entry.kind === "cliente") return r.client(actor, r.clientVerbs[entry.action] ?? entry.action, entry.client?.name || r.someone);
-  if (Object.hasOwn(r.agents, entry.action)) return r.agents[entry.action](actor, entry.program || r.someone, target);
+  if (Object.hasOwn(r.agents, entry.action)) return r.agents[entry.action](actor, entry.program ? quoted(programName(entry.program)) : r.someone, target);
   if (entry.kind === "github" && Object.hasOwn(r.github, entry.action)) return r.github[entry.action](actor, entry.organisation);
   if (entry.kind === "permiso") {
     const thing = [...permits.apps, ...permits.tools].find((one) => one.id === entry.app) ?? { label: entry.app, byClient: true, names: {} };
@@ -32,8 +34,8 @@ export function sentenceOf(entry, { config, access, permits, who, roleName, scop
   if (entry.action === "problem_deleted" && entry.actor?.id && entry.actor.id === entry.target?.id) return `${actor} ${r.verbs.problem_deleted}`;
   return r.verbs[entry.action] ? `${actor} ${r.verbs[entry.action]} ${target}` : r.other(actor, entry.action, entry.target ? target : "");
 }
-/** What an agent read of a client in a day, with whose it is. Its own name and that of its person come from outside. */
-export function readSentence({ agent, person, client, known, questions }) {
+/** What an agent read of a client in a day, with whose it is. The name of the agent is not in the sentence: it could be another one. */
+export function readSentence({ person, client, known, questions }) {
   const k = r.reads, did = !questions ? k.known(client.name, known) : !known ? k.asked(client.name, questions) : k.both(client.name, known, questions);
-  return `${k.whose(agent.program, person?.name)}, ${did}`;
+  return `${k.whose(person?.name)} ${did}`;
 }

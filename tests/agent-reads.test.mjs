@@ -116,6 +116,11 @@ test("an agent whose person has left goes on in the record, a name with an addre
   await f.db.run("UPDATE identities SET name='pedro@example.com' WHERE user_id=$1", [PEDRO]);
   const people = async () => Object.fromEntries((await f.all()).lines.map(one => [one.agent.program, one.person.display_name]));
   assert.deepEqual(await people(), { "Claude Code": "Bea Olmo", Codex: "" });
+  // Other characters that are read as the same sign.
+  for (const sign of ["\uff20", "\ufe6b"]) {
+    await f.db.run("UPDATE identities SET name=$2 WHERE user_id=$1", [PEDRO, `pedro${sign}example.com`]);
+    assert.deepEqual(await people(), { "Claude Code": "Bea Olmo", Codex: "" }, sign);
+  }
   await f.db.run("UPDATE oiksys_users SET plane_user_id=$2 WHERE id=$1", [PEDRO, PLANE]); await f.db.run("INSERT INTO identities VALUES ($1, 'Pedro de Plane', false)", [PLANE]);
   assert.deepEqual(await people(), { "Claude Code": "Bea Olmo", Codex: "Pedro de Plane" });
 });
@@ -129,6 +134,18 @@ test("only somebody of the team with a session, only reading, and only whoever a
   // The connector, with the credential that lets it read for an agent.
   for (const path of [OWN, ALL]) assert.equal((await f.agent(BEA, null, { method: "GET", path })).status, 401, "no service");
   assert.equal((await f.as(BEA, "GET", OWN)).stored, "private, no-store");
+});
+
+test("whoever stops administering while the answer is prepared does not get it", async t => {
+  const f = await office(t), everybodys = () => f.as(PEDRO, "GET", ALL), role = to => f.db.run("INSERT INTO role_assignments VALUES ($1, $2, $3, 0) ON CONFLICT (user_id) DO UPDATE SET role = excluded.role", [PEDRO, to, OWNER]);
+  await f.reads(BEA, f.bakery, f.beas); await role("admin");
+  assert.equal((await everybodys()).body.total, 1);
+  // Between knowing who they are and the transaction that reads the lines.
+  const tx = f.db.tx; let between = false;
+  f.db.tx = async function (...what) { if (!between && new Error().stack.includes("everybody")) { between = true; await role("studio"); } return tx.apply(this, what); };
+  t.after(() => { f.db.tx = tx; });
+  const { status, body } = await everybodys();
+  assert.deepEqual([between, status, body], [true, 403, { error: { code: "forbidden" } }]);
 });
 
 test("no more than a hundred lines go out, saying how many there are, and choosing an agent and a client gives the rest", async t => {

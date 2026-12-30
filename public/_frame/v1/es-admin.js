@@ -154,9 +154,9 @@ export default catalogue({
     // What the agents of the people have read of a client (oiksys.agent-reads.v1), apart from what people change.
     which: "Qué se ve del registro", modes: { changes: "Cambios", reads: "Lo que leen los agentes" },
     reads: {
-      note: "Los últimos 30 días, una línea por día, agente y cliente, con la hora de la última vez. Un cliente solo sale si en su página puedes leer «Lo que sabemos».", named: "El nombre de un agente lo pone su programa.",
+      note: "Los últimos 30 días, una línea por día, agente y cliente, con la hora de la última vez. Un cliente solo sale si en su página puedes leer «Lo que sabemos».", named: "Entre comillas va el nombre que dice tener cada agente.",
       agent: "Agente", client: "Cliente", anyAgent: "Cualquier agente", anyClient: "Cualquier cliente",
-      whose: (program, name) => `${program}, de ${name || "alguien sin nombre"}`, twin: (label, when) => `${label} (leyó por última vez ${when})`,
+      whose: (name) => `Un agente de ${name || "alguien sin nombre"}`, option: (person, agent) => `${person || "Alguien sin nombre"}: ${agent}`,
       known: (client, n) => `leyó lo que sabemos de ${client}${n > 1 ? `, ${n} veces` : ""}`, asked: (client, n) => (n > 1 ? `leyó preguntas sobre ${client}, ${n} veces` : `leyó una pregunta sobre ${client}`),
       both: (client, n, m) => `leyó lo que sabemos de ${client}${n > 1 ? `, ${n} veces,` : ""} y ${m > 1 ? `preguntas, ${m} veces` : "una pregunta"}`,
       none: ["Ningún agente ha leído nada", "En los últimos 30 días. Un cliente solo sale si en su página puedes leer «Lo que sabemos»."], noMatch: "Nada de eso en los últimos 30 días.",

@@ -1,3 +1,4 @@
+import { holdsAddress } from './characters.mjs';
 import { effectiveRole } from './roles.mjs';
 
 export async function administrators(db, membership, roles, caller) {
@@ -22,7 +23,7 @@ export async function administrators(db, membership, roles, caller) {
     for (const person of people) {
       // Administrators need an owner to grant them access, even if somebody else administers too.
       if (caller?.can_manage_roles && !caller.is_owner && !roles.owners.has(person.id)) continue;
-      if (typeof person.name !== 'string' || !person.name.trim() || person.name.includes('@')) continue;
+      if (typeof person.name !== 'string' || !person.name.trim() || holdsAddress(person.name)) continue;
       const guest = await membership.resolve(person.id, person.is_guest, preloaded, false, mode);
       if (guest === false && effectiveRole({ id: person.id, is_guest: false }, person.role, roles.owners, adminRoles).can_manage_roles)
         names.push({ name: person.name.trim() });

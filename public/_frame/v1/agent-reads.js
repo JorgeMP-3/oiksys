@@ -24,11 +24,22 @@ export function readsOf(read) {
   const all = { lines: lines.map(lineOf), agents: agents.map((one) => { const agent = agentOf(one); return agent && moment(one.last_at) ? { ...agent, person: personOf(one.person), last: one.last_at } : null; }), clients: clients.map(clientOf) };
   return Object.values(all).some((list) => list.includes(null)) ? down : { kind: "ready", total, ...all };
 }
-/** The ones that share their name with another one: any program can say any name, and connecting it again makes another agent. */
-export function twins(agents, nameOf) {
-  const times = new Map();
-  for (const one of new Map(agents.map((agent) => [agent.id, agent])).values()) times.set(nameOf(one), (times.get(nameOf(one)) ?? 0) + 1);
-  return (one) => times.get(nameOf(one)) > 1;
+/** The name of an agent, as every page draws it. Any program can say any name, a whole sentence too: between quotes that it cannot close, it reads as a name. */
+export const quoted = (program) => `«${program.replace(/[«»≪≫⟪⟫《》]/gu, "'")}»`;
+/**
+ * What tells apart the agents of one person that have the same name, by the id of each one: connecting a program again makes another agent.
+ * `sinceOf(id)`: since when it is connected, in words, or nothing when it is not known. When that is not enough, a number too, which stays
+ * while the same ones are there. An agent that shares its name with nobody has nothing here.
+ */
+export function twins(agents, sinceOf = () => "") {
+  const alike = new Map(), apart = new Map(), nameOf = (one) => JSON.stringify([one.program, one.person?.name ?? ""]);
+  for (const one of new Map(agents.map((agent) => [agent.id, agent])).values()) alike.set(nameOf(one), [...(alike.get(nameOf(one)) ?? []), { id: one.id, since: sinceOf(one.id) || "" }]);
+  for (const own of alike.values()) {
+    if (own.length < 2) continue;
+    const enough = new Set(own.map((one) => one.since).filter(Boolean)).size === own.length;
+    own.sort((a, b) => (a.id < b.id ? -1 : 1)).forEach(({ id, since }, i) => apart.set(id, { since, number: enough ? null : i + 1 }));
+  }
+  return apart;
 }
 /** The address of everybody's, with the agent and the client that were chosen. */
 export function everybodysAt({ agent, client }) {

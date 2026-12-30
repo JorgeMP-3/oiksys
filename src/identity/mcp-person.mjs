@@ -1,4 +1,5 @@
 // Service-only person reader for oiksys.mcp-person.v1.
+import { holdsAddress } from '../characters.mjs';
 import { authenticatedService } from '../permissions.mjs';
 import { UUID } from '../roles.mjs';
 
@@ -37,7 +38,7 @@ export function createMcpPersonService({ db, membership, company, enabled, servi
         plane = { linked: true, plane_user_id: row.plane_user_id, generation: row.plane_link_generation };
       }
       // Names in the legacy snapshot can contain email addresses; the service contract excludes email.
-      const name = typeof row.name === 'string' && !row.name.includes('@') ? row.name : '';
+      const name = typeof row.name === 'string' && !holdsAddress(row.name) ? row.name : '';
       reply(res, 200, { schema_version: 'oiksys.mcp-person.v1', user_id: row.id, status: 'active',
         member_type: guest ? 'client' : 'team', display_name: name, agents_generation: row.agents_generation, plane, company: company() });
     } catch {

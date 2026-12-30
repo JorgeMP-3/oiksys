@@ -4,7 +4,8 @@
 import { LIST, READS, addressOf, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
 import { createGithub, saidIn } from "./admin-github.js";
-import { everybodysAt, readsOf } from "./agent-reads.js";
+import { everybodysAt, readsOf, twins } from "./agent-reads.js";
+import { longMoment } from "./work-dates.js";
 
 // Without these there is no list. The others fill it in, and when one does not answer the page says what is missing: also of a
 // company with Plane that has no `departures`, because there nobody can take the access away, and no button would say why.
@@ -80,7 +81,11 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const gone = now.kind === "ready" && Object.fromEntries([["agent", now.agents], ["client", now.clients]].filter(([key, list]) => only[key] && !list.some((one) => one.id === only[key])).map(([key]) => [key, ""]));
     if (gone && Object.keys(gone).length) return readReads(gone);
     set({ reads: { ...now, ...only } });
+    // Two of one person with the same name are told apart by since when each one is connected, and only the connector knows it.
+    if (where.agents && [...twins(now.agents).keys()].some((id) => !agentSince(id))) await readConnected();
   }
+  /** Since when an agent is connected, in words, or nothing when it is not known. */
+  const agentSince = (id) => { const since = state.connected?.agents.find((one) => one.id === id)?.since; return since ? longMoment(new Date(since).toISOString()) : ""; };
   /** One page more of the tokens, or of what was done with them. */
   async function readTokens(part = null) {
     const before = state.tokens, cursor = part && before?.[part + "_next"];
@@ -228,7 +233,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     readHere();
   }
   return {
-    start, go, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readTokens, readJev, github, me, local, agentsDoor: where.agents === true,
+    start, go, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readTokens, readJev, github, me, local, agentsDoor: where.agents === true, agentSince,
     readConnected, state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
     /** The list of this view, by groups, with what was written in the filter. */
     groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits, !locked(me, row, state.admins)); of.set(id, [...(of.get(id) ?? []), row]); } return of; },

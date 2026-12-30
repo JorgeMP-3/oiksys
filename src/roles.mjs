@@ -1,5 +1,6 @@
 // Display roles; they never change the token or the memberships of Plane.
 import { DEFAULT_ADMIN_ROLES } from "./admin-settings.mjs";
+import { holdsAddress } from "./characters.mjs";
 import { forgetPerson } from "./views.mjs";
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function effectiveRole(identity, assigned, owners, adminRoles = DEFAULT_ADMIN_ROLES) {
@@ -93,7 +94,7 @@ export class RoleStore {
   // does not come out.
   async directory(actor) {
     const users = await this.list(actor);
-    return users && users.map(u => ({ id: u.id, display_name: typeof u.display_name === "string" && !u.display_name.includes("@") ? u.display_name : "",
+    return users && users.map(u => ({ id: u.id, display_name: typeof u.display_name === "string" && !holdsAddress(u.display_name) ? u.display_name : "",
       role: u.role ?? null, is_guest: u.is_guest === true }));
   }
   // oiksys.clients.v1: the guest clients apart from the team, always and only for whoever
@@ -104,7 +105,7 @@ export class RoleStore {
     const rows = await this.db.query(mode === '1' ? "SELECT user_id, name FROM identities ORDER BY name, user_id" : "SELECT user_id, name FROM identities WHERE is_guest ORDER BY name, user_id");
     const result = [];
     for (const row of rows) if (mode !== '1' || await this.membership.resolve(row.user_id, null, this.db, false, mode) === true)
-      result.push({ id: row.user_id, display_name: typeof row.name === "string" && !row.name.includes("@") ? row.name : "" });
+      result.push({ id: row.user_id, display_name: typeof row.name === "string" && !holdsAddress(row.name) ? row.name : "" });
     return result;
   }
   async confirm(actor, userId, role, authorized = null) {

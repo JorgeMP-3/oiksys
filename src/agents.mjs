@@ -1,6 +1,7 @@
 // The agents people have connected, and how they are cut off (oiksys.agent-connections.v1). The connector keeps the
 // connections; here is decided who may see and end them, and it stays in the record who ended somebody else's.
 import { AgentCuts } from "./agent-cuts.mjs";
+import { holdsAddress } from "./characters.mjs";
 import { UUID } from "./roles.mjs";
 
 const SCHEMA = "oiksys.agent-connections.v1", LEVELS = ["none", "read", "write"];
@@ -101,7 +102,7 @@ export class Agents {
     const connections = await this.cuts.read(() => this.client.all()), people = await this.people([...new Set(connections.map(one => one.person_id))]);
     return { schema_version: "oiksys.admin-agents.v1", agents: connections.map(one => {
       const person = people.get(one.person_id), name = person?.name ?? "";
-      return { ...this.shown(one, person), person: { id: one.person_id, display_name: name.includes("@") ? "" : name, active: person?.status === "active" } };
+      return { ...this.shown(one, person), person: { id: one.person_id, display_name: holdsAddress(name) ? "" : name, active: person?.status === "active" } };
     }) };
   }
   // authorized(tx): whether the actor still administers, looked at again in the transaction that writes who did it.

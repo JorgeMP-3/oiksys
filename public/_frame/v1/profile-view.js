@@ -6,7 +6,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import W from "./es-work.js";
 import T from "./es-profile.js";
 import { LINES, mayDo, serverName, when } from "./agents-model.js";
-import { twins } from "./agent-reads.js";
+import { quoted, twins } from "./agent-reads.js";
 import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile-model.js";
 import { connectHref, planeProjectCount } from "./plane-link.js";
 import { addressOf, IN_BAR, IN_MENU, keysOf, orderOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
@@ -73,16 +73,16 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
         ${about.roles.length ? row({ key: "puestos", sign: "team", title: T.posts.title, now: T.posts.about }) : nothing}
         ${about.local ? nothing : !session || session.down ? row({ key: "plane", sign: "plane", title: T.plane.title, now: session ? T.unread : "" }) : row({ key: "plane", sign: "plane", title: T.plane.title, now: linked(state) ? T.plane.on(planeProjectCount(session)) : T.plane.off, late: !linked(state), does: !linked(state) && session.plane_connectable ? linkButton({ label: T.plane.connect, href: connectHref("/auth/plane/connect"), variant: "primary" }) : nothing })}`)}
       ${state.keys.kind === "off" && !hasAgent(state) ? nothing : group("connected", html`
-        ${hasAgent(state) ? row({ key: "agente", sign: "agent", title: g.title, now: state.whatsapp?.action === "opt_in" ? g.asks : agentsNow(state.agents) }) : nothing}
+        ${hasAgent(state) ? row({ key: "agente", sign: "agent", title: g.title, now: state.whatsapp?.action === "opt_in" ? g.asks : agentsNow(state) }) : nothing}
         ${state.keys.kind === "off" ? nothing : row({ key: "claves", sign: "vault", title: k.title, now: keysNow(state) })}`)}
       ${group("more", html`
         ${session?.login_propio === true && about.second ? row({ key: "segundo", sign: "vault", title: T.second.title, now: T.second.about, href: about.second }) : nothing}
         ${row({ key: "guardado", sign: "source", title: T.stored.title, now: storedNow(state) })}`)}
       ${free ? html`<p class="ok-profile-out"><button class="ok-btn" type="button" data-ok-logout>${T.out}</button></p>` : nothing}${source ? html`<p class="ok-profile-out">${source}</p>` : nothing}`}`;
   }
-  // Where the door is open, or the company has the guides to connect one.
-  const hasAgent = ({ agents }) => Boolean(about.guides) || agents.kind !== "off";
-  const agentsNow = (agents) => ({ ready: () => g.now(agents.connected.length), loading: () => "", down: () => T.unread }[agents.kind]?.() ?? g.about);
+  // Where the door is open, the company has the guides to connect one, or there is something that theirs read when it was open.
+  const canConnect = ({ agents }) => Boolean(about.guides) || agents.kind !== "off", hasAgent = (state) => canConnect(state) || state.agentReads.lines?.length > 0;
+  const agentsNow = (state) => ({ ready: () => g.now(state.agents.connected.length), loading: () => "", down: () => T.unread }[state.agents.kind]?.() ?? (canConnect(state) ? g.about : T.reads.title));
   const chosen = ({ profile: own }) => (storedOf(own.value) ?? []).filter((one) => one.values.length);
   const storedNow = (state) => (state.profile.kind === "ready" ? (chosen(state).length ? T.stored.some(chosen(state).length) : T.stored.nothing) : state.profile.kind === "down" ? T.unread : "");
 
@@ -193,8 +193,8 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const l = T.reads, any = lines?.length > 0;
     if (kind === "down") return block(l.title, problemLine(l.down, retry(() => profile.readAgentReads())));
     if (kind !== "ready" || !any && !(agents.connected?.length || agents.ended?.length)) return nothing;
-    const alike = twins(lines.map((one) => one.agent), (one) => one.program), known = [...(agents.connected ?? []), ...(agents.ended ?? [])];
-    const nameOf = (agent) => { const own = alike(agent) && known.find((one) => one.id === agent.id); return own ? l.twin(agent.program, when(own.since)) : agent.program; };
+    const known = [...(agents.connected ?? []), ...(agents.ended ?? [])], apart = twins(lines.map((one) => one.agent), (id) => { const own = known.find((one) => one.id === id); return own ? when(own.since) : ""; });
+    const nameOf = (agent) => W.agentName(quoted(agent.program), apart.get(agent.id));
     const line = (one) => { const at = longMoment(one.last); return html`<li><span><b>${one.client.name}</b><small>${one.known ? html`<span>${l.known(one.known)}</span>` : nothing}${one.questions ? html`<span>${l.questions(one.questions)}</span>` : nothing}</small><small><span>${nameOf(one.agent)}</span><span>${one.known + one.questions > 1 ? l.last(at) : at}</span></small></span></li>`; };
     const first = lines.slice(0, 5), rest = lines.slice(5);
     return block(l.title, !any ? quiet(l.none) : html`<ul class="ok-todos is-agents">${first.map(line)}</ul>${rest.length ? html`<details class="ok-more-of"><summary>${d.more(rest.length)}</summary><ul class="ok-todos is-agents">${rest.map(line)}</ul>${total > lines.length ? quiet(l.older(total - lines.length)) : nothing}</details>` : nothing}${quiet(l.note)}`);
@@ -234,8 +234,8 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   // Tu agente: the ones connected, how one is connected, what is installed for the role, and the one of WhatsApp.
   function agentPart(state) {
     const { whatsapp, busy } = state, own = about.plugins?.roles[user()?.role] ?? { install: [], pending: [] };
-    return panel({ sign: "agent", title: g.title }, html`<p class="ok-panel-text">${state.agents.kind === "off" ? `${g.about}. ${g.text}` : d.text}</p>
-      ${state.agents.kind === "off" ? readsPart(state) : doorPart(state)}
+    return panel({ sign: "agent", title: g.title }, html`<p class="ok-panel-text">${!canConnect(state) ? T.reads.closed : state.agents.kind === "off" ? `${g.about}. ${g.text}` : d.text}</p>
+      ${!canConnect(state) && state.agentReads.kind === "loading" ? waits : state.agents.kind === "off" ? readsPart(state) : doorPart(state)}
       ${wrong(state, ["opt_in", "revoke"], g)}
       ${!whatsapp ? nothing : block(g.whatsapp, html`<ul class="ok-todos"><li><span><b>${g.number(whatsapp.lastFour)}</b><small>${g.reads}</small></span>${button({ label: whatsapp.action === "opt_in" ? g.accept : g.revoke, variant: whatsapp.action === "opt_in" ? "primary" : undefined, disabled: busy === whatsapp.action, click: () => profile.whatsapp(whatsapp) })}</li></ul>`)}
       ${!about.guides ? nothing : block(g.connect, html`<ul class="ok-todos is-places">${about.guides.map((one) => html`<li><span><b><a href=${one.href}>${one.title}</a></b><small>${one.text}</small></span></li>`)}</ul>`)}
@@ -268,7 +268,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
 
   const parts = { menu: menuPart, puesto: postPart, permisos: canPart, plane: planePart, claves: keysPart, agente: agentPart, puestos: postsPart, guardado: storedPart };
   // An address of something this company does not have: it says so, with the way back.
-  const has = (open, state) => (open === "plane" ? !about.local : open === "claves" ? state.keys.kind !== "off" : open === "agente" ? hasAgent(state) : open === "puestos" ? about.roles.length > 0 : true);
+  const has = (open, state) => (open === "plane" ? !about.local : open === "claves" ? state.keys.kind !== "off" : open === "agente" ? hasAgent(state) || ["loading", "down"].includes(state.agentReads.kind) : open === "puestos" ? about.roles.length > 0 : true);
   const did = { menu: m.saved, ...m.did, post: r.did, forget: T.stored.did, create: k.did.create, withdraw: k.did.withdraw, ...g.did, ...d.did };
 
   // ── The page ──────────────────────────────────────────────────────────────
