@@ -40,6 +40,8 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-clientes-v1`](oiksys-bff-clientes-v1.md) | The clients whose ads a person can see | In force |
 | [`oiksys-bff-my-clients-v1`](oiksys-bff-my-clients-v1.md) | Every client a person can see | In force |
 | [`oiksys-context-v1`](oiksys-context-v1.md) | What the company knows of a client: reading, writing, confirming and deleting it, and what the agent of a person gets | In force |
+| [`oiksys-client-card-v1`](oiksys-client-card-v1.md) | What a client looks like, what it is and who to talk to there | In force: its routes, and the agent of a person. The page is being built |
+| [`oiksys-photos-v1`](oiksys-photos-v1.md) | The photo that each person puts, for the team | In force: its routes. The page is being built |
 | [`oiksys-agent-reads-v1`](oiksys-agent-reads-v1.md) | Of which client, which agent read what is known or a question, and when | In force |
 | [`oiksys-requests-v1`](oiksys-requests-v1.md) | Asking another area something about a client, and approving the answer, which becomes one more text of the context | In force: its routes, and the three tools of the agent of a person. The page is being built |
 | [`oiksys-problems-v1`](oiksys-problems-v1.md) | Telling a problem to whoever administers, with a picture, and reading the answer | In force without Incidencias |
@@ -47,6 +49,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-my-pieces-v1`](oiksys-bff-my-pieces-v1.md) | My pieces of design work | Needs Plane |
 | [`oiksys-bff-my-tools-v1`](oiksys-bff-my-tools-v1.md) | The tools I may open | In force |
 | [`oiksys-bff-administrators-v1`](oiksys-bff-administrators-v1.md) | Whom to ask for access | In force |
+| [`oiksys-bff-people-v1`](oiksys-bff-people-v1.md) | The name of a person that an application knows only by their identifier | In force |
 | [`oiksys-capacidades-v1`](oiksys-capacidades-v1.md) | The catalogue of what can be read or done | Off: `OIKSYS_BFF_CAPACIDADES` |
 | [`oiksys-busqueda-v1`](oiksys-busqueda-v1.md) | The search | On; `OIKSYS_BFF_BUSCADOR=0` turns it off |
 | [`oiksys-views-v1`](oiksys-views-v1.md) | The view each person arranges for themselves | On with Plane; `OIKSYS_BFF_VIEWS=0` turns it off |

@@ -51,7 +51,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
 | `GET /api/admin/people`, `GET /api/admin/clients` | Names, never addresses | scope, `bff-oauth` |
 | `GET /api/admin/audit`, `GET /api/admin/csp-informes`, `GET /api/admin/jev` | Read only | scope, `bff-oauth`, `jev` |
-| `GET /api/admin/departures`, `POST /api/admin/departures` | Live administrator session. Plane also requires the administrator’s current account and a signed check for this departure | `departures` |
+| `GET /api/admin/departures`, `POST /api/admin/departures` | Live administrator session. Plane also requires the administrator’s current account and a signed check. A project requires current Tareas read access to that client | `departures`, `project-departures` |
 | `GET /api/admin/identities`, `POST /api/admin/identities` | Nobody can disable or unlink themselves or an owner. Only an owner links the account of an owner. Only host recovery can reclaim a missing first owner link | scope, `bff-oidc`, `without-plane`, `account-recovery` |
 | `GET /api/admin/mfa`, `PUT /api/admin/mfa` | | scope, `mfa-sync` |
 | `GET /api/company/v1`, `PUT /api/company/v1`, `POST /api/company/v1/back` | Whoever administers, checked again under the settings lock | `bff-oidc`, `company-store` |
@@ -69,6 +69,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `GET /api/bff/v1/my-clients` | **Own data**: the active clients the person reaches through `clientes · leer`, `anuncios · leer`, `crm · leer` or the project of the client in Plane. It grants nothing: each module checks again | scope, `my-clients`, `without-plane` |
 | `GET /api/bff/v1/clientes` | **Team**, and only the clients of `anuncios · leer` | scope |
 | `GET /api/bff/v1/administrators` | **Team**. Ten names at most, nothing else | `administrators` |
+| `GET /api/bff/v1/people` | **Team**, and not the probe of a tool. Only the names of the identifiers that are asked for, 60 at most. A guest is absent | `peopleOf` |
 | `GET /api/bff/v1/buscar` | **Team**. Clients as above (with Plane, `clientes`, otherwise `my-clients`), tools the person may use, and answers only with both `clientes · leer` and `context · leer` for the same active client | `search`, `search-answers`, `without-plane` |
 | `GET /api/capacidades/v1` | **Team**, and only what their permissions let them read | `capabilities` |
 | `GET /api/herramientas/v1`, `GET /api/herramientas/v1/{nombre}` | **Tool**. One the person may not use is 404 | `tools`, `permissions-tools` |
@@ -86,6 +87,10 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `POST /api/bff/v1/task-proposals` | Own session, origin and CSRF. Approval needs both grants and current task permissions | `task-proposals` |
 | `GET /api/bff/v1/agents`, `DELETE /api/bff/v1/agents/{id}` | **Own data**. The connector refuses one that is not of that person | `agents` |
 | `GET /api/bff/v1/clients/{client}/context`, `PUT /api/bff/v1/clients/{client}/context/{id}`, `POST /api/bff/v1/clients/{client}/context/{id}/confirm`, `DELETE /api/bff/v1/clients/{client}/context/{id}` | **Team**, with `clientes · leer` and `context · leer` on that client. Writing, confirming and deleting ask for more, again inside the transaction ([who may](contracts/oiksys-context-v1.md#who-may)) | `context` |
+| `GET /api/bff/v1/clients/{client}/card`, `GET /api/bff/v1/clients/{client}/logo/{id}.png` | **Team**, and that client among [the ones they see](contracts/oiksys-bff-my-clients-v1.md) now. Each picture asks again | `client-card` |
+| `PUT /api/bff/v1/clients/{client}/card`, `PUT /api/bff/v1/clients/{client}/contacts/{id}`, `DELETE /api/bff/v1/clients/{client}/contacts/{id}` | **Team**, seeing that client, with `context · leer` and `context · editar` on it, again inside the transaction ([who may](contracts/oiksys-client-card-v1.md#who-may)) | `client-card` |
+| `GET /api/bff/v1/my-photo`, `PUT /api/bff/v1/my-photo`, `DELETE /api/bff/v1/my-photo` | **Own data**, for the team | `photos` |
+| `GET /api/bff/v1/people/{person}/photo/{id}.png` | **Team**, and only while the person of the photo is of the team too | `photos` |
 | `GET /api/bff/v1/context-changes` | **Own data**, for the team: the texts that this person wrote and somebody else changed, only of the clients where they have the two permissions of the row above now | `context` |
 | `GET /api/bff/v1/context-unconfirmed` | **Team**: the texts that nobody has confirmed as they are now, only of the clients where they have the two permissions to read and `context · confirmar` now | `context` |
 | `GET /api/bff/v1/agent-reads` | **Own data**: what one's own agents have read, only of the clients whose texts the person may read now | `agent-reads` |

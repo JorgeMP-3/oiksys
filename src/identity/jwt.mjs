@@ -40,7 +40,8 @@ function claimsValid(claims, now, audiences) {
   if (claims.membership_check !== undefined) {
     const target = claims.membership_check;
     check(claims.aud === 'clave:plane-tasks' && claims.member_type === 'team' && claims.canal === undefined
-      && claims.approval === undefined && UUID.test(target?.person) && target.person !== claims.sub && UUID.test(target.generation));
+      && claims.approval === undefined && UUID.test(target?.person) && target.person !== claims.sub && UUID.test(target.generation)
+      && (target.project === undefined || UUID.test(target.project)));
   }
   if (claims.approval !== undefined || claims.approved_item !== undefined || claims.approved_receiver !== undefined) {
     check(claims.canal === undefined && claims.aud === 'plane-tasks' && claims.member_type === 'team'

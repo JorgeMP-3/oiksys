@@ -18,7 +18,7 @@ const written = (rgb) => "#" + rgb.map((n) => n.toString(16).padStart(2, "0")).j
 export function contrast(a, b) { const [low, high] = [light(parts(a)), light(parts(b))].sort((x, y) => x - y); return (high + 0.05) / (low + 0.05); }
 
 /** The grounds of the portal where a colour is hardest to read: the darkest of the light ones and the lightest of the dark ones. */
-export const GROUNDS = { light: "#eceef2", dark: "#1f2128" };
+export const GROUNDS = { light: "#eceef2", dark: "#20312e" };
 const READ = 4.5;
 /** The same colour, moved towards `end` only as much as it needs to be read over `ground`. */
 function readable(colour, ground, end) {

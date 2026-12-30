@@ -8,7 +8,6 @@ import test from "node:test";
 import { crc32 } from "node:zlib";
 import { PNG } from "pngjs";
 import { GROUNDS, colours, contrast, goodEmail, goodPhone } from "../public/_frame/v1/client-card-model.js";
-import { servedTokens } from "../test-support/tokens.mjs";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
 const { company: invented } = await import("../test-support/context-company.mjs");
@@ -16,7 +15,7 @@ const { company: invented } = await import("../test-support/context-company.mjs"
 const [OWNER, WRITER, READER, OTHER, GUEST] = [1, 2, 3, 4, 5].map(n => `00000000-0000-4000-8000-00000000000${n}`);
 const NAMES = { [OWNER]: "Luis Pardo", [WRITER]: "Marta Gil", [READER]: "Ana Olmo", [OTHER]: "Leo Vega", [GUEST]: "Clara Prado" };
 const MISSING = "cl_" + "0".repeat(26), WRITES = ["clientes.leer", "context.leer", "context.editar"], NOT_FOUND = [404, { error: { code: "not_found" } }];
-const ROSA = { name: "Rosa Calamiga", role: "la dueña", phone: "+34 600 000 000", email: "rosa@calamiga.example" }, NOTHING = { line: null, colour: null, logo: null };
+const BAKER = { name: "Rosa Calamiga", role: "la dueña", phone: "+34 600 000 000", email: "rosa@calamiga.example" }, NOTHING = { line: null, colour: null, logo: null };
 const refused = ({ status, body }) => [status, body.error?.code ?? body.error, body.version ?? body.field].filter(one => one !== undefined);
 
 /** A square of one colour, as the browser sends it. `edge`: how much of it is transparent around. */
@@ -45,13 +44,13 @@ async function company(t) {
   return { ...f, look,
     card: (id, client) => f.as(id, "GET", at(client)),
     write: (id, client, version, change) => f.as(id, "PUT", at(client), { version, ...NOTHING, ...change }),
-    contact: (id, client, one, version, words = ROSA) => f.as(id, "PUT", at(client, "contacts/" + one), { version, ...words }),
+    contact: (id, client, one, version, words = BAKER) => f.as(id, "PUT", at(client, "contacts/" + one), { version, ...words }),
     remove: (id, client, one, version) => f.as(id, "DELETE", at(client, "contacts/" + one), { version }),
     mine: async id => (await f.as(id, "GET", "/api/bff/v1/my-clients")).body.clients };
 }
 
 test("Marta writes the card of the bakery, whoever sees the bakery sees all of it, and whoever loses it finds nothing on the next request", async t => {
-  const f = await company(t), bakery = await f.client("Panadería Calamiga"), rosa = randomUUID(), when = new Date(f.clock.now).toISOString(), marta = { id: WRITER, display_name: "Marta Gil" };
+  const f = await company(t), bakery = await f.client("Panadería Calamiga"), baker = randomUUID(), when = new Date(f.clock.now).toISOString(), writer = { id: WRITER, display_name: "Marta Gil" };
   await f.give(WRITER, bakery, ...WRITES); await f.give(READER, bakery, "clientes.leer");
   assert.deepEqual((await f.card(READER, bakery)).body, { schema_version: "oiksys.client-card.v1", client: { id: bakery, name: "Panadería Calamiga" }, may_write: false,
     card: { version: 0, line: null, logo: null, colour: null, changed: null }, contacts: [] });
@@ -60,13 +59,13 @@ test("Marta writes the card of the bakery, whoever sees the bakery sees all of i
   const written = await f.write(WRITER, bakery, 0, { line: " Panadería con tres tiendas ", colour: "#B23C14", logo: sent(RED) });
   assert.equal(written.status, 200, JSON.stringify(written.body));
   const { card } = written.body, { src } = card.logo;
-  assert.deepEqual(card, { version: 1, line: "Panadería con tres tiendas", colour: colours("#b23c14"), logo: { src, width: 40, height: 40, on: "any" }, changed: { by: marta, at: when } });
+  assert.deepEqual(card, { version: 1, line: "Panadería con tres tiendas", colour: colours("#b23c14"), logo: { src, width: 40, height: 40, on: "any" }, changed: { by: writer, at: when } });
   assert.match(src, new RegExp(`^/api/bff/v1/clients/${bakery}/logo/[0-9a-f-]{36}\\.png$`));
-  assert.deepEqual((await f.contact(WRITER, bakery, rosa, 0)).body, { schema_version: "oiksys.client-card.v1", contact: { id: rosa, version: 1, ...ROSA, changed: { by: marta, at: when } } });
+  assert.deepEqual((await f.contact(WRITER, bakery, baker, 0)).body, { schema_version: "oiksys.client-card.v1", contact: { id: baker, version: 1, ...BAKER, changed: { by: writer, at: when } } });
 
   // Ana only has the client in her list.
   const page = await f.card(READER, bakery), logo = await f.look(READER, src);
-  assert.deepEqual([page.body.may_write, page.body.card, page.body.contacts.map(({ name, phone }) => [name, phone]), page.stored], [false, card, [[ROSA.name, ROSA.phone]], "private, no-store"]);
+  assert.deepEqual([page.body.may_write, page.body.card, page.body.contacts.map(({ name, phone }) => [name, phone]), page.stored], [false, card, [[BAKER.name, BAKER.phone]], "private, no-store"]);
   assert.deepEqual(await f.mine(READER), [{ id: bakery, name: "Panadería Calamiga", plane_project_id: null, directory_only: true, logo: card.logo, colour: card.colour }]);
   assert.deepEqual([logo.status, ...["content-type", "cache-control", "x-content-type-options", "cross-origin-resource-policy"].map(name => logo.headers.get(name))], [200, "image/png", "private, no-store", "nosniff", "same-origin"]);
   assert.deepEqual([...PNG.sync.read(logo.bytes).data.subarray(0, 4)], [178, 60, 20, 255]);
@@ -75,7 +74,7 @@ test("Marta writes the card of the bakery, whoever sees the bakery sees all of i
   // The same words for a client that is hidden, one that does not exist and one that was taken away with its page open.
   await f.give(READER, bakery);
   assert.deepEqual(await f.mine(READER), []);
-  for (const client of [bakery, MISSING, "cl_no"]) for (const got of [await f.card(READER, client), await f.look(READER, src.replace(bakery, client)), await f.write(READER, client, 1, {}), await f.contact(READER, client, rosa, 1), await f.remove(READER, client, rosa, 1)])
+  for (const client of [bakery, MISSING, "cl_no"]) for (const got of [await f.card(READER, client), await f.look(READER, src.replace(bakery, client)), await f.write(READER, client, 1, {}), await f.contact(READER, client, baker, 1), await f.remove(READER, client, baker, 1)])
     assert.deepEqual([got.status, got.body], NOT_FOUND, client);
   // An archived one, for whoever writes in it. What was kept is there when it comes back.
   const archive = async (version, state) => assert.equal((await f.as(OWNER, "PATCH", "/api/admin/client-registry/" + bakery, { version, state })).status, 200);
@@ -102,7 +101,7 @@ test("writing asks for the same as writing what is known of the client, and admi
 });
 
 test("two people writing at once: the second one is told, a save that is sent again writes nothing, and what was removed does not come back", async t => {
-  const f = await company(t), bakery = await f.client("Panadería Calamiga"), rosa = randomUUID();
+  const f = await company(t), bakery = await f.client("Panadería Calamiga"), baker = randomUUID();
   for (const person of [WRITER, OTHER]) await f.give(person, bakery, ...WRITES);
   const first = { line: "Panadería", colour: "#b23c14", logo: sent(RED) }, one = (await f.write(WRITER, bakery, 0, first)).body.card;
   assert.deepEqual((await f.write(WRITER, bakery, 0, first)).body.card, one, "the answer was lost, and it is sent again");
@@ -121,12 +120,12 @@ test("two people writing at once: the second one is told, a save that is sent ag
   const both = await Promise.all([f.write(WRITER, bakery, 4, { line: "De Marta" }), f.write(OTHER, bakery, 4, { line: "De Leo" })]);
   assert.deepEqual(both.map(({ status }) => status).sort(), [200, 409]);
 
-  await f.contact(WRITER, bakery, rosa, 0);
-  assert.equal((await f.contact(WRITER, bakery, rosa, 0)).body.contact.version, 1);
-  assert.equal((await f.contact(OTHER, bakery, rosa, 1, { ...ROSA, phone: "600 000 001" })).body.contact.version, 2);
-  assert.deepEqual([refused(await f.contact(WRITER, bakery, rosa, 1, { ...ROSA, role: null })), refused(await f.remove(WRITER, bakery, rosa, 1))], [[409, "version_conflict", 2], [409, "version_conflict", 2]]);
-  assert.deepEqual((await f.remove(WRITER, bakery, rosa, 2)).body, { schema_version: "oiksys.client-card.v1", removed: rosa });
-  assert.deepEqual([refused(await f.remove(WRITER, bakery, rosa, 2)), refused(await f.contact(OTHER, bakery, rosa, 2)), refused(await f.contact(WRITER, bakery, rosa, 0))], [[404, "not_found"], [404, "not_found"], [404, "not_found"]]);
+  await f.contact(WRITER, bakery, baker, 0);
+  assert.equal((await f.contact(WRITER, bakery, baker, 0)).body.contact.version, 1);
+  assert.equal((await f.contact(OTHER, bakery, baker, 1, { ...BAKER, phone: "600 000 001" })).body.contact.version, 2);
+  assert.deepEqual([refused(await f.contact(WRITER, bakery, baker, 1, { ...BAKER, role: null })), refused(await f.remove(WRITER, bakery, baker, 1))], [[409, "version_conflict", 2], [409, "version_conflict", 2]]);
+  assert.deepEqual((await f.remove(WRITER, bakery, baker, 2)).body, { schema_version: "oiksys.client-card.v1", removed: baker });
+  assert.deepEqual([refused(await f.remove(WRITER, bakery, baker, 2)), refused(await f.contact(OTHER, bakery, baker, 2)), refused(await f.contact(WRITER, bakery, baker, 0))], [[404, "not_found"], [404, "not_found"], [404, "not_found"]]);
   // Nothing of a person outside is left anywhere, in whatever table.
   const tables = await f.db.query("SELECT format('%I.%I', schemaname, tablename) AS name FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')");
   assert.ok(tables.length > 50);
@@ -134,14 +133,14 @@ test("two people writing at once: the second one is told, a save that is sent ag
 });
 
 test("what is of one client is not changed, read or taken from another", async t => {
-  const f = await company(t), bakery = await f.client("Panadería Calamiga"), shop = await f.client("Óptica Faro"), rosa = randomUUID();
+  const f = await company(t), bakery = await f.client("Panadería Calamiga"), shop = await f.client("Óptica Faro"), baker = randomUUID();
   await f.give(WRITER, [bakery, shop], ...WRITES); await f.give(OTHER, shop, ...WRITES);
   const { logo } = (await f.write(WRITER, bakery, 0, { logo: sent(RED) })).body.card, own = { id: logo.src.match(/([^/]+)\.png$/)[1] };
-  await f.contact(WRITER, bakery, rosa, 0);
+  await f.contact(WRITER, bakery, baker, 0);
   assert.deepEqual((await f.look(OTHER, logo.src.replace(bakery, shop))).body, { error: { code: "not_found" } });
   assert.deepEqual(refused(await f.write(OTHER, shop, 0, { logo: own })), [400, "invalid_request", "logo"]);
-  for (const version of [0, 1]) assert.deepEqual(refused(await f.contact(OTHER, shop, rosa, version)), [404, "not_found"]);
-  assert.deepEqual(refused(await f.remove(OTHER, shop, rosa, 1)), [404, "not_found"]);
+  for (const version of [0, 1]) assert.deepEqual(refused(await f.contact(OTHER, shop, baker, version)), [404, "not_found"]);
+  assert.deepEqual(refused(await f.remove(OTHER, shop, baker, 1)), [404, "not_found"]);
   assert.deepEqual([(await f.card(OTHER, shop)).body.contacts, (await f.card(WRITER, bakery)).body.contacts.length], [[], 1]);
 });
 
@@ -156,9 +155,10 @@ test("what is refused: a colour, a telephone or an address that is none, what ca
     assert.deepEqual(refused(await f.write(WRITER, bakery, 0, change)), [400, code, field].filter(Boolean), JSON.stringify(change).slice(0, 80));
   for (const [change, field] of [[{ name: " " }, "name"], [{ name: null }, "name"], [{ name: hidden }, "name"], [{ role: tag }, "role"], [{ phone: "llámala" }, "phone"], [{ phone: "12" }, "phone"], [{ phone: "600;ext=1" }, "phone"], [{ phone: "9".repeat(21) }, "phone"],
     [{ email: "rosa" }, "email"], [{ email: "rosa@calamiga.example?bcc=a@b.example" }, "email"], [{ email: "a@b.example,c@d.example" }, "email"], [{ email: "javascript:x" }, "email"]])
-    assert.deepEqual(refused(await f.contact(WRITER, bakery, id, 0, { ...ROSA, ...change })), [400, "invalid_request", field], JSON.stringify(change));
+    assert.deepEqual(refused(await f.contact(WRITER, bakery, id, 0, { ...BAKER, ...change })), [400, "invalid_request", field], JSON.stringify(change));
   assert.deepEqual(refused(await f.contact(WRITER, bakery, "x", 0)), [400, "invalid_request"]);
-  assert.equal((await f.as(WRITER, "PUT", `/api/bff/v1/clients/${bakery}/card`, { version: 0, ...NOTHING, logo: { png: "A".repeat(500_000) } })).status, 413);
+  // More than fits is cut while it arrives, so the answer may be lost with the connection. Nothing of it is kept.
+  assert.equal(await f.as(WRITER, "PUT", `/api/bff/v1/clients/${bakery}/card`, { version: 0, ...NOTHING, logo: { png: "A".repeat(500_000) } }).then(({ status }) => status, () => 413), 413);
   assert.deepEqual([(await f.card(WRITER, bakery)).body.card.version, (await f.card(WRITER, bakery)).body.contacts], [0, []]);
   for (const good of ["600000000", "+34 954 00 00 00", "(954) 00-00.00"]) assert.ok(goodPhone(good), good);
   for (const good of ["rosa@calamiga.example", "r.c+tienda@montaña.example"]) assert.ok(goodEmail(good), good);
@@ -171,12 +171,12 @@ test("what is refused: a colour, a telephone or an address that is none, what ca
 });
 
 test("the agent of a person reads who to talk to as its page has it, and the record never keeps the words", async t => {
-  const f = await company(t), bakery = await f.client("Panadería Calamiga"), rosa = randomUUID();
+  const f = await company(t), bakery = await f.client("Panadería Calamiga"), baker = randomUUID();
   await f.give(WRITER, bakery, ...WRITES); await f.give(READER, bakery, "clientes.leer", "context.leer");
-  await f.write(WRITER, bakery, 0, { line: "Panadería con tres tiendas", colour: "#b23c14", logo: sent(RED) }); await f.contact(WRITER, bakery, rosa, 0);
+  await f.write(WRITER, bakery, 0, { line: "Panadería con tres tiendas", colour: "#b23c14", logo: sent(RED) }); await f.contact(WRITER, bakery, baker, 0);
   const told = await f.agent(READER, bakery), page = (await f.card(READER, bakery)).body;
   assert.deepEqual(told.body, { schema_version: "oiksys.context.v1", client: page.client, card: { line: page.card.line, contacts: page.contacts.map(({ changed, ...contact }) => contact) }, texts: [] });
-  assert.deepEqual((await f.records()).map(({ client_id, versions }) => [client_id, JSON.parse(versions)]), [[bakery, [[rosa, 1]]]]);
+  assert.deepEqual((await f.records()).map(({ client_id, versions }) => [client_id, JSON.parse(versions)]), [[bakery, [[baker, 1]]]]);
   // Without what is known of the client, the person has the page and the agent has nothing: it never reads more than its person.
   await f.give(READER, bakery, "clientes.leer");
   assert.deepEqual([(await f.card(READER, bakery)).status, (await f.agent(READER, bakery)).status], [200, 403]);
@@ -186,7 +186,8 @@ test("the agent of a person reads who to talk to as its page has it, and the rec
 
 test("any colour can be read: what goes over it, and itself over every ground of the portal, in light and in dark", async () => {
   const luminous = colour => contrast(colour, "#000000"), grounds = { light: [], dark: [] };
-  for (const [, theme, mode, body] of servedTokens.matchAll(/:root\[data-ok-theme="([a-z]+)"\](\[data-ok-mode="dark"\])? \{([^}]+)\}/g))
+  const tokens = (await Promise.all(["public/_frame/v1/tokens.css", "deploy/example/theme.css"].map(file => readFile(new URL("../" + file, import.meta.url), "utf8")))).join("\n");
+  for (const [, theme, mode, body] of tokens.matchAll(/:root\[data-ok-theme="([a-z]+)"\](\[data-ok-mode="dark"\])? \{([^}]+)\}/g))
     for (const [, colour] of body.matchAll(/--ok-(?:bg|surface|surface-2|raised):\s*(#[0-9a-f]{6});/gi)) grounds[mode ? "dark" : "light"].push([theme, colour]);
   assert.ok(grounds.light.length >= 4 && grounds.dark.length >= 4);
   for (const [theme, colour] of grounds.light) assert.ok(luminous(colour) >= luminous(GROUNDS.light), `${theme}: ${colour} is a darker ground than GROUNDS.light`);

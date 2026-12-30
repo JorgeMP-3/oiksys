@@ -1,6 +1,7 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { companyWithApplications, firstWeek, hugoThere } from "../test-support/company-with-applications.mjs";
+import { bookshop } from "../test-support/company-with-tasks.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after });
@@ -13,6 +14,20 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
     try {
       await openOn(t, { browser, context, origin: company.address, path: "/equipo/", ready: ".adm-row" }, async ({ page }) => {
         await page.locator(".adm-row .ok-row-main").filter({ hasText: "Hugo" }).click();
+        await page.locator(".ok-panel li").filter({ hasText: "Clientes" }).first().getByRole("button").first().click();
+        await page.locator('.ok-ask input[value="some"]').check();
+        await page.locator(".ok-ask label").filter({ hasText: "Librería Papel de Río" }).locator("input").uncheck();
+        const preview = page.locator(".adm-preview").getByText(/Sigue en el proyecto de Librería/);
+        await preview.waitFor();
+        assert.ok(await preview.evaluate(node => node.getBoundingClientRect().bottom <= innerHeight));
+        const href = await preview.locator("a").getAttribute("href");
+        await page.locator(".ok-ask button[type=submit]").click();
+        const project = page.locator(".adm-exit");
+        await project.getByText(/Ya no lo ve en OikSys/).waitFor();
+        assert.equal(await project.locator("a").getAttribute("href"), href);
+        company.plane.projects[bookshop].left = [hugoThere];
+        await project.getByText("Comprobar").click();
+        await project.waitFor({ state: "detached" });
         await page.locator(".ok-panel-do").getByRole("button", { name: "Más" }).click();
         await page.getByText("Quitar el acceso", { exact: true }).last().click();
         await page.locator(".ok-ask button[type=submit]").click();

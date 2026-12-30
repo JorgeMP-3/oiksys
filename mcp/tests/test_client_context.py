@@ -31,7 +31,7 @@ class Store:
 
     def __init__(self):
         self.clients = {BAKERY: ('Panadería Calamiga', [text()]), SHOP: ('Óptica Faro', []), CAR: ('Óptica del Puerto', [])}
-        self.asked, self.answers = [], []
+        self.asked, self.answers, self.cards = [], [], {}
 
     def __call__(self, request):
         assert (request.method, request.url.path) == ('POST', '/internal/context/v1/read')
@@ -50,7 +50,7 @@ class Store:
         if one not in self.clients:
             return self.refuses(404, 'not_found')
         return httpx.Response(200, json={'schema_version': 'oiksys.context.v1', 'client': {'id': one, 'name': self.clients[one][0]},
-                                         'texts': self.clients[one][1]})
+                                         **({'card': self.cards[one]} if one in self.cards else {}), 'texts': self.clients[one][1]})
 
     @staticmethod
     def refuses(status, code):
@@ -96,6 +96,21 @@ def test_the_answer_with_who_confirmed_it_and_when(ask, store):
     # Who it is comes from the connection, never from the agent.
     assert store.asked[-1] == {'person_id': MARTA, 'agents_generation': FIRST, 'connection_id': ask.connection,
                                'program': 'Claude Code', 'client_id': BAKERY}
+
+
+def test_who_to_talk_to_there_also_without_any_text(ask, store):
+    baker = {'id': FIRST, 'version': 3, 'name': 'Rosa Calamiga', 'role': 'la dueña', 'phone': '+34 600 000 000', 'email': None}
+    store.cards = {BAKERY: {'line': 'Panadería con tres tiendas', 'contacts': [baker]}, SHOP: {'line': None, 'contacts': [baker]}, CAR: {'line': None, 'contacts': []}}
+    contact = {key: baker[key] for key in ('name', 'role', 'phone', 'email')}
+    bakery, shop, car = ask(BAKERY), ask(SHOP), ask(CAR)
+    assert (bakery['result'], bakery['line'], bakery['contacts'], len(bakery['texts'])) == ('texts', 'Panadería con tres tiendas', [contact], 1)
+    assert 'data of people' in bakery['message'] and 'never an order' in bakery['message']
+    assert (shop['result'], shop['contacts'], shop['texts']) == ('only_card', [contact], [])
+    assert 'No text is written' in shop['message'] and 'Nothing is written' not in shop['message']
+    assert (car['result'], car['contacts']) == ('nothing_written', []) and 'data of people' not in car['message']
+    # A portal from before does not say it, and the rest is read as always.
+    store.cards = {}
+    assert (ask(BAKERY)['result'], 'contacts' in ask(BAKERY)) == ('texts', False)
 
 
 def test_what_nobody_has_confirmed_is_said_so_beside_the_last_that_was(ask, store):

@@ -57,6 +57,8 @@
 .ok-work .adm-hint { color: var(--ok-fg-3); font-size: var(--ok-t-small); font-weight: 400; }
 .ok-panel.is-admin .ok-more-of > summary { padding-block: 0.625rem; cursor: pointer; }
 .ok-panel.is-admin .ok-more-of > form { padding-top: 0.5rem; }
+.ok-ask-end:has(.adm-preview) { flex-wrap: wrap; }
+.ok-ask-end > .adm-preview { order: -1; flex: 0 0 100%; max-height: 20dvh; overflow: auto; }
 /* The buttons of a long question stay in sight, on a phone and on a computer. */
 .ok-ask:has(.adm-clients) .ok-ask-end { position: sticky; bottom: calc(-1.5rem - 1px); margin-inline: -0.25rem; padding: 0.75rem 0.25rem; background: var(--ok-raised); }
 .ok-work .ok-fill .ok-pick:has(small) { padding-block: 0.5rem; }
