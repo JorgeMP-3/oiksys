@@ -197,6 +197,9 @@ test("any colour can be read: what goes over it, and itself over every ground of
     const { value, ink, on_light, on_dark } = colours("#" + r + g + b);
     for (const [over, under] of [[ink, value], [on_light, GROUNDS.light], [on_dark, GROUNDS.dark]]) assert.ok(contrast(over, under) >= 4.5, `${over} over ${under}, from ${value}`);
   }
+  // A yellow: white letters are not read over it, nor itself over a light ground.
+  const yellow = colours("#f2b705");
+  assert.deepEqual([yellow.ink, yellow.on_light === yellow.value, yellow.on_dark === yellow.value], ["#000000", false, true]);
   assert.deepEqual(colours("#0b3bd0"), { ...colours("#0b3bd0"), ink: "#ffffff", on_light: "#0b3bd0" }, "a colour that is read already stays as it is");
 });
 
