@@ -75,7 +75,7 @@ say "the tests of the server of the template, for each kind of page that keeps d
 as sh -c 'at=/srv/kit/herramientas/.warm-tests; rm -rf $at; cp -r /srv/kit/templates/full-module $at && cd $at && node --input-type=module -e "const { prepare } = await import(\"/srv/kit/bin/prepare.mjs\"); prepare(process.cwd());" && pnpm install --frozen-lockfile --offline --silent && node /srv/app/server-tests.mjs .; code=$?; rm -rf $at; exit $code'
 
 say "the address"
-root sh -c 'install -m 644 /srv/app/ask-a-page.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable -q ask-a-page && systemctl restart ask-a-page'
+root sh -c 'install -m 644 /srv/app/ask-a-page*.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable -q ask-a-page ask-a-page-browser && systemctl restart ask-a-page ask-a-page-browser'
 tailscale serve status | grep -q ":$port " || sudo -n tailscale serve --bg --https="$port" "http://127.0.0.1:$inner" > /dev/null
 for _ in $(seq 40); do curl -sf -o /dev/null "http://127.0.0.1:$inner/salud" && break; sleep 0.5; done
 curl -sf -o /dev/null "http://127.0.0.1:$inner/salud" || { root journalctl -u ask-a-page -n 30 --no-pager; exit 1; }

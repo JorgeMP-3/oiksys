@@ -1,16 +1,16 @@
 // The labels of the folders of the archive: one for each client that whoever opens the page sees. The sheet that is seen is
-// the one that is printed, in its real size.
+// the one that is printed: in its real size or, alone on a very wide screen, larger.
 import { useState } from "react";
 import { Printer } from "lucide-react";
 import { useCapability, type CapabilityAnswers, type ReadState } from "@oiksys/client";
-import { Button, Checkbox, EmptyState, Input, Label, Segmented, Skeleton } from "@oiksys/ui";
+import { Button, Checkbox, EmptyState, Input, Label, Segmented, Skeleton, cn } from "@oiksys/ui";
 import { clientsOf, sheetsOf, type Client, type Kind } from "./data";
 import es from "./es";
 
 export function App() {
   const clients = useCapability("bff.clientes", {});
   return (
-    <div className="mx-auto grid max-w-[1240px] gap-8 px-page pt-10 pb-16 print:block print:max-w-none print:p-0">
+    <div className="mx-auto grid max-w-[1240px] min-[1600px]:max-w-[1800px] gap-8 px-page pt-10 pb-16 print:block print:max-w-none print:p-0">
       <h1 className="text-hero leading-tight font-bold tracking-tight [font-stretch:115%] print:hidden">{es.title}</h1>
       <View state={clients} />
     </div>
@@ -44,8 +44,8 @@ function Labels({ clients }: { clients: Client[] }) {
 
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_300px] print:block">
-      <section aria-label={es.sheet} className="overflow-x-auto bg-accent-soft p-6 sm:p-8 print:overflow-visible print:bg-transparent print:p-0">
-        {sheets.length === 0 ? <p className="py-24 text-center text-lead text-fg-2">{es.empty}</p> : sheets.map((sheet, i) => <Sheet key={i} clients={sheet} kind={kind} year={year} />)}
+      <section aria-label={es.sheet} className="overflow-x-auto bg-accent-soft p-6 sm:p-8 min-[1600px]:flex min-[1600px]:flex-wrap min-[1600px]:justify-center min-[1600px]:gap-8 print:block print:overflow-visible print:bg-transparent print:p-0">
+        {sheets.length === 0 ? <p className="py-24 text-center text-lead text-fg-2">{es.empty}</p> : sheets.map((sheet, i) => <Sheet key={i} clients={sheet} kind={kind} year={year} large={sheets.length === 1} />)}
       </section>
 
       <div className="grid gap-10 max-lg:order-first print:hidden">
@@ -79,9 +79,9 @@ function Labels({ clients }: { clients: Client[] }) {
 }
 
 /** What comes out of the printer: ink on white paper, whatever the colours of the screen are. */
-function Sheet({ clients, kind, year }: { clients: Client[]; kind: Kind; year: string }) {
+function Sheet({ clients, kind, year, large }: { clients: Client[]; kind: Kind; year: string; large: boolean }) {
   return (
-    <ul className="sheet mx-auto mb-8 flex w-[190mm] flex-wrap content-start gap-[4mm] bg-white p-[8mm] text-black last:mb-0">
+    <ul className={cn("sheet mx-auto mb-8 flex w-[190mm] flex-wrap content-start gap-[4mm] bg-white p-[8mm] text-black last:mb-0 min-[1600px]:mx-0 min-[1600px]:mb-0", large && "min-[1600px]:[zoom:1.6] print:[zoom:1]")}>
       {clients.map((client) => (kind === "cover" ? (
         <li key={client.id} className="flex h-[41mm] w-[85mm] items-stretch gap-[4mm] overflow-hidden border border-dashed border-neutral-400 p-[4mm]">
           <Letter name={client.name} className="w-[19mm] text-[15mm]" />

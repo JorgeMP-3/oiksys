@@ -1,0 +1,20 @@
+[Unit]
+Description=The browser with which ./show looks at each page before anybody sees it
+
+[Service]
+User=ubuntu
+RuntimeDirectory=ask-a-page-browser
+Environment=TZ=Europe/Madrid
+WorkingDirectory=/srv/app
+ExecStart=/usr/local/bin/node /srv/app/browser.mjs
+Restart=always
+RestartSec=1
+# What a page does wrong in it takes this browser, and not the address where the pages are seen.
+MemoryMax=1300M
+OOMPolicy=stop
+OOMScoreAdjust=500
+CPUWeight=50
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,6 @@
 {
   "name": "Agencia Tejado",
-  "default": "nora",
+  "default": "jorge",
   "people": [
     { "alias": "marta", "name": "Marta Roble", "from": "Dirección", "role": "admin", "clients": "*" },
     { "alias": "jorge", "name": "Jorge", "from": "Dirección", "role": "admin", "clients": "*" },

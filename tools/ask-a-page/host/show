@@ -1,14 +1,4 @@
 #!/bin/sh
-# ./show PAGE: tries the page and, if it is not broken, puts it in the address. ./show --back PAGE: the version before.
-in="incus exec CONTAINER --user 1000 --group 1001 --env HOME=/home/ubuntu --env PLACE_TIMES=$PLACE_TIMES --cwd /srv/app"
-[ "$1" = --back ] && exec $in -- node show.mjs "$@" < /dev/null
-# --look waits for the turn and leaves the pictures of the version that is seen.
-[ "$1" = --look ] && exec env -u ORCA_AGENT_SESSION_ID box turn $in -- sh look.sh "$2" < /dev/null
-# The browser starts while the page is being built, if this machine has a turn for it. If not, there are no pictures.
-ticket=$$-$(date +%s)
-env -u ORCA_AGENT_SESSION_ID box turn $in -- node browser.mjs "$ticket" > /dev/null 2>&1 < /dev/null &
-turn=$!
-$in -- node show.mjs --ticket "$ticket" "$@" < /dev/null
-code=$?
-kill $turn 2> /dev/null
-exit $code
+# ./show PAGE: tries the page, uses it and looks at it, all on a copy and, if it is not broken, puts it in the address.
+# ./show --back PAGE: the version before. ./show --look PAGE: only the pictures, of the version that is seen.
+exec incus exec CONTAINER --user 1000 --group 1001 --env HOME=/home/ubuntu --env PLACE_TIMES=$PLACE_TIMES --cwd /srv/app -- node show.mjs "$@" < /dev/null

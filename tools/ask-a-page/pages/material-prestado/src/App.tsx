@@ -10,12 +10,12 @@ export function App() {
   const [taking, setTaking] = useState("");
   const today = dayOf(new Date());
   return (
-    <div className="mx-auto grid max-w-[1240px] gap-8 px-page pt-10 pb-16">
+    <div className="mx-auto grid max-w-[1240px] min-[1600px]:max-w-[1800px] gap-8 px-page pt-10 pb-16">
       <h1 className="text-hero leading-tight font-bold tracking-tight [font-stretch:115%]">{es.title}</h1>
       {!records && error ? <EmptyState tone="error" {...(error.noAccess ? es.noAccess : es.down)} action={<Button onClick={retry}>{es.retry}</Button>} />
         : !records ? <Skeleton className="h-96" />
         : (
-          <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
+          <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] min-[1600px]:grid-cols-[minmax(0,1fr)_400px]">
             <Outside loans={out(records)} today={today} change={change} remove={remove} />
             <div className="grid gap-12">
               <Take key={taking} first={taking} loans={out(records)} today={today} add={async (loan) => { await add(loan); setTaking(""); }} />
@@ -34,7 +34,7 @@ export function Outside({ loans, ...actions }: { loans: Lent[] } & Actions) {
   const [first, ...others] = loans;
   if (!first) return <div className="grid content-center gap-2 bg-accent-soft p-10"><p className="text-h1 leading-tight font-bold [font-stretch:115%]">{es.allIn.title}</p><p className="text-base text-fg-2">{es.allIn.description}</p></div>;
   return (
-    <div className="grid gap-12">
+    <div className={cn("grid items-start gap-12", others.length > 0 && "min-[1600px]:grid-cols-2")}>
       <One loan={first} lead {...actions} />
       {others.length > 0 && (
         <section className="grid gap-6">
@@ -55,11 +55,11 @@ function One({ loan, lead = false, today, change, remove }: { loan: Lent; lead?:
   const back = <Button variant={lead ? "primary" : "secondary"} className={lead ? "h-12 px-6 text-base" : "h-11 px-4 text-b"} disabled={busy} aria-label={es.returnedOf(loan.what)} onClick={() => keep(change(loan.id, { back: today }))}>{es.returned}</Button>;
   const more = <Button variant="ghost" className="h-11 text-b" aria-expanded={open} aria-label={es.changeOf(loan.what)} onClick={() => { setOpen(!open); setAsking(false); }}>{open ? es.done : es.change}</Button>;
   return (
-    <article className={lead ? "grid gap-6 bg-accent-soft p-8 sm:p-10" : "grid gap-3"}>
+    <article className={lead ? "grid gap-6 bg-accent-soft p-8 sm:p-10 min-[1600px]:gap-10 min-[1600px]:p-14" : "grid gap-3"}>
       {lead ? (
         <>
           <div className="grid gap-3">
-            <h2 className="text-[clamp(32px,5vw,56px)] leading-[1.02] font-extrabold tracking-tight [font-stretch:115%] [overflow-wrap:anywhere]">{loan.what}</h2>
+            <h2 className="text-[clamp(32px,5vw,56px)] min-[1600px]:text-[80px] leading-[1.02] font-extrabold tracking-tight [font-stretch:115%] [overflow-wrap:anywhere]">{loan.what}</h2>
             <p className="text-[20px] leading-snug">{due}</p>
           </div>
           <p className="flex items-center gap-3 text-base"><Face who={loan.who} large />{es.with(loan.who, loan.from, today)}</p>

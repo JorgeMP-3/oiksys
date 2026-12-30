@@ -11,18 +11,15 @@ import { ADDRESS, PAGES, SOCKET, WORK, dataOf } from "./paths.mjs";
 const NAME = `ensayo-${process.pid}`, folder = path.join(WORK, NAME), here = import.meta.dirname;
 const began = performance.now(), step = (text) => console.log(`${((performance.now() - began) / 1000).toFixed(1).padStart(5)} s  ${text}`);
 const edit = (file, from, to) => { const at = path.join(folder, file), text = readFileSync(at, "utf8"); assert.ok(text.includes(from), `${file}: ${from}`); writeFileSync(at, text.replace(from, to)); };
-/** ./show, with a browser to look at the page. */
 const show = (...args) => new Promise((resolve) => {
-  const ticket = `try-${process.pid}-${Math.random().toString(36).slice(2)}`;
-  spawn(process.execPath, [path.join(here, "browser.mjs"), ticket], { stdio: "ignore" });
-  const child = spawn(process.execPath, [path.join(here, "show.mjs"), "--ticket", ticket, ...args, NAME]);
+  const child = spawn(process.execPath, [path.join(here, "show.mjs"), ...args, NAME]);
   let output = "";
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (part) => { output += part; });
   child.once("close", (code) => resolve({ code, output }));
 });
 const forget = () => new Promise((resolve) => request({ socketPath: SOCKET, path: "/forget", method: "POST" }, (r) => r.resume().on("end", resolve)).end(JSON.stringify({ name: NAME })));
 
-const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP ${new URL(ADDRESS).hostname} 127.0.0.2`] });
+const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP ${new URL(ADDRESS).hostname} ${process.env.PLACE_WAY ?? "127.0.0.2"}`] });
 try {
   const context = await browser.newContext({ locale: "es-ES", viewport: { width: 1280, height: 800 } });
   const open = async (who) => { const page = await context.newPage(); await page.goto(`${ADDRESS}/m/${NAME}/?persona=${who}`); return page; };
@@ -36,6 +33,7 @@ try {
   assert.match(result.output, /pictures\//);
   step("shown for the first time");
   await waiting.getByRole("heading", { name: "Ensayo" }).waitFor({ timeout: 8000 });
+  assert.equal(await waiting.getByText("Llamar a la imprenta").count(), 0);
   step("a tab that was open before there was a page has it now");
 
   const luis = waiting, designer = await open("nora");
@@ -71,6 +69,12 @@ try {
     writeFileSync(path.join(folder, "src/App.tsx"), before);
     step(`broken in ${what}: ${result.output.split("\n")[0]}`);
   }
+  edit("steps.mjs", '{ name: "Guardar" }', '{ name: "Enviar" }');
+  result = await show();
+  assert.equal(result.code, 1, result.output);
+  assert.match(result.output, /steps\.mjs, línea \d+: await page\.getByRole\("button", \{ name: "Enviar"[^]*Lo que había en la pantalla:[^]*Ensayo dos[^]*sigue la versión de antes/);
+  edit("steps.mjs", '{ name: "Enviar" }', '{ name: "Guardar" }');
+  step("a step that does not work: it says which, and what was on the screen");
   writeFileSync(path.join(folder, "migrations/0002_wrong.sql"), "ALTER TABLE nothing ADD COLUMN x text;");
   result = await show();
   assert.equal(result.code, 1, result.output);
@@ -102,5 +106,5 @@ try {
 } finally {
   await browser.close();
   await forget();
-  for (const left of [folder, path.join(PAGES, NAME), dataOf(NAME), `${dataOf(NAME)}.before`]) if (existsSync(left)) rmSync(left, { recursive: true, force: true });
+  for (const left of [folder, path.join(path.dirname(WORK), "pictures", NAME), `${path.join(path.dirname(WORK), "pictures", NAME)}-steps.png`, path.join(PAGES, NAME), dataOf(NAME), `${dataOf(NAME)}.before`]) if (existsSync(left)) rmSync(left, { recursive: true, force: true });
 }

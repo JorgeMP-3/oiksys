@@ -142,7 +142,7 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 ## Full modules
 
 - The page calls its own API with `callOwnApi("/notes", { method: "POST", body: { text: "…" } })` or `useOwnApi("/notes")`. It still reads OikSys with `readCapability()`.
-- What it keeps is one text in each row. For several fields, keep them as JSON in `text`, up to 4,000 characters: `useRecords()`, in `src/records.ts`, reads, adds, changes and takes away rows like that, and reads them again every few seconds.
+- What it keeps is one text in each row. For several fields, keep them as JSON in `text`, up to 4,000 characters: `useRecords()`, in `src/records.ts`, reads, adds, changes and takes away rows like that, and reads them again every few seconds. With scope `cliente`, `useClientRecords(clients)` does it with the rows of several clients together: each one says whose it is, and `missing` which clients could not be read. Say it on the screen: without them a total is not a total.
 - The server is `server/index.ts`. It uses the library `oiksys/server`, which is not edited, and reaches only its database and, with scope `cliente`, the portal to ask which clients the person sees. It cannot call other services, use `fetch`, open connections or import other network modules.
 - `pnpm dev` starts the server once, with a new database in memory. After a change in `server/`, `migrations/` or the manifest, stop it and start it again.
 - **It checks the scope in each request.** With `cliente`, both when it reads and when it writes.

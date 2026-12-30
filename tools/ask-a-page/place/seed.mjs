@@ -30,4 +30,5 @@ await Promise.all(readdirSync(SEEDS).map(async (name) => {
     const answer = await fetch(api, { method: "POST", headers, body: JSON.stringify({ text }) });
     if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
   }
+  await run(process.execPath, [path.join(import.meta.dirname, "show.mjs"), "--look", name]); // its pictures, with the rows
 }));
