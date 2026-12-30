@@ -12,7 +12,7 @@ This is for a page that the proxy serves directly: a module. **A [tool](oiksys-c
 
 | File | What it is |
 |---|---|
-| `/_frame/v1/pre.js` | A classic script, before the stylesheets. It sets theme and mode before the first paint, leaves `oiksysTheme`, and on a page of a module already asks for its frame |
+| `/_frame/v1/pre.js` | A classic script, before the stylesheets. It sets theme and mode before the first paint, leaves `oiksysTheme`, and on a page of a module already asks for its frame, and says so if the script of the module does not arrive |
 | `/_frame/v1/tokens.css` | The values of the look, `--ok-*`, for every theme and mode, and the fonts |
 | `/_frame/v1/frame.css` | The base and the components |
 | `/_frame/v1/mount.js` | A module script that puts around the content of the page the frame of the portal: its menu, its band and, on a phone, its tabs |
@@ -57,6 +57,7 @@ A module serves its own page and asks for the frame:
 - **If the frame fails, the content stays,** without a menu: when `mount.js` cannot read `module.html`, also for lack of a session (401), or the sheet of the frame, the host gets `data-ok-frame-error` and a link to `/`. A session that ends later, with the page open, is [another matter](#the-end-of-the-session): the content goes.
 - **A guest** has no menu: the page takes them to `/`, which is theirs.
 - **If `mount.js` does not even arrive,** `frame-link.js` shows the hidden link. Each module serves its own copy of that file, the same in all: [`modulos/example/web/frame-link.js`](../../modulos/example/web/frame-link.js), beside a page to copy.
+- **If the script of the module does not arrive,** or one that it imports, `pre.js` says so in the host, while it is empty: one line and «Reintentar», which loads the same address again once the script answers. The frame stays around it. It counts every `<script type="module">` of the page but `mount.js` and `frame-link.js`, without which the module opens. It says nothing of a script that is only slow, nor once `oiksys:session-ended` has been sent; if the session ended between the page and its script, the button leads to the sign-in. It goes away as soon as the module paints something in the host. The module does nothing for it.
 - **The styles of a module** read the tokens and use the components. They do not define `--ok-*` nor write a colour by hand.
 
 ## The bridge

@@ -8,6 +8,14 @@ import { adopt, changed, data, startFrame } from "./work-frame.js";
 
 const host = document.querySelector("[data-ok-frame]"), here = new URL("./", import.meta.url);
 
+// pre.js did not arrive, and it is what gives the theme and says that the script of the module is lost: it is asked for once more, and
+// what fails meanwhile waits for it. The scripts of a page fail in their order, and this one is before those of the module.
+if (!globalThis.oiksysTheme) {
+  const lost = globalThis.oiksysLost = [];
+  addEventListener("error", (event) => lost.push(event), true);
+  document.head.append(Object.assign(document.createElement("script"), { src: "/_frame/v1/pre.js" }));
+}
+
 /** The look of the frame, before the sheets of the module: those go last. */
 const sheet = (file) => new Promise((resolve, reject) => {
   const node = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL(file, here).href, onload: resolve, onerror: reject });
