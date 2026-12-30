@@ -37,7 +37,10 @@ for (const { name, wide, launch, context } of browsers()) {
         } });
       });
     });
-    const box = (page) => page.getByRole("dialog"), piece = (page) => page.locator(".cam-piece"), press = (page, what) => page.getByRole("button", { name: what, exact: true }), shot = (page) => page.locator(".cam-shot > img");
+    /** What is decided waits six seconds, or until whoever decides leaves the page. */
+    const sent = (page) => page.evaluate(() => dispatchEvent(new Event("pagehide")));
+    const box = (page) => page.locator(".cam-dialog"), piece = (page) => page.locator(".cam-layer"), press = (page, what) => page.getByRole("button", { name: what, exact: true }), shot = (page) => page.locator(".cam-shot > img"),
+      approves = (page) => page.getByRole("button", { name: /^Aprobar la versión/ }), sends = (page) => piece(page).getByRole("button", { name: /^Enviar/ });
     /** The whole form, up to «Subir». */
     async function fill(page, { file = image("cartel-reyes-v1.png"), name = "Cartel de Reyes", due = "2027-01-03", original } = {}) {
       await box(page).getByLabel("Imagen", { exact: true }).setInputFiles(file);
@@ -72,7 +75,7 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual(opened(), []);
       await page.goto(tools.origin + "/campanas/?item=" + id);
       await shot(page).waitFor();
-      await press(page, "Aprobar").waitFor();
+      await press(page, "Aprobar la versión 1").waitFor();
       assert.deepEqual(opened(), [user.id]);
       another(company, id);
       assert.deepEqual(opened(), []);
@@ -110,7 +113,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await upload(page, { original: "cartel-reyes-v1.psd" });
       await page.getByText("Versión 1 subida. Quien la aprueba la ve en su Inicio.").waitFor();
       await shot(page).waitFor();
-      assert.deepEqual([await press(page, "Aprobar").count(), await press(page, "Pedir cambios").count()], [0, 0]);
+      assert.deepEqual([await page.getByRole("button", { name: /^Aprobar/ }).count(), await press(page, "Pedir un cambio").count()], [0, 0]);
       await page.getByText("La has subido tú: la aprueba otra persona.").waitFor();
 
       await enter("marta", "/next/");
@@ -119,16 +122,19 @@ for (const { name, wide, launch, context } of browsers()) {
       await fromHome();
       await page.waitForURL(/\/campanas\/\?item=/);
       await shot(page).waitFor();
-      await press(page, "Pedir cambios").click();
-      assert.equal(await press(page, "Aprobar").count(), 0, "while a change is written there is no «Aprobar»");
+      await press(page, "Pedir un cambio").click();
+      assert.equal(await approves(page).count(), 0, "while a change is written there is no «Aprobar»");
       await page.getByLabel("Qué hay que cambiar").fill("El precio es 12 €, no 21 €");
-      await press(page, "Pedir cambios").click();
-      await page.getByText("Cambios pedidos. Quien subió esta versión lo ve en su Inicio.").waitFor();
-      assert.equal(await press(page, "Aprobar").count(), 0);
+      await sends(page).click();
+      await piece(page).getByText("Enviando…").waitFor();
+      assert.equal(await page.getByText("Cambio pedido.").count(), 0, "it is not said before the server has said so");
+      await sent(page);
+      await page.getByText("Cambio pedido. Quien subió esta versión lo ve en su Inicio.").waitFor();
+      assert.equal(await approves(page).count(), 0);
 
       await enter("nora", "/next/");
       await fromHome();
-      await piece(page).locator(".cam-said").getByText("El precio es 12 €, no 21 €").waitFor();
+      await piece(page).locator("q").getByText("El precio es 12 €, no 21 €").waitFor();
       await press(page, "Subir la versión 2").click();
       await fill(page, { name: null, file: image("cartel-reyes-v2.png", [30, 120, 40, 255]) });
       assert.equal(await box(page).getByLabel("Nombre del archivo original").inputValue(), "cartel-reyes-v2.png");
@@ -138,21 +144,20 @@ for (const { name, wide, launch, context } of browsers()) {
       await enter("marta", "/campanas/");
       await page.getByRole("link", { name: /Cartel de Reyes/ }).click();
       await shot(page).waitFor();
-      await press(page, "Aprobar").click();
-      await box(page).getByRole("heading", { name: "¿Aprobar la versión 2 de «Cartel de Reyes»?" }).waitFor();
       await press(page, "Aprobar la versión 2").click();
+      await sent(page);
       await page.getByText("Aprobada. La buena es la versión 2.").waitFor();
       for (const who of ["marta", "nora"]) {
         await enter(who, "/campanas/");
-        await page.getByRole("link", { name: /Cartel de Reyes.*cartel-reyes-v2\.png/ }).click();
-        assert.match(await said(piece(page).locator(".ok-alert.is-good").first()), new RegExp(`^La buena es la versión 2 cartel-reyes-v2\\.png Aprobada por ${who === "marta" ? "ti" : OTHER}, hoy a las `));
+        await page.locator('[data-group="approved"]').getByRole("link", { name: /Cartel de Reyes/ }).click();
+        assert.match(await said(piece(page).locator(".cam-good")), new RegExp(`^La buena es la versión 2 cartel-reyes-v2\\.png Aprobada por ${who === "marta" ? "ti" : OTHER}, hoy a las `));
       }
       // Whoever did each thing is said by their name, and by nobody's when the portal cannot say it.
-      assert.match(await said(piece(page).locator(".cam-versions")), new RegExp(`Subida por ti, .*Cambios pedidos por ${OTHER} en la versión 1`));
+      assert.match(await said(piece(page).locator(".ok-layer-hist")), new RegExp(`^ML ${OTHER} aprobó la versión 2 .*Subiste la versión 2 .*cartel-reyes-v2\\.png .*${OTHER} pidió un cambio «?El precio es 12 €, no 21 €»? .*Subiste la versión 1 .*cartel-reyes-v1\\.psd`));
       await enter("marta", "/campanas/");
       await page.route("**/api/bff/v1/people?*", (route) => route.fulfill({ status: 404, json: {} }));
       await page.getByRole("link", { name: /Cartel de Reyes/ }).click();
-      await piece(page).getByText("Subida por otra persona", { exact: false }).first().waitFor();
+      await piece(page).getByText("Otra persona subió la versión 2").waitFor();
       await page.unroute("**/api/bff/v1/people?*");
       assert.deepEqual(company.pieces.home({ reads: { has: () => true }, can: { edit: new Set(), approve: new Set() }, person: "" }).items, []);
     });
@@ -165,10 +170,10 @@ for (const { name, wide, launch, context } of browsers()) {
       answer = async (route) => { await held; return route.abort(); };
       await enter("marta", "/campanas/?item=" + id);
       await page.getByText("Cargando la imagen…").waitFor();
-      assert.deepEqual([await press(page, "Aprobar").isDisabled(), await press(page, "Pedir cambios").isDisabled()], [true, false]);
+      assert.deepEqual([await approves(page).isDisabled(), await press(page, "Pedir un cambio").isDisabled()], [true, false]);
       release();
       await page.getByText("No se ha podido cargar la imagen. Sin verla no se puede aprobar.").waitFor();
-      assert.equal(await press(page, "Aprobar").isDisabled(), true);
+      assert.equal(await approves(page).isDisabled(), true);
       // Something that is not a picture is not one that has been seen.
       answer = (route) => route.fulfill({ status: 200, contentType: "image/jpeg", body: "no" });
       await press(page, "Reintentar").click();
@@ -176,7 +181,7 @@ for (const { name, wide, launch, context } of browsers()) {
       answer = (route) => route.fallback();
       await press(page, "Reintentar").click();
       await shot(page).waitFor();
-      assert.equal(await press(page, "Aprobar").isDisabled(), false);
+      assert.equal(await approves(page).isDisabled(), false);
       assert.deepEqual(stateOf(company, id), [1, null, null]);
     });
 
@@ -184,17 +189,18 @@ for (const { name, wide, launch, context } of browsers()) {
       const { page, enter, company } = tools, { id } = await made(tools), what = page.getByLabel("Qué hay que cambiar");
       await enter("marta", "/campanas/?item=" + id);
       await shot(page).waitFor();
-      await press(page, "Pedir cambios").click();
+      await press(page, "Pedir un cambio").click();
       await what.fill("Más grande");
       another(company, id);
       await page.evaluate(() => dispatchEvent(new Event("focus")));
       await page.getByText("Ha llegado la versión 2. Lo que ves es la anterior.").waitFor();
-      assert.deepEqual([await what.inputValue(), await what.evaluate((field) => field === document.activeElement), await press(page, "Pedir cambios").isDisabled(), await press(page, "Aprobar").count()], ["Más grande", true, true, 0]);
+      assert.deepEqual([await what.inputValue(), await what.evaluate((field) => field === document.activeElement), await sends(page).isDisabled(), await approves(page).count()], ["Más grande", true, true, 0]);
       await press(page, "Ver la versión 2").first().click();
       await shot(page).waitFor();
       assert.equal(await what.inputValue(), "Más grande");
-      await press(page, "Pedir cambios").click();
-      await page.getByText("Cambios pedidos.", { exact: false }).first().waitFor();
+      await sends(page).click();
+      await sent(page);
+      await page.getByText("Cambio pedido.", { exact: false }).first().waitFor();
       assert.deepEqual(stateOf(company, id), [2, "changes", "Más grande"]);
     });
 
@@ -202,21 +208,22 @@ for (const { name, wide, launch, context } of browsers()) {
       const { page, enter, company } = tools, { id } = await made(tools), what = page.getByLabel("Qué hay que cambiar");
       await enter("marta", "/campanas/?item=" + id);
       await shot(page).waitFor();
-      await press(page, "Pedir cambios").click();
+      await press(page, "Pedir un cambio").click();
       await what.fill("Más grande");
       another(company, id);
-      await press(page, "Pedir cambios").click();
+      await sends(page).click();
+      await sent(page);
       await page.getByText("No se ha guardado: ha llegado la versión 2. Mírala antes de decidir. Lo que habías escrito sigue aquí.").waitFor();
       assert.deepEqual([await what.inputValue(), stateOf(company, id)], ["Más grande", [2, null, null]]);
       await press(page, "Ver la versión 2").first().click();
-      await press(page, "Cancelar").click();
+      await press(page, "Volver").click();
       await shot(page).waitFor();
       company.pieces.decide({ id, n: 2, key: crypto.randomUUID(), decision: "changes", text: "Otra letra" }, "33333333-3333-4333-8333-333333333333");
-      await press(page, "Aprobar").click();
       await press(page, "Aprobar la versión 2").click();
+      await sent(page);
       await page.getByText("Otra persona ha pedido cambios antes.").waitFor();
-      await piece(page).locator(".cam-said").getByText("Otra letra").waitFor();
-      assert.deepEqual([await press(page, "Aprobar").count(), stateOf(company, id)], [0, [2, "changes", "Otra letra"]]);
+      await piece(page).locator("q").getByText("Otra letra").waitFor();
+      assert.deepEqual([await approves(page).count(), stateOf(company, id)], [0, [2, "changes", "Otra letra"]]);
     });
 
     // The server does what it was asked, and nobody is told.
@@ -244,18 +251,19 @@ for (const { name, wide, launch, context } of browsers()) {
       await enter("marta", "/campanas/?item=" + id);
       await shot(page).waitFor();
       lost = (what) => what === "decision";
-      await press(page, "Pedir cambios").click();
+      await press(page, "Pedir un cambio").click();
       await page.getByLabel("Qué hay que cambiar").fill("Más grande");
-      await press(page, "Pedir cambios").click();
+      await sends(page).click();
+      await sent(page);
       // It was saved, and what is read then says so.
-      await page.getByText("Cambios pedidos.", { exact: false }).first().waitFor();
+      await page.getByText("Cambio pedido.", { exact: false }).first().waitFor();
       assert.deepEqual([stateOf(company, id), times.decision], [[1, "changes", "Más grande"], 2]);
     });
 
     open("what is half written is there after loading the page again, and the next person in this tab does not find it", async (tools) => {
       const { page, enter } = tools, { id } = await made(tools), what = page.getByLabel("Qué hay que cambiar");
       await enter("marta", "/campanas/?item=" + id);
-      await press(page, "Pedir cambios").click();
+      await press(page, "Pedir un cambio").click();
       await what.fill("Falta la dirección");
       await page.reload();
       await what.waitFor();
@@ -324,7 +332,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const take = (clients) => owner.put([all("leer"), all("aprobar"), all("leer", "clientes")].map((one) => ({ ...one, clients })));
       await take([bakery, choir]);
       const fails = (what) => page.route(what, (route) => route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }));
-      return { id, bakery, choir, take, fails, back: () => page.evaluate(() => dispatchEvent(new Event("focus"))), notice: page.locator(".cam-says"), row: page.getByRole("link", { name: /Cartel de Reyes/ }), hers: async () => /Calamiga|Reyes/.test(await page.locator(".cam").evaluate((node) => node.textContent)) };
+      return { id, bakery, choir, take, fails, back: () => page.evaluate(() => dispatchEvent(new Event("focus"))), notice: page.locator(".cam-says").last(), row: page.getByRole("link", { name: /Cartel de Reyes/ }), hers: async () => /Calamiga|Reyes/.test(await page.evaluate(() => [...document.querySelectorAll(".cam, .cam-layer")].map((node) => node.textContent).join(" "))) };
     }
     const LIST = "**/api/campanas/v1/lista?*", PIECE = "**/api/campanas/v1/pieza?*", NAMES = "**/api/bff/v1/my-clients", OLD = "No se ha podido poner al día lo que ves. Puede haber cambiado algo.", NAMELESS = "No se han podido leer los nombres de los clientes.";
 
@@ -344,7 +352,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await back();
       await row.waitFor({ state: "detached" });
       assert.deepEqual([await hers(), await notice.innerText()], [false, NAMELESS]);
-      assert.match(await said(page.locator(".cam-list")), /Programa de enero Coral del Puerto/);
+      assert.match(await said(page.locator(".cam-page")), /Programa de enero/);
       await page.unroute(NAMES);
       await take([bakery, choir]);
       await back();
@@ -390,25 +398,65 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await hers(), false);
     });
 
+    open("six seconds to take it back, a double click decides once, and the next one waits to be asked for", async (tools) => {
+      const { page, enter, company } = tools, { client, id } = await made(tools), what = page.getByLabel("Qué hay que cambiar"), title = piece(page).locator("#cam-title"), decided = () => tools.writes.filter((path) => path.endsWith("/decision")).length;
+      const db = company.pieces, { made_by: nora } = db.find(id), first = db.detail(id, nora, { edit: new Set(), approve: new Set() }).versions[0];
+      const add = (name, due) => { const one = { id: crypto.randomUUID(), picture: crypto.randomUUID() }; db.keep({ id: one.picture, client, small: { bytes: db.small(first.picture) }, picture: { bytes: db.picture(first.picture), width: first.width, height: first.height } }, nora); db.make({ ...one, name, client, due, file: name + ".psd" }, nora); return one.id; };
+      const card = add("Tarjeta", "2027-01-08");
+      await enter("marta", "/campanas/");
+      await page.getByRole("heading", { name: "Te esperan dos piezas" }).waitFor();
+      await page.getByRole("link", { name: /Cartel de Reyes/ }).click();
+      await piece(page).getByText("1 de 2").waitFor();
+      await shot(page).waitFor();
+      await approves(page).dblclick();
+      await press(page, "Deshacer").waitFor();
+      assert.deepEqual([await title.innerText(), decided(), stateOf(company, id)], ["Cartel de Reyes", 0, [1, null, null]], "nothing is sent yet, and the second press opens nothing");
+      await press(page, "Deshacer").click();
+      await approves(page).waitFor();
+      await press(page, "Pedir un cambio").click();
+      await what.fill("Más grande");
+      await sends(page).click();
+      await page.keyboard.press("Control+z");
+      assert.equal(await what.inputValue(), "Más grande", "its words come back where they were");
+      await sends(page).click();
+      await page.waitForTimeout(700);
+      await piece(page).getByRole("button", { name: /Siguiente\s*Tarjeta/ }).click();
+      await piece(page).getByText("2 de 2").waitFor();
+      assert.equal(await title.innerText(), "Tarjeta");
+      // The one before is still on its way, also with the piece closed.
+      await page.keyboard.press("Escape");
+      await piece(page).waitFor({ state: "detached" });
+      assert.equal(await press(page, "Deshacer").count(), 1);
+      await sent(page);
+      await page.getByText("Cambio pedido: Cartel de Reyes").waitFor();
+      await page.getByRole("heading", { name: "Te espera una pieza" }).waitFor();
+      assert.deepEqual([stateOf(company, id), stateOf(company, card), decided()], [[1, "changes", "Más grande"], [1, null, null], 1]);
+      // With forty, all of them are there, and nothing is wider than the window.
+      for (let i = 0; i < 40; i++) add("Folleto " + i, "2027-01-09");
+      await page.reload();
+      await page.getByRole("heading", { name: "Te esperan 41 piezas" }).waitFor();
+      assert.deepEqual([await page.locator('[data-group="mine"] li').count(), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], [41, true]);
+    });
+
     if (!wide) open("on a phone what decides is at hand, over the field when the keyboard is open, and nothing is wider than the screen", async (tools) => {
       const { page, enter } = tools, { id } = await made(tools), at = (place) => place.evaluate((node) => { const { top, bottom, height } = node.getBoundingClientRect(); return { top, bottom, height }; });
       const fits = async (where) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, where);
       await enter("marta", "/campanas/?item=" + id);
       await shot(page).waitFor();
-      const { bottom, height } = await at(press(page, "Aprobar")), { top: tabs } = await at(page.locator(".ok-bar"));
-      assert.deepEqual([bottom <= tabs, bottom > tabs - 20, height >= 44], [true, true, true], "at the foot of the screen, over the tabs, without scrolling");
+      const { bottom, height } = await at(approves(page));
+      assert.deepEqual([bottom <= 844, bottom > 760, height >= 44], [true, true, true], "at the foot of the screen, without scrolling");
       await fits("the piece");
-      assert.equal(await page.getByRole("link", { name: "Cerrar" }).count(), 0, "one way back to the list, not two");
-      await press(page, "Pedir cambios").click();
+      await press(page, "Pedir un cambio").click();
       const what = page.getByLabel("Qué hay que cambiar");
       await keyboard(page, 480);
-      const send = await at(press(page, "Pedir cambios")), field = await at(what);
-      assert.deepEqual([send.bottom <= field.top, send.top > 0, field.top < 480], [true, true, true], "over the field, and both over the keyboard");
+      const send = await at(sends(page)), field = await at(what);
+      assert.deepEqual([field.bottom <= send.top, field.top > 0, send.bottom <= 480], [true, true, true], "under the field, and both over the keyboard");
       await what.fill("Más grande");
-      await press(page, "Pedir cambios").tap();
-      await page.getByText("Cambios pedidos.", { exact: false }).first().waitFor();
+      await sends(page).tap();
+      await sent(page);
+      await page.getByText("Cambio pedido.", { exact: false }).first().waitFor();
       await keyboard(page);
-      await page.getByRole("link", { name: "Volver a Campañas" }).click();
+      await press(page, "Cerrar").click();
       await page.getByRole("link", { name: /Cartel de Reyes/ }).waitFor();
       await fits("the list");
       await enter("nora", "/campanas/");

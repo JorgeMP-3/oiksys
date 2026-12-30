@@ -6,7 +6,7 @@ import { cleanJpeg } from "./jpeg.mjs";
 import { Refused } from "./pieces.mjs";
 
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
-const files = new Map([["/campanas/", "page.html"], ...["page.js", "page.css", "picture.js", "es.mjs", "frame-link.js"].map((name) => ["/campanas/" + name, name])]
+const files = new Map([["/campanas/", "page.html"], ...["page.js", "gallery.js", "large.js", "page.css", "picture.js", "es.mjs", "frame-link.js"].map((name) => ["/campanas/" + name, name])]
   .map(([path, name]) => [path, { type: TYPES[name.split(".").at(-1)], body: readFileSync(new URL(name, import.meta.url)) }]));
 // `blob:` is what this person has just chosen, and the pictures that this page has already asked for. Only its own script can make one.
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";

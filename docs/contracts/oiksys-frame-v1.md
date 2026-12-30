@@ -4,7 +4,7 @@ The look and the menu of OikSys, as the portal publishes them under `/_frame/v1/
 
 This is the promise to modules, tools and whoever installs OikSys. How each page of the portal is made inside is not promised: it is in the code and its tests. A company can call its clients by another word: the [vocabulary of the installation](installation-vocabulary.md).
 
-[What a page links](#what-a-page-links) · [A page of a module](#a-page-of-a-module) · [The bridge](#the-bridge) · [The end of the session](#the-end-of-the-session) · [Themes and modes](#themes-and-modes) · [Tokens](#tokens) · [Components](#components) · [The bar at the top](#the-bar-at-the-top) · [A piece in large](#a-piece-in-large) · [On paper](#on-paper) · [Addresses](#addresses) · [What the server says](#what-the-server-says) · [Versions](#versions)
+[What a page links](#what-a-page-links) · [A page of a module](#a-page-of-a-module) · [The bridge](#the-bridge) · [The end of the session](#the-end-of-the-session) · [Themes and modes](#themes-and-modes) · [Tokens](#tokens) · [Components](#components) · [The bar at the top](#the-bar-at-the-top) · [A piece in large](#a-piece-in-large) · [What an application may use](#what-an-application-may-use) · [On paper](#on-paper) · [Addresses](#addresses) · [What the server says](#what-the-server-says) · [Versions](#versions)
 
 ## What a page links
 
@@ -21,7 +21,7 @@ This is for a page that the proxy serves directly: a module. **A [tool](oiksys-c
 | `/_frame/v1/fonts/` | Archivo and JetBrains Mono (SIL OFL), with their version in the file name |
 | `/_frame/v1/session.js` | A module, only if the page makes requests with the session of the person: [`ask`](#the-end-of-the-session) |
 
-The other files of the folder belong to the pages of the portal: do not link them.
+[Some more](#what-an-application-may-use) can be used to draw people, clients and pieces. The rest of the folder belongs to the pages of the portal: do not link it.
 
 - **It does not touch what is outside.** `frame.css` only styles the element with the class `ok` and what is inside it. `tokens.css` only sets `--ok-*` on the root element.
 - **It is always today's.** At these addresses, scripts and stylesheets are served with `Cache-Control: public, no-cache` and an `ETag`: the browser asks on each load whether they changed. Do not add `?v=`: the portal's own pages use it, with the hash of the file, to keep it for a year.
@@ -214,6 +214,29 @@ await openWork(row, { changed });           // one alone, also one that waits fo
 - **Nobody answers about what they have not seen:** the buttons wait until the whole picture has loaded. If another version comes meanwhile, it is said, and it has to be seen too.
 - **A text half written** stays with its piece when somebody passes to another one, closes the layer or loads the page again, as [every draft](oiksys-work-v1.md#the-frame-around-it).
 - **Keys:** ← and → pass through the series, the space bar shows the version before while it is held, Intro sends what is written, Ctrl Z takes back, and Esc leaves the words first and then the layer.
+
+## What an application may use
+
+A page that [links the frame](#a-page-of-a-module) can draw the people, the clients and the work as Inicio does. It links the two sheets itself, after
+`frame.css`: `mount.js` brings only the styles of the frame. Campañas does.
+
+| From `/_frame/v1/` | What it gives |
+|---|---|
+| `pieces.css` | `.ok-face`, `.ok-agent` and `.ok-logo` (`.is-s`, `.is-m`, `.is-l`), `.ok-shot`, and `.ok-wall`: rows of one height that fill the width. Each `li` says its proportion, width by height, in `--r`; the height is `--rh` |
+| `layer.css` | The look of [a piece in large](#a-piece-in-large), on a `<dialog class="ok-layer ok-work">`: `.ok-layer-top` (`-app`, `-go`, `-shut`), `.ok-layer-see` (`-pics`, `-vs`) and `.ok-layer-side` (`-text`, `-client`, `-due`, `-hist`, `-act`, `-next`), and `.ok-layer-said` over it |
+| `faces.js` | `face(person, size)`, `agentFace(person, size)` and `logo(client, size)`, with what [people](oiksys-bff-people-v1.md) and [my-clients](oiksys-bff-my-clients-v1.md) answer |
+| `wall.js` | `shot(picture)`: a picture, or its frame when there is none |
+| `set-vars.js` | `vars({ "--r": 0.7 })`, on an element of a template: the content policy takes no `style=` |
+| `decisions.js` | `createDecisions({ run })` and `sentOnLeaving(decisions, { out })`: six seconds with «Deshacer», one decision at a time, and it is sent when the page is left |
+| `work-frame.js` | Only `leaving`, for that `out`: what has to be sent before whoever signs out has no session |
+| `lib/lit-html.js`, `lib/directives/repeat.js` | `html`, `svg`, `nothing`, `render` and `repeat`, to draw what the ones above return |
+
+- **`openLayer()` is not one of them.** It is of the pages of the portal, that do not know the inside of any application. One that has more to show of a piece
+  (every version, its original file) draws its own, with these classes, and answers from its own server.
+- **The names and the photos are of the portal.** An application has the identifier of a person and of a client. What the portal does not say, it does not
+  say either: «otra persona», and no logo.
+- **Nothing is «Aprobado» before the server of the application has said so.** `run` gives `{ ok: true }`, or `{ ok: false, problem }` with what is said.
+- Fields, classes and sizes are added, and the ones above are not taken away while this is `v1`.
 
 ## On paper
 

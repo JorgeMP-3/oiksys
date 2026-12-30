@@ -89,7 +89,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
   /** What this person can do with it now. Whoever uploaded a version does not decide on it: another one has to have seen it. */
   const doable = (piece, person, can) => ({ upload: can.edit.has(piece.client), decide: can.approve.has(piece.client) && !piece.what && piece.made_by !== person });
   const said = (row, person) => (row.what ? { what: row.what, text: row.text, at: row.decided_at, own: row.person === person, by: row.person } : null);
-  const shown = (piece, person, can) => ({ id: piece.id, client: piece.client, name: piece.name, due: piece.due, state: stateOf(piece), n: piece.n, picture: piece.picture, file: piece.file,
+  const shown = (piece, person, can) => ({ id: piece.id, client: piece.client, name: piece.name, due: piece.due, state: stateOf(piece), n: piece.n, picture: piece.picture, ...sizeOf.get(piece.picture), file: piece.file,
     at: piece.made_at, own: piece.made_by === person, by: piece.made_by, decision: said(piece, person), good: piece.good ? { n: piece.good, file: piece.good_file } : null, can: doable(piece, person, can) });
 
   function together(write) {

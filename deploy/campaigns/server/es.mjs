@@ -3,28 +3,39 @@
 const { clientText = (text) => text, agree = (masculine) => masculine } = globalThis.oiksysWords ?? {};
 const refused = clientText("Ya no puedes subir piezas de ese cliente. Lo da quien administra, en Administración.");
 const by = (own, name) => (own ? "ti" : name || "otra persona");
+const NUMBERS = ["", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"], first = (name) => name.trim().split(/\s+/)[0];
+// Who did something, apart from what they did: the name is seen first. Of whoever is looking, only what they did.
+const did = (own, name, mine, theirs) => (own ? [mine, ""] : [name || "Otra persona", " " + theirs]);
 
 export default {
-  title: "Campañas", loading: "Cargando las piezas…", retry: "Reintentar", back: "Volver a Campañas", close: "Cerrar", hidden: "Sin nombre",
+  title: "Campañas", loading: "Cargando las piezas…", retry: "Reintentar", close: "Cerrar", hidden: "Sin nombre",
   groups: { review: "Por aprobar", changes: "Cambios pedidos", approved: "Aprobadas" }, more: "Ver más aprobadas",
   client: clientText("Cliente"), everybody: clientText("Todos los clientes"),
   state: { review: "Por aprobar", changes: "Cambios pedidos", approved: "Aprobada" }, version: (n) => `Versión ${n}`,
-  // When it is needed.
-  due: { today: "Para hoy", tomorrow: "Para mañana", day: (day) => `Para el ${day}`, late: (day) => `Era para el ${day}` },
+  // What waits for whoever is looking, over the rest.
+  mine: (n) => (n === 1 ? "Te espera una pieza" : `Te esperan ${NUMBERS[n] ?? n} piezas`),
+  // When it is needed. `days`: how many are left; `day`, how it is said inside a sentence.
+  day: { today: "hoy", tomorrow: "mañana", yesterday: "ayer", other: (day) => `el ${day}` },
+  due: (day, late) => (late ? `Era para ${day}` : `Para ${day}`), lead: (name, day, late) => (!day ? name : `${name}, ${late ? "era " : ""}para ${day}`),
+  needs: (name, day, late) => `${first(name)} la ${late ? "necesitaba" : "necesita"} ${day}`, asks: (name) => `${first(name)} espera tu visto bueno`,
+  done: (day) => `Aprobada ${day}`,
   moment: { today: (time) => `hoy a las ${time}`, yesterday: (time) => `ayer a las ${time}`, day: (day, time) => `el ${day} a las ${time}` },
 
   // One piece: which one is good, what was said and what can be done.
   good: (n) => `La buena es la versión ${n}`, still: (n, good) => `La versión ${n} está por aprobar. Mientras tanto, la buena es la ${good}`, stillChanges: (n, good) => `La versión ${n} tiene cambios pedidos. La buena sigue siendo la ${good}`,
   // `name`, the one of whoever did it, when the portal says it.
-  approvedBy: (own, name, when) => `Aprobada por ${by(own, name)}, ${when}.`, askedBy: (n, own, name, when) => `Cambios pedidos por ${by(own, name)} en la versión ${n}, ${when}`, sentBy: (own, name, when) => `Subida por ${by(own, name)}, ${when}`,
+  approvedBy: (own, name, when) => `Aprobada por ${by(own, name)}, ${when}.`,
+  // What has happened to it, the last thing first: [who, what].
+  did: { sent: (own, name, n) => did(own, name, `Subiste la versión ${n}`, `subió la versión ${n}`), changes: (own, name) => did(own, name, "Pediste un cambio", "pidió un cambio"), approve: (own, name, n) => did(own, name, `Aprobaste la versión ${n}`, `aprobó la versión ${n}`) },
   notMine: "La has subido tú: la aprueba otra persona.", alone: "La has subido tú, y la tiene que aprobar otra persona. Todavía no hay nadie más con ese permiso.", give: "Dar ese permiso en Administración", given: "Lo da quien administra, en Administración.", waits: "Espera a que alguien la apruebe.", original: "Archivo original",
   versions: "Versiones", see: (n) => `Ver la versión ${n}`, seeing: (n, last) => `Estás viendo la versión ${n}. La última es la ${last}.`, noDecision: "Sin decidir: llegó otra versión antes.",
   picture: (name, n) => `${name}, versión ${n}`, pictureLoading: "Cargando la imagen…", pictureFailed: "No se ha podido cargar la imagen. Sin verla no se puede aprobar.", pictureLost: "No se ha podido cargar la imagen.",
   larger: "Ver a tamaño real", newer: (n) => `Ha llegado la versión ${n}. Lo que ves es la anterior.`,
-  approve: "Aprobar", changes: "Pedir cambios", cancel: "Cancelar", upload: "Subir una pieza", another: (n) => `Subir la versión ${n}`,
+  approve: (n) => `Aprobar la versión ${n}`, changes: "Pedir un cambio", resume: "Seguir con tu cambio", send: (name) => (name ? `Enviar a ${first(name)}` : "Enviar"), leave: "Volver", upload: "Subir una pieza", another: (n) => `Subir la versión ${n}`,
   what: "Qué hay que cambiar", draft: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", empty: "Escribe qué hay que cambiar.",
-  sure: (n, name) => `¿Aprobar la versión ${n} de «${name}»?`, sureAbout: (file) => `Quedará como la buena: ${file}. No se puede deshacer. Si luego hay que cambiarla, se sube otra versión.`, sureYes: (n) => `Aprobar la versión ${n}`,
-  sending: "Enviando…", approved: (n) => `Aprobada. La buena es la versión ${n}.`, asked: "Cambios pedidos. Quien subió esta versión lo ve en su Inicio.",
+  // Six seconds to take it back, and only then it is sent.
+  of: (n, all) => `${n} de ${all}`, before: "La anterior", next: "La siguiente", upNext: "Siguiente", ready: "Listo", enter: "Intro", esc: "Esc",
+  onItsWay: "Enviando…", sendingIt: "Enviando tu respuesta…", undo: "Deshacer", undone: (name) => `«${name}» te sigue esperando.`, past: { approve: "Aprobada", changes: "Cambio pedido" }, approved: (n) => `Aprobada. La buena es la versión ${n}.`, asked: "Cambio pedido. Quien subió esta versión lo ve en su Inicio.",
   // What happened to somebody who pressed when it was no longer the same.
   late: { version: (n) => `No se ha guardado: ha llegado la versión ${n}. Mírala antes de decidir.`, approved: (name) => `${name || "Otra persona"} la ha aprobado antes.`, changes: (name) => `${name || "Otra persona"} ha pedido cambios antes.`, draft: "Lo que habías escrito sigue aquí." },
   denied: "Ya no tienes permiso para eso. Lo da quien administra, en Administración.", failed: "No se ha podido guardar. Prueba otra vez.", unsure: "No ha llegado la respuesta y no se sabe si se ha guardado. Reintenta: no se hace dos veces.",
