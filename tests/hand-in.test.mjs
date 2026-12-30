@@ -77,9 +77,15 @@ test("a tool is shown, handed in with a yes, and handed in again as another vers
   assert.equal((await devkit("proponer", tool, "--entregar", "0123456789ab")).status, 1, "a code nobody was shown");
   assert.deepEqual(host.asked, []);
 
-  // What goes up is what was shown, also if the folder has changed since.
+  // A change to what was shown needs fresh consent, including a change to the audience.
   const source = path.join(tool, "src/es.ts"), shown = readFileSync(source, "utf8");
   writeFileSync(source, shown + "// later\n");
+  assert.equal((await devkit("proponer", tool, "--entregar", first.code)).status, 1);
+  writeFileSync(source, shown);
+  manifest({ publicacion: { nivel: "general" } });
+  assert.equal((await devkit("proponer", tool, "--entregar", first.code)).status, 1);
+  assert.deepEqual(host.asked, []);
+  manifest({ publicacion: { nivel: "grupo", roles: ["paid"] } });
   const sent = await devkit("proponer", tool, "--entregar", first.code);
   assert.equal(sent.status, 0, sent.said); assert.match(sent.said, /Entregada: .*versión 0\.1\.0[^]*Olga Ejemplo[^]*«Te toca»[^]*https:\/\/oiksys\.example\/next\/$/m);
   assert.equal(host.repositories.get(name).private, true);
@@ -91,6 +97,7 @@ test("a tool is shown, handed in with a yes, and handed in again as another vers
   assert.deepEqual(files.filter((one) => /node_modules|clientes|\.vite|repository|PROPUESTA/.test(one)), []);
 
   // The same number again: nothing if it is the same, and a no if it is not.
+  writeFileSync(source, shown + "// later\n");
   const changed = await show();
   const taken = await devkit("proponer", tool, "--entregar", changed.code);
   assert.equal(taken.status, 1); assert.match(taken.said, /ya se entregó con otros ficheros/);
@@ -105,6 +112,36 @@ test("a tool is shown, handed in with a yes, and handed in again as another vers
   assert.equal(next.status, 0, next.said);
   assert.equal(inside("rev-parse", "v0.2.0^"), inside("rev-parse", "v0.1.0"), "one after the other");
   assert.equal(asksForLogin(), false, "the login of this machine is not asked for");
+});
+
+test("two copies: a later number, a save and forwarding an old preview cannot overwrite the other delivery", async t => {
+  const { devkit, manifest, inside, show, dir, colleague } = await trial(t);
+  const send = async (copy, code) => devkit("proponer", copy, "--entregar", code);
+  assert.equal((await send(tool, (await show()).code)).status, 0);
+  const other = path.join(dir, "other");
+  cpSync(tool, other, { recursive: true });
+  manifest({ version: "0.3.0" });
+  writeFileSync(path.join(tool, "src/es.ts"), "// a different heading\n");
+  const stale = await show(), archive = path.join(kit, "propuestas", name + "-0.3.0.zip");
+
+  // Someone else submits between preview and consent, from the same starting point.
+  const file = path.join(other, "oiksys-modulo.json");
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file)), version: "0.2.0" }));
+  writeFileSync(path.join(other, "src/es.ts"), "// sorted list\n");
+  const preview = await devkit("proponer", other);
+  const second = await send(other, preview.said.match(/--entregar ([0-9a-f]{12})/)[1]);
+  assert.equal(second.status, 0, second.said);
+  assert.match((await send(tool, stale.code)).said, /otra entrega/);
+  const relay = colleague("relay");
+  assert.match((await relay("entregar", archive, "--confirmar", confirmation(await relay("entregar", archive)))).said, /otra entrega/);
+  assert.equal((await devkit("guardar", tool)).status, 0);
+  const stopped = await devkit("proponer", tool);
+  assert.equal(stopped.status, 1);
+  assert.match(stopped.said, /otra entrega/);
+  assert.doesNotMatch(stopped.said, /--entregar/);
+  assert.equal(inside("tag", "--list", "v0.3.0"), "");
+  assert.equal(inside("show", "main:src/es.ts"), "// sorted list");
+  assert.equal(inside("show", "draft:src/es.ts"), "// a different heading");
 });
 
 test("without an organisation nothing goes out, and the kit says so", async (t) => {
@@ -143,8 +180,9 @@ test("it stops at a repository that is public or of another tool, a key, a .env 
     assert.equal(r.status, 1, file); assert.match(r.said, said); rmSync(path.join(tool, file));
   }
   assert.equal(host.asked.length, asked);
+  const offline = await show();
   await host.close();
-  assert.match((await devkit("proponer", tool, "--entregar", (await show()).code)).said, /No responde http:\/\/localhost[^]*No se ha entregado/);
+  assert.match((await devkit("proponer", tool, "--entregar", offline.code)).said, /No responde http:\/\/localhost[^]*No se ha entregado/);
   for (const bad of ["http://github.com/empresa", "https://github.com/empresa/one", "https://a:b@github.com/empresa", "https://github.com/", "git@github.com:empresa"]) {
     point({ repositories: bad }); assert.throws(() => installation(path.join(dir, "installation.json")), /repositories/, bad);
   }
@@ -248,7 +286,7 @@ test("only versions on main can be parents, even with version tags on a draft", 
   // Even moving main to the tagged draft cannot turn it into a version.
   inside("update-ref", "refs/heads/main", inside("rev-parse", "draft"));
   manifest({ version: "0.3.0" });
-  const refused = await send();
+  const refused = await devkit("proponer", tool);
   assert.equal(refused.status, 1, refused.said);
   assert.match(refused.said, /historial de versiones/);
   assert.equal(inside("tag", "--list", "v0.3.0"), "");
