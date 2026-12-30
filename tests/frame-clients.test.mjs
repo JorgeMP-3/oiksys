@@ -10,8 +10,7 @@ import { meantBy as helpOf, placeOf as helpPlace } from "../public/_frame/v1/hel
 import { meantBy, PARTS } from "../public/_frame/v1/profile-rows.js";
 import { frameRoute } from "../src/frame-entry.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { placeOf as websPlace } from "../public/_frame/v1/webs-model.js";
-import { aloneOf, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf } from "../public/_frame/v1/clients-model.js";
+import { totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf } from "../public/_frame/v1/clients-model.js";
 
 const T = ES.clients, API = "/api/anuncios/v1", MINE = "/api/bff/v1/my-clients", BATCH = `${API}/clients/totals?period=last_30_days`;
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222", OTHER = "33333333-3333-4333-8333-333333333333";
@@ -91,7 +90,7 @@ test("the addresses the contract lets a module link are pages of the portal, and
   const linked = [...contract.matchAll(/^\| `(\/next\/[^?#`]+)([?#][^`]+)` \|/gm)].map(([, page, rest]) => [page, rest]);
   assert.deepEqual(linked, [
     [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?cliente=<cl_…>&texto=<uuid>&version=<n>"], [PAGES.clients, "?buscar=<text>"],
-    [PAGES.webs, "?web=<slug>"], [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
+    [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
     [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.conexiones, "#app-<application>"], [PAGES.perfil, "?ver=<part>"],
   ]);
   // What each row says after its address, as the page reads it.
@@ -103,8 +102,6 @@ test("the addresses the contract lets a module link are pages of the portal, and
   assert.equal(listFilterOf("?buscar=sur"), "sur");
   assert.ok(row(PAGES.clients, "?buscar").includes(`${FILTER_MAX} characters`));
   const source = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
-  assert.deepEqual([websPlace("?web=demo&version=v2&con=v1"), websPlace("?webs=admin").kind], [{ kind: "web", web: "demo", version: "v2", compare: "v1" }, "admin"]);
-  says(row(PAGES.webs, "?web"), ["version=", "con=", "?webs=admin"]);
   // The news and the issues lead to Ayuda, and the browser keeps what followed the «#».
   assert.equal(frameRoute(PAGES.noticias, { live: true, search: "?tipo=crm" }).location, `${PAGES.guias}?tipo=crm&ver=novedades`);
   assert.equal(frameRoute(PAGES.incidencias, { live: true }).location, `${PAGES.guias}?ver=problemas`);
@@ -214,18 +211,6 @@ test("CRM costs require the displayed spend, currency and dates and preserve eve
   assert.equal(crmCostsOf(body, windowTotals()), null);
 });
 
-test("Webs matches only the registry link the person's list discloses", () => {
-  const body = { webs: [{ slug: "sur", name: "Sur", project_id: P1 }, { slug: "other", name: "Grupo Sur", project_id: P2 }, { slug: "../bad", name: "Bad", project_id: P1 }, { slug: "none", name: "None", project_id: null }] };
-  const client = myClientsOf(MY)[0];
-  assert.deepEqual(clientWebsOf(body, client), [body.webs[0]]);
-  assert.deepEqual(clientWebsOf(body, { ...client, plane: null }), []);
-  assert.deepEqual(clientWebsOf({ ...body, capabilities: { can_read: false } }, client), []);
-  assert.throws(() => clientWebsOf({}, client), /webs_invalid/);
-  assert.equal(publishedWebOf({ versions: [] }), false);
-  assert.equal(publishedWebOf({ versions: [{ label: "v1" }] }), true);
-  assert.throws(() => publishedWebOf({}), /web_versions_invalid/);
-});
-
 test("the address of Clientes: the period of a client and the filter of the list, written and read back", () => {
   assert.equal(clientsAddress("?cliente=cl_sur", { periodo: "last_month" }), "?cliente=cl_sur&periodo=last_month");
   assert.equal(clientPeriodOf(clientsAddress("?cliente=cl_sur", { periodo: "last_90_days" })).key, "last_90_days");
@@ -238,13 +223,4 @@ test("the address of Clientes: the period of a client and the filter of the list
   assert.equal(clientsAddress("?buscar=x", { otro: "1" }), "?buscar=x");
   // One value, short; a repeated one is none.
   assert.deepEqual([listFilterOf(""), listFilterOf("?buscar=a&buscar=b"), listFilterOf("?buscar=" + "a".repeat(200)).length], ["", "", 80]);
-});
-
-test("two short blocks share a row, and the ones without a pair take it whole", () => {
-  const alone = (...ids) => [...aloneOf(ids)];
-  assert.deepEqual(alone("ads", "attention", "crm", "studio", "plan", "todos"), []);
-  assert.deepEqual(alone("ads", "studio", "plan", "webs", "todos", "reception", "tool:cortes"), ["webs", "reception"]);
-  assert.deepEqual(alone("studio", "plan", "webs", "reception"), []);
-  assert.deepEqual(alone("app:citas", "todos", "reception"), ["reception"], "what is long is never on this list");
-  assert.deepEqual(alone(), []);
 });

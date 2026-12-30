@@ -70,7 +70,7 @@ async function configFor(t) {
     await writeFile(env[file], value, { mode: 0o600 });
   }
   await assert.rejects(loadConfig({ ...env, OIKSYS_OIDC_ENTRADA: "0" }), /Enable OIDC/);
-  await assert.rejects(loadConfig({ ...env, OIKSYS_FORMAT_APPROVALS_ENABLED: "1" }), /require installation.plane/);
+  await assert.rejects(loadConfig({ ...env, OIKSYS_BFF_PLANE_AUTOLINK: "1" }), /require installation.plane/);
   const config = await loadConfig(env);
   assert.deepEqual([config.secret, config.workspace, config.membershipMode, config.clientsPanel],
     [undefined, null, "1", "1"]);
@@ -139,7 +139,7 @@ test("own login checks the directory, owner MFA, current classification and per-
   assert.equal(saved.status, 201);
   assert.equal((await views("/active", "PUT", { view_id: (await saved.json()).view.id })).status, 200);
   assert.deepEqual(await menu(), ["/next/"]);
-  for (const [path, status] of [["/equipo/", 403], ["/webs/", 404], ["/next/webs/", 404]]) {
+  for (const [path, status] of [["/equipo/", 403], ["/next/unknown/", 404]]) {
     const page = await fetch(base + path, { headers: { cookie: employee, accept: "text/html" } });
     assert.equal(page.status, status);
     assert.equal(page.headers.get("cache-control"), "private, no-store");

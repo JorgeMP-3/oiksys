@@ -35,7 +35,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     const { id, status, description, icon } = section;
     if (status === "soon") continue;
     const module = status === "module", href = module ? section.href : PAGES[id];
-    if (!href || (id === "webs" && !INSTALLATION.vista)) continue;
+    if (!href) continue;
     if (id === "administration") {
       if (user.can_manage_roles !== true) continue;
     } else if (module) {
@@ -100,7 +100,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   if (user.is_owner === true) can.push("own_permissions");
   // What the company knows of a client. The store checks it on every read, client by client, so nothing here remembers a yes.
   blocks.push({ id: "context", label: K.name });
-  for (const id of ["ads", "crm", "webs"]) {
+  for (const id of ["ads", "crm"]) {
     if (!index.has(id)) continue;
     const { label, href } = index.get(id);
     blocks.push({ id, label, href });

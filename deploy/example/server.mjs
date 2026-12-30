@@ -24,7 +24,7 @@ import { INSTALLATION } from "../../src/installation.mjs";
 import { bff, toolManifest, publishTool, ANA, BEA, OWNER, GUEST } from "../../test-support/tools.mjs";
 import { AGENTS, inventedAgents } from "./agents.mjs";
 import { keepWritten } from "./kept.mjs";
-import { accounts, directory, ids, makers, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
+import { accounts, directory, ids, makers, members, names as directoryNames, projects } from "./directory.mjs";
 import { writeFrame } from "../../src/frame-person.mjs";
 import { workRoutes } from "../work-routes.mjs";
 import { ADVERTS, FIGURES, workDemo } from "../work-demo.mjs";
@@ -33,7 +33,7 @@ import { appOf, appPage, guestPlanePage, withOwnAddresses } from "./app-pages.mj
 import { exampleAdmin } from "./tool-admin.mjs";
 import { GIT_PAGES, exampleRepositories } from "./repositories.mjs";
 import { withNews } from "./news-preview.mjs";
-import { websDemo } from "./webs-data.mjs";
+import { previewGone } from "../../src/retired-previews.mjs";
 import { JOINED, adminRoutes, adminServices, agencyAdmin, anchorOf, membersOf } from "./admin-data.mjs";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
@@ -53,7 +53,7 @@ async function bundle(folder, at = "") {
   }
   return files;
 }
-// The tools of the team, published as the owner would. The webs are in webs-data.mjs.
+// The tools of the team, published as the owner would.
 async function publishExamples(samples) {
   const standIn = await bundle(new URL("../../test-support/frame-tool/", import.meta.url)), example = await bundle(new URL("../../example/dist/", import.meta.url)).catch(() => null);
   if (samples) await publishTool(f.toolsRoot, toolManifest("muestra", { titulo: "Muestra", capacidades: [], permisos: [] }), standIn);
@@ -242,7 +242,7 @@ let newsMode = "vacio", viewsMode = "no", publishedMode = "ok";
 const options = { signIn: false, person: ANA, roles: { ...accounts, nora: makers.nora.id } };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
-let transport, work, webs, admin, kept = null, beside = null;
+let transport, work, admin, kept = null, beside = null;
 // Where what is kept from one start to the next is read and written.
 const KEPT = /^\/api\/(admin\/client-registry|bff\/v1\/(clients|requests))(\/|$)/;
 function configure(page) {
@@ -286,6 +286,7 @@ async function nameOf(req, address) {
 
 async function answer(req, res) {
   const url = new URL(req.url, "http://localhost");
+  if (url.pathname === "/__vista" || url.pathname.startsWith("/__vista/")) return previewGone(res);
   let user = null;
   if (OWN.some((prefix) => url.pathname.startsWith(prefix))) {
     user = await viewer(req);
@@ -382,7 +383,6 @@ async function answer(req, res) {
   // Both logins end in the synthetic session: there is no identity provider here.
   if (url.searchParams.has("entrada")) entryMode = url.searchParams.get("entrada");
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
-  if (await webs.answer(req, res, url)) return;
   if (await transport.enter(req, res, url, options, PEOPLE)) return;
   if (await admin(req, res, url)) return;
   if (await work(req, res, url)) return;
@@ -440,9 +440,8 @@ async function answer(req, res) {
   if (url.pathname === "/api/admin/handed-in/connection/begin" && upstream.ok) return res.writeHead(200, headers).end((await upstream.text()).replaceAll(INSTALLATION.origin, demoOrigin(req)));
   // What the next start would not have is not told to anybody: neither that it is done, nor by reading it again.
   if (kept && KEPT.test(url.pathname)) await kept.save();
-  if (await webs.after(req, res, url, upstream, headers)) return;
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
-  const mine = text => withOwnAddresses(webs.page(text, demoOrigin(req)), demoOrigin(req));
+  const mine = text => withOwnAddresses(text, demoOrigin(req));
   if (url.pathname === "/next/guias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));
   if (url.pathname === "/api/bff/v1/my-clients" && upstream.ok && (linkMode !== "ok" || ["uno", "vacio", "sin-plane"].includes(myClientsMode))) {
     const value = await upstream.json();
@@ -499,7 +498,6 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   admin = adminRoutes({ transport, base: f.base, down: () => teamMode === "503" });
   const clients = await directory(f.server);
   kept = dataDir ? await keepWritten(f.server.db, dataDir) : null;
-  webs = await websDemo({ server: f.server, base: f.base, ids, projects: PROJECTS, owner: OWNER });
   await agencyAdmin(f.server, ids);
   await fill(f.server.db, clients);
   // With the address that their sign-in brings, by which what is returned to whoever made a tool reaches them.

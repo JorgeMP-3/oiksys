@@ -8,7 +8,6 @@ import test from "node:test";
 import { frameRoute } from "../src/frame-entry.mjs";
 import { appsPage, installation, frameChrome } from "../src/render-frame.mjs";
 import { profilePage } from "../src/render-profile.mjs";
-import { websPage } from "../src/render-webs-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { menuFor, pageOfFragment, sectionVisible } from "../public/_frame/v1/menu-model.js";
@@ -40,8 +39,8 @@ test("frameRoute: sign-in with no session and Inicio with one, and nothing else"
 test("the menu follows the role matrix for each role, with no role and for a guest", () => {
   const people = [...matrix.roles.map((r) => ({ role: r.id, is_guest: r.id === "client" })), { role: null, is_guest: false }, { role: undefined, is_guest: true }];
   const compared = matrix.sections.filter((section) => section.id !== "administration");
-  const allowed = (user, { id, status }) => status !== "soon" && !(id === "webs" && user.is_guest)
-    && (user.role ? ["full", "partial"].includes(matrix.roles.find((r) => r.id === user.role).access[id]) : ["home", "results", "studio", "paid", "webs"].includes(id));
+  const allowed = (user, { id, status }) => status !== "soon" && !["results", "studio", "paid", "webs", "plan"].includes(id)
+    && (user.role ? ["full", "partial"].includes(matrix.roles.find((r) => r.id === user.role).access[id]) : id === "home");
   for (const user of people) {
     const mine = compared.filter((section) => allowed(user, section)).map((section) => section.id);
     assert.deepEqual(compared.filter((section) => sectionVisible(matrix, user, user.role, section.id)).map((section) => section.id), mine, String(user.role));
@@ -78,18 +77,17 @@ test("the menu goes by areas: Inicio above, and each area with its applications 
   assert.deepEqual(menu.top.at(-1), { id: "clients", label: "Clientes", href: "/next/clientes/", icon: "clients" });
   assert.deepEqual(menuFor({ matrix, user: { role: "admin" }, labels }).top.map((item) => item.id), ["home"]);
   assert.deepEqual(menu.areas.map((area) => [ES.frame.groups[area.id], names(area.items)]), [
-    ["Estudio", ["Webs", "Plane"]],
-    ["Paid Media", ["Anuncios", "Tableros", "CRM"]],
+    ["Paid Media", ["Anuncios", "Tableros", "CRM", "Plane"]],
   ]);
   assert.deepEqual(names(menu.foot), ["Administración"]);
   // Plane is outside the portal and is only offered if the installation has it; the ids are those of the matrix.
   assert.deepEqual(menu.areas[0].items.at(-1), { id: "plane", label: "Plane", href: "https://plane.ejemplo.invalid/demo/", icon: "out", out: true });
-  assert.deepEqual(menuFor({ matrix, user: { role: "admin" }, labels }).areas[0].items.map((item) => item.id), ["webs"]);
+  assert.deepEqual(menuFor({ matrix, user: { role: "admin" }, labels }).areas[0].items.map((item) => item.id), ["ads", "boards", "crm"]);
   // A section that is in no area (a department that stops being «pronto») is not lost: it goes above.
   const later = { ...matrix, sections: matrix.sections.map((s) => (s.id === "accounts" ? { ...s, status: "ready" } : s)) };
   assert.deepEqual(menuFor({ matrix: later, user: { role: "admin" }, labels }).top.map((item) => item.id), ["home", "accounts"]);
   assert.deepEqual(menuFor({ matrix: later, user: { role: "admin" }, labels, pages: PAGES }).top.map((item) => item.id), ["home", "clients", "accounts"]);
-  // An omitted Webs grant cannot expose an otherwise empty area or its Plane link.
+  // An old grant cannot expose an otherwise empty area or its Plane link.
   const none = { ...matrix, roles: [{ id: "solo", access: { home: "full", plan: "full" } }] };
   const plane = "https://plane.ejemplo.invalid/demo/";
   assert.deepEqual(menuFor({ matrix: none, user: { role: "solo" }, labels, plane }).areas.map((area) => [area.id, area.items.map((item) => item.id)]), []);
@@ -204,11 +202,14 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   assert.match(entryHtml, /data-ok-theme-default="oiksys"/);
   assert.equal((await f.request("/next")).headers.get("location"), "/next/");
   const viewer = await f.signIn(ANA);
-  for (const path of ["/next/bandeja/", "/next/paid-media/", "/next/estudio/", "/next/planificador/", "/next/resultados/"]) {
+  for (const path of ["/next/bandeja/", "/next/paid-media/", "/next/estudio/", "/next/planificador/", "/next/resultados/", "/next/webs/", "/next/apps/webs/", "/webs/", "/apps/webs/"]) {
     for (const session of [undefined, viewer]) for (const address of [path, path.slice(0, -1), path + "index.html?ver=todo"]) {
       const result = await f.request(address, session);
       assert.deepEqual([result.status, result.headers.get("location")], [302, "/next/"], address);
     }
+  }
+  for (const path of ["/guias/webs/", "/next/guias/webs/", "/next/guias/webs/index.html"]) {
+    assert.equal((await f.request(path, viewer)).headers.get("location"), "/next/guias/");
   }
   assert.equal((await f.request("/next/noticias?ver=todo", viewer)).headers.get("location"), "/next/guias/?ver=novedades");
   for (const path of ["/next/entrada/", "/next/entrada/index.html", "/next/otra/"]) assert.equal((await f.request(path)).status, 404, path);
@@ -258,12 +259,12 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
 // --- The pages of the portal ---------------------------------------------------------------------------------
 
 test("frameRoute: a page asks for a session, and without it the sign-in returns the person to that page", () => {
-  assert.deepEqual(PAGES, { home: "/next/", all: "/next/todo/", webs: "/next/webs/", noticias: "/next/noticias/", guias: "/next/guias/", aplicaciones: "/next/aplicaciones/", perfil: "/next/perfil/",
+  assert.deepEqual(PAGES, { home: "/next/", all: "/next/todo/", noticias: "/next/noticias/", guias: "/next/guias/", aplicaciones: "/next/aplicaciones/", perfil: "/next/perfil/",
     conexiones: "/next/conexiones/", conectar: "/next/conectar/", "conectar-plane": "/next/conectar/plane/", "conectar-correo": "/next/conectar/correo/", "conectar-clickup": "/next/conectar/clickup/", incidencias: "/next/incidencias/",
     clients: "/next/clientes/", tools: "/next/herramientas/",
     // The sheet of each application and the two written guides (tests/frame-sheets.test.mjs).
     "app-plane": "/next/apps/plane/", "app-anuncios": "/next/apps/anuncios/", "app-crm": "/next/apps/crm/", "app-tableros": "/next/apps/tableros/", "app-administracion": "/next/apps/administracion/",
-    "app-mcp": "/next/apps/mcp/", "app-correo": "/next/apps/correo/", "app-vault": "/next/apps/vault/", "app-webs": "/next/apps/webs/", "guia-webs": "/next/guias/webs/", "guia-movil": "/next/guias/movil/" });
+    "app-mcp": "/next/apps/mcp/", "app-correo": "/next/apps/correo/", "app-vault": "/next/apps/vault/", "guia-movil": "/next/guias/movil/" });
   for (const path of ["/next/noticias/", "/next/noticias/index.html"]) {
     // Without a session the sign in keeps the address that was asked for; with one, it is a view of Ayuda.
     assert.deepEqual(frameRoute(path, { live: true }), { location: "/next/guias/?ver=novedades" }, path);
@@ -332,7 +333,7 @@ test("Aplicaciones: one card per application, in its groups, with its entry and 
   for (const a of apps) assert.ok(html.includes(`<a class="ok-link" href="${PAGES[`app-${a.id}`] ?? `/apps/${a.id}/`}">Ficha completa</a>`), a.id);
   assert.match(html, /<a class="ok-btn is-primary is-sm" href="\/anuncios\/">Abrir<\/a>/);
   // The usual address of a page, also one with a fragment, is written as the page itself.
-  for (const [url, page] of [["/#webs", PAGES.webs], ["/incidencias/", PAGES.incidencias]])
+  for (const [url, page] of [["/#perfil", PAGES.perfil], ["/incidencias/", PAGES.incidencias]])
     assert.ok(appsPage({ site, lockup: "<svg></svg>", apps: [{ ...apps[0], url }], guides }).includes(`<a class="ok-btn is-primary is-sm" href="${page}">`), url);
   assert.doesNotMatch(html, /\{planeUrl\}|\{workspace\}|\{vaultUrl\}|\{correoUrl\}|\sstyle=|<style/);
   // The guide of an application is that of the page Guías.
@@ -417,7 +418,7 @@ test("the BFF serves «Cómo se conecta» and the guides of the connectors", asy
   }
   const catalogue = JSON.parse(await readFile(join(root, "content/apps.json"), "utf8")).map((app) => `app-${app.id}`);
   const apps = [...html.matchAll(/<article class="ok-card ok-app-card" id="(app-[a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual([...apps].sort(), [...catalogue, "app-issues", "app-webs"].sort());
+  assert.deepEqual([...apps].sort(), [...catalogue, "app-issues"].sort());
   for (const id of apps) assert.ok(html.includes(`href="/next/aplicaciones/#${id}"`), id);
   assert.match(html, /<section class="ok-section ok-doc" id="que-vive-donde">\s*<h2 class="ok-h2" id="ok-c-where-0">Qué vive dónde<\/h2>/);
   assert.equal([...html.matchAll(/<table class="ok-table is-rows is-text" role="table" aria-labelledby="ok-c-where-\d+">/g)].length, 1);
@@ -441,45 +442,4 @@ test("the BFF serves «Cómo se conecta» and the guides of the connectors", asy
   const script = await (await f.request(plane.match(/src="(\/_frame\/v1\/connect\.js\?v=[0-9a-f]{16})"/)[1])).text();
   for (const name of ["page", "es"]) assert.match(script, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
   assert.ok((await (await f.request("/next/aplicaciones/", cookie)).text()).includes('<a class="ok-link" href="/next/conexiones/">'));
-});
-
-test("Webs uses the server-written frame and offers a main action only after reading permissions", async () => {
-  const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
-  const html = websPage({ site, lockup: "<svg></svg>" });
-  assert.match(html, /data-ok-current="webs"/);
-  assert.match(html, /<div class="ok-app-root" data-ok-webs><\/div>/);
-  assert.match(html, /<link rel="stylesheet" href="\/_frame\/v1\/webs\.css">/);
-  assert.match(html, /<script type="module" src="\/_frame\/v1\/webs\.js"><\/script>/);
-  assert.doesNotMatch(html, /style=|<script(?![^>]* src=)/);
-  assert.deepEqual(frameRoute("/next/webs/", { live: false }), { location: "/next/?next=%2Fnext%2Fwebs%2F" });
-  assert.equal(menuFor({ matrix, user: { role: "studio" }, pages: PAGES }).areas.find((area) => area.id === "studio").items.find((item) => item.id === "webs").href, "/next/webs/");
-
-  assert.match(html, /data-ok-action="new-web" hidden/);
-  assert.match(html, /<!--ok:menu-->/);
-  for (const name of ["webs-view", "webs-admin"]) {
-    const source = await readFile(join(root, "public/_frame/v1", name + ".js"), "utf8");
-    assert.ok(source.includes('PAGES["guia-webs"]'));
-  }
-});
-
-test("the BFF serves Webs, with its module versioned; the API of Webs does not change", async (t) => {
-  const f = await bff(t, { buildPages: true });
-  assert.equal((await f.request("/next/webs/")).headers.get("location"), "/next/?next=%2Fnext%2Fwebs%2F");
-  assert.equal((await f.request("/next/webs")).headers.get("location"), "/next/webs/");
-  const cookie = await f.signIn(ANA), html = await (await f.request("/next/webs/", cookie)).text();
-  assert.match(html, /data-ok-current="webs"/);
-  const sheet = await f.request(html.match(/href="(\/_frame\/v1\/webs\.css\?v=[0-9a-f]{16})"/)[1]);
-  assert.equal(sheet.status, 200);
-  assert.match(sheet.headers.get("content-type"), /^text\/css/);
-  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/webs\.js\?v=[0-9a-f]{16})"/)[1])).text();
-  for (const path of ["./work-frame.js", "./webs-state.js", "./webs-view.js", "./es-webs.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
-  const module = await f.request("/_frame/v1" + script.match(/from "\.(\/webs-view\.js\?v=[0-9a-f]{16})"/)[1]);
-  assert.equal(module.status, 200);
-  assert.match(await module.text(), /export function mountWebs/);
-  // The page brings no data: Webs answers the person through its own API.
-  const list = await f.request("/api/webs", cookie);
-  assert.equal(list.status, 200);
-  assert.deepEqual((await list.json()).webs, []);
-  assert.equal((await f.request("/api/webs")).status, 401);
-  assert.doesNotMatch(await (await f.request("/next/webs/", await f.signIn(GUEST))).text(), /data-ok-webs/);
 });

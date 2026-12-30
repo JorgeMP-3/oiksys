@@ -210,7 +210,7 @@ export const GUIDE_OF = { plane: "plane", correo: "correo", mcp: "claude", click
 
 /**
  * Aplicaciones: what each tool does, what it is used for and how to get in (content/apps.json, plus
- * Incidencias and Webs). Each one has its own sheet (render-frame-sheets.mjs).
+ * Incidencias). Each one has its own sheet (render-frame-sheets.mjs).
  * @param {{ site: object, lockup: string, apps: object[], guides: { guides: object[] } }} o  apps: the catalogue and the extra ones.
  */
 export function appsPage({ site, lockup, apps, guides }) {

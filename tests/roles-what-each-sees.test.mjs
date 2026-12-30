@@ -28,17 +28,17 @@ const NONE = "(sin rol)", CLIENT_TEAM = "client (equipo)";
 
 // The frame's menu of each role: above, each area with its entries (Plane where the installation has it), and the foot.
 const MENU = {
-  admin: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["ads", "boards", "crm"], foot: ["administration"] },
-  management: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["ads", "boards", "crm"], foot: ["administration"] },
-  studio: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["ads", "boards", "crm"], foot: [] },
-  paid: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["ads", "boards", "crm"], foot: [] },
-  accounts: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["ads", "boards", "crm"], foot: [] },
-  agile: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["crm"], foot: [] },
-  administration: { top: ["home", "clients"], studio: ["webs", "plane"], paid: ["crm"], foot: ["administration"] },
+  admin: { top: ["home", "clients"], studio: [], paid: ["ads", "boards", "crm", "plane"], foot: ["administration"] },
+  management: { top: ["home", "clients"], studio: [], paid: ["ads", "boards", "crm", "plane"], foot: ["administration"] },
+  studio: { top: ["home", "clients"], studio: [], paid: ["ads", "boards", "crm", "plane"], foot: [] },
+  paid: { top: ["home", "clients"], studio: [], paid: ["ads", "boards", "crm", "plane"], foot: [] },
+  accounts: { top: ["home", "clients"], studio: [], paid: ["ads", "boards", "crm", "plane"], foot: [] },
+  agile: { top: ["home", "clients"], studio: [], paid: ["crm", "plane"], foot: [] },
+  administration: { top: ["home", "clients"], studio: [], paid: ["crm", "plane"], foot: ["administration"] },
   client: { top: [], studio: [], paid: [], foot: [] },
   // A stale client assignment on a team member cannot grant a section closed by the matrix.
   [CLIENT_TEAM]: { top: ["clients"], studio: [], paid: [], foot: [] },
-  [NONE]: { top: ["home", "clients"], studio: ["webs", "plane"], paid: [], foot: [] },
+  [NONE]: { top: ["home", "clients"], studio: [], paid: [], foot: [] },
 };
 // Who administers by default (setting administran.roles). Gerencia / CEO and Administración are in it: whoever gets one
 // of those roles can change roles and permissions for everyone.
@@ -74,7 +74,7 @@ test("nobody sees in the menu a section their role has as «none», and «Sin ac
   for (const role of matrix.roles) {
     const menu = shown(menuOf(role.id));
     for (const section of matrix.sections) {
-      if (section.status === "soon" || ["paid", "studio", "plan", "results"].includes(section.id)) { assert.ok(!menu.has(section.id), `${role.id} · ${section.id}: in preparation`); continue; }
+      if (section.status === "soon" || ["paid", "studio", "plan", "results", "webs"].includes(section.id)) { assert.ok(!menu.has(section.id), `${role.id} · ${section.id}: in preparation`); continue; }
       // Administración is for who administers, whatever level the row gives («partial» for Cuentas and Agile Coach).
       if (section.id === "administration") assert.equal(menu.has("administration"), ADMINISTER.includes(role.id), `${role.id} · administration`);
       else assert.equal(menu.has(section.id), ["full", "partial"].includes(role.access[section.id]), `${role.id} · ${section.id} (${role.access[section.id]})`);
@@ -88,8 +88,8 @@ test("nobody sees in the menu a section their role has as «none», and «Sin ac
 
 test("without a role, the menu only grows with what their permissions let them read; with a role or as a guest, nothing", () => {
   const all = new Set(["anuncios", "crm", "tableros"]);
-  assert.deepEqual(menuOf(NONE, all), { ...MENU[NONE], paid: ["ads", "boards", "crm"] });
-  assert.deepEqual(menuOf(NONE, new Set(["crm"])), { ...MENU[NONE], paid: ["crm"] });
+  assert.deepEqual(menuOf(NONE, all), { ...MENU[NONE], paid: ["ads", "boards", "crm", "plane"] });
+  assert.deepEqual(menuOf(NONE, new Set(["crm"])), { ...MENU[NONE], paid: ["crm", "plane"] });
   for (const role of matrix.roles.map((r) => r.id)) assert.deepEqual(menuOf(role, all), MENU[role], role);
 });
 

@@ -19,7 +19,7 @@ const grant = (all, clients = []) => ({ all, clients }), none = grant(false);
 const answer = (apps) => ({ schema_version: "oiksys.bff-my-permissions.v1", apps });
 const app = (id, read, per_client = true) => ({ id, per_client, actions: { leer: read, editar: none, borrar: none } });
 const ALL_THREE = answer([app("plane", none), app("anuncios", grant(false, ["cl_a"])), app("crm", grant(true)), app("tableros", grant(true), false), app("mcp", none, false)]);
-const TODAY = ["home", "webs"];
+const TODAY = ["home"];
 const ids = (menu) => [...menu.top, ...menu.areas.flatMap((area) => area.items), ...menu.foot].map((item) => item.id).filter((id) => id !== "clients");
 
 test("readableApps: only reading, for every client or for at least one; anything else is nothing", () => {

@@ -1,5 +1,5 @@
-// The sheet of each application (/next/apps/<id>/, from content/apps.json and content/webs.json) and the written
-// guides of Webs and of the phone (/next/guias/webs/, /next/guias/movil/). The headings of a sheet are in es.js; the
+// The sheet of each application (/next/apps/<id>/, from content/apps.json) and the written
+// guide of the phone (/next/guias/movil/). The headings of a sheet are in es.js; the
 // copy of the two guides is written here, on the build's side, so it is not shipped to every page inside es.js.
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -9,7 +9,7 @@ import { appIcon } from "./icons.mjs";
 import { esc, hostOf, resolveUrl } from "./render.mjs";
 import { INSTALLATION } from "./installation.mjs";
 
-/** The document title of an application's sheet: its name alone is also the title of a page (Webs, the MCP's guide). */
+/** The document title of an application's sheet: its name alone is also the title of a page (the MCP's guide). */
 export const sheetTitle = (name) => `${T.apps.sheetTitle.replace("{name}", () => name)} · {marca}`;
 
 const crumbs = (href, parent, here) => `<ol class="ok-crumbs"><li><a href="${href}">${esc(parent)}</a></li><li aria-current="page">${here}</li></ol>`;
@@ -58,30 +58,6 @@ function guide({ site, lockup, title, crumb, h1, lede, action, body }) {
 <div class="ok-app-actions">${action}</div>
 </header>
 ${body}` });
-}
-
-// One part of a long guide: its heading and its paragraphs, read in order.
-const part = (id, title, paragraphs) => `<section class="ok-section" aria-labelledby="ok-s-${id}">
-<h2 class="ok-h2" id="ok-s-${id}">${title}</h2>
-<div class="ok-prose">${paragraphs.map((text) => `<p>${text}</p>`).join("")}</div>
-</section>`;
-
-/** «Administrar Webs»: who may read, add, publish and decide on the webs, and what each of those means. */
-export function websGuidePage({ site, lockup }) {
-  return guide({ site, lockup, title: "Administrar Webs · {marca}", crumb: "Administrar Webs", h1: "Administrar Webs",
-    lede: "El propietario de {MARCA} decide quién puede leer, añadir webs, publicar versiones y aprobar o descartar propuestas.",
-    action: `<a class="ok-btn is-primary" href="${PAGES.webs}?webs=admin">Abrir «Permisos y espacio»</a>`,
-    body: [
-      part("permisos", "Cuatro permisos independientes", ["En Webs, abre «Permisos y espacio». Para cada acción puedes marcar a todo el equipo, elegir puestos o añadir a personas concretas. Escribe por qué lo cambias y guarda. La revisión evita sobrescribir un cambio de otra persona.",
-        "Al principio, las personas internas pueden leer y los administradores del workspace de Plane pueden añadir, publicar y decidir. El puesto que alguien pide en su perfil no da permisos. Los invitados no entran. Solo el propietario de {MARCA} puede cambiar estas reglas."]),
-      part("clientes", clientText("Clientes y contenido público"), ["Asociar una web a un proyecto de Plane limita su catálogo y sus comentarios a quienes tienen acceso. Los archivos de las vistas previas son públicos y se abren sin sesión: incluye solo contenido que puedas compartir."]),
-      part("versiones", "Versiones y decisiones", ["Cada versión conserva sus archivos, etiqueta y enlace. Aprobar o descartar exige un comentario y registra persona, fecha y cambio de estado. Aprobar no publica la web y descartar no borra archivos. El comparador desplaza cada panel por separado."]),
-      part("claves", "Publicar y custodiar las claves", ["En cada web, «Subir versión» admite la web ya construida: una carpeta con su index.html, un index.html suelto o un archivo tar.gz de formato ustar con index.html en la raíz, hasta 25 MiB comprimidos y 100 MiB al abrir. Un ZIP o el código fuente no son una web construida.",
-        "La clave de publicación sirve solo para esa web. Se muestra una vez: guárdala fuera del repositorio. «Generar clave» anula la anterior, y «Anular la clave» impide seguir publicando con ella. Cambiar el permiso de publicación anula todas las claves. Los gestores autorizados pueden publicar también desde su sesión.",
-        "Una clave publica mientras pueda hacerlo quien la generó. Si una subida falla, su respuesta dice qué falta: que esa persona pulse «Conectar con Plane» o que alguien con permiso genere otra clave."]),
-      part("espacio", "Conservación y aviso de espacio", ["Se guardan todas las versiones. El aviso inicial se activa al superar 5 GB y el propietario puede ajustarlo en «Permisos y espacio». El aviso no elimina versiones ni sustituye el espacio disponible del servidor."]),
-      part("auditoria", "Auditoría", ["«Permisos y espacio» conserva quién cambió los permisos, cuándo y con qué comentario. El historial de cada versión registra sus decisiones. Las claves y sus hashes no aparecen en la auditoría."]),
-    ].join("\n") });
 }
 
 /** «Instala {marca} en tu móvil»: iPhone and Android side by side, then what the app keeps on the phone. The

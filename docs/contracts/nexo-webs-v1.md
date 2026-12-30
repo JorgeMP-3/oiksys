@@ -1,5 +1,7 @@
 # Webs: proposals of websites and their versions, `nexo-webs-v1`
 
+> Retired 30 December 2026. See [v2](nexo-webs-v2.md) for old links, uploads, stored data and rollback. This document describes the former service.
+
 The team uploads versions of a website it is making, looks at them at their own address and approves or discards them.
 Webs exists only if the installation has `vista` in `site.json`, the address that shows them; without it, 404. Below,
 `PORTAL` is `installation.origin` and `VISTA` is that address.

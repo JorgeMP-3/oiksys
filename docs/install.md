@@ -843,7 +843,7 @@ the account assignments survive. Whoever administers reviews them and reconnects
 
 ## Update and return
 
-**Before you update, look at [the keys of Webs](#keys-of-webs-when-plane-is-connected)** if this portal has Plane connected and something publishes in Webs by itself. Some of those keys stop until a person does something.
+If an older agency installation used Webs, keep its database and upload volume. [Returning to the earlier version](contracts/nexo-webs-v2.md) can reopen published links and make old keys usable again.
 
 Use a maintenance window. Keep the old checkout available. For private access check [Serve and the installer version](#private-access-through-tailscale-serve). For public access verify that both names have A records pointing to this server and no AAAA records. Allow old IPv6 DNS entries to expire before switching. Check out the next reviewed commit, use its backup command on the running installation and then update. Archives made before the inventory was introduced need the original matching restore command. Make a fresh checked copy before upgrading.
 
@@ -877,7 +877,7 @@ If a migration differs from the recorded database history, setup names the chang
 
 ### Keys of Webs, when Plane is connected
 
-This applies once, on the update that brings database migration 36. Without Plane or without Webs there is nothing to do.
+Historical instructions for installations still running Webs v1. The current version refuses every upload. This applied once, on the update that brought database migration 36. Without Plane or without Webs there is nothing to do.
 
 From then on a key publishes only while the person who made it may publish, and what Plane says of that person is kept from the last time they used the portal with Plane connected. The update starts with nothing kept. **Until that person connects Plane, their key answers 401** if the web belongs to a Plane project or either read or publish permission depends on Plane. **Signing in without connecting Plane does not bring it back.** Owners' keys keep working. For a web without a project, other keys keep working without a pause only when OikSys grants **both read and publish** locally, by role or by name.
 
