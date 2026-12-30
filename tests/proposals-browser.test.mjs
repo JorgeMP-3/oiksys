@@ -43,6 +43,14 @@ for (const { name, wide, launch, context } of browsers()) {
         for (const label of ["Crear las ocho tareas", "Descartar"]) assert.equal(await inSight(panel.getByRole("button", { name: label, exact: true })), true, label + " is in sight without going down");
         const foot = await panel.getByRole("button", { name: "Descartar", exact: true }).evaluate((one) => { const { x, bottom } = one.getBoundingClientRect(); for (let y = bottom + 24; y < innerHeight; y += 8) if (document.elementFromPoint(x, y)?.closest(".ok-changes-sheet")) return false; return true; });
         assert.equal(foot, true, "nothing of the list goes on under the buttons");
+        if (wide) {
+          // In a very wide window the lead is a column of its own, and this list is higher than it.
+          const usual = page.viewportSize();
+          await page.setViewportSize({ width: 2240, height: 910 });
+          assert.equal(await panel.evaluate((one) => one.scrollHeight > innerHeight), true, "it does not fit whole");
+          assert.equal(await inSight(panel.getByRole("button", { name: "Crear las ocho tareas", exact: true })), true, "the yes is in sight in a very wide window too");
+          await page.setViewportSize(usual);
+        }
         await shot("2-read");
         if (shots) await page.screenshot({ path: `${shots}/2-sight-${name.replace(/\W+/g, "-")}.png` });
         // Taking a picture in WebKit puts a style in the page, and the browser says that its policy forbids it.
