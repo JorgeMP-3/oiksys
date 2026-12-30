@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { listsOf } from "../public/_frame/v1/home-model.js";
-import { changeRows, createChanges, PROPOSALS } from "../public/_frame/v1/proposals-model.js";
+import { apartIn, changeRows, createChanges, PROPOSALS } from "../public/_frame/v1/proposals-model.js";
 
 const person = (name, id = null, photo = null) => ({ name, id, photo });
 const item = (title, who = [person("Mateo")]) => ({ title, who, due: null, labels: [] });
@@ -108,4 +108,17 @@ test("for some seconds the yes can be taken back, and a page that is late is tol
     await late.changes.decide(late.row(), "undo");
     assert.deepEqual([late.changes.problem(key), late.row().list.state], [what, "approved"]);
   }
+});
+
+test("what is not the same for the other clients is marked, a price whole and nothing else", () => {
+  const said = (text, ...others) => apartIn(text, others).map((one) => (one.apart ? `[${one.text}]` : one.text)).join("");
+  assert.equal(said("Diseño · Desayunos a 3,50 €", "Diseño · Desayunos a 4 €"), "Diseño · Desayunos a [3,50 €]");
+  assert.equal(said("Un taller desde 39 €. Se reserva.", "Un taller desde 45 €. Se reserva.", "Un taller desde 39 €. Se reserva."), "Un taller desde [39 €]. Se reserva.");
+  assert.equal(said("Fotos de Benimar y el logo nuevo", "Fotos de Cierzo y el logo nuevo de siempre"), "Fotos de [Benimar] y el logo nuevo");
+  assert.equal(said("Ven el sábado por la tarde", "Ven el viernes por la mañana"), "Ven el [sábado] por la [tarde]");
+  assert.equal(said("Dos palabras juntas aquí", "Otra cosa aquí"), "[Dos palabras juntas] aquí");
+  assert.deepEqual([said("igual", "igual"), said("solo"), said("", "algo"), said("algo", "")], ["igual", "solo", "", "[algo]"]);
+  const long = (word) => `${word} `.repeat(20_000), began = performance.now();
+  assert.equal(apartIn(long("uno"), [long("dos")]).filter(({ apart }) => apart).length, 1, "two long texts that share nothing");
+  assert.ok(performance.now() - began < 1000);
 });

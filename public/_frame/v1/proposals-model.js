@@ -31,6 +31,37 @@ function partOf(part, waits, mail, timeZone) {
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
 
+// A number with its euros is one word: what changes is the price, and not only its figure.
+const WORD = /\d+(?:[.,]\d+)*(?:\s?€)?|[\p{L}\p{N}]+|\s+|[^\p{L}\p{N}\s]/gu, MOST = 1_000_000, blank = (word) => !word.trim();
+/** Which words of the first are not in the second, in their order: true or false for each one. */
+function missing(mine, other) {
+  const marks = mine.map(() => false);
+  let from = 0, to = mine.length, end = other.length;
+  while (from < to && from < end && mine[from] === other[from]) from++;
+  while (to > from && end > from && mine[to - 1] === other[end - 1]) { to--; end--; }
+  const rows = to - from, columns = end - from;
+  // Two long texts that share nearly nothing are not compared word by word: all of what is between is another text.
+  if (rows * columns > MOST) return marks.fill(true, from, to);
+  const best = Array.from({ length: rows + 1 }, () => new Uint32Array(columns + 1));
+  for (let i = rows - 1; i >= 0; i--) for (let j = columns - 1; j >= 0; j--) best[i][j] = mine[from + i] === other[from + j] ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
+  for (let i = 0, j = 0; i < rows;) {
+    if (j < columns && mine[from + i] === other[from + j]) { i++; j++; } else if (j < columns && best[i][j + 1] >= best[i + 1][j]) j++; else marks[from + i++] = true;
+  }
+  return marks;
+}
+/** A text in pieces, `{ text, apart }`: `apart`, the words that are not the same in one of the others. */
+export function apartIn(text, others) {
+  const words_ = text.match(WORD) ?? [], marks = words_.map(() => false);
+  for (const other of others) missing(words_, other.match(WORD) ?? []).forEach((is, n) => { if (is) marks[n] = true; });
+  const pieces = [];
+  words_.forEach((word, n) => {
+    // The space between two words that change goes with them, and the one at an edge does not.
+    const apart = blank(word) ? Boolean(marks[n - 1] && marks[n + 1]) : marks[n];
+    if (pieces.length && pieces.at(-1).apart === apart) pieces.at(-1).text += word; else pieces.push({ text: word, apart });
+  });
+  return pieces;
+}
+
 /** One row for each list. What has been done whole is a notice; what waits for a yes, what is being done and what was left half done are for this person. */
 export function changeRows(body, timeZone) {
   if (!Array.isArray(body?.proposals)) invalid();
