@@ -87,6 +87,24 @@ export function toolReference(dir, name, address) {
   return id;
 }
 
+// Draft commits have the kit's address. The maker's details, if filled in, are in the saved manifest.
+function draftMaker(dir, tip) {
+  try { return JSON.parse(git(dir, ["cat-file", "blob", `${tip}:oiksys-modulo.json`])).dueno; }
+  catch { return null; }
+}
+
+// A tag on its own can point anywhere, including at a draft. Only extend a history of kit versions.
+function versionsOnMain(dir, main, refs) {
+  const versions = new Set();
+  if (!main) return versions;
+  for (const line of git(dir, ["log", "--format=%H %s", main]).trimEnd().split("\n")) {
+    const [id, label, version, extra] = line.split(" "), tag = `v${version}`;
+    if (label !== "Version" || extra !== undefined || !VERSION.test(tag) || refs.get(`refs/tags/${tag}`) !== id) fail("versionHistory");
+    versions.add(tag);
+  }
+  return versions;
+}
+
 /**
  * Uploads what was kept as a version of its repository, which is created the first time.
  * @returns {Promise<{ url: string, again: boolean }>} `again`: that same version was already there
@@ -138,17 +156,22 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
 
   const secret = login ? { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `http.${origin}/.extraHeader`, GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${login}`).toString("base64")}` } : {};
   git(own, ["fetch", "--quiet", "--no-tags", "--prune", remote, "+refs/heads/*:refs/there/*", "+refs/tags/*:refs/tags/*"], { env: secret });
-  const refs = new Map(git(own, ["for-each-ref", "--format=%(refname) %(objectname)"]).split("\n").filter(Boolean).map((line) => line.split(" ")));
+  const refs = new Map(git(own, ["for-each-ref", "--format=%(refname) %(objectname) %(*objectname)"]).split("\n").filter(Boolean)
+    .map((line) => { const [ref, id, peeled] = line.split(" "); return [ref, peeled || id]; }));
+  const main = refs.get("refs/there/main");
   // The maker may have had no account when a colleague first handed it in. Never trust a repository number
   // from an archive or use an unrelated folder of the colleague. Compare with the last actual upload.
   if (forwarded && refs.size === 0) {
     if (!existsSync(pending)) fail("emptyRepository", name);
   } else if (forwarded || (!created && record?.repositories !== address && !cameFrom(dir, remote))) {
-    const tip = refs.get("refs/there/main") ?? refs.get("refs/there/draft");
+    const tip = main ?? refs.get("refs/there/draft");
     if (!tip || reference(git(own, ["show", "-s", "--format=%B", tip])) !== tool) fail("nameTaken", url);
-    if (forwarded && refs.has("refs/there/main")) {
+    if (forwarded && main) {
       const owner = git(own, ["show", "-s", "--format=%ae", tip]).trim();
       if (owner !== manifest.dueno.correo) fail("nameTaken", url);
+    } else if (forwarded) {
+      const maker = draftMaker(own, tip);
+      if (!maker || maker.correo !== manifest.dueno.correo || maker.nombre !== manifest.dueno.nombre) fail("draftMaker");
     }
   }
   const done = (again) => {
@@ -171,16 +194,16 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
     git(own, ["push", "--quiet", remote, `${commit}:refs/heads/draft`], { env: secret });
     return done(false);
   }
-  const tag = `v${manifest.version}`, mine = tag.match(VERSION);
+  const versions = versionsOnMain(own, main, refs), tag = `v${manifest.version}`, mine = tag.match(VERSION);
   if (refs.has(`refs/tags/${tag}`)) {
+    if (!versions.has(tag)) fail("versionHistory");
     if (git(own, ["rev-parse", `refs/tags/${tag}^{tree}`]).trim() !== tree) fail("versionTaken", manifest.version);
     return done(true);
   }
-  const last = [...refs.keys()].map((ref) => ref.replace("refs/tags/", "").match(VERSION)).filter(Boolean).reduce((a, b) => (a && later(a, b) ? a : b), null);
+  const last = [...versions].map((version) => version.match(VERSION)).reduce((a, b) => (a && later(a, b) ? a : b), null);
   if (last && !later(mine, last)) fail("versionBehind", last[0].slice(1));
-  // Never inherit a default branch or a draft. Only the previous version can be a parent.
-  const before = last && `refs/tags/${last[0]}^{commit}`, who = manifest.dueno;
-  const commit = git(own, ["commit-tree", tree, ...(before ? ["-p", before] : []), "-m", `Version ${manifest.version}`, "-m", `Tool: ${tool}`],
+  const who = manifest.dueno;
+  const commit = git(own, ["commit-tree", tree, ...(main ? ["-p", main] : []), "-m", `Version ${manifest.version}`, "-m", `Tool: ${tool}`],
     { env: { GIT_AUTHOR_NAME: who.nombre, GIT_AUTHOR_EMAIL: who.correo, GIT_COMMITTER_NAME: who.nombre, GIT_COMMITTER_EMAIL: who.correo } }).trim();
   // Both or neither: a version is never half there.
   git(own, ["push", "--quiet", "--atomic", remote, `${commit}:refs/heads/main`, `${commit}:refs/tags/${tag}`], { env: secret });

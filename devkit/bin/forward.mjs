@@ -15,15 +15,25 @@ import { readZip } from "./zip.mjs";
 import es from "./es.mjs";
 
 const valid = (ok) => { if (!ok) throw new Error("invalid_tool"); };
-const safePart = (part) => part && part !== "." && !/[. ]$|[\\<>:"|?*\x00-\x1f\x7f]|\p{Cf}/u.test(part)
+const safePart = (part) => part && part !== "." && !/[. ]$|[\\<>:"|?*]/.test(part)
   && Buffer.byteLength(part) <= 200 && !/^(?:node_modules|\.git|(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?)$/i.test(part);
 const asset = (parts) => parts[0] === "dist" && parts.every((part) => /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/.test(part))
   && /\.(?:html|js|css|svg|png|webp|jpe?g|gif|ico|woff2|json|txt)$/i.test(parts.at(-1));
+
+// Never replay a control character or a line break from a received file, even in a refusal.
+class InvalidText extends Error {}
+const codePoint = (char) => "U+" + char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
+function checkText(value, field) {
+  const controls = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+  const char = typeof value === "string" && controls.exec(value)?.[0];
+  if (char) throw new InvalidText(es.invalidText(field, codePoint(char), field === "file" ? value.replace(controls, codePoint) : null));
+}
 
 function unpack(file, copy) {
   const paths = new Map(), files = [];
   let root, note;
   for (const [name, content] of readZip(file)) {
+    checkText(name, "file");
     const [folder, ...parts] = name.split("/"), relative = parts.join("/");
     root ??= folder;
     valid(/^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(root) && folder === root && parts.length && parts.every(safePart)
@@ -48,6 +58,9 @@ function unpack(file, copy) {
   const header = note?.match(/^<!-- oiksys-transfer-v1 ([0-9a-f-]{36}) ([0-9a-f]{40}) -->\n/);
   valid(header && files.includes("index.html") && files.includes("package.json") && files.includes("pnpm-lock.yaml"));
   const { errors, manifest } = checkManifest(copy);
+  checkText(manifest?.titulo, "title");
+  checkText(manifest?.dueno?.nombre, "maker");
+  checkText(manifest?.dueno?.correo, "mail");
   valid(!errors.length && manifest.nombre === root && manifest.tipo === "herramienta-ligera" && manifest.publicacion.nivel !== "personal");
   const { capabilities } = loadCatalogue();
   valid(manifest.capacidades.every((item) => capabilities.some((cap) => cap.id === item.id && cap.tipo === "lectura")));
@@ -63,14 +76,13 @@ export async function forward(file, approved) {
   try {
     let checked;
     try { checked = unpack(file, copy); }
-    catch { console.error(es.invalidArchive); return 1; }
+    catch (error) { console.error(error instanceof InvalidText ? error.message : es.invalidArchive); return 1; }
     const { files, manifest, reference, expected } = checked;
     const tree = kept(manifest, keep(manifest, copy, files, staging), staging);
     if (tree !== expected) { console.error(es.invalidArchive); return 1; }
     const code = createHash("sha256").update([REPOSITORIES, reference, tree].join("/")).digest("hex").slice(0, 12);
     if (!approved) {
-      console.log(es.goesUp(manifest, REPOSITORIES, files.filter((name) => !/^(oiksys|dist)\//.test(name)), []));
-      console.log(es.askSender(manifest, code));
+      console.log(es.askSender(manifest, REPOSITORIES, files.filter((name) => !/^(oiksys|dist)\//.test(name)), code));
       return 0;
     }
     if (approved !== code) { console.error(es.archiveChanged); return 1; }

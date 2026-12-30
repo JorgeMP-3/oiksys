@@ -1,4 +1,11 @@
 // What ./devkit says in the terminal: in Spanish, for the person who builds the tool.
+const claims = (m) => `Lo que dice el archivo
+  Título       ${JSON.stringify(m.titulo)}
+  Versión      ${JSON.stringify(m.version)}
+  Autoría      ${JSON.stringify(m.dueno.nombre)}
+  Correo       ${JSON.stringify(m.dueno.correo)}`;
+const fields = { file: "el nombre de un archivo", maker: "el nombre de la persona", mail: "el correo", title: "el título" };
+
 export default {
   // devkit: its help, and how each command is used
   help: `Uso: ./devkit <orden> …
@@ -76,15 +83,22 @@ Rellena oiksys-modulo.json (descripción y dueño) antes de proponerla.`,
   draftList: (url, files, left, code) => `Se guardará una copia privada en ${url}, sin entregarla.
 Estos son los archivos que se guardarán, además de la carpeta oiksys/ del kit:
 ${files.map((file) => "  " + file).join("\n")}
-${left.length ? "Se quedan en tu ordenador:\n" + left.map((file) => "  " + file).join("\n") + "\n" : ""}
+Al volver a guardarla, subiré los cambios de estos archivos sin preguntarte otra vez.
+${left.length ? "\nSe quedan en tu ordenador:\n" + left.map((file) => "  " + file).join("\n") + "\n" : ""}
 Comprueba que no haya nombres ni datos de clientes reales. ¿Guardo la copia?
 Todavía no se ha subido nada. Con tu sí, repite la orden con --confirmar ${code}`,
   saved: "He guardado una copia privada en la empresa para que puedas seguir en otro ordenador, sin entregarla.",
   notSaved: "No se ha guardado la copia.",
   // `entregar`
   invalidArchive: "No puedo entregar este archivo. Pide a quien hizo la herramienta que te envíe el ZIP original de la versión actual del kit, sin abrirlo ni modificarlo.",
+  invalidText: (field, code, path) => `No puedo entregar este archivo porque hay un carácter no permitido (${code}) en ${fields[field]}. Pide a quien te lo envió que lo quite y te lo vuelva a enviar.${path ? `\n\nLo que dice el archivo\n  ${JSON.stringify(path)}` : ""}`,
   archiveChanged: "El archivo o el destino ha cambiado. Vuelve a comprobar quién te lo envió antes de confirmar.",
-  askSender: (m, code) => `El archivo dice que ${m.dueno.nombre} (${m.dueno.correo}) hizo «${m.titulo}». El kit no puede comprobarlo.
+  askSender: (m, address, files, code) => `Se subirán los archivos de la lista, la página ya hecha (dist/) y la carpeta oiksys/ del kit a ${address}/${m.nombre}.
+
+${claims(m)}
+${files.map((file) => "  " + JSON.stringify(file)).join("\n")}
+
+El kit no puede comprobar quién hizo la herramienta. Comprueba que no haya nombres ni datos de clientes reales. Lo que se sube es difícil de borrar.
 ¿Te lo envió esa persona y quieres entregarlo en su nombre?
 Todavía no se ha subido nada. Solo con tu sí, repite la orden con --confirmar ${code}`,
   unsafeBuild: "Al preparar la página cambiaron los archivos originales o aparecieron datos personales. Revisa la herramienta antes de entregarla.",
@@ -155,13 +169,14 @@ Todavía no se ha subido nada. Enseña la lista a quien ha hecho la herramienta 
   questionUpload: "\n¿Entregarla? Se sube con tu cuenta. [s/N] ",
   notUploaded: "No se ha subido nada.",
   otherCode: "Ese código no es el de esta versión de la herramienta. Ejecuta otra vez ./devkit proponer <carpeta>, que enseña lo que se sube y da el código.",
-  handedIn: (m, url, who, page) => `Entregada: ${m.titulo}, versión ${m.version}.
+  handedIn: (m, url, who, page, forwarded) => `${forwarded ? claims(m) + "\n\nHerramienta entregada." : `Entregada: ${m.titulo}, versión ${m.version}.`}
 Todavía no la usa nadie. ${who ? `${who.name}, que administra vuestro OikSys,` : "Quien administra vuestro OikSys"} la tendrá en unos minutos en su Inicio, en «Te toca», y desde ahí la prueba, la publica o la devuelve: ${page}
 Está guardada en ${url}`,
-  handedInAlready: (m, url, page) => `La versión ${m.version} ya estaba entregada, igual que esta. Quien administra la tiene en su Inicio, en «Te toca», y si ya la publicó o la devolvió, en Herramientas: ${page}
+  handedInAlready: (m, url, page, forwarded) => `${forwarded ? claims(m) + "\n\nEsta versión" : `La versión ${m.version}`} ya estaba entregada, igual que esta. Quien administra la tiene en su Inicio, en «Te toca», y si ya la publicó o la devolvió, en Herramientas: ${page}
 Está guardada en ${url}`,
   notHandedIn: "No se ha entregado.",
   forwardingFailed: {
+    draftMaker: () => "No puedo entregarla hasta que quien administra vuestro OikSys aclare quién hizo la copia guardada.",
     nameTaken: () => "Ya hay otra herramienta con ese nombre. Pide a quien hizo la herramienta que le ponga otro nombre y te envíe el archivo nuevo.",
     emptyRepository: (name) => `El espacio de «${name}» está vacío. Avisa a quien administra vuestro OikSys para que compruebe si puede borrarlo y así puedas volver a intentarlo.`,
     git: () => "Se ha interrumpido la entrega. Vuelve a intentarlo en este ordenador con el mismo archivo.",
@@ -174,6 +189,7 @@ Está guardada en ${url}`,
     publicRepository: (url) => `Ese repositorio es público, y ahí no se sube nada: ${url}\nPide a quien administra que lo haga privado.`,
     versionTaken: (version) => `La versión ${version} ya se entregó con otros ficheros. Sube el número de version en oiksys-modulo.json y vuelve a proponerla.`,
     versionBehind: (last) => `Ya se entregó la versión ${last}, que es posterior. Pon un número mayor en version, en oiksys-modulo.json.`,
+    versionHistory: () => "Pide a quien administra vuestro OikSys que revise el historial de versiones antes de volver a intentarlo.",
     git: (said) => `Git no ha podido subirla:\n${said}`,
   },
   dry: "Con --seco no se deja ningún archivo ni se sube nada.",
