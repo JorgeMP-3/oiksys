@@ -9,6 +9,7 @@ const TITLES = {
   "plane-tasks.finish": (clients) => `Terminar una tarea de ${clients}`,
   "plane-tasks.handover": (clients, to) => `Pasar a ${to || "otra persona"} una tarea de ${clients}`,
   "plane-tasks.copy": (clients) => `Copiar una pieza a ${clients}`,
+  "appointments.move": (clients) => `Mover una cita de ${clients}`,
 };
 const nobody = "alguien sin nombre", first = (text) => text.replace(/^./, (letter) => letter.toUpperCase());
 

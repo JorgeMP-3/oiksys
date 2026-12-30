@@ -132,6 +132,7 @@ test("a change that this page has no words for has those of its program", () => 
   const [one] = answer().changes.lines, title = (own) => D.title({ ...one, app: one.app.name, clients: ["La oficina", "Isla Norte"], ...own });
   assert.equal(title({}), "Mover una cita: La oficina e Isla Norte");
   assert.equal(title({ purpose: null }), "Un cambio en Citas: La oficina e Isla Norte");
+  assert.equal(title({ change: "appointments.move@1", clients: ["La oficina"] }), "Mover una cita de La oficina");
   assert.equal(title({ change: "plane-tasks.handover@1", to: "" }), "Pasar a otra persona una tarea de La oficina e Isla Norte");
 });
 
