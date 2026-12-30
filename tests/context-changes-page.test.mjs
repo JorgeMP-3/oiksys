@@ -35,8 +35,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
       const read = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
       const arrived = async () => { await page.goto(company.address + HOME + "?ver=llegado"); await page.locator('.ok-list-area[aria-busy="false"]').waitFor(); };
       const opens = async () => { await line.locator(".ok-row-main").click(); await panel.locator(".ok-kept-text").waitFor(); return read(panel); };
-      // On a phone the panel takes the place of the list, and the page goes back.
-      const shut = async () => { await (wide ? panel.getByRole("button", { name: "Cerrar" }) : page.locator("[data-ok-back]")).click(); await panel.waitFor({ state: "detached" }); };
+      // On a phone what opens takes the place of the list, and the page goes back. On a computer the list is beside it, and nothing leads until one is chosen.
+      const shut = async () => { await (wide ? views : page.locator("[data-ok-back]")).click(); await panel.waitFor({ state: "detached" }); };
       const writer = await whoIs(api);
       await may(writer, [client]);
       await ok(api(`${at}/${id}`, "PUT", { version: 0, title: TITLE, text: OLD }));
@@ -50,10 +50,10 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
       await views.getByText("1").waitFor();
       await views.click();
       assert.equal(await line.count(), 1);
-      assert.match(await read(line), /^Cómo se piden las vacaciones La oficina · Lo cambió Lucía Roble/);
+      assert.match(await read(line), /Cómo se piden las vacaciones Lo cambió Lucía Roble.* · La oficina( L)?$/);
       const said = await opens();
-      assert.match(said, /Cambio en «Lo que sabemos».*Cómo se piden las vacaciones.*La oficina.*En la hoja de la entrada\. Contesta el mismo día\. Lo cambió Lucía Roble, hoy a las [\d:]+\. Falta confirmarlo\. Lo último confirmado Por correo, a Lucía\. Lo confirmó Mateo Lino, hoy a las/);
-      assert.equal(await page.evaluate(() => document.activeElement?.textContent), TITLE);
+      assert.match(said, /Cómo se piden las vacaciones.*La oficina.*En la hoja de la entrada\. Contesta el mismo día\. Lo cambió Lucía Roble, hoy a las [\d:]+\. Falta confirmarlo\. Lo último confirmado Por correo, a Lucía\. Lo confirmó Mateo Lino, hoy a las/);
+      if (!wide) assert.equal(await page.evaluate(() => document.activeElement?.textContent), TITLE);
       await shut();
       await list.getByText("No ha llegado nada nuevo").waitFor();
       await arrived();
@@ -72,7 +72,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
 
       // It changes again, with another title: it is new again. Without the permission nothing of it stays, not even open.
       await change(3, "Con la aplicación de fichar.", "Pedir vacaciones"); await arrived();
-      assert.match(await read(line), /^Cómo se piden las vacaciones La oficina · Lo cambió Lucía Roble/);
+      assert.match(await read(line), /Cómo se piden las vacaciones Lo cambió Lucía Roble.* · La oficina( L)?$/);
       assert.match(await opens(), /Pedir vacaciones.*Antes Cómo se piden las vacaciones Con la aplicación de fichar\./);
       await may(writer, []);
       await page.reload();

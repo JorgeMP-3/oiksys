@@ -38,7 +38,7 @@ for (const { name, launch, context } of browsers()) {
       assert.match(said["Falta algo que deberías ver"], /puede que no tengas permiso para verlo\. Dátelo en Administración\./);
       assert.match(said["Añadir una ficha en Clientes"], /Quien tiene permiso para ver todas las fichas también verá la nueva/);
       assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregúntaselo|\{|null|undefined/);
-      assert.match(said["Contar un problema y seguirlo"], /Los que cuenta tu equipo están en Inicio, en «Te toca»/);
+      assert.match(said["Contar un problema y seguirlo"], /Los que cuenta tu equipo están en Inicio hasta que alguien los contesta/);
       // Each one opens what it says, and what it names is there.
       const follow = async (title, link) => { await go(HELP); await page.locator(".ok-row-main", { hasText: title }).click(); await page.locator(".ok-panel").getByRole("link", { name: link }).click(); };
       await follow("Añadir una ficha en Clientes", "Abrir Clientes");

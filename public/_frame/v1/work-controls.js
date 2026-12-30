@@ -221,7 +221,7 @@ export function menu({ title, items, trigger }) {
 }
 
 export const loading = () => html`<div class="ok-wait" aria-hidden="true">${[0, 1, 2, 3, 4].map(() => html`<span><i></i><i></i></span>`)}</div>`;
-export const empty = ([title, text], more = nothing) => html`<div class="ok-none"><b>${title}</b>${text ? html`<p>${text}</p>` : nothing}${more}</div>`;
+export const empty = ([title, text], more = nothing) => html`<div class="ok-none">${title ? html`<b>${title}</b>` : nothing}${text ? html`<p>${text}</p>` : nothing}${more}</div>`;
 export const problemLine = (text, way = nothing, id = nothing) => html`<p class="ok-problem" role="alert" id=${id}><span>${text}</span>${way}</p>`;
 
 /** What has just been done, with the way back. It stays until the person closes it or does something else. */

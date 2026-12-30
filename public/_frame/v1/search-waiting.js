@@ -79,7 +79,7 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
       const lists = listsOf(said.flat(), { now: new Date(now()), timeZone: data.time_zone }), words = seen(text).split(/\s+/).filter(Boolean);
       // A group is shown whole: the one of the portal waits for its last source, which are all quick.
       const waits = new Set([...asked].filter((id) => !answers.has(id)).map(groupOf)), found = new Map(), more = [];
-      for (const view of ["mine", "arrived"]) for (const row of flat(lists, view)) {
+      for (const view of ["mine", "coming", "arrived"]) for (const row of flat(lists, view)) {
         // `offers:…` and `ads:…` come from one read, and are of the portal.
         const id = groupOf(row.source), item = itemOf(row, view), title = seen(item.title), all = `${title} ${seen(item.context)} ${seen(item.also)}`;
         if (waits.has(id) || !item.url || !words.length || !words.every((word) => all.includes(word))) continue;

@@ -29,7 +29,7 @@ const calm = (page) => page.waitForTimeout(600);
 const leaves = (page) => page.locator(".ok-ask-end").getByRole("button", { name: "Cerrar" }).click();
 const focused = (page) => page.evaluate(() => document.activeElement?.textContent ?? "");
 
-for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
   let browser, demo;
   // Each engine has a company of its own: the story begins with a client nobody has written about.
   before(async () => {
@@ -117,7 +117,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await nothing(id);
 
     await olga.page.goto(demo.address + HOME);
-    assert.match(await row(olga.page, QUESTION).innerText(), new RegExp(`${EMPTY}.*Pregunta Bea Ejemplo`, "s"));
+    assert.match(await row(olga.page, QUESTION).innerText(), new RegExp(`Pregunta Bea Ejemplo.*${EMPTY}`, "s"));
     await opens(olga.page, QUESTION);
     await writes(olga.page, ANSWER);
     const kept = panel(olga.page).locator(".ok-kept-text"), approve = button(panel(olga.page), "Aprobar");
@@ -136,7 +136,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
 
     await approve.click();
     await olga.page.locator(".ok-done", { hasText: "Contestado" }).waitFor();
-    assert.deepEqual([await row(olga.page, QUESTION).count(), await panel(olga.page).count()], [0, 0]);
+    assert.deepEqual([await row(olga.page, QUESTION).count(), await panel(olga.page).filter({ hasText: QUESTION }).count()], [0, 0]);
 
     await page.goto(`${demo.address}${HOME}?ver=llegado`);
     const told = row(page, QUESTION);
@@ -144,7 +144,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await told.locator(".ok-row-main").click();
     await panel(page).getByText(/^Contestó Olga Ejemplo, hoy a las /).waitFor();
     assert.equal(await panel(page).locator(".ok-known-text").innerText(), ANSWER);
-    await page.goBack();
+    // On a computer the list has not gone anywhere: its own way closes what is open.
+    await (wide ? page.getByRole("link", { name: /^Avisos/ }).click() : page.goBack());
     await panel(page).waitFor({ state: "detached" });
     await page.locator(".ok-list-area[aria-busy=false]").waitFor();
     // Read, it goes with the ones that were seen, once the list has been read again.
@@ -288,6 +289,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
       sent.splice(1);
       await desk.goto(demo.address + HOME);
       await row(desk, QUESTION).waitFor();
+      // Whoever has not touched anything sees each thing go to its place while it is read.
+      await desk.locator(".ok-list-area[aria-busy=false]").waitFor();
       let at = await middle(row(desk, QUESTION));
       if (touch) { await desk.evaluate((by) => scrollBy(0, by), at[1] - y); at = [x, (await middle(row(desk, QUESTION)))[1]]; assert.ok(Math.abs(at[1] - y) < 8, `the row is ${at[1] - y} from the button`); }
       await desk.evaluate(() => { globalThis.pressed = []; addEventListener("pointerdown", ({ timeStamp }) => globalThis.pressed.push(timeStamp), { capture: true }); });

@@ -39,12 +39,13 @@ const REQUESTS = {
  * @param {object} row  as it was when they pressed
  * @param {{ words?: string, seen?: string | null, last?: object | null, uuid?: () => string }} o  `words`, what they wrote; `seen`, the
  *   address of the picture that has loaded in front of them; `last`, the press before of this row
- * @returns {{ press: object } | { lacks: "picture" | "words" }}  what is missing before it can be sent
+ * @returns {{ press: object } | { lacks: "row" | "picture" | "words" }}  what is missing before it can be sent. `row`: it is not here any more, or it does not take that answer
  */
 export function pressOf(row, answer, { words = "", seen = null, last = null, uuid = () => crypto.randomUUID() } = {}) {
-  const { url, revision, answers } = row.answering, one = answers.find(({ id }) => id === answer), said = one.words ? words.trim() : "";
+  const { url, revision, answers = [] } = row?.answering ?? {}, one = answers.find(({ id }) => id === answer), said = one?.words ? words.trim() : "";
+  if (!one) return { lacks: "row" };
   // Nobody decides about what they have not seen: if the list was read again and it is another one, neither is it that one.
-  if (row.shows.picture && seen !== row.shows.picture.src) return { lacks: "picture" };
+  if (row.shows?.picture && seen !== row.shows.picture.src) return { lacks: "picture" };
   if (one.words && (!said || said.length > one.words.most)) return { lacks: "words" };
   const same = last && last.answer === answer && last.revision === revision && last.words === said;
   return { press: { url, revision, answer, words: said, past: one.past, key: same ? last.key : uuid() } };
@@ -81,7 +82,8 @@ const SAID = { finish: isDone, answer: isDone };
 export async function perform(send, action, row) {
   const [url, body] = REQUESTS[action](row);
   let answer;
-  try { answer = await send(url, body); } catch { return { ok: false, problem: { kind: "unknown" } }; }
+  // What somebody decided a moment ago arrives also when they leave the page before it has answered.
+  try { answer = await send(url, body, "POST", ...(SAID[action] ? [{ keepalive: true }] : [])); } catch { return { ok: false, problem: { kind: "unknown" } }; }
   const problem = answer.status >= 200 && answer.status < 300 ? (SAID[action]?.(answer) ?? null) : changeProblem(answer);
   return problem ? { ok: false, problem } : { ok: true, body: answer.body };
 }
@@ -91,8 +93,8 @@ export const wayOut = (problem) => ({ down: "retry", notSaved: "retry", unknown:
 export const problemText = (problem) => problem.text ?? T.problems[problem.kind] ?? T.problems.down;
 
 /** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. */
-export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST", { timeout: own = timeout } = {}) => {
-  const response = await ask(url, { method, signal: AbortSignal.timeout(own),
+export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST", { timeout: own = timeout, keepalive = false } = {}) => {
+  const response = await ask(url, { method, keepalive, signal: AbortSignal.timeout(own),
     headers: { "content-type": "application/json", "x-csrf-token": await csrf() }, body: JSON.stringify(body) });
   return { status: response.status, body: await response.json().catch(() => null) };
 };
