@@ -31,19 +31,24 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **A tool made with the kit** opens for a colleague with its figures, and says so when it cannot.
 - **[Installing in a private network](going-live.md#how-people-get-in)** with real mail, under the Tailscale name of the machine.
 - **An installed application can ask for more** in an update, with the yes of whoever installs. Nobody receives the new permission by it.
-- **[The panel of adverts](adverts.md),** installed: a person sees every advert of their clients, with its picture and its figures, all invented. It only reads. Reading Meta comes after the owner has used it.
+- **[The panel of adverts](adverts.md),** installed: a person sees every advert of their clients, with its picture and its figures, all invented. It only reads. They come [from an invented Meta](contracts/oiksys-adverts-v1.md) with their history, by themselves at night or with «Leer ahora». The first night alone, that of 30 December, went well in two companies.
+- **An update can add the places of an application:** it gains its place in Inicio, and keeps its history and its permissions.
 - **Creating a piece with its steps** in Plane from Tareas, and copying it to one or several clients. A step appears in Inicio when the one it waits for is finished.
 - **[An agent reads the tasks of Plane](agents-read-applications.md)** of its person, the same list as in Inicio, and the next appointment of a client in Citas. It reads from when they allow it in Mi perfil until they withdraw it.
 - **[Handing in a tool](tools-from-github.md#the-first-slice-8-hours),** its first part, in the example company: the agent hands it in, whoever administers opens it and publishes it, and a colleague has it.
 - **[An agent changes a task of Plane](agents-read-applications.md#version-2--16-more-hours):** it proposes to finish it or to hand it over, and it is done once, after its person says yes in «Te toca».
+- **The applications look like the rest of OikSys:** on a phone, Tareas, Citas, Campañas and Anuncios have the same tabs below as Inicio.
+- **[The tools a team hands in](tools-from-github.md)** also on an installed company, and an update and a restored copy keep them. The server builds each one again and refuses a page that does not come from its own code.
+- **Entering with the face or the fingerprint.** Codes stay for whoever cannot. The owner has still to try it on a real iPhone.
+- **[What could hurt somebody](https://github.com/JorgeMP-3/oiksys/issues/292) before real people come in,** as the reviews left it: ten points corrected. What is left there waits for the owner, for the day of the installation or has a date.
 
 Under way. A limit is when the work stops and what there is gets shown:
 
 | What | Ends when | Limit |
 |---|---|---|
-| **Entering with the face or the fingerprint** | The owner tries it on a real iPhone. Codes stay for whoever cannot | 23:00 |
-| **The applications look like the rest of OikSys** | On a phone, Tareas, Citas, Campañas and Anuncios have the same tabs below as Inicio | 30 December, 12:00 |
-| **[The tools a team hands in, on an installed company](tools-from-github.md)** | A restored copy and an update keep the tools and their permissions | 30 December, 14:00 |
+| **[Handing in a tool](tools-from-github.md), the whole story** | In the example company, a tool handed in appears by itself in «Te toca» of whoever administers, who publishes it or returns it with a reason, and can withdraw it later | 30 December, 14:00 |
+| **[Connecting GitHub from Administración](tools-from-github.md)** | An owner connects the organisation of the tools without a terminal, against the stand-in, and sees it connected | 30 December, 18:00 |
+| **Plane ready for the company's own server** | It installs from zero with one order, connected to OikSys, and a copy is restored in an empty place | 31 December, 18:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
 
@@ -55,7 +60,7 @@ In this order. The hours are of agents, and an estimate.
 |---|---|---|---|---|
 | 1 | **[OikSys on the company's own server](going-live.md)** | The owner signs in from their own devices, and the next day a restored copy has what they wrote | About 3 hours of the owner | The memory of that server, the private installation above and the owner's yes to turn it on |
 | 2 | **[Agents reach installed applications](agents-read-applications.md),** first Citas and the tasks of Plane | Marta's agent says which tasks she has in Plane and when the bakery comes next. Then it finishes a task or hands it over, once she says yes in the portal. The agent of somebody without that client gets nothing | All 48 hours are joined. What is left is the owner trying it | Nothing. The owner asked for Plane on 29 December, as very important |
-| 3 | **[Handing in a tool, through GitHub](tools-from-github.md)** | Nora's agent hands in the tool that it made for her, a repository in the company's organisation. Whoever administers tries it and publishes it, and Ana opens it. Nobody but the agent uses Git | 28 hours, in six parts. The first, of 8, is joined. The collector on an installed server is under way, and building again comes next | Before real data: an installed server that builds each tool again, and somebody who reads its code |
+| 3 | **[Handing in a tool, through GitHub](tools-from-github.md)** | Nora's agent hands in the tool that it made for her, a repository in the company's organisation. Whoever administers tries it and publishes it, and Ana opens it. Nobody but the agent uses Git | 28 hours, in six parts. The first, of 8, is joined. The collector on an installed server and building again are joined too | Before real data: an installed server that builds each tool again, and somebody who reads its code |
 | 4 | **[A trial with three people](going-live.md#the-first-two-weeks),** without client data | Two weeks have passed, and the line below is true or not | An hour of each person, and the owner's help on the first day | 1, and the owner: who they are and when. It waits for no second owner |
 | 5 | **[One way of working](one-way-of-working.md)** | Two people's agents follow the same steps, and the next day the change of one | 16 hours | 4, if people write one and somebody else goes back to it |
 | 6 | **One action, and one agent of the company** | A person approves one exact change in a program that the company uses, and it is done once | A new plan. [The first](https://github.com/JorgeMP-3/oiksys/pull/171) was twelve parts for a list that needs no agent, which is «Sin confirmar» | 4, which shows which action is worth it |
@@ -66,7 +71,7 @@ In this order. The hours are of agents, and an estimate.
 ## Waiting for the owner
 
 - **The trial:** how people will connect, who the three people are and when to start.
-- **The school:** whether [the installation](https://github.com/JorgeMP-3/oiksys/issues/89), [the tasks of Plane](https://github.com/JorgeMP-3/oiksys/issues/94), One answer and One request are good. Nothing stops for it.
+- **The school, in one walk:** since 29 December at 20:09 the invented school has what was joined that day, for one account and in five short parts. Whether it is good, together with [the installation](https://github.com/JorgeMP-3/oiksys/issues/89), [the tasks of Plane](https://github.com/JorgeMP-3/oiksys/issues/94), One answer and One request. Nothing stops for it.
 - **Later, each when it comes:** connecting a real account of adverts, a server for Plane, and which account pays for an agent of the company if it needs a model.
 
 ## Not now

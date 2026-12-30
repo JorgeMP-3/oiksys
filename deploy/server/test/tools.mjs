@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { chmodSync, chownSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, chownSync, existsSync, mkdtempSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
 import { gitHost, ORGANISATION } from "../../../test-support/git-host.mjs";
@@ -14,27 +14,31 @@ const docker = (...args) => run("docker", ...args);
 const api = "/api/admin/handed-in", menu = "/api/herramientas/v1", tool = "/m/resumen/";
 const revision = () => readFileSync(state + "/release/revision", "utf8").trim();
 
-function hand(host, scratch) {
+function author(host, scratch) {
   host.create("resumen");
-  const work = scratch + "/work";
-  mkdirSync(work + "/dist/assets", { recursive: true });
+  // Exercise the author's ordinary kit, independently of the server image and its build instructions.
+  run("tar", "-xzf", state + "/release/source.tar.gz", "-C", scratch, "devkit");
+  run(process.execPath, scratch + "/devkit/bin/devkit.mjs", "crear", "resumen", "--titulo", "Tres talleres de ejemplo");
+  const work = scratch + "/devkit/herramientas/resumen", file = work + "/oiksys-modulo.json";
+  const manifest = { ...JSON.parse(readFileSync(file, "utf8")), descripcion: "Un resumen con datos inventados.",
+    dueno: { nombre: "Nora Ejemplo", correo: "nora@workshop.test" }, publicacion: { nivel: "grupo", roles: ["member"] } };
   const git = (...args) => run("git", "-C", work, ...args);
   git("init", "-q");
-  writeFileSync(work + "/oiksys-modulo.json", JSON.stringify({
-    schema: "oiksys-modulo.v1", nombre: "resumen", titulo: "Resumen de ejemplo", descripcion: "Un resumen con datos inventados.",
-    tipo: "herramienta-ligera", ruta: tool, version: "0.1.0", dueno: { nombre: "Nora Ejemplo", correo: "nora@workshop.test" },
-    capacidades: [], permisos: [], datos_propios: null, publicacion: { nivel: "grupo", roles: ["member"] },
-  }));
-  writeFileSync(work + "/dist/index.html", '<!doctype html><html lang="es"><title>Resumen</title><body><script type="module" src="/m/resumen/assets/app-AbCd1234.js"></script></body></html>');
-  writeFileSync(work + "/dist/assets/app-AbCd1234.js", 'document.body.append("Tres talleres de ejemplo");');
-  git("add", ".");
-  git("-c", "user.name=Workshop", "-c", "user.email=build@workshop.test", "commit", "-qm", "Hand in the summary");
-  git("tag", "v0.1.0");
-  git("push", "-q", host.folder("resumen"), "refs/tags/v0.1.0");
+  run("pnpm", "--dir", work, "install", "--frozen-lockfile", "--ignore-scripts");
+  return (version, change) => {
+    writeFileSync(file, JSON.stringify({ ...manifest, version }));
+    run("pnpm", "--dir", work, "run", "build");
+    if (change) writeFileSync(work + "/dist/index.html", "<!-- edited by hand -->", { flag: "a" });
+    git("add", ".");
+    git("add", "--force", "dist/index.html", "dist/assets");
+    git("-c", "user.name=Workshop", "-c", "user.email=build@workshop.test", "commit", "-qm", "Hand in the summary");
+    git("tag", "v" + version);
+    git("push", "-q", host.folder("resumen"), "refs/tags/v" + version);
+  };
 }
 
 function isolated(key) {
-  for (const service of ["portal", "publisher", "collector"]) {
+  for (const service of ["portal", "publisher", "collector", "rebuilder"]) {
     const name = "oiksys-" + service + "-1";
     const mounts = JSON.parse(docker("inspect", "-f", "{{json .Mounts}}", name));
     const has = (path, writable) => mounts.some(m => m.Destination === path && m.RW === writable);
@@ -42,7 +46,13 @@ function isolated(key) {
     if (service !== "portal") assert.equal(docker("inspect", "-f", "{{.HostConfig.NetworkMode}}", name), "none");
     if (service === "portal") assert.ok(has("/tools", false) && has("/run/collector", false) && has("/run/publisher", false));
     if (service === "publisher") assert.ok(has("/tools", true) && has("/tools/.handed-in", false));
-    if (service === "collector") assert.ok(has("/incoming", true) && !has("/tools", true));
+    if (service === "collector") assert.ok(has("/incoming", true) && has("/run/rebuild", false) && !has("/tools", true));
+    if (service === "rebuilder") {
+      assert.deepEqual(mounts.map(m => m.Destination), ["/run/rebuild"]);
+      const limits = docker("inspect", "-f", "{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}}", name);
+      assert.equal(limits, "true 1073741824 1073741824 1000000000 64");
+      assert.equal(docker("exec", name, "ls", "-A", "/work"), "");
+    }
     const { stdout, stderr } = spawnSync("docker", ["logs", name], { encoding: "utf8" });
     assert.ok(!(stdout + stderr).includes(key));
   }
@@ -83,17 +93,32 @@ export async function toolsWalk({ admin, employee, origin, step }) {
   try {
     chownSync(socket, 1000, 1000);
     chmodSync(socket, 0o600);
-    hand(host, scratch);
+    const hand = author(host, scratch);
+    hand("0.1.0", true);
     await home(admin);
     await home(employee);
     assert.equal((await member(api)).status, 403);
     assert.equal((await member(api + "/look", "POST", {})).status, 403);
     assert.deepEqual((await member(menu)).body.herramientas, []);
     await admin.goto(gallery);
-    at("Open the trial as the owner");
-    const look = admin.waitForResponse(r => r.url() === origin + api + "/look");
-    await admin.getByRole("button", { name: "Mirar ahora" }).click();
-    const found = await (await look).json();
+    async function look() {
+      const response = admin.waitForResponse(r => r.url() === origin + api + "/look", { timeout: 80_000 });
+      await admin.getByRole("button", { name: "Mirar ahora" }).click();
+      return (await response).json();
+    }
+    at("Refuse the page edited by hand and explain why on the card");
+    const viewport = admin.viewportSize();
+    await admin.setViewportSize({ width: 390, height: 844 });
+    const rejected = await look();
+    assert.equal(rejected.tools[0]?.reason, "build_mismatch");
+    assert.equal(rejected.tools[0].state, "refused");
+    assert.ok(!rejected.tools[0].open && !rejected.tools[0].digest);
+    await admin.getByText(/La página entregada no coincide/).waitFor({ timeout: 5000 });
+    assert.equal(await admin.getByRole("button", { name: /Publicar para/ }).count(), 0);
+    await admin.setViewportSize(viewport);
+    at("Open the unmodified kit build as the owner");
+    hand("0.2.0", false);
+    const found = await look();
     assert.equal(found.state, "ok");
     assert.equal(found.tools[0]?.state, "new");
     assert.ok(!JSON.stringify(found).includes(key));

@@ -144,6 +144,11 @@ the day, the state, the priority and «Abrir en Plane», which leads to its shor
 *Proved:* (T) each row of the table; a project of 2,500 tasks with one of the person on each page; tasks shared, finished, cancelled and of others; between two pages, a task created, and one archived while another comes back; a key that dies between its check and the reading. (P) a
 large invented project, measured once: how long it takes, and whether 1,000 for each page is right.
 
+Tareas includes the year when a calendar date belongs to a different year from the company's `today`.
+This applies to the list, detail, renewal notice and the dates in the text of a ready step, including the
+compact wording sent to Inicio. Date-only values stay on the same calendar day. The agent's ISO dates
+and the sorting order stay the same.
+
 #### Waiting for another step
 
 The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits for which (`waits`). Without that, everything is as above. With it, a person who opens Inicio sees what waits for them and nothing that cannot be done yet:
@@ -318,6 +323,14 @@ It is read once from beginning to end, and **only what is known is written again
 *Proved:* (T) two people and two clients; a step of somebody who may not read the original, and then may; somebody who may in OikSys and not in Plane; a copy of a copy; Plane that does not answer; finishing it; 800 days; a record of 1.3.0. (P) who is told in Plane 1.5.1: one notice for each other person, none for whoever creates.
 
 ### What is said of a change, and what is recorded
+
+If Tareas cannot open or initialize `/data/tasks.db`, it starts read-only. Health, Inicio, the personal
+list, agent reads and task details still work with the same permissions. The list includes `readOnly: true`
+and a warning. Unfinished pieces and local copy history are unavailable. Creation, copying and handover
+are not offered. A finish from Inicio says «No se ha guardado.» All three change endpoints return
+503 `unavailable` before sending anything to Plane, including changes approved in Te toca.
+There is no temporary replacement for the record. Check disk space and the file, then restart Tareas.
+A later cleanup failure does not stop the server. Writes still require a durable record before sending.
 
 - **`result_unknown` is not a no.** The page says that nobody knows whether it was saved, and reads again. Neither the application nor the way out sends it twice. A hand-over whose answer was lost is no longer theirs when the page reads it again: if the last thing that this person did to that task from here was to hand it over, and Plane did not refuse it, the 404 is `handed_over` and the page says «Esa tarea ya no es tuya.» It does not say why, because somebody may have changed it in Plane since
 - One line before sending and another with the result: the moment, the person, the action, the client, the project, the task, who receives it, and `sent`, `done`, `refused` or `unknown`. Never the title.

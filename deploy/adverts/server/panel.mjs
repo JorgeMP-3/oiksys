@@ -29,7 +29,7 @@ export function read({ clients, dates }) {
     campaigns.push(campaign);
     for (const advert of one.adverts) {
       const own = assess(advert.days, target, from);
-      adverts.push({ ...advert, campaign, client, where, stopped: advert.ends !== null, own: own.verdict, judged: own.days });
+      adverts.push({ ...advert, campaign, client, where, stopped: advert.ends !== null || !!advert.paused, own: own.verdict, judged: own.days });
     }
   }
   return { dates, campaigns, adverts };
@@ -72,7 +72,8 @@ export function chosenCampaigns({ campaigns }, choice) {
 
 function card(one, period) {
   const { id, client, where, format, text, picture, stopped } = one;
-  return { id, client, where, format, text, picture, stopped, ...add(period), warning: warning(one),
+  return { id, client, where, format, text, picture, stopped, ...add(period), warning: one.absent ? null : warning(one),
+    ...(one.absent ? { absent: one.absent } : {}),
     ...(format === "search" ? { site: one.site, body: one.body } : {}) };
 }
 
@@ -91,9 +92,10 @@ export function look({ dates, adverts }, choice) {
   const period = dates.slice(-choice.days), from = period[0], earlier = dates.at(-2 * choice.days);
   const daily = new Map(period.map(date => [date, { Meta: [], Google: [] }]));
   const shown = [], now = [], before = [];
-  let silent = 0;
+  let silent = 0, comparable = !!earlier;
   for (const one of adverts) {
     if (!fits(one, choice)) continue;
+    if (one.since && one.since > earlier) comparable = false;
     const current = [];
     for (const day of one.days) {
       if (day.date >= from) {
@@ -102,7 +104,7 @@ export function look({ dates, adverts }, choice) {
       } else if (earlier && day.date >= earlier) before.push(day);
     }
     const item = card(one, current);
-    if (item.spent === 0 && !item.missing) silent++;
+    if (item.spent === 0 && !item.missing && !one.absent) silent++;
     else { shown.push({ ...item, starts: one.starts }); now.push(...current); }
   }
   const compare = ORDERS[choice.order];
@@ -116,5 +118,5 @@ export function look({ dates, adverts }, choice) {
     }
     return day;
   });
-  return { adverts: shown.map(({ starts, ...item }) => item), silent, now: add(now), before: earlier ? add(before) : null, byDay };
+  return { adverts: shown.map(({ starts, ...item }) => item), silent, now: add(now), before: comparable ? add(before) : null, byDay };
 }

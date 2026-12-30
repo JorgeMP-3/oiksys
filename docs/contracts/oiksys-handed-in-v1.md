@@ -10,12 +10,14 @@ answers 404 at these addresses until the operator enables [handed-in tools](../i
 | | Has the key | Reaches the Git host | Writes the folder of tools | Decides who may |
 |---|---|---|---|---|
 | The collector, `deploy/herramientas/collector.mjs` | Yes | Yes, only its API, and only to read | `.handed-in/` | No |
+| The installed rebuilder, `deploy/rebuild/server.mjs` | No | No | No | No |
 | The publisher, `deploy/herramientas/publisher.mjs` | No | No | The published tools | No |
 | The portal | **No** | No | No | Yes |
 
 Only the collector mounts the organisation key. The server stores it in a mode-0400 file inside the private
-installation, including in its private backup. The portal can tell it «look now», and it answers how it went. It
-is in no answer, page, log or file of the folder.
+installation, including in its private backup. Each new key is staged inside the installation in a private
+directory. After a cut, `start` removes any unfinished staging before backups resume. The portal can ask the
+collector to look now and receive a status. The key stays out of responses, pages, logs and trial files.
 
 ## What the collector leaves
 
@@ -24,7 +26,7 @@ is in no answer, page, log or file of the folder.
 <OIKSYS_BFF_HERRAMIENTAS_DIR>/.handed-in/<digest>/     the built page and the manifest of a version
 ```
 
-- **A version is a tag, `v0.1.0`.** The collector writes down its commit and brings its files once. It runs none.
+- **A version is a tag, `v0.1.0`.** The collector pins its commit and fetches files only when it needs a copy. It runs none.
 - **`digest`** is the SHA-256 of the paths and the bytes of that copy, the same one with which a tool is
   [registered](oiksys-caja-v1.md#what-is-published). Publication checks every byte. When serving files, a bounded cache reuses a digest only while every path, inode,
   size, change time and modification time still match. The portal checks the registry and permissions on every use.
@@ -42,14 +44,36 @@ is in no answer, page, log or file of the folder.
 - Each look has a 70 second request deadline, 5,000 requests and 120 MB of response bytes. A JSON reply has at most
   4 MB. A version may visit 500 commits. Each tree allows 2,000 entries, 5 MB per file and 40 MB in all. File bytes
   must match both the declared length and Git blob ID. The collector drains outstanding requests on failure.
-- The three newest accepted trials per repository stay on disk. A successful index replacement precedes reclamation.
-  Older numbers and commits are remembered. A discarded trial is no longer available and answers 404. Published
-  versions and interrupted publications have independent copies.
+
+### Space for trials
+
+All repositories share 256 MiB of retained trials, up to three versions each. A look admits at most 128 MiB
+more, with 64 MiB allowed for one version being checked. The current and replacement indexes have a limit of
+32 MB each. Together these fit within 512 MiB. Each copy is charged for its directories and files, using the
+larger of allocated blocks and file length with a minimum of 4 KiB per entry. On an installation, the separate
+checkout in memory is bounded by the collector's 96 MiB temporary filesystem. During a rebuild the staged
+copy is already included in the 64 MiB reservation. The compiler has a separate 128 MiB filesystem in memory.
+Together these allowances stay below 768 MiB including the two temporary filesystems.
+
+Before fetching a version and again before staging it, the collector requires 512 MiB free for other services
+plus the 64 MiB stage and 32 MB index, and at least 8,192 free inodes where reported. A small disk can hit this
+reserve before the shared quota. The next look releases older trials to make room. If even the index replacement
+cannot fit, the last complete index stays in place. `oiksys status` reports the directory's actual KiB.
+
+A complete listing removes the copies of deleted repositories. A limited listing cannot prove a deletion.
+A successful index replacement precedes reclamation. After a cut, the next look removes leftover staging and
+unreferenced copies before downloading. Published versions and interrupted publications have independent copies
+outside this quota. Their permissions stay in force.
+
+A pass that reaches the arrival limit rotates the starting repository on the next look. When one repository consumes the request, time or
+byte budget, the next look begins after that repository, even when it had no accepted version. First copies take precedence over second and third
+copies, newest arrivals first within a round. A reclaimed trial answers 404. Its version number and original
+commit remain pinned. A missing latest trial can come back only from that commit with the same digest.
 
 ## The addresses
 
 With the session of whoever administers (`can_manage_roles`): 403 for anybody else, and 404 without a collector.
-`/auth/session` carries `handed_in: true` only for whoever administers a company with one, and the page asks nothing without it. The two
+`/auth/session` carries `handed_in: true` only for whoever administers a company with one, and the page asks nothing without it. The
 `POST` carry `Origin` and `X-CSRF-Token`.
 
 | Address | What |
@@ -57,8 +81,12 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 | `GET /api/admin/handed-in` | The list below |
 | `POST /api/admin/handed-in/look` | Looks now, and answers with the list |
 | `POST /api/admin/handed-in/publish` | `{"repository": 123, "digest": "<64 hex>"}`, with `"who"` if the row has it, and nothing else. Answers `{id, name, version, again}`; `again`, if it already was published |
+| `POST /api/admin/handed-in/return` | `{"repository": 123, "digest": "<64 hex>", "reason": "…", "reader": "<id>" or null}`: [returning it](#returning-it). Answers `{version, reader}`, with the name |
+| `POST /api/admin/handed-in/withdraw` | `{"repository": 123, "version": "0.1.0"}`, with `"holds"` if the row has it: [withdrawing it](#withdrawing-it). Answers `{id, name, version}` |
+| `GET /api/bff/v1/handed-in` | [What waits in Inicio](#in-inicio), for each person of the team |
 | `GET /api/admin/handed-in/<digest>` | `{"schema_version": "oiksys-herramientas.acceso.v1", id, nombre, version}`, with the digest as `id`: the page of a trial asks before each read |
-| `GET /m/<name>/~<digest>/` | That version, open in [the box](oiksys-caja-v1.md) before it is published |
+| `GET /m/<name>/~<digest>/` | That version, open in [the box](oiksys-caja-v1.md) before it is published. `?como=vera` or `?como=leo`: [as an invented person](#as-an-invented-person) |
+| `GET /api/bff/v1/handed-in/<digest>/<person>/<capability>` | What that version reads there: the invented answer |
 
 ```json
 {
@@ -68,9 +96,9 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
   "more": false,
   "tools": [{
     "repository": 773900570, "name": "gasto-por-cliente", "version": "0.2.0", "moved": false, "notices": [], "state": "update",
-    "title": "Gasto por cliente", "text": "…", "owner": "Nora Ejemplo", "digest": "<64 hex>", "open": "/m/gasto-por-cliente/~<64 hex>/",
+    "title": "Gasto por cliente", "text": "…", "owner": "Nora Ejemplo", "arrived": 1798541990000, "digest": "<64 hex>", "open": "/m/gasto-por-cliente/~<64 hex>/",
     "reads": ["anuncios.totales"], "everybody": false, "roles": [{"id": "studio", "label": "Estudio"}],
-    "published": {"version": "0.1.0"}, "twins": [],
+    "published": {"version": "0.1.0"}, "twins": [], "reader": {"state": "one", "id": "…", "name": "Nora Ejemplo"}, "returned": null,
     "stops": {"roles": [{"id": "paid", "label": "Paid Media"}], "people": []},
     "begins": {"roles": [{"id": "studio", "label": "Estudio"}], "people": []}, "who": "<64 hex>"
   }]
@@ -78,19 +106,24 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 ```
 
 - There is one row for each repository, with its last version. `looked` is `null` if it has never been looked at.
-- `state` of the list: `ok`, `never`, `unreachable`, `key_refused` or `failed`. `more`: there are more repositories than
+- `state` of the list: `ok`, `never`, `unreachable`, `key_refused`, `disk_low` or `failed`. `more`: there are more repositories than
   fit, so one may be missing.
-- `state` of a tool: `new`, `update`, `published` or `refused`. A refused one says its `reason`, and has neither `digest`
+- `state` of a tool: `new`, `update`, `published`, `withdrawn` or `refused`. A refused one says its `reason`, and has neither `digest`
   nor `open` unless it is the name that clashes: `public`, `secret`, `personal`, `writes`, `other_version`, `too_big`,
-  `strange_files`, `invalid`, `damaged`, `archived`, `nobody`, `no_version` (none arrived), `name_in_use` or `renamed`.
+  `strange_files`, `invalid`, `build_pending`, `build_failed`, `build_mismatch`, `copy_evicted` (trial reclaimed), `damaged`, `archived`, `nobody`, `no_version` (none arrived), `gone` (in use, and its repository is deleted), `name_in_use` or `renamed`.
 - `notices` is what did not arrive from that repository: `unread` (these `versions`, or none if not even the list could be
-  read), `tag` (a later one that is not a version, like `v0.1`), `more_versions` or `archived`.
+  read), `tag` (a later one that is not a version, like `v0.1`), `more_versions`, `archived`, `disk_low`, `copy_turn` or `look_limit`. The last three name the first deferred `version` and retry automatically.
 - `name` is the repository, and the page shows it on each card. `twins`: the other repositories whose tool, not refused,
-  has the same name or the same title.
+  has the same name or a title that looks the same. Spaces, capitals, accents, invisible signs and letters of another
+  alphabet do not make two titles different.
 - `stops` and `begins`, only in an `update`: who stops having the tool if it is published, and who begins. `people` are
   the ones with a permission of their own; their `label` is `null` if they have no name that can be shown. `who` names
   that change, and is `null` if there is none.
+- `has` and `holds`, only with something `published`: who has it now, and the name of that, for withdrawing it.
+- `withdrawn` is `{version, at, by}` while the tool is withdrawn, also in an `update`. There, `begins` is everybody who will have it.
 - `owner` is what the manifest says. It proves nothing and gives no permission.
+- `reader` and `returned`, only in a `new` or an `update`: who would read why it is returned, and what was said if it was
+  (`{reason, at, by, reader}`, with names). `arrived` is when its copy came.
 
 ## Opening it
 
@@ -102,6 +135,20 @@ The box, its policies and its guard are the ones of a published tool. What chang
   answers them with the address of the trial in its place, and the policy lets it load nothing else. So a trial never
   mixes with the files of the version in use. The copy is not changed.
 - Code, styles and images answer without a session, as those of a published tool do, to whoever knows the digest.
+
+### As an invented person
+
+Whoever administers tries a version as **Vera** or as **Leo**, who are invented and have no client in common, and as themselves.
+It is not a way to look as a real person of the company.
+
+- **The page of an invented person has no address of a real read.** Its box is given, for each capability that the manifest declares,
+  the address of its invented answer, with the parameters of the capability in the query. A `como` that is not one of the two opens
+  nothing, so that real data is never taken for invented.
+- **The answers are those of the kit** (`devkit/simulator/`), also in a company with real clients: the portal carries only the files
+  that write them. What answers receives neither the database, nor the session, nor a way out (`src/invented.mjs`).
+- **What has no invented answer** answers 503 `no_invented_answer`, and the page says above the box what is missing, before anything
+  is opened. So does a read of an installed application, whose answers only that application knows.
+- Only whoever administers, on each read, and only while that version is kept.
 
 ## Publishing it
 
@@ -127,10 +174,92 @@ A live version with the same number and different files is refused as `other_ver
 
 Of each version published this way, `tool_bundles` keeps the commit, who published it and when.
 
-## What it does not prove
+## Returning it
 
-That the page comes from the code beside it: whoever made the tool built it. Building it again is a later part of the
-plan, and comes before any real data. Until then, only invented tools.
+Whoever administers returns the last version of a tool, with the reason, up to 1,000 characters. **Returned is not refused:** it leaves
+«Te toca», its card says so with the reason, and it can still be published.
+
+- **Who reads the reason.** `reader` is `{state, id, name}`: `one`, if a single active person of the team signs in with the address that the manifest
+  says (`dueno.correo`, against the verified one of [their account](oiksys-directorio-v1.md)) and the company has a name for them; `nobody` or `many` in any other case.
+  The page says that name, or that nobody can be told apart, before anything is sent. The request carries the identifier, or `null`. If it is another by
+  then, 409 `reader_changed` and nothing is kept.
+- **It gives no permission.** That person reads the reason, the title and the version in their Inicio, and cannot open the trial.
+- With `null`, the reason stays only on the card, for whoever administers to pass on.
+- 400 `invalid_reason` without one. 409 `another_version` (a later one arrived), `already_returned` or `already_published`. A publication and a return of the
+  same version wait for each other, and the second one sees what the first one did.
+- It is kept in `oiksys_tool_returns`, one row for each version, with who returned it and when.
+
+## Withdrawing it
+
+Whoever administers takes a tool in use away from everybody, in **Herramientas**, which is in their Menú completo in a company with a collector. It leaves every menu, its address does not open, and a page that was
+open reads nothing more: [the box](oiksys-caja-v1.md) asks before each read, and closes. **Nothing is deleted.**
+
+- **Its registration becomes `retired`**, with `withdrawn_at` and `withdrawn_by`. Its files, its versions, the link to the last one and
+  the permission of each role and person stay as they were, and cannot be changed meanwhile. It is in the database, so a restart, an update
+  and a restored copy keep it. The previous versions of the program read `retired` as not published.
+- **Publishing it again** (`POST …/publish`, with the same version or a later one) gives it back its identity and its permissions. With the same
+  version nothing else is written. A later one goes by the rules of [a change](#publishing-it), and the tool is withdrawn until its last step.
+- **Its name stays its own.** Another repository gets `name_in_use`.
+- **The limit is that of publishing.** If somebody who administers has it, only an owner withdraws it or publishes it again: 403 `own_permissions`.
+- 409 `another_version` if the version in use is another by now, and `who_changed` if who has it is. 404 `not_published`.
+
+## In Inicio
+
+`GET /api/bff/v1/handed-in` answers `{schema_version, arrived, returned}`. 404 without a collector, and 403 for a guest.
+
+- **`arrived`**, only for whoever administers and empty for the rest: the tools in `new` or `update` that have not been returned, as in the list. One that is withdrawn is not there, and its next version is.
+  They are in «Te toca», where they are read, opened, published and returned.
+- **`returned`**, what was returned to whoever asks: `{id, version, title, reason, at, by}`, with the digest as `id`. Nobody gets what was returned to another
+  person. It is in their «Te toca», and leaves by itself when a later version arrives or that one is published.
+
+An installed company looks for new versions every five minutes, and the example, whose host is on the same computer, every five seconds. Inicio reads its sources again when somebody comes back to the page, and every two minutes.
+
+## Rebuilding on an installed server
+
+The installed collector sends the [kit's list of source files](../../devkit/bin/pack.mjs) from that commit over a
+private Unix socket. It leaves out `dist/`, the expected fingerprint, Git metadata and everything outside that list.
+The server image contains the dependencies of its own light-tool template, installed from the frozen lockfile with
+install scripts disabled. The job uses the release's Vite and UI plugins. It skips package scripts, installs, and
+discovery of Vite and PostCSS configuration. The example company has no rebuild service.
+
+The ordinary kit build was byte-for-byte reproducible in separate directories and in the isolated image.
+After the compiler exits, the supervisor checks the resulting tree independently. It refuses links, special files
+and oversized output. It returns only `failed` or the SHA-256 of every served file in sorted path order, with
+each file prefixed by the JSON array of its relative path and byte length and a newline. Vite's private `.vite/`
+metadata is ignored. The collector compares the whole page, including extra or missing assets. Only a match yields
+`rebuilt: true` and a trial. The trial's own digest also covers the original manifest.
+
+- `build_mismatch` means the submitted page differs from what its source produced.
+- `build_failed` means missing input, a build failure or invalid output. An older delivery that lacks the source,
+  uses extra packages or needs a different kit may fail either check. Use the current kit and its dependencies,
+  increment the version and run `./devkit proponer` again. The same number always keeps its result.
+- `build_pending` closes an older cached trial immediately on upgrade, including bookmarked trials and publication
+  requests. While the tag is listed, the collector retries its original commit and requires the original digest
+  even if the tag moved. If the commit is unavailable, submit a new version. A lost connection to the builder is
+  retried. It can never count as a match.
+
+Already published copies and grants survive upgrades. A later delivery can complete an interrupted publication
+without activating an unchecked earlier page. A successful comparison establishes reproducibility. The code
+itself can still be harmful. Use invented data only and [review what it does](oiksys-caja-v1.md#known-limit).
+
+### What the compiler can do
+
+**Assume arbitrary code execution.** For example, a Tailwind `@plugin` directive in CSS can load JavaScript from
+the repository. Every job runs as UID and GID 65534 without capabilities or permission to gain privileges. The
+container has no external network, database, Docker socket, site, key or tool folders. Its only shared volume holds
+the supervisor's socket (0660 in a 0710 folder, root and the collector group). The compiler cannot enter that
+folder. Only the supervisor can change UID and GID. It discards the compiler's output streams.
+
+The read-only image has a 128 MiB scratch filesystem in memory, at most 8,192 inodes, one CPU, 1 GiB of RAM,
+no swap and 64 tasks. The supervisor runs one build at a time, checks for surviving processes before reading
+the result and clears the workspace with a fresh unprivileged process. Cleanup restores the original permissions
+of the scratch mount even when the previous job left no files. A cut in the input, a 35-second timeout, surviving
+processes or a failed cleanup ends the container and discards the scratch filesystem. Docker restarts it. The next
+request allows up to four seconds for a missing or closed listener to return within its 40-second deadline.
+A build already submitted is never repeated on a lost reply. No build state enters a backup.
+
+On a disposable Linux host with local Docker, run `node deploy/server/test/rebuilder.mjs` as root from a committed
+checkout. It checks a successful build after each of a read-only workspace, an interrupted input and a leftover process.
 
 ## Installed services
 

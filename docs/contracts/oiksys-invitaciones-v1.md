@@ -212,9 +212,15 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
   the session, the link is still good and the person starts again from the first page. It ends before that if somebody goes
   on with another link there, signs in, or leaves by «¿No eres tú?» or «Volver al portal». From then on the link, the history
   and the open tab say that the link no longer works and to ask whoever sent it for another. Nothing of a password or a
-  second factor left halfway remains valid. During those 15 minutes, and if nobody does any of that, whoever uses that
-  browser can go on with it. An invitation that ends this way is still `sent`, so it can be sent again. The same holds for
-  a link of `recover`.
+  second factor left halfway remains valid. An invitation that ends this way is still `sent`, so it can be sent again. The
+  same holds for a link of `recover`.
+- **Whoever loads that page again is not in with what the person chose.** The page of the code, loaded again or opened from
+  the mail, asks for a password before anything else: the same or another, and the one typed last counts. The key of the
+  code app stays the same. If the answer to the last code or to the face is lost, a reload within a minute ends the enrolment, and
+  a later one starts it again from the first page. So during those 15 minutes, and if nobody does any of the above, whoever
+  uses that browser can still finish with a face, a password or codes of their own, and then what the person had chosen does not open
+  the account. A page of the code that is still open on the screen takes a code without a password: nothing tells the
+  person from whoever sat down after them.
 - Behind [Tailscale Serve](../install.md#private-access-through-tailscale-serve), invitation and recovery links and
   the issuer use the HTTPS sign-in port. The return address uses the HTTPS portal port on the same host.
   Delivery requires STARTTLS with certificate verification and SMTP authentication. Only the
@@ -227,7 +233,7 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
   Whoever stops at any later step and opens the portal reaches the sign-in. The other devices of whoever was signed in
   stay as they were.
 - **The face, or the last code, of an enrolment signs that person in,** in that browser, with the second factor in the `amr`, and takes
-  them to the portal. It is one request with the end of the link. If its answer is lost, the link no longer works and they
+  them to the portal. It is one request with the end of the link. If the answer to that one is lost, the link no longer works and they
   sign in with what they have just chosen.
 - **What somebody types goes to the account of the link in their own tab, or to none.** A browser holds one enrolment or
   sign-in at a time, whatever the tab, so opening another link or the sign-in page replaces the one that was halfway.

@@ -41,7 +41,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 
 | Operation | What it adds | Proved in |
 |---|---|---|
-| `GET /api/admin/handed-in`, `POST /api/admin/handed-in/look`, `POST /api/admin/handed-in/publish`, `GET /api/admin/handed-in/{digest}` | Only whoever administers; publishing for administrator roles, only an owner | `handed-in` |
+| `GET /api/admin/handed-in`, `POST /api/admin/handed-in/look`, `POST /api/admin/handed-in/publish`, `POST /api/admin/handed-in/return`, `POST /api/admin/handed-in/withdraw`, `GET /api/admin/handed-in/{digest}` | Only whoever administers; publishing for administrator roles, and withdrawing what one of them has, only an owner | `handed-in` |
 | `GET /api/admin/access`, `PUT /api/admin/access` | Only owners change section access for roles that administer | scope, `access` |
 | `GET /api/admin/config`, `PUT /api/admin/config` | Only owners change `administran.roles` | scope, `bff-oauth` |
 | `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Only owners change administrator templates or exceptions, including tools and removing an exception. Other administrators can add to a company agent only what they can read in that application | scope, `permissions`, `permissions-tools`, `permissions-bridge` |
@@ -86,6 +86,8 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `GET /api/bff/v1/clients/{client}/context`, `PUT /api/bff/v1/clients/{client}/context/{id}`, `POST /api/bff/v1/clients/{client}/context/{id}/confirm`, `DELETE /api/bff/v1/clients/{client}/context/{id}` | **Team**, with `clientes · leer` and `context · leer` on that client. Writing, confirming and deleting ask for more, again inside the transaction ([who may](contracts/oiksys-context-v1.md#who-may)) | `context` |
 | `GET /api/bff/v1/context-changes` | **Own data**, for the team: the texts that this person wrote and somebody else changed, only of the clients where they have the two permissions of the row above now | `context` |
 | `GET /api/bff/v1/context-unconfirmed` | **Team**: the texts that nobody has confirmed as they are now, only of the clients where they have the two permissions to read and `context · confirmar` now | `context` |
+| `GET /api/bff/v1/handed-in` | **Team**: what was returned to them; what has arrived, only for whoever administers | `handed-in` |
+| `GET /api/bff/v1/handed-in/{digest}/{person}/{capability}` | **Only whoever administers**, and it answers nothing real: the invented reads of a trial as an invented person | `handed-in` |
 | `GET /api/bff/v1/clients/{client}/request-areas`, `GET /api/bff/v1/requests`, `GET /api/bff/v1/requests/{id}`, `PUT /api/bff/v1/requests/{id}`, `DELETE /api/bff/v1/requests/{id}`, `PUT /api/bff/v1/requests/{id}/draft`, `DELETE /api/bff/v1/requests/{id}/draft`, `POST /api/bff/v1/requests/{id}/approve` | **Team**, with `clientes · leer` and `context · leer` on that client. Then being who asked, or of the area that was asked with `context · editar` or `context · confirmar`, again inside the transaction. [One that an agent prepared](contracts/oiksys-requests-v1.md#a-question-that-waits-for-its-person) is only of its person until they send it. An owner who reads what is known of that client may also erase a request that they do not see ([who may](contracts/oiksys-requests-v1.md#who-may)) | `requests` |
 | `POST /api/bff/v1/personal-tokens` | **Own data**, having typed the password again in the last 15 minutes, as the account provider signs it | `personal-tokens`, `bff-oidc` |
 | `GET /api/kit/v1/capacidades/{id}/{version}` | No session: a personal key that is alive, of an active person of the team, for that capability. Then the permissions of the person, and in an application of the installation, before asking it | `personal-tokens`, `personal-token-application` |
@@ -97,7 +99,7 @@ All need **service**. The scopes are written in the private file of `OIKSYS_PERM
 
 | Operation | Scope | Proved in |
 |---|---|---|
-| `GET /internal/permisos/v1/personas/{user_id}`, `GET /internal/permisos/v1/clientes`, `GET /internal/permisos/v1/comprobar` | `apps`: it only hears about its own applications. A guest has none, even if a permission was stored for them | scope, `permissions` |
+| `GET /internal/permisos/v1/personas/{user_id}`, `GET /internal/permisos/v1/clientes`, `GET /internal/permisos/v1/comprobar` | `apps` limits each service to its applications. A guest has none. `con=activos` gives active IDs only to the matching installed company reader | scope, `permissions` |
 | `GET /internal/permisos/v1/agentes/{agent_id}` | `apps`, the same | `permissions` |
 | `PUT /internal/permisos/v1/agentes/{agent_id}` | `agent_subjects: "write"`, only for the service `agente` | `permissions` |
 | `POST /internal/app-reads/v1/list` | Only `mcp` with `apps:read`. Only operations permitted now for that connection | `app-reads` |

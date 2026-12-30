@@ -1,8 +1,10 @@
 {
+  "usage": "Copias de herramientas para probar: {kib} KiB, incluido el índice.",
+  "unavailable": "No se pudo medir el espacio de las copias de herramientas. Vuelve a consultar el estado.",
   "first": "Esta versión del portal no admite herramientas entregadas. Actualiza el portal antes de activarlas.",
   "different": "La organización ya está elegida. Para renovar la clave usa la misma organización.",
   "invalid": "Indica solo el nombre de la organización de GitHub.",
-  "warning": "Solo para datos inventados. La página recibida aún no se vuelve a construir a partir de su código. Usa una organización dedicada a herramientas privadas y una clave de solo lectura que caduque en 30 días.",
+  "warning": "Solo para datos inventados. El servidor comprueba que la página se pueda generar con el código entregado. Esta comprobación no garantiza que el código sea seguro. Usa una organización dedicada a herramientas privadas y una clave de solo lectura que caduque en 30 días.",
   "lab": "Este laboratorio solo usa el simulador local. Introduce una clave de prueba.",
   "prompt": "Clave de lectura de la organización (no se mostrará): ",
   "private": "Introduce la clave en un terminal privado.",

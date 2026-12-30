@@ -50,9 +50,12 @@ export function scope(appId, clients, max = most(appId)) {
 }
 function stored(appId, text) { try { return scope(appId, JSON.parse(text), appId === "clientes" ? Infinity : MAX_CLIENTS); } catch { return undefined; } }
 const LIMITED = APPS.filter(a => a.por_cliente && a.id !== "clientes");
+/** Only an installed application with an accepted address has a key owner. */
+const keyOwner = appId => {
+  const installed = INSTALLED.get(appId);
+  return installed?.outside && installed.wayOut?.clave.de;
+};
 // An application of the installation only counts for the roles it admits.
-/** Whether it is an installed application with an address outside that somebody accepted. */
-const goesOut = appId => Boolean(INSTALLED.get(appId)?.outside);
 const admits = (appId, role) => !INSTALLED.has(appId) || INSTALLED.get(appId).roles.includes(role);
 const projectOwners = async handle => new Map((await handle.query("SELECT project_id::text AS project, client_id FROM oiksys_plane_owners")).map(row => [row.project, row.client_id]));
 // Who signs in the log the lists that the update wrote.
@@ -741,7 +744,7 @@ export function createPermissionsService({ store, services, isProxy }) {
         if (url !== path) fail(400, "invalid_request");
         if (!service.apps.length) fail(403, "app_forbidden");
         // The keys of an application with a way out end with the access of their person, and it tells apart two people by their name here (oiksys.way-out.v1, sections 3 and 6).
-        const keeps = goesOut(service.name);
+        const keeps = keyOwner(service.name) === "persona";
         const [found, one] = await store.snapshot(async tx => [await store.person(person, tx), keeps ? (await tx.query(`SELECT u.agents_generation, COALESCE(NULLIF(i.name, ''), p.name) AS name
           FROM oiksys_users u LEFT JOIN identities i ON i.user_id=u.id LEFT JOIN identities p ON p.user_id=u.plane_user_id WHERE u.id=$1`, [person]))[0] : null]);
         const permissions = Object.fromEntries(Object.entries(found?.member_type === "team" ? found.permisos : {}).filter(([a]) => service.apps.includes(a)));
@@ -753,6 +756,13 @@ export function createPermissionsService({ store, services, isProxy }) {
       const params = new URLSearchParams(url.slice(path.length + 1)), keys = [...params.keys()];
       if (keys.some(k => !["persona", "app", "accion", ...list ? ["con"] : ["cliente", "agente"]].includes(k)) || new Set(keys).size !== keys.length) fail(400, "invalid_request");
       const personId = params.get("persona"), agent = params.get("agente"), appId = params.get("app"), action = params.get("accion"), client = params.get("cliente");
+      // Only a company reader needs to check a tie without a person. Never include a name, a project or a permission.
+      if (list && params.get("con") === "activos") {
+        if (!appId || keys.length !== 2) fail(400, "invalid_request");
+        if (service.name !== appId || !service.apps.includes(appId) || keyOwner(appId) !== "empresa") fail(403, "app_forbidden");
+        const rows = await store.db.query("SELECT id FROM oiksys_clients WHERE state='active' ORDER BY id");
+        return send(req, res, { schema_version: PERMISSIONS_SCHEMA, app: appId, clientes: rows.map(row => row.id) }), true;
+      }
       if ((agent === null ? !UUID.test(personId ?? "") : personId !== null || !AGENT_ID.test(agent)) || !app(appId) || !actionsFor(appId).includes(action) || (client !== null && (!validClient(appId, client) || !app(appId).por_cliente)))
         fail(400, "invalid_request");
       // «clientes» only makes sense in an app by client: in the MCP, the question is «comprobar» with no client.
@@ -760,7 +770,7 @@ export function createPermissionsService({ store, services, isProxy }) {
       if (params.has("con") && params.get("con") !== "proyectos") fail(400, "invalid_request");
       if (!service.apps.includes(appId)) fail(403, "app_forbidden");
       // The projects are of the outside program: only for the application that goes out to it, asking for itself (oiksys.way-out.v1, section 9).
-      if (params.has("con") && !(service.name === appId && goesOut(appId))) fail(403, "app_forbidden");
+      if (params.has("con") && !(service.name === appId && keyOwner(appId) === "persona")) fail(403, "app_forbidden");
       if (agent !== null) return send(req, res, { schema_version: PERMISSIONS_SCHEMA, ...await store.checkAgent(agent, appId, action, client) }), true;
       if ((await store.db.query("SELECT 1 FROM sonda_principales WHERE id=$1", [personId.toLowerCase()])).length
         && (service.name !== appId || !["anuncios", "tableros"].includes(appId))) fail(404, "not_found");

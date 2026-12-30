@@ -17,10 +17,11 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadCatalogue, routePattern } from "../catalogue/catalogue.mjs";
-import { ACTIONS, BUILT_INS } from "../modules/catalogue.mjs";
+import { BUILT_INS } from "../modules/catalogue.mjs";
 import { CLIENTS } from "./data.mjs";
 import { installedModules } from "../installation.mjs";
 import { ApiError, can, HANDLERS as ADS } from "./ads.mjs";
+import { HANDLERS as OWN, idOf, shownApps } from "./own.mjs";
 import { ISS, createSigner } from "./identity.mjs";
 import { commentOwner } from "./comment-action.mjs";
 import es from "./es.mjs";
@@ -29,59 +30,14 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEVKIT = path.resolve(HERE, "..");
 const TOOL_ID = "00000000-0000-4000-8000-000000000001";
 const PEOPLE = JSON.parse(readFileSync(path.join(HERE, "people.json"), "utf8"));
-const planeLinked = (person) => person.alias !== "bruno";
 
 /** Which kinds of person each module admits (like the core's policy) and who answers its capabilities. */
 const MODULES = {
   anuncios: { admits: ["team"], handlers: ADS },
-  bff: { admits: ["team"], handlers: { "bff.clientes": ({ person, search }) => {
-    if ([...search].length) throw new ApiError(400, "invalid_request");
-    return { schema_version: "oiksys.bff-clientes.v1", clients: CLIENTS.filter((c) => person.clients.includes(c.alias) && can(person, "anuncios", "leer", c)).map((c) => ({ id: idOf(c), name: c.name })) };
-  },
-  // Self-reads: only the caller's own data, no app permission and no person identifiers.
-  "bff.my-clients": ({ person, search }) => {
-    if ([...search].length) throw new ApiError(400, "invalid_request");
-    const linked = planeLinked(person);
-    const clients = CLIENTS.flatMap(c => {
-      const member = linked && person.clients.includes(c.alias);
-      const throughApp = member || can(person, "anuncios", "leer", c) || can(person, "crm", "leer", c);
-      if (!throughApp && !can(person, "clientes", "leer", c)) return [];
-      return [{ id: idOf(c), name: c.name, plane_project_id: member ? c.id : null, ...(!throughApp ? { directory_only: true } : {}) }];
-    })
-      .sort((a, b) => a.name.toLocaleLowerCase("es").localeCompare(b.name.toLocaleLowerCase("es")) || a.id.localeCompare(b.id));
-    return { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: linked, clients };
-  },
-  "bff.my-pieces": ({ person, search }) => {
-    for (const [key, value] of search) if (!['cursor_pending', 'cursor_to_review'].includes(key) || !value || search.getAll(key).length !== 1) throw new ApiError(400, "invalid_request");
-    return { schema_version: "oiksys.bff-my-pieces.v1", alcance: "estudio-piezas", vinculado: planeLinked(person),
-      pending: person.alias === "ana" ? [{ id: "00000000-0000-4000-8000-000000000001", identifier: "DEMO-1", name: es.data.piece, plane_url: "https://plane.example.test/demo/browse/DEMO-1/", phase: "briefing", client_id: idOf(CLIENTS[0]), due_date: null }] : [],
-      to_review: [], next_cursor: { pending: null, to_review: null } };
-  },
-  "bff.my-tools": ({ person, search, tools }) => {
-    if ([...search].length) throw new ApiError(400, "invalid_request");
-    // The simulator has no per-tool grants: a team person can use every mounted tool.
-    return { schema_version: "oiksys.bff-my-tools.v1", tools: tools.map(({ manifest: m }) => ({ name: m.nombre, title: m.titulo, description: m.descripcion, path: `/m/${m.nombre}/` })) };
-  },
-  "bff.my-permissions": ({ person, search }) => {
-    if ([...search].length) throw new ApiError(400, "invalid_request");
-    const apps = permissionApps().filter(app => !app.roles || app.roles.includes(person.role))
-      .map(({ id, perClient: per_client = false, actions = ACTIONS, label, labels }) => ({
-        id, per_client, ...(labels ? { label, action_labels: labels } : {}),
-        // Installed applications have their own actions. Built-ins keep the three historical scope fields.
-        actions: Object.fromEntries((labels ? actions : ACTIONS).map((action) => {
-          if (!actions.includes(action)) return [action, { all: false, clients: [] }];
-          const scope = person.permissions?.[id]?.[action];
-          if (!per_client) return [action, { all: scope === "*", clients: [] }];
-          return [action, { all: scope === "*", clients: CLIENTS.filter((c) => can(person, id, action, c)).map(idOf).sort() }];
-        })),
-      }));
-    return { schema_version: "oiksys.bff-my-permissions.v1", apps };
-  } } },
+  bff: { admits: ["team"], handlers: OWN },
 };
-// The OikSys client id the simulator gives each synthetic client (bff.clientes and bff.my-permissions agree).
-const idOf = (c) => c.oiksys_id ?? `cl_${"0".repeat(25)}3`;
 // The apps and actions of oiksys.permisos.v1, as the BFF lists them in bff.my-permissions.
-const permissionApps = () => [...BUILT_INS, ...installedModules().apps].filter(m => m.label && m.id !== "agente");
+const permissionApps = () => shownApps([...BUILT_INS, ...installedModules().apps]);
 
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
@@ -383,7 +339,7 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
     if (!route) return finish(404, "not_found");
     const args = url.pathname.match(route.pattern).slice(1).map(decodeURIComponent);
     try {
-      const body = mod.handlers[route.id]({ person, claims: v.claims, search: url.searchParams, args, fault, now: now?.(), tools: mounted });
+      const body = mod.handlers[route.id]({ person, claims: v.claims, search: url.searchParams, args, fault, now: now?.(), tools: mounted.map((one) => one.manifest), apps: permissionApps() });
       return finish(200, body);
     } catch (e) {
       if (e instanceof ApiError) return finish(e.status, e.code);

@@ -1,0 +1,9 @@
+# Behind Serve every request comes from this server, so everybody would share the counter of passwords. Serve writes the
+# address of the device in X-Forwarded-For and takes out the one that a browser wrote. Believe it only from the host side
+# of the published port, where Serve is, and only if it is one address of Tailscale. Otherwise the counter stays shared.
+# A program that runs on the server itself can also reach that port: ALLOW_LOGIN has a ceiling for all of them.
+@device {
+	remote_ip {$HOST_SIDE}
+	header_regexp device X-Forwarded-For ^(100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}|fd7a:115c:a1e0:[0-9a-f:]+)$
+}
+vars @device visitor {re.device.1}

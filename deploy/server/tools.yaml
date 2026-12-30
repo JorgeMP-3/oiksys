@@ -10,7 +10,8 @@ x-writer: &writer
   tmpfs: ["/tmp:size=96m,mode=1777"]
   mem_limit: 512m
   pids_limit: 64
-  logging: {driver: local, options: {max-size: 32k, max-file: "1", compress: "false"}}
+
+x-log: &log {driver: local, options: {max-size: 32k, max-file: "1", compress: "false"}}
 
 services:
   portal:
@@ -25,6 +26,7 @@ services:
 
   publisher:
     <<: *writer
+    logging: *log
     command: [node, deploy/herramientas/publisher.mjs]
     volumes:
       - ${STATE}/site:/site:ro
@@ -37,8 +39,24 @@ services:
       timeout: 3s
       retries: 10
 
+  # One job at a time. Only the supervisor can open the socket. Each build runs as 65534.
+  rebuilder:
+    <<: *writer
+    image: oiksys-rebuilder:${REVISION}
+    init: true
+    cap_add: [SETUID, SETGID]
+    ipc: none
+    cpus: 1
+    mem_limit: 1g
+    memswap_limit: 1g
+    tmpfs: ["/work:size=128m,nr_inodes=8192,mode=0755,uid=65534,gid=65534,nosuid,nodev,noexec"]
+    logging: {driver: none}
+    volumes: [build-socket:/run/rebuild]
+
   collector:
     <<: *writer
+    depends_on: [rebuilder]
+    logging: *log
     command: [node, deploy/herramientas/collector.mjs]
     environment:
       LAB: ${LAB}
@@ -53,6 +71,7 @@ services:
       - ${STATE}/tools/published/.handed-in:/incoming
       - ${STATE}/tools/collector:/run/collector
       - ${STATE}/tools/api:/api:ro
+      - build-socket:/run/rebuild:ro
     healthcheck:
       test: [CMD, node, -e, "require('net').connect('/run/collector/portal.sock').end()"]
       interval: 3s
@@ -61,3 +80,8 @@ services:
 
 secrets:
   reader: {file: "${STATE}/tools/key"}
+
+volumes:
+  build-socket:
+    driver: local
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=0,gid=1000,mode=0710"}

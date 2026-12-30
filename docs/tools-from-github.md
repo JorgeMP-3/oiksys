@@ -1,6 +1,6 @@
 # Tools from GitHub
 
-A plan of 29 December 2026. **The first slice is built, against a stand-in for GitHub:** [what it promises](contracts/oiksys-handed-in-v1.md) and [how to try it](../deploy/example/README.md#hand-in-a-tool). [Part 3](install.md#tools-handed-in-by-the-team) also runs on an installed company with invented data. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
+A plan of 29 December 2026. **The first slice and part 2, the whole story, are built, against a stand-in for GitHub:** [what it promises](contracts/oiksys-handed-in-v1.md) and [how to try it](../deploy/example/README.md#hand-in-a-tool). [Parts 3 and 4](install.md#tools-handed-in-by-the-team) run on an installed company with invented data. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
 
 **Each tool is a private repository. The person never sees Git: their agent saves and hands in. In the portal, whoever administers tries, publishes and withdraws.**
 
@@ -8,10 +8,11 @@ A plan of 29 December 2026. **The first slice is built, against a stand-in for G
 
 1. Nora tells her agent: «Entrégala». The kit checks the tool, creates its repository the first time, and uploads it as version 0.1.0.
 2. Within five minutes Olga, who administers, has it in «Te toca»: what it does, what it reads, and who it is for.
-3. Olga opens it three times: as two invented people with different clients, and as herself, with what the portal really answers. In the trial of 29 December only that last one would have shown the blank page.
+3. Olga opens it three times, from there: as two invented people with different clients, and as herself, with what the portal really answers. The invented people, Vera and Leo, only get invented data, also in a company with real clients. In the trial of 29 December only that last one would have shown the blank page.
 4. She presses «Publicar para Paid Media», which publishes and gives the permission. Or «Devolver», and Nora reads why in Inicio.
 5. Ana, of Paid Media, opens it from her menu, and sees her clients only.
 6. Nora asks for a change. Version 0.2.0 goes the same way. Ana keeps 0.1.0 until Olga publishes, and then the new one with the same permission. If it is for other roles, the page says first who stops having it and who begins.
+7. Olga withdraws it, and Ana no longer has it. Nothing is deleted: published again, it comes back with the permissions it had.
 
 ## What the person's agent needs
 
@@ -31,9 +32,9 @@ A plan of 29 December 2026. **The first slice is built, against a stand-in for G
 - **A version is a tag, `v0.1.0`.** A tag can be moved, so the collector writes down the exact commit, downloads its files once, runs none of them, and keeps that copy with its SHA-256.
 - **What is tried and what is published are that same copy.** The button carries its SHA-256, so nobody copies it, and a version that arrives meanwhile is not published by mistake. The same number with other files is refused.
 - **A tool is tied to the number that GitHub gives its repository.** Another repository with the same name cannot replace it.
-- **Who builds: at first, the kit of whoever made it,** and the built page goes up in the same commit. It costs nothing, and the server builds nothing.
-- **What that does not prove:** that the page comes from the code beside it. The box has no network, but [in some browsers a tool made to do harm can still take data out](contracts/oiksys-caja-v1.md#known-limit), and only reading its code stops that. So before real client data, **part 4 builds it again** from the commit, on another computer, and compares.
-- **Not in GitHub's own machines:** the instructions would live in the repository, where whoever makes the tool can change them.
+- **The kit builds the page** and hands it in with the source in one commit.
+- **An installed server [builds the same version again](contracts/oiksys-handed-in-v1.md#rebuilding-on-an-installed-server)** in isolation, using the release's instructions. It refuses a different page before anyone can try or publish it.
+- **Read the code too.** [In some browsers a tool made to do harm can still take data out](contracts/oiksys-caja-v1.md#known-limit). The example company still relies on the author's build.
 
 ## What is never in the repository
 
@@ -62,7 +63,7 @@ It comes after «Four faults of the kit», which touches the same files. Left ou
 
 | | Part | Ends when |
 |---|---|---|
-| 2 | **Handing in, whole:** «Te toca», the two invented people, «Devolver» and «Retirar» | The story above, all of it, in the example company |
+| 2, built on 30 December | **Handing in, whole:** «Te toca», the two invented people, «Devolver» and «Retirar» | The story above, all of it, in the example company |
 | 3 | **[The collector on an installed server](install.md#tools-handed-in-by-the-team)** with its secret and its way out | A restored copy and an update keep the tools and their permissions |
 | 4 | **Building again and comparing** | A page changed by hand is refused |
 | 5 | **Connecting GitHub from Administración,** [with a link that has the permissions already filled in](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest) | An owner does it without a terminal |
@@ -72,7 +73,7 @@ It comes after «Four faults of the kit», which touches the same files. Left ou
 
 ## What is supposed
 
-The hours. That building twice gives the same files: if not, the second build is what gets published. And that Nora can be told by the e-mail written in the tool. It proves nothing, so it never gives permissions.
+The hours are estimates. The ordinary kit gave identical files in the server rehearsal. We also assume the email address in a tool reaches Nora. It proves nothing about her identity and never gives permissions.
 
 ## What only the owner decides
 

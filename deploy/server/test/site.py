@@ -25,6 +25,11 @@ SERVER = Path(__file__).resolve().parents[1]
 REPO = SERVER.parents[1]
 
 
+def unwrapped(output):
+    """Compare complete phrases even where a terminal row ends mid-word."""
+    return output.replace("\n| ", "")
+
+
 class Installation(unittest.TestCase):
     def setUp(self):
         work = tempfile.TemporaryDirectory()
@@ -507,13 +512,14 @@ class Installation(unittest.TestCase):
             self.assertTrue((self.state / "secrets/smtp").read_text() == (second if commit else first))
             self.assertEqual(len(list(self.state.glob(".mail-*"))), 1)
 
-    def installation(self):
-        with patch("os.chown"):
-            self.setup(self.args)
+    def installation(self, existing=False):
+        if not existing:
+            with patch("os.chown"):
+                self.setup(self.args)
         self.setup.__globals__.update(compose=lambda *args, **options: None, start=lambda: None)
         release = self.state / "release"
         server = release / "deploy/server"
-        server.mkdir(parents=True)
+        server.mkdir(parents=True, exist_ok=existing)
         for name in ("compose.yaml", "Caddyfile", "init.sql", "Dockerfile", "bootstrap.mjs", "iam/configure.py",
                      "iam/invitations.py", "iam/theme.css", "iam/es.json", "test/lab.yaml", "tailnet.yaml",
                      "tailnet-portal.caddy", "public.yaml", "connector.yaml", "connector-tailnet.yaml",
@@ -1000,8 +1006,8 @@ class Installation(unittest.TestCase):
                 target = next(part for part in command if part.endswith(":/identity"))
                 (Path(target.split(":")[0]) / "signing").write_text("key")
                 return json.dumps({"kty": "RSA", "kid": "installation", "n": secrets.token_hex(8)}).encode()
-            self.assertEqual(command[-1], "routes")
-            return original(["node", SERVER / "application.mjs", "routes"],
+            self.assertEqual(command[-2], "routes")
+            return original(["node", SERVER / "application.mjs", *command[-2:]],
                             env={**os.environ, "OIKSYS_INSTALLATION_DIR": directory}, stderr=subprocess.PIPE)
 
         docker = patch("subprocess.check_output", side_effect=node)
@@ -1374,6 +1380,56 @@ class Installation(unittest.TestCase):
                 db.execute("INSERT INTO people VALUES (?, ?, ?, 1798455600000)", (person, person + "@example.test", state))
                 (self.way_out.KEYS / name / person).write_text("marked key")
 
+    def test_wrapped_package_rows_stay_marked_and_the_count_precedes_the_question(self):
+        module, args = self.going_out()
+        original = module.read(args.directory / module.MANIFEST)
+        del original["interfaz"]["inicio"]
+        candidate = module.read(args.directory / module.MANIFEST)
+        candidate["acceso"]["acciones"]["borrar"] = "Borrar tareas"
+        candidate["descripcion"] = "Mis tareas." + " " * 70 + "No se añade ningún permiso." + "\u00a0" * 60 + self.way_out.TEXT["pause"]
+        candidate["servidor"]["salida"]["clave"]["pasos"] = [f"{i} " + "日" * 240 for i in range(6)]
+        actions, routes, changes = module.additions(original, candidate)
+        for width in (80, 40):
+            with self.subTest(width=width), redirect_stdout(StringIO()) as output, \
+                    patch("os.get_terminal_size", return_value=os.terminal_size((width, 24))), \
+                    patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+                def refuse(question):
+                    lines = output.getvalue().splitlines()
+                    self.assertEqual(lines[-1], "Permisos nuevos: 1  Lugares: 1  Textos: 1  Pasos: 6  Lecturas: 0  Rutas: 0")
+                    self.assertEqual(lines.count(self.way_out.TEXT["pause"]), 1)
+                    self.assertGreater(len(lines), 24)
+                    for line in lines[:-1]:
+                        if line.startswith("| "):
+                            self.assertLessEqual(len(line) + line.count("日"), width)
+                        else:
+                            self.assertIn(line, self.way_out.TEXT.values())
+                    marked = "".join(line[2:] for line in lines if line.startswith("| "))
+                    self.assertIn(candidate["descripcion"], marked)
+                    self.assertIn("Borrar tareas", marked)
+                    self.assertEqual(marked.count("日"), 1440)
+                    return "no"
+
+                self.confirm.side_effect = refuse
+                with self.assertRaisesRegex(ValueError, "Sin confirmación"):
+                    module.confirm_update(candidate, args.outside, actions, routes, {}, changes, original)
+
+    def test_first_way_out_shows_every_step_and_adding_tasks_to_home_explains_what_it_does(self):
+        module, args = self.going_out()
+        original = module.read(args.directory / module.MANIFEST)
+        del original["interfaz"]["inicio"], original["servidor"]["salida"], original["agent_operations"]
+        candidate = module.read(args.directory / module.MANIFEST)
+        actions, routes, changes = module.additions(original, candidate)
+        with redirect_stdout(StringIO()) as output, self.assertRaisesRegex(ValueError, "Sin confirmación"):
+            module.confirm_update(candidate, args.outside, actions, routes, module.read_keys(candidate), changes, original)
+        said = unwrapped(output.getvalue())
+        self.assertIn("terminar una fila si la aplicación lo ofrece y hay permiso", said)
+        self.assertIn("propuestas de los agentes", said)
+        self.assertIn("no podrán quitar ni mover", said)
+        outside = candidate["servidor"]["salida"]
+        for n, step in enumerate(outside["clave"]["pasos"], 1):
+            self.assertEqual(said.count(f"{n}. {step}"), 1)
+        self.assertIn(f"Pasos: 6  Lecturas: 1  Rutas: {len(outside['rutas'])}", said)
+
     @patch("os.fchown")
     @patch("os.chown")
     def test_only_a_yes_in_a_terminal_can_add_an_action_or_an_address(self, *_):
@@ -1572,18 +1628,25 @@ class Installation(unittest.TestCase):
                 with redirect_stdout(StringIO()) as review, patch("sys.argv", ["oiksys", "review-app", str(directory)]):
                     self.ops["main"]()
                 details, digest = review.getvalue().split("SHA-256 ")
-                line = next(line for line in details.splitlines() if read in line)
-                self.assertIn(module.read(directory / module.MANIFEST)["agent_operations"][0]["purpose"], line)
-                self.assertIn(fields, line)
+                block = details[details.index("Lectura para agentes"):]
+                read_text = unwrapped(block)
+                manifest = module.read(directory / module.MANIFEST)
+                self.assertIn(read, read_text)
+                self.assertIn(manifest["agent_operations"][0]["purpose"], read_text)
+                self.assertIn(fields, read_text)
                 if name == "plane-tasks":
-                    self.assertIn("Sin indicar un cliente", line)
-                    self.assertIn("200 filas", line)
+                    self.assertIn("Sin indicar un cliente", read_text)
+                    self.assertIn("200 filas", read_text)
+                    self.assertIn("sin valor: due, revision", read_text)
+                    self.assertIn("completa, incompleta, sin clave válida", read_text)
                     for length in (2048, 300, 100):
-                        self.assertIn(f"{length} caracteres", line)
+                        self.assertIn(f"{length} caracteres", read_text)
                 else:
-                    self.assertIn("debe indicar un cliente", line)
-                    self.assertIn("una fila", line)
-                    self.assertIn("Sin texto libre", line)
+                    self.assertIn("debe indicar un cliente", read_text)
+                    self.assertIn("una fila", read_text)
+                    self.assertIn("Sin texto libre", read_text)
+                    self.assertIn("Todos los campos deben tener valor.", read_text)
+                    self.assertIn("Respuestas posibles: completa.", read_text)
                 self.assertIn("Mi perfil", details)
                 command = ["oiksys", "add-app", str(directory), "--digest", digest.strip(), "--roles", *args.roles]
                 if name == "plane-tasks":
@@ -1593,8 +1656,12 @@ class Installation(unittest.TestCase):
                         patch.dict(self.setup.__globals__, open=lambda *_: lock):
                     self.ops["main"]()
                 before_ready, _ = install.getvalue().split("Application ready:")
-                self.assertIn(line, before_ready)
+                self.assertIn(block, before_ready)
                 self.assertIn("Mi perfil", before_ready)
+                if name == "plane-tasks":
+                    for step in manifest["servidor"]["salida"]["clave"]["pasos"]:
+                        self.assertIn(step, unwrapped(details))
+                        self.assertIn(step, unwrapped(before_ready))
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1630,7 +1697,7 @@ class Installation(unittest.TestCase):
             module.review(args.directory)
 
         def accept(question):
-            before, after = shown.getvalue().split("Ahora:")
+            before, after = unwrapped(shown.getvalue()).split("Ahora:")
             self.assertIn("Antes:", before)
             self.assertIn("debe indicar un cliente", before)
             self.assertIn("una fila", before)
@@ -1640,7 +1707,8 @@ class Installation(unittest.TestCase):
             self.assertIn("1500 caracteres", after)
             self.assertIn("/api/citas/v1/lista", after)
             for output, part in ((install, before), (review, after)):
-                self.assertIn(next(line for line in output.getvalue().splitlines() if "Lectura para agentes" in line), part)
+                details = unwrapped(output.getvalue())
+                self.assertIn(details[details.index("Lectura para agentes"):details.index(self.way_out.TEXT["optIn"])], part)
             return "sí"
 
         self.confirm.side_effect = accept
@@ -1648,6 +1716,128 @@ class Installation(unittest.TestCase):
             module.prepare(self.state, "test", args)
         self.confirm.assert_called_once()
         self.assertNotEqual(module.policy(pending / "site"), module.policy(self.site))
+
+    def test_a_read_shows_changed_nullable_fields_and_possible_responses(self):
+        module, args = self.going_out()
+        file = args.directory / module.MANIFEST
+        previous = module.read_keys(module.read(file))
+        for change, expected in (
+            (lambda out: out["fields"]["due"].pop("nullable"), "sin valor: revision."),
+            (lambda out: out["fields"]["revision"].pop("nullable"), "sin valor: due."),
+            (lambda out: out["statuses"].reverse(), "sin clave válida, incompleta, completa."),
+            (lambda out: out["statuses"].remove("no_key"), "posibles: completa, incompleta."),
+            (lambda out: out["statuses"].remove("incomplete"), "posibles: completa, sin clave válida."),
+        ):
+            manifest = module.read(file)
+            change(manifest["agent_operations"][0]["output"])
+            with redirect_stdout(StringIO()) as shown:
+                module.describe_reads(module.read_keys(manifest), previous)
+            before, after = unwrapped(shown.getvalue()).split("Ahora:")
+            self.assertIn("sin valor: due, revision.", before)
+            self.assertIn("posibles: completa, incompleta, sin clave válida.", before)
+            self.assertNotIn(expected, before)
+            self.assertIn(expected, after)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_places_and_words_each_need_consent_and_leave_the_rest_alone(self, *_):
+        module, args = self.application_host()
+        state, compose = self.state, MagicMock()
+        module.prepare(state, "test", args)
+        module.apply(state, compose)
+        module.configure(state, "test")
+        (state / "dist").mkdir()
+        package = state / "applications/cuts"
+        (package / "data/record").write_text("yesterday")
+        kept = [self.site / "roles.json", package / "credential", package / "data/record"]
+        before = [path.read_bytes() for path in kept]
+        args.action, args.id = "update-app", "cuts"
+        file, installed = args.directory / module.MANIFEST, self.site / "modules/cuts" / module.MANIFEST
+        self.setup.__globals__.update(compose=compose, revision=lambda: "test", detach=lambda: None,
+                                      write_pages=lambda site, output: (output / "dist").mkdir())
+        for field, value, words in (
+            ("inicio", "/api/cortes/hoy", ("Inicio", "«Leer»", "(leer)")),
+            ("cliente", "/api/cortes/ficha", ("ficha de cada cliente", "«Leer»", "(leer)")),
+            ("descripcion", "El trabajo del día.", ("Los cortes del taller.",)),
+            ("titulo", "El taller", ("Cortes",)),
+        ):
+            original = installed.read_bytes()
+            candidate = json.loads(original)
+            target = candidate["interfaz"] if field in ("inicio", "cliente") else candidate
+            target[field] = value
+            file.write_text(json.dumps(candidate))
+            args.digest = module.digest(file.read_bytes(), args.directory / "server")
+            compose.reset_mock()
+            self.confirm.return_value = "no"
+            with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), \
+                    patch("sys.stdout.isatty", return_value=True):
+                with self.assertRaisesRegex(ValueError, "Sin confirmación"):
+                    self.ops["change_application"](args)
+                for word in (*words, value):
+                    self.assertIn(word, output.getvalue())
+                compose.assert_not_called()
+                self.assertEqual(installed.read_bytes(), original)
+                self.confirm.return_value = "sí"
+                if field == "inicio":
+                    with patch.object(module, "probe_service", side_effect=InterruptedError), self.assertRaises(InterruptedError):
+                        self.ops["change_application"](args)
+                    self.assertEqual(installed.read_bytes(), original)
+                    self.assertTrue(all(path.read_bytes() == data for path, data in zip(kept, before)))
+                with patch.object(module, "probe_service"):
+                    self.ops["change_application"](args)
+            self.assertEqual(module.read(installed), candidate)
+            self.assertTrue(all(path.read_bytes() == data for path, data in zip(kept, before)))
+        with patch("builtins.input", side_effect=AssertionError):
+            module.prepare(state, "test", args)
+        self.assertNotIn("additions", module.read(state / ".application-change/plan"))
+
+    def test_an_existing_place_access_and_storage_are_not_wording(self):
+        module, args = self.application_host()
+        old = module.read(args.directory / module.MANIFEST)
+        old["interfaz"].update(inicio="/api/cortes/hoy", cliente="/api/cortes/ficha")
+        for change in (lambda m: m["interfaz"].pop("inicio"),
+                       lambda m: m["interfaz"].update(cliente="/api/cortes/otra"),
+                       lambda m: m["interfaz"].update(menu=False),
+                       lambda m: m["interfaz"].update(busqueda=["leer"]),
+                       lambda m: m["acceso"].update(por_cliente=False),
+                       lambda m: m["dueno"].update(nombre="Otro"),
+                       lambda m: m["datos_propios"].update(que="El tiempo de cada corte"),
+                       lambda m: m.update(datos_propios=None)):
+            candidate = json.loads(json.dumps(old))
+            candidate["descripcion"] = "Una descripción nueva."
+            change(candidate)
+            with self.assertRaisesRegex(ValueError, "same manifest"):
+                module.additions(old, candidate)
+        with self.assertRaisesRegex(ValueError, "same manifest"):
+            module.additions({**old, "datos_propios": None}, old)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_place_needs_a_page_and_a_read_and_a_new_title_must_be_distinct(self, *_):
+        module, args = self.application_host()
+        file = args.directory / module.MANIFEST
+        cuts = module.read(file)
+        for absent in ("menu", "leer"):
+            old = module.read(file)
+            if absent == "menu":
+                old["interfaz"]["menu"] = False
+            else:
+                del old["acceso"]["acciones"]["leer"]
+            place = {**old["interfaz"], "inicio": "/api/cortes/hoy"}
+            with self.assertRaisesRegex(ValueError, "permiso de lectura"):
+                module.additions(old, {**old, "interfaz": place})
+        module.prepare(self.state, "test", args)
+        module.apply(self.state, MagicMock())
+        args.directory = REPO / "deploy/appointments"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        module.apply(self.state, MagicMock())
+        args.action, args.id, args.directory = "update-app", "cuts", file.parent
+        file.write_text(json.dumps({**cuts, "titulo": "CITAS"}))
+        args.digest = module.digest(file.read_bytes(), args.directory / "server")
+        with self.assertRaisesRegex(ValueError, "ya tiene ese nombre"):
+            module.prepare(self.state, "test", args)
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1691,7 +1881,7 @@ class Installation(unittest.TestCase):
         self.confirm.reset_mock()
 
         def accept(question):
-            self.assertIn("«Crear y copiar piezas» (crear) pasa a llamarse «Crear y copiar tareas»", output.getvalue())
+            self.assertIn("«Crear y copiar piezas» (crear) pasa a llamarse «Crear y copiar tareas»", unwrapped(output.getvalue()))
             self.assertNotIn("plane-tasks.mine@1", output.getvalue())
             self.assertNotIn("permisos nuevos", output.getvalue())
             return "sí"
@@ -1752,7 +1942,7 @@ class Installation(unittest.TestCase):
             with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
                 prepare()
             self.assertIn("plane-tasks.mine@1", output.getvalue())
-            self.assertIn("«Crear y copiar piezas» (crear) pasa a llamarse «Crear y copiar tareas»", output.getvalue())
+            self.assertIn("«Crear y copiar piezas» (crear) pasa a llamarse «Crear y copiar tareas»", unwrapped(output.getvalue()))
             self.assertIn("Mi perfil", output.getvalue())
             (pending / "pages/dist").mkdir(parents=True)
             (state / "maintenance").write_text("application-update")
@@ -1811,6 +2001,9 @@ class Installation(unittest.TestCase):
         file = args.directory / module.MANIFEST
         next_version = module.read(file)
         next_version["acceso"]["acciones"]["pause"] = "Pausar"
+        steps = next_version["servidor"]["salida"]["clave"]["pasos"]
+        previous_step = steps[0]
+        steps[0] = "Entra en tu cuenta de Plane."
         rules = next_version["servidor"]["salida"]["rutas"]
         edit = next(place for place, rule in enumerate(rules) if rule["metodo"] == "PATCH")
         rules[edit]["campos"]["paused"] = "pause"
@@ -1833,6 +2026,7 @@ class Installation(unittest.TestCase):
             change(invalid)
             with self.assertRaisesRegex(ValueError, "same manifest"):
                 module.additions(json.loads(original), invalid)
+        next_version["interfaz"]["cliente"] = "/api/tareas/v1/cliente"
         file.write_text(json.dumps(next_version))
         args.digest = module.digest(file.read_bytes(), args.directory / "server")
         with patch.object(args, "outside", "https://other.example.test/demo"), self.assertRaisesRegex(ValueError, "dirección"):
@@ -1852,6 +2046,8 @@ class Installation(unittest.TestCase):
             with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
                 module.prepare(state, "test", args)
             self.assertIn("paused: pause", output.getvalue())
+            for word in (previous_step, steps[0], "ficha de cada cliente"):
+                self.assertIn(word, unwrapped(output.getvalue()))
             self.assertIn("GET /{proyecto}/history", output.getvalue())
             self.assertNotIn("state: terminar", output.getvalue())
             (pending / "pages/dist").mkdir(parents=True)
@@ -1914,6 +2110,251 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_private_way_out_never_falls_back_to_public_dns(self, *_):
+        module, args = self.going_out()
+        state = self.state
+        folder = state / "private-outside/plane-tasks"
+        folder.mkdir(parents=True)
+        host = "plane.example.test 10.10.30.12"
+        ca = Path("/etc/ssl/certs/ca-certificates.crt").read_bytes()
+        (folder / "root.crt").write_bytes(ca)
+        for wrong in ("another.test 10.1.1.1", "plane.example.test 127.0.0.1", "plane.example.test 198.51.100.1"):
+            (folder / "host").write_text(wrong)
+            with self.assertRaisesRegex(ValueError, "salida privada"):
+                module.prepare(state, "test", args)
+        (folder / "host").write_text(host)
+        with patch.object(args, "outside", "http://plane.example.test/demo"), self.assertRaisesRegex(ValueError, "salida privada"):
+            module.prepare(state, "test", args)
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, lambda *cmd: None)
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        self.assertIs(module.policy(self.site)["plane-tasks"]["private_outside"], True)
+        overlay = state / module.OVERLAY
+        before = overlay.read_bytes()
+        service = module.read(overlay)["services"]["way-out-plane-tasks"]
+        self.assertEqual(service["extra_hosts"], {"plane.example.test": "10.10.30.12"})
+        self.assertEqual(service["dns"], ["127.0.0.1"])
+        self.assertEqual(service["environment"]["TZ"], module.time_zone(self.site))
+        self.assertEqual(service["environment"]["NODE_EXTRA_CA_CERTS"], "/run/outside.crt")
+        self.assertNotIn("extra_hosts", module.read(overlay)["services"]["app-plane-tasks"])
+        # The catalogue also refuses a call from an old installer on the current release.
+        result = subprocess.run(["node", SERVER / "application.mjs", "routes"], capture_output=True,
+                                env={**os.environ, "OIKSYS_INSTALLATION_DIR": str(self.site)})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"private HTTPS", result.stderr)
+        # The destination reader must omit a route whose private policy it does not understand.
+        roles = self.site / "roles.json"
+        saved = roles.read_bytes()
+        bad = module.read(roles)
+        bad["applications"]["plane-tasks"]["private_outside"] = False
+        roles.write_text(json.dumps(bad))
+        with self.assertRaisesRegex(ValueError, "plane-tasks.*compatible"):
+            module.catalogue(self.site, "test", ["plane-tasks"], switching=True)
+        self.assertEqual(overlay.read_bytes(), before)
+        roles.write_bytes(saved)
+        target = self.installation(existing=True)
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        state.rename(state.parent / "original")
+        self.ops["restore"](target)
+        self.assertEqual((folder / "host").read_text(), host)
+        self.assertEqual((folder / "root.crt").read_bytes(), ca)
+        module.configure(state, "test")
+        self.assertEqual(module.read(overlay)["services"]["way-out-plane-tasks"]["extra_hosts"], service["extra_hosts"])
+        shutil.rmtree(folder)
+        with self.assertRaisesRegex(ValueError, "salida privada"):
+            module.configure(state, "test")
+        with self.assertRaisesRegex(ValueError, "salida privada"):
+            self.ops["cold"].check_applications(state)
+        self.assertEqual(module.read(overlay)["services"]["way-out-plane-tasks"]["extra_hosts"], service["extra_hosts"])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_private_plane_and_the_company_reader_keep_separate_destinations(self, *_):
+        module, args = self.going_out()
+        state = self.state
+        private = state / "private-outside/plane-tasks"
+        private.mkdir(parents=True)
+        (private / "host").write_text("plane.example.test 10.10.30.12")
+        shutil.copyfile("/etc/ssl/certs/ca-certificates.crt", private / "root.crt")
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+            module.apply(state, lambda *cmd: None)
+            args.directory = REPO / "deploy/adverts"
+            args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+            args.outside = "https://graph.example.invalid"
+            with redirect_stderr(StringIO()), self.assertRaisesRegex(ValueError, "allowed roles"):
+                module.prepare(state, "test", args)
+            args.outside = "https://graph.example.test"
+            module.prepare(state, "test", args)
+            module.apply(state, lambda *cmd: None)
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        services = module.read(state / module.OVERLAY)["services"]
+        plane, reader = services["way-out-plane-tasks"], services["way-out-adverts"]
+        for service in (plane, reader):
+            self.assertEqual(service["environment"]["TZ"], module.time_zone(self.site))
+        self.assertEqual(plane["extra_hosts"], {"plane.example.test": "10.10.30.12"})
+        self.assertEqual(plane["environment"]["NODE_EXTRA_CA_CERTS"], "/run/outside.crt")
+        self.assertEqual(reader["environment"]["OIKSYS_OUTSIDE"], args.outside)
+        self.assertNotIn("extra_hosts", reader)
+        self.assertNotIn("dns", reader)
+        self.assertNotIn("NODE_EXTRA_CA_CERTS", reader["environment"])
+        self.assertFalse(any("private-outside" in mount for mount in reader["volumes"]))
+
+        # An update that needs a yes writes the policies and every service again.
+        self.setup.__globals__.update(compose=MagicMock(), revision=lambda: "test", detach=lambda: None,
+                                      write_pages=lambda site, output: (output / "dist").mkdir())
+        (state / "dist").mkdir()
+        roles = (self.site / "roles.json").read_bytes()
+        self.confirm.return_value = "sí"
+        args.action, args.outside = "update-app", None
+        for name in ("plane-tasks", "adverts"):
+            args.id, args.directory = name, state.parent / name
+            shutil.copytree(REPO / "deploy" / name, args.directory)
+            file = args.directory / module.MANIFEST
+            candidate = {**module.read(file), "descripcion": "Otras palabras."}
+            file.write_text(json.dumps(candidate))
+            args.digest = module.digest(file.read_bytes(), args.directory / "server")
+            with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=True), \
+                    patch("sys.stdout.isatty", return_value=True), patch.object(module, "probe_service"):
+                self.ops["change_application"](args)
+            self.assertEqual(module.read(self.site / "modules" / name / module.MANIFEST), candidate)
+            self.assertEqual((self.site / "roles.json").read_bytes(), roles)
+            self.assertEqual(module.read(state / module.OVERLAY)["services"], services)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_company_reader_is_off_during_an_update_even_when_only_the_code_changes(self, *_):
+        module, args = self.going_out()
+        state, name = self.state, "adverts"
+        latest = REPO / "deploy/adverts"
+        args.directory = state.parent / name
+        shutil.copytree(latest, args.directory)
+        file = args.directory / module.MANIFEST
+        old = module.read(file)
+        old["version"] = "2.0.2"
+        del old["servidor"]["salida"]["rutas"][3:]
+        file.write_text(json.dumps(old))
+        args.outside = "https://graph.example.test"
+        args.digest = module.digest(file.read_bytes(), args.directory / "server")
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, MagicMock())
+        module.configure(state, "test")
+        (state / "dist").mkdir()
+        installed = self.site / "modules" / name / module.MANIFEST
+        data = state / "applications/adverts/data"
+        data.mkdir(exist_ok=True)
+        sample = data / "adverts.db"
+        sample.write_text("before")
+        marker = state / "way-out/adverts/.trial"
+        args.action, args.id, args.outside, args.directory = "update-app", name, None, latest
+        args.digest = module.digest(module.manifest_bytes(latest), latest / "server")
+        compose = MagicMock()
+        self.setup.__globals__.update(compose=compose, revision=lambda: "test")
+        for change in ("queries", "code", "place"):
+            additions = change != "code"
+            if change == "place":
+                # Only this disposable candidate adds a place on the home page.
+                candidate = module.read(installed)
+                candidate["interfaz"]["inicio"] = "/api/panel-de-anuncios/v1/home"
+                file.write_text(json.dumps(candidate))
+                args.directory = file.parent
+                args.digest = module.digest(file.read_bytes(), args.directory / "server")
+            if additions:
+                # Refusal happens before shutdown. There is nothing to restart in this case.
+                compose.reset_mock()
+                before = installed.read_bytes()
+                self.confirm.return_value = "no"
+                with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), \
+                        patch("sys.stdout.isatty", return_value=True), self.assertRaisesRegex(ValueError, "Sin confirmación"):
+                    self.ops["change_application"](args)
+                self.assertIn("Inicio" if change == "place" else "limit=100", output.getvalue())
+                compose.assert_not_called()
+                self.assertFalse(marker.exists())
+                self.assertEqual(installed.read_bytes(), before)
+                self.confirm.return_value = "sí"
+            for confirmed in (False, True):
+                compose.reset_mock()
+                before, contents = installed.read_bytes(), sample.read_text()
+                with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+                    module.prepare(state, "test", args)
+                pending = state / ".application-change"
+                self.assertEqual("additions" in module.read(pending / "plan"), additions)
+                if additions:
+                    (pending / "pages/dist").mkdir(parents=True)
+                (state / "maintenance").write_text("application-update")
+                with patch.object(module, "probe_service"):
+                    module.try_update(state, "test", compose, None)
+                calls = [call.args for call in compose.call_args_list]
+                self.assertEqual(calls[0][:2], ("rm", "-sf"))
+                self.assertIn("way-out-adverts", calls[0])
+                self.assertEqual(marker.exists(), additions)
+                self.assertEqual(any("way-out-adverts" in call for call in calls[1:]), additions)
+                sample.write_text(contents + " updated")
+                if confirmed:
+                    (state / "maintenance").write_text("application-ready")
+                compose.reset_mock()
+                with redirect_stdout(StringIO()):
+                    self.ops["repair"]()
+                self.assertFalse(marker.exists())
+                self.assertTrue(any("up" in call.args and "way-out-adverts" in call.args for call in compose.call_args_list))
+                self.assertEqual(installed.read_bytes(), module.manifest_bytes(args.directory) if confirmed else before)
+                self.assertEqual(sample.read_text(), contents + " updated" if confirmed else contents)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_company_reader_keeps_the_ties_and_reports_the_key_even_when_retirement_is_cut(self, *_):
+        module, args = self.going_out()
+        state, way = self.state, self.way_out
+        args.directory, args.outside = REPO / "deploy/adverts", "https://graph.example.test"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        with redirect_stdout(StringIO()) as output:
+            module.prepare(state, "test", args)
+        for text in ("clave de la empresa", "GET /act_{cuenta}/insights?fields=", "/pictures/", "sin clave"):
+            self.assertIn(text, output.getvalue())
+        module.apply(state, lambda *cmd: None)
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        services = module.read(state / module.OVERLAY)["services"]
+        self.assertEqual(services["way-out-adverts"]["environment"]["TZ"], module.time_zone(self.site))
+        self.assertTrue(any(volume.endswith(":/data") for volume in services["app-adverts"]["volumes"]))
+        with closing(sqlite3.connect(state / "way-out/adverts/accounts.db")) as db, db:
+            db.executescript("""CREATE TABLE people(email, since, state);
+                INSERT INTO people VALUES('company',1798455600000,'connected');
+                CREATE TABLE rounds(at); CREATE TABLE outside(email, at);
+                CREATE TABLE ties(id,network,account,client,first,last,publication,succeeded);
+                INSERT INTO ties VALUES('old','Meta','100','cl_a',NULL,'2026-12-28','first',1798455600000);
+                INSERT INTO ties VALUES('new','Meta','100','cl_b','2026-12-29',NULL,NULL,NULL);""")
+        with redirect_stdout(StringIO()) as output:
+            way.warn_door(state, module.policy(self.site))
+            way.warn_restored(state)
+        self.assertIn("sigue valiendo", output.getvalue())
+        self.assertIn("conserva las cuentas", output.getvalue())
+        module.prepare(state, "test", SimpleNamespace(action="remove-app", id="adverts"))
+        with patch("subprocess.run"), patch.object(way, "erase", side_effect=InterruptedError()), self.assertRaises(InterruptedError):
+            module.apply(state, lambda *cmd: None)
+        with patch("subprocess.run"):
+            module.apply(state, lambda *cmd: None)
+        [folder] = (state / "retired").glob("adverts-*-keys")
+        self.assertEqual([row["client"] for row in json.loads((folder / "ties.json").read_text())], ["cl_a", "cl_b"])
+        self.assertIn("clave de empresa", (folder / way.LEFT).read_text())
+        self.assertFalse((state / "way-out/adverts").exists())
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_the_way_out_has_its_own_network_and_its_keys_are_outside_every_copy(self, *_):
         module, args = self.going_out()
         state, keys, calls = self.state, self.way_out.KEYS, []
@@ -1921,7 +2362,7 @@ class Installation(unittest.TestCase):
             self.way_out.describe(module.read(args.directory / module.MANIFEST))
             module.prepare(state, "test", args)
         for text in ("https://plane.example.test/demo", "GET /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/ (leer)", "(state: terminar, assignees: pasar)", "su propia clave de Plane"):
-            self.assertIn(text, output.getvalue())
+            self.assertIn(text, unwrapped(output.getvalue()))
         module.apply(state, lambda *cmd: calls.append(cmd))
         identity = state / "identity"
         identity.mkdir()
@@ -1942,6 +2383,8 @@ class Installation(unittest.TestCase):
         for folder in (keys, keys / "plane-tasks", state / "way-out", state / "way-out/plane-tasks"):
             self.assertEqual(folder.stat().st_mode & 0o777, 0o700, folder)
         self.assertEqual(module.read(identity / "services")["plane-tasks"].keys(), {"token_sha256", "apps"})
+        self.assertNotIn("extra_hosts", out)
+        self.assertNotIn("NODE_EXTRA_CA_CERTS", out["environment"])
         self.assertNotIn("way-out", services["portal"]["environment"]["OIKSYS_IDENTITY_PEERS"])
         lines = (state / "routes/routes.caddy").read_text().splitlines()
         self.assertEqual(lines[0], "import key plane-tasks tareas")

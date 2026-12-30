@@ -89,6 +89,37 @@ test("an application only goes out by what it declares, to an address that someb
   assert.deepEqual(whole.map(text => text.split(" field ")[1]), ["roles.json applications.plane-tasks.outside", "roles.json applications.cita.outside"]);
 });
 
+test("the company reader declares the entire query, the network and the one picture origin", async () => {
+  const panel = JSON.parse(await readFile("deploy/adverts/oiksys-modulo.json"));
+  const declared = application(panel).wayOut;
+  const previous = structuredClone(panel);
+  previous.version = "2.0.2";
+  previous.servidor.salida.rutas.length = 3;
+  assert.equal(application(previous).wayOut.rutas.length, 3);
+  assert.equal(declared.clave.de, "empresa");
+  assert.ok(outsideAddress("https://graph.example.test", declared));
+  assert.ok(!outsideAddress("https://graph.example.org", declared));
+  for (const change of [
+    out => { out.rutas[0].query += ",business{adaccounts}"; },
+    out => { out.rutas[1].metodo = "POST"; },
+    out => { out.rutas[1].ruta = "/act_101/ads"; },
+    out => { out.rutas[2].query += "&after=relative"; },
+    out => { out.rutas[2].query += "&fields=business"; },
+    out => { out.rutas[3].query += "&after=relative"; },
+    out => { out.rutas[4].query += "&fields=business"; },
+    out => out.rutas.pop(),
+    out => { out.clave.cabecera = "Cookie"; },
+    out => { out.clave.imagenes = "https://other.example.test/"; },
+    out => { out.clave.red = "Another"; },
+    out => out.rutas.push(out.rutas[0]),
+  ]) {
+    const candidate = structuredClone(panel);
+    change(candidate.servidor.salida);
+    assert.throws(() => application(candidate), /salida/);
+  }
+  assert.throws(() => application({ ...panel, nombre: "another" }), /salida/);
+});
+
 test("the simulator keeps directory scopes separate from the actions and roles of a manifest", async t => {
   const dir = await tempDir(t, "simulated-application-");
   await writeFile(join(dir, "roles.json"), JSON.stringify(matrix));

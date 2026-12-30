@@ -21,6 +21,7 @@ COPY src src
 COPY public public
 COPY content content
 COPY devkit/modules devkit/modules
+COPY devkit/simulator/own.mjs devkit/simulator/ads.mjs devkit/simulator/data.mjs devkit/simulator/es.mjs devkit/simulator/
 COPY devkit/LICENSE devkit/
 COPY deploy/server/bootstrap.mjs .
 COPY deploy/server/build-site.mjs deploy/server/application.mjs deploy/server/company.mjs deploy/server/diagnose.mjs deploy/server/
@@ -38,10 +39,26 @@ FROM portal AS tools
 COPY --from=checks /typescript node_modules/typescript
 COPY deploy/herramientas deploy/herramientas
 COPY devkit/installation.mjs devkit/installation.json devkit/default-roles.json devkit/
-COPY devkit/bin/es.mjs devkit/bin/prepare.mjs devkit/bin/
+COPY devkit/bin/es.mjs devkit/bin/prepare.mjs devkit/bin/pack.mjs devkit/bin/
 COPY devkit/client/generate.mjs devkit/client/
 COPY devkit/templates/light-tool/oiksys-modulo.json devkit/templates/light-tool/
 COPY devkit/check devkit/check
 COPY devkit/catalogue devkit/catalogue
+
+# The only dependencies ever installed for a rebuild come from this release of the kit.
+FROM base AS kit-deps
+COPY devkit/templates/light-tool/package.json devkit/templates/light-tool/pnpm-lock.yaml devkit/templates/light-tool/pnpm-workspace.yaml ./
+RUN corepack pnpm install --frozen-lockfile --ignore-scripts
+
+FROM base AS rebuilder
+COPY --from=kit-deps /app/node_modules node_modules
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
+COPY devkit/LICENSE devkit/
+COPY devkit/base/vite.mjs devkit/base/es.mjs kit/
+COPY devkit/ui/vite.mjs kit/ui/
+COPY deploy/herramientas/socket.mjs deploy/herramientas/page-digest.mjs deploy/herramientas/
+COPY deploy/rebuild deploy/rebuild
+USER 0:1000
+CMD ["node", "deploy/rebuild/server.mjs"]
 
 FROM portal

@@ -9,7 +9,7 @@ import { icon, play } from "./icons.js";
 import t, { apiece, change, contacts, count, longDay, money, shortDay, why } from "./es.mjs";
 
 const API = "/api/panel-de-anuncios/v1/", HOME = "/panel-de-anuncios/", host = document.querySelector(".pan-page");
-const NETWORKS = ["Meta", "Google"], WEEKS = 35, TOGETHER = 60, EVERY = 300_000, LIMIT = 30_000;
+const WEEKS = 35, TOGETHER = 60, EVERY = 300_000, LIMIT = 30_000;
 const USUAL = { client: "", where: "", days: "30", state: "", order: "spent" };
 const OPTIONS = { where: t.networks, days: t.periods, state: t.states, order: t.orders };
 
@@ -118,7 +118,8 @@ function card(one) {
   return el("li", { class: "pan-card", "data-id": one.id, "data-stopped": one.stopped, "data-wants": wants, "data-client": one.client }, pictureOf(one),
     el("div", { class: "pan-said" }, link({ open: { kind: "advert", id: one.id } }, {}, one.text), el("span", { class: "pan-from" }, net(one.where), ` · ${nameOf(one.client)}`),
       el("b", { class: "pan-spent" }, spentOf(one)), el("span", { class: "pan-price" }, priceOf(one)),
-      said ? flag(said.group, text) : one.stopped ? el("span", { class: "pan-flag" }, t.stopped) : ""));
+      one.absent ? el("span", { class: "pan-flag" }, t.absent(one.absent))
+        : said ? flag(said.group, text) : one.stopped ? el("span", { class: "pan-flag" }, t.stopped) : ""));
 }
 const cards = some => el("ul", { class: "pan-cards" }, some.map(card));
 
@@ -136,6 +137,7 @@ function fillBoxes() {
     box.value = choice[name];
   }
   boxes.client.hidden = list.clients.length < 2; boxes.days.hidden = view === "campaigns";
+  boxes.where.hidden = list.networks.length < 2 && !choice.where;
 }
 
 // ── All the adverts ──────────────────────────────────────────────────────────
@@ -144,7 +146,7 @@ function tile(name, value, now, before) {
   return el("div", { class: "pan-tile" }, el("dt", {}, name), el("dd", {}, el("b", {}, value), by && el("span", {}, by)));
 }
 function charts({ byDay }) {
-  const nets = NETWORKS.filter(where => !choice.where || choice.where === where), says = el("p", { class: "pan-reading", "aria-live": "polite" });
+  const nets = list.networks.filter(where => !choice.where || choice.where === where), says = el("p", { class: "pan-reading", "aria-live": "polite" });
   const told = at => {
     const day = at === null ? null : byDay[at];
     says.replaceChildren(...(day ? [el("b", {}, t.dayOf(day.date)), ...nets.map(where => el("span", {}, net(where), day[where] ? ` ${money(day[where].spent)}, ${contacts(day[where].results)}` : ` ${t.none}`)), ...(day.missing ? [el("span", {}, t.dayMissing(day.missing))] : [])] : [t.help]));
@@ -184,7 +186,8 @@ function drawCampaigns({ running, stopped, until }) {
 }
 
 // ── What is open ─────────────────────────────────────────────────────────────
-const since = one => el("p", { class: "pan-small" }, t.began(one.starts), one.stopped && one.ends ? ` ${t.ended(one.ends)}` : "");
+const since = one => el("p", { class: "pan-small" }, t.began(one.starts), one.stopped && one.ends ? ` ${t.ended(one.ends)}` : "",
+  one.absent ? ` ${t.absent(one.absent)}` : "");
 /** The verdict with the days it speaks of: a campaign put right last week still carries the weeks before. */
 const verdict = one => one.stopped ? "" : el("div", { class: "pan-verdict" },
   el("p", { class: "ads-verdict", "data-group": one.group }, icon(one.group), t.verdicts[one.verdict]), el("p", { class: "ads-reason" }, why(one, one.target)), one.mended ? el("p", {}, t.mended) : "",
@@ -207,6 +210,9 @@ const drawCampaign = ({ campaign: one, adverts }) => [kindOf(one), heading(one.n
 // `invented` stays in sight over every list and over what is open: nobody may take the figures for real.
 const invented = el("p", { class: "pan-invented", hidden: true }, el("span", {}, t.invented)), says = el("p", { class: "ok-alert is-warn", role: "status", hidden: true });
 const top = el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), views = el("nav", { class: "ok-tabs", "aria-label": t.views });
+const connection = el("a", { class: "ok-btn", href: HOME + "_key/" }, t.connection);
+const session = read("/auth/session").catch(() => ({ user: {} }));
+session.then(({ user }) => { if (user.can_manage_roles === true) top.append(connection); });
 const area = el("section", { class: "pan-list", "aria-label": t.title }), panel = el("article", { class: "pan-open", "aria-labelledby": "pan-title", hidden: true }), split = el("div", { class: "pan-split" }, area, panel);
 const filters = el("div", { class: "pan-filters" }, boxes.client, boxes.where, boxes.days), body = el("div", { class: "pan-body" }), foot = el("div", { class: "pan-foot" });
 const loading = () => el("p", { class: "ok-loading", role: "status" }, t.loading);
@@ -290,6 +296,12 @@ async function drawWaiting(waiting, mine) {
   // What was there goes first, and not when the next answer comes.
   const says = t.waiting[waiting], state = (...inside) => el("div", { class: "ok-state", "data-waiting": waiting }, el("b", {}, says.title), ...inside);
   if (!host.querySelector(`[data-waiting="${waiting}"]`)) host.replaceChildren(top, state());
+  if (waiting === "adverts") return;
+  if (waiting === "account") {
+    const { user } = await session;
+    if (mine === turn && user.can_manage_roles === true) host.replaceChildren(top, state(el("p", {}, says.own)));
+    return;
+  }
   // Whoever administers registers the clients, but only an owner gives themselves a permission. If it cannot be read, neither.
   const { user } = await read("/auth/session").catch(() => ({ user: {} })), can = (waiting === "company" ? user.can_manage_roles : user.is_owner) === true;
   if (mine !== turn) return;

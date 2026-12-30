@@ -45,11 +45,17 @@ Repeating a page cannot change the binding. It expires after a day and is remove
 An approval with no binding, including one prepared before the upgrade, cannot leave. Prepare it again.
 
 Each person has five visible waiting places across connections, one per task, and twenty preparations per
-company day. The waiting limit uses the same connection and permission checks as the list. When a new proposal
-needs a place held by a hidden proposal, the portal expires that hidden row in the same transaction, preferring
-the same task and then the oldest. A failed preparation takes no place. A decision in progress still blocks
-the same task. The daily count includes discarded and expired rows. A pending proposal expires after 24 hours. A duplicate or unreadable list gives 409, a full
-queue gives 429 and hidden or absent tasks give the same 404. A 409 `already_proposed` refers to a pending
+company day. Each connection can use at most three of those places and ten preparations in the same day.
+Both actions count together. Discarded and expired proposals count toward both daily limits. Discarding
+releases a place. A fresh request for the same task and revision is possible after a discard. The portal
+cannot distinguish that request from an agent repeating it. Every new preparation counts.
+
+Both waiting limits use the same connection and permission checks as the list. In the insertion transaction
+the portal expires only the hidden rows needed to fit the new proposal. It prefers the same task, then the
+oldest hidden row of this connection if its own places are full, then the oldest across all connections.
+A failed preparation takes no place. A decision in progress still blocks the same task.
+A pending proposal expires after 24 hours. A duplicate or unreadable list gives 409. Either limit gives
+429 `proposal_limit` and hidden or absent tasks give the same 404. A 409 `already_proposed` refers to a pending
 decision. For a task already waiting, this check precedes recipient lookup and is the same for every name.
 A 409 `revision_used` means a change succeeded or could have succeeded. Consult Plane before acting.
 No request chooses a route, body, state or actor.
@@ -69,7 +75,18 @@ blocks both spellings, including after a rename. This comparison ignores marks, 
 and folds common Greek and Cyrillic lookalikes. It can only refuse a choice. The recipient must be someone
 else with access to that client and Tareas project. The portal binds the recipient's ID and name, checks them again
 before showing the row or applying it, and shows the name as `receiver` in the proposal. Changing the recipient
-requires a new proposal. The queue and daily limits are shared with finishing.
+requires a new proposal.
+
+After checking the grants, project and proposal limits the portal reserves one handover attempt before
+looking up the name. Five unsuccessful attempts in a rolling ten minutes pause handovers from that
+connection with 429 `handover_limit`. Other connections and finishing are unaffected. A successful preparation
+releases the reservation in the insertion transaction. A mismatch, interrupted request or unavailable
+application leaves it in place. The counter survives restarts. It stores only the random attempt ID,
+person ID, connection ID and time. The regular cleanup removes expired attempts.
+
+A name that does not match still waits for the ordinary task list. No approval is bound for it and the
+agent gets no task data from the refusal. This avoids skipping Plane entirely for unknown names.
+The check uses the normal agent read budget. Timing can still vary with access checks and the outside service.
 
 Plane membership and sole assignment are checked when the person approves. Preparation uses the existing list read,
 which gives the agent neither assignments nor project membership. A proposal can therefore be refused at approval.

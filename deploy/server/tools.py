@@ -4,14 +4,16 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
+import subprocess
 import sys
-import tempfile
 import warnings
 from durable import flush_directory, flush_filesystem, store
 
 TEXT = json.loads(Path(__file__).with_name("tools.es.json").read_text())
 IMAGE = "oiksys-tools"
+BUILDER = "oiksys-rebuilder"
 NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?")
 MANIFEST = "tools.yaml"
 EXIT = "git-api.yaml"
@@ -21,8 +23,16 @@ def enabled(state):
     return (state / "tools").exists()
 
 
+def status(state):
+    if not enabled(state):
+        return
+    result = subprocess.run(["du", "-sk", state / "tools/published/.handed-in"], capture_output=True, text=True)
+    print(TEXT["usage"].format(kib=result.stdout.split()[0]) if result.returncode == 0 else TEXT["unavailable"])
+
+
 def require_support(release):
-    if not all((release / "deploy/server" / name).is_file() for name in (MANIFEST, EXIT)):
+    if not (release / "deploy/rebuild/server.mjs").is_file() or not all(
+            (release / "deploy/server" / name).is_file() for name in (MANIFEST, EXIT)):
         raise ValueError(TEXT["first"])
 
 
@@ -58,11 +68,20 @@ def read_key(state, release, name, lab):
     return key
 
 
+def discard_staging(state):
+    # Only this private installer directory can hold an uncommitted key, even after SIGKILL.
+    fresh = state / ".tools-incoming"
+    if fresh.exists():
+        shutil.rmtree(fresh)
+        flush_directory(state)
+
+
 def save(state, name, key):
-    # A cut leaves either the old configuration or the new one. No temporary secret in the archive.
-    target = state / "tools"
-    with tempfile.TemporaryDirectory(dir=state.parent) as work:
-        fresh = Path(work)
+    # The maintenance marker prevents a backup until start has recovered any interrupted change.
+    target, fresh = state / "tools", state / ".tools-incoming"
+    discard_staging(state)
+    fresh.mkdir(mode=0o700)
+    try:
         store(fresh / "key", key, private=True)
         if enabled(state):
             (fresh / "key").replace(target / "key")
@@ -76,6 +95,8 @@ def save(state, name, key):
         flush_filesystem(fresh)
         fresh.rename(target)
         flush_directory(state)
+    finally:
+        discard_staging(state)
 
 
 def check(state, release):

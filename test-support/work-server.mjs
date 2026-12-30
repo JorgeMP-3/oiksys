@@ -53,7 +53,8 @@ export async function workServer(name, more = {}) {
     if (over && /^\/(api|auth)\//.test(path)) return json(401, { error: "authentication_required" });
     if (path === "/") return res.writeHead(302, { location: PAGES.home }).end();
     if (Object.hasOwn(pages, path)) {
-      const html = pages[path]({ site: company.site, lockup });
+      // The build gives this link a version (src/build.mjs). Without one it is a page of a module, which asks for its frame (pre.js).
+      const html = pages[path]({ site: company.site, lockup }).replaceAll('"/_frame/v1/pre.js"', '"/_frame/v1/pre.js?v=example"');
       const data = { schema_version: "oiksys-page.v1", person: { id: me, name: person }, plane: company.plane, workspace: "demo", catalogue: [], ...company.data };
       return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(writeFrame(html, { person: { name: person, role: company.role }, menu: company.menu, foot: FOOT, search: true, data }));
     }

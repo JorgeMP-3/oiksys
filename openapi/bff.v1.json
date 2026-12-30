@@ -905,8 +905,8 @@
     "/internal/permisos/v1/clientes": {
       "get": {
         "operationId": "permisos.clientes",
-        "summary": "Active clients a person is allowed",
-        "description": "See the written contract for validation, errors and authorization details.",
+        "summary": "Active clients of a person or active registry IDs for a company reader",
+        "description": "A person and action are required except with con=activos, which accepts only app and con, for the named installed service with a company key. See the written contract.",
         "x-oiksys-capacidad": {
           "id": "permisos.clientes",
           "version": "1",
@@ -965,13 +965,22 @@
                   },
                   "required": [
                     "schema_version",
-                    "user_id",
                     "app",
-                    "accion",
-                    "todos",
-                    "clientes",
-                    "registro_version",
-                    "permisos_version"
+                    "clientes"
+                  ],
+                  "oneOf": [
+                    {
+                      "required": [
+                        "user_id",
+                        "accion",
+                        "todos",
+                        "registro_version",
+                        "permisos_version"
+                      ]
+                    },
+                    {
+                      "maxProperties": 3
+                    }
                   ]
                 }
               }
@@ -1045,7 +1054,7 @@
           {
             "name": "persona",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -1072,7 +1081,7 @@
           {
             "name": "accion",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]{0,31}$",
@@ -1082,6 +1091,17 @@
                 "borrar"
               ],
               "description": "Must belong to the installation's active permission catalogue."
+            }
+          },
+          {
+            "name": "con",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "proyectos",
+                "activos"
+              ]
             }
           }
         ],
@@ -2824,6 +2844,7 @@
                         "never",
                         "unreachable",
                         "key_refused",
+                        "disk_low",
                         "failed"
                       ]
                     },
@@ -2852,7 +2873,8 @@
                               "new",
                               "update",
                               "published",
-                              "refused"
+                              "refused",
+                              "withdrawn"
                             ]
                           },
                           "reason": {
@@ -2925,8 +2947,14 @@
                                     "unread",
                                     "tag",
                                     "more_versions",
-                                    "archived"
+                                    "archived",
+                                    "disk_low",
+                                    "copy_turn",
+                                    "look_limit"
                                   ]
+                                },
+                                "version": {
+                                  "type": "string"
                                 },
                                 "versions": {
                                   "type": "array",
@@ -3057,6 +3085,149 @@
                               "null"
                             ],
                             "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "arrived": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "reader": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "enum": [
+                                  "one",
+                                  "many",
+                                  "nobody"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "state"
+                            ]
+                          },
+                          "returned": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "reason": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "integer"
+                              },
+                              "by": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "reader": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "reason",
+                              "at",
+                              "by",
+                              "reader"
+                            ]
+                          },
+                          "has": {
+                            "type": "object",
+                            "properties": {
+                              "roles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "people": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "roles",
+                              "people"
+                            ]
+                          },
+                          "holds": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "withdrawn": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "at": {
+                                "type": "integer"
+                              },
+                              "by": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "at",
+                              "by"
+                            ]
                           }
                         },
                         "required": [
@@ -3206,6 +3377,7 @@
                         "never",
                         "unreachable",
                         "key_refused",
+                        "disk_low",
                         "failed"
                       ]
                     },
@@ -3234,7 +3406,8 @@
                               "new",
                               "update",
                               "published",
-                              "refused"
+                              "refused",
+                              "withdrawn"
                             ]
                           },
                           "reason": {
@@ -3307,8 +3480,14 @@
                                     "unread",
                                     "tag",
                                     "more_versions",
-                                    "archived"
+                                    "archived",
+                                    "disk_low",
+                                    "copy_turn",
+                                    "look_limit"
                                   ]
+                                },
+                                "version": {
+                                  "type": "string"
                                 },
                                 "versions": {
                                   "type": "array",
@@ -3439,6 +3618,149 @@
                               "null"
                             ],
                             "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "arrived": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "reader": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "enum": [
+                                  "one",
+                                  "many",
+                                  "nobody"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "state"
+                            ]
+                          },
+                          "returned": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "reason": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "integer"
+                              },
+                              "by": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "reader": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "reason",
+                              "at",
+                              "by",
+                              "reader"
+                            ]
+                          },
+                          "has": {
+                            "type": "object",
+                            "properties": {
+                              "roles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "people": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "roles",
+                              "people"
+                            ]
+                          },
+                          "holds": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "withdrawn": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "at": {
+                                "type": "integer"
+                              },
+                              "by": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "at",
+                              "by"
+                            ]
                           }
                         },
                         "required": [
@@ -3551,6 +3873,402 @@
             }
           }
         ]
+      }
+    },
+    "/api/admin/handed-in/return": {
+      "post": {
+        "operationId": "bff.handed-in-return",
+        "summary": "Return a version that has been handed in, with the reason",
+        "description": "The reason is read by the one person of the company who signs in with the address of its manifest, if `reader` is still that person. It gives them no permission, and the version can still be published.",
+        "x-oiksys-capacidad": {
+          "id": "bff.handed-in-return",
+          "version": "1",
+          "dueno": "bff",
+          "contrato": "oiksys-handed-in.v1",
+          "documento": "https://oiksys.example/docs/contracts/oiksys-handed-in-v1.md",
+          "tipo": "accion",
+          "permisos": [],
+          "por_cliente": false,
+          "acceso": "administracion",
+          "visibilidad": "oiksys",
+          "estabilidad": "estable",
+          "datos_personales": true,
+          "consumidores": [
+            "panel"
+          ],
+          "accion": {
+            "vista_previa": false,
+            "confirmacion": null,
+            "idempotencia": null,
+            "deshacer": null,
+            "auditoria": "oiksys-handed-in.v1",
+            "efecto_externo": null
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "reader": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "reader"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid identity or credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access, scope, Origin or CSRF denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or state unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version or link conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or without a collector",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "repository",
+                  "digest",
+                  "reason"
+                ],
+                "properties": {
+                  "repository": {
+                    "type": "integer"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "reader": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/bff/v1/handed-in": {
+      "get": {
+        "operationId": "handed-in.turn",
+        "summary": "What waits in Inicio of this person of the tools that have been handed in",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "What was returned is only for the person it was returned to, and what has arrived only for whoever administers; it is for Inicio, not a catalogue capability.",
+        "responses": {
+          "200": {
+            "description": "What was returned to this person and, only for whoever administers, what has arrived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schema_version",
+                    "arrived",
+                    "returned"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys-handed-in.v1"
+                    },
+                    "arrived": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "As in `GET /api/admin/handed-in`"
+                      }
+                    },
+                    "returned": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "version",
+                          "title",
+                          "reason",
+                          "at",
+                          "by"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "version": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "integer"
+                          },
+                          "by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "A guest"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "It cannot be read: never an empty answer"
+          },
+          "404": {
+            "description": "Not in this company",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bff/v1/handed-in/{digest}/{person}/{capability}": {
+      "get": {
+        "operationId": "handed-in.invented",
+        "summary": "What a tool that has been handed in reads while it is tried as an invented person",
+        "description": "Only invented answers, with the shape of the capability. The parameters of the capability, also those of its path, go in the query.",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Only for whoever administers, inside the page of a trial; it answers nothing real, so it is not a catalogue capability.",
+        "parameters": [
+          {
+            "name": "digest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "name": "person",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "vera",
+                "leo"
+              ]
+            }
+          },
+          {
+            "name": "capability",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "One that the manifest of that version declares"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invented answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "As the contract of the capability",
+                  "properties": {
+                    "schema_version": {
+                      "type": "string",
+                      "description": "In those of the portal; the others say it in `schema`"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter of the capability is missing or is not valid"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not somebody who administers"
+          },
+          "404": {
+            "description": "Not in this company, or not that version, person or capability"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "That capability has no invented answer, or it cannot be read"
+          }
+        }
       }
     },
     "/api/admin/handed-in/publish": {
@@ -3738,6 +4456,212 @@
                   "digest"
                 ],
                 "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/admin/handed-in/withdraw": {
+      "post": {
+        "operationId": "bff.handed-in-withdraw",
+        "summary": "Take a published tool away from everybody, without deleting anything",
+        "description": "It leaves every menu, its address does not open and an open page reads nothing more. Its files, its registration and its permissions stay, and publishing it again brings them back.",
+        "x-oiksys-capacidad": {
+          "id": "bff.handed-in-withdraw",
+          "version": "1",
+          "dueno": "bff",
+          "contrato": "oiksys-handed-in.v1",
+          "documento": "https://oiksys.example/docs/contracts/oiksys-handed-in-v1.md",
+          "tipo": "accion",
+          "permisos": [],
+          "por_cliente": false,
+          "acceso": "administracion",
+          "visibilidad": "oiksys",
+          "estabilidad": "estable",
+          "datos_personales": true,
+          "consumidores": [
+            "panel"
+          ],
+          "accion": {
+            "vista_previa": false,
+            "confirmacion": null,
+            "idempotencia": null,
+            "deshacer": null,
+            "auditoria": "oiksys-handed-in.v1",
+            "efecto_externo": null
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid identity or credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access, scope, Origin or CSRF denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or state unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version or link conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not published, or without a collector",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "repository",
+                  "version"
+                ],
+                "properties": {
+                  "repository": {
+                    "type": "integer"
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The one in use, as the page showed it"
+                  },
+                  "holds": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "`holds` of the list: who has it, as the page said"
+                  }
+                }
               }
             }
           }

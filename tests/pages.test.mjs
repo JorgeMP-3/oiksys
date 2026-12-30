@@ -22,7 +22,7 @@ test("the build writes one interface: the pages of pages.js, those with no addre
   const out = await tempDir(t, "pages-"), { pages } = await build(out);
   // Noticias and Incidencias are addresses that lead to Ayuda (src/frame-entry.mjs).
   const own = Object.values(PAGES).filter((address) => ![PAGES.noticias, PAGES.incidencias].includes(address)).map((address) => address.slice(1) + "index.html");
-  const outside = ["403.html", "404.html", "_frame/v1/tool.html", "equipo/index.html", "next/entrada/index.html", "next/invitado/index.html", "next/guias/interfaz/index.html", "next/guias/primer-dia/index.html"];
+  const outside = ["403.html", "404.html", "_frame/v1/module.html", "_frame/v1/tool.html", "equipo/index.html", "next/entrada/index.html", "next/invitado/index.html", "next/guias/interfaz/index.html", "next/guias/primer-dia/index.html"];
   const standIn = pages.filter((page) => /^_shell\/|^next\/invitado\/sin-acceso\//.test(page));
   assert.deepEqual(pages.filter((page) => !standIn.includes(page)).sort(), [...own, ...outside].sort());
   for (const id of Object.keys(IDENTITY_MODULES)) assert.ok(standIn.includes(`_shell/sin-acceso/${id}/index.html`), id);

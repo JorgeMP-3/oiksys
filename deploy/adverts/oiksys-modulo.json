@@ -2,16 +2,28 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "adverts",
   "tipo": "aplicacion",
-  "version": "1.0.1",
+  "version": "3.0.3",
   "titulo": "Panel de anuncios",
-  "descripcion": "Los anuncios de Meta y Google de cada cliente, con sus imágenes, gastos y contactos. Todo es inventado.",
+  "descripcion": "Cada anuncio con su imagen, lo que gasta y los contactos que trae. Las cifras se ponen al día solas cada noche.",
   "ruta": "/panel-de-anuncios/",
   "dueno": { "nombre": "OikSys", "correo": "adverts@oiksys.example" },
   "capacidades": [],
   "permisos": [],
-  "datos_propios": null,
+  "datos_propios": { "base": "SQLite", "que": "Anuncios, imágenes e importes diarios por red, cuenta y cliente", "datos_personales": false, "retencion_dias": 730 },
   "publicacion": { "nivel": "general" },
-  "servidor": { "salud": "/api/panel-de-anuncios/salud", "protegida": "/api/panel-de-anuncios/v1/adverts", "timeout_s": 5 },
+  "servidor": { "salud": "/api/panel-de-anuncios/salud", "protegida": "/api/panel-de-anuncios/v1/adverts", "timeout_s": 5,
+    "salida": {
+      "programa": "Meta",
+      "clave": { "de": "empresa", "cabecera": "Authorization", "red": "Meta", "imagenes": "/pictures/" },
+      "rutas": [
+        {"metodo": "GET", "ruta": "/act_{cuenta}", "accion": "leer", "query": "fields=id,account_id,currency"},
+        {"metodo": "GET", "ruta": "/act_{cuenta}/ads", "accion": "leer", "query": "fields=id,account_id,campaign{id,name},adset_id,effective_status,creative{id,title,body,image_url}&limit=1"},
+        {"metodo": "GET", "ruta": "/act_{cuenta}/insights", "accion": "leer", "query": "fields=account_id,ad_id,date_start,date_stop,spend,impressions,clicks,actions,action_values&level=ad&time_increment=1&limit=20&time_range={fechas}"},
+        {"metodo": "GET", "ruta": "/act_{cuenta}/ads", "accion": "leer", "query": "fields=id,account_id,campaign{id,name},adset_id,adset{start_time,end_time},effective_status,creative{id,title,body,image_url,video_id,object_story_spec}&limit=4"},
+        {"metodo": "GET", "ruta": "/act_{cuenta}/insights", "accion": "leer", "query": "fields=account_id,ad_id,date_start,date_stop,spend,impressions,clicks,actions,action_values&level=ad&time_increment=1&limit=100&time_range={fechas}"}
+      ]
+    }
+  },
   "acceso": { "por_cliente": true, "acciones": { "leer": "Ver anuncios" } },
-  "interfaz": { "menu": true }
+  "interfaz": { "menu": true, "cliente": "/api/panel-de-anuncios/v1/cliente" }
 }

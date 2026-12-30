@@ -338,6 +338,8 @@ async function checkPasswordPolicy() {
   assert.ok(!status.includes(settings.FIRST_ADMIN));
   // Keep the high count on another network. The owner can still sign in from here.
   counters(`UPDATE ${table} SET ip='192.0.2.1' WHERE identifier=' company-login'`);
+  // Only a private installation has a ceiling for all the devices.
+  assert.ok(!/límite común/i.test(status));
   await page.context().close();
   console.log("The password errors matched, the open form was limited and status reported the attempts");
 }
@@ -377,6 +379,7 @@ async function interruptEnrollment(admin, target) {
   step = "disable and reactivate a person during enrolment";
   const page = await newPage();
   await page.goto(await invitation(target.email));
+  await withCodes(page);
   await submit(page);
   const fields = page.locator('input[type="password"]:visible');
   await fields.first().waitFor();
@@ -557,7 +560,7 @@ async function check() {
   }
   if (updating) {
     const { updateApplication } = await import("./applications.mjs");
-    return updateApplication({ admin, employee: await enroll(sol.email), origin, cli, step: label => { step = label; } });
+    return updateApplication({ admin, employee: await enroll(sol.email), origin, cli, database, step: label => { step = label; } });
   }
   await invite("Luz Visita", "luz@workshop.test", "client");
   await row(admin, "Luz Visita").getByText("De fuera del equipo", { exact: true }).waitFor();

@@ -234,6 +234,7 @@ about it. Any other failure is named above the list.
 | `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`). `unread`, `{ total, mentions }`, apart from each other: how many wait besides those that came. One of a kind the page does not know says that there is a change | Who has Inicio and a link with Plane | Open in Plane |
 | `agents` | `GET /api/agentes/v2/notices` | Who has Inicio, in a company with Plane, also without the link | «Visto», and open |
 | `problems` | `GET /api/problems/v1/home` ([`oiksys-problems.v1`](oiksys-problems-v1.md#in-inicio)): what others tell, in «Te toca» of whoever administers, and the answers to one's own, in «Avisos» | Who has Inicio, in a company without Incidencias | Open it in Ayuda; an answer, «Visto» too |
+| `handed` | `GET /api/bff/v1/handed-in` ([`oiksys-handed-in.v1`](oiksys-handed-in-v1.md#in-inicio)): in «Te toca», the tools that wait to be published, for whoever administers, and why one was returned, for whoever made it | Who has Inicio, in a company with a collector | Its panel is its own: open it, publish it or return it with a reason. Whoever made it only reads |
 | `clients` | `GET /api/inicio/avisos` | Who has Inicio, with the events of the applications on | Open |
 | `app:<nombre>` | The address an application gives in its manifest: [installed applications](#installed-applications) | Who has Inicio and the `leer` grant of that application now | Open |
 

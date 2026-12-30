@@ -1,40 +1,15 @@
 // The portal, its sessions and client permissions, the gateway of the example, and the real application.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { companyWithAdverts, prepareAgency } from "../test-support/company-with-adverts.mjs";
+import { companyWithAdverts, enter, withBakery } from "../test-support/company-with-adverts.mjs";
 
 const start = await companyWithAdverts({ after });
 const PAGE = "/panel-de-anuncios/", API = "/api" + PAGE + "v1/";
 const grant = (role, clients, app = "adverts") => ({ kind: "rol", role, app, action: "leer", clients });
 
-async function enter(company, role) {
-  const signIn = await fetch(company.address + PAGE + "?rol=" + role, { redirect: "manual" });
-  assert.equal(signIn.headers.get("location"), PAGE);
-  const cookie = signIn.headers.getSetCookie().map(line => line.split(";")[0]).join("; ");
-  const session = await (await fetch(company.address + "/auth/session", { headers: { cookie } })).json();
-  const api = async (path, method = "GET", data, headers = {}) => {
-    const response = await fetch(company.address + path, { method, redirect: "manual", headers: { cookie, "content-type": "application/json",
-      "x-csrf-token": session.csrf_token, ...headers }, body: JSON.stringify(data) });
-    const text = await response.text();
-    return { status: response.status, location: response.headers.get("location"), body: response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : text };
-  };
-  const get = async path => {
-    const { status, body } = await api(API + path);
-    assert.equal(status, 200, path);
-    return body;
-  };
-  const give = async (...changes) => {
-    const path = "/api/admin/permisos", { version } = (await api(path)).body;
-    assert.equal((await api(path, "PUT", { version, changes })).status, 200);
-  };
-  return { id: session.user.id, api, get, give };
-}
-
 test("the other person's list, totals, days, details and pictures are exactly those of their own client, even after a cut", async t => {
-  const company = await start({ day: () => "2026-12-29" });
-  t.after(company.close);
-  const { lumbre: bakery, timon: school } = await prepareAgency(company);
-  const owner = await enter(company, "admin"), member = await enter(company, "member");
+  const { company, owner, clients: { lumbre: bakery, timon: school } } = await withBakery(t, start);
+  const member = await enter(company, "member");
   assert.equal((await owner.get("adverts")).clients.length, 3);
   assert.equal((await member.get("adverts")).clients.includes(bakery), false);
   // Narrow the panel alone. Both people still have a longer list in the directory.
@@ -56,7 +31,7 @@ test("the other person's list, totals, days, details and pictures are exactly th
     assert.deepEqual(await member.get(path), await owner.get(path));
   const batch = "pictures?ids=" + [seen.id, hidden.id, ...Array.from({ length: 58 }, (_, n) => "absent" + n)].join(",");
   assert.deepEqual(await member.get(batch), await owner.get("pictures?ids=" + seen.id));
-  assert.ok((await owner.get(batch))[hidden.id].startsWith("data:image/svg+xml;base64,"));
+  assert.ok((await owner.get(batch))[hidden.id].startsWith("data:image/png;base64,"));
 
   const absent = async (who, path) => {
     const response = await who.api(API + path);
@@ -88,7 +63,11 @@ test("no session, no permission, no client in the company and no active client o
   const registry = "/api/admin/client-registry";
   const { id, version } = (await owner.api(registry, "POST", { name: "Escuela de ejemplo" })).body;
   await owner.give(grant("member", [id]));
-  assert.deepEqual((await member.get("adverts")).clients, [id]);
+  const before = await member.get("adverts");
+  assert.deepEqual([before.clients, before.adverts, before.networks, before.waiting], [[id], [], [], "account"]);
+  const campaigns = await member.get("campaigns");
+  assert.deepEqual([campaigns.running, campaigns.stopped, campaigns.waiting], [[], [], "account"]);
+  assert.deepEqual((await member.get("cliente?client=" + id)).items, []);
   assert.equal((await owner.api(registry + "/" + id, "PATCH", { version, state: "archived" })).status, 200);
   const waiting = await member.get("campaigns");
   assert.deepEqual([waiting.waiting, waiting.clients, waiting.running, waiting.stopped], ["person", [], [], []]);

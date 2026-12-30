@@ -33,7 +33,7 @@ export function openKeep({ folder, db, credential, application, address, now = D
   const settle = () => { const at = openSync(folder, "r"); try { fsyncSync(at); } finally { closeSync(at); } };
 
   return {
-    row, now,
+    row, now, db,
     // Only the way out sees both the expanded Plane state and the connected accounts.
     // Re-reading a page must never rebind a proposal, even after a restart.
     prepare({ id, item, state, account, receiver = null, destination = null }) {

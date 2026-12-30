@@ -8,7 +8,9 @@ An application of the standalone server that needs a program from outside, such 
 it reads what it declares and accepts it. From then on, a small program of OikSys goes there for it: **the way out**. It is
 the only one that can leave, it goes to the accepted address and to no other, and it keeps the keys.
 
-**The application never has a key.** It asks the way out, which adds the key of the person who is asking and gives back the answer.
+**The application never has an outside key.** The personal flow below adds the key of the person asking and gives back the answer.
+For a [company read](oiksys-adverts-v1.md), the way out initiates the read itself and publishes a complete result.
+The personal forwarding routes, names, account checks, generation rules and key page API below apply to `persona` only.
 Handing the key to the application would be one program less, and was ruled out for four reasons:
 
 - There is one program to review, and one way of keeping and erasing, instead of one in each application.
@@ -47,18 +49,21 @@ the way out directly, without an application; (S) on an installed server, `deplo
 | `programa` | The name that people read, 1 to 60 characters |
 | `rutas` | From 1 to 20. `{espacio}` is the last part of the accepted address. **`{proyecto}` is in every route, once:** it is the project of a client, as the registry has it. `*` is any other segment, of 1 to 64 letters, digits, `_` and `-` |
 | `accion`, `campos` | Each route says which action of the application it needs. A GET has `accion`. Another method has `campos`, the only fields its body may have, each with its own action |
-| `clave.de` | `persona`: one for each person. Nothing else is accepted in v1 |
+| `clave.de` | `persona` for each person, or `empresa` for the [closed nightly reader](oiksys-adverts-v1.md) |
 | `clave.cabecera` | The header the key goes in. It never goes in an address or in a body |
 | `clave.quien` | A GET that says whose a key is: its address, and the fields with the identifier, the name and the e-mail. Only the way out asks it. `rechazo`, optional, is the field and the exact words with which the program itself refuses a key: [what it is for](#7-what-is-still-valid-outside-and-who-finds-out) |
 | `clave.crear`, `clave.pasos` | Where a person makes and deletes a key, and up to six sentences in Spanish that explain it |
 
 The application has to be [by client](oiksys-permisos-v1.md#a-permission), and the actions, its own.
 
-*What a company key would change, for a program that has one for everybody:* a second value of `clave.de`, put by whoever administers.
+For `empresa`, only the [adverts manifest](../../deploy/adverts/oiksys-modulo.json) is supported. It replaces
+`{proyecto}` with `act_{cuenta}` and declares each GET with the exact `query`, including nested fields.
+`clave` contains `de`, `cabecera`, `red` and `imagenes`. The administrator supplies the key and ties the account to a client.
 
 ## 2. What whoever installs accepts
 
-The address is never in the manifest. `review-app` and `add-app` write the program, the address, each route with its fields and its action, and that each person puts a key.
+The address is never in the manifest. `review-app` and `add-app` write the program, the address, each route with its fields and its action, and who puts the key. For company reads they also show the exact queries and picture path.
+For a personal key they show all the numbered steps a person will follow. So does `update-app` when adding the first way out.
 
 ```sh
 sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256" --roles admin member \
@@ -66,7 +71,9 @@ sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256"
 ```
 
 [`update-app`](../install.md#update-an-application) requires `--outside` for the first `salida`. Once accepted, the same
-address is implicit. The program and key definition stay fixed. New routes may follow the old ones in order
+address is implicit. The program and key definition stay fixed. The instructions in `clave.pasos` can change.
+The installer shows both sets of instructions for confirmation. People keep their accounts and keys.
+New routes may follow the old ones in order
 (the first match wins), and a write can name additional fields. Every existing field and route retains its action.
 The installer shows the additions with their actions and asks for confirmation before stopping any service.
 An existing action still works for whoever has it. A new action needs a separate grant.
@@ -129,7 +136,7 @@ An answer of the way out itself has the header `X-Oiksys-Way-Out` with its code.
 | 403 `not_declared` | The method, the route or a field is not declared |
 | 409 `no_key` | This person has no key that works |
 | 502 `outside_failed`, 504 `outside_timeout` | The outside did not answer well. **For a change it means that nobody knows whether it was done:** the application reads again and does not repeat it |
-| 503 `unavailable` | The portal could not say who is asking or what they may do |
+| 503 `unavailable` | The portal could not say who is asking or what they may do, or the outside could not confirm the owner of the personal key. No change was sent |
 
 `GET http://way-out:8082/_account` tells the application about the person who asks, never a key: `{"user_id", "account", "state", "until"}`. `account` is the identifier in the
 outside program, and the other two are the ones of [section 8](#8-addresses-of-the-key). An application asks it first, together with its questions to the portal, so that the pass arrives while it is valid.
@@ -196,13 +203,23 @@ The way out asks `clave.quien` with the key that has just arrived, at the accept
 | Of a person for whom nobody has named an account | 409 `account_not_named` | No. It does not even go out |
 | Any, while the program does not answer | 503 `outside_unavailable` | No |
 
-The first time, the e-mail has to be the named one, without regard to capitals, and the identifier of the account is tied to the person. After
-that only the identifier counts. **Naming an account always starts again,** also with the same e-mail: it undoes that tie and ends the key.
-**With any answer other than 200 the key that there was stays and works.**
+A personal key must match the named e-mail, ignoring case. The first connection also binds the outside account ID.
+Every replacement must match both. **Naming an account always starts again**, even with the same e-mail.
+A rejected replacement leaves the current key alone unless the answer shows that its own account has changed.
 
 *How it is proved:* (T) each row, with what is in `/keys` before and after, and two people who connect the same account at the same moment: one of them gets it. (P) the first, the third and the fifth.
 
-*Later:* an account that changes hands. If `clave.quien` gives another e-mail than the named one, the key stops being used and whoever administers is told. Until then somebody could see, and sign as, whoever has that account now.
+**When a personal account changes hands.** The way out asks `clave.quien` at each session `/_account`, including
+when the application can serve a cached list. Pages of that read can share its check within the pass. A direct
+read without that check verifies the owner itself. An agent's fresh list shares one check per call, before
+the first permitted project. Each change verifies the owner again after queuing, before the final permission check.
+A timeout or unreadable answer stops the operation and keeps the key. If the ID or e-mail differs, the way out
+ends the connection, erases the key and records `account_changed` in the list in section 7. The key page tells
+the person and whoever administers to review the account and revoke the key in Plane. It shows only the
+previously named address. An administrator must name the account again. An answer for an old key cannot
+erase a replacement. Plane can still change an account between verifying it and using it.
+
+*How it is proved* (T) cached and direct reads, an agent list, a change, reconnection, a change of case, a failed lookup and recovery. (P) the administrator's warning.
 
 ## 6. How a key ends
 
@@ -236,7 +253,7 @@ where it was made.**
 
 ## 7. What is still valid outside, and who finds out
 
-OikSys can delete its copy, not the key. For each key that it erases it asks `clave.quien` once more, for 3 seconds at most. **There is one line in a list
+OikSys can delete its copy, not the key. When erasing a key it asks `clave.quien` once more for up to 3 seconds, except for `account_changed`, where the answer just confirmed the key still works and the line stays. **There is one line in a list
 unless the program itself says that the key is of no use:** a 401 or 403 with the words of `clave.quien.rechazo`. Any other refusal can be of something in front of it, like a proxy, that refuses everybody, and a manifest without `rechazo` always leaves the line. It says the person, the account, the day and the reason, without the key. The lines are written from the first delivery, and before the file goes.
 
 | Who | How they find out | What they do |
@@ -294,3 +311,26 @@ with its code, or erased with its reason, and a line closed. Never a key, a part
 - **Somebody else getting the name of the accepted address.** If the company lets it expire and another one takes it, with a good certificate, the way out would send them the keys. Whoever gives up that name takes the application out first.
 - **Two administrators who agree,** or one with somebody else's key: they can name an account that is not theirs. It is in the record, and the owner of the account can no longer connect it, so it shows.
 - **What the phone keeps:** the clipboard, and what the outside program downloads.
+
+### Private HTTPS destinations
+
+An operator can supply a private DNS answer and an additional trust root **before** adding one application.
+Only the root-owned installation directory `/var/lib/oiksys/private-outside/<application>/` is read.
+If present, `host` contains the exact accepted hostname and one RFC 1918 IPv4 address separated by a space,
+and `root.crt` contains the public PEM certificate of the private authority. Invalid settings stop composition.
+Only this way out gets the host mapping and read-only certificate (`NODE_EXTRA_CA_CERTS`). Docker
+still resolves services on its networks, with external DNS forwarding disabled for this way out. It checks
+the name, chain and validity of HTTPS, uses the accepted URL and refuses redirects. Treat this authority as
+trusted for **every** TLS connection in that process. Protect its private key separately on the destination.
+The installer records `private_outside: true` next to `outside` in the application policy when first
+accepting the address. It never silently adopts a new binding for an existing public destination.
+If the private folder or a required file disappears, configuration and backup fail. A switch to a release
+without private routing is refused before shutdown, with the current private route unchanged. Older
+catalogues reject the new field. The new catalogue refuses a private route when an older installer calls
+it without declaring its support. Use the installer of the running release for maintenance.
+
+The directory belongs to the installation. Portal backup and restore include the host mapping and
+public CA. Personal keys are still outside the copy. The directory survives app removal. Before reusing
+an identifier, check it against the new destination. The archive and catalogue are tested in
+`deploy/server/test/site.py` with a simulated Docker lifecycle. The certificate checks are in
+`tests/way-out.test.mjs`.

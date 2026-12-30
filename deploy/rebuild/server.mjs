@@ -1,0 +1,67 @@
+// Networkless supervisor. No repository code is loaded here. The only shared mount holds this
+// listener, owned by root and accessible to the collector's group. The compiler has neither identity.
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { lstat, readFile, readdir } from "node:fs/promises";
+import { createServer } from "node:http";
+import { setTimeout as wait } from "node:timers/promises";
+import { listen } from "../herramientas/socket.mjs";
+import { pageDigest } from "../herramientas/page-digest.mjs";
+
+const unprivileged = {
+  uid: 65534, gid: 65534, stdio: ["pipe", "ignore", "ignore"],
+  env: { PATH: "/usr/local/bin:/usr/bin:/bin", HOME: "/work", TMPDIR: "/work", GOMAXPROCS: "2", RAYON_NUM_THREADS: "2" },
+};
+
+// Docker's init reaps orphans. Even a detached child must be gone before inspecting files or
+// taking another request. On timeout, survivors or a failed cleanup, discard the entire namespace.
+async function alone() {
+  for (let i = 0; i < 10; i++) {
+    if (!(await readdir("/proc")).some(name => /^\d+$/.test(name) && name !== "1" && Number(name) !== process.pid)) return;
+    await wait(50);
+  }
+  process.exit(1);
+}
+
+async function result(dir, files = new Map(), prefix = "", budget = { left: 40_000_000 }) {
+  if (!(await lstat(dir)).isDirectory()) throw new Error("invalid_output");
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = dir + "/" + entry.name, relative = prefix + entry.name;
+    if (entry.name === ".vite" && entry.isDirectory()) continue;
+    if (entry.isDirectory()) await result(path, files, relative + "/", budget);
+    else {
+      const stat = await lstat(path);
+      if (!stat.isFile() || stat.size > 5_000_000 || (budget.left -= stat.size) < 0 || files.size >= 2000) throw new Error("invalid_output");
+      files.set(relative, await readFile(path));
+    }
+  }
+  return files;
+}
+
+async function run(input) {
+  const job = spawn(process.execPath, ["deploy/rebuild/build.mjs"], unprivileged);
+  job.stdin.on("error", () => {}); // The build may refuse the first file.
+  input.pipe(job.stdin);
+  const [code] = await once(job, "exit");
+  await alone();
+  if (code !== 0) return "failed";
+  try { return pageDigest(await result("/work/tool/dist")); }
+  catch { return "failed"; }
+}
+
+let busy = false;
+await listen(createServer(async (req, res) => {
+  if (req.method !== "POST" || req.url !== "/build" || busy) return res.writeHead(503).end();
+  busy = true;
+  // A cut in the input would otherwise keep the compiler waiting for more lines until the deadline.
+  req.on("close", () => { if (!req.complete) process.exit(1); });
+  const timer = setTimeout(() => process.exit(1), 35_000);
+  try {
+    const digest = await run(req);
+    const cleanup = spawn(process.execPath, ["deploy/rebuild/clean.mjs"], unprivileged);
+    if ((await once(cleanup, "exit"))[0] !== 0) process.exit(1);
+    res.end(digest);
+    busy = false;
+    clearTimeout(timer);
+  } catch { process.exit(1); }
+}), "/run/rebuild/build.sock", 0o660);

@@ -181,6 +181,7 @@
 (authentik) {
 	reverse_proxy login:9000 {
 		header_up Host {$LOGIN}
+		header_up X-Forwarded-For {args[0]}
 		header_up X-Forwarded-Host {$LOGIN}
 		header_up X-Forwarded-Proto https
 	}
@@ -196,6 +197,9 @@
 		path /api/v3/flows/executor/*
 	}
 	vars @submission flow_csrf {http.request.header.X-Authentik-CSRF}
+	# Whose passwords are counted together. A browser cannot say it. Behind Serve the import finds it out.
+	vars visitor {remote_host}
+	import /etc/caddy/login/*.caddy
 	# The one of now, which whoever administers changes in the portal.
 	handle /static/brand/logo.svg {
 		uri strip_prefix /static
@@ -230,10 +234,10 @@
 	@public path /static/* /application/o/authorize/ /api/v3/root/config/ /api/v3/root/brands/current/ /api/v3/core/users/me/
 	handle @flows {
 		request_header @submission X-Authentik-CSRF {http.vars.flow_csrf}
-		import authentik
+		import authentik {vars.visitor}
 	}
 	handle @public {
-		import authentik
+		import authentik {vars.visitor}
 	}
 	respond 404
 }
@@ -268,7 +272,7 @@ import /etc/caddy/agents/*.caddy
 	}
 	@exchange path /application/o/token/ /application/o/oiksys-app/jwks/
 	handle @exchange {
-		import authentik
+		import authentik {remote_host}
 	}
 	respond 404
 }

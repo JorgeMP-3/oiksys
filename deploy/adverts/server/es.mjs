@@ -25,6 +25,7 @@ export const about = n => n < 1 ? "menos de 1" : String(Math.round(n));
 
 const t = {
   title: "Panel de anuncios", views: "Vistas", all: "Anuncios", campaigns: "Campañas",
+  sampleSpend: "Gasto inventado · 30 días", connection: "Lectura de Meta",
   invented: "Anuncios y cifras inventados", none: "—", unnamed: "Sin nombre", retry: "Reintentar",
   // Nothing to show, for four reasons: it is on its way, nothing was chosen that spent, it could not be read, and (below) no client yet.
   loading: "Cargando los anuncios…", nothingSpent: "Ningún anuncio gastó nada con esta elección.", noCampaigns: "No hay campañas con esta elección.",
@@ -46,7 +47,7 @@ const t = {
   dayOf: date => `${weekday.format(Date.parse(date))}, ${longDay(date)}`, help: "Toca un día para ver sus cifras.",
   dayMissing: n => n === 1 ? "Falta 1 anuncio" : `Faltan ${n} anuncios`,
   count: n => n === 1 ? "1 anuncio" : `${n} anuncios`, silent: n => `${n === 1 ? "Otro anuncio no gastó nada" : `Otros ${n} anuncios no gastaron nada`} en estos días.`,
-  invention: "Los anuncios y las cifras son inventados. Aquí no hay ninguna cuenta de Meta ni de Google.",
+  invention: "Los anuncios, las cuentas y las cifras son inventados.",
   contact: "Un contacto es alguien que escribe, llama o encarga por un anuncio.",
 
   // A card, and one advert or one campaign open.
@@ -58,6 +59,7 @@ const t = {
   inCampaign: name => `Su campaña es «${name}».`, seeCampaign: "Ver la campaña", others: "Los otros anuncios de su campaña", itsAdverts: "Sus anuncios",
   inPeriod: days => `En los últimos ${days} días`,
   ended: date => `Dejó de salir el ${longDay(date)}.`, began: date => `Empezó el ${longDay(date)}.`,
+  absent: date => `Meta no lo devuelve desde el ${longDay(date)}.`,
   limit: (name, target) => `Para ${name}, un contacto puede costar ${most(target)} como mucho.`, limitAlone: target => `Un contacto puede costar ${most(target)} como mucho.`,
   mended: "La última semana, en cambio, va bien. Si sigue así, dejará de avisar.", oneSays: "De este anuncio solo no se puede decir todavía: tiene pocas cifras.",
   judged: (from, to) => `Se mira lo que ha pasado en cinco semanas, del ${longDay(from)} al ${longDay(to)}.`, days: (from, to) => `Del ${longDay(from)} al ${longDay(to)}.`,
@@ -68,9 +70,11 @@ const t = {
   chart: "Contactos: los que tenía que traer y los que ha traído", got: "Ha traído", due: "Tenía que traer", upTo: date => `Hasta el ${longDay(date)}`,
   lastWeek: ["última", "semana"], unreadDay: "Ese día no se pudo leer",
 
-  // Who may see adverts and has no client yet: the company has none, or none of this person's is active.
+  // What is missing for the people who may see the panel.
   anyone: "quien administra", another: "otra persona que administra",
   waiting: {
+    account: { title: "Todavía no hay anuncios para ti.", own: clientText("Aún no se ha leído ninguna cuenta de Meta para los clientes que ves. Abre «Lectura de Meta» para configurar la lectura o comprobar cómo ha ido.") },
+    adverts: { title: "Todavía no hay anuncios para ti." },
     company: { title: clientText("Primero hace falta un cliente"), own: clientText(agree("Cada anuncio es de un cliente de la empresa, y no hay ninguno en activo. Regístralo en Clientes y vuelve al Panel de anuncios.", "Cada anuncio es de un cliente de la empresa, y no hay ninguna en activo. Regístrala en Clientes y vuelve al Panel de anuncios.")),
       others: (who) => `${clientText("Cada anuncio es de un cliente de la empresa")}, y no hay ${agree("ninguno", "ninguna")} en activo. Pide a ${who} que ${agree("lo registre", "la registre")}: después, sus anuncios salen aquí.`, go: clientText("Ir a Clientes"), href: "/next/clientes/" },
     person: { title: clientText("No tienes ningún cliente en activo"), own: clientText(agree("Los clientes que tienes en Panel de anuncios ya no están en activo. Puedes darte otros en Administración.", "Los clientes que tienes en Panel de anuncios ya no están en activo. Puedes darte otras en Administración.")),

@@ -202,7 +202,7 @@ before(async () => {
   const fingerprint = async () => await readFile(join(kept, 'index.json'), 'utf8') + JSON.stringify(await db.query(`SELECT (SELECT count(*)::int FROM permisos_audit) AS permisos,
     (SELECT count(*)::int FROM role_access_audit) AS access, (SELECT count(*)::int FROM settings_audit) AS settings,
     (SELECT count(*)::int FROM oiksys_clients) AS clients, (SELECT revision::text FROM oiksys_client_registry) AS revision,
-    (SELECT count(*)::int FROM permisos_persona) AS grants, (SELECT count(*)::int FROM tool_bundles) AS bundles`));
+    (SELECT count(*)::int FROM permisos_persona) AS grants, (SELECT count(*)::int FROM tool_bundles) AS bundles, (SELECT count(*)::int FROM oiksys_tool_returns) AS returns, (SELECT count(*)::int FROM tool_registry WHERE withdrawn_at IS NOT NULL) AS withdrawn`));
   f = { handed: { repository: handed.id, digest: handed.versions['0.1.0'].digest }, db, server, base, c, as, service, json, proxy, asked, fingerprint, linked: linked.id };
 });
 after(async () => { for (const fn of cleanups.reverse()) await fn(); });
@@ -253,7 +253,9 @@ const ADMIN = {
   'invitaciones.listar': { oidc: true },
   'bff.handed-in': {},
   'bff.handed-in-look': { body: async () => ({}) },
+  'bff.handed-in-return': { body: async () => ({ ...f.handed, reason: 'It says nothing of the month', reader: null }) },
   'bff.handed-in-publish': { body: async () => f.handed },
+  'bff.handed-in-withdraw': { body: async () => { const { tools: [tool] } = await f.json(await f.as(OWNER, 'GET', '/api/admin/handed-in')); return { repository: f.handed.repository, version: '0.1.0', ...(tool.holds ? { holds: tool.holds } : {}) }; } },
   'bff.handed-in-access': { params: () => ({ digest: f.handed.digest }) },
 };
 

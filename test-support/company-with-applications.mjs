@@ -34,7 +34,7 @@ const { servidor: { salida }, agent_operations: operations } = JSON.parse(readFi
 
 /** Prepares the installation and gives what starts a company in it, as justInstalled(). */
 export async function companyWithApplications(t, options = {}) {
-  const start = await justInstalled(t, { ...options, own: { name: "Agencia Tejado", ...options.own }, applications: APPS, outside: { [TASKS]: ADDRESS } });
+  const start = await justInstalled(t, { ...options, own: { name: "Agencia Tejado", ...options.own }, applications: APPS, outside: { [TASKS]: ADDRESS, adverts: "https://graph.example.test" } });
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
   return async ({ day = localDay, ...more } = {}) => {
     const people = [{ id: ownerThere, name: "Marta", email: "marta@example.test", key: "plane_api_marta" }, { id: memberThere, name: "Luis", email: "luis@example.test", key: "plane_api_luis" }];
@@ -54,7 +54,7 @@ export async function companyWithApplications(t, options = {}) {
       const kinds = readKinds(JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "image", name: "Imagen", steps: ["Diseño gráfico"] }], choices: [] }));
       kept.appointments = appointments({ ...shared("appointments"), visits });
       kept.campaigns = campaigns({ ...shared("campaigns"), pieces: own });
-      kept.adverts = adverts({ ...shared("adverts"), figures: source(day) });
+      kept.adverts = adverts({ ...shared("adverts"), figures: source(day, { sampleAgency: true }) });
       kept[TASKS] = planeTasks({ ...shared(TASKS), outside, wayOut: at(KEY) + "/", record: openRecord(new DatabaseSync(":memory:"), { retention: 730 }), kinds: () => kinds });
       kept[KEY] = wayOut({ application: TASKS, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token[TASKS], address: outside, salida, operations, base,
         keep: openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token[TASKS], application: TASKS, address: outside }) });

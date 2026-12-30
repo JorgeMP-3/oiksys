@@ -64,7 +64,7 @@ test("a tool is shown, handed in with a yes, and handed in again as another vers
   const source = path.join(tool, "src/es.ts"), shown = readFileSync(source, "utf8");
   writeFileSync(source, shown + "// later\n");
   const sent = await devkit("proponer", tool, "--entregar", first.code);
-  assert.equal(sent.status, 0, sent.said); assert.match(sent.said, /Entregada: .*versión 0\.1\.0[^]*Olga Ejemplo[^]*Mirar ahora[^]*https:\/\/oiksys\.example\/next\/herramientas\//);
+  assert.equal(sent.status, 0, sent.said); assert.match(sent.said, /Entregada: .*versión 0\.1\.0[^]*Olga Ejemplo[^]*«Te toca»[^]*https:\/\/oiksys\.example\/next\/$/m);
   assert.equal(host.repositories.get(name).private, true);
   assert.equal(inside("rev-parse", "v0.1.0"), inside("rev-parse", "main"));
   assert.equal(inside("show", "v0.1.0:src/es.ts"), shown.trim()); assert.equal(inside("show", "v0.1.0:dist/assets/app.js"), shown.trim());

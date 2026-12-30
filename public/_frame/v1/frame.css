@@ -285,7 +285,7 @@
 .ok .ok-grid.is-pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
 .ok .ok-app-card { display: grid; gap: var(--ok-sp-3); scroll-margin-top: var(--ok-sp-5); }
 .ok .ok-app-card:target { outline: var(--ok-focus-w) solid var(--ok-accent); outline-offset: 2px; }
-.ok .ok-app-card > p { margin: 0; }
+.ok .ok-app-card > p { margin: 0; white-space: pre-line; }
 .ok .ok-app-card > .ok-prose { margin-top: 0; }
 /* A link that closes a card («Ficha en Aplicaciones») is as wide as its words, not as the card. */
 .ok .ok-app-card > a.ok-link { justify-self: start; }

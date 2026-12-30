@@ -27,6 +27,7 @@ An installation application's optional `agent_operations` contains at most 16 cl
 `review-app` and `add-app` show each read's purpose, versioned ID, source path and personal data declaration.
 They say whether the agent must name one client or can ask for all permitted clients, how many rows it can
 receive per request, which fields come with the client and the character limit of each text field.
+They also list the fields that can have a null value and the possible response statuses in declaration order.
 `update-app` shows new reads the same way. For a changed read it shows both the previous and proposed terms
 before asking for confirmation. Each person still chooses which reads to allow in Mi perfil.
 
@@ -111,7 +112,10 @@ without any task words. Failure to record stops delivery.
 Only [the way out](oiksys-way-out-v1.md) uses the caller's key. An agent first asks `GET /_account` locally.
 It cannot ask for other accounts or manage keys. After queuing, each outbound request checks the live pass with
 `/me` and checks the linked project, generation, account and usable key. No cached permission, extension,
-redirect, key probe or other outside request is allowed. Only the declared `leer` route below, with the installed
+redirect or agent-supplied key probe is allowed. Before the first permitted page the way out independently verifies
+the personal key's owner at the installed `clave.quien`. It counts against both rolling limits below, so at most
+39 pages can leave in one minute. The agent cannot request that address or see its answer.
+Only the declared `leer` route below, with the installed
 workspace and a permitted project, is accepted. At most 40 requests share the same pass.
 The way out also counts actual outbound requests for this person in the previous 60 seconds. All agent connections
 share a limit of 40, and stop at 48 including the page and key checks. An agent hitting either limit, or getting

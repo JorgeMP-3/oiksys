@@ -92,6 +92,14 @@ export class PublishedTools {
   // manifest. Once resolved, everything has to stay inside <real root>/<name>/<version>/. Anything else: not published
   // (null). publicadas() and what is served come from here, so they cannot differ.
   async active(name, handle = undefined) {
+    const found = await this.kept(name);
+    const id = found && await this.registry.resolve(name, found.manifest.version, found.digest, handle);
+    return id ? { manifest: { ...found.manifest, id }, dir: found.dir } : null;
+  }
+
+  // The same, whatever the registry says of it: what is in the folder of a tool, also one that has been withdrawn. It is
+  // not published for being here, so only who is going to publish it again asks this (handed-in.mjs).
+  async kept(name) {
     if (typeof name !== "string" || !TOOL_NAME.test(name) || RESERVED_NAMES.has(name)) return null;
     const root = await realpath(this.dir);
     let version, target, manifest, digest;
@@ -113,9 +121,7 @@ export class PublishedTools {
         || ["ENOENT", "ENOTDIR", "ELOOP", "EACCES", "EPERM", "EISDIR"].includes(error?.code)) return null;
       throw error;
     }
-    const id = await this.registry.resolve(name, target, digest, handle);
-    if (!id) return null;
-    return { manifest: { ...manifest, id }, dir: version };
+    return { manifest, digest, dir: version };
   }
 
   // Published tools are ordered by name. Every read rechecks the bundle link so retirement takes effect immediately.
@@ -315,9 +321,15 @@ const boxOf = (manifest, config) => `<iframe data-caja data-src="${esc(manifest.
 <script type="application/json" data-caja-config>${JSON.stringify(config).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026")}</script>`;
 /** The page the build left for tools (toolPage, src/render-layout.mjs), with this one. The menu is written afterwards. */
 export const toolInFrame = (html, manifest, config, before = "") => html.replaceAll("[[title]]", () => esc(manifest.titulo)).replace("[[tool]]", () => esc(manifest.nombre)).replace("<!--ok:box-->", () => before + boxOf(manifest, config));
-/** What goes above the box while a version is being tried (handed-in.mjs): which one it is, and the way back. */
-export const trialNotice = version => `<p class="caja-prueba"><b>${esc(es.trial.title(version))}</b> <span>${esc(es.trial.text)}</span> <a class="ok-btn is-sm" href="/next/herramientas/">${esc(es.trial.back)}</a></p>
+/** What goes above the box while a version is being tried (handed-in.mjs): which one it is, as whom, and the way back. `people`: the
+ * invented ones (invented.mjs). `as`: the one of them who is looking, or null. `missing`: what it reads and has no invented answer. */
+export function trialNotice({ version, address, turn = null, people, as = null, missing = [] }) {
+  const link = (one) => `<a href="${esc(address)}${one || turn ? "?" : ""}${[one && `como=${one.alias}`, turn && "desde=inicio"].filter(Boolean).join("&amp;")}"${one === as ? ' aria-current="page"' : ""}>${esc(one ? one.name : es.trial.you)}</a>`;
+  return `<div class="caja-prueba"><p><b>${esc(es.trial.title(version))}</b> ${esc(as ? es.trial.invented(as.name) : es.trial.text)}${as && missing.length ? ` <b>${esc(es.trial.missing(missing))}</b>` : ""}</p>
+<nav class="ok-seg" aria-label="${esc(es.trial.as)}">${[...people, null].map(link).join("")}</nav>
+<a class="ok-btn is-sm" href="${turn ? `/next/?abre=${encodeURIComponent("handed:" + turn)}` : "/next/herramientas/"}">${esc(turn ? es.trial.toTurn : es.trial.back)}</a></div>
 `;
+}
 // The page of the shell for a tool: the usual bar (oiksys-shell.v1, through shell.js) and the box. No design.
 export function toolPage(manifest, config) {
   return `<!doctype html>

@@ -23,7 +23,7 @@ async function listen(t, handle) {
   return "http://127.0.0.1:" + server.address().port;
 }
 
-async function start(t, { figures = source(() => "2026-12-29"), timeout } = {}) {
+async function start(t, { figures = source(() => "2026-12-29", { sampleAgency: true }), timeout } = {}) {
   const authorization = "Bearer " + randomBytes(32).toString("base64url");
   const permissions = { schema_version: "oiksys.permisos.v1", user_id: person };
   const portal = {

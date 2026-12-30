@@ -252,7 +252,7 @@ GET /internal/permisos/v1/personas/<user_id>
   it does not understand what it reads of one that it does know, it throws away the whole answer and denies. The connector
   does this for people and for agents.
 
-- **An application that [goes out](oiksys-way-out-v1.md) also gets `agents_generation`,** the UUID that changes when the access of this person ends,
+- **An application that [keeps personal keys](oiksys-way-out-v1.md) also gets `agents_generation`,** the UUID that changes when the access of this person ends,
   or `null` if nobody has that `<user_id>`. The keys it keeps are good for one generation.
   And `name`, the one that person has in OikSys, or `null` for whoever is not of the team now. No other service gets either.
 
@@ -285,7 +285,21 @@ GET /internal/permisos/v1/clientes?persona=<user_id>&app=<app>&accion=<action>
 - Somebody unknown, removed or a guest gets 200 with none.
 - **With `con=proyectos`** there is also `proyectos`, `{"cl_…": "<uuid>"}`: the project of Plane that each client of `clientes` has
   now. One without a project is not there. Neither are the projects that it had before. **Only an installed application that
-  [goes out](oiksys-way-out-v1.md) may ask for it, and for itself:** any other gets 403 `app_forbidden`. Any other value of `con` is 400.
+  [keeps personal keys](oiksys-way-out-v1.md) may ask for it, and for itself:** any other gets 403 `app_forbidden`.
+
+**Checking a company account before reading it**, without a person's pass:
+
+```text
+GET /internal/permisos/v1/clientes?app=<app>&con=activos
+{"schema_version":"oiksys.permisos.v1","app":"adverts","clientes":["cl_…"]}
+```
+
+Only the service named for that installed application, with the application in its scope and an accepted way out with
+`clave.de: "empresa"`. Other services get 403, including one with access to every application under another name.
+Only those two parameters. The IDs are all the active registry entries, without names or projects. This list checks
+whether a tie is still active. It grants no access to a person. The reader asks afresh for every run and skips the
+account if its client is absent. If the list is unavailable or malformed, the reader reads no account and shows
+the failed night to the administrator. It retries that day, so a short backup outage clears itself. Any other value of `con` is 400.
 
 The three answers, and that of an agent, carry a strong `ETag`, `"<hash of the body>"`, and are 304 with the same
 `If-None-Match`. Whatever is between the portal and the service leaves it as it is: with a weak one (`W/"…"`) the connector

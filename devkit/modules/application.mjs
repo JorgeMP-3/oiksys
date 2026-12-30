@@ -35,11 +35,33 @@ export const availableName = name => id(name) && !reserved.has(name);
 const outRoute = (value, fixed) => typeof value === "string" && value.length <= 200 && /^(?:\/(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*|\{espacio\}|\{proyecto\}|\*))+\/?$/.test(value)
   && value.split("{proyecto}").length === (fixed ? 1 : 2) && value.split("{espacio}").length <= 2 && (!fixed || !/[{*]/.test(value));
 const field = value => typeof value === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value) && !Object.hasOwn(Object.prototype, value);
-function wayOut(out, actions) {
+// The only company reader so far. The entire query is part of the approval, including nested fields.
+// The way out supplies the account, dates and the continuation cursor. No caller supplies a query.
+const companyReads = [
+  ["/act_{cuenta}", "fields=id,account_id,currency"],
+  ["/act_{cuenta}/ads", "fields=id,account_id,campaign{id,name},adset_id,effective_status,creative{id,title,body,image_url}&limit=1"],
+  ["/act_{cuenta}/insights", "fields=account_id,ad_id,date_start,date_stop,spend,impressions,clicks,actions,action_values&level=ad&time_increment=1&limit=20&time_range={fechas}"],
+  ["/act_{cuenta}/ads", "fields=id,account_id,campaign{id,name},adset_id,adset{start_time,end_time},effective_status,creative{id,title,body,image_url,video_id,object_story_spec}&limit=4"],
+  ["/act_{cuenta}/insights", "fields=account_id,ad_id,date_start,date_stop,spend,impressions,clicks,actions,action_values&level=ad&time_increment=1&limit=100&time_range={fechas}"],
+];
+function wayOut(out, actions, application) {
   const at = "servidor.salida";
   fields(out, at, ["programa", "rutas", "clave"]);
   check(plain(out.programa, 60) && !/oiksys|nexo/i.test(out.programa), at + ".programa");
   check(Array.isArray(out.rutas) && out.rutas.length >= 1 && out.rutas.length <= 20, at + ".rutas");
+  if (out.clave?.de === "empresa") {
+    fields(out.clave, at + ".clave", ["de", "cabecera", "red", "imagenes"]);
+    check(application === "adverts" && actions.includes("leer") && out.clave.cabecera === "Authorization"
+      && out.clave.red === "Meta" && out.clave.imagenes === "/pictures/", at + ".clave");
+    // The portal is updated before the application. Keep the three original queries intact.
+    check(out.rutas.length === 3 || out.rutas.length === companyReads.length, at + ".rutas");
+    for (const [i, route] of out.rutas.entries()) {
+      fields(route, at + ".rutas", ["metodo", "ruta", "accion", "query"]);
+      const [path, query] = companyReads[i];
+      check(route.metodo === "GET" && route.accion === "leer" && route.ruta === path && route.query === query, at + ".rutas");
+    }
+    return out;
+  }
   for (const route of out.rutas) {
     const reads = route?.metodo === "GET";
     fields(route, at + ".rutas", ["metodo", "ruta", reads ? "accion" : "campos"]);
@@ -67,6 +89,7 @@ export function outsideAddress(value, out) {
   const found = typeof value === "string" && value.length <= 200 && /^(https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::[1-9]\d{0,4})?)(\/[A-Za-z0-9_-]{1,64})?$/.exec(value);
   // A name and not a number: with a number there is no certificate that says whose it is.
   if (!found || /(?:^|\.)\d+$/.test(found[2]) || !URL.canParse(value) || new URL(value).origin !== found[1]) return false;
+  if (out.clave?.de === "empresa" && !found[2].endsWith(".test")) return false;
   return Boolean(found[3]) === out.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
 }
 
@@ -167,7 +190,7 @@ export function application(m) {
   for (const action of actions) check(/^[a-z][a-z0-9-]{0,31}$/.test(action) && !Object.hasOwn(Object.prototype, action)
     && plain(labels[action], 60), "acceso.acciones." + JSON.stringify(action));
   if ("salida" in server) {
-    wayOut(server.salida, actions);
+    wayOut(server.salida, actions, m.nombre);
     check(m.acceso.por_cliente, "acceso.por_cliente");
   }
   if ("agent_operations" in m) agentReads(m, endpoint);
@@ -183,7 +206,7 @@ export function application(m) {
 
 function readApplication(dir, name, policy, matrix) {
   const field = "roles.json applications." + name;
-  fields(policy, field, ["roles"], ["agents", "outside", "read_instances"]);
+  fields(policy, field, ["roles"], ["agents", "outside", "private_outside", "read_instances"]);
   check(unique(policy.roles, r => r !== "client" && matrix.roles.some(role => role.id === r)), field + ".roles");
   check(!("agents" in policy) || typeof policy.agents === "boolean", field + ".agents");
   const folder = join(dir, "modules", name), file = join(folder, "oiksys-modulo.json");
@@ -200,11 +223,15 @@ function readApplication(dir, name, policy, matrix) {
   check(!policy.agents || (app.perClient && app.actions.includes("leer")), field + ".agents");
   // It goes out with an address that somebody accepted, or it is not installed. Without anything declared, there is no address to accept.
   check(app.wayOut ? outsideAddress(policy.outside, app.wayOut) : !("outside" in policy), field + ".outside");
+  if ("private_outside" in policy) {
+    check(policy.private_outside === true && policy.outside?.startsWith("https://"), field + ".private_outside");
+  }
   const instances = policy.read_instances ?? {};
   check(object(instances) && Object.entries(instances).every(([key, value]) =>
     app.manifest.agent_operations?.some(op => op.id + "@" + op.version === key)
     && typeof value === "string" && /^[a-f0-9]{32}$/.test(value)), field + ".read_instances");
-  return { ...app, readInstances: instances, roles: policy.roles, agent: policy.agents === true, outside: policy.outside ?? null };
+  return { ...app, readInstances: instances, roles: policy.roles, agent: policy.agents === true,
+    outside: policy.outside ?? null, ...(policy.private_outside ? { privateOutside: true } : {}) };
 }
 
 // The installation is an allowlist. Only open a file after validating its directory
