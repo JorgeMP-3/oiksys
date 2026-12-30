@@ -256,9 +256,9 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * toca»: what cannot wait, and then by day. What waits for a person and has no day is for today.
  * @param {object[]} all  the rows of every source that answered, in any order
  * @param {{ now?: Date, timeZone?: string }} [o]  `timeZone`, the company's: today is its day, wherever this browser is. A row with a `today` of its own keeps it
- * What has an hour that has not come yet, today or another day, waits for nobody: it is what the day brings (`coming`), by its hour.
- * Once it has come, it is one more of «Te toca».
- * @returns {{ mine: { id: string, rows: object[] }[], coming: object[], arrived: object[], seen: object[] }}
+ * What has an hour waits for nobody. Until it is past, today or another day, it is what the day brings (`coming`), by its hour; and
+ * after it, what can still be marked as done (`past`), the last one first. Neither is counted.
+ * @returns {{ mine: { id: string, rows: object[] }[], coming: object[], past: object[], arrived: object[], seen: object[] }}
  */
 export function listsOf(all, { now = new Date(), timeZone } = {}) {
   // What the plan brings from the offers or from the conversations is said by their own source when it has it too, which
@@ -268,13 +268,13 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
   const rows = all.filter((one) => !(one.from && one.href && told.has(`${one.from} ${one.href}`))).map((one) => (inPlan(one) ? { ...one, urgent: inPlan(one).urgent, shared: inPlan(one).shared } : one));
   // Each row carries the day it was compared with: whoever writes «hoy» beside it says the same as its group.
   const companyDay = localDay(now, timeZone);
-  const hourNow = inZone(timeZone, { hour: "2-digit", minute: "2-digit" }).format(now), ahead = ({ due, today, shows }) => Boolean(shows?.hour && due) && (due > today || (due === today && shows.hour > hourNow));
-  const all_ = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : one.source === "unconfirmed" ? "unconfirmed" : "undated" }; }), mine = all_.filter((one) => !ahead(one));
+  const hourNow = inZone(timeZone, { hour: "2-digit", minute: "2-digit" }).format(now), timed = ({ due, shows }) => Boolean(shows?.hour && due), ahead = ({ due, today, shows }) => due > today || (due === today && shows.hour >= hourNow);
+  const all_ = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : one.source === "unconfirmed" ? "unconfirmed" : "undated" }; }), mine = all_.filter((one) => !timed(one)), dates = all_.filter(timed).sort((a, b) => (`${a.due} ${a.shows.hour}` < `${b.due} ${b.shows.hour}` ? -1 : 1));
   const byDay = (id) => mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0), days = DAYS.map((id) => ({ id, rows: byDay(id) }));
   return {
     // The oldest of what is late is the first of all.
     mine: [{ id: "first", rows: days.flatMap(({ rows }) => rows.filter(cannotWait)) }, ...days.map(({ id, rows }) => ({ id, rows: rows.filter((one) => !cannotWait(one)) }))].filter((group) => group.rows.length),
-    coming: all_.filter(ahead).sort((a, b) => `${a.due} ${a.shows.hour}` < `${b.due} ${b.shows.hour}` ? -1 : 1),
+    coming: dates.filter(ahead), past: dates.filter((one) => !ahead(one)).map((one) => ({ ...one, urgency: "past" })).reverse(),
     arrived: newest(rows.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rows.filter((one) => one.kind === "notice" && !one.unread)),
   };
 }

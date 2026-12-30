@@ -41,6 +41,9 @@ const KINDS = {
     to: "Para", from: "Desde", words: "Tu respuesta", check: { passed: "Firma válida del dominio", failed: "La firma no es válida", unknown: "Remitente sin comprobar" },
     yes: () => "Enviar respuesta", will: () => "Solo se enviará a esta dirección, sin copias ni adjuntos.",
     received: "Mensaje recibido el",
+    answered: { sent: on => `Ya respondiste a este mensaje el ${on}. Si envías esta, recibirá dos.`, maybe: on => `Puede que ya respondieras a este mensaje el ${on}. No sabemos si salió. Compruébalo antes en tu correo.`,
+      outside: () => "Ya respondiste a este mensaje desde tu correo. Si envías esta, recibirá dos." },
+    already: "Ya habías respondido a ese mensaje después de prepararse esta. Si quieres enviar otra, pídela de nuevo.",
     offline: reply => reply.received ? "El envío no estaba conectado al preparar esta respuesta. Descártala, conecta el envío en Buzón y pide otra."
       : "Falta la fecha del mensaje original. Descarta esta respuesta y pide otra.",
     doing: () => "Enviando la respuesta…", done: () => "Tu servidor de correo ha aceptado la respuesta.",

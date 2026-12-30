@@ -602,6 +602,14 @@ for (const { name, wide, launch, context } of browsers()) {
       await lead.waitFor();
       assert.match(await lead.innerText(), /hoy, a las 0?9:15/);
       assert.equal(await page.locator(".ok-row", { hasText: "Primera clase" }).count(), 0);
+      // Its hour is past in Madrid, and not where the phone is: it does not lead, it is not counted, and it is not what comes next with its client.
+      await page.clock.setFixedTime(new Date("2026-12-28T08:16:00Z"));
+      await enter("empleado", "/next/");
+      const over = page.locator(".ok-turns-later + .ok-rows > .ok-row", { hasText: "Primera clase" });
+      await over.waitFor();
+      assert.match(await over.innerText(), /Era hoy, a las 0?9:15/);
+      assert.deepEqual([await page.locator("#ok-turns").innerText(), await lead.count(), await page.getByText("Cita hoy").count()], ["No te espera nada", 0, 0]);
+      await page.clock.setFixedTime(new Date("2026-12-27T23:30:00Z"));
       await enter("empleado", "/next/clientes/");
       const beside = page.locator(".ok-client-next", { hasText: "Primera clase" });
       await beside.waitFor();
