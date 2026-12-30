@@ -4,6 +4,7 @@ import { data, session, read, send, drafts, leaving, band, returned, said, start
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
+import { createProposed } from "./proposed-texts.js";
 import { createCard } from "./client-card.js";
 import { createPeople } from "./people.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
@@ -26,13 +27,17 @@ delete work.sources.agents;
 delete work.sources.problems;
 const reads = clientReads({ read, blocks, work, manages, session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
 const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
-const context = createContext({ read, send, drafts, me: data.person?.id ?? "", tell: (...did) => { clients.tell(...did); clients.ended("context", "unconfirmed"); },
+const context = createContext({ read, send, drafts, me: data.person?.id ?? "", tell: (...did) => { clients.tell(...did); clients.ended("context", "unconfirmed"); proposed.again(did[2]); },
   block: { get: (id) => clients.said(id, "context"), put: (id, answer) => clients.say(id, "context", answer), again: async (id) => clients.client()?.id === id && clients.retry("context"), gone: () => clients.fresh() } });
 // Its logo, its colour, what it is and who to talk to there. The list has the first two: it is read again with them.
 const card = createCard({ read, send, drafts, ready: () => { decisions.flush(); session().catch(() => {}); }, tell: (what, title, id) => { clients.tell(what, title, id); if (what === "card") clients.fresh(); },
   block: { get: (id) => clients.said(id, "card"), put: (id, answer) => clients.say(id, "card", answer), gone: () => clients.fresh() } });
 addEventListener("pagehide", card.leave);
 const people = createPeople({ read });
+// What their agent proposes to be known of it. Without the block of what is known, nothing of this is asked for.
+const known = (id) => clients.client()?.id === id && clients.retry("context");
+const proposed = createProposed({ read, send, drafts, ready: () => session().catch(() => {}), stale: known, kept: (id, text) => { clients.tell("written", text.title, id); known(id); clients.ended("context", "unconfirmed"); } });
+sentOnLeaving(proposed.decisions);
 // What this person asks about a client, from its page.
 const asking = createAsking({ read, send, drafts, done: (...did) => clients.tell(...did), told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
 
@@ -82,17 +87,18 @@ clients.subscribe(() => {
   if (!began && clients.state().list.kind === "ready") { began = true; if (one) context.back(one.id); }
   context.seen(one?.id);
   if (one) asking.seen(one.id, clients.said(one.id, "context"));
+  if (one && has("context")) proposed.seen(one.id);
 });
 show();
 top.offer(manages);
 addEventListener("popstate", clients.moved);
 // In the bar at the top, «Clientes» goes back to the list without loading the page again.
 document.querySelector('.ok-topnav [aria-current="page"]')?.addEventListener("click", (event) => { if (plain(event) && clients.state().chosen.kind !== "list") { event.preventDefault(); clients.open(null); } });
-returned(clients.fresh);
+returned((sure) => { if (has("context")) proposed.again(clients.client()?.id); return clients.fresh(sure); });
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
-drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, notes, decisions, decided, context, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
+drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, notes, decisions, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),
   // Whether they can connect their account by themselves, only the session knows.

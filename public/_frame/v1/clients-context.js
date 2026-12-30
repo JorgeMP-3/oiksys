@@ -72,10 +72,10 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
   const forget = (client, id) => { halves(client).delete(id); if (open?.client === client && open.id === id) open = null; keep(client); };
   const mine = (half, text) => text.written_by?.id === me && half.sent.some((one) => same(one, text));
 
-  /** `text`: the one that is changed; without it, a new one, with nothing in it: only who writes knows what people ask. What was left half written goes before them. */
-  function write(client, text = null) {
+  /** `text`: the one that is changed; without it, a new one, with nothing in it: only who writes knows what people ask. `title`: what they have just pressed that nobody has written. What was left half written goes before them. */
+  function write(client, text = null, title = "") {
     const own = halves(client), started = text ? own.get(text.id) : [...own.values()].find((half) => !half.version && !block.get(client)?.texts?.some(({ id }) => id === half.id));
-    const now = shown(text ?? { title: "", text: "" }), half = started ?? { id: text?.id ?? uuid(), version: text?.version ?? 0, ...now, was: now, sent: [], problem: null, theirs: null, saving: false };
+    const now = shown(text ?? { title, text: "" }), half = started ?? { id: text?.id ?? uuid(), version: text?.version ?? 0, ...now, was: now, sent: [], problem: null, theirs: null, saving: false };
     own.set(half.id, half);
     open = { client, id: half.id };
     keep(client);

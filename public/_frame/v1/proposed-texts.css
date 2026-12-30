@@ -1,0 +1,79 @@
+/* OikSys frame v1 · what the agent of a person proposes to be known of a client, and what nobody has written (proposed-texts-view.js). It goes in a column of
+   300 px and in one of a thousand: it looks at its own width, and never at the window. */
+.ok-pt { container-type: inline-size; min-width: 0; color: var(--ok-fg); font-size: var(--ok-t-lead); line-height: 1.4; overflow-wrap: anywhere; }
+.ok-work .ok-pt :is(h4, h5, p, ol), .ok-work .ok-pt-lacks :is(h4, p, ul) { margin: 0; padding: 0; }
+.ok-pt ol { display: grid; gap: 0; list-style: none; }
+.ok-pt > header { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.875rem; align-items: start; margin-bottom: 1rem; }
+.ok-work .ok-pt h4 { color: var(--ok-fg); font: 700 var(--ok-t-title) / 1.2 var(--ok-font); letter-spacing: -0.01em; }
+.ok-pt > header p { margin-top: 0.25rem; color: var(--ok-fg-2); font-size: var(--ok-t-body); }
+
+/* The agent: a square with its piece of the mark, and the small face of its person. */
+.ok-pt-agent { position: relative; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; margin: 0 0.25rem 0.25rem 0; border-radius: var(--ok-r-ctl); background: var(--ok-accent); color: var(--ok-on-accent); }
+.ok-pt-agent svg { width: auto; height: 1.75rem; fill: currentColor; }
+.ok-pt i { display: inline-grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--ok-surface-2); color: var(--ok-fg); font: 650 0.6875rem / 1 var(--ok-font); }
+.ok-pt-agent > i { position: absolute; right: -0.375rem; bottom: -0.375rem; width: 1.25rem; height: 1.25rem; font-size: 0.5rem; box-shadow: 0 0 0 2px var(--ok-surface); }
+
+/* The one that is open, with the edge of what nobody has said yes to. */
+.ok-pt-one.is-open { display: grid; gap: 0.625rem; margin-block: 0.5rem; padding: 1rem; border: 1.5px dashed var(--ok-line-strong); border-radius: var(--ok-r-card); background: var(--ok-surface); }
+.ok-pt-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.125rem 0.75rem; }
+.ok-pt-top > span { color: var(--ok-fg-2); font-size: var(--ok-t-body); }
+.ok-pt-one.is-open:first-child { margin-top: 0; }
+.ok-work .ok-pt h5 { font: 700 var(--ok-t-lead) / 1.25 var(--ok-font); outline: none; }
+.ok-work .ok-pt h5:focus-visible { outline: 2px solid var(--ok-focus); outline-offset: 4px; }
+.ok-pt-text { font-size: 1.25rem; line-height: 1.35; white-space: pre-line; }
+.ok-pt small { display: block; margin-bottom: 0.125rem; color: var(--ok-fg-2); font-size: var(--ok-t-body); }
+.ok-pt-over { display: grid; align-content: start; gap: 0.375rem; color: var(--ok-fg-2); }
+.ok-pt-over > p + p { font-size: var(--ok-t-body); }
+.ok-pt-over s { text-decoration-thickness: 1px; white-space: pre-line; }
+.ok-pt-new { display: grid; align-content: start; gap: 0.625rem; min-width: 0; }
+.ok-pt-new > small { margin-bottom: -0.5rem; }
+.ok-pt-said { display: flex; align-items: center; gap: 0.625rem; color: var(--ok-fg-2); font-size: var(--ok-t-body); }
+.ok-work .ok-pt .ok-pt-doubt { padding: 0.5rem 0.75rem; background: var(--ok-warn-soft); color: var(--ok-fg); font-size: var(--ok-t-body); }
+.ok-pt-do { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* Until it has been in front for a moment nothing decides about it (READING in proposed-texts.js), and it is seen. */
+.ok-pt-do.is-new { animation: ok-pt-reads 0.9s step-end; }
+@keyframes ok-pt-reads { from { opacity: 0.5; } }
+.ok-pt-do kbd { margin-left: 0.5rem; padding: 0.125rem 0.375rem; border: 1px solid currentColor; border-radius: var(--ok-r-ctl); font: 500 var(--ok-t-caption) / 1.2 var(--ok-font-num); opacity: 0.75; }
+@media (hover: none), (max-width: 51.24rem) { .ok-pt-do kbd { display: none; } }
+.ok-work .ok-pt-do .ok-btn { min-height: 2.75rem; font-size: var(--ok-t-lead); }
+.ok-work .ok-pt-do .is-primary { flex: 1 1 auto; font-weight: 650; }
+
+.ok-work .ok-pt .ok-problem { padding: 0.5rem 0.75rem; }
+
+/* To correct it, in the same place. */
+.ok-pt-form { display: grid; gap: 0.75rem; }
+.ok-pt-form label { display: grid; gap: 0.25rem; min-width: 0; color: var(--ok-fg-2); font-size: var(--ok-t-body); }
+.ok-work .ok-pt-form :is(input, textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.625rem 0.75rem; border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg); font: 400 var(--ok-t-lead) / 1.4 var(--ok-font); color-scheme: var(--ok-scheme); }
+.ok-work .ok-pt-form textarea { field-sizing: content; resize: vertical; }
+.ok-work .ok-pt-form [aria-invalid] { border-color: var(--ok-bad); }
+.ok-pt-two { display: grid; gap: 0.75rem; }
+
+/* The others, in their words: the whole of each one opens it. */
+.ok-pt-one:not(.is-open) + .ok-pt-one:not(.is-open) { border-top: 1px solid var(--ok-line); }
+.ok-pt-one > button:not(.ok-btn) { display: grid; gap: 0.125rem; width: 100%; min-height: 2.75rem; padding: 0.75rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.ok-pt-one > button:not(.ok-btn) b { font-weight: 650; }
+.ok-pt-one > button:not(.ok-btn) span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--ok-fg-2); }
+.ok-pt-one > button:not(.ok-btn):hover b { text-decoration: underline; text-underline-offset: 0.2em; }
+.ok-pt-one > button:not(.ok-btn):focus-visible { outline: 2px solid var(--ok-focus); outline-offset: 2px; }
+.ok-pt-one.is-going { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; min-height: 3rem; color: var(--ok-fg-2); }
+.ok-work .ok-pt-one.is-going .ok-btn { min-height: 2.75rem; color: var(--ok-link); font-weight: 650; }
+
+/* What nobody has written: each one is the way to write it. */
+.ok-pt-lacks { display: grid; gap: 0.5rem; min-width: 0; font-size: var(--ok-t-lead); line-height: 1.4; overflow-wrap: anywhere; }
+.ok-work .ok-pt-lacks h4 { color: var(--ok-fg); font: 650 var(--ok-t-lead) / 1.3 var(--ok-font); }
+.ok-pt-lacks ul { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; }
+.ok-pt-lacks li:has(> button) { display: contents; }
+.ok-pt-lacks li:not(:has(> button)) { padding-right: 0.5rem; }
+.ok-pt-lacks li > button { min-height: 2.75rem; padding: 0.5rem 0.875rem; border: 1.5px dashed var(--ok-line-strong); border-radius: var(--ok-r-ctl); background: none; color: var(--ok-fg); font: 500 var(--ok-t-lead) / 1.2 var(--ok-font); cursor: pointer; }
+.ok-pt-lacks li > button:hover { border-style: solid; }
+.ok-pt-lacks li > button:focus-visible { outline: 2px solid var(--ok-focus); outline-offset: 2px; }
+.ok-pt-lacks > p { color: var(--ok-fg-2); }
+.ok-pt-lacks q { color: var(--ok-fg); }
+
+@container (min-width: 34rem) {
+  .ok-pt-one.is-open { padding: 1.25rem 1.5rem; }
+  .ok-pt-one.is-open:has(> .ok-pt-over) { grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr); column-gap: 2rem; }
+  .ok-pt-one.is-open:has(> .ok-pt-over) > :not(.ok-pt-over, .ok-pt-new, .ok-pt-form) { grid-column: 1 / -1; }
+  .ok-pt-two { grid-template-columns: minmax(0, 1fr) 12rem; }
+  .ok-work .ok-pt-do .is-primary { flex: 0 0 auto; min-width: 10rem; }
+}

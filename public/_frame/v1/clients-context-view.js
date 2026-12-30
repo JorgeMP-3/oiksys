@@ -10,6 +10,7 @@ import { face, glow } from "./faces.js";
 import { ask, askEnd, button, icon, linkButton, menu, problemLine } from "./work-controls.js";
 import { quoted } from "./agent-reads.js";
 import { dayIn, momentOf } from "./clients-context.js";
+import { dayOf } from "./proposed-texts-view.js";
 
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const whoOf = (person) => person?.display_name || K.someone;
@@ -19,14 +20,14 @@ const MANY = 4;
 const HEAD = 150;
 
 /**
- * @param {{ me: string, people: ReturnType<typeof import("./people.js").createPeople>, draw: () => void, context: ReturnType<typeof import("./clients-context.js").createContext>, asked: ReturnType<typeof import("./requests-view.js").askingView>, timeZone?: string, answersUnder?: (text: object, client: string) => unknown, textsOf: (client: string) => object[], nameOf: (client: string) => string, readsOf: (client: string) => object | undefined, again: (client: string) => unknown, reads: string, denied: () => string, permissions: string | null }} o
- *   readsOf: what the agents of this person read of the client (agent-reads.js). again: reading it again. reads: where all of it is
+ * @param {{ me: string, people: ReturnType<typeof import("./people.js").createPeople>, draw: () => void, context: ReturnType<typeof import("./clients-context.js").createContext>, asked: ReturnType<typeof import("./requests-view.js").askingView>, timeZone?: string, offered: ReturnType<typeof import("./proposed-texts-view.js").proposedView>, answersUnder?: (text: object, client: string) => unknown, textsOf: (client: string) => object[], nameOf: (client: string) => string, readsOf: (client: string) => object | undefined, again: (client: string) => unknown, reads: string, denied: () => string, permissions: string | null }} o
+ *   offered: what the agent of this person proposes to be known, and what nobody has written. readsOf: what the agents of this person read of the client (agent-reads.js). again: reading it again. reads: where all of it is
  *   denied: whom to ask for the permission, in words. permissions: where it is given
  * @returns {{ column: (answer: object, client: string) => unknown, follow: () => void }}  `follow`, after drawing the page: the form opens and closes as its state says
  */
-export function contextView({ me, people, draw, context, asked, timeZone, answersUnder = () => nothing, textsOf, nameOf, readsOf, again, reads, denied, permissions }) {
+export function contextView({ me, people, draw, context, asked, timeZone, offered, answersUnder = () => nothing, textsOf, nameOf, readsOf, again, reads, denied, permissions }) {
   const when = (iso) => momentOf(iso, Date.now(), timeZone);
-  const saidOf = ({ written_by: author, written_at: at, confirmed }) => [K.wrote(whoOf(author), when(at)), confirmed && K.confirmed(whoOf(confirmed.by), when(confirmed.at))].filter(Boolean).join(" ");
+  const saidOf = ({ said, written_by: author, written_at: at, confirmed }) => [said && K.said(said.by, dayOf(said.on)), K.wrote(whoOf(author), when(at)), confirmed && K.confirmed(whoOf(confirmed.by), when(confirmed.at))].filter(Boolean).join(" ");
 
   // ── The texts ──
   // Only a version returned by the page can be marked. The link carries positions, never the words.
@@ -46,9 +47,9 @@ export function contextView({ me, people, draw, context, asked, timeZone, answer
     ${own.saving ? html`<span class="ok-quiet" role="status">${K.busy.saving}</span>` : html`${button({ label: K.acts.go, about: own.title, click: () => context.resume(client, id) })}${button({ label: K.acts.drop, about: own.title, variant: "quiet", click: () => drop(client, own) })}`}</div>`;
   /** Who said it last and which day, with their face. Their whole name and the hour are there for whoever stops on it. */
   let call = whoOf;
-  function source({ written_by: author, written_at: at, confirmed, may = {} }) {
+  function source({ said, written_by: author, written_at: at, confirmed, may = {} }) {
     const by = confirmed ? confirmed.by : author, moment = confirmed ? confirmed.at : at, day = dayIn(moment, Date.now(), timeZone), own = Boolean(me) && by?.id === me;
-    return html`<p class="ok-known-by">${face(people.of(by), "s")}<span><time datetime=${moment ?? nothing} title=${`${whoOf(by)}, ${when(moment)}`}>${confirmed ? (own ? C.known.you(day) : C.known.confirmed(call(whoOf(by)), day)) : own ? C.known.yours(day) : C.known.wrote(call(whoOf(by)), day)}</time>${confirmed ? nothing : html`, <span data-warn>${C.known.waits}</span>`}</span></p>`;
+    return html`<p class="ok-known-by">${face(people.of(by), "s")}<span><time datetime=${moment ?? nothing} title=${`${whoOf(by)}, ${when(moment)}`}>${confirmed ? (own ? C.known.you(day) : C.known.confirmed(call(whoOf(by)), day)) : own ? C.known.yours(day) : C.known.wrote(call(whoOf(by)), day)}</time>${confirmed ? nothing : html`, <span data-warn>${C.known.waits}</span>`}${said ? html`<small>${K.said(said.by, dayOf(said.on))}</small>` : nothing}</span></p>`;
   }
   function textOf(text, client, own, words, answers) {
     const now = found(text.id, text, words), { confirmed, last_confirmed: last, may = {} } = text, doing = context.busy(text.id), problem = context.problem(text.id);
@@ -89,11 +90,12 @@ export function contextView({ me, people, draw, context, asked, timeZone, answer
     if (answer.kind === "denied") return html`<div class="ok-cl-scroll">${top}${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}</div>`;
     call = callsOf((answer.texts ?? []).flatMap((one) => [one.written_by, one.confirmed?.by]).map((one) => one?.display_name));
     if (find.client !== client) find = { client, words: "" };
-    const { texts, writes, deleted: [gone] } = answer, noted = context.noted(client), halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id) && id !== noted?.id), first = !texts.length && !loose.length && !asked.waits(client);
+    const { texts, writes, deleted: [gone] } = answer, noted = context.noted(client), halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id) && id !== noted?.id), first = !texts.length && !loose.length && !asked.waits(client) && !offered.waits(client);
     const words = texts.length < MANY ? [] : wordsOf(find.words), answers = new Map(texts.map((one) => [one.id, answersUnder(one, client)])),
       // The one that somebody waits for goes first; the others stay in their order.
       shown = [...(words.length ? texts.filter((one) => says(one, words)) : texts)].sort((a, b) => Boolean(answers.get(b.id).length) - Boolean(answers.get(a.id).length)), asks = asked.button(client, first && !writes);
     return html`<div class="ok-cl-scroll">${top}
+      ${offered.block(client)}
       ${texts.length < MANY ? nothing : html`<label class="ok-cl-find">${icon("search")}<input type="search" aria-label=${C.known.find} placeholder=${C.known.example} autocomplete="off" spellcheck="false" .value=${find.words} @input=${(event) => { find = { client, words: event.target.value }; draw(); }}></label>`}
       <ul class="ok-knowns">${repeat(shown, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id), words, answers.get(text.id)))}</ul>
       ${words.length && !shown.length ? html`<p class="ok-cl-nothing" role="status">${C.known.none(find.words.trim())}${writes ? " " + C.known.write : ""}</p>` : nothing}
@@ -102,6 +104,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, answer
       ${asked.own(client)}
       ${asks ? html`<div class="ok-known-do">${asks}</div>` : nothing}
       ${asked.alone(client)}
+      ${offered.missing(client)}
       ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}
       ${agentLine(client, texts.length > 0)}</div>
     ${writes ? writing(client, first) : nothing}`;

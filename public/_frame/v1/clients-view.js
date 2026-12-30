@@ -11,6 +11,7 @@ import { clientView } from "./client-view.js";
 import { cardView } from "./client-card-view.js";
 import C from "./es-client.js";
 import { contextView } from "./clients-context-view.js";
+import { proposedView } from "./proposed-texts-view.js";
 import { askingView } from "./requests-view.js";
 import K from "./es-context.js";
 import Q from "./es-requests.js";
@@ -72,7 +73,7 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
  * @param {{ clients: object, context: ReturnType<typeof import("./clients-context.js").createContext>, blocks: object[], data: object, costs: Function, manages: boolean, connect?: () => Promise<string | null>, administrators?: () => Promise<string | null> }} o
  *   connect: where this person connects their account with Plane, or null when only who administers can. administrators: their names, in words
  */
-export function mountClients(place, { clients, context, card, people, notes, decisions, decided = () => false, asks, open, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
+export function mountClients(place, { clients, context, proposed, card, people, notes, decisions, decided = () => false, asks, open, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
   // What is only of this screen: whether the blocks of the open client are out, and the question that is open.
   const ui = { whole: false, filter: false, connect: undefined }, seen = { open: null, focus: null, problem: null, waits: "" }, at = heights(), left = settling(place, ".is-own");
   let question = null;
@@ -85,7 +86,13 @@ export function mountClients(place, { clients, context, card, people, notes, dec
     // It is given to somebody else: `permissions` is about one's own.
     alone: () => named(owns ? Q.alone.own : Q.alone.other), administration: owns ? admin : null });
   const under = noteAnswersView({ me: data.person ?? { id: "" }, people, notes, decisions, rowsOf: clients.rowsOf, homeOf: (id) => PAGES.home + addressOf("", { view: "mine", open: "requests:" + id }), dayOf: (iso) => dayIn(iso, Date.now(), data.time_zone) });
-  const known = contextView({ answersUnder: under.under, me: data.person?.id ?? "", people, draw: () => draw(), context, asked, timeZone: data.time_zone, textsOf: (id) => clients.said(id, "context")?.texts ?? [], nameOf, readsOf: (id) => clients.said(id, "reads")?.of, again: () => clients.retry("reads"), reads: PAGES.perfil + "?ver=agente",
+  /** What nobody has written is written at the foot of the column, with its name already there. What was half written goes before it. */
+  function write(client, title) {
+    if (!context.noted(client)) context.note(client, { title });
+    document.querySelector(".ok-known-new textarea")?.focus();
+  }
+  const offered = proposedView({ proposed, me: data.person ?? {}, nameOf, timeZone: data.time_zone, textOf: (client, id) => clients.said(client, "context")?.texts?.find((one) => one.id === id), write });
+  const known = contextView({ offered, answersUnder: under.under, me: data.person?.id ?? "", people, draw: () => draw(), context, asked, timeZone: data.time_zone, textsOf: (id) => clients.said(id, "context")?.texts ?? [], nameOf, readsOf: (id) => clients.said(id, "reads")?.of, again: () => clients.retry("reads"), reads: PAGES.perfil + "?ver=agente",
     denied: () => named(owns ? K.denied.own : K.denied.other), permissions: pageOf(data, "permissions") });
 
   const written = cardView({ card, nameOf });
@@ -272,12 +279,14 @@ export function mountClients(place, { clients, context, card, people, notes, dec
     if (asks.form() && asks.form().client !== chosen.id) asks.close();
     if (card.form() && card.form().client !== chosen.id) card.close();
     known.follow();
+    offered.follow();
     asked.follow();
     written.follow();
     if (open && ui.whole) client.follow();
   });
   clients.subscribe(draw);
   context.subscribe(draw);
+  proposed.subscribe(draw);
   asks.subscribe(draw);
   card.subscribe(draw);
   people.subscribe(draw);
