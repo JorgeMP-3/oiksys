@@ -52,11 +52,13 @@
 
 /* ── What waits: the largest thing of the page ──────────────────────────── */
 .ok-cl-main { container: ok-cl / inline-size; min-width: 0; }
+[data-ok-mode="dark"] .ok-cl-main { background: var(--ok-bg); }
 .ok-cl-lead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2.5rem; align-items: center; padding: 1.75rem var(--pad); background: color-mix(in srgb, var(--ok-bg) 82%, var(--ok-line)); }
 [data-ok-mode="dark"] .ok-cl-lead { background: var(--ok-surface); }
 .ok-cl-lead.is-words { grid-template-columns: minmax(0, 1fr); padding-block: 2.5rem; }
-.ok-cl-sheet { display: block; }
-.ok-work .ok-cl-sheet .ok-shot { width: auto; height: clamp(15.625rem, calc(100dvh - 36.875rem), 28.75rem); max-width: 46cqi; box-shadow: var(--ok-shadow); }
+/* As high as there is, and whole: a wide one is as wide as its column lets it, and its height follows. */
+.ok-cl-sheet { --sheet: clamp(15.625rem, calc(100dvh - 36.875rem), 28.75rem); display: block; width: min(46cqi, calc(var(--sheet) * var(--r))); }
+.ok-work .ok-cl-sheet .ok-shot { width: 100%; height: auto; aspect-ratio: var(--r); box-shadow: var(--ok-shadow); }
 .ok-work .ok-cl-say h3 { font: 860 clamp(1.875rem, 5cqi, 3.75rem) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; }
 .ok-cl-ask { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.875rem; align-items: center; margin: 1.375rem 0 1.625rem !important; line-height: 1.3; }
 .ok-cl-ask > span:only-child { grid-column: 1 / -1; }
@@ -171,7 +173,7 @@
   .ok-cl-do { height: 100%; min-height: 0; overflow: auto; scrollbar-width: thin; padding-bottom: 2.25rem; }
   .ok-cl-lead, .ok-cl-lead.is-words { grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 2.75rem; min-height: 0; padding: 2.5rem var(--pad); overflow: auto; }
   .ok-cl-lead .ok-cl-say { width: 100%; max-width: calc((var(--full) - 32.5rem) * 0.707); }
-  .ok-work .ok-cl-sheet .ok-shot { height: calc(var(--full) - 32.5rem); max-width: 100%; }
+  .ok-cl-sheet { --sheet: calc(var(--full) - 32.5rem); width: min(100%, calc(var(--sheet) * var(--r))); }
   .ok-cl-lead.is-words .ok-cl-say { max-width: 40rem; }
   .ok-work .ok-cl-say h3 { font-size: clamp(2.5rem, 1.7vw, 3.75rem); }
   .ok-cl-ask { margin: 1.5rem 0 1.875rem !important; }
@@ -205,7 +207,7 @@
   .ok-work .ok-cl-top .ok-logo { --s: 4rem; }
   .ok-work .ok-cl-name { margin-top: 0.875rem; }
   .ok-cl-lead { grid-template-columns: minmax(0, 1fr); gap: 1.375rem; padding: 1.75rem 1.25rem; }
-  .ok-work .ok-cl-sheet .ok-shot { width: auto; height: auto; max-width: 100%; max-height: 15.625rem; }
+  .ok-cl-sheet { --sheet: 15.625rem; width: min(100%, calc(var(--sheet) * var(--r))); }
   .ok-work .ok-cl-say h3 { font-size: 2.25rem; }
   .ok-cl-head > :nth-child(2) { margin-left: 0; }
   .ok-cl-filter { margin-left: -0.75rem; }

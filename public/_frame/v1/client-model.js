@@ -59,9 +59,11 @@ export function clientPage({ rows, blocks, today, timeZone }) {
   // What has a picture leads: it is seen, and it is decided about. If nothing has one, the first thing that waits, in words.
   const lead = waits.find(({ row }) => row.shows?.picture) ?? waits[0] ?? null;
   const next = [...visits.values()].filter(({ done, due }) => !done && due).sort((a, b) => (a.due + a.hour < b.due + b.hour ? -1 : 1));
-  return { lead, others: waits.filter((one) => one !== lead), arrived: rows.filter(({ place }) => place === "arrived"), tasks, more,
+  // What waits and is in the wall is seen there, before the rest, with how it is in words.
+  const waiting = new Set(waits.map(({ key }) => key)), drawn = new Set(pieces.map(({ key }) => key)), order = [...pieces.filter(({ key }) => waiting.has(key)), ...pieces.filter(({ key }) => !waiting.has(key))];
+  return { lead, others: waits.filter((one) => one !== lead && !drawn.has(one.key)), arrived: rows.filter(({ place }) => place === "arrived"), tasks, more,
     // What leads is not said twice.
-    pieces: pieces.filter(({ key }) => key !== lead?.key),
+    pieces: order.filter(({ key }) => key !== lead?.key),
     next: next.map((one) => ({ ...one, late: one.due < today, when: one.due === today ? one.hour : shortDay(one.due, today), said: one.due === today ? one.name : T.next.at(one.name, one.hour) })),
     last: [...visits.values()].filter(({ done, due }) => done && due).sort((a, b) => (a.due + a.hour > b.due + b.hour ? -1 : 1)).map((one) => ({ ...one, said: T.next.last(one.name, onDay(one.due, today)) })) };
 }

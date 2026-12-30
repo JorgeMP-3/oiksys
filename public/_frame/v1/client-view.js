@@ -70,7 +70,7 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
     if (!lead) return nothing;
     const { title, picture, person: by, since, asks } = leadOf(lead, today()), { row } = lead, href = inHome(lead), agent = row.proposal?.program;
     return html`<section class="ok-cl-lead ${picture ? "" : "is-words"}" aria-labelledby="ok-lead">
-      ${picture ? html`<a class="ok-cl-sheet" href=${href} tabindex="-1" aria-hidden="true" @click=${large(page, lead.key) ?? nothing}>${shot(picture, { whole: true })}</a>` : nothing}
+      ${picture ? html`<a class="ok-cl-sheet" href=${href} tabindex="-1" aria-hidden="true" ${given({ "--r": (picture.width / picture.height).toFixed(4) })} @click=${large(page, lead.key) ?? nothing}>${shot(picture, { whole: true })}</a>` : nothing}
       <div class="ok-cl-say"><h3 id="ok-lead" ?data-late=${lead.late}>${title}</h3>
         ${asks || since ? html`<p class="ok-cl-ask">${agent ? agentFace(people.of(data.person), "l") : by ? face(by, "l") : nothing}<span>${asks}${since ? html`<small>${ago(since, moment)}</small>` : nothing}</span></p>` : nothing}
         <p class="ok-cl-do">${open && picture ? button({ label: T.lead.large, variant: "primary", click: () => open(seriesOf(page), lead.key) })
