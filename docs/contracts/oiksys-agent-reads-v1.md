@@ -34,8 +34,8 @@ One line for each day, agent, application and same clients, from [`oiksys_app_re
 
 ## The changes that it proposed
 
-One line for each change, from the two places where one waits for a yes: [one task](oiksys-task-proposals-v1.md) and
-[a list with one yes](oiksys-proposals-v1.md). **The yes, the doing and the result are three things,** and each one is said only if it is written down.
+One line for each change, that is [a list with one yes](oiksys-proposals-v1.md). The ones of one task at a time, of before
+31 December 2026, are read from their own log. **The yes, the doing and the result are three things,** and each one is said only if it is written down.
 
 `yes_at` is the last yes, always of its own person, or `null`: nobody has said it, or they took it back before anything began. `at` is when it came to its `state`:
 
@@ -53,8 +53,9 @@ One line for each change, from the two places where one waits for a yes: [one ta
 
 - **Each client has its figures:** `things`, how many it was going to change; `made`, how many are done; `unknown`, of how many nobody knows. What is left was not done.
 - `change` is the identifier with its version, and `purpose`, what the card of the program calls it, for a page without words of its own. `null` when it has no card any more.
-- **`href` leads to the task in its program,** because its name is not kept. A list has none.
-- `to`: to whom a task was going to be handed over. Only that change has it.
+- **`href` leads to where it can be looked for in its program,** because no name is kept: the task, or, of a list of which nobody knows something, the tasks of
+  the client where it is. A list where all is known has none, nor one with more than one client to look in.
+- `to`: to whom a task was going to be handed over. Only that change has it and, of a list, when everything in sight is for the same person.
 - The reason of a refusal is in the logs, and not here.
 
 ## Who has what
@@ -122,19 +123,23 @@ One line for each change, from the two places where one waits for a yes: [one ta
 
 ## On the pages
 
-- **By days, and in each day by agents.** Each change has its steps in order: it prepared it, somebody said yes or nobody did, and what became of it.
-  Under them, smaller, what it read and what it asked for.
+- **What nobody knows goes first,** in large, with where to look for it: the last change with something `unknown`, for a week, because nothing says that
+  somebody has looked. It stays in its row. Without one, the page begins with the changes.
+- **What it consulted is a logo for each client, day and agent,** with the last hour. Pressing it says what it was, and that nobody knows what the agent was given.
+  `lines` has one hour for the texts and the requests together, so the page says one.
+- **Of a change, who said yes goes apart from whether it was done.** A list has a mark for each thing: full, done; empty, not done; «?», nobody knows. Nobody answering is said
+  as an answer. There are three filters and a search, in the lines that came.
 - **Where a list has more than 100, the days before its last line are left out of all three,** so that no day looks empty when it is not. The page says so.
-- **The name of an agent goes between quotes that it cannot close,** because a program can give itself a whole sentence as its name. In the
-  record it is not in the sentence, which names whose agent it is, but under it.
+- **An agent is called by its person,** «El agente de Bea». Its own name is there only when that person has more than one, under it, and between quotes that it cannot
+  close, because a program can give itself a whole sentence as its name.
 - **Two agents of one person with the same name** say since when each one is connected, as the connector knows it. When that is not known, or is
   the same minute, they have a number too.
-- **Mi perfil → «Tu agente» → «Lo que ha hecho»:** the last days until there are five things, and the rest folded. It says that whoever administers sees it too. It does not need the
+- **Mi perfil → «Lo que ha hecho tu agente»:** a place of its own, with the same that whoever administers reads of it, and it says so. It does not need the
   connector to answer, and with the door for the agents closed it is there while there is something to show.
 - **The page of a client, under «Lo que sabemos»:** the last time that an agent of whoever looks read it, with the first route and `?client=`,
   and a link to all of it. It says «lo que había aquí», because the text may have changed since, and «miró aquí» when there is none now.
   With nothing read, or for whoever may not read the texts, it says nothing. When it cannot be read, it says so.
-- **Administración → «Registro» → «Lo que hacen los agentes»:** apart from what people change, by days, with an agent and a client to choose.
-  With the door for the agents closed, it is there while there is something to show.
+- **Administración → «Registro» → «Lo que hacen los agentes»:** apart from what people change. Whose agent it is leads to that one alone, with
+  what the [connector](oiksys-agent-connections-v1.md) knows of it: what it may do, since when, when it came in last and how it is disconnected. It is asked for with `?agent=`, so more of its own fits. With the door for the agents closed, it is there while there is something to show.
 
 **Time deletes nothing** of these tables. The thirty days are only what is shown.

@@ -11,10 +11,10 @@ import { changeRows, PROPOSALS } from "./proposals-model.js";
 import { readProposed } from "./proposed-home.js";
 
 /**
- * @param {{ data: object, read: (url: string, options?: { timeout?: number }) => Promise<any>, pages: Record<string, string> }} o
+ * @param {{ data: object, read: (url: string, options?: { timeout?: number }) => Promise<any>, pages: Record<string, string>, held?: () => string | null }} o  `held`: the question where this person has just said something, and that is still open
  * @returns {{ sources: Record<string, (from?: string) => Promise<object[] & { next?: string }>> }}
  */
-export function homeReads({ data, read, pages }) {
+export function homeReads({ data, read, pages, held }) {
   const link = (href) => planeLink(href, { plane: data.plane, workspace: data.workspace });
   const READS = {
     tasks: async () => taskRows(await read("/api/sections/plan"), { link, plane: data.workspace ? link(`/${encodeURIComponent(data.workspace)}/`) : null }),
@@ -27,7 +27,7 @@ export function homeReads({ data, read, pages }) {
     problems: async () => problemRows(await read("/api/problems/v1/home"), { page: pages.guias }),
     proposals: async () => proposalRows(await read("/api/bff/v1/task-proposals")),
     changes: async () => changeRows(await read(PROPOSALS)),
-    requests: () => readRequests(read, { me: data.person?.id ?? "", read: answersRead(data.person?.id ?? "").has }),
+    requests: () => readRequests(read, { me: data.person?.id ?? "", read: answersRead(data.person?.id ?? "").has, held }),
     context: () => readChanges(read, { seen: changesSeen(data.person?.id ?? "").has }),
     unconfirmed: () => readUnconfirmed(read, { me: data.person?.id ?? "", page: pages.clients }),
     proposed: () => readProposed(read, { page: pages.clients }),

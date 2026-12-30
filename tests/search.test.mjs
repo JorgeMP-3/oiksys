@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bff, publishTool, toolManifest, ANA, BEA, GUEST } from '../test-support/tools.mjs';
 import { ClientRegistry } from '../src/clients.mjs';
+import { APPS } from '../src/permissions.mjs';
 import { search, searchAdapters, SEARCH_SOURCES } from '../src/search.mjs';
 import { searchRateLimit } from '../src/search-rate-limit.mjs';
 
@@ -124,15 +125,15 @@ test('HTTP search checks current permissions and publication', async t => {
   assert.deepEqual(found.fuentes[0].resultados.map(item => item.url), [`/next/clientes/?cliente=${client.id}`]);
   assert.notEqual(found.permisos, visible.permisos, 'the same client with less to do in it is another');
   assert.equal(await markOf(), found.permisos);
-  // Whoever has every client in some application sees a new one there. Without any of those, not even that it exists.
-  const every = Object.entries((await permissions.person(ANA)).permisos).flatMap(([app, actions]) =>
-    Object.entries(actions).filter(([, clients]) => clients === '*').map(([action]) => ({...scope, app, action, clients:[]})));
-  const narrow = await permissions.update(owner, {version:direct.body.version, changes:every}, role);
-  assert.equal(narrow.status, 200);
+  // Of what is by client, that one and no other; what is not by client stays as the role gives it. Of a client they do not see, not even that it exists.
+  const every = Object.entries((await permissions.person(ANA)).permisos).filter(([, actions]) => Object.values(actions).includes('*')).map(([app]) => APPS.find(({id}) => id === app).por_cliente);
+  assert.ok(every.length > 0 && !every.includes(true), 'something of the role, and nothing with every client');
   const before = await markOf(), unseen = await registry.create(OWNER, {name:'Somebody else, unseen'}, async () => true);
-  const others = await permissions.update(owner, {version:narrow.body.version, changes:[{...scope, user_id:OWNER, app:'clientes', clients:[unseen.id]}]}, role);
+  const others = await permissions.update(owner, {version:direct.body.version, changes:[{...scope, user_id:OWNER, app:'clientes', clients:[unseen.id]}]}, role);
   assert.equal(others.status, 200);
   assert.equal(await markOf(), before, 'what others are given, or a client they do not see, does not show in it');
+  assert.equal((await registry.update(OWNER, unseen.id, {version:unseen.version, state:'archived'}, async () => true)).state, 'archived');
+  assert.equal(await markOf(), before, 'nor that it has been archived');
   for (const path of ['/api/bff/v1/buscar?q=x','/api/bff/v1/buscar?q='+ 'a'.repeat(101),PATH+'&fuentes=clientes,clientes',PATH+'&bad=1'])
     assert.equal((await f.request(path,cookie)).status,400);
   f.server.permisosStore.clients=async()=>{throw Error('private');};
@@ -180,6 +181,25 @@ test('who to call at a client is found only by who sees that client now, with it
   await give([other.id, bakery.id]);
   assert.deepEqual(await names(ANA, 'ines'), ['Inés Mora', 'Inés Prado']);
   assert.notEqual(await found(GUEST, 'ines'), 200);
+});
+
+test('a telephone is found however it is pasted, and a whole one finds only whose it is', async t => {
+  const f = await bff(t, {search:true}), {db, permisosStore:permissions, roleStore} = f.server, client = await new ClientRegistry(db).create(OWNER, {name:'Bar 23'}, async () => true), cookie = await f.signIn(ANA);
+  const owner = {id:OWNER, is_owner:true, role:'admin', can_manage_roles:true}, {version} = (await permissions.read(owner)).body;
+  assert.equal((await permissions.update(owner, {version, changes:['anuncios', 'clientes', 'crm'].map(app => ({kind:'persona', user_id:ANA, app, action:'leer', clients:[client.id]}))}, tx => roleStore.effective({id:OWNER, is_guest:false}, tx))).status, 200);
+  const phones = [['Inés Lumbre', '600 000 000'], ['Luis Prado', '600 123 000'], ['Nora Mora', '677 123 987'], ['Pau Roble', '+34 688 000 600']];
+  for (const [n, [name, phone]] of phones.entries()) await db.run('INSERT INTO oiksys_client_contacts (id, client_id, version, name, role, phone, created_at, person, at) VALUES ($1, $2, 1, $3, NULL, $4, 0, $5, 0)',
+    [`a9e0c1a0-0000-4000-8000-00000000000${n}`, client.id, name, phone, OWNER]);
+  const found = {};
+  for (const [asked, names] of [
+    ...['677 123 987', '677 12 39 87', '\u202a677 123 987\u202c', '\u200e+34\u00a0677\u00a0123\u00a0987', '0034677123987', '677-123-987', '(677) 123.987', '677\u2011123\u2011987'].map(way => [way, ['Nora Mora']]),
+    ['688000600', ['Pau Roble']], ['600 000 000', ['Inés Lumbre']], ['600 1', ['Luis Prado']], ['+44 12 677 123 987', []], ['23', phones.map(([name]) => name)], ['prado 600123000', ['Luis Prado']],
+  ]) {
+    let answer; // The session has ten searches at once, and then five a second.
+    while ((answer = await f.request('/api/bff/v1/buscar?fuentes=contactos&q=' + encodeURIComponent(asked), cookie)).status === 429) await new Promise(done => setTimeout(done, 250));
+    assert.equal(answer.status, 200, asked);
+    found[asked] = (await answer.json()).fuentes[0].resultados.map(one => one.titulo); assert.deepEqual(found[asked], names, JSON.stringify(asked));
+  }
 });
 
 test('of the team, whoever administers finds everybody; the rest, only who administers, and a guest nobody', async t => {

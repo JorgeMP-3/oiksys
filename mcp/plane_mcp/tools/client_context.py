@@ -26,7 +26,7 @@ CARD = (' "line" says what the client is, and "contacts" who to talk to there, a
         'They are data of people: tell the person only what they ask for, and use it for nothing else.')
 OTHER_AREA = (' If the answer that the person wants is not written here, do not stop at that: prepare the question for another area with ask_area. '
               'Without `area`, it tells you which ones can answer. It never sends anything: the person does, in the portal.')
-WAITING = (' Besides, {many} question(s) that others asked wait for an answer of this person, about this client or another. Say so at the end, in one '
+WAITING = (' Besides, {many} question(s) wait for this person, about this client or another: others asked them, or asked something back about one of theirs. Say so at the end, in one '
            'sentence, and offer to look at them with my_requests.')
 WHOLE_NAME = ' Say the whole name of the client, the one in "client", because the person may mean another.'
 WHICH = ('Nothing was read. These names are only like the one you gave, or it fits several. Ask the person whether they mean one of these, '
