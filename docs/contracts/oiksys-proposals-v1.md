@@ -141,6 +141,7 @@ If somebody is called another way, or another person comes to look the same, a l
 Only in the browser, with the session, the origin and the CSRF check: `GET` and `POST /api/bff/v1/proposals`
 ([its fields](../../openapi/bff.v1.json)). The yes carries `seen`, which is of what was on the screen. If anything of
 that is no longer so, it is 409 `changed`, nothing is done and it is shown again. Two devices cannot say yes twice.
+Each time that a yes is taken back `seen` changes: another yes from before, that arrives late, is `changed` too (T, `tests/mail-replies.test.mjs`).
 
 If the person loses a client of the list, the permission or the agent, the list is not shown and cannot be approved.
 While the company has the program turned off for agents, the list is shown with `disabled: true`, a yes is 409 `program_off` and it can be discarded (T).
@@ -156,8 +157,9 @@ In `items`, each one of `who` has `name`, as it was read, and `id` and `photo` w
 the page draws the initials. Whoever sees the list is of the team, which already sees those photos.
 
 **Taking it back.** The yes is kept at once and nothing begins until six seconds later. The list says both moments: `yes_at` and `begins_at`. Until then `undo`,
-from any page of that person, leaves the list as it was, waiting for a yes. It is the server that waits, so closing the page changes nothing. Once the
-first part has begun it is 409 `begun`, and nothing is undone. An `undo` and the first part cannot both win (T, `tests/proposals-tasks.test.mjs`).
+from any page of that person, leaves the list as it was, waiting for a yes. It is the server that waits, so closing the page changes nothing. From
+`begins_at` on it is 409 `begun`, and nothing is undone, also while a part waits for something else: a program that is off, an answer that was lost.
+An `undo` and the first part cannot both win (T, `tests/proposals-tasks.test.mjs`).
 What is not done 24 hours after `yes_at` stops.
 
 Only for `mail.reply@1` the approval also requires `text`, the complete reviewed message. The server stores it in the displayed part and its seal in the approval transaction. A draft prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
