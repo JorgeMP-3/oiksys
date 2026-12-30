@@ -105,7 +105,8 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
   function lacking(one, own) {
     const kindOf = ({ id }) => clients.answer(id)?.kind ?? "loading", down = own.filter((block) => block.id !== "card" && kindOf(block) === "down"), lacks = clients.workLacks(), unseen = clients.workUnseen(one.id), said = names(lacks, down.map(({ label }) => label));
     if (said) return html`<p class="ok-now is-lacking" role="alert"><span>${t.lacks(said)}</span><button type="button" @click=${() => { clients.readWork(); for (const { id } of down) clients.retry(id); }}>${W.retry}</button></p>`;
-    if (clients.workReading() || own.some((block) => kindOf(block) === "loading")) return html`<p class="ok-now" role="status">${t.reading}</p>`;
+    // At the foot, always in sight: over what waits, it would move it when it goes.
+    if (clients.workReading() || own.some((block) => kindOf(block) === "loading")) return html`<p class="ok-own-note is-late" data-foot role="status"><span>${t.reading}</span></p>`;
     // Asking again would bring the same: the application says why, and who can solve it.
     return unseen.length ? html`<p class="ok-now is-lacking"><span>${t.lacks(names(unseen))}</span><a href=${app(unseen[0].slice(4))?.href}>${W.actions.open}</a></p>` : nothing;
   }
@@ -133,7 +134,7 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
           ${one.directoryOnly && blocks.some(({ id }) => ["ads", "crm"].includes(id)) ? quiet(t.directoryOnly) : nothing}
         </div>`}
       </div>
-      ${!sees ? nothing : html`<aside class="ok-cl-known" aria-labelledby="ok-b-context">${!whole || !said || said.kind === "loading" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${loading()}</div>`
+      ${!sees ? nothing : html`<aside class="ok-cl-known" data-block="context" aria-labelledby="ok-b-context" aria-busy=${!whole || !said || said.kind === "loading" ? "true" : nothing}>${!whole || !said || said.kind === "loading" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${loading()}</div>`
         : said.kind === "down" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${problemLine(K.down, html`<button type="button" @click=${() => clients.retry("context")}>${W.retry}</button>`)}</div>`
         : known.column(said, one.id)}</aside>`}
     </article>`;

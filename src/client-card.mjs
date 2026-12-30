@@ -77,7 +77,7 @@ export class ClientCards {
 
   /** Asked before a picture is drawn, which costs: whoever may not write it is refused first. The write asks again under the lock. */
   async allowed(viewer, clientId) {
-    return this.permissions.snapshot(async tx => {
+    return this.db.tx(async tx => {
       await this.seen(tx, viewer, clientId);
       if (!await this.mayWrite(tx, viewer.identity.id, clientId)) fail(403, "forbidden");
     });
