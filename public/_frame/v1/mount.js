@@ -79,7 +79,7 @@ async function mount() {
   if (named) named.textContent ||= title.textContent;
   // One that is laid out up to the edges of the window has no sheet, and says what goes under the bar (oiksys-frame-v1.md, «The bar around it»).
   if (host.hasAttribute("data-ok-wide")) frame.classList.remove("is-sheet");
-  if (host.dataset.okGround === "hero") frame.querySelector(".ok-topbar").dataset.okGround = "hero";
+  if (["hero", "hero-whole"].includes(host.dataset.okGround)) frame.querySelector(".ok-topbar").dataset.okGround = host.dataset.okGround;
   makeRoom();
   Object.assign(document.body.dataset, page.body.dataset);
   document.body.classList.add("ok-work");

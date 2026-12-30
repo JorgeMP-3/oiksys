@@ -264,13 +264,23 @@
   .ok-who.is-bar .ok-who-menu a:hover { background: var(--ok-surface-2); }
   .ok-who.is-bar .ok-who-menu a .ok-ic { display: none; }
 
-  /* On the ground of the lead. What opens over it has its own. */
-  .ok-topbar[data-ok-ground="hero"] { --ok-topbar-line: var(--ok-hero-piece-apps); --ok-topbar-field: color-mix(in srgb, var(--ok-on-hero) 12%, transparent); }
-  .ok-topbar[data-ok-ground="hero"] .ok-topbar-main { color: var(--ok-on-hero); }
-  .ok-topbar[data-ok-ground="hero"] .ok-topbar-main > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: inherit; }
-  .ok-topbar[data-ok-ground="hero"] .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
-  .ok-topbar[data-ok-ground="hero"] .ok-search-open:hover { background: color-mix(in srgb, var(--ok-on-hero) 22%, transparent); }
-  .ok-topbar[data-ok-ground="hero"] .ok-topbar-main > :is(.ok-brand, .ok-topnav, .ok-band) :is(a, summary, button):focus-visible { outline-color: currentColor; }
+  /* On the blue ground, which the page gives in --ok-topbar-ground. What opens over it has its own. "hero-whole": in a page whose first
+     ground goes from side to side, also what is of this person; in the window of three columns, where the page has one more, only the first half. */
+  .ok-topbar[data-ok-ground^="hero"] { --ok-topbar-line: var(--ok-hero-piece-apps); --ok-topbar-field: color-mix(in srgb, var(--ok-on-hero) 12%, transparent); }
+  .ok-topbar[data-ok-ground="hero-whole"] { --ok-topbar-ground: var(--ok-hero); }
+  .ok-topbar[data-ok-ground^="hero"] .ok-topbar-main { color: var(--ok-on-hero); }
+  .ok-topbar[data-ok-ground^="hero"] .ok-topbar-main > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: inherit; }
+  .ok-topbar[data-ok-ground^="hero"] .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
+  .ok-topbar[data-ok-ground^="hero"] .ok-search-open:hover { background: color-mix(in srgb, var(--ok-on-hero) 22%, transparent); }
+  .ok-topbar[data-ok-ground^="hero"] .ok-topbar-main > :is(.ok-brand, .ok-topnav, .ok-band) :is(a, summary, button):focus-visible { outline-color: currentColor; }
+}
+@media (min-width: 60rem) and (max-width: 137.49rem), (min-width: 60rem) and (max-height: 56.24rem) {
+  .ok-topbar[data-ok-ground="hero-whole"] { --ok-topbar-me-ground: var(--ok-hero); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-me > :not(.ok-who), .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-day b, .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-day span { color: var(--ok-on-hero); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own:not(.is-agent):hover { background: color-mix(in srgb, var(--ok-on-hero) 16%, transparent); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own[aria-current]::after { background: var(--ok-topbar-line); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own.is-agent { background: var(--ok-hero-piece-apps); color: var(--ok-hero); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-me :is(.ok-topbar-own, summary):focus-visible { outline-color: var(--ok-on-hero); }
 }
 @media (min-width: 60rem) and (max-width: 85rem) {
   .ok-work:has(.ok-topbar) { --ok-topbar-pad: 1.75rem; }
