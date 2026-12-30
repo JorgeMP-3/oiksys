@@ -191,7 +191,7 @@ Whoever administers returns the last version of a tool, with the reason, up to 1
 
 ## Withdrawing it
 
-Whoever administers takes a tool in use away from everybody. It leaves every menu, its address does not open, and a page that was
+Whoever administers takes a tool in use away from everybody, in **Herramientas**, which is in their Menú completo in a company with a collector. It leaves every menu, its address does not open, and a page that was
 open reads nothing more: [the box](oiksys-caja-v1.md) asks before each read, and closes. **Nothing is deleted.**
 
 - **Its registration becomes `retired`**, with `withdrawn_at` and `withdrawn_by`. Its files, its versions, the link to the last one and
