@@ -47,7 +47,7 @@ export function changesView({ changes, timeZone, close }) {
       <div role="status">${waits ? nothing : html`<p class="ok-panel-text">${state === "approved" ? `${kind.doing(made, all)} ${T.alone}` : parts[0].reply ? replyResult(parts[0], kind) : good ? kind.done(all, where) : `${kind.part(made, all)} ${made < all ? kind.again ?? T.again : ""}`}</p>`}</div>
       ${parts[0].reply ? mailReply(list, kind, changes, doing || off) : parts.map((one) => part(one, list, one === going))}
       ${problem ? problemLine(T.problems[problem]) : nothing}
-      ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : parts[0].reply?.ready === false ? kind.offline : kind.will(all, where)}</p>` : nothing}
+      ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : parts[0].reply?.ready === false ? kind.offline(parts[0].reply) : kind.will(all, where)}</p>` : nothing}
       ${state === "approved" ? nothing : html`<div class="ok-known-do">${waits ? html`${parts[0].reply?.ready === false ? nothing : does("approve", kind.yes(all), "primary")}${does("discard", T.discard, "quiet")}` : does("read", T.understood, "primary")}</div>`}
     </article>`;
   }
