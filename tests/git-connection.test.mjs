@@ -34,14 +34,14 @@ async function start(t, { standing = { organisation: ORGANISATION, key: KEY }, c
 test("created, installed and reading: the key is only in the private folder", async (t) => {
   const { dir, host, connection, create, list, open } = await start(t);
   host.create("gasto"); host.create("aparte");
-  assert.deepEqual(await connection.state(), { by: "server", organisation: ORGANISATION, app: null, all: null, pending: null });
+  assert.deepEqual(await connection.state(), { by: "server", organisation: ORGANISATION, app: null, all: null, pending: null, left: null });
   const { code, slug } = await create(), answers = [await connection.connect({ organisation: ORGANISATION, code })];
-  assert.deepEqual(answers[0], { by: "server", organisation: ORGANISATION, app: null, all: null, pending: { organisation: ORGANISATION, app: slug } }, "the one there was goes on");
+  assert.deepEqual(answers[0], { by: "server", organisation: ORGANISATION, app: null, all: null, pending: { organisation: ORGANISATION, app: slug }, left: null }, "the one there was goes on");
   await fails(connection.finish(), "not_installed");
   assert.equal((await connection.state()).by, "server");
   await installApp(host, slug);
   answers.push(await connection.finish());
-  assert.deepEqual(answers[1], { by: "app", organisation: ORGANISATION, app: slug, all: true, pending: null });
+  assert.deepEqual(answers[1], { by: "app", organisation: ORGANISATION, app: slug, all: true, pending: null, left: null });
   assert.deepEqual(await list(connection), ["gasto", "aparte"]);
 
   const { pem } = host.apps.apps.get(slug), saved = await readFile(join(dir, "connection.json"), "utf8"), [token] = host.apps.tokens.keys();
@@ -112,7 +112,7 @@ test("disconnected, nothing reads, and not even the key of the server comes back
   await connection.connect({ organisation: ORGANISATION, code }); await installApp(host, slug); await connection.finish();
   await fails(connection.disconnect({ organisation: "otra-empresa" }), "another_organisation");
   await fails(connection.disconnect({}), "another_organisation");
-  const none = { by: null, organisation: null, app: null, all: null, pending: null };
+  const none = { by: null, organisation: null, app: null, all: null, pending: null, left: { organisation: ORGANISATION, app: slug } };
   assert.deepEqual(await connection.disconnect({ organisation: ORGANISATION.toUpperCase() }), none);
   assert.ok(!(await readFile(join(dir, "connection.json"), "utf8")).includes("PRIVATE KEY"));
   const again = await open();
@@ -161,7 +161,7 @@ test("the program by itself: only its operations, in words, and nothing private 
   assert.deepEqual(said.slice(1).map((one) => [one.status, one.body.error ?? null]), [[409, "code_refused"], [200, null], [409, "not_installed"]]);
   await installApp(host, slug);
   said.push(await ask(socket, "/finish"), await ask(socket, "/look"), await ask(socket, "/connection"));
-  assert.deepEqual(said.slice(-3).map((one) => one.body), [{ by: "app", organisation: ORGANISATION, app: slug, all: true, pending: null }, { state: "ok" }, { by: "app", organisation: ORGANISATION, app: slug, all: true, pending: null }]);
+  assert.deepEqual(said.slice(-3).map((one) => one.body), [{ by: "app", organisation: ORGANISATION, app: slug, all: true, pending: null, left: null }, { state: "ok" }, { by: "app", organisation: ORGANISATION, app: slug, all: true, pending: null, left: null }]);
   const index = await readFile(join(incoming, "index.json"), "utf8");
   assert.equal(JSON.parse(index).organisation, ORGANISATION); assert.ok(JSON.parse(index).looked);
   for (const odd of ["{", '"x"', "x".repeat(2000)]) said.push(await ask(socket, "/connect", odd));

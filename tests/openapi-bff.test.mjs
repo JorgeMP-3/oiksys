@@ -93,6 +93,9 @@ const ROUTER_LINES = {
     'export const TURN = "/api/bff/v1/handed-in";': "What waits in Inicio of each person: extracted by bffRoutes.",
     'export const accessOf = (digest) => `/api/admin/handed-in/${digest}`;': "One of them, for the page that asks it."
   },
+  "toolConnection": {
+    'const ROUTE = /^\\/api\\/admin\\/handed-in\\/connection(?:\\/(begin|finish|disconnect))?$/, METHODS = { state: "GET", begin: "POST", finish: "POST", disconnect: "POST" };': "Connecting GitHub: checked by bffRoutes."
+  },
   "invented": {
     'const ANSWERS = { ...ADS, ...OWN }, BASE = "/api/bff/v1/handed-in";': "The invented reads of a trial: checked by bffRoutes.",
     'const ROUTE = /^\\/api\\/bff\\/v1\\/handed-in\\/([0-9a-f]{64})\\/([a-z]+)\\/([a-z0-9-]+(?:\\.[a-z0-9-]+)+)$/;': "The same."
@@ -169,6 +172,10 @@ function bffRoutes(routers) {
   assert.match(server, /if \(handedInRoute\(path\)\) \{/);
   const handed = routers.handedIn.match(/METHODS = \{ list: "([A-Z]+)", look: "([A-Z]+)", publish: "([A-Z]+)", return: "([A-Z]+)", withdraw: "([A-Z]+)", trial: "([A-Z]+)" \}/); assert.ok(handed);
   ['', '/look', '/publish', '/return', '/withdraw', '/{digest}'].forEach((part, i) => add(handed[i + 1], '/api/admin/handed-in' + part));
+  // With which organisation of GitHub they arrive, and the three steps of whoever connects it.
+  assert.match(server, /if \(connectionRoute\(path\)\) \{/);
+  const connection = routers.toolConnection.match(/METHODS = \{ state: "([A-Z]+)", begin: "([A-Z]+)", finish: "([A-Z]+)", disconnect: "([A-Z]+)" \}/); assert.ok(connection);
+  ['', '/begin', '/finish', '/disconnect'].forEach((part, i) => add(connection[i + 1], '/api/admin/handed-in/connection' + part));
   assert.match(server, /if \(path === TURN\) \{[\s\S]{0,260}req\.method !== "GET"/);
   add('GET', capture(routers.handedIn, /TURN = "([^"]+)"/, 'handed-in tools in Inicio'));
   assert.match(server, /const invented = inventedRoute\(path\);[\s\S]{0,360}req\.method !== "GET"/);
@@ -300,7 +307,7 @@ function bffRoutes(routers) {
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
-  ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['appReads', 'src/app-reads.mjs'], ['proposals', 'src/task-proposals.mjs'], ['handedIn', 'src/handed-in.mjs'], ['invented', 'src/invented.mjs'], ['context', 'src/context.mjs'], ['requests', 'src/requests.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['directorio', 'src/directory.mjs'],
+  ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['appReads', 'src/app-reads.mjs'], ['proposals', 'src/task-proposals.mjs'], ['handedIn', 'src/handed-in.mjs'], ['toolConnection', 'src/tool-connection.mjs'], ['invented', 'src/invented.mjs'], ['context', 'src/context.mjs'], ['requests', 'src/requests.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
   ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'], ['webs', 'src/webs.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
@@ -487,6 +494,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
     'jev.estado': ['schema_version', 'generado_en', 'pasada', 'ajustes', 'presupuestos', 'experimentos', 'resultado'],
   };
   for (const operation of ['list', 'home', 'read', 'picture', 'create', 'reply', 'seen', 'delete']) excluded.add('problems.' + operation);
+  for (const operation of ['connection', 'connect', 'connected', 'disconnect']) excluded.add('handed-in.' + operation);
   function resolve(schema) {
     return schema.$ref ? schema.$ref.slice(2).split('/').reduce((value, key) => value[key], spec) : schema;
   }

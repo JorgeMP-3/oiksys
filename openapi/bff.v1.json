@@ -2844,6 +2844,7 @@
                         "never",
                         "unreachable",
                         "key_refused",
+                        "not_connected",
                         "disk_low",
                         "failed"
                       ]
@@ -3377,6 +3378,7 @@
                         "never",
                         "unreachable",
                         "key_refused",
+                        "not_connected",
                         "disk_low",
                         "failed"
                       ]
@@ -4267,6 +4269,793 @@
           },
           "503": {
             "description": "That capability has no invented answer, or it cannot be read"
+          }
+        }
+      }
+    },
+    "/api/admin/handed-in/connection": {
+      "get": {
+        "operationId": "handed-in.connection",
+        "summary": "With which organisation of GitHub the tools arrive",
+        "description": "Whoever administers sees whether it is connected. It never has a key.",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Connecting GitHub is a step between a person, the page and GitHub, with a permission that nobody else can be given; it is not a catalogue capability.",
+        "responses": {
+          "200": {
+            "description": "What is connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys-handed-in.v1"
+                    },
+                    "by": {
+                      "enum": [
+                        "app",
+                        "server",
+                        null
+                      ]
+                    },
+                    "organisation": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "all": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "looked": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "enum": [
+                        "ok",
+                        "never",
+                        "unreachable",
+                        "key_refused",
+                        "not_connected",
+                        "disk_low",
+                        "failed"
+                      ]
+                    },
+                    "pending": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "organisation": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "organisation"
+                      ]
+                    },
+                    "left": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "organisation": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "organisation"
+                      ]
+                    },
+                    "can_connect": {
+                      "type": "boolean"
+                    },
+                    "manage": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Only for an owner: where the application is in GitHub"
+                    },
+                    "install": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Only for an owner: where it is installed, while that step is missing"
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "by",
+                    "organisation",
+                    "all",
+                    "looked",
+                    "state",
+                    "pending",
+                    "left",
+                    "can_connect"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "It takes no parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not somebody who administers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid identity or credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Without a collector",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The collector does not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/handed-in/connection/begin": {
+      "post": {
+        "operationId": "handed-in.connect",
+        "summary": "What the page sends to GitHub to create the application",
+        "description": "Only an owner. The address carries a state that counts once, for an hour, for this session and this organisation.",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Connecting GitHub is a step between a person, the page and GitHub, with a permission that nobody else can be given; it is not a catalogue capability.",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organisation": {
+                    "type": "string",
+                    "maxLength": 39
+                  }
+                },
+                "required": [
+                  "organisation"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The form for the page of GitHub",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string"
+                    },
+                    "manifest": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "manifest"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not the name of an organisation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an owner, or Origin or CSRF denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid identity or credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Without a collector",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The collector does not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/handed-in/connection/finish": {
+      "post": {
+        "operationId": "handed-in.connected",
+        "summary": "Asks GitHub whether the application is installed, and begins to read with it",
+        "description": "Only an owner. Until it works, what was connected before goes on.",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Connecting GitHub is a step between a person, the page and GitHub, with a permission that nobody else can be given; it is not a catalogue capability.",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What is connected now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys-handed-in.v1"
+                    },
+                    "by": {
+                      "enum": [
+                        "app",
+                        "server",
+                        null
+                      ]
+                    },
+                    "organisation": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "all": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "looked": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "enum": [
+                        "ok",
+                        "never",
+                        "unreachable",
+                        "key_refused",
+                        "not_connected",
+                        "disk_low",
+                        "failed"
+                      ]
+                    },
+                    "pending": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "organisation": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "organisation"
+                      ]
+                    },
+                    "left": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "organisation": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "organisation"
+                      ]
+                    },
+                    "can_connect": {
+                      "type": "boolean"
+                    },
+                    "manage": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Only for an owner: where the application is in GitHub"
+                    },
+                    "install": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Only for an owner: where it is installed, while that step is missing"
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "by",
+                    "organisation",
+                    "all",
+                    "looked",
+                    "state",
+                    "pending",
+                    "left",
+                    "can_connect"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an owner, or Origin or CSRF denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not installed, nothing half done, or GitHub does not allow it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid identity or credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Without a collector",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The collector does not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/handed-in/connection/disconnect": {
+      "post": {
+        "operationId": "handed-in.disconnect",
+        "summary": "Stops reading that organisation and forgets its key",
+        "description": "Only an owner. What is published stays. The application goes on existing in GitHub until somebody deletes it there.",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Connecting GitHub is a step between a person, the page and GitHub, with a permission that nobody else can be given; it is not a catalogue capability.",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organisation": {
+                    "type": "string",
+                    "maxLength": 39
+                  }
+                },
+                "required": [
+                  "organisation"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "What is connected now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys-handed-in.v1"
+                    },
+                    "by": {
+                      "enum": [
+                        "app",
+                        "server",
+                        null
+                      ]
+                    },
+                    "organisation": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "all": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "looked": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "enum": [
+                        "ok",
+                        "never",
+                        "unreachable",
+                        "key_refused",
+                        "not_connected",
+                        "disk_low",
+                        "failed"
+                      ]
+                    },
+                    "pending": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "organisation": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "organisation"
+                      ]
+                    },
+                    "left": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "organisation": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "organisation"
+                      ]
+                    },
+                    "can_connect": {
+                      "type": "boolean"
+                    },
+                    "manage": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Only for an owner: where the application is in GitHub"
+                    },
+                    "install": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Only for an owner: where it is installed, while that step is missing"
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "by",
+                    "organisation",
+                    "all",
+                    "looked",
+                    "state",
+                    "pending",
+                    "left",
+                    "can_connect"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not the name of an organisation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an owner, or Origin or CSRF denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not connected from here, or another organisation is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid identity or credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Without a collector",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The collector does not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }

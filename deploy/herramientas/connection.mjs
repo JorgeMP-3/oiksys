@@ -1,14 +1,14 @@
 // With what the collector reads the organisation of the company: an application of GitHub that an owner connects from
 // Administración, or the key that whoever administers the server puts there. Only the collector sees this folder.
 //
-//   connection.json   the application in use, or that somebody disconnected it: then not even the key of the server counts
+//   connection.json   the application in use, or which one somebody disconnected: then not even the key of the server counts
 //   pending.json      one that has been created and is not installed yet: the one in use goes on until this one works
 //
 // Each step is one rename, so a cut leaves the one before or the one after. `oiksys tools <organisation>` takes both
 // files away: the last thing somebody decided is what counts.
 import { lstat, open, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { ORGANISATION, fault, gitApp, sameName } from "./git-app.mjs";
+import { ORGANISATION, SLUG, fault, gitApp, sameName } from "./git-app.mjs";
 import { repositories } from "./repositories.mjs";
 
 const USED = "connection.json", PENDING = "pending.json", NEXT = ".next";
@@ -36,7 +36,7 @@ export async function connections({ dir, host, standing = null, fetchImpl = fetc
     if (!dir) return null;
     try {
       const value = JSON.parse(await readFile(join(dir, name), "utf8"));
-      return value.state === "on" && ORGANISATION.test(value.organisation) && typeof value.pem === "string" ? value : { state: "off" };
+      return value.state === "on" && ORGANISATION.test(value.organisation) && typeof value.pem === "string" ? value : { state: "off", organisation: value.organisation, slug: value.slug };
     } catch (error) { if (error.code === "ENOENT") return null; if (error instanceof SyntaxError) return { state: "off" }; throw error; }
   }
   const sync = async (path) => { const file = await open(path); try { await file.sync(); } finally { await file.close(); } };
@@ -47,6 +47,8 @@ export async function connections({ dir, host, standing = null, fetchImpl = fetc
     await sync(dir);
   }
   const used = async () => { const own = await read(USED); return own ? (own.state === "on" ? { by: "app", ...own } : null) : standing && { by: "server", ...standing }; };
+  // The one that was disconnected goes on existing in GitHub, without its key, until somebody deletes it there.
+  const left = async () => { const own = await read(USED); return own?.state === "off" && ORGANISATION.test(own.organisation) && SLUG.test(own.slug) ? { organisation: own.organisation, app: own.slug } : null; };
   const waiting = async () => { const one = await read(PENDING); return one?.state === "on" ? one : null; };
   // One change at a time.
   const alone = (run) => { const next = turn.then(run); turn = next.catch(() => {}); return next; };
@@ -64,7 +66,7 @@ export async function connections({ dir, host, standing = null, fetchImpl = fetc
     async state() {
       const own = await used(), next = await waiting();
       return { by: own?.by ?? null, organisation: own?.organisation ?? null, app: own?.slug ?? null, all: own?.by === "app" && held?.id === own.id ? held.all : null,
-        pending: next ? { organisation: next.organisation, app: next.slug } : null };
+        pending: next ? { organisation: next.organisation, app: next.slug } : null, left: await left() };
     },
     /** With what to look now: `{ organisation, source }`. Without a way in, the source only says why, in the words of a look. */
     async source() {
@@ -100,7 +102,7 @@ export async function connections({ dir, host, standing = null, fetchImpl = fetc
       const own = await used();
       if (own?.by !== "app") throw fault("not_connected");
       if (!sameName(own.organisation, organisation)) throw fault("another_organisation");
-      await write(USED, { state: "off", at: now() });
+      await write(USED, { state: "off", organisation: own.organisation, slug: own.slug, at: now() });
       await rm(join(dir, PENDING), { force: true });
       held = null;
       return self.state();

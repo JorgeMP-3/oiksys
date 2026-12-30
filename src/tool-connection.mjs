@@ -31,13 +31,13 @@ export class ToolConnection {
   #install(app) { return `${this.collector.pages}/apps/${app}/installations/new`; }
 
   async read(person) {
-    const [own, index] = await Promise.all([this.collector.connection(), this.index()]), { by, organisation, app, all, pending } = own;
+    const [own, index] = await Promise.all([this.collector.connection(), this.index()]), { by, organisation, app, all, pending, left } = own;
     // What was read of another organisation says nothing of this one.
     const same = organisation !== null && (index.organisation === undefined || index.organisation?.toLowerCase() === organisation.toLowerCase());
     return { schema_version: "oiksys-handed-in.v1", by, organisation, all: all ?? null, looked: same ? index.looked : null, state: same ? index.state : organisation ? "never" : "not_connected",
-      pending: pending ? { organisation: pending.organisation } : null, can_connect: person.is_owner === true,
+      pending: pending ? { organisation: pending.organisation } : null, left: left ? { organisation: left.organisation } : null, can_connect: person.is_owner === true,
       // Only who can do something there is told where.
-      ...(person.is_owner === true ? { manage: by === "app" ? `${this.#apps(organisation)}/${app}` : null, install: pending ? this.#install(pending.app) : null } : {}) };
+      ...(person.is_owner === true ? { manage: by === "app" ? `${this.#apps(organisation)}/${app}` : left ? `${this.#apps(left.organisation)}/${left.app}` : null, install: pending ? this.#install(pending.app) : null } : {}) };
   }
 
   // Who asks is read again, and what is done stays in the record. The lock is that of the settings, whose record it is.

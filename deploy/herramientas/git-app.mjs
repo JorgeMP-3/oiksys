@@ -10,7 +10,8 @@ export function apiOf(origin) {
   return hostname === "github.com" ? "https://api.github.com" : `${new URL(origin).origin}/api/v3`;
 }
 export const ORGANISATION = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
-const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/, PASS = /^[A-Za-z0-9._-]{16,4096}$/, CODE = /^[A-Za-z0-9_-]{8,200}$/;
+export const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/;
+const PASS = /^[A-Za-z0-9._-]{16,4096}$/, CODE = /^[A-Za-z0-9_-]{8,200}$/;
 const READS = { contents: "read", metadata: "read" };
 const MOST = 1_000_000;
 export const fault = (code) => Object.assign(new Error(code), { code });

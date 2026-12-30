@@ -67,7 +67,7 @@ test("an owner connects it and takes it away, and nothing private is anywhere", 
   host.create("gasto");
   await look(olga);
   const before = (await olga.get(API)).body;
-  assert.deepEqual({ ...before, looked: null }, { schema_version: "oiksys-handed-in.v1", by: "server", organisation: ORGANISATION, all: null, looked: null, state: "ok", pending: null, can_connect: true, manage: null, install: null });
+  assert.deepEqual({ ...before, looked: null }, { schema_version: "oiksys-handed-in.v1", by: "server", organisation: ORGANISATION, all: null, looked: null, state: "ok", pending: null, left: null, can_connect: true, manage: null, install: null });
   assert.ok(before.looked);
 
   const pressed = await press(olga), { manifest } = pressed;
@@ -93,6 +93,7 @@ test("an owner connects it and takes it away, and nothing private is anywhere", 
 
   assert.deepEqual((await olga.post(API + "/disconnect", { organisation: "otra-empresa" })).body, { error: "another_organisation" });
   const off = await olga.post(API + "/disconnect", { organisation: ORGANISATION });
+  assert.deepEqual([off.body.left, off.body.manage], [{ organisation: ORGANISATION }, done.body.manage], "where it is still to be deleted");
   assert.deepEqual([off.status, off.body.by, off.body.organisation, off.body.state, off.body.looked], [200, null, null, "not_connected", null]);
   assert.equal(await look(olga), "not_connected");
   assert.deepEqual((await olga.post(API + "/disconnect", { organisation: ORGANISATION })).body, { error: "not_connected" });
