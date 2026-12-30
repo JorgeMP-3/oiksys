@@ -50,7 +50,7 @@ export function entryVisible(matrix, person, levels, id) {
   if (!section || !currentSection(section) || FRAME_ONLY.has(id) || person.is_guest !== false) return false;
   // Every saved view needs its home entry. Its data blocks still require their own section level.
   if (id === "home") return true;
-  if (!person.role) return ["paid", "webs"].includes(id);
+  if (!person.role) return false;
   return ["full", "partial"].includes(levels?.[id]);
 }
 

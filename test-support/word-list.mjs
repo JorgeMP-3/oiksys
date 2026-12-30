@@ -3,7 +3,6 @@
 import frame from "../public/_frame/v1/es.js";
 import work from "../public/_frame/v1/es-work.js";
 import help from "../public/_frame/v1/es-help.js";
-import webs from "../public/_frame/v1/es-webs.js";
 import context from "../public/_frame/v1/es-context.js";
 import requests from "../public/_frame/v1/es-requests.js";
 import admin from "../public/_frame/v1/es-admin.js";
@@ -33,7 +32,7 @@ function collect(path, item) {
     for (const [key, value] of Object.entries(item)) collect(path ? path + "." + key : key, value);
   }
 }
-collect("", { frame, work, help, menu: menu(CLIENT_NOUN), webs, context, requests, admin, profile, appointments, campaigns, adverts, reader: reader.company,
+collect("", { frame, work, help, menu: menu(CLIENT_NOUN), context, requests, admin, profile, appointments, campaigns, adverts, reader: reader.company,
   settings: Object.fromEntries(descriptor(MATRIX).map(({ key, label, help: why }) => [key.replaceAll(".", "_"), { label, help: why }])) });
 phrases.userInput = frame.clients.clientTitle("Cliente Nuevo");
 console.log(JSON.stringify(phrases));

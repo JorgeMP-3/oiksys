@@ -13,7 +13,7 @@ const covered = (page) => page.evaluate(() => {
 });
 const PAGES = ["/next/", "/next/clientes/"];
 // Every page that says what has just been done, with its list and with something open. `do`: with buttons at the foot of a phone.
-const SAY = [["/next/"], ["/next/", ".ok-row-main", "do"], ["/next/clientes/"], ["/next/clientes/", ".ok-client a"], ["/next/webs/"], ["/next/webs/", ".ok-row-main", "do"], ["/next/guias/?ver=problemas"], ["/next/guias/?ver=problemas", ".ok-row-main"]];
+const SAY = [["/next/"], ["/next/", ".ok-row-main", "do"], ["/next/clientes/"], ["/next/clientes/", ".ok-client a"], ["/next/guias/?ver=problemas"], ["/next/guias/?ver=problemas", ".ok-row-main"]];
 const LONG = "¿Les podemos ofrecer un 10 % de descuento si adelantan el pago de los tres primeros meses, o eso lo tiene que decidir antes la gerencia, co…";
 /** With that line on the page, how much of the end of each part stays under it when somebody goes to the end. */
 const under = (page, title) => page.evaluate(async (title) => {

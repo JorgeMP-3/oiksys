@@ -1,13 +1,10 @@
 # `oiksys.access.v1`: the access of each role to each section
 
-What each role sees comes from the installation's `roles.json` (below). From the Administration panel, whoever
-administers can change the **level** of a role in the sections whose data the portal's server checks itself
-(`/api/sections/*`): `home`, `plan`, `results`, `studio` and `paid`. What was changed is kept in the database and wins
-over the file.
+The installation’s `roles.json` supplies section levels. A value saved in the database takes precedence.
+The [access API](#reading-and-writing) keeps the former keys (`plan`, `results`, `studio` and `paid`) as well as `home`.
+Administración leaves retired pages out of the panel. Existing levels survive retirement, including the ones used for daily tasks and signals.
 
-The other sections are shown and cannot be changed here. A module checks its own permission
-([`oiksys.identity.v1`](oiksys-identity-v1.md)), Administración asks for `can_manage_roles`, and Webs asks for the level
-of the file and for its own permissions.
+A module checks its own [permission](oiksys-identity-v1.md). Administración asks for `can_manage_roles`.
 
 ## Reading and writing
 
@@ -64,5 +61,5 @@ Without this file, the example's is used. An unreadable or malformed one stops t
 - Optional `areas` groups menu sections by ID with a Spanish `label` and an ordered `entries` list. Use `[]` for a flat menu. Keep `home` and `plan` at the top and `administration` at the foot.
 - Distribute the public `/roles.json` with the kit beside the file selected by `OIKSYS_KIT_INSTALLATION`, or point `OIKSYS_INSTALLATION_DIR` at the installation. Empty directory settings are ignored. Only an absent file falls back to the packaged example IDs. An unreadable or malformed file stops group publication. Refresh the standalone snapshot with `node devkit/scripts/roles.mjs` after changing the example. A kit test checks it against the installation.
 
-- A team member **without an assigned role** retains access to installed, active `home`, `results`, `studio`, `paid` and `webs`. The client and tool lists still require their own permissions. The frame can show module links for that person based on explicit read grants. An assignment referring to a removed role gives no role-based access, including group tools.
+- A team member **without an assigned role** retains Inicio and the signal feed. An old level does not make a retired page available. The client and tool lists still require their own permissions. The frame can show module links for that person based on explicit read grants. An assignment referring to a removed role gives no role-based access, including group tools.
 - Optional `menuLabels` maps an exact section label to its shorter display name. Changing the section label immediately ends the old alias. The example uses these aliases to preserve its existing menu, and Administración names the pages with them. The written guides «Tu primer día» and «La interfaz nueva» follow the menu names too.

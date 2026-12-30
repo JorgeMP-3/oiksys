@@ -592,7 +592,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
 
     open("a recording that does not load says so, and marks the part that is being played", "ok", async ({ page, go }) => {
       await page.route("**/guias/video/**", (route) => route.fulfill({ status: 404, body: "" }));
-      await go("/next/guias/?abrir=webs-publicar");
+      await go("/next/guias/?abrir=plane-recepcion");
       const film = panel(page).locator("video");
       await film.evaluate((own) => { Object.defineProperty(own, "currentTime", { configurable: true, value: 1e6 }); own.dispatchEvent(new Event("timeupdate")); });
       const parts = panel(page).locator(".ok-parts button");

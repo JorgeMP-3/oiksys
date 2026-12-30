@@ -42,7 +42,7 @@ test("each rule lives under the ancestor .ok: a page that does not ask for it do
   const frame = await readFile(join(root, "public/_frame/v1/frame.css"), "utf8");
   assert.ok(selectorsOf(frame).length > 150, `only ${selectorsOf(frame).length} selectors`);
   assert.deepEqual(outsideFrame(frame), []);
-  for (const page of ["entry.css", "webs.css"]) {
+  for (const page of ["entry.css"]) {
     const sheet = await readFile(join(root, "public/_frame/v1", page), "utf8");
     assert.deepEqual(outsideFrame(sheet), [], page);
     // A page's own stylesheet follows the rules of the components: tokens only, nothing a theme would have to repeat.

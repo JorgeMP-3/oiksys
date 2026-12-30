@@ -300,8 +300,8 @@ export default catalogue({
     previous: (text) => `Lo último confirmado · ${text}`,
     // The sheets and written guides the box finds by name (the keys of pages.js); one without a name is not found.
     pages: { "app-plane": "Plane", "app-anuncios": "Anuncios", "app-crm": "CRM", "app-tableros": "Tableros", "app-administracion": "Administración",
-      "app-mcp": "MCP de {marca}", "app-correo": "Correo para agentes", "app-vault": "Vaultwarden", "app-webs": "Webs",
-      "guia-webs": "Administrar Webs", "guia-movil": "{marca} en el móvil",
+      "app-mcp": "MCP de {marca}", "app-correo": "Correo para agentes", "app-vault": "Vaultwarden",
+      "guia-movil": "{marca} en el móvil",
       "conectar-plane": "Conectar el MCP de {marca}", "conectar-correo": "Conectar Correo para agentes", "conectar-clickup": "Consultar datos de ClickUp" },
     profile: "Mi perfil",
     all: "Menú completo",
@@ -361,7 +361,7 @@ export default catalogue({
   apps: {
     pageTitle: "Aplicaciones · {marca}",
     // The document title of the sheet of one application ({name}), which several pages would otherwise share with
-    // the page of the same name (Webs, the guides of the MCP and of Correo).
+    // the page of the same name (the guides of the MCP and of Correo).
     sheetTitle: "Ficha de {name}",
     title: "Aplicaciones",
     lede: "Qué hace cada herramienta, para qué la usamos y cómo se entra.",
@@ -615,7 +615,6 @@ export default catalogue({
       apart: "Cada fuente va por separado: el CRM no garantiza que no se solapen, así que no se suman.",
       why: { unlinked: agree("Este cliente aún no está enlazado con el CRM.", "Este cliente aún no está enlazada con el CRM."), no_window: "Sin cuentas de anuncios con este periodo: no hay con qué comparar el CRM.", not_in_crm: agree("El CRM no tiene a este cliente, o no lo comparte con Anuncios.", "El CRM no tiene a este cliente, o no la comparte con Anuncios.") },
       empty: "El CRM no tiene datos de este cliente en este periodo.", down: "El CRM no responde ahora.", dates: (dates) => dates },
-    webs: { title: "Webs", source: "Versiones publicadas en Webs", open: "Abrir Webs", down: "Webs no responde ahora." },
   },
   inicio: {
     // The line of the first days of the interface: [the sentence] [the link to the written guide] [the button

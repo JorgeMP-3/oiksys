@@ -11,7 +11,6 @@ import { readFile, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, normalize, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ASSET_VERSION_LENGTH } from "./asset-hash.mjs";
-import { INSTALLATION } from "./installation.mjs";
 
 const defaultDist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "oiksys");
 // A single range of bytes (bytes=a-b, a- or -n), as a <video> asks for it to jump to a chapter.
@@ -83,7 +82,7 @@ export async function staticResponse(req, res, data, type, asset) {
   return res.end(req.method === 'HEAD' ? undefined : data);
 }
 
-export const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src " + (INSTALLATION.vista ?? "'none'") + "; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" + CSP_REPORTS;
+export const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" + CSP_REPORTS;
 const types = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml",

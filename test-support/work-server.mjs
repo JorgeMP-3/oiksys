@@ -24,7 +24,7 @@ export const COMPANIES = {
   agency: {
     site: { installation: { name: "Empresa Ejemplo" } }, role: "Administrador", plane: "http://plane.example.test",
     clients: ["Hotel Cala Surna", "Óptica Nortelia", "Panadería Calamiga", "Academia Trazal", "Gimnasio Ritmara"].map((name, i) => ({ id: id(i + 1), name })),
-    menu: [HOME, CLIENTS, entry("webs", "Webs", PAGES.webs, "webs")],
+    menu: [HOME, CLIENTS],
     data: { sources: ["tasks", "reception", "signals", "notifications", "agents"], can: ["clients", "tools"] },
   },
   workshop: {

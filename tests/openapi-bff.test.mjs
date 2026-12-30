@@ -7,12 +7,10 @@ const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
 const operations = doc => new Set(Object.entries(doc.paths).flatMap(([path, item]) =>
   Object.keys(item).map(method => `${method.toUpperCase()} ${path}`)));
 
-// Recognized service declarations and exceptions: shell by session or role, module identity, signed webhook, Webs
+// Recognized service declarations and exceptions: shell by session or role, module identity, signed webhook, retired
 // routes and perimeter guards.
 const ROUTER_LINES = {
   "server": {
-    'if (!VISTA_HOST && (path === "/api/webs" || path.startsWith("/api/webs/"))) throw new OAuthError(404, "not_found");': "Webs installation guard before service ingestion.",
-    'if ((path === "/api/webs" || path.startsWith("/api/webs/")) && !see("webs")) throw new OAuthError(403, "forbidden");': "Webs role guard before authenticated reads and writes.",
     'if (/^\\/api\\/herramientas\\/v1\\/[^/]+\\/acciones\\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: \'not_found\' } });': "Disabled actions flag guard; not a route.",
     'const actionRoute = /^\\/api\\/herramientas\\/v1\\/([^/]+)\\/acciones\\/(vista-previa|confirmar)$/.exec(path);': "Team action broker: session and tool authorization; pending OpenAPI representation.",
     'if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");': "Views flag guard; shell presentation, not a capability.",
@@ -20,9 +18,8 @@ const ROUTER_LINES = {
     'const route = path.slice("/api/views/v1".length);': "Views route dispatch; shell presentation, not a capability.",
     "if (path === \"/api/bff/v1/buscar\" && !config.search) return json(res, 404, { error: { code: \"not_found\" } });": "Draft search flag.",
     "if (req.url?.split(\"?\")[0] === \"/internal/client-registry/v1/clients\") return internalRegistry(req, res);": "Service register: extracted by bffRoutes.",
-    "const ingest = path.match(/^\\/api\\/webs\\/([a-z0-9][a-z0-9-]{0,62})\\/ingest$/);": "Webs uses a session or its own credential; pending OpenAPI representation.",
     "if (path.startsWith(\"/api/\") || path === \"/auth/session\" || path === \"/auth/logout\") {": "Perimeter guard; it declares no capability.",
-    "if (path === \"/api/webs\" || path.startsWith(\"/api/webs/\")) {": "Webs uses a session or its own credential; pending OpenAPI representation.",
+    "if (path === \"/api/webs\" || path.startsWith(\"/api/webs/\")) {": "Webs was retired: no reads or writes.",
     "if (path === \"/api/whatsapp-binding\") {": "WhatsApp binding with a person session: extracted by bffRoutes.",
     "if (path === \"/api/profile\") {": "Shell with a session and access by role; pending OpenAPI representation.",
     "if (path === \"/api/inicio/avisos\") {": "Shell with a session and access by role; pending OpenAPI representation.",
@@ -34,7 +31,6 @@ const ROUTER_LINES = {
     "return json(res, 410, { error: { code: \"section_retired\", replacement: \"/api/sections/plan\" } });": "Retired section response only (410), outside the BFF application API.",
     "if (path === \"/api/sections/today\" && req.method === \"GET\" && SERVICES.plane)": "Retired section response only (410), outside the BFF application API.",
     "if (clean.startsWith(\"/internal/\")) return res.writeHead(404).end(\"No encontrado\");": "Perimeter guard; it declares no capability.",
-    "if (!res.headersSent && req.url.startsWith(\"/api/webs\")) json(res,status,{error:websError(error instanceof OAuthError ? error.code : \"webs_unavailable\")});": "Webs uses a session or its own credential; pending OpenAPI representation.",
     "if (path === \"/api/capacidades/v1\" && !config.capabilities) return json(res, 404, { error: { code: \"not_found\" } });": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
     "if (path === \"/api/capacidades/v1\") {": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
     "const match = path.match(/^\\/internal\\/capacidades\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/);": "Discovery for a service: extracted by bffRoutes."
@@ -338,7 +334,7 @@ function bffRoutes(routers) {
 const readRouters = async () => Object.fromEntries(await Promise.all([
   ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['appReads', 'src/app-reads.mjs'], ['proposals', 'src/task-proposals.mjs'], ['handedIn', 'src/handed-in.mjs'], ['toolConnection', 'src/tool-connection.mjs'], ['invented', 'src/invented.mjs'], ['context', 'src/context.mjs'], ['clientCard', 'src/client-card.mjs'], ['myClients', 'src/my-clients.mjs'], ['photos', 'src/photos.mjs'], ['agentReads', 'src/agent-reads.mjs'], ['requests', 'src/requests.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
-  ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'], ['webs', 'src/webs.mjs'],
+  ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
 
 test('an installed application cannot claim an API prefix from the BFF routers or their specification', async () => {

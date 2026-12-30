@@ -9,7 +9,7 @@ let demo;
 before(async () => { demo = await startExample({ port: 0, signIn: true }); });
 after(() => demo?.close());
 
-const PAGES = ["/next/", "/next/webs/", "/next/guias/", "/next/guias/?ver=problemas", "/next/guias/?noticias=ok&ver=novedades"];
+const PAGES = ["/next/", "/next/guias/", "/next/guias/?ver=problemas", "/next/guias/?noticias=ok&ver=novedades"];
 /** Of each row: its height, the lines of what it says and the room that the text leaves above and below. */
 const rows = (page) => page.evaluate(() => [...document.querySelectorAll(".ok-row:not(.is-plain)")].filter((row) => row.querySelector(".ok-row-main") && row.checkVisibility()).map((row) => {
   const own = row.getBoundingClientRect(), range = document.createRange(), texts = [...row.querySelectorAll(".ok-row-main b, .ok-row-context")].filter((one) => one.checkVisibility()).map((one) => { range.selectNodeContents(one); return [one.getBoundingClientRect(), one.matches("b") ? 18.2 : 17.55]; });

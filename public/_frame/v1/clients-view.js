@@ -6,7 +6,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import { count, delta, money } from "../../inicio-anuncios.js";
-import { aloneOf, CLIENT_PERIODS, FILTER_MAX, ofAnyClient } from "./clients-model.js";
+import { CLIENT_PERIODS, FILTER_MAX, ofAnyClient } from "./clients-model.js";
 import { contextView } from "./clients-context-view.js";
 import { askingView } from "./requests-view.js";
 import K from "./es-context.js";
@@ -65,7 +65,6 @@ const FEW = 5;
 // What each application says of a client, once it has answered.
 const BLOCKS = {
   ads, attention, crm,
-  webs: (answer, { href }) => html`<ul class="ok-links">${answer.webs.map((web) => html`<li><a href="${href}?web=${encodeURIComponent(web.slug)}">${web.name}</a></li>`)}</ul>`,
 };
 const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.archived ? "repeatedArchived" : "repeated"](problem.name) : ["changed", "renamed"].includes(problem.kind) && problem.name ? t.form[problem.kind](problem.name) : typeof t.form[problem.kind] === "string" ? t.form[problem.kind] : problemText(problem));
 
@@ -170,7 +169,7 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
 
   // ── The open client ───────────────────────────────────────────────────────
   /** Whether a block can say anything of this client: some need it to be in Plane. */
-  const fits = ({ id }, one) => (!one.directoryOnly || ofAnyClient(id)) && (one.plane || id !== "webs");
+  const fits = ({ id }, one) => !one.directoryOnly || ofAnyClient(id);
   const kindOf = ({ id }) => clients.answer(id)?.kind ?? "loading";
   /** Whether a block, or a part of it, could not be read. */
   const failed = (block) => { const answer = clients.answer(block.id); return answer?.kind === "down"; };
@@ -186,8 +185,8 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
     const own = blocks.filter((block) => fits(block, one)), waits = clients.workReading() || own.some((block) => kindOf(block) === "loading");
     ui.whole ||= !waits;
     if (!ui.whole) return loading();
-    const shown = own.filter((block) => !["omit", "link"].includes(kindOf(block))), alone = aloneOf(shown.map(({ id }) => id)), down = shown.filter(failed), lacks = clients.workLacks(), unseen = clients.workUnseen(one.id), mine = clients.hasWork();
-    const of = (is) => { const some = shown.filter(({ id }) => is(id)); return repeat(some, (block) => block.id, (block) => blockOf(block, one, alone.has(block.id))); };
+    const shown = own.filter((block) => !["omit", "link"].includes(kindOf(block))), down = shown.filter(failed), lacks = clients.workLacks(), unseen = clients.workUnseen(one.id), mine = clients.hasWork();
+    const of = (is) => { const some = shown.filter(({ id }) => is(id)); return repeat(some, (block) => block.id, (block) => blockOf(block, one)); };
     const parts = [...(mine ? [{ id: "mine", label: T.home.views.mine, down: lacks.length + unseen.length > 0 }] : []), ...[...shown].sort((a, b) => KNOWN.includes(b.id) - KNOWN.includes(a.id)).filter(({ id }) => id !== "attention").map((block) => ({ id: block.id, label: block.label, down: down.includes(block) }))];
     const names = namesOf(lacks, down.map((block) => block.label)), closed = namesOf(unseen);
     const again = () => { clients.readWork(); for (const { id } of down) clients.retry(id); };
@@ -223,7 +222,7 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
   const waitingRow = (row) => html`<li data-key=${row.key}><span><b><a href=${row.href ?? PAGES.home + addressOf("", { view: row.place, open: row.key })}>${together(row.title)}</a></b>
     <small>${row.late ? html`<span data-late>${T.home.lateMark}</span>` : row.urgent ? html`<span data-warn>${T.home.urgent}</span>` : nothing}<span>${row.label}</span>${row.due ? html`<span ?data-late=${row.late}>${shortDay(row.due, row.today)}</span>` : nothing}</small></span></li>`;
   /** A block of the client: which application it comes from, what it says, and the way in. It loads alone and fails alone. */
-  function blockOf(block, one, alone) {
+  function blockOf(block, one) {
     const answer = clients.answer(block.id), { id } = block, app = id.startsWith("app:");
     const kind = answer?.kind ?? "loading";
     const ready = !["loading", "down", "big"].includes(kind);
@@ -234,7 +233,7 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
       : app ? html`<dl class="ok-about">${answer.items.map((item) => html`<div><dt>${item.label}</dt><dd>${item.text}</dd></div>`)}</dl>`
       : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
       : BLOCKS[id](answer, { retry: () => clients.retry(id), href: block.href, costs: (own) => costs(own, clients.answer("ads")) });
-    return html`<section class="ok-block-of" data-block=${id} ?data-alone=${alone} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" ? "true" : nothing}>
+    return html`<section class="ok-block-of" data-block=${id} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" ? "true" : nothing}>
       <header><h3 id="ok-b-${id}" tabindex="-1">${name}</h3>${ready && answer && "dates" in answer && !(part && answer.dates === clients.answer("ads")?.dates) ? html`<span>${answer.dates ?? t.noDates}</span>` : nothing}${ready && answer.synthetic ? html`<span>${t.synthetic}</span>` : nothing}${href && !part ? html`<a href=${href} aria-label=${t.open(block.label)}>${a.open}</a>` : nothing}</header>
       ${said()}
     </section>`;
@@ -250,7 +249,7 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
       </header>
       ${/* The list says it too, and on a phone it is not on screen: only one of them is (work.css). */ state.list.old ? notRead(t.old, () => clients.fresh()) : nothing}
       ${allBlocks(one)}
-      ${one.directoryOnly && has("ads", "crm", "webs") ? quiet(t.directoryOnly) : has("webs") && !one.plane && !unlinked ? quiet(t.noPlane) : nothing}
+      ${one.directoryOnly && has("ads", "crm") ? quiet(t.directoryOnly) : nothing}
     </article>`;
   }
 

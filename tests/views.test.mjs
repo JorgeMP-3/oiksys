@@ -29,7 +29,7 @@ test('shared views filter every answer, preserve more, and fall back when privat
   const created = await store.create(a,payload,auth(a),[]), view = created.body.view;
   assert.equal(created.status,201);
   const builtin = await store.active(b,[]); assert.equal(builtin.body.source,'builtin');
-  assert.deepEqual(builtin.body.view.menu, ['home','clients','crm','webs']);
+  assert.deepEqual(builtin.body.view.menu, ['home','clients','crm']);
   await store.choose(b,{view_id:view.id},auth(b),[]);
   const active = (await store.active(b,[])).body;
   assert.equal(active.source,'chosen'); assert.deepEqual(active.view.menu,['home']);

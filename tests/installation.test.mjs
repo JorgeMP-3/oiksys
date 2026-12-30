@@ -28,8 +28,6 @@ import { ISSUER as MCP_ISSUER, PUBLIC_ORIGIN, CALLBACK as MCP_CALLBACK } from ".
 import { portalHost } from "./src/server.mjs";
 import { cspCollector } from "./src/csp-reports.mjs";
 import { loadConfig } from "./src/config.mjs";
-import { VISTA_HOST, VISTA_CSP } from "./src/webs.mjs";
-import { versionValue } from "./src/webs-store.mjs";
 import { CSP } from "./src/serve.mjs";
 import { connectMailFramePage, connectPlaneFramePage } from "./src/render-frame-connect.mjs";
 import { mobileGuidePage } from "./src/render-frame-sheets.mjs";
@@ -70,11 +68,9 @@ console.log(JSON.stringify({
   identityIssuer: IDENTITY_ISSUER, tokenIssuer: claims.iss, verified, planeIssuer: PLANE_ISSUER,
   mcpIssuer: MCP_ISSUER, publicOrigin: PUBLIC_ORIGIN, mcpCallback: MCP_CALLBACK, workspace: config.workspace,
   hosts: Object.fromEntries(["oiksys.example", "acme.example", "acme.example.evil", "evil.acme.example", "localhost:4321"].map(h => [h, portalHost(h)])),
-  vistaHost: VISTA_HOST, vistaFramedBy: VISTA_CSP.match(/frame-ancestors ([^;]+)$/)?.[1], shellFrames: CSP.match(/frame-src ([^;]+);/)?.[1],
-  preview: versionValue({ id: "v", web_id: "w", label: "v1", source: "{}", slug: "demo" }).preview_url,
+  vistaHost: INSTALLATION.vistaHost, shellFrames: CSP.match(/frame-src ([^;]+);/)?.[1],
   // Hosts named in the guides: the connector of Plane, the one of the mail and the installation itself.
   texts: [connectPlaneFramePage, connectMailFramePage, mobileGuidePage].map(page => hostsIn(page({ site: SITE, lockup: "" }))),
-  webs: [...new Set((installationScript(await readFile("public/_frame/v1/webs-model.js", "utf8")) + await readFile("public/_frame/v1/es-webs.js", "utf8")).match(/https:[/][/][a-z0-9.-]+/g))].map(u => u.slice(8)),
   profile: profilePage({ site: SITE, lockup: "" }).match(/https:[^"&]+/g), csps,
 }));
 `;
@@ -135,14 +131,8 @@ test("the example installation's settings give exactly its addresses", async t =
   // The only absolute link of Mi perfil: the second factor.
   assert.deepEqual(out.profile, ["https://id.oiksys.example/if/flow/oiksys-segundo-factor/"]);
   assert.equal(out.vistaHost, "vista.oiksys.example");
-  assert.equal(out.vistaFramedBy, "https://oiksys.example");
-  assert.equal(out.shellFrames, "https://vista.oiksys.example");
-  assert.equal(out.preview, "https://vista.oiksys.example/demo/v1/");
+  assert.equal(out.shellFrames, "'none'");
   assert.deepEqual(out.texts, TEXTS);
-  // The build writes the example's values over the script's own: its source is already the example's.
-  const source = await readFile(join(root, "public/_frame/v1/webs-model.js"), "utf8");
-  assert.equal(installationScript(source), source);
-  assert.deepEqual(out.webs, ["vista.oiksys.example", "github.com"]);
   assert.deepEqual(out.csps, { "https://oiksys.example/": "shell", "https://id.oiksys.example/x": "iam", "https://acme.example/": null, "https://login.example/x": null });
 });
 
@@ -169,11 +159,8 @@ test("another installation's settings reach every address, and the example's sto
   assert.deepEqual(out.hosts, { "oiksys.example": false, "acme.example": true, "acme.example.evil": false, "evil.acme.example": false, "localhost:4321": true });
   assert.deepEqual(out.profile, ["https://login.example/if/flow/oiksys-segundo-factor/"]);
   assert.equal(out.vistaHost, "previews.example");
-  assert.equal(out.vistaFramedBy, "https://acme.example");
-  assert.equal(out.shellFrames, "https://previews.example");
-  assert.equal(out.preview, "https://previews.example/demo/v1/");
+  assert.equal(out.shellFrames, "'none'");
   assert.deepEqual(out.texts, TEXTS.map(hosts => hosts.map(host => ALTERNATIVE[host])));
-  assert.deepEqual(out.webs, ["previews.example", "github.com"]);
   assert.deepEqual(out.csps, { "https://oiksys.example/": null, "https://id.oiksys.example/x": null, "https://acme.example/": "shell", "https://login.example/x": "iam" });
 });
 
@@ -219,7 +206,6 @@ const PROSE = {
   "content/apps.json": ["Abre plane.oiksys.example y entra", '"host": "mcp.oiksys.example"',
     "Cada persona lo prepara en correo.oiksys.example:", "Abre correo.oiksys.example y escribe", "escribe vault.oiksys.example."],
   "content/guides.json": ["Entra en correo.oiksys.example con"],
-  "content/webs.json": ["se sirven desde vista.oiksys.example."],
   "content/nexo-map.json": ['"url": "https://oiksys.example/"'],
 };
 const ALTERNATIVE = { "oiksys.example": "acme.example", "plane.oiksys.example": "work.example", "mcp.oiksys.example": "agents.example",
@@ -270,7 +256,7 @@ test("content prose: another installation's build names its own hosts at every p
   assert.doesNotMatch(all, /[a-z0-9.-]*oiksys\.example/);
   assert.doesNotMatch(all, /\{installation\./);
   for (const words of ["Abre work.example y entra", "Cada persona lo prepara en mail.example:", "Abre mail.example y escribe", "escribe keys.example.",
-    "Entra en mail.example con", "se sirven desde previews.example.", "agents.example", "https://acme.example/"])
+    "Entra en mail.example con", "agents.example", "https://acme.example/"])
     assert.ok(all.includes(words) || all.includes(JSON.stringify(words).slice(1, -1)), words);
 });
 
