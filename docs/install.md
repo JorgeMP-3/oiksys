@@ -1168,4 +1168,4 @@ invites a second person, removes them with a page of consent open and presses it
 `--context` both programs read what is known of an invented client, confirmed and not, until it is taken away from the person. With
 `--requests` both ask the area of a second person, the agent of that person drafts, they approve it by hand, and both programs read the answer.
 
-`sh deploy/server/test/door.sh` needs only Docker and checks, with the real Caddy, what the address of the agents lets through.
+`sh deploy/server/test/door.sh` needs only Docker and checks, with the real Caddy, what the address of the agents lets through. `sh deploy/server/test/waiting.sh` does the same with what each door says during an update.
