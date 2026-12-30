@@ -36,17 +36,22 @@ Copy what you use into the sheet of the page, with a prefix of its own instead o
 .is-1x1 { aspect-ratio: 1; }
 .is-9x16 { aspect-ratio: 9 / 16; }
 .is-16x10 { aspect-ratio: 16 / 10; }
-.x-tiles { display: flex; gap: var(--ok-sp-4); align-items: end; margin: 0; padding: 0; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; }
+.x-tiles { display: flex; gap: var(--ok-sp-4); align-items: start; margin: -.375rem; padding: .375rem; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; }
 .x-tile { flex: 0 0 auto; scroll-snap-align: start; }
 .x-tile a { display: grid; gap: var(--ok-sp-2); color: inherit; text-decoration: none; }
 .x-tile .x-shot { width: auto; height: 15rem; }
 .x-tile small { color: var(--ok-fg-2); font-size: var(--ok-t-body); }
 .x-tile a:hover .x-shot { outline: 2px solid var(--ok-accent); }
 
-/* A person, and an agent with the face of its person. */
+/* A sentence beside its face or its sign, and a row of buttons. */
+.x-who { display: flex; align-items: center; gap: var(--ok-sp-3); margin: 0 0 var(--ok-sp-4); }
+.x-who > :first-child { flex: none; }
+.x-do { display: flex; flex-wrap: wrap; gap: var(--ok-sp-3); }
+
+/* A person, and an agent with the face of its person on the corner. */
 .x-face { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; object-fit: cover; background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); font: 650 var(--ok-t-body) / 1 var(--ok-font); }
 .x-lead .x-face { background: var(--ok-surface); color: var(--ok-fg); }
-.x-agent { position: relative; display: inline-grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: var(--ok-r-ctl); background: var(--ok-accent); color: var(--ok-on-accent); }
+.x-agent { position: relative; display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; margin: 0 .5rem .5rem 0; border-radius: var(--ok-r-ctl); background: var(--ok-accent); color: var(--ok-on-accent); }
 .x-agent > svg { width: 1.6rem; height: 1.6rem; fill: currentColor; }
 .x-agent > .x-face { position: absolute; right: -.5rem; bottom: -.5rem; width: 1.375rem; height: 1.375rem; font-size: .625rem; box-shadow: 0 0 0 2px var(--ok-surface); }
 .x-change { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ok-sp-4); margin: 0 0 var(--ok-sp-4); padding: var(--ok-sp-4); border: 1.5px dashed var(--ok-line-strong); border-radius: var(--ok-r-card); background: var(--ok-surface); color: var(--ok-fg); }
@@ -60,6 +65,9 @@ Copy what you use into the sheet of the page, with a prefix of its own instead o
 :root:not([data-ok-mode="dark"]) .x-lead.is-full { background: var(--ok-accent); color: var(--ok-on-accent); }
 :root:not([data-ok-mode="dark"]) .x-lead.is-full .ok-btn { border-color: currentColor; background: transparent; color: inherit; }
 :root:not([data-ok-mode="dark"]) .x-lead.is-full :is(.ok-btn.is-primary, .x-agent) { border-color: transparent; background: var(--ok-on-accent); color: var(--ok-accent); }
+/* Links and the ring of the keyboard are blue too: on the blue they would not be seen. */
+:root:not([data-ok-mode="dark"]) .x-lead.is-full a:not(.ok-btn) { color: inherit; text-decoration-color: currentColor; }
+:root:not([data-ok-mode="dark"]) .x-lead.is-full :focus-visible { outline-color: var(--ok-on-accent); }
 
 @media (max-width: 52rem) {
   .x-page { gap: var(--ok-sp-6); }
@@ -77,8 +85,8 @@ The lead, and a tile without a picture:
   <img class="x-shot" src="…" width="1080" height="1350" alt="Cartel con un roscón visto desde arriba">
   <div>
     <h2 class="x-say">El cartel de Reyes se imprime mañana</h2>
-    <p><span class="x-face" aria-hidden="true">N</span> Nora espera tu respuesta desde ayer.</p>
-    <a class="ok-btn is-primary" href="…">Verlo en Campañas</a>
+    <p class="x-who"><span class="x-face" aria-hidden="true">N</span> <span>Nora espera tu respuesta desde ayer.</span></p>
+    <p class="x-do"><a class="ok-btn is-primary" href="…">Verlo en Campañas</a></p>
   </div>
 </section>
 

@@ -9,7 +9,10 @@ Read it when something on the page was done or asked by an agent. OikSys is for 
 - **Whose it is.** The face of its person, small, on the corner of the square, and in words: «El agente de Marta». One that works for the whole company has no face: «Agente de la empresa». The name that the program gives itself is a detail, in quotes («Claude»).
 
 ```html
-<span class="x-agent"><svg viewBox="6 6 88 88" aria-hidden="true"><path d="…"/></svg><span class="x-face" aria-hidden="true">M</span></span>
+<p class="x-who">
+  <span class="x-agent"><svg viewBox="6 6 88 88" aria-hidden="true"><path d="…"/></svg><span class="x-face" aria-hidden="true">M</span></span>
+  <span>El agente de Marta propone un cambio.</span>
+</p>
 ```
 
 The path is the one of `.ok-piece-agents` in `/_frame/v1/brand/oiksys-mark.svg`: copy it, do not draw another. The CSS is in [pieces.md](pieces.md). The words beside it say the same for whoever does not see it.
@@ -27,8 +30,10 @@ The exact change, not a summary: what there is now and what there would be, one 
   <div><dt>Ahora</dt><dd>Horario: de 9 a 14</dd></div>
   <div><dt>Propuesta</dt><dd>Horario: de 9 a 14 y de 17 a 20</dd></div>
 </dl>
-<button class="ok-btn is-primary" type="button">Aceptar el cambio</button>
-<button class="ok-btn" type="button">No</button>
+<p class="x-do">
+  <button class="ok-btn is-primary" type="button">Aceptar el cambio</button>
+  <button class="ok-btn" type="button">No</button>
+</p>
 ```
 
 After the yes, the change belongs to the person: «Marta lo aceptó ayer. Lo propuso su agente».
