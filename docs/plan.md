@@ -24,25 +24,30 @@ Under way. A limit is when the work stops and what there is gets shown:
 
 | What | Ends when | Limit |
 |---|---|---|
-| **An agent finishes a task of Plane,** in the invented agency | A person asks their agent what is pending. It prepares finishing one task, they say yes in Inicio, and it is done once | 30 December, 21:30 |
-| **Block 2, the new portal, first the drawing** | The owner opens on a computer Inicio and the page of a client, drawn in the direction they chose, and says whether to build them | 30 December, 20:30 |
-| **Inicio shows the work** | The poster that waits for somebody is in Inicio itself, with who asks for it and by when. Campañas and Citas send it | 31 December, 12:00 |
+| **An agent finishes a task of Plane,** in the invented agency | Ready since 30 December, 19:15. The owner asks their agent what is pending, it prepares finishing one task, they say yes in Inicio, and it is done once | The owner tries it |
+| **Block 2, Inicio shows the work** | The owner accepted the drawing on 30 December, with the original look of OikSys kept. The poster that waits for somebody is in Inicio itself, with who asks for it and by when. Campañas and Citas send it | 31 December, 12:00 |
+| **Block 2, the page of a client and the search** | The page says whom to talk to, what is known and what is missing. The search leads to the note that somebody looks for | 31 December, 14:00 |
 | **Block 1, close and tidy** | Whoever administers takes somebody out of the company, and reads where that person is still in and who has to take them out. Each application says if it is *Integrada*, *Conectada* or *Enlace*. [The old pages](out-of-the-portal.md) are gone, and their links lead to what took their place | 31 December, 18:00 |
-| **Block 3, the switchboard, its first part** | «Copy this piece to two clients»: its person sees every task that will be made, says yes once, and all of them are in Plane, once each, also if it is cut half way | 31 December, 20:00 |
+| **Block 3, the switchboard, its first part** | «Copy this piece to two clients»: its person sees every task that will be made, says yes once, and all of them are in Plane, once each, also if it is cut half way. Joined on 30 December, 20:00, and still to be tried with real agents | 31 December, 20:00 |
+| **Block 3, what each agent has done** | Whoever administers reads what it consulted, and of each proposal its yes, whether it was done, and when that is not known | 31 December, 14:00 |
+| **Block 4, a question becomes a short conversation** | Whoever answers can send the question back, and what two people agree is kept with the client. Two agents told to go on for ever cannot | 31 December, 14:00 |
+| **Block 4, «what has Luis written to me?»** | An agent reads the mail of its own person, in an invented mailbox, and sends nothing | 31 December, 18:00 |
+| **Block 4, the first ten facts of a client** | The agent of a person proposes them, and nothing is kept without a yes for each one. The page says what is missing | 31 December, 18:00 |
+| **Block 5, the tools of the team can be turned off** | Whoever administers turns them off again, and chooses whether what is published stays | 31 December, 12:00 |
 
-There are three lines of work until 1 January, because the owner asked for more at once: block 1, the portal and the switchboard. After that, two at most, so that nobody has more than two things waiting to be tried. All of it is tried in one place, the invented agency.
+Until 1 January, 03:00, blocks 1 to 5 go on together, by night too, because the owner asked twice for more at once. Each piece has files of its own, and the limit is the machine. After that, two lines at most, so that nobody has more than two things waiting to be tried. All of it is tried in one place, the invented agency.
 
 **`main` no longer waits for the two reviews it had pending.** The one of [building each tool again](https://github.com/JorgeMP-3/oiksys/pull/288) was good. What the one of [installing in a private network](https://github.com/JorgeMP-3/oiksys/pull/362) found is corrected in [the ports](https://github.com/JorgeMP-3/oiksys/pull/375) and in [the network and the restored copy](https://github.com/JorgeMP-3/oiksys/pull/384). `main` takes a commit when the whole suite passes on it and it holds no change of access still to be reviewed.
 
 ## Next
 
-In this order, with blocks 2 and 3 already begun. The hours are of agents, and an estimate.
+In this order, with blocks 2 to 5 already begun. The hours are of agents, and an estimate.
 
 | | What | Ends when | Costs | Waits for |
 |---|---|---|---|---|
-| 2 | **The new portal** | Inicio shows the poster that waits for somebody, who asks for it and by when. The page of a client says whom to talk to and what is known. The search finds «factura» | 20 hours, until 1 January at 18:00 | The owner's yes to the drawing. It is made **for the computer first,** and then for the phone |
+| 2 | **The new portal** | Inicio shows the poster that waits for somebody, who asks for it and by when. The page of a client says whom to talk to and what is known. The search finds «factura» | 20 hours, until 1 January at 18:00 | Nothing. It is made **for the computer first,** and then for the phone |
 | 3 | **The switchboard,** [one door for agents](core.md#one-door-for-agents) | «Copy this piece to two clients»: its person sees all of it on the phone, says yes once, and it is in Plane. They read what each agent has done | 27 to 32 hours | Nothing |
-| 4 | **Talking, mail and notices** | Lucía asks, Marta answers, and what they agree is kept with the client. Then «what has Luis written to me?» and «tell him yes» | 26 hours | Block 3, and a mailbox for tests |
+| 4 | **Talking, mail and notices** | Lucía asks, Marta answers, and what they agree is kept with the client. Then «what has Luis written to me?» and «tell him yes» | 26 hours | Real mail and sending wait for the owner, who says which mail the team uses |
 | 5 | **[Making an application](tools-from-github.md)** | A person asks their agent for a page and tries it in the browser, without installing anything. A colleague changes it and it is published, and neither loses the work of the other | 30 to 56 hours | The owner, who creates an organisation in GitHub. The first demonstration, of 2 to 4 hours, does not need it |
 | 6 | **[The first company](going-live.md)** | Passwords, Plane and OikSys work on the company's own server. Then three people use them for [two weeks](going-live.md#the-first-two-weeks) | 5 to 9 hours, and a day or two for the old data | The memory of that server, and the owner's yes to turn it on. It waits for no other block |
 
@@ -52,8 +57,8 @@ In this order, with blocks 2 and 3 already begun. The hours are of agents, and a
 
 ## Waiting for the owner
 
-- **The drawing of the new portal,** tonight.
-- **Which mail the team uses,** before block 4.
+- **Which mail the team uses,** before real mail is connected.
+- **Who finishes [the publication that a refused press can complete](https://github.com/JorgeMP-3/oiksys/issues/292),** point 14, before the tools of the team are turned on.
 - **An organisation in GitHub,** and who reads the code of each tool, before block 5.
 - **Turning OikSys on,** and who the first three people are, before block 6.
 

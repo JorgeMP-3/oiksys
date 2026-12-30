@@ -33,7 +33,7 @@ def who(connection):
 def said(version):
     """What an agent needs of a version of a text, with its confirmation in words that cannot be read in two ways."""
     confirmed = version['confirmed']
-    return {'title': str(version['title']), 'text': str(version['text']),
+    return {'version': version['version'], 'title': str(version['title']), 'text': str(version['text']),
             'written_by': version['written_by']['display_name'] or None, 'written_at': version['written_at'],
             'confirmed': confirmed is not None,
             'confirmed_by': confirmed and (confirmed['by']['display_name'] or None), 'confirmed_at': confirmed and confirmed['at']}

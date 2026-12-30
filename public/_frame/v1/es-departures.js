@@ -21,6 +21,6 @@ export default {
   confirmedProjects: "Proyectos revisados a mano",
   manual: "Comprobación manual", recorded: "Accesos cerrados", confirmed: (who, when) => "Hecho por " + who + " · " + when,
   verified: when => "Lo confirmó Plane · " + when, change: "La lista ha cambiado. Vuelve a abrirla.",
-  invalid: "Revisa el nombre, el responsable y los enlaces. Usa direcciones https sin cuentas, parámetros ni fragmentos.",
+  invalid: "Revisa el nombre, el responsable y los enlaces. Cada enlace empieza por https:// y no lleva usuario, «?» ni «#».",
   failed: "No se ha podido confirmar. Vuelve a leer la lista.", checking: "Leyendo las bajas…",
 };
