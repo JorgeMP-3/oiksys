@@ -57,7 +57,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       } finally { account.email = email; }
     });
 
-    open("allow this agent to see my open tasks from Inicio, then stop it", async ({ page, wire, company, owner, name, connect, go }) => {
+    open("allow this agent to see my open tasks from Inicio, then stop it", async ({ page, wire, company, owner, name, connect, go, api }) => {
       const mine = await wire.connect(company.db, owner);
       await name(owner, people[0].email);
       await connect(people[0].key);
@@ -66,11 +66,22 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await allow.click();
       const stop = page.getByRole("button", { name: "Quitar permiso · Ver mis tareas abiertas con cliente, estado y fecha" });
       await stop.waitFor();
+      const notice = page.getByRole("group", { name: "La empresa ha desactivado Plane para agentes." });
+      const change = async enabled => {
+        const path = "/api/admin/config", { version } = (await api(path)).body;
+        assert.equal((await api(path, "PUT", { version, values: { "agent_program.plane-tasks": enabled } })).status, 200);
+        await go("/next/perfil/?ver=agente");
+        await stop.waitFor();
+      };
+      await change(false);
+      await notice.getByRole("button", { name: /Quitar permiso · Ver mis tareas abiertas/ }).waitFor();
       assert.equal(await wide(page), 0);
       if (process.env.AGENTS_SCREENSHOTS) for (const colorScheme of ["light", "dark"]) {
         await page.emulateMedia({ colorScheme });
         await page.screenshot({ path: `${process.env.AGENTS_SCREENSHOTS}/tasks-${computer ? "computer" : "phone"}-${colorScheme}.png` });
       }
+      await change(true);
+      assert.equal(await notice.count(), 0);
       const result = await company.readApp(mine);
       assert.equal(result.body.status, "complete");
       assert.equal(result.body.items.length, 5);
