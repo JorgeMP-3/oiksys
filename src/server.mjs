@@ -63,6 +63,7 @@ import { PHOTO_BODY, handlePhoto, photoRoute } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { AgentReads, agentReadsRoute, handleAgentReads } from "./agent-reads.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
+import { ProposedTexts, createProposedTextsService, handleProposedTexts, proposedTextsRoute } from "./proposed-texts.mjs";
 import { problemError, problemStore } from "./problems.mjs";
 import { API as PROBLEMS, LIMITS as PROBLEM_LIMITS } from "../public/_frame/v1/problems-model.js";
 import { administrators } from "./administrators.mjs";
@@ -226,11 +227,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
   const context = new ContextStore(db, permissions, now), cards = new ClientCards(context);
   const requests = new RequestStore(db, permissions, context, permissions.editable, now);
+  const proposedTexts = new ProposedTexts(context, cards, requests);
   const agentReads = new AgentReads(context, TIME_ZONE);
   const problems = problemStore(db, now);
   const contextService = createContextService({ store: context, cards, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const requestsService = createRequestsService({ store: new AgentRequests(requests), services: config.permissions?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
+  const proposedTextsService = createProposedTextsService({ store: proposedTexts, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now, cuts: context.cuts,
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
@@ -1001,6 +1005,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (await proposalService(req, res)) return;
     if (await contextService(req, res)) return;
     if (await requestsService(req, res)) return;
+    if (await proposedTextsService(req, res)) return;
     if (await directoryService(req, res)) return;
     if (await jevService(req, res)) return;
     if (await outboxService(req, res)) return;
@@ -1429,12 +1434,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             throw error;
           }
         }
-        if (contextRoute(path) || requestsRoute(path)) {
+        if (contextRoute(path) || requestsRoute(path) || proposedTextsRoute(path)) {
           if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : [handleContext, context];
-            return json(res, 200, await handle(store, { path, search: url.search, method: req.method, identity, body: () => requestBody(req),
+            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : [handleContext, context];
+            return json(res, 200, await handle(store, { path, search: url.search, method: req.method, identity, personId: () => ownId(session), body: () => requestBody(req),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) }));
           } catch (error) {
             if (error instanceof ContextError || (error instanceof OAuthError && [400, 413, 415].includes(error.status)))
