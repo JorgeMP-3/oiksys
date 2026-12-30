@@ -24,7 +24,7 @@ Copy what you use into the sheet of the page, with a prefix of its own instead o
 .x-h { margin: 0 0 var(--ok-sp-3); font: 650 var(--ok-t-title) / 1.3 var(--ok-font); }
 
 /* The lead: soft, or .is-full. Without a picture, .is-words. */
-.x-lead { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: var(--ok-sp-6); align-items: center; padding: var(--ok-sp-5); border-radius: var(--ok-r-sheet); background: var(--ok-accent-soft); color: var(--ok-fg); }
+.x-lead { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: var(--ok-sp-6); align-items: center; padding: var(--ok-sp-5); border-radius: var(--ok-r-sheet); background: var(--ok-surface-2); color: var(--ok-fg); }
 .x-lead.is-words { grid-template-columns: minmax(0, 1fr); }
 .x-say { margin: 0 0 var(--ok-sp-3); font: var(--ok-head-weight) clamp(2.25rem, 4.2vw, 5.5rem) / 1.02 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
 
@@ -59,7 +59,7 @@ Copy what you use into the sheet of the page, with a prefix of its own instead o
 .x-do { display: flex; flex-wrap: wrap; gap: var(--ok-sp-3); }
 
 /* A person, and an agent with the face of its person on the corner. */
-.x-face { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; object-fit: cover; background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); font: 650 var(--ok-t-body) / 1 var(--ok-font); }
+.x-face { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; object-fit: cover; background: var(--ok-surface-2); color: var(--ok-fg); font: 650 var(--ok-t-body) / 1 var(--ok-font); }
 .x-lead .x-face { background: var(--ok-surface); color: var(--ok-fg); }
 .x-agent { position: relative; display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; margin: 0 .5rem .5rem 0; border-radius: var(--ok-r-ctl); background: var(--ok-accent); color: var(--ok-on-accent); }
 .x-agent > svg { width: 1.6rem; height: 1.6rem; fill: currentColor; }
@@ -71,11 +71,11 @@ Copy what you use into the sheet of the page, with a prefix of its own instead o
 /* A figure that is the content. */
 .x-fig { margin: 0; font: 700 3rem / 1 var(--ok-font); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
 
-/* The full blue is only for light: in dark the lead keeps its soft ground. */
-:root:not([data-ok-mode="dark"]) .x-lead.is-full { background: var(--ok-accent); color: var(--ok-on-accent); }
+/* The strong ground: the blue in light, the night in dark. The token already changes. */
+.x-lead.is-full { background: var(--ok-hero); color: var(--ok-on-hero); }
 :root:not([data-ok-mode="dark"]) .x-lead.is-full .ok-btn { border-color: currentColor; background: transparent; color: inherit; }
 :root:not([data-ok-mode="dark"]) .x-lead.is-full :is(.ok-btn.is-primary, .x-agent) { border-color: transparent; background: var(--ok-on-accent); color: var(--ok-accent); }
-/* Links and the ring of the keyboard are blue too: on the blue they would not be seen. */
+/* Buttons, links and the ring of the keyboard are blue too: on the blue they would not be seen. */
 :root:not([data-ok-mode="dark"]) .x-lead.is-full a:not(.ok-btn) { color: inherit; text-decoration-color: currentColor; }
 :root:not([data-ok-mode="dark"]) .x-lead.is-full :focus-visible { outline-color: var(--ok-on-accent); }
 

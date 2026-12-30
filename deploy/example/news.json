@@ -15,10 +15,10 @@
       "app": "plane",
       "repo": "empresa-ejemplo/plane",
       "tag": "v1.2.0",
-      "title": "Las piezas en revisión, en una sola lista",
+      "title": "Las tareas en revisión, en una sola lista de Plane",
       "date": "2026-11-18T10:30:00Z",
       "url": "https://github.com/empresa-ejemplo/plane/releases",
-      "body": "- La lista reúne lo que espera tu visto bueno.\n- Cada pieza dice desde cuándo espera."
+      "body": "- La lista reúne lo que espera tu visto bueno.\n- Cada tarea dice desde cuándo espera."
     },
     {
       "kind": "novedad",
