@@ -303,7 +303,7 @@ export default catalogue({
     // The line under each thing: what it is, and of whom.
     said: {
       client: "Cliente", contact: "Contacto de {client}", role: "{role} de {client}", known: "Lo que sabemos de {client}", confirmed: "Lo último confirmado de {client}",
-      tool: "Herramienta del equipo", app: "Aplicación", admin: "Administra {marca}", help: "Ayuda",
+      tool: "Herramienta del equipo", app: "Aplicación", admin: "Administra {marca}", out: "Sin acceso", help: "Ayuda",
       late: "Venció {day}", due: "Vence {day}", at: "{day}, a las {hour}", asks: "{person} {asks}",
       // What an application calls its work, by its id: with its client, and without one. Another one has its name.
       work: { "plane-tasks": ["Tarea de {client}, en Plane", "Tarea, en Plane"], appointments: ["Cita de {client}", "Cita"], campaigns: ["{client}", "Pieza"] },

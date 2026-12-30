@@ -11014,6 +11014,10 @@
                                   "const": true,
                                   "description": "Only of a person, for whoever does not administer: this is somebody who does."
                                 },
+                                "fuera": {
+                                  "const": true,
+                                  "description": "Only of a person, for whoever administers: they have no access any more."
+                                },
                                 "anterior": {
                                   "const": true,
                                   "description": "Only for a match in the earlier confirmed version on the page."

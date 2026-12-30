@@ -134,14 +134,14 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
     }},
     { fuente: 'respuestas', capability: null, search: ({identity, query}, deadline = performance.now() + SEARCH_TIMEOUT_MS) =>
       answers(context, identity, wordsOf(query), deadline) },
-    // Whoever administers has the whole team in Administración. The rest already read who administers, wherever they lack a permission, and nobody else.
+    // Whoever administers has the whole team in Administración, also who has no access any more. The rest already read who administers, wherever they lack a permission, and nobody else.
     { fuente: 'personas', capability: null, search: async asking => ofSomebody(asking) ? permissions.snapshot(async tx => {
       const {roles} = permissions, words = wordsOf(asking.query), all = asking.identity.can_manage_roles === true;
       const label = id => roles.matrix.roles.find(role => role.id === id)?.label ?? '';
-      const found = (await teamNow(tx, roles.membership, roles)).filter(person => (all || person.can_manage_roles)
+      const found = (await teamNow(tx, roles.membership, roles, {out:all})).filter(person => (all || person.can_manage_roles)
         && matches(words, fold(person.name + ' ' + (all ? label(person.role) : '')))).slice(0, SEARCH_LIMIT + 1);
       const photos = await photosOf(tx, found.map(({id}) => id));
-      return found.map(({id, name, role}) => ({tipo:'persona', id, titulo:name, ...(all ? {contexto:label(role)} : {administra:true}), ...(photos.has(id) ? {foto:photos.get(id).src} : {}),
+      return found.map(({id, name, role, out}) => ({tipo:'persona', id, titulo:name, ...(out ? {fuera:true} : all ? {contexto:label(role)} : {administra:true}), ...(photos.has(id) ? {foto:photos.get(id).src} : {}),
         url:all ? `/equipo/?abre=${id}` : `${PAGES.guias}?abrir=falta`}));
     }) : [] }
   ];
