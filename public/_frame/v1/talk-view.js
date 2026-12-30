@@ -17,8 +17,8 @@ const LAST = 4;
 /** A message that asks something is not only to be read. It changes which button is the first one, and nothing else. */
 const asksBack = (said) => said?.text.includes("?") === true;
 
-/** @param {{ answers: ReturnType<typeof import("./requests.js").createAnswers>, me: string, name?: string, timeZone?: string, end?: (text: string) => void }} o  `name`: of this person, for the face of their agent. `end`: writes what is kept, from the reply that answers the question */
-export function talkView({ answers, me, name, timeZone, end }) {
+/** @param {{ answers: ReturnType<typeof import("./requests.js").createAnswers>, me: string, name?: string, timeZone?: string, people?: { of: (person: object) => object }, end?: (text: string) => void }} o  `name`: of this person, for the face of their agent. `people`: who has a photo, for whoever knows it. `end`: writes what is kept, from the reply that answers the question */
+export function talkView({ answers, me, name, timeZone, people, end }) {
   const { talk } = answers, when = (iso) => momentOf(iso, Date.now(), timeZone);
   function ago(iso) {
     const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
@@ -27,7 +27,7 @@ export function talkView({ answers, me, name, timeZone, end }) {
   /** Only the hour of what was said today, that is almost always. */
   function hourOf(iso) { const day = when(iso), hour = new Intl.DateTimeFormat("es-ES", { timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(iso)); return day.startsWith("hoy ") ? hour : day; }
   const call = (person, { asked_by: by, messages = [], last, can_answer: people = [] }) => callOf(person, [by, ...messages.map((one) => one.by), last?.by, ...(people ?? [])], Q.someone);
-  const faceOf = (person, size) => face({ name: person?.display_name }, size);
+  const faceOf = (person, size) => face(people && person?.id ? people.of(person) : { name: person?.display_name }, size);
 
   // ── Whose turn it is ──
   /** In words, and since when: `[whose, what is known of it]`. */
@@ -42,7 +42,7 @@ export function talkView({ answers, me, name, timeZone, end }) {
   function turn(request) {
     if (!request.turn) return nothing;
     const [whose, more] = turnOf(request);
-    return html`<p class="ok-talk-turn">${faceOf(otherOf(request) ?? { display_name: "" }, "l")}<span><strong>${whose}</strong> <small>${more}</small></span></p>`;
+    return html`<p class="ok-talk-turn">${faceOf(otherOf(request), "l")}<span><strong>${whose}</strong> <small>${more}</small></span></p>`;
   }
 
   // ── What was said ──
@@ -100,7 +100,7 @@ export function talkView({ answers, me, name, timeZone, end }) {
   }
   /** What they were writing when it was answered, or taken from them: it is there to be copied. */
   const lost = ({ box: own }, words) => (own?.typed && own.text.trim() ? html`<div class="ok-known-before"><span class="ok-quiet">${words}</span><span class="ok-known-text">${own.text}</span><span class="ok-known-do">${button({ label: L.drop, variant: "quiet", click: () => talk.forget() })}</span></div>` : nothing);
-  return { turn, turnOf, otherOf, thread, whole, box, opens, keeps, lost, call, asksBack,
+  return { faceOf, turn, turnOf, otherOf, thread, whole, box, opens, keeps, lost, call, asksBack,
     /** After drawing: whoever has just opened the box goes on writing in it. */
     follow() { if (!wants) return; const field = document.querySelector(".ok-talk-box textarea"); if (field) { wants = false; field.focus(); field.setSelectionRange(field.value.length, field.value.length); } } };
 }

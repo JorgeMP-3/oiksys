@@ -11,7 +11,6 @@ import { momentOf } from "./clients-context.js";
 import { frontOf, lineOf, titleOf } from "./requests.js";
 import { lastOf } from "./talk.js";
 import { talkView } from "./talk-view.js";
-import { face } from "./faces.js";
 
 export const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const box = (name, { title, text }, more = nothing) => html`<div class="ok-known-before">${name ? html`<span class="ok-quiet">${name}</span>` : nothing}<b>${title}</b><span class="ok-known-text">${text}</span>${more}</div>`;
@@ -50,11 +49,11 @@ const NOTHING = { draft: false, discard: false, approve: { new: false, replaces:
 
 /**
  * The panel of a question in Inicio.
- * @param {{ answers: ReturnType<typeof import("./requests.js").createAnswers>, me: string, name?: string, timeZone?: string, close: () => void }} o
- * @returns {{ panel: (row: object) => unknown, inside: (row: object) => unknown, talk: ReturnType<typeof talkView>, turn: (row: object) => [object | null, string, string] | null, follow: () => void }}  `inside`: without its name nor whose turn it is. `follow`, after drawing the page
+ * @param {{ answers: ReturnType<typeof import("./requests.js").createAnswers>, me: string, name?: string, timeZone?: string, people?: object, close: () => void }} o  `people`: who has a photo
+ * @returns {{ panel: (row: object) => unknown, inside: (row: object) => unknown, talk: ReturnType<typeof talkView>, turn: (row: object) => [unknown, string, string] | null, follow: () => void }}  `inside`: without its name nor whose turn it is. `follow`, after drawing the page
  */
-export function answersView({ answers, me, name, timeZone, close }) {
-  const when = (iso) => momentOf(iso, Date.now(), timeZone), whoOf = (person) => person?.display_name || Q.someone, talk = talkView({ answers, me, name, timeZone,
+export function answersView({ answers, me, name, timeZone, people, close }) {
+  const when = (iso) => momentOf(iso, Date.now(), timeZone), whoOf = (person) => person?.display_name || Q.someone, talk = talkView({ answers, me, name, timeZone, people,
     // What was said is what will be kept, to be corrected before anybody reads it.
     end: (text) => { const { request, front } = answers.state(); answers.write(front, { title: titleOf(request.question), text }); } });
 
@@ -154,8 +153,8 @@ export function answersView({ answers, me, name, timeZone, close }) {
   // `request` stays while the form closes: it was in front.
   const form = dialog({ form: () => { const now = answers.state(); return now?.form && now.request ? { ...now, problem: now.form.problem } : null; }, title: ({ request }) => Q.form.title(whoOf(request.asked_by)), fields, closed: answers.close });
   return { panel, inside: ({ id }) => inside(answers.open(id)), talk,
-    /** Of the one that is open, once something was said: with whom they speak, whose turn it is and since when. For whoever draws its name. */
-    turn({ id }) { const { request } = answers.state() ?? {}; return request?.id === id && request.turn && request.messages.length ? [talk.otherOf(request), ...talk.turnOf(request)] : null; },
+    /** Of the one that is open, once something was said: the face of whom they speak with, whose turn it is and since when. For whoever draws its name. */
+    turn({ id }) { const { request } = answers.state() ?? {}; return request?.id === id && request.turn && request.messages.length ? [talk.faceOf(talk.otherOf(request), "l"), ...talk.turnOf(request)] : null; },
     follow: () => { form(); lookAt(answers.eyes()); talk.follow(); } };
 }
 
@@ -180,13 +179,13 @@ export const questionForm = (acts, words) => ({ question, areas, area, busy, pro
 
 /**
  * Asking from the page of a client, and what became of what one asked.
- * @param {{ asking: ReturnType<typeof import("./requests.js").createAsking>, me?: string, name?: string, timeZone?: string, nameOf: (client: string) => string, alone: () => string, administration?: string | null }} o
+ * @param {{ asking: ReturnType<typeof import("./requests.js").createAsking>, me?: string, name?: string, timeZone?: string, people?: object, nameOf: (client: string) => string, alone: () => string, administration?: string | null }} o
  *   alone: how it is solved that nobody else can answer, in words. administration: where, for the owner
  */
-export function askingView({ asking, me = "", name = "", timeZone, nameOf, alone, administration = null }) {
+export function askingView({ asking, me = "", name = "", timeZone, people, nameOf, alone, administration = null }) {
   const when = (iso) => momentOf(iso, Date.now(), timeZone), whoOf = (person) => person?.display_name || Q.someone;
   // The same question as in Inicio, open here in its place.
-  const here = answersView({ answers: asking.answers, me, name, timeZone, close: () => {} }), C = L.client;
+  const here = answersView({ answers: asking.answers, me, name, timeZone, people, close: () => {} }), C = L.client;
   const under = (text, client) => asking.of(client).answered.filter(({ answered }) => answered.text_id === text.id).map((one) => (one.last ? recalled(client, one) : quiet(Q.own.answers(lineOf(one.question)))));
   /** What was said before that text was kept, folded under it. It is read when somebody opens it. */
   function recalled(client, one) {
@@ -204,7 +203,7 @@ export function askingView({ asking, me = "", name = "", timeZone, nameOf, alone
       const turns = one.turn === "asker" ? own : one.your_turn, sees = own && turns && one.last, shut = button({ label: C.shut, about: lineOf(one.question), variant: "quiet", click: () => asking.show(client, one.id) });
       const opens = (label, variant) => button({ label, about: lineOf(one.question), variant, click: () => asking.show(client, one.id, true) });
       return html`<section class="ok-said" ?data-mine=${turns} aria-labelledby="ok-q-${one.id}" aria-busy=${asking.busy(one.id) ? "true" : nothing}>
-        <header>${face({ name: other?.display_name }, "l")}<div><h4 id="ok-q-${one.id}" tabindex="-1">${one.question}</h4><p class="ok-talk-turn"><strong>${whose}.</strong> <small>${more}</small></p></div></header>
+        <header>${here.talk.faceOf(other, "l")}<div><h4 id="ok-q-${one.id}" tabindex="-1">${one.question}</h4><p class="ok-talk-turn"><strong>${whose}.</strong> <small>${more}</small></p></div></header>
         ${whole ? html`<div class="ok-said-whole">${here.inside(one)}</div>` : one.last && one.last.by.id !== me ? html`<p class="ok-talk-answer">${one.last.text}</p>` : nothing}
         ${problem ? problemLine(Q.own.acted[problem] ?? L.problems[problem]) : nothing}
         <div class="ok-known-do">${whole ? shut : sees ? html`${button({ label: seeing ? L.seeing : L.saw, about: lineOf(one.question), variant: here.talk.asksBack(one.last) ? undefined : "primary", disabled: seeing, click: () => asking.saw(client, one) })}${opens(C.answer, here.talk.asksBack(one.last) ? "primary" : undefined)}` : opens(turns ? C.answer : C.read, turns ? "primary" : undefined)}${own && whole ? taken(client, one) : nothing}</div>
