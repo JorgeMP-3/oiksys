@@ -173,8 +173,9 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
     if (opens && place.getBoundingClientRect().top > innerHeight / 4) return scrollBy({ top: place.getBoundingClientRect().top - 56 });
     if (!now || !(closes || (id && large.dataset.proposed === id))) return;
     (large.querySelector("[aria-invalid]") ?? large.querySelector("textarea") ?? now).focus({ preventScroll: true });
-    const { top } = place.getBoundingClientRect(), { bottom } = large.getBoundingClientRect();
-    if (now.getBoundingClientRect().top < 80 || bottom > innerHeight - 80) scrollBy({ top: top - 72 });
+    // With its answers in sight, over what can be taken back.
+    const { top } = place.getBoundingClientRect(), { bottom } = (place.querySelector(".ok-pt-do") ?? large).getBoundingClientRect(), said = document.querySelector(".ok-done-place > *")?.getBoundingClientRect().top || innerHeight;
+    if (now.getBoundingClientRect().top < 80 || bottom > Math.min(innerHeight - 80, said)) scrollBy({ top: top - 56 });
   }
   /** One letter for each answer, about the one that is open and only with its answers in sight. Not while it is held down, nor where somebody writes. */
   document.addEventListener("keydown", (event) => {

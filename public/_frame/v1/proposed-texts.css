@@ -133,7 +133,8 @@
   .ok-pt > header { gap: 0.875rem; align-items: start; font-size: 1.0625rem; }
   .ok-work .ok-pt > header > .ok-btn { padding-inline: 0.5rem; margin-right: -0.5rem; }
   .ok-work .ok-pt-list { margin-top: 0; }
-  .ok-cl-who > .ok-pt-list li:not(:has([aria-current], [data-is="going"])) { display: none; }
+  /* Only the open one: what is above it does not grow, and what can be taken back is said at the foot. */
+  .ok-cl-who > .ok-pt-list li:not(:has([aria-current])) { display: none; }
   .ok-work .ok-pt-list button { min-height: 2.75rem; }
   .ok-work .ok-pt-large .ok-pt-text, .ok-work .ok-pt-large.is-over:not([data-long="very"]) .ok-pt-text { --size: 2rem; }
   .ok-work .ok-pt-large[data-long] .ok-pt-text { --size: 1.625rem; }
