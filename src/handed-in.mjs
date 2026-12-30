@@ -7,13 +7,13 @@ import { lstat, readFile, realpath } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { sameLook } from "./same-look.mjs";
 import { verifiedDigest, ToolRegistry } from "./tool-registry.mjs";
-import { ToolReturns, currentVersion, later, reasonOf } from "./tool-returns.mjs";
+import { ToolReturns, currentVersion, later, named, reasonOf } from "./tool-returns.mjs";
 import { UUID } from "./roles.mjs";
 import { MIME_TYPES, SEGMENT, validateManifest } from "./tools.mjs";
 
 export const HANDED_IN = "oiksys-handed-in.v1", FOLDER = ".handed-in";
 export const TRIAL = /^\/~([0-9a-f]{64})(\/.*)?$/;
-const ROUTE = /^\/api\/admin\/handed-in(?:\/(look|publish|return|[0-9a-f]{64}))?$/, METHODS = { list: "GET", look: "POST", publish: "POST", return: "POST", trial: "GET" };
+const ROUTE = /^\/api\/admin\/handed-in(?:\/(look|publish|return|withdraw|[0-9a-f]{64}))?$/, METHODS = { list: "GET", look: "POST", publish: "POST", return: "POST", withdraw: "POST", trial: "GET" };
 /** What waits in Inicio of whoever asks: for who administers, what has arrived; for each person, what was returned to them. */
 export const TURN = "/api/bff/v1/handed-in";
 /** Where the page of a version that is being tried asks, before each read, whether it can still be opened. */
@@ -90,7 +90,8 @@ export class HandedIn {
   /**
    * Who stops having a tool in use with that manifest, and who begins. Its roles say who it is for, and the permission of
    * the panel who of them has it: whoever begins gets the permission, except a role or a person to whom somebody said no.
-   * `who` names exactly this change. It is null if nobody stops nor begins.
+   * `who` names exactly this change. It is null if nobody stops nor begins. A withdrawn one (`away`) is nobody's now: whoever
+   * will have it begins. And `has` is who has it with its manifest of now.
    */
   async #change(tool, manifest, tx = this.db) {
     const [before, after] = [tool.live, manifest].map((one) => ({ all: one.publicacion.nivel === "general", roles: this.#roles(one).map((role) => role.id) }));
@@ -107,10 +108,10 @@ export class HandedIn {
     const enters = (one, { role }) => one.all || one.roles.includes(role);
     const pick = (roles, persons) => ({ roles: this.permissions.editable.filter(({ id }) => roles(id)).map(({ id, label }) => ({ id, label })),
       people: people.filter((one) => persons(one) && !roles(one.role)).map(({ id, label }) => ({ id, label })) });
-    const stops = pick((role) => had(role) && !will(role), (one) => enters(before, one) && !enters(after, one));
-    const begins = pick((role) => will(role) && !had(role), (one) => !enters(before, one) && enters(after, one));
+    const stops = tool.away ? { roles: [], people: [] } : pick((role) => had(role) && !will(role), (one) => enters(before, one) && !enters(after, one));
+    const begins = pick((role) => will(role) && (tool.away || !had(role)), (one) => (tool.away || !enters(before, one)) && enters(after, one));
     const lists = [stops, begins].map(({ roles, people: some }) => [roles, some].map((all) => all.map((one) => one.id)));
-    return { stops, begins, grant, who: lists.flat(2).length ? sha256([tool.id, manifest.version, lists]) : null };
+    return { stops, begins, grant, has: pick(had, (one) => enters(before, one)), who: lists.flat(2).length ? sha256([tool.id, manifest.version, lists]) : null };
   }
   // A cut between registration and switching the first link leaves a complete, private folder. Only a
   // committed publication of this repository, with the exact bytes that were registered, can resume.
@@ -128,33 +129,43 @@ export class HandedIn {
     return null;
   }
 
+  // What a withdrawn tool was when it was withdrawn: only the bytes that were registered as its own.
+  async #kept(tool, tx) {
+    const found = await this.published.kept(tool.name);
+    const mine = found && (await tx.query("SELECT 1 FROM tool_bundles WHERE tool_id=$1 AND name=$2 AND version=$3 AND digest=$4", [tool.id, tool.name, found.manifest.version, found.digest])).length;
+    return mine ? { ...found.manifest, digest: found.digest } : null;
+  }
+
   async #inUse() {
     const active = new Map((await this.published.published()).map((tool) => [tool.id, tool]));
-    const rows = await this.db.query("SELECT id, name, repository::text AS repository FROM tool_registry WHERE state='active'");
-    return Promise.all(rows.map(async row => {
-      const tool = { ...row, live: active.get(row.id) ?? null };
-      if (!tool.live) tool.pending = await this.#pending(tool, this.db);
+    return Promise.all((await this.published.registry.standing(this.db)).map(async row => {
+      const away = row.withdrawn_at !== null, tool = { ...row, away, live: active.get(row.id) ?? (away ? await this.#kept(row, this.db) : null) };
+      if (!tool.live && !away) tool.pending = await this.#pending(tool, this.db);
       return tool;
     }));
   }
 
   async read() {
     const index = await this.#index(), tools = await this.#inUse(), returned = await this.returns.all(), list = [];
+    const names = new Map((await this.db.query("SELECT user_id, name FROM identities WHERE user_id = ANY($1)", [tools.filter((one) => one.away).map((one) => one.withdrawn_by)])).map((row) => [row.user_id, named(row.name)]));
     for (const repository of index.repositories) {
-      if (repository.gone) continue;
       const version = currentVersion(repository), last = repository.versions[version] ?? {};
       const row = { repository: repository.id, name: repository.name, version, moved: last.moved === true, notices: repository.notices ?? [] };
-      const mine = tools.find((tool) => tool.repository === String(repository.id)), live = mine?.live ? { version: mine.live.version } : null;
-      const reason = repository.public ? "public" : repository.archived ? "archived" : version ? last.refused ?? null : "no_version", bundle = reason ? null : await this.bundle(last.digest);
+      const mine = tools.find((tool) => tool.repository === String(repository.id)), live = mine?.live && !mine.away ? { version: mine.live.version } : null;
+      // In use with its repository deleted, it is still here to be withdrawn.
+      if (repository.gone && !live) continue;
+      if (mine?.away) row.withdrawn = { version: mine.live?.version ?? null, at: Number(mine.withdrawn_at), by: names.get(mine.withdrawn_by) ?? null };
+      if (live) { const { has, who } = await this.#change({ ...mine, away: true }, mine.live); Object.assign(row, { has, holds: who }); }
+      const reason = repository.gone ? "gone" : repository.public ? "public" : repository.archived ? "archived" : version ? last.refused ?? null : "no_version", bundle = reason ? null : await this.bundle(last.digest);
       if (!bundle) { list.push({ ...row, state: "refused", reason: reason ?? "damaged", published: live }); continue; }
       const { manifest } = bundle, other = tools.some((tool) => tool.name === manifest.nombre && tool !== mine);
       const about = { title: manifest.titulo, text: manifest.descripcion, owner: bundle.owner, arrived: last.at ?? null, digest: last.digest, open: `${manifest.ruta}~${last.digest}/`,
         reads: manifest.capacidades.map((one) => one.id), everybody: manifest.publicacion.nivel === "general", roles: this.#roles(manifest).map(({ id, label }) => ({ id, label })), published: live };
       const before = mine?.live ?? mine?.pending?.manifest;
-      const different = before?.version === version && (mine.live ? await this.published.registry.resolve(mine.name, version, last.digest) !== mine.id : mine.pending.digest !== last.digest);
-      const clash = other ? "name_in_use" : mine && mine.name !== manifest.nombre ? "renamed" : different ? "other_version" : !about.roles.length ? "nobody" : null;
-      const state = clash ? "refused" : before && later(version, before.version) ? "update" : live ? "published" : "new";
-      if (state === "update") { const { stops, begins, who } = await this.#change({ id: mine.id, live: before }, manifest); Object.assign(about, { stops, begins, who }); }
+      const different = before?.version === version && (mine.away ? mine.live.digest !== last.digest : mine.live ? await this.published.registry.resolve(mine.name, version, last.digest) !== mine.id : mine.pending.digest !== last.digest);
+      const clash = other ? "name_in_use" : mine?.away && !mine.live ? "damaged" : mine && mine.name !== manifest.nombre ? "renamed" : different ? "other_version" : !about.roles.length ? "nobody" : null;
+      const state = clash ? "refused" : before && later(version, before.version) ? "update" : mine?.away ? "withdrawn" : live ? "published" : "new";
+      if (["update", "withdrawn"].includes(state)) { const { stops, begins, who } = await this.#change({ id: mine.id, away: mine.away, live: before }, manifest); Object.assign(about, { stops, begins, who }); }
       // Who would read why it is returned, or what was said when it was.
       if (["new", "update"].includes(state)) Object.assign(about, { reader: await this.returns.reader(bundle.address), returned: returned.get(`${repository.id} ${last.digest}`) ?? null });
       list.push({ ...row, ...about, state, ...(clash ? { reason: clash } : {}) });
@@ -200,6 +211,31 @@ export class HandedIn {
   }
 
   /**
+   * Takes a tool in use away from everybody: it is not in a menu, its address does not open and an open page reads nothing more.
+   * Its folder, its registration and its permissions stay as they are, and publishing it again brings them back. `holds`: who the
+   * page said that has it, for the question that was read.
+   */
+  async withdraw(actor, body, authorized) {
+    const { repository: id, version, holds = null, ...rest } = body ?? {};
+    if (!Number.isSafeInteger(id) || typeof version !== "string" || !(holds === null || (typeof holds === "string" && DIGEST.test(holds))) || Object.keys(rest).length) return fail(400, "invalid_withdrawal");
+    return this.db.tx(async (tx) => {
+      await this.permissions.lock(tx);
+      if (!await authorized(tx)) return fail(403, "forbidden");
+      const { registry } = this.published;
+      await registry.lock(tx);
+      const mine = (await registry.standing(tx)).find((one) => one.repository === String(id) && one.withdrawn_at === null);
+      const live = mine && (await this.published.active(mine.name, tx))?.manifest;
+      if (!live) return fail(404, "not_published");
+      if (live.version !== version) return fail(409, "another_version");
+      const { has, who } = await this.#change({ id: mine.id, live, away: true }, live, tx);
+      if (who !== holds) return fail(409, "who_changed");
+      if (!await this.permissions.roles.mayManage(tx, actor.id, { roles: has.roles.map((one) => one.id), people: has.people.map((one) => one.id) })) return fail(403, "own_permissions");
+      await registry.withdraw(tx, mine.id, actor.id, this.now());
+      return { status: 200, body: { id: mine.id, name: mine.name, version } };
+    });
+  }
+
+  /**
    * Publishes the copy with that SHA-256, for the people its manifest says. The first time it gives them the permission;
    * afterwards only to whoever begins to have it, and `who` says that whoever asks has read that: without it, or if it is
    * another by now, nothing is published. `authorized(tx)`: whoever asks, read again inside the transaction, or null.
@@ -226,11 +262,14 @@ export class HandedIn {
         if (!await authorized(tx)) throw new Stop(403, "forbidden");
         const registry = new ToolRegistry(tx);
         await registry.lock(tx);
-        const rows = await tx.query("SELECT id, name, repository::text AS repository FROM tool_registry WHERE state='active' AND (name=$1 OR repository=$2)", [name, id]);
+        const rows = await registry.standing(tx, { name, repository: id });
         const [mine] = rows;
         if (rows.length > 1 || (mine && (mine.repository !== String(id) || mine.name !== name))) throw new Stop(409, "name_in_use");
-        let live = (await this.published.active(name, tx))?.manifest;
+        // One that was withdrawn stays so until the last step: a cut on the way leaves it withdrawn.
+        const away = Boolean(mine?.withdrawn_at);
+        let live = away ? await this.#kept(mine, tx) : (await this.published.active(name, tx))?.manifest;
         let previous = live?.version ?? null;
+        if (away && !live) throw new Stop(409, "damaged");
         if (mine && !live) {
           const pending = await this.#pending(mine, tx);
           if (!pending) throw new Stop(409, "damaged");
@@ -244,18 +283,21 @@ export class HandedIn {
         }
         let grant = roles, all = roles, people = [];
         if (live) {
-          if (live.version === version) {
+          if (away && live.version === version && live.digest !== digest) throw new Stop(409, "other_version");
+          if (!away && live.version === version) {
             if (await registry.resolve(name, version, digest, tx) !== mine.id) throw new Stop(409, "other_version");
             return { id: mine.id, again: true };
           }
-          if (!later(version, live.version)) throw new Stop(409, "older_version");
-          const change = await this.#change({ id: mine.id, live }, manifest, tx);
+          if (live.version !== version && !later(version, live.version)) throw new Stop(409, "older_version");
+          const change = await this.#change({ id: mine.id, away, live }, manifest, tx);
           if (change.who !== who) throw new Stop(409, "who_changed");
           grant = change.grant;
           [all, people] = ["roles", "people"].map(kind => [change.stops, change.begins].flatMap(one => one[kind].map(each => each.id)));
           all.push(...grant);
         }
         if (!await this.permissions.roles.mayManage(tx, actor.id, { roles: all, people })) throw new Stop(403, "own_permissions");
+        // The same version as before: it comes back as it was, and nothing else is written.
+        if (away && live.version === version) { await registry.bringBack(tx, mine.id); return { id: mine.id, back: true }; }
         const uuid = await registry.register({ id: mine?.id, name, title: manifest.titulo, version, digest });
         if (!mine) await tx.run("UPDATE tool_registry SET repository=$2 WHERE id=$1", [uuid, id]);
         await this.permissions.writeTools(tx, actor.id, grant.map(role => ({ kind: "rol", subject: role, herramienta: uuid, permitido: true })));
@@ -263,17 +305,18 @@ export class HandedIn {
           [uuid, name, version, commit, actor.id, this.now()]);
         const operation = { id: uuid, name, version, digest, previous };
         await writer({ command: "prepare", ...operation });
-        return operation;
+        return { ...operation, away };
       });
       // Only a committed registration can become visible. Another publisher can have finished it meanwhile.
-      const again = done.again || await this.db.tx(async tx => {
+      const { away, ...operation } = done, again = done.again || !done.back && await this.db.tx(async tx => {
         const registry = new ToolRegistry(tx);
         await registry.lock(tx);
+        if (away) await registry.bringBack(tx, done.id);
         if (await registry.resolve(name, version, digest, tx) !== done.id) throw new Stop(409, "tool_identity_mismatch");
         const live = (await this.published.active(name, tx))?.manifest;
         if (live?.version === version) return false;
         if ((live?.version ?? null) !== done.previous) throw new Stop(409, "older_version");
-        await writer({ command: "activate", ...done });
+        await writer({ command: "activate", ...operation });
         return false;
       });
       return { status: 200, body: { id: done.id, name, version, again } };
@@ -295,6 +338,7 @@ export async function handleHandedIn(handedIn, person, { path, method, body, aut
   if (operation === "look") return { status: 200, body: await handedIn.look() };
   if (operation === "publish") return handedIn.publish(person, await body(), authorized);
   if (operation === "return") return handedIn.giveBack(person, await body(), authorized);
+  if (operation === "withdraw") return handedIn.withdraw(person, await body(), authorized);
   const tried = await handedIn.trial(part);
   return tried ? { status: 200, body: { schema_version: "oiksys-herramientas.acceso.v1", id: part, nombre: tried.manifest.nombre, version: tried.manifest.version } } : fail(404, "not_found");
 }

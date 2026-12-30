@@ -82,6 +82,7 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 | `POST /api/admin/handed-in/look` | Looks now, and answers with the list |
 | `POST /api/admin/handed-in/publish` | `{"repository": 123, "digest": "<64 hex>"}`, with `"who"` if the row has it, and nothing else. Answers `{id, name, version, again}`; `again`, if it already was published |
 | `POST /api/admin/handed-in/return` | `{"repository": 123, "digest": "<64 hex>", "reason": "…", "reader": "<id>" or null}`: [returning it](#returning-it). Answers `{version, reader}`, with the name |
+| `POST /api/admin/handed-in/withdraw` | `{"repository": 123, "version": "0.1.0"}`, with `"holds"` if the row has it: [withdrawing it](#withdrawing-it). Answers `{id, name, version}` |
 | `GET /api/bff/v1/handed-in` | [What waits in Inicio](#in-inicio), for each person of the team |
 | `GET /api/admin/handed-in/<digest>` | `{"schema_version": "oiksys-herramientas.acceso.v1", id, nombre, version}`, with the digest as `id`: the page of a trial asks before each read |
 | `GET /m/<name>/~<digest>/` | That version, open in [the box](oiksys-caja-v1.md) before it is published. `?como=vera` or `?como=leo`: [as an invented person](#as-an-invented-person) |
@@ -107,9 +108,9 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 - There is one row for each repository, with its last version. `looked` is `null` if it has never been looked at.
 - `state` of the list: `ok`, `never`, `unreachable`, `key_refused`, `disk_low` or `failed`. `more`: there are more repositories than
   fit, so one may be missing.
-- `state` of a tool: `new`, `update`, `published` or `refused`. A refused one says its `reason`, and has neither `digest`
+- `state` of a tool: `new`, `update`, `published`, `withdrawn` or `refused`. A refused one says its `reason`, and has neither `digest`
   nor `open` unless it is the name that clashes: `public`, `secret`, `personal`, `writes`, `other_version`, `too_big`,
-  `strange_files`, `invalid`, `build_pending`, `build_failed`, `build_mismatch`, `copy_evicted` (trial reclaimed), `damaged`, `archived`, `nobody`, `no_version` (none arrived), `name_in_use` or `renamed`.
+  `strange_files`, `invalid`, `build_pending`, `build_failed`, `build_mismatch`, `copy_evicted` (trial reclaimed), `damaged`, `archived`, `nobody`, `no_version` (none arrived), `gone` (in use, and its repository is deleted), `name_in_use` or `renamed`.
 - `notices` is what did not arrive from that repository: `unread` (these `versions`, or none if not even the list could be
   read), `tag` (a later one that is not a version, like `v0.1`), `more_versions`, `archived`, `disk_low`, `copy_turn` or `look_limit`. The last three name the first deferred `version` and retry automatically.
 - `name` is the repository, and the page shows it on each card. `twins`: the other repositories whose tool, not refused,
@@ -118,6 +119,8 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 - `stops` and `begins`, only in an `update`: who stops having the tool if it is published, and who begins. `people` are
   the ones with a permission of their own; their `label` is `null` if they have no name that can be shown. `who` names
   that change, and is `null` if there is none.
+- `has` and `holds`, only with something `published`: who has it now, and the name of that, for withdrawing it.
+- `withdrawn` is `{version, at, by}` while the tool is withdrawn, also in an `update`. There, `begins` is everybody who will have it.
 - `owner` is what the manifest says. It proves nothing and gives no permission.
 - `reader` and `returned`, only in a `new` or an `update`: who would read why it is returned, and what was said if it was
   (`{reason, at, by, reader}`, with names). `arrived` is when its copy came.
@@ -186,11 +189,25 @@ Whoever administers returns the last version of a tool, with the reason, up to 1
   same version wait for each other, and the second one sees what the first one did.
 - It is kept in `oiksys_tool_returns`, one row for each version, with who returned it and when.
 
+## Withdrawing it
+
+Whoever administers takes a tool in use away from everybody. It leaves every menu, its address does not open, and a page that was
+open reads nothing more: [the box](oiksys-caja-v1.md) asks before each read, and closes. **Nothing is deleted.**
+
+- **Its registration becomes `retired`**, with `withdrawn_at` and `withdrawn_by`. Its files, its versions, the link to the last one and
+  the permission of each role and person stay as they were, and cannot be changed meanwhile. It is in the database, so a restart, an update
+  and a restored copy keep it. The previous versions of the program read `retired` as not published.
+- **Publishing it again** (`POST …/publish`, with the same version or a later one) gives it back its identity and its permissions. With the same
+  version nothing else is written. A later one goes by the rules of [a change](#publishing-it), and the tool is withdrawn until its last step.
+- **Its name stays its own.** Another repository gets `name_in_use`.
+- **The limit is that of publishing.** If somebody who administers has it, only an owner withdraws it or publishes it again: 403 `own_permissions`.
+- 409 `another_version` if the version in use is another by now, and `who_changed` if who has it is. 404 `not_published`.
+
 ## In Inicio
 
 `GET /api/bff/v1/handed-in` answers `{schema_version, arrived, returned}`. 404 without a collector, and 403 for a guest.
 
-- **`arrived`**, only for whoever administers and empty for the rest: the tools in `new` or `update` that have not been returned, as in the list.
+- **`arrived`**, only for whoever administers and empty for the rest: the tools in `new` or `update` that have not been returned, as in the list. One that is withdrawn is not there, and its next version is.
   They are in «Te toca», where they are read, opened, published and returned.
 - **`returned`**, what was returned to whoever asks: `{id, version, title, reason, at, by}`, with the digest as `id`. Nobody gets what was returned to another
   person. It is in their «Te toca», and leaves by itself when a later version arrives or that one is published.

@@ -2873,7 +2873,8 @@
                               "new",
                               "update",
                               "published",
-                              "refused"
+                              "refused",
+                              "withdrawn"
                             ]
                           },
                           "reason": {
@@ -3143,6 +3144,89 @@
                               "at",
                               "by",
                               "reader"
+                            ]
+                          },
+                          "has": {
+                            "type": "object",
+                            "properties": {
+                              "roles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "people": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "roles",
+                              "people"
+                            ]
+                          },
+                          "holds": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "withdrawn": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "at": {
+                                "type": "integer"
+                              },
+                              "by": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "at",
+                              "by"
                             ]
                           }
                         },
@@ -3322,7 +3406,8 @@
                               "new",
                               "update",
                               "published",
-                              "refused"
+                              "refused",
+                              "withdrawn"
                             ]
                           },
                           "reason": {
@@ -3592,6 +3677,89 @@
                               "at",
                               "by",
                               "reader"
+                            ]
+                          },
+                          "has": {
+                            "type": "object",
+                            "properties": {
+                              "roles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "people": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "roles",
+                              "people"
+                            ]
+                          },
+                          "holds": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "withdrawn": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "at": {
+                                "type": "integer"
+                              },
+                              "by": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "at",
+                              "by"
                             ]
                           }
                         },
@@ -4288,6 +4456,212 @@
                   "digest"
                 ],
                 "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/admin/handed-in/withdraw": {
+      "post": {
+        "operationId": "bff.handed-in-withdraw",
+        "summary": "Take a published tool away from everybody, without deleting anything",
+        "description": "It leaves every menu, its address does not open and an open page reads nothing more. Its files, its registration and its permissions stay, and publishing it again brings them back.",
+        "x-oiksys-capacidad": {
+          "id": "bff.handed-in-withdraw",
+          "version": "1",
+          "dueno": "bff",
+          "contrato": "oiksys-handed-in.v1",
+          "documento": "https://oiksys.example/docs/contracts/oiksys-handed-in-v1.md",
+          "tipo": "accion",
+          "permisos": [],
+          "por_cliente": false,
+          "acceso": "administracion",
+          "visibilidad": "oiksys",
+          "estabilidad": "estable",
+          "datos_personales": true,
+          "consumidores": [
+            "panel"
+          ],
+          "accion": {
+            "vista_previa": false,
+            "confirmacion": null,
+            "idempotencia": null,
+            "deshacer": null,
+            "auditoria": "oiksys-handed-in.v1",
+            "efecto_externo": null
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid identity or credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access, scope, Origin or CSRF denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or state unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version or link conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not published, or without a collector",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "repository",
+                  "version"
+                ],
+                "properties": {
+                  "repository": {
+                    "type": "integer"
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The one in use, as the page showed it"
+                  },
+                  "holds": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "`holds` of the list: who has it, as the page said"
+                  }
+                }
               }
             }
           }

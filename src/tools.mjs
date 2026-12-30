@@ -92,6 +92,14 @@ export class PublishedTools {
   // manifest. Once resolved, everything has to stay inside <real root>/<name>/<version>/. Anything else: not published
   // (null). publicadas() and what is served come from here, so they cannot differ.
   async active(name, handle = undefined) {
+    const found = await this.kept(name);
+    const id = found && await this.registry.resolve(name, found.manifest.version, found.digest, handle);
+    return id ? { manifest: { ...found.manifest, id }, dir: found.dir } : null;
+  }
+
+  // The same, whatever the registry says of it: what is in the folder of a tool, also one that has been withdrawn. It is
+  // not published for being here, so only who is going to publish it again asks this (handed-in.mjs).
+  async kept(name) {
     if (typeof name !== "string" || !TOOL_NAME.test(name) || RESERVED_NAMES.has(name)) return null;
     const root = await realpath(this.dir);
     let version, target, manifest, digest;
@@ -113,9 +121,7 @@ export class PublishedTools {
         || ["ENOENT", "ENOTDIR", "ELOOP", "EACCES", "EPERM", "EISDIR"].includes(error?.code)) return null;
       throw error;
     }
-    const id = await this.registry.resolve(name, target, digest, handle);
-    if (!id) return null;
-    return { manifest: { ...manifest, id }, dir: version };
+    return { manifest, digest, dir: version };
   }
 
   // Published tools are ordered by name. Every read rechecks the bundle link so retirement takes effect immediately.
