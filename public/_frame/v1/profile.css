@@ -46,6 +46,13 @@
 /* An agent gives itself any name, as long as it likes, and the line that connects one goes inside a step. */
 .is-agents b, .ok-connect { overflow-wrap: anywhere; }
 .is-agents small { line-height: 1.35; }
+.ok-program-off { display: grid; gap: 0.375rem; margin-block: 0.75rem; font-size: var(--ok-t-small); overflow-wrap: anywhere; }
+.ok-program-off small { padding-left: 0.75rem; border-left: 2px solid var(--ok-line-strong); }
+.is-agents li:has(.ok-program-off) small:has(button) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+@media (max-width: 44.99rem) {
+  .is-agents li:has(.ok-program-off) { grid-template-columns: minmax(0, 1fr); }
+  .is-agents li:has(.ok-program-off) > button { justify-self: start; }
+}
 .ok-connect { display: grid; justify-items: start; gap: 0.75rem; }
 .ok-connect .ok-modes { min-width: min(16rem, 100%); }
 .ok-connect ol { display: grid; gap: 0.75rem; margin: 0; padding-left: 1.25rem; }

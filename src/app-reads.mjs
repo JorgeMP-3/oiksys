@@ -98,9 +98,9 @@ export class AppReads {
       const disabled = await this.#visiblePrograms(tx, person, off);
       return (one, may) => choices.flatMap(op => {
         const allowed = grants.some(g => g.connection_id === one.id && g.generation === one.agents_generation && g.stamp === op.stamp);
-        const available = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op) && mayPropose(who, op, one);
-        return allowed || available ? [{ id: op.id, purpose: op.purpose, stamp: op.stamp, allowed,
-          ...(available && disabled.has(op.dueno) ? { disabled: programs.get(op.dueno).label } : {}),
+        const readsProgram = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op);
+        return allowed || readsProgram && mayPropose(who, op, one) ? [{ id: op.id, purpose: op.purpose, stamp: op.stamp, allowed,
+          ...(readsProgram && disabled.has(op.dueno) ? { disabled: programs.get(op.dueno).label } : {}),
           ...(op.tipo === "accion" ? { proposal: true } : {}) }] : [];
       });
     });

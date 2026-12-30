@@ -63,7 +63,7 @@ A missing identifier leaves the read off.
 In Mi perfil → Tu agente the person can allow each read separately on each connection. The own connection list
 includes `reads` with `id`, `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
 declaration. It is public and grants no access. A stale page cannot allow a different declaration.
-While a company switch is off, each otherwise available read or proposal includes the program name in
+While a company switch is off, the displayed choices for a program the person can read include its name in
 `disabled`. Client-scoped programs also require a readable active client. This is independent of `allowed`. Turning the program on again
 preserves the person's last choice, including a withdrawal made while it was off.
 `PUT /api/bff/v1/agents/<id>/reads/<stamp>` and `DELETE` there take the person's session, Origin and CSRF.

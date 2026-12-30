@@ -66,7 +66,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await allow.click();
       const stop = page.getByRole("button", { name: "Quitar permiso · Ver mis tareas abiertas con cliente, estado y fecha" });
       await stop.waitFor();
-      const notice = stop.locator("..").getByText("La empresa ha desactivado Plane para los agentes.");
+      const notice = page.getByRole("group", { name: "La empresa ha desactivado Plane para agentes." });
       const change = async enabled => {
         const path = "/api/admin/config", { version } = (await api(path)).body;
         assert.equal((await api(path, "PUT", { version, values: { "agent_program.plane-tasks": enabled } })).status, 200);
@@ -74,7 +74,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         await stop.waitFor();
       };
       await change(false);
-      await notice.waitFor();
+      await notice.getByRole("button", { name: /Quitar permiso · Ver mis tareas abiertas/ }).waitFor();
       assert.equal(await wide(page), 0);
       if (process.env.AGENTS_SCREENSHOTS) for (const colorScheme of ["light", "dark"]) {
         await page.emulateMedia({ colorScheme });

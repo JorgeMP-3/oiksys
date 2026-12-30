@@ -658,8 +658,10 @@ test("the agent can explain a missing permission only for a program this person 
   await set([grant(member.id, [], "crear")]);
   assert.deepEqual(await list(mine), known);
   assert.equal((await prepare(mine, { item: bookshop + "." + randomUUID(), copies: [{ client: b }] })).status, 404);
-  await set([grant(member.id, [])]);
   await switchProgram(owner, false);
+  // The saved consent is still shown under Plane until the person withdraws it, even if they can only read now.
+  assert.equal((await choices()).proposals.find(one => one.id === copy.id).disabled, "Plane");
+  await set([grant(member.id, [])]);
   assert.deepEqual(await list(mine), empty);
   const revoked = await choices();
   assert.ok(revoked.reads[0].allowed);

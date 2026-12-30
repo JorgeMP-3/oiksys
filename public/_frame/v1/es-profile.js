@@ -43,7 +43,7 @@ export default catalogue({
     door: {
       finishProposal: "Preparar el cierre de una tarea para que yo lo apruebe",
       handoverProposal: "Preparar el traspaso de una tarea para que yo lo apruebe",
-      programOff: name => `La empresa ha desactivado ${name} para los agentes.`,
+      programOff: name => `La empresa ha desactivado ${name} para agentes.`,
       proposalNote: "Para preparar un cambio también necesita ver tus tareas. Solo tú puedes aprobarlo en «Te toca».",
       allowRead: "Permitir", stopRead: "Quitar permiso", readNote: "Salir del portal no detiene al agente. Para impedir que siga leyendo, quita el permiso o desconecta el agente. Lo que lea puede quedar en el chat.",
       readFailed: "No se pudo confirmar el permiso. Vuelve a mirar la lista.",
