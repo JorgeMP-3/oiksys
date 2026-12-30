@@ -559,11 +559,13 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   async function membership(pass, target) {
     const by = pass.claims.sub, subject = keep.row(target.person);
     if (application !== "plane-tasks" || !own || !UUID.test(target.person) || target.person === by
+        || (target.project !== undefined && !UUID.test(target.project))
         || !UUID.test(target.generation) || subject?.generation !== target.generation) no(503, "unavailable");
     const verify = async () => {
       const [me, user] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), person(by)]);
       if (me?.user?.id !== by || me.user.member_type !== "team" || me.capabilities?.manage_people !== true
           || me.authorization_version !== pass.claims.authorization_version || !user.may) no(403, "forbidden");
+      if (target.project && !(await projectsFor(by, "leer")).has(target.project)) no(403, "forbidden");
       const row = keep.row(by);
       if (row?.state !== "connected" || row.until <= now() || row.generation !== user.generation
           || row.account === subject.account || row.email === subject.email) no(409, "no_key");
@@ -574,7 +576,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (!key || await owner(row, key) !== "connected") no(409, "no_key");
       const current = await verify();
       if (!same(row, current) || keep.keyOf(current) !== key) no(409, "no_key");
-      const route = "/api/v1/workspaces" + accepted.pathname + "/members-lite/?per_page=1000";
+      const members = target.project ? "/projects/" + target.project + "/project-members-lite/" : "/members-lite/";
+      const route = "/api/v1/workspaces" + accepted.pathname + members + "?per_page=1000";
       charge(by);
       const answer = await outside(route, key, SHORT);
       if (answer.status !== 200 || answer.repeats) no(503, "unavailable");

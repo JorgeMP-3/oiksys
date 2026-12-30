@@ -1,4 +1,8 @@
 export default {
+  projects: "Proyectos de Plane por revisar", manageProject: "Gestionar miembros en Plane",
+  before: name => `Sigue en el proyecto de ${name} en Plane. Al guardar perderá el acceso en OikSys. Quítaselo también en Plane.`,
+  after: when => "Ya no lo ve en OikSys. Sigue en el proyecto de Plane · " + when,
+  unknown: name => `No se ha podido comprobar si sigue en el proyecto de ${name} en Plane.`,
   title: "Bajas pendientes", outside: "Accesos fuera de OikSys", pending: "Falta quitar el acceso", clear: "Todos los accesos revisados",
   out: (names) => "Fuera de " + names + ".", own: "Sus agentes personales ya no pueden entrar.",
   company: "Los agentes de empresa conservan sus propios permisos. Revisa cuáles estaban a su cargo.",
