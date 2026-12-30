@@ -253,16 +253,20 @@ test("the list has first what is needed first, and only as many of the approved 
 
 test("the search finds a piece that waits for nobody, by its name, how it is or its client, first what waits, and only of the clients of now", () => {
   let now = 1000;
-  const app = store({ now: () => ++now }), word = (text, ...clients) => ({ word: text, clients: new Set(clients) }), found = (reads, ...words) => app.found({ reads, words }).found.map(({ title, state }) => [title, state]);
+  const app = store({ now: () => ++now }), word = (text, ...clients) => ({ word: text, clients: new Set(clients) }), found = (reads, ...words) => app.found({ reads, words, can: both, person: uploader }).found.map(({ title, state }) => [title, state]);
   first(app); say(app, 1, 201);
   first(app, { id: id(2), picture: id(102), name: "Vídeo de otoño" }); first(app, { id: id(3), picture: id(103), client: "cl_choir", name: "Cartel del coro", due: "2027-02-01" });
-  const [last] = app.found({ reads: all, words: [word("reyes")] }).found;
+  const [last] = app.found({ reads: all, words: [word("reyes")], can: both, person: approver }).found;
   assert.deepEqual(last, { id: id(1), title: "Cartel de Reyes", due: "2027-01-03", client: { id: "cl_bakery" }, state: "Aprobada", done: true, picture: { src: "/api/campanas/v1/imagen?v=" + id(101), small: "/api/campanas/v1/miniatura?v=" + id(101), width: 30, height: 40, alt: "Cartel de Reyes, versión 1" } });
   assert.deepEqual([found(all, word("cartel")), found(all, word("video")), found(all, word("aprobada")), found(all, word("pieza"), word("lumbre", "cl_bakery"))],
     [[["Cartel del coro", "Por aprobar"], ["Cartel de Reyes", "Aprobada"]], [["Vídeo de otoño", "Por aprobar"]], [["Cartel de Reyes", "Aprobada"]], [["Vídeo de otoño", "Por aprobar"], ["Cartel de Reyes", "Aprobada"]]]);
   assert.deepEqual([found(bakery, word("coro")), found(bakery, word("x", "cl_choir")), found(none, word("cartel"))], [[], [], []]);
   for (let n = 10; n < 10 + FOUND; n++) first(app, { id: id(n), picture: id(100 + n) });
-  assert.deepEqual([app.found({ reads: all, words: [word("cartel")] }).found.length, app.found({ reads: all, words: [word("cartel")] }).more], [FOUND, true]);
+  // What waits for somebody says it as in Inicio, with its answers, and only to them.
+  const video = (person, can) => app.found({ reads: all, words: [word("video")], can, person }).found[0], row = app.home({ reads: all, can: both, person: approver }).items.find((one) => one.id === id(2));
+  assert.deepEqual([video(approver, both), video(uploader, both).answers, video(approver, { edit: all, approve: none }).answers], [{ ...row, state: "Por aprobar", done: false }, undefined, undefined]);
+  const many = app.found({ reads: all, words: [word("cartel")], can: both, person: approver });
+  assert.deepEqual([many.found.length, many.more], [FOUND, true]);
 });
 
 // ── Who may do what, with the portal in between ──────────────────────────────

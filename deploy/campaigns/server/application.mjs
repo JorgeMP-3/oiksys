@@ -127,19 +127,19 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     /** What is not of their clients does not exist, whether it does or not. */
     const theirs = (client) => { if (!client || !reads.has(client)) throw new Refused(404, "not_found"); return client; };
     if (path === "cliente") return pieces.record(theirs(ask.get("client")));
-    if (path === "buscar") return pieces.found({ reads, words: wordsOf(ask) });
     if (path === "imagen" || path === "miniatura") { theirs(pieces.clientOf(ask.get("v"))); return pieces[path === "imagen" ? "picture" : "small"](ask.get("v")); }
     if (path === "miniaturas") {
       const asked = [...new Set((ask.get("v") ?? "").split(","))];
       if (asked.length > 60) throw new Refused(422, "invalid_request");
       return Object.fromEntries(asked.filter((id) => reads.has(pieces.clientOf(id))).map((id) => [id, Buffer.from(pieces.small(id)).toString("base64")]));
     }
-    const piece = path === "pieza" ? pieces.find(ask.get("item")) : null;
+    const words = path === "buscar" ? wordsOf(ask) : null, piece = path === "pieza" ? pieces.find(ask.get("item")) : null;
     if (path === "pieza") theirs(piece?.client);
     // Whoever may upload or decide and not see is not offered that client: it would be refused.
     const can = await drawn(person);
     if (path === "pieza") return pieces.detail(piece.id, person, can);
     if (path === "inicio") return pieces.home({ reads, can, person });
+    if (words) return pieces.found({ reads, can, person, words });
     return { ...pieces.list({ reads, can, person, client: ask.get("client"), approved: Number(ask.get("aprobadas") ?? 30) }), uploads: [...can.edit].filter((id) => reads.has(id)), waiting };
   }
   async function write(path, req, { person, reads }) {

@@ -181,13 +181,15 @@ const poster = { id: "7", title: "Cartel de otoño", client: { id: "cl_b" }, sta
 
 test("an application that looks by itself is told each word with the clients called so, and finds also what waits for nobody", async () => {
   const visit = (id, due, more) => ({ id, title: "09:30 · Fotos del local", time: "09:30", client: { id: "cl_b" }, due, ...more });
-  const own = page({ "/api/tasks/v1/buscar?word=lumbre+cl_b": foundBy([poster, { ...poster, id: "8", title: "Vídeo", state: "Por aprobar", done: false, picture: undefined, due: "2026-12-31" }]),
+  const nora = "00000000-0000-4000-8000-000000000007", film = { ...poster, id: "8", title: "Vídeo", state: "Por aprobar", done: false, picture: undefined, due: "2026-12-31" };
+  const own = page({ "/api/tasks/v1/buscar?word=lumbre+cl_b": foundBy([poster, film, { ...film, id: "9", person: { id: nora }, asks: "espera tu visto bueno" }]), ["/api/bff/v1/people?ids=" + nora]: { people: [{ id: nora, name: "Nora Vidal" }] },
     "/api/visits/v1/buscar?word=lumbre+cl_b": foundBy([visit("1", "2027-01-20"), visit("2", "2025-11-03", { state: "Vino", done: true })], { more: true }) }, looking);
   own.waiting.ask("Lumbre");
   await settled();
   const { groups, ...rest } = own.find("Lumbre", "m1");
   assert.deepEqual(groups, [
-    { id: "app:tasks", items: [{ title: "Cartel de otoño", context: "Campañas. Obrador Lumbre. Aprobada", url: "/tasks/?item=7", look: { picture: "/api/tasks/v1/miniatura?v=1" } }, { title: "Vídeo", context: "Campañas. Obrador Lumbre. Por aprobar. Vence mañana", url: "/tasks/?item=8", look: { icon: "tasks" } }] },
+    { id: "app:tasks", items: [{ title: "Cartel de otoño", context: "Campañas. Obrador Lumbre. Aprobada", url: "/tasks/?item=7", look: { picture: "/api/tasks/v1/miniatura?v=1" } }, { title: "Vídeo", context: "Campañas. Obrador Lumbre. Por aprobar. Vence mañana", url: "/tasks/?item=8", look: { icon: "tasks" } },
+      { title: "Vídeo", context: "Campañas. Obrador Lumbre. Nora espera tu visto bueno. Vence mañana", url: "/tasks/?item=9", look: { icon: "tasks" } }] },
     { id: "app:visits", items: [{ title: "Fotos del local", context: "Citas. Obrador Lumbre. El 20 de enero, a las 09:30", url: "/visits/?item=1", look: { icon: "visits" } }, { title: "Fotos del local", context: "Citas. Obrador Lumbre. Vino. El 3 de noviembre de 2025, a las 09:30", url: "/visits/?item=2", look: { icon: "visits" } }] }]);
   assert.deepEqual([rest.more, rest.failed, rest.partial], [["Citas"], [], []]);
   // Their rows of Inicio are not read, and nobody is asked twice for the same text.

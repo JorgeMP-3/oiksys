@@ -10,7 +10,7 @@
 // with another mark is dropped before anybody looks through it: of what has been taken from them nothing is found, not even
 // its title. Without a mark nobody knows, and nothing is found either: it says that it could not look there.
 import { homeReads } from "./home-reads.js";
-import { foundOf } from "./application-work.js";
+import { foundOf, namePeople } from "./application-work.js";
 import { addressOf, flat, isAbsent, listsOf, localDay } from "./home-model.js";
 import { namedDay, shortDay } from "./work-dates.js";
 import { fill, fold, MOST } from "./search-model.js";
@@ -90,6 +90,7 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
     const mine = looked = { text, answers: new Map(), asked: new Set(byThemselves) };
     for (const app of lookers) clients().then(async (called) => {
       const { url, cut } = askedOf(app.search, text, called), { found, more } = foundOf(await read(url, { timeout: ANSWERS }), app);
+      await namePeople(read, found.map(({ shows }) => shows));
       return { cut, more, found: found.map((one) => ({ ...one, client: { name: called.get(one.client) ?? "" } })) };
     }).catch((error) => (isAbsent(error) ? { found: [] } : null)).then((answer) => {
       if (looked !== mine) return;
@@ -100,7 +101,7 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
   }
   /** One that an application has found, as a row of Inicio says it. The day of what is done and has no hour says nothing now. */
   function foundItem(app, { title, shows, client, state, done, due, href }, today) {
-    const day = done && !shows.hour ? null : due, { also, ...item } = itemOf({ source: "app:" + app.id, label: app.label, icon: app.icon, href, title, client, context: state, shows: { ...shows, asks: "" }, due: day, urgency: day && day < today ? "late" : "", today });
+    const day = done && !shows.hour ? null : due, { also, ...item } = itemOf({ source: "app:" + app.id, label: app.label, icon: app.icon, href, title, client, context: state, shows, due: day, urgency: day && day < today ? "late" : "", today });
     return item;
   }
 

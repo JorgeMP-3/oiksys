@@ -80,6 +80,19 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
   const shown = (piece, person, can) => ({ id: piece.id, client: piece.client, name: piece.name, due: piece.due, state: stateOf(piece), n: piece.n, picture: piece.picture, file: piece.file,
     at: piece.made_at, own: piece.made_by === person, by: piece.made_by, decision: said(piece, person), good: piece.good ? { n: piece.good, file: piece.good_file } : null, can: doable(piece, person, can) });
 
+  /**
+   * What waits for this person in a piece, as Inicio says it, or null. For whoever may decide, a version that nobody has decided on, with
+   * what they can answer and which version they answer about; for whoever uploaded one, the change that was asked for.
+   */
+  function rowOf(piece, person, can) {
+    const { upload, decide } = doable(piece, person, can), changes = !decide && upload && piece.what === "changes" && piece.made_by === person;
+    if (!decide && !changes) return null;
+    // `context` says it to a portal of before, that knows neither who nor what is asked.
+    const row = { id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client }, picture: pictureOf(piece) };
+    return decide ? { ...row, context: t.home.review(piece.n), text: t.home.look, person: { id: piece.made_by }, asks: t.home.asks, since: iso(piece.made_at), revision: piece.n, answers: t.home.answers(piece.n, piece.file), ...beforeOf(piece) }
+      : { ...row, context: t.home.changes(piece.n), text: piece.text, person: { id: piece.person }, asks: t.home.asksChange, since: iso(piece.decided_at) };
+  }
+
   function together(write) {
     db.exec("BEGIN IMMEDIATE");
     try { const done = write(); db.exec("COMMIT"); return done; } catch (error) { db.exec("ROLLBACK"); throw error; }
@@ -193,27 +206,21 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       return { ...shown(piece, person, can), today: day(), versions: history.all(piece.id).map((row) => ({ n: row.n, picture: row.picture, file: row.file, width: row.width, height: row.height, at: row.made_at, own: row.made_by === person, by: row.made_by, decision: said(row, person) })) };
     },
     /**
-     * The rows of Inicio: what waits for this person. For whoever may decide, a version that nobody has decided on, with what they
-     * can answer and which version they answer about; for whoever uploaded one, the change that was asked for. `recent`, what was
-     * approved since yesterday began. They never carry `completion`: that one does not wait until the picture has been seen.
+     * The rows of Inicio: what waits for this person. `recent`, what was approved since yesterday began. They never carry `completion`: that one does not wait until the picture has been seen.
      */
     home({ reads, can, person }) {
       const all = readable(reads), yesterday = addDays(day(), -1);
       const recent = all.filter((piece) => piece.what === "approve" && localDay(new Date(piece.decided_at)) >= yesterday).sort((a, b) => b.decided_at - a.decided_at).slice(0, RECENT);
-      return { ...work(all.flatMap((piece) => {
-        const { upload, decide } = doable(piece, person, can), changes = !decide && upload && piece.what === "changes" && piece.made_by === person;
-        if (!decide && !changes) return [];
-        // `context` says it to a portal of before, that knows neither who nor what is asked.
-        const row = { id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client }, picture: pictureOf(piece) };
-        return [decide ? { ...row, context: t.home.review(piece.n), text: t.home.look, person: { id: piece.made_by }, asks: t.home.asks, since: iso(piece.made_at), revision: piece.n, answers: t.home.answers(piece.n, piece.file), ...beforeOf(piece) }
-          : { ...row, context: t.home.changes(piece.n), text: piece.text, person: { id: piece.person }, asks: t.home.asksChange, since: iso(piece.decided_at) }];
-      })), recent: recent.map((piece) => ({ id: piece.id, title: piece.name, client: { id: piece.client }, picture: pictureOf(piece), person: { id: piece.person }, state: t.state.approved, at: iso(piece.decided_at) })) };
+      return { ...work(all.map((piece) => rowOf(piece, person, can)).filter(Boolean)), recent: recent.map((piece) => ({ id: piece.id, title: piece.name, client: { id: piece.client }, picture: pictureOf(piece), person: { id: piece.person }, state: t.state.approved, at: iso(piece.decided_at) })) };
     },
-    /** What somebody looks for, approved or not: `words`, each one with the clients that are called so. First what waits, by day, and then what was approved, the last one first. */
-    found({ reads, words }) {
+    /**
+     * What somebody looks for, approved or not: `words`, each one with the clients that are called so. First what waits, by day, and then
+     * what was approved, the last one first. One that waits for this person says it as in Inicio, and can be answered there.
+     */
+    found({ reads, can, person, words }) {
       const all = readable(reads).filter((piece) => words.every(({ word, clients }) => clients.has(piece.client) || plain(`${t.kind} ${piece.name} ${t.state[stateOf(piece)]}`).includes(word)));
       const hits = [...all.filter(({ what }) => what !== "approve"), ...all.filter(({ what }) => what === "approve").sort((a, b) => b.decided_at - a.decided_at)];
-      return { schema_version: "oiksys-work.v1", more: hits.length > FOUND, found: hits.slice(0, FOUND).map((piece) => ({ id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client }, picture: pictureOf(piece), state: t.state[stateOf(piece)], done: piece.what === "approve" })) };
+      return { schema_version: "oiksys-work.v1", more: hits.length > FOUND, found: hits.slice(0, FOUND).map((piece) => ({ ...(rowOf(piece, person, can) ?? { id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client }, picture: pictureOf(piece) }), state: t.state[stateOf(piece)], done: piece.what === "approve" })) };
     },
     /**
      * The block of a client's page: what waits, and which file is the good one of the last piece that was approved. `work`, the pieces
