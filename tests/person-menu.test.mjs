@@ -28,12 +28,12 @@ test("an order may name only installed destinations, clients and published tool 
   for (const is_guest of [true, null, undefined]) assert.equal(personMenu({ user: { is_guest } }), null);
 });
 
-test("views and tools share one deadline and can fail independently", async () => {
+test("views, team links and tools share one deadline and can fail independently", async () => {
   const never = () => new Promise(() => {}), fails = () => { throw new Error("unavailable"); };
-  assert.deepEqual(await preferences(never, () => ["home"], 10), { order: ["home"], tools: [], partial: ["tools"] });
-  assert.deepEqual(await preferences(() => [1], fails, 10), { order: undefined, tools: [1], partial: ["order"] });
-  assert.deepEqual(await preferences(fails, never, 10), { order: undefined, tools: [], partial: ["tools", "order"] });
-  assert.deepEqual(await preferences(() => [], () => undefined, 10), { order: undefined, tools: [], partial: [] }, "nothing of their own is not something missing");
+  assert.deepEqual(await preferences(never, () => ["home"], () => [2], 10), { links: [2], order: ["home"], tools: [], partial: ["tools"] });
+  assert.deepEqual(await preferences(() => [1], fails, never, 10), { links: [], order: undefined, tools: [1], partial: ["order", "links"] });
+  assert.deepEqual(await preferences(fails, never, fails, 10), { links: [], order: undefined, tools: [], partial: ["tools", "order", "links"] });
+  assert.deepEqual(await preferences(() => [], () => undefined, () => [], 10), { links: [], order: undefined, tools: [], partial: [] }, "nothing of their own is not something missing");
 });
 
 test("every icon the frame asks for has its own drawing", async () => {
@@ -69,6 +69,7 @@ test("Plane, the mail and the passwords are in Menú completo for everybody of t
   const page = connected => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: null }, see: () => false, readable: new Set(), connected, workspace: "demo", tools: [] }).data;
   for (const connected of [true, false]) {
     const outside = page(connected).catalogue.find(group => group.id === "applications").items.filter(item => item.out);
+    assert.ok(outside.every(item => item.kind === "link"));
     assert.deepEqual(outside.map(item => item.id), ["plane", "correo", "vault"]);
     assert.ok(outside.every(item => item.href.startsWith("https://") && item.about && ICONS[item.icon]), "each with its address, its words and its drawing");
   }
@@ -78,6 +79,9 @@ test("Menú completo says which module does not answer and why the tools are not
   const person = { name: "Ana", role: "Admin" }, foot = [{ id: "all", label: "Menú completo", href: "/next/todo/", icon: "all" }, { id: "help", label: "Ayuda", href: "/next/guias/", icon: "help" }];
   const items = [{ id: "crm", label: "CRM", href: "/crm/", icon: "crm", health: "crm" }, { id: "boards", label: "Tableros", href: "/tableros/", icon: "boards" }];
   const page = current => writeFrame(`<body data-ok-current="${current}"><nav><!--ok:menu--></nav><footer><!--ok:foot--></footer><main><!--ok:catalogue--></main></body>`, { person, menu: [], foot, data: { catalogue: [{ id: "applications", items }] } });
+  const missing = writeFrame("<main><!--ok:catalogue--></main>", { person, menu: [], foot,
+    data: { catalogue: [{ id: "applications", items: [] }], partial: ["links"] } });
+  assert.match(missing, /enlaces del equipo.*Reintentar/);
   const main = page("all").split("<main>")[1];
   assert.match(main, /href="\/crm\/" data-ok-health="crm"/);
   assert.equal(main.match(/data-ok-health/g).length, 1);

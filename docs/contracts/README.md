@@ -75,6 +75,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-mcp-connect-v1`](oiksys-mcp-connect-v1.md) | How a person connects their agent | Off: `OIKSYS_MCP_CONNECT` |
 | [`oiksys-app-reads-v1`](oiksys-app-reads-v1.md) | An agent reads installed applications for its person | Off until allowed per connection and declaration |
 | [`oiksys-task-proposals-v1`](oiksys-task-proposals-v1.md) | A personal agent prepares a task change | Separate grants and a single decision in Inicio |
+| [`oiksys-proposals-v1`](oiksys-proposals-v1.md) | An agent prepares a change in any program that declares it, and one yes of its person does all of it | Being built: only the declaration is checked |
 | [`oiksys-agent-connections-v1`](oiksys-agent-connections-v1.md) | Which agents are connected, and how they are cut off | Off: `OIKSYS_AGENTS_ORIGIN` |
 | [`oiksys-agents-v2`](oiksys-agents-v2.md) | An agent with an identity of its own | Off: `PLANE_MCP_AGENTS_V2_ENABLED` |
 | [`nexo-oauth-v1`](../../mcp/docs/contracts/nexo-oauth-v1.md) | The portal's sign-in through the connector | In force |

@@ -26,7 +26,7 @@ test("an appointment is written once, is seen only with its client and leaves In
   app.make({ id: id(2), client: "cl_b", date: TODAY, time: "08:00", reason: "Ensayo" }, bea);
   app.make({ id: id(3), client: "cl_a", date: addDays(TODAY, 3), time: "17:00", reason: "Segunda clase" }, ana);
   assert.deepEqual(app.home({ reads: all, can }).items.map(({ title, client }) => [title, client]), [["08:00 · Ensayo", { id: "cl_b" }], ["09:15 · Primera clase", { id: "cl_a" }]]);
-  assert.deepEqual(app.home({ reads: new Set(["cl_a"]), can: { ...can, arrive: none } }).items, [{ id: id(1), title: "09:15 · Primera clase", due: TODAY, client: { id: "cl_a" } }]);
+  assert.deepEqual(app.home({ reads: new Set(["cl_a"]), can: { ...can, arrive: none } }).items, [{ id: id(1), title: "09:15 · Primera clase", due: TODAY, time: "09:15", person: { id: ana }, client: { id: "cl_a" } }]);
 
   assert.deepEqual(app.arrive({ id: id(1), revision: 0, done: true }, ana), { revision: 1, done: true });
   assert.throws(() => app.arrive({ id: id(1), revision: 0, done: true }, bea), refused(409), "somebody pressed first");
@@ -34,7 +34,8 @@ test("an appointment is written once, is seen only with its client and leaves In
   assert.throws(() => app.arrive({ id: id(3), revision: 0, done: true }, ana), refused(404), "not before the day");
   assert.deepEqual(app.home({ reads: all, can }).items.map((row) => row.id), [id(2)]);
   assert.deepEqual(app.record("cl_a"), { schema_version: "oiksys-work.v1", client_id: "cl_a", items: [
-    { label: "Última cita", text: "28 dic · 09:15 · Primera clase" }, { label: "Próxima cita", text: "31 dic · 17:00 · Segunda clase" }] });
+    { label: "Última cita", text: "28 dic · 09:15 · Primera clase" }, { label: "Próxima cita", text: "31 dic · 17:00 · Segunda clase" }],
+    work: [{ id: id(3), title: "17:00 · Segunda clase", due: "2026-12-31", time: "17:00", person: { id: ana }, state: "Próxima cita" }, { id: id(1), title: "09:15 · Primera clase", due: TODAY, time: "09:15", person: { id: ana }, state: "Última cita", done: true }] });
   assert.deepEqual(app.arrive({ id: id(1), revision: 1, done: false }, ana), { revision: 2, done: false });
 
   const week = app.list({ from: TODAY, reads: new Set(["cl_a"]), can: { edit: none, arrive: all }, person: bea });
@@ -200,20 +201,34 @@ test("Inicio writes the names that an application does not know, only of the cli
   assert.deepEqual(await rowsOf([item("1", { id: "cl_a" })], null), [[""], 2, [""]], "without the names, the row is there");
 });
 
-test("the agent skips an unmarked earlier slot, even though its arrival can still be recorded", () => {
+test("the client page and the agent skip unmarked past appointments even when arrival can still be recorded", () => {
   let clock = new Date(2026, 11, 28, 12, 0);
   const app = book(new DatabaseSync(":memory:"), { retention: 30, day: () => localDay(clock), now: () => clock.getTime() });
   const put = (n, date, time) => app.make({ id: id(n), client: "cl_a", date, time, reason: "Clase" }, ana);
   put(1, TODAY, "11:59");
   assert.equal(app.next("cl_a"), null);
+  assert.deepEqual(app.record("cl_a").items, [{ label: "Última sin marcar", text: "28 dic · 11:59 · Clase" }]);
   put(2, TODAY, "12:01");
   put(3, TODAY, "12:30");
   put(4, addDays(TODAY, 1), "08:15");
   app.arrive({ id: id(2), revision: 0, done: true }, ana);
   assert.deepEqual(app.next("cl_a"), { date: TODAY, time: "12:30" });
+  assert.equal(app.ofClient("cl_a").id, id(3));
   clock = new Date(2026, 11, 28, 12, 30);
   assert.deepEqual(app.next("cl_a"), { date: addDays(TODAY, 1), time: "08:15" });
-  assert.equal(app.ofClient("cl_a").id, id(1));
+  assert.equal(app.ofClient("cl_a").id, id(4));
+  assert.deepEqual(app.record("cl_a").items, [
+    { label: "Última cita", text: "28 dic · 12:01 · Clase" },
+    { label: "Última sin marcar", text: "28 dic · 12:30 · Clase" },
+    { label: "Próxima cita", text: "29 dic · 08:15 · Clase" },
+  ]);
+  // Drawn, they are the same three, and the one without a mark only waits for somebody on its own day.
+  const drawn = () => app.record("cl_a").work.map(({ id: one, state, done }) => [one, state, done === true]);
+  assert.deepEqual(drawn(), [[id(4), "Próxima cita", false], [id(3), "Última sin marcar", false], [id(2), "Última cita", true]]);
+  clock = new Date(2026, 11, 29, 9, 0);
+  assert.deepEqual(drawn(), [[id(4), "Última sin marcar", false], [id(2), "Última cita", true]]);
+  clock = new Date(2026, 11, 30, 9, 0);
+  assert.deepEqual(drawn(), [[id(4), "Última sin marcar", true], [id(2), "Última cita", true]]);
 });
 
 test("a Citas agent can only read the next time for the one client in both live lists", async t => {

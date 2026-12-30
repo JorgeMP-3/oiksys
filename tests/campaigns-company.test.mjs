@@ -7,7 +7,7 @@ import { companyWithCampaigns } from "../test-support/company-with-campaigns.mjs
 import { firstDay } from "../test-support/company-with-appointments.mjs";
 import { browsers, keyboard, openOn } from "../test-support/work-browser.mjs";
 
-const start = await companyWithCampaigns({ after }), TODAY = "2026-12-29", BAKERY = "Panadería Calamiga";
+const start = await companyWithCampaigns({ after }), TODAY = "2026-12-29", BAKERY = "Panadería Calamiga", OTHER = "Mateo Lino";
 const all = (action, app = "campaigns") => ({ kind: "rol", role: "member", app, action, clients: "*" });
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 /** A picture of one colour, `[red, green, blue, opacity]`, as a program would write it. */
@@ -107,8 +107,15 @@ for (const { name, wide, launch, context } of browsers()) {
       for (const who of ["marta", "nora"]) {
         await enter(who, "/campanas/");
         await page.getByRole("link", { name: /Cartel de Reyes.*cartel-reyes-v2\.png/ }).click();
-        assert.match(await said(piece(page).locator(".ok-alert.is-good").first()), /^La buena es la versión 2 cartel-reyes-v2\.png Aprobada por (ti|otra persona), hoy a las /);
+        assert.match(await said(piece(page).locator(".ok-alert.is-good").first()), new RegExp(`^La buena es la versión 2 cartel-reyes-v2\\.png Aprobada por ${who === "marta" ? "ti" : OTHER}, hoy a las `));
       }
+      // Whoever did each thing is said by their name, and by nobody's when the portal cannot say it.
+      assert.match(await said(piece(page).locator(".cam-versions")), new RegExp(`Subida por ti, .*Cambios pedidos por ${OTHER} en la versión 1`));
+      await enter("marta", "/campanas/");
+      await page.route("**/api/bff/v1/people?*", (route) => route.fulfill({ status: 404, json: {} }));
+      await page.getByRole("link", { name: /Cartel de Reyes/ }).click();
+      await piece(page).getByText("Subida por otra persona", { exact: false }).first().waitFor();
+      await page.unroute("**/api/bff/v1/people?*");
       assert.deepEqual(company.pieces.home({ reads: { has: () => true }, can: { edit: new Set(), approve: new Set() }, person: "" }).items, []);
     });
 

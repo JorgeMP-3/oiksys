@@ -121,7 +121,7 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     /** What is not of their clients does not exist, whether it does or not. */
     const theirs = (client) => { if (!client || !reads.has(client)) throw new Refused(404, "not_found"); return client; };
     if (path === "cliente") return pieces.record(theirs(ask.get("client")));
-    if (path === "imagen") { theirs(pieces.clientOf(ask.get("v"))); return pieces.picture(ask.get("v")); }
+    if (path === "imagen" || path === "miniatura") { theirs(pieces.clientOf(ask.get("v"))); return pieces[path === "imagen" ? "picture" : "small"](ask.get("v")); }
     if (path === "miniaturas") {
       const asked = [...new Set((ask.get("v") ?? "").split(","))];
       if (asked.length > 60) throw new Refused(422, "invalid_request");
@@ -141,7 +141,7 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     await must(person, path === "decision" ? "aprobar" : "editar", client);
     return path === "pieza" ? [201, pieces.make(body, person)] : path === "version" ? [201, pieces.add(body, person)] : [200, pieces.decide(body, person)];
   }
-  const READS = new Set(["lista", "pieza", "imagen", "miniaturas", "inicio", "cliente"]), WRITES = new Set(["subida", "pieza", "version", "decision"]);
+  const READS = new Set(["lista", "pieza", "imagen", "miniatura", "miniaturas", "inicio", "cliente"]), WRITES = new Set(["subida", "pieza", "version", "decision"]);
 
   return async (req, res) => {
     const json = (status, body, headers = {}) => res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
@@ -162,7 +162,7 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
       if (!(req.method === "GET" ? READS : req.method === "POST" ? WRITES : new Set()).has(path)) throw new Refused(405, "method_not_allowed");
       if (req.method === "POST") return json(...(path === "subida" ? await upload(req, url.searchParams, who, began) : await write(path, req, who)));
       const answer = await read(path, url.searchParams, who);
-      return path === "imagen" ? res.writeHead(200, PICTURE).end(answer) : json(200, answer);
+      return ["imagen", "miniatura"].includes(path) ? res.writeHead(200, PICTURE).end(answer) : json(200, answer);
     } catch (error) {
       // What is still arriving is not waited for: the connection ends with the answer.
       const headers = req.complete ? {} : { connection: "close" };
