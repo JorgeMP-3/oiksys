@@ -17916,7 +17916,7 @@
           "x-oiksys-sin-capacidad": "Only its person sees what was proposed, and each request is decided by their permission on that client; it is a page of the portal, not a catalogue capability.",
           "responses": {
             "200": {
-              "description": "The text as it is now, or null if it was deleted since",
+              "description": "The text as it is now",
               "content": {
                 "application/json": {
                   "schema": {
@@ -17931,14 +17931,7 @@
                         "const": "oiksys.proposed-texts.v1"
                       },
                       "text": {
-                        "oneOf": [
-                          {
-                            "$ref": "#/components/schemas/ContextTextMay"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "$ref": "#/components/schemas/ContextTextMay"
                       }
                     }
                   }
