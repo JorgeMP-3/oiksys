@@ -607,7 +607,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await panel(page).getByText("El vídeo no se ha podido cargar.").waitFor();
       assert.ok(await panel(page).getByRole("button", { name: "Reintentar" }).isVisible());
       await panel(page).getByRole("link", { name: "Dónde está ahora cada cosa" }).click();
-      await panel(page).getByRole("heading", { name: "La interfaz nueva" }).waitFor();
+      await panel(page).getByRole("heading", { name: "Qué hay en cada sitio" }).waitFor();
     });
 
     open("the address of the news opens them, and says so when there are none", "ok", async ({ page, go }) => {
