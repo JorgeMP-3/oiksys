@@ -79,11 +79,11 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const key = (name) => html`<kbd aria-hidden="true">${name}</kbd>`;
 
   // ── What each one says ────────────────────────────────────────────────────
-  const dayOf = (row) => (row.due ? forDay(row.due, row.today) : "");
+  const dayOf = (row) => (row.due ? forDay(row.due, row.today) : ""), isPast = (row) => home.lists().past.some((one) => one.key === row.key);
   /** The line under its name: who is waiting and for when, or what is known of it. */
   function lineOf(row) {
     const { person, asks, hour } = row.shows ?? {}, day = dayOf(row), days = row.due ? daysTo(row) : 0, late = row.urgency === "late", app = row.out ? T.home.sources.notifications : "";
-    if (hour && day) return I.at(I.for(namedDay(row.due, row.today) || day), hour);
+    if (hour && day) return (isPast(row) ? I.wasAt : I.at)(I.for(namedDay(row.due, row.today) || day), hour);
     if (person?.name && asks) return row.due ? I.needs(I.given(person.name), days, day) : I.asks(I.given(person.name), asks);
     if (late) return html`<em data-late>${I.expired(day)}</em>${app ? `, en ${app}` : ""}`;
     const said = [row.urgent ? I.urgent : "", day && row.source !== "handed" ? I.for(day) : "", row.kind === "work" ? "" : besides(row), row.kind === "notice" ? agoMoment(row.at) : "", row.shared ? t.team : ""].filter(Boolean);
@@ -176,7 +176,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       ${mine && above.length ? html`<p class="ok-own-note" role="status"><span>${above.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(above.map(({ id }) => t.moreNames[id]))) : t.moreIn[above[0].id][0]}</span>${above.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${none ? nothing : rows(shown)}
       ${hidden.size ? html`<button class="ok-older" type="button" @click=${() => { set({ pending: true }); focusRow(pending[FEW].key, true); }}>${t.unconfirmed.more} <span>${t.unconfirmed.left(rest)}</span></button>` : rest ? html`<p class="ok-list-note">${t.unconfirmed.rest(rest)}</p>` : nothing}
-      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked || away.length || (mine && lists.coming.length) ? nothing : empty(mine ? ["", (home.lacking().length ? t.unseen(named(home.lacking())) : t.empty.mine)[1]] : t.empty[view])}${mine ? start() : nothing}`}
+      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked || away.length || (mine && (lists.coming.length || lists.past.length)) ? nothing : empty(mine ? ["", (home.lacking().length ? t.unseen(named(home.lacking())) : t.empty.mine)[1]] : t.empty[view])}${mine ? start() : nothing}`}
+      ${mine && lists.past.length ? html`<h3 class="ok-turns-later">${I.pastName}</h3>${rows(lists.past)}` : nothing}
       ${away.length ? html`<h3 class="ok-turns-later">${I.laterName}</h3>${rows(away, true)}` : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? html`<section aria-labelledby="ok-g-seen"><h3 class="ok-turns-later" id="ok-g-seen">${t.seen}</h3>${rows(lists.seen)}</section>` : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
       ${mine ? sources.map(([id, source]) => (!source.next ? nothing : source.failed ? listProblem(t.olderDown, () => home.load(id, true)) : html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older(source.beyond)}</button>`)) : nothing}
@@ -259,7 +260,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const mainLink = (label, href, out = false) => html`<a class="ok-btn is-primary" data-ok-main href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}>${label}${key(I.enter)}</a>`;
   /** What puts it off until another moment, or brings back what was put off. */
   const whenLater = (row) => (later.until(row.key) && home.later().some((one) => one.key === row.key) ? button({ label: I.bring, click: () => bring(row) })
-    : home.lists().coming.some((one) => one.key === row.key) ? nothing
+    : row.shows?.hour ? nothing
     : html`<span class="ok-lead-later">${menu({ title: I.when, trigger: { label: html`${I.later}${key("M")}` }, items: momentsOf(row).map(({ id, until }) => ({ id, label: I.moments[id][0], hint: I.moments[id][1], run: () => putOff(row, until) })) })}</span>`);
   function does(row) {
     const state = home.state(), busy = state.busy.has(row.key), has = (id) => row.actions.includes(id), page = pageOfClient(row.client), picture = row.shows?.picture, out = [];

@@ -28,6 +28,8 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
   const works = new Map(), queue = [];
   let going = 0;
   const everyRow = () => { const lists = home.lists(); return [...flat(lists, "mine"), ...lists.coming, ...home.later()]; };
+  // Its hour is past: it is still one of the hours of today, and not what comes next with its client.
+  const ofToday = () => [...home.lists().coming, ...home.lists().past, ...home.later()];
   /** What is already here is not asked for again: the piece that waits, or the one that was done last. */
   const seenOf = (id, rows) => rows.find((row) => row.client?.id === id && row.shows?.picture)?.shows.picture ?? home.recent().find((one) => one.client?.id === id && one.picture)?.picture ?? null;
   async function workOf(id) {
@@ -82,7 +84,7 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
       <li><a href=${PAGES.all}><span class="ok-programs-sign is-all">${icon("apps")}</span><span><b>${I.all}</b><small>${I.allAbout}</small></span></a></li></ul></section>`;
   }
   return {
-    draw() { if (!home.state().together) return nothing; const rows = everyRow(); return html`${day(rows)}${their(rows)}${recent()}${programs()}`; },
+    draw() { if (!home.state().together) return nothing; const rows = everyRow(); return html`${day(ofToday())}${their(rows)}${recent()}${programs()}`; },
     /** After the rows are in sight, and only for the clients that are: the latest work of whoever has none here. */
     follow() {
       const all = clients();
