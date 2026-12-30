@@ -41,6 +41,8 @@ export function plain(value, max, allowed) {
   return text;
 }
 export const iso = at => new Date(Number(at)).toISOString();
+/** Who said it and which day, only when somebody knows one of them. */
+const saidOf = (by, on) => by || on ? { said: { by, on } } : {};
 
 // The page and search see the same two versions, even after an edit or another confirmation.
 const VERSIONS = `FROM oiksys_context c
@@ -100,17 +102,17 @@ export class ContextStore {
   }
 
   async texts(tx, clientId, id = null) {
-    const rows = await tx.query(`SELECT c.id, c.author AS owner, v.version, v.title, v.body, v.author, v.at,
-        k.version AS k_version, k.title AS k_title, k.body AS k_body, k.author AS k_author, k.at AS k_at, k.person, k.confirmed_at
+    const rows = await tx.query(`SELECT c.id, c.author AS owner, v.version, v.title, v.body, v.author, v.at, v.said_by, v.said_on,
+        k.version AS k_version, k.title AS k_title, k.body AS k_body, k.author AS k_author, k.at AS k_at, k.said_by AS k_said_by, k.said_on AS k_said_on, k.person, k.confirmed_at
       ${VERSIONS}
       WHERE c.client_id = $1${id ? " AND c.id = $2" : ""} ORDER BY c.created_at, c.id`, id ? [clientId, id] : [clientId]);
     const who = await this.people(tx, rows.flatMap(row => [row.author, row.k_author, row.person]));
     return rows.map(row => {
       const confirmed = row.k_version === null ? null : { by: who(row.person), at: iso(row.confirmed_at) }, last = row.k_version === row.version;
       return { owner: row.owner, writtenBy: row.author, view: {
-        id: row.id, version: row.version, title: row.title, text: row.body, written_by: who(row.author), written_at: iso(row.at),
+        id: row.id, version: row.version, title: row.title, text: row.body, ...saidOf(row.said_by, row.said_on), written_by: who(row.author), written_at: iso(row.at),
         confirmed: last ? confirmed : null, holds_today: last && this.day(row.confirmed_at) === this.day(this.now()) ? true : null,
-        last_confirmed: confirmed && !last ? { version: row.k_version, title: row.k_title, text: row.k_body,
+        last_confirmed: confirmed && !last ? { version: row.k_version, title: row.k_title, text: row.k_body, ...saidOf(row.k_said_by, row.k_said_on),
           written_by: who(row.k_author), written_at: iso(row.k_at), confirmed } : null } };
     });
   }
@@ -185,8 +187,9 @@ export class ContextStore {
     return this.one(tx, access, person, owner, clientId, id);
   }
   /** Keeps the words with their author and says which version they are. **It asks for no permission:** the caller holds the lock and has
-   * asked. There are two: `write`, and the approval of a request (oiksys.requests.v1), where the author and the moment are those of the draft. */
-  async keep(tx, author, clientId, id, { version, title, text }, at) {
+   * asked. There are three: `write`, the approval of a request (oiksys.requests.v1), where the author and the moment are those of the draft, and the
+   * yes to what an agent proposed (oiksys.proposed-texts.v1), the only one that brings `said`: who said it and which day. */
+  async keep(tx, author, clientId, id, { version, title, text, said = null }, at) {
     const [last] = await this.texts(tx, clientId, id);
     // The same words again are the save whose answer was lost, or a save of nothing: the confirmation stays.
     if (last && last.view.title === title && last.view.text === text) return last.view.version;
@@ -196,7 +199,7 @@ export class ContextStore {
       if (version !== 0 || (await tx.query("SELECT 1 FROM oiksys_context_deletions WHERE id=$1", [id])).length
         || !await tx.run("INSERT INTO oiksys_context VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [id, clientId, author, at])) fail(404, "not_found");
     }
-    await tx.run("INSERT INTO oiksys_context_versions VALUES ($1, $2, $3, $4, $5, $6)", [id, version + 1, title, text, author, at]);
+    await tx.run("INSERT INTO oiksys_context_versions (context_id, version, title, body, author, at, said_by, said_on) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)", [id, version + 1, title, text, author, at, said?.by ?? null, said?.on ?? null]);
     return version + 1;
   }
   async confirm(tx, person, owner, clientId, id, { version }) {
