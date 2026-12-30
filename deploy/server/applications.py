@@ -404,7 +404,7 @@ def additions(previous, manifest):
     return new, routes, changes
 
 
-def confirm_update(manifest, address, actions, routes, reads, changes, previous):
+def confirm_update(manifest, address, actions, routes, reads, changes, previous, *, private_ip=None):
     text = way_out.TEXT
     way_out.package_line(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
     for line in changes.texts:
@@ -431,7 +431,7 @@ def confirm_update(manifest, address, actions, routes, reads, changes, previous)
         print(text["grant"])
     describe_reads(reads, read_keys(previous))
     if routes:
-        way_out.describe(manifest, address, routes, include_steps=first_outside)
+        way_out.describe(manifest, address, routes, include_steps=first_outside, private_ip=private_ip)
         if any(action not in actions for rule in routes
                for action in ([rule["accion"]] if "accion" in rule else rule["campos"].values())):
             print(text["existing"])
@@ -482,21 +482,20 @@ def prepare(state, revision, args):
         if not isinstance(name, str) or not re.fullmatch("[a-z][a-z0-9-]{1,30}[a-z0-9]", name):
             raise ValueError("Check the application name.")
         module = site / "modules" / name
+        if updating and (name != args.id or name not in policies):
+            raise ValueError("Choose an installed application matching the package name.")
+        if adding and (name in policies or module.exists()):
+            raise ValueError("This name already belongs to an application.")
+        accepted, private_ip = way_out.accept(manifest, args.outside, read(state / "settings.json")["LAB"] == "1",
+                                              state / "release", private_outside=args.private_outside, current=policies.get(name, {}))
         if updating:
-            if name != args.id or name not in policies:
-                raise ValueError("Choose an installed application matching the package name.")
             previous = read(module / MANIFEST)
-            address = policies[name].get("outside")
-            if address and args.outside is not None and args.outside != address:
-                raise ValueError(way_out.TEXT["sameAddress"])
-            if not address:
-                address = args.outside
-                accepted = way_out.accept(manifest, address, read(state / "settings.json")["LAB"] == "1", state / "release")
-                if address:
-                    if (state / way_out.KEEP / name).exists() or (way_out.KEYS / name).exists():
-                        raise ValueError(way_out.TEXT["oldKeys"])
-                    policies[name].update(accepted)
-                    store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
+            address = accepted.get("outside")
+            if address and "outside" not in policies[name]:
+                if (state / way_out.KEEP / name).exists() or (way_out.KEYS / name).exists():
+                    raise ValueError(way_out.TEXT["oldKeys"])
+                policies[name].update(accepted)
+                store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
             store(pending / "original.json", manifest_bytes(module))
             store(module / MANIFEST, content)
             route = next(row for row in catalogue(site, revision, names) if row["id"] == name)
@@ -509,15 +508,12 @@ def prepare(state, revision, args):
             if reads:
                 store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
             if actions or routes or reads or any(changes):
-                confirm_update(manifest, address, actions, routes, reads, changes, previous)
+                confirm_update(manifest, address, actions, routes, reads, changes, previous, private_ip=private_ip)
                 store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
                 route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
             store(pending / "plan", json.dumps(route).encode())
             flush_filesystem(pending)
             return
-        if name in policies or module.exists():
-            raise ValueError("This name already belongs to an application.")
-        accepted = way_out.accept(manifest, args.outside, read(state / "settings.json")["LAB"] == "1", state / "release")
         module.mkdir(parents=True)
         for directory in (module.parent, module):
             directory.chmod(0o755)
@@ -549,7 +545,7 @@ def prepare(state, revision, args):
             os.chown(data, 1000, 1000)
         store(package / "credential", secrets.token_hex(40).encode(), private=True)
         if "outside" in route:
-            way_out.describe(manifest, route["outside"])
+            way_out.describe(manifest, route["outside"], private_ip=private_ip)
     # The name of the retired folder is chosen once: a change that is cut and resumed leaves one.
     store(pending / "plan", json.dumps({"id": name, "add": adding, "path": route["path"], "retired": name + "-" + secrets.token_hex(8),
                                         "page": route["page"], "digest": args.digest if adding else None}).encode())

@@ -57,9 +57,11 @@ def describe_steps(steps):
         package_line(f"  {number}. {step}")
 
 
-def describe(manifest, address=None, routes=None, *, include_steps=True):
+def describe(manifest, address=None, routes=None, *, include_steps=True, private_ip=None):
     """What whoever installs reads before accepting it."""
     out = manifest["servidor"]["salida"]
+    if address:
+        print(TEXT["privateRoute"].format(ip=private_ip) if private_ip else TEXT["publicRoute"], flush=True)
     package_line(TEXT["goes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
     if out["clave"]["de"] == "empresa":
         for route in routes or out["rutas"]:
@@ -75,35 +77,63 @@ def describe(manifest, address=None, routes=None, *, include_steps=True):
         describe_steps(out["clave"]["pasos"])
 
 
-def accept(manifest, address, lab, release):
-    """Refuses what cannot be accepted. The reader of the manifest checks the shape of the address (devkit/modules/application.mjs)."""
+def accept(manifest, address, lab, release, *, private_outside, current):
+    """Check the operator's choice against the saved policy and files. Only the policy goes into roles.json."""
+    saved = current.get("outside")
+    if saved and address is not None and address != saved:
+        raise ValueError(TEXT["sameAddress"])
+    address = saved or address
     declares = "salida" in manifest.get("servidor", {})
     if declares and not address:
         raise ValueError(TEXT["needsAddress"])
-    if address and not declares:
+    if (address or private_outside) and not declares:
         raise ValueError(TEXT["noWayOut"])
     if address and not address.startswith("https://") and not (lab and address.startswith("http://")):
         raise ValueError(TEXT["onlyHttps"])
     if address and not supported(release):
         raise ValueError(TEXT["updateFirst"])
     name = manifest["nombre"]
-    if address and (release.parent / "private-outside" / name).exists():
-        private_target(release.parent, name, address)
-        return {"outside": address, "private_outside": True}
-    return {"outside": address} if address else {}
+    folder = release.parent / "private-outside" / name
+    was_private = current.get("private_outside") is True
+    # Only a missing entry means public DNS. A dangling link or a failed lookup must stop the command.
+    if not (private_outside or was_private or folder.parent.is_symlink()):
+        try:
+            folder.lstat()
+        except FileNotFoundError:
+            return ({"outside": address} if address else {}), None
+        except OSError as error:
+            raise ValueError(TEXT["privateHost"].format(name=name)) from error
+    if not declares:
+        raise ValueError(TEXT["unusedPrivate"].format(name=name))
+    try:
+        key = manifest["servidor"]["salida"]["clave"]["de"]
+    except (KeyError, TypeError) as error:
+        raise ValueError(TEXT["privateKeyType"]) from error
+    if key != "persona":
+        raise ValueError(TEXT["companyPublic"].format(name=name))
+    if saved and not was_private:
+        raise ValueError(TEXT["fixedPublic"].format(name=name))
+    if not (private_outside or was_private):
+        raise ValueError(TEXT["unexpectedPrivate"].format(name=name))
+    _, ip, _ = private_target(release.parent, name, address)
+    return {"outside": address, "private_outside": True}, ip
 
 
 def private_target(state, name, address):
     """Only operator-supplied settings. Never fall back to public DNS on an unreadable private route."""
     folder = state / "private-outside" / name
     try:
+        # A backup would preserve a symlink without the settings it points to.
+        ca, mapping = folder / "root.crt", folder / "host"
+        if folder.parent.is_symlink() or folder.is_symlink() or any(
+                file.is_symlink() or not file.is_file() for file in (mapping, ca)):
+            raise ValueError()
         url = urlsplit(address)
-        host, ip = (folder / "host").read_text().split()
+        host, ip = mapping.read_text().split()
         target = ipaddress.IPv4Address(ip)
         networks = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
         if url.scheme != "https" or host != url.hostname or not any(target in ipaddress.ip_network(net) for net in networks):
             raise ValueError()
-        ca = folder / "root.crt"
         ssl.create_default_context(cafile=str(ca))
         return host, str(target), ca
     except (ValueError, OSError, TypeError) as error:
