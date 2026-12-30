@@ -108,7 +108,7 @@ export function repositories({ address, key, app = false, fetchImpl = fetch, lim
       return { versions, more, nearly: last && versions.every(({ version }) => after(last.at, version.split(".").map(Number))) ? last.name : null };
     },
     // Follow every parent, including both sides of a merge. Stop at a commit already checked in this look.
-    async files({ id, name }, commit) {
+    async files({ id, name }, commit, onMessage) {
       const base = `/repos/${owner}/${name}`, pending = [commit], visited = new Set(), clean = new Set();
       let files;
       while (pending.length) {
@@ -119,6 +119,7 @@ export function repositories({ address, key, app = false, fetchImpl = fetch, lim
         const info = await ask(base + "/git/commits/" + sha);
         if (info?.sha !== sha || !Array.isArray(info.parents) || typeof info.message !== "string") throw down("unreachable");
         if (secretErrors("commit", Buffer.from(info.message)).length) throw refuse("secret");
+        if (sha === commit) onMessage?.(info.message);
         for (const parent of info.parents) {
           if (typeof parent?.sha !== "string" || !SHA.test(parent.sha)) throw down("unreachable");
           pending.push(parent.sha);
