@@ -176,4 +176,19 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await page.getByText("Copiar enlace", { exact: true }).waitFor();
     assert.equal(await page.getByText(/^(Cambiar logo|Añadir a alguien|Cambiar nombre|Archivar)/).count(), 0);
   });
+
+  open("whoever may see only who the client is reads it once, and who gives the rest; a client with nothing yet says another thing", "dueno", async ({ page, go, api, as }) => {
+    const { users } = (await api("/api/admin/people")).body, reader = users.find((one) => one.display_name === "Nora Vidal").id, { version } = (await api("/api/admin/permisos")).body, only = page.locator(".ok-cl-do").getByText("solo puedes ver quién es");
+    const none = [["context", "leer"], ["context", "editar"], ["campaigns", "leer"], ["campaigns", "editar"], ["appointments", "leer"], ["appointments", "editar"], ["plane-tasks", "leer"]].map(([app, action]) => ({ kind: "persona", user_id: reader, app, action, clients: [] }));
+    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: none })).status, 200);
+    const { id: empty } = (await api("/api/admin/client-registry", "POST", { name: "Taller Sin Nada" })).body;
+    await page.goto(`${company.address}/next/clientes/?cliente=${empty}`);
+    await page.getByText("Todavía no hay piezas de este cliente.").waitFor();
+    assert.equal(await only.count(), 0);
+    await as("nora");
+    await go();
+    await only.waitFor();
+    assert.equal((await page.locator(".ok-cl-do").innerText()).trim(), "De este cliente solo puedes ver quién es. Si necesitas más, pídeselo a Marta Roble.");
+    assert.deepEqual([await page.locator(".is-lacking").count(), await page.locator(".ok-cl-known").count()], [0, 0]);
+  });
 });

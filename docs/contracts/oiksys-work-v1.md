@@ -625,7 +625,8 @@ has no link with Plane, what waits there is not beside the names and some client
 and which clients also have figures in another currency or counted in another way, which are on their page. The filter is there
 with more than four clients, and with any number while the address has `buscar`.
 
-**Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, and when they see no client.
+**Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, when they see no client, and, in the page of one, when what is known and every
+application answer 403 or 404: «De este cliente solo puedes ver quién es». A client with nothing yet is another thing, and says that.
 The names are the ones of [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), without the person who is looking;
 until they come, and without them, «quien administra», or «un propietario» for whoever administers too. A role without the block of Anuncios is told nothing.
 
