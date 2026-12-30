@@ -9,7 +9,8 @@ let demo;
 before(async () => { demo = await startExample({ port: 0, signIn: true }); });
 after(() => demo?.close());
 
-const PAGES = ["/next/", "/next/guias/", "/next/guias/?ver=problemas", "/next/guias/?noticias=ok&ver=novedades"];
+// Inicio has rows of its own, with the picture of each thing.
+const PAGES = ["/next/guias/", "/next/guias/?ver=problemas", "/next/guias/?noticias=ok&ver=novedades"];
 /** Of each row: its height, the lines of what it says and the room that the text leaves above and below. */
 const rows = (page) => page.evaluate(() => [...document.querySelectorAll(".ok-row:not(.is-plain)")].filter((row) => row.querySelector(".ok-row-main") && row.checkVisibility()).map((row) => {
   const own = row.getBoundingClientRect(), range = document.createRange(), texts = [...row.querySelectorAll(".ok-row-main b, .ok-row-context")].filter((one) => one.checkVisibility()).map((one) => { range.selectNodeContents(one); return [one.getBoundingClientRect(), one.matches("b") ? 18.2 : 17.55]; });
@@ -22,7 +23,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
     let browser;
     before(async () => { browser = await launch(); });
     after(() => browser?.close());
-    test("a row of two lines has the same room on every page, and one of a line stays as it was", (t) => openOn(t, { browser, context: { ...context, viewport: { width: 1280, height: 860 } }, origin: demo.address, path: "/next/?rol=admin", ready: ".ok-row" }, async ({ page }) => {
+    test("a row of two lines has the same room on every page, and one of a line stays as it was", (t) => openOn(t, { browser, context: { ...context, viewport: { width: 1280, height: 860 } }, origin: demo.address, path: "/next/guias/?rol=admin", ready: ".ok-row" }, async ({ page }) => {
       const long = [];
       for (const path of PAGES) {
         await page.goto(demo.address + path);
