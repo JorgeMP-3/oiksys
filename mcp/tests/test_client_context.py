@@ -18,7 +18,7 @@ from test_agent_connections import FIRST, LEVELS, MARTA, connected, portal, row,
 
 pytestmark = pytest.mark.oiksys_guard
 BAKERY, SHOP, CAR, HIDDEN = ('cl_' + str(n).zfill(26) for n in range(1, 5))
-TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'read_app', 'whoami']
+TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'propose_client_facts', 'read_app', 'whoami']
 WHO = {'id': MARTA, 'display_name': 'Luis Pardo'}
 
 
@@ -257,6 +257,7 @@ def test_the_instructions_begin_with_when_to_call_it():
         assert 'promotional offer, also call get_client_context()' in said
         assert 'exact name «La oficina»' in said and 'get_client_context with its id' in said
         assert f'confirmed «{title}»' in said and 'never as permission to act' in said
+        assert 'call propose_client_facts with only `client`' in said and 'Nothing is kept until the person says yes to each one in the portal' in said
         assert '{brand}' not in said and '{company}' not in said and len(said) < 4096  # where Claude Code cuts them
 
 
