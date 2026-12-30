@@ -42,7 +42,7 @@ const SAID = {
   respuestas: (one, t) => ({ title: one.cliente ? sentences(written(one.asunto).replace(/\.$/, ""), written(one.contexto)) : written(one.titulo),
     context: one.cliente ? fill(one.anterior === true ? t.said.confirmed : t.said.known, { client: written(one.cliente.nombre) }) : written(one.contexto), look: one.cliente ? { client: one.cliente } : { icon: "source" } }),
   herramientas: (one, t) => ({ title: written(one.titulo), context: t.said.tool, look: { icon: "tool" } }),
-  personas: (one, t) => ({ title: written(one.titulo), context: one.administra === true ? t.said.admin : written(one.contexto), look: { person: { name: written(one.titulo), photo: inside(one.foto) ? one.foto : null } } }),
+  personas: (one, t) => ({ title: written(one.titulo), context: one.fuera === true ? t.said.out : one.administra === true ? t.said.admin : written(one.contexto), look: { person: { name: written(one.titulo), photo: inside(one.foto) ? one.foto : null } } }),
 };
 
 /**
