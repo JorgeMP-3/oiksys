@@ -94,6 +94,10 @@ It is read in the words of the title and the text, also of what somebody wrote b
 [the card](oiksys-client-card-v1.md) is enough for `contact`. **It errs by silence:** a text that names the thing hides that it is missing. The page and the agent
 get the same list, made by the server.
 
+**Of the company itself nothing is missing.** It keeps how it works in a client called exactly «La oficina»
+([the context](oiksys-context-v1.md)), where nobody approves, pays or is called: the list is empty, and its page does not ask for somebody to
+talk to. Only the name says it. With another name it is a client like any other.
+
 ## How long it is kept
 
 - **The words of a proposal are erased when it is decided.** What stays is that there was one: the person, the connection, the program, when, and

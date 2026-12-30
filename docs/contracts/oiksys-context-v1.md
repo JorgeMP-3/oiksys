@@ -241,6 +241,7 @@ Every answer has a `result` and a `message` in English that tells the agent what
   clients and reading «La oficina» by id if that exact name appears. Its confirmed [«Cómo hacemos una oferta»](../offer.txt)
   is a reference for the draft, subject to the client's terms. It grants no permission to act. «La oficina» is an ordinary
   client, so the same permissions and read record apply, and the agent gets all its texts. Only the first 100 names are listed.
+  The one difference is that [nothing is missing of it](oiksys-proposed-texts-v1.md#what-is-missing).
 
 ## What deleting does not reach
 
