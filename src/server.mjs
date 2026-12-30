@@ -2215,7 +2215,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // The pruning of the notices of Eventos goes here, without looking at the flag: when it is off, what was received
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
-    notices?.drain().catch(() => {});
+    notices?.drain().catch(() => {}); proposedTexts.prune().catch(() => {});
     changes?.prune().catch(() => {}); changes?.follow().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
   // What somebody had said yes to goes on when the portal opens again.

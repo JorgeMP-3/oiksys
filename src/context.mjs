@@ -58,14 +58,17 @@ export class ContextStore {
     this.day = at => new Intl.DateTimeFormat("en-CA", { timeZone }).format(Number(at));
   }
 
-  /** The client and what this person may do with its texts. A client that is hidden, archived or unknown is the same refusal. */
-  async access(tx, person, clientId) {
-    const may = async (app, action) => (await this.permissions.check(person, app, action, clientId, tx)).permitido === true;
+  /** The client, for whoever sees it. One that is hidden, archived or unknown is the same refusal. */
+  async client(tx, person, clientId) {
     const [client] = typeof clientId === "string" && CLIENT_ID.test(clientId)
       ? await tx.query("SELECT id, name FROM oiksys_clients WHERE id=$1 AND state='active'", [clientId]) : [];
-    if (!client || !await may("clientes", "leer")) fail(404, "not_found");
-    if (!await may("context", "leer")) fail(403, "forbidden");
-    return { client, edit: await may("context", "editar"), confirm: await may("context", "confirmar") };
+    return client && (await this.permissions.check(person, "clientes", "leer", clientId, tx)).permitido === true ? client : fail(404, "not_found");
+  }
+  /** That client and what this person may do with its texts. */
+  async access(tx, person, clientId) {
+    const client = await this.client(tx, person, clientId), may = async action => (await this.permissions.check(person, "context", action, clientId, tx)).permitido === true;
+    if (!await may("leer")) fail(403, "forbidden");
+    return { client, edit: await may("editar"), confirm: await may("confirmar") };
   }
 
   /** Read candidates in small batches in one snapshot. Stop as soon as the box knows it has more.

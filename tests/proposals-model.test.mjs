@@ -13,6 +13,14 @@ const over = (first, second, state = "ended") => ({ ...waiting({ state }), ...be
 const done = { state: "done", made: 2, outcome: ["done", "done"], reason: null };
 const rowsOf = (...lists) => changeRows({ proposals: lists });
 
+test("a list says which agent prepared it, marks a name that nobody has checked and bounds what is drawn", () => {
+  const agent = (program, verified) => rowsOf(waiting({ program, verified }))[0].proposal.program;
+  assert.equal(agent("Mateo Lino"), "Agente · Nombre sin comprobar · «Mateo Lino»");
+  assert.equal(agent("Mateo Lino", true), "Agente · «Mateo Lino»");
+  assert.equal(agent("A" + "\u0303".repeat(270) + "\u202e", false), "Agente · Nombre sin comprobar · «A\u0303\u0303»");
+  assert.equal(agent("W".repeat(300), false), "Agente · Nombre sin comprobar · «" + "W".repeat(59) + "…»");
+});
+
 test("a list waits in «Te toca» while there is something to say or to do, and once it is whole it is a notice", () => {
   const said = (one) => { const { mine, arrived } = listsOf(rowsOf(one)); return [mine.map(({ id }) => id).join() || (arrived.length ? "arrived" : ""), ...[...mine.flatMap(({ rows }) => rows), ...arrived].map(({ label, title, context, actions }) => [label, title, context, actions.join()])]; };
   const title = "Cartel, para dos clientes más";

@@ -12,7 +12,6 @@ import { createLater } from "./later.js";
 import { answersRead, createAnswers } from "./requests.js";
 import { answersView } from "./requests-view.js";
 import { createSending } from "./requests-send.js";
-import { proposalView } from "./task-proposals.js";
 import { createChanges } from "./proposals-model.js";
 import { changesView } from "./proposals.js";
 import { sendingView } from "./requests-send-view.js";
@@ -108,7 +107,6 @@ const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, clos
 const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, decisions, later, open, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
   handed: handedView({ handed, ...o }),
   changes: { ...changesView({ changes, me: data.person, ...o }), whole: true },
-  proposals: proposalView({ home, send, draw: () => shown.draw(), ...o }),
   requests: { panel: (row) => (row.prepared ? toSend : toAnswer).panel(row), turn: (row) => (row.prepared ? null : toAnswer.turn(row)), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
 for (const one of [answers, sending, changed, pending, handed, changes]) one.subscribe(shown.draw);
 // The conversations without a client had their own block in the previous home, and links that lead to it.

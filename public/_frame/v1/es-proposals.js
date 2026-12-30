@@ -88,11 +88,10 @@ export const kindOf = (operation) => KINDS[operation.split("@")[0]] ?? OTHER;
 export default catalogue({
   list,
   where: (program) => (program ? ` en ${program}` : ""),
-  by: "Lo preparó", when: (who, at) => `${who} · ${at}`,
   running: "En marcha", over: "Terminado", half: "Sin terminar",
-  progress: (made, all) => `${made} de ${all}`, many: (n, things) => (FEW[n] ? first(things.replace(String(n), n === 1 && things.endsWith("o") ? "un" : FEW[n])) : things),
-  nobody: "Sin nadie", noDay: "Sin fecha", until: (day) => `Para ${day}`, sheet: (things, day) => (day ? `${things}, para ${day}` : things),
-  words: "Texto", labelled: (names) => (names.length === 1 ? `Etiqueta «${names[0]}»` : `Etiquetas ${list(names.map((name) => `«${name}»`))}`), hidden: phrase`${agree("Un", "Una")} cliente que ya no ves`,
+  many: (n, things) => (FEW[n] ? first(things.replace(String(n), n === 1 && things.endsWith("o") ? "un" : FEW[n])) : things),
+  nobody: "Sin nadie", noDay: "Sin fecha", until: (day) => `Para ${day}`,
+  labelled: (names) => (names.length === 1 ? `Etiqueta «${names[0]}»` : `Etiquetas ${list(names.map((name) => `«${name}»`))}`), hidden: phrase`${agree("Un", "Una")} cliente que ya no ves`,
   compared: phrase`Lo subrayado cambia de ${agree("un", "una")} cliente a ${agree("otro", "otra")}.`,
   // What does not go to the other side.
   without: {
@@ -109,7 +108,7 @@ export default catalogue({
   held: "Has dicho que sí", soon: "Empieza dentro de un momento.", heldNote: "Aún no se ha tocado nada.", undo: "Deshacer",
   alone: "Puedes cerrar OikSys: sigue sin ti, y aquí verás cómo ha acabado.",
   accepted: (at) => `Lo aceptaste ${at}`, both: (at) => `Lo preparó tu agente y lo aceptaste tú ${at}`,
-  states: { done: "Hecho", stopped: "Parado", stopping: "Comprobando", waiting: "Ahora", next: "Después", missing: "Falta" },
+  states: { stopping: "Comprobando", waiting: "Ahora", next: "Después", missing: "Falta" },
   // Why it waits, and until when it goes on by itself.
   waits: { program_off: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes`, no_key: (program) => `Falta tu cuenta${program ? ` de ${program}` : ""}`, unavailable: (program) => `${program ?? "El programa"} no responde` },
   meanwhile: { program_off: (until) => `Seguirá sin que hagas nada si lo activa antes de ${until}`, no_key: (until) => `Conéctala en «Tareas» antes de ${until} y seguirá sin que digas nada más`, unavailable: (until) => `Se vuelve a intentar sin ti, hasta ${until}` },

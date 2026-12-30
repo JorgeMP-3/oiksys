@@ -74,7 +74,7 @@ for (const { name, wide, launch, context } of browsers()) {
         await until(({ state }) => state === "ended");
         await page.goto(company.address + "/?ver=llegado");
         await row.waitFor();
-        assert.match(await said(row), /Cartel de otoño, para Cubiertas Benimar 4 tareas creadas/);
+        assert.match(await said(row), /Cartel de otoño, para Cubiertas Benimar 4 tareas creadas · ahora mismo · Cubiertas Benimar/);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false, "nothing goes out of the screen");
       });
     });
