@@ -169,7 +169,7 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 | The bar at the top | `.ok-topbar`, `.ok-topbar-main`, `.ok-topbar-me`, `.ok-topnav`, `.ok-topbar-own`, `.ok-topbar-day` |
 | A person, an agent and the work, seen | `.ok-face` and `.ok-agent` (`.is-s`, `.is-m`, `.is-l`), `.ok-shot`, `.ok-wall` (`.is-large`), of `pieces.css`; `faces.js` and `wall.js` draw them |
 | The mark and the company | `.ok-brand`, `.ok-brandset` (`.is-beside`, `.is-above`), `.ok-brand-mark`, `.ok-brand-name`, `.ok-brand-company`, `.ok-company-logo`, `.ok-inst`, `.ok-inst-mark`, `.ok-lockup`, `.ok-wordmark`, `.ok-piece-people`, `.ok-piece-agents`, `.ok-piece-apps` |
-| The search | `.ok-search-box`, `.ok-search`, `.ok-search-input`, `.ok-search-open`, `.ok-search-close`, `.ok-search-panel`, `.ok-search-note`, `.ok-search-list`, `.ok-search-group`, `.ok-search-lines` (each result has whose it is under it), `.ok-search-option`. On a touch screen, closing the keyboard leaves the results where they are; a press outside the box closes them |
+| The search | In the bar, `.ok-search-box` and its button `.ok-search-open`. What it opens: `.ok-search-layer`, `.ok-search`, `.ok-search-input`, `.ok-search-close`, `.ok-search-panel`, `.ok-search-list`, `.ok-search-note` and `.ok-search-option`, each with its picture in `.ok-search-look`: `.ok-search-piece`, `.ok-search-logo`, `.ok-search-letter` (a client without a logo), `.ok-search-face` or `.ok-search-tile`. The markup is one for every page (`src/render-search.mjs`) |
 | One page | `.ok-org`, `.ok-area`, `.ok-new`, `.ok-approval`, `.ok-approval-actions`, `.ok-player`, `.ok-plan-heading`, `.ok-plan-chain`, `.ok-plan-area`, `.ok-tray-mine`, `.ok-tray-body`, `.ok-tray-row`, `.ok-tray-mark`, `.ok-tray-what`, `.ok-tray-line`, `.ok-tray-when`, `.ok-tray-actions` |
 | The map of connections | `.ok-map`, `.ok-dg`, `.ok-dg-wide`, `.ok-dg-tall`, `.ok-dg-node`, `.ok-dg-center`, `.ok-dg-core`, `.ok-dg-core-label`, `.ok-dg-label`, `.ok-dg-sub`, `.ok-dg-start`, `.ok-dg-edge`, `.ok-dg-dashed`, `.ok-dg-head`, `.ok-dg-flow-number`, `.ok-dg-legend`, `.ok-dg-n` |
 | Pages without a menu | `.ok-outside`, `.ok-outside-title`, `.ok-standin-actions` |
@@ -252,6 +252,7 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 |---|---|
 | `/next/clientes/?cliente=<cl_…>` | The page of a client. The same answer if it does not exist and if the person may not see it. `periodo`: `last_7_days`, `last_30_days`, `month`, `last_month` or `last_90_days` |
 | `/next/clientes/?cliente=<cl_…>&texto=<uuid>&version=<n>` | The same page focused on a text it can still show. [Search](oiksys-busqueda-v1.md) may add `desde` and `hasta` to mark a passage |
+| `/next/clientes/?cliente=<cl_…>&contacto=<uuid>` | The same page with who to call there. One that is not there any more opens the page, and says nothing |
 | `/next/clientes/?buscar=<text>` | The list, filtered, 80 characters at most |
 | `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue. `#crear`: the form. `#admin`: its administration |
 | `/next/noticias/?tipo=<application>` | The news of that application |

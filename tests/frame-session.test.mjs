@@ -185,7 +185,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
     const entry = page.locator("[data-ok-login-plane]"), again = page.getByRole("link", { name: F.again, exact: true });
     const search = async () => {
       const button = page.locator("[data-ok-search-open]"), until = Date.now() + 30_000;
-      const typed = async () => { try { if (await button.isVisible()) await button.click({ timeout: 1_000 }); await page.locator("[data-ok-search-input]").fill("sur", { timeout: 1_000 }); return true; } catch { return false; } };
+      const typed = async () => { try { if (!await page.locator("[data-ok-search-input]").isVisible()) await button.click({ timeout: 1_000 }); await page.locator("[data-ok-search-input]").fill("sur", { timeout: 1_000 }); return true; } catch { return false; } };
       while (!await typed() && !await entry.isVisible() && !await again.isVisible() && Date.now() < until);
     };
     const lines = () => page.evaluate(() => document.body.innerText.split("\n").map((line) => line.trim()).filter((line) => line && line !== "Saltar al contenido"));
@@ -230,6 +230,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
   for (const path of ["/__modulo/", "/__modulo-v1/"]) step(`what was typed in the search and every dialog, open or closed, leave the document (${path})`, async (t) => {
     const { now, page, errors, leave, open, ended, signIn } = await visit(t), bridged = BRIDGED.includes(path);
     await open(path);
+    await page.locator("[data-ok-search-open]").click();
     await page.locator("[data-ok-search-input]").fill("sur");
     await page.locator("[data-ok-search-list] a").first().waitFor();
     // The nodes are kept here to see that they are out, and that a module that still has them can use them.
@@ -268,7 +269,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
     await context.route((url) => /^\/api\/(sections|bff|anuncios)/.test(url.pathname) && !/buscar/.test(url.pathname), async (route) => {
       try { const response = await route.fetch(); held++; await end; await route.fulfill({ response }); } catch { /* the page is gone, or gave it up */ }
     });
-    await open("/next/", () => (document.querySelector("[data-ok-search-input]")?.getClientRects().length ? "" : "no search"));
+    await open("/next/", () => (document.querySelector("[data-ok-search-open]")?.getClientRects().length ? "" : "no search"));
     for (const until = Date.now() + 30_000; !held && Date.now() < until;) await page.waitForTimeout(50);
     assert.ok(held > 0, "there are answers on their way when the session ends");
     await context.clearCookies();
