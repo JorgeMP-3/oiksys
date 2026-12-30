@@ -8,7 +8,7 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS;
 for (const { name, launch, context, wide } of browsers().filter(one => one.name.startsWith("chromium"))) {
   test("Marta reads the whole answer on " + name, { skip: !launch, timeout: 100_000 }, async t => {
-    const { address, prepare, list } = await mailAgency(t, start);
+    const { address, prepare, list, smtp } = await mailAgency(t, start);
     assert.equal((await prepare()).status, 200);
     const browser = await launch();
     t.after(() => browser.close());
@@ -33,6 +33,31 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       await panel.getByRole("button", { name: "Descartar" }).press("Enter");
       await panel.waitFor({ state: "detached" });
       assert.deepEqual(await list(), []);
+      await page.goto(address + "/buzon/");
+      await page.getByText("Tu buzón solo permite leer", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Conectar el envío" }).press("Enter");
+      await page.getByText("Puedes responder desde este buzón").waitFor();
+      assert.equal((await prepare()).status, 200);
+      await page.goto(address + "/");
+      await row.press("Enter");
+      const field = reply.getByRole("textbox"), corrected = "Hola, Luis.\n\nSí, el martes a las doce.\nGracias, Marta.";
+      assert.equal(await field.inputValue(), ANSWER);
+      await field.fill(corrected);
+      const send = panel.getByRole("button", { name: "Enviar respuesta" });
+      assert.deepEqual(smtp.received, []);
+      if (shots) for (const [width, height] of wide ? [[3440, 1409], [1280, 720], [1440, 900]] : [[390, 844]]) {
+        await page.setViewportSize({ width, height });
+        for (const mode of ["dark", "light"]) {
+          await page.evaluate(to => { document.documentElement.dataset.theme = to; document.documentElement.dataset.okMode = to; }, mode);
+          await page.emulateMedia({ colorScheme: mode });
+          await page.screenshot({ path: `${shots}/reply-${width}-${mode}.png` });
+        }
+        assert.ok(await reply.evaluate(element => element.scrollWidth <= element.clientWidth));
+      }
+      smtp.cut = !wide;
+      await send.press("Enter");
+      await panel.getByText(wide ? /ha aceptado la respuesta/ : /No sabemos si salió/).waitFor();
+      assert.deepEqual(smtp.received.map(one => one.text), [corrected]);
     });
   });
 }

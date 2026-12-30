@@ -1,6 +1,7 @@
 // The one personal change. The agent chooses a reference and supplies the draft. Only the mailbox supplies the addresses.
 import { exact } from "./app-read-schema.mjs";
 import { legible } from "./characters.mjs";
+import { UUID } from "./roles.mjs";
 import { fail, invalid } from "./context.mjs";
 
 export const REPLY = "mail.reply@1", LETTERS = "mail.written-by@1";
@@ -19,9 +20,9 @@ export function replyOf(body, { ref, text }) {
   if (!exact(body, ["from", "to", "subject", "check", "stamp", "send"]) || !address(body.from) || !address(body.to)
     || typeof body.subject !== "string" || body.subject.length > 610 || !legible(body.subject) || /\p{Cf}/u.test(body.subject)
     || !["passed", "failed", "unknown"].includes(body.check) || typeof body.stamp !== "string" || !/^[a-f0-9]{64}$/.test(body.stamp)
-    || body.send !== null) fail(503, "unavailable");
+    || body.send !== null && (typeof body.send !== "string" || !UUID.test(body.send))) fail(503, "unavailable");
   const { from, to, subject, check } = body;
   // The text is sealed only on approval. The agent gets no view of that seal or of subsequent edits.
-  return { subject, parts: [{ client: { id: null }, do: {}, text, without: [], reply: { from, to, check, ready: false },
+  return { subject, parts: [{ client: { id: null }, do: {}, text, without: [], reply: { from, to, check, ready: body.send !== null },
     items: [{ title: to, who: [], due: null, labels: [], seal: { ...body, ref } }] }] };
 }

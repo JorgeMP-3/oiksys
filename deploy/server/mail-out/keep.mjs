@@ -21,6 +21,8 @@ export function openKeep({ folder, db, credential, address, now = Date.now }) {
       since INTEGER NOT NULL, until INTEGER NOT NULL, UNIQUE (mailbox, does));
     CREATE UNIQUE INDEX IF NOT EXISTS one_mailbox_for_each_person ON connections (person, does) WHERE person IS NOT NULL;
     CREATE TABLE IF NOT EXISTS readers (mailbox TEXT NOT NULL REFERENCES mailboxes ON DELETE CASCADE, person TEXT NOT NULL, generation TEXT NOT NULL, PRIMARY KEY (mailbox, person));
+    CREATE TABLE IF NOT EXISTS submissions (part TEXT PRIMARY KEY, person TEXT NOT NULL, message TEXT NOT NULL, at INTEGER NOT NULL,
+      result TEXT NOT NULL CHECK (result IN ('unknown','accepted')));
     CREATE TABLE IF NOT EXISTS outside (n INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT, email TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS record (at INTEGER NOT NULL, actor TEXT, mailbox TEXT NOT NULL, what TEXT NOT NULL, detail TEXT);
     CREATE TABLE IF NOT EXISTS rounds (one INTEGER PRIMARY KEY CHECK (one = 1), at INTEGER NOT NULL);
@@ -48,6 +50,11 @@ export function openKeep({ folder, db, credential, address, now = Date.now }) {
     connections: () => all(CONNECTED + " ORDER BY m.address"),
     /** The own mailbox of a person, connected to be read, or null. */
     own: (person) => all(CONNECTED + " WHERE c.person = ? AND c.does = 'read' AND m.shared = 0", person)[0] ?? null,
+    sending: person => all(CONNECTED + " WHERE c.person = ? AND c.does = 'send' AND m.shared = 0", person)[0] ?? null,
+    /** Only the receipt is retained. The unique insert commits before SMTP sees the body, even if the process dies. */
+    claim: (part, person, message) => run("INSERT INTO submissions VALUES (?,?,?,?,'unknown') ON CONFLICT DO NOTHING", part, person, message, now()).changes === 1,
+    accepted: part => run("UPDATE submissions SET result='accepted' WHERE part=?", part),
+    outcome: (part, person) => all("SELECT result FROM submissions WHERE part=? AND person=?", part, person)[0]?.result ?? null,
     /** The shared mailboxes that a person may read, each with the generation they had when it was given to them. */
     shared: (person) => all("SELECT c.*, m.address, m.shared, r.generation AS given FROM readers r JOIN mailboxes m ON m.id = r.mailbox JOIN connections c ON c.mailbox = m.id AND c.does = 'read' WHERE r.person = ? ORDER BY m.address", person),
     named: (box) => all("SELECT * FROM mailboxes WHERE address = ?", box)[0] ?? null,
@@ -73,18 +80,33 @@ export function openKeep({ folder, db, credential, address, now = Date.now }) {
       });
       return this.connection(one.id);
     },
+    /** The same key, after a separate sign-in. A new consent always has a new id. */
+    enable(one, key) {
+      const id = randomUUID();
+      write({ ...one, id, does: "send" }, key);
+      run("INSERT INTO connections VALUES (?, ?, 'send', ?, ?, ?, 'connected', ?, ?)", id, one.mailbox, one.person, one.generation, one.key, now(), one.until);
+    },
     /** The key of a connection that goes on: a new one in the place of the one before, in one step. */
     replace(one, key) {
+      if (!one.shared) this.disable(one.person);
       write(one, key);
       run("UPDATE connections SET state = 'connected', since = ?, until = ? WHERE id = ?", now(), now() + YEAR, one.id);
       return this.connection(one.id);
     },
-    refused: (one) => run("UPDATE connections SET state = 'refused' WHERE id = ?", one.id),
+    refused(one) {
+      if (!one.shared && one.does === "read") this.disable(one.person);
+      run("UPDATE connections SET state = 'refused' WHERE id = ?", one.id);
+    },
+    disable(person) {
+      const send = this.sending(person);
+      if (send) this.remove(send);
+    },
     /** Takes a connection away, with its key. A mailbox of a person goes with it: its address is free again. The ones who read a shared one stay. */
     remove(one) {
+      if (!one.shared && one.does === "read") this.disable(one.person);
       rmSync(join(folder, one.id), { force: true });
       settle();
-      if (one.shared) run("DELETE FROM connections WHERE id = ?", one.id); else run("DELETE FROM mailboxes WHERE id = ?", one.mailbox);
+      if (one.shared || one.does === "send") run("DELETE FROM connections WHERE id = ?", one.id); else run("DELETE FROM mailboxes WHERE id = ?", one.mailbox);
     },
     forget: (mailbox) => run("DELETE FROM mailboxes WHERE id = ?", mailbox),
     mailboxes: () => all("SELECT * FROM mailboxes WHERE shared = 1 ORDER BY address"),
@@ -101,6 +123,7 @@ export function openKeep({ folder, db, credential, address, now = Date.now }) {
     record: () => all("SELECT * FROM record ORDER BY rowid"),
     rounded() {
       run("INSERT INTO rounds VALUES (1, ?) ON CONFLICT (one) DO UPDATE SET at = excluded.at", now());
+      run("DELETE FROM submissions WHERE at < ?", now() - RECORD);
       run("DELETE FROM record WHERE at < ?", now() - RECORD);
       run("DELETE FROM outside WHERE at < ?", now() - RECORD);
     },

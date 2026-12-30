@@ -547,10 +547,10 @@ An installation that already has Tareas gets the one of a new release in this or
 ### Buzón, what somebody has written to a person
 
 The release also brings **Buzón**, in `deploy/mail`: each person connects their own mailbox in `/buzon/`, and then asks their agent «¿Qué me ha escrito Luis?».
-**It only reads.** Nothing is marked as read, and no letter is kept. Its identifier is `mail`. It needs [the door for agents](#the-door-for-agents) open.
+IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Its identifier is `mail`. It needs [the door for agents](#the-door-for-agents) open.
 **It has been tested with an invented mail server and never with a real account.**
 
-It goes out to one mail server by IMAP with encryption, the one that whoever installs it accepts:
+It reads through IMAP over TLS. Replies use the same host and login on SMTP port 465 with implicit TLS and AUTH PLAIN. This is separate from the invitation relay. Use a provider that allows both on that host for replies.
 
 ```sh
 deploy/server/oiksys review-app deploy/mail
@@ -570,11 +570,11 @@ Then, in this order:
 1. In **Administración**, whoever is going to use it needs **Buzón → Conectar mi correo y leerlo con mi agente**.
 2. Each person opens **Buzón**, makes a key in their mail with the steps it shows, and pastes it.
 3. In **Mi perfil → Tu agente** they allow their agent to read it. Without that yes, the agent reads nothing.
-4. For draft replies, also grant **Buzón → Responder desde mi buzón tras revisar cada respuesta** and writing through the connector. On a writing connection allow preparing replies in **Mi perfil → Tu agente**. A draft can be read and discarded in Inicio. Sending is not connected yet.
+4. For draft replies, also grant **Buzón → Responder desde mi buzón tras revisar cada respuesta** and writing through the connector. On a writing connection allow preparing replies in **Mi perfil → Tu agente**. To send, open **Buzón → Conectar el envío**. This checks the same key separately. Only replies prepared after that can be sent. Review both addresses and edit the full text in Inicio, then press **Enviar respuesta**. Acceptance by the mail server does not prove delivery. An uncertain submission is never repeated. A Sent copy depends on the provider.
 5. For a mailbox that several people read, such as `info`, whoever administers connects it at the end of the same page and says who reads it.
 
 **Nobody else reads the mailbox of a person,** and neither does whoever administers. It ends at once when the person presses **Desconectar**, when their agent is cut or when they lose the permission.
-What nobody can promise from here: a key of IMAP opens the whole mailbox. That OikSys only reads is a limit of OikSys, and the page says so. Taken away here, the key still works in the mail until it is deleted there.
+What nobody can promise from here: a key of IMAP opens the whole mailbox. OikSys limits how it is used. Turning off submission leaves reading connected. Taken away here, the key still works in the mail until it is deleted there.
 
 The keys are in `/var/lib/oiksys-keys/mail`, outside the installation, and **no copy has them**: after restoring on another server everybody connects again.
 A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail` comes first.

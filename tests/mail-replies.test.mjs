@@ -37,3 +37,100 @@ test("only the holder of both consents prepares one personal reply, and only its
   assert.equal((await member.api(mine.consent, "PUT")).status, 200);
   assert.deepEqual(await list(), [], "a new consent cannot restore a reply");
 });
+
+test("one approval sends the corrected message to the author alone, in the same conversation", async t => {
+  const { member, owner, prepare, mail, smtp, send, list, approve, result, keep, db } = await mailAgency(t, start);
+  const before = mail.look();
+  assert.equal((await send()).body.send, "connected");
+  assert.equal((await prepare()).status, 200);
+  const [one] = await list();
+  assert.equal(one.parts[0].reply.ready, true);
+  const text = "Sí, el martes a las doce.\n.\nGracias, Luis.\nMarta";
+  assert.equal((await approve(one, text, owner)).status, 404);
+  assert.equal((await approve(one, text, member, { to: "other@example.test" })).status, 400);
+  assert.equal((await approve(one, text, member, { seen: "different" })).status, 409);
+  for (const bad of [" ", false, "Hola\u202e", "x".repeat(2049)]) assert.equal((await approve(one, bad)).status, 400);
+  assert.deepEqual(smtp.received, []);
+  assert.deepEqual((await Promise.all([approve(one, text), approve(one, text)])).map(x => x.status).sort(), [200, 404]);
+  const part = await result(one.id);
+  assert.deepEqual([part.text, part.outcome], [text, ["done"]], JSON.stringify(part));
+  const [letter] = smtp.received;
+  assert.equal(smtp.received.length, 1);
+  assert.deepEqual([letter.from, letter.to, letter.text], [mail.mail.marta, "luis@panaderia-sol.example", text]);
+  assert.match(letter.headers, /In-Reply-To: <a2@panaderia-sol.example>\r\nReferences: <a2@panaderia-sol.example>/);
+  assert.doesNotMatch(letter.headers, /Reply-To: otro|Cc:|Bcc:|multipart|contactos/i);
+  assert.deepEqual(mail.look(), before);
+  const [{ id }] = await db.query("SELECT id FROM oiksys_proposal_parts WHERE proposal_id=$1", [one.id]);
+  assert.equal(keep.outcome(id, member.id), "accepted");
+  assert.equal(keep.claim(id, member.id, "again"), false);
+  assert.equal((await member.api(LIST, "POST", { id: one.id, decision: "read" })).status, 200);
+  assert.deepEqual((await db.query("SELECT body, shown, seals FROM oiksys_proposal_parts WHERE id=$1", [id]))[0], { body: null, shown: null, seals: null });
+});
+
+test("a lost acceptance is unknown forever and repeated approvals never submit again", async t => {
+  const { member, prepare, smtp, send, list, approve, result, keep, db } = await mailAgency(t, start);
+  await send();
+  await prepare();
+  const [one] = await list();
+  smtp.cut = true;
+  assert.equal((await approve(one)).status, 200);
+  const part = await result(one.id);
+  assert.deepEqual(part.outcome, ["unknown"], JSON.stringify(part));
+  const [{ id }] = await db.query("SELECT id FROM oiksys_proposal_parts WHERE proposal_id=$1", [one.id]);
+  assert.equal(keep.outcome(id, member.id), "unknown");
+  assert.equal(keep.claim(id, member.id, "again"), false);
+  assert.equal((await approve(one)).status, 404);
+  assert.equal(smtp.received.length, 1);
+});
+
+test("a reply cannot leave after the letter, connection or permission changes, even during DATA", async t => {
+  const { member, mine, permissions, mail, prepare, smtp, send, list, approve, result, keep, keys } = await mailAgency(t, start);
+  const draft = async text => {
+    assert.equal((await prepare({ text })).status, 200);
+    return (await list()).find(one => one.state === "prepared");
+  };
+  const stopped = async one => {
+    assert.equal((await approve(one)).status, 200);
+    const part = await result(one.id);
+    assert.deepEqual(part.outcome, ["none"], JSON.stringify(part));
+    assert.deepEqual(smtp.received, []);
+  };
+  smtp.refuse = true;
+  assert.equal((await send()).body.error.code, "send_refused");
+  assert.equal(keep.sending(member.id), null);
+  smtp.refuse = false;
+  await send();
+  const first = await draft("First");
+  await send("DELETE");
+  assert.equal(keys().length, 1, "disconnecting submission leaves the read key");
+  await send();
+  await stopped(first);
+
+  const consent = await draft("Second");
+  smtp.beforeData = () => member.api(mine.propose, "DELETE");
+  await stopped(consent);
+  assert.equal((await member.api(mine.propose, "PUT")).status, 200);
+
+  const access = await draft("Third");
+  const reply = clients => permissions([{ kind: "persona", user_id: member.id, app: "mail", action: "responder", clients }]);
+  smtp.beforeData = () => reply([]);
+  await stopped(access);
+  await reply("*");
+
+  smtp.beforeData = null;
+  const last = await draft("Fourth");
+  mail.box(mail.mail.marta).resetUidValidity("INBOX");
+  await stopped(last);
+  await member.api("/api/buzon/_key/me", "DELETE");
+  assert.deepEqual(keys(), []);
+});
+
+test("shared mail is readable but never the source of a reply", async t => {
+  const { member, owner, prepare, mail, read } = await mailAgency(t, start);
+  const address = mail.mail.info;
+  const { body } = await owner.api("/api/buzon/_key/shared", "PUT", { address, key: mail.keys[address] });
+  const path = "/api/buzon/_key/shared/" + body.mailboxes[0].id + "/readers/" + member.id;
+  assert.equal((await owner.api(path, "PUT")).status, 200);
+  const shared = (await read()).find(letter => letter.mailbox === address);
+  assert.equal((await prepare({ ref: shared.id })).status, 404);
+});
