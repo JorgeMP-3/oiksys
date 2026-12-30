@@ -7,9 +7,9 @@ import { INVENTED_QUESTION } from "./agents.mjs";
 
 // In the order in which they can be written back.
 const TABLES = { oiksys_clients: "id", oiksys_context: "created_at, id", oiksys_context_versions: "context_id, version", oiksys_context_confirmations: "id", oiksys_context_deletions: "at, id",
-  oiksys_requests: "asked_at, id", oiksys_request_log: "id" };
+  oiksys_requests: "asked_at, id", oiksys_request_messages: "request_id, position, id", oiksys_request_log: "id" };
 // What the example invents of them is there again at each start, and is not what somebody wrote.
-const INVENTED = { oiksys_requests: "id", oiksys_request_log: "request_id" };
+const INVENTED = { oiksys_requests: "id", oiksys_request_messages: "request_id", oiksys_request_log: "request_id" };
 // These have their number from the database.
 const NUMBERED = ["oiksys_context_confirmations", "oiksys_request_log"];
 const AGAIN = {
