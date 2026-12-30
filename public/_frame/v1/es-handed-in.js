@@ -133,7 +133,7 @@ export default {
   failed: {
     own_permissions: "Cambia lo que tiene alguien que administra, y eso solo puede decidirlo la persona dueña.",
     who_changed: "No se ha publicado: mientras mirabas ha cambiado quién la tiene. Léelo otra vez en su ficha.",
-    base_changed: "Ha cambiado la versión en uso. Devuelve esta entrega desde «Te toca» y pide que reúnan los cambios.",
+    base_changed: "Ha cambiado la versión en uso. Devuelve esta entrega desde Inicio y pide que reúnan los cambios.",
     older_version: "Ya se usa una versión posterior.",
     area_title_conflict: "El nombre de su apartado del menú no es el que ya se usa.",
     not_found: "Esa versión ya no está. Pulsa «Mirar ahora».",
