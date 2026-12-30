@@ -30,8 +30,9 @@ NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?")
 ORGANIZATION, APPLICATION = re.compile(r"(?i:[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?)"), re.compile(r"[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?")
 MANIFEST = "tools.yaml"
 EXIT = "git-api.yaml"
-KEEPING = "tools-kept.yaml"
 ON, KEPT, CLOSED = PLACES = ("tools", "tools-kept", "tools-closed")
+# What the portal gets while they are off, with what Administración says of it.
+OFF = {KEPT: "tools-kept.yaml", CLOSED: "tools-closed.yaml"}
 
 
 def place(state):
@@ -45,7 +46,7 @@ def enabled(state):
 
 def keeps(release):
     """Whether that release can leave the published pages open without taking in new ones."""
-    return (release / "deploy/server" / KEEPING).is_file()
+    return (release / "deploy/server" / OFF[KEPT]).is_file()
 
 
 def services(state, lab):
@@ -238,8 +239,10 @@ def check_folders(root, folders):
 
 
 def compose(state, release, config, files, lab):
-    if place(state) == KEPT and keeps(release):
-        files.extend(["-f", KEEPING])
+    manifest = OFF.get(place(state))
+    if manifest and (release / "deploy/server" / manifest).is_file():
+        config.update(TOOLS_LEFT=" ".join("/".join(one) if one else "?" for one in registered(state)))
+        files.extend(["-f", manifest])
     if not enabled(state):
         return
     name = organization(state)

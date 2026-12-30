@@ -281,6 +281,23 @@ class TurningThemOff(unittest.TestCase):
                     self.assertEqual(self.tree(), before)
                     self.order("enable_tools", None)
 
+    def test_the_portal_is_told_which_applications_are_left_and_when_one_cannot_be_read(self):
+        self.order("disable_tools", False)
+        app = self.state / "tools-closed/app"
+        for texts, left in (({"connection.json": {"organisation": "Workshop", "slug": "oiksys-workshop", "pem": "PRIVATE KEY"}}, "Workshop/oiksys-workshop"),
+                            ({"pending.json": {"organisation": "workshop", "slug": "oiksys-other"}}, "Workshop/oiksys-workshop workshop/oiksys-other"),
+                            ({"pending.json": {"organisation": "workshop", "slug": "with ${MONEY} and spaces"}}, "Workshop/oiksys-workshop ?")):
+            for name, value in texts.items():
+                (app / name).write_text(json.dumps(value))
+            config = {}
+            tools.compose(self.state, self.release, config, [], False)
+            self.assertEqual(config, {"TOOLS_LEFT": left})
+        # Turned on, the portal looks for itself.
+        self.order("enable_tools", None)
+        config = {}
+        tools.compose(self.state, self.release, config, [], False)
+        self.assertNotIn("TOOLS_LEFT", config)
+
     def test_a_release_from_before_opens_neither_the_deliveries_nor_the_pages(self):
         older = self.state / "older"
         (older / "deploy/server").mkdir(parents=True)
@@ -292,7 +309,7 @@ class TurningThemOff(unittest.TestCase):
             tools.compose(self.state, older, config, files, False)
             self.assertEqual((files, config), ([], {}))
             tools.compose(self.state, self.release, config, files, False)
-            self.assertEqual((files, config), (["-f", "tools-kept.yaml"] if keep else [], {}))
+            self.assertEqual((files, config), (["-f", "tools-kept.yaml" if keep else "tools-closed.yaml"], {"TOOLS_LEFT": ""}))
             self.order("enable_tools", None)
         with patch.dict(self.globals, RELEASE=older), self.assertRaisesRegex(OPS["OperatorError"], "--close-pages"):
             self.order("disable_tools", True)
@@ -302,7 +319,7 @@ class TurningThemOff(unittest.TestCase):
         self.assertEqual(tools.place(self.state), "tools-closed")
 
     def test_the_pages_go_on_without_anything_that_brings_or_publishes(self):
-        text = (SERVER / tools.KEEPING).read_text()
+        text = (SERVER / tools.OFF[tools.KEPT]).read_text()
         self.assertEqual(re.findall(r"^  (\w[\w-]*):$", text, re.M), ["portal"])
         self.assertEqual(re.findall(r"^      - (.*)$", text, re.M), ["${STATE}/tools-kept/published:/tools:ro"])
         self.assertNotIn("OIKSYS_TOOL_SERVICES", text)

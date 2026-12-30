@@ -265,7 +265,7 @@ sudo deploy/server/oiksys tools-off --close-pages
 - **It takes some seconds,** in which the portal does not answer. If it is cut, `sudo deploy/server/oiksys start` finishes what was ordered.
 - **It stays off** after a restart, an update, a rollback and a restored copy. A copy made *before* you turned them off brings them back on: the restore says so, and you give the order again.
 - **After a rollback to a release from before this order,** they are off and the published pages are closed too, whatever you chose. They open again with the next update.
-- **`sudo deploy/server/oiksys status`** says whether they are on or off.
+- **`sudo deploy/server/oiksys status`** says whether they are on or off. Whoever administers reads it in **Administración → Ajustes**.
 
 `sudo deploy/server/oiksys tools` turns them on again, with the pages, the deliveries, the permissions and the connection
 that there were. With the name of the organisation it also asks for a new token. What the team handed in meanwhile arrives then.

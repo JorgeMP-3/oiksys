@@ -50,6 +50,17 @@ personal permissions, grants or connections. On reactivation every authority is 
 - **`group`** (optional): the tab where the panel puts it, `clientes` or `jev`. Without it, or if the panel does not
   know it, «Ajustes».
 
+`team_tools` (optional) is not a setting: it says what whoever runs the server decided about [the tools of the
+team](oiksys-handed-in-v1.md#turned-off), and only an order there changes it. An installation that never enabled them does not have it.
+
+```json
+{ "team_tools": { "state": "kept", "left": [{ "organisation": "empresa-ejemplo", "application": "oiksys-empresa-ejemplo-34b2" }] } }
+```
+
+- **`state`:** `on`, or off with the published pages open (`kept`) or closed (`closed`).
+- **`left`**, only while they are off: the applications of GitHub that the installer knows of, which may still exist there. `null` if one
+  could not be read, which is not «none». A token put on the server is not here: `oiksys status` says it.
+
 ## `PUT`
 
 `{"version": 3, "values": {"personas.incluir_clientes": true}}`, with `Origin` and `X-CSRF-Token`. Everything is saved in

@@ -62,3 +62,7 @@ test("only a company with a collector has it in Ajustes", () => {
   const ids = (github) => topicsOf({ config: null, tokens: false, local: true, agents: false, github }).map((one) => one.id);
   assert.deepEqual([ids(true), ids(false)], [["github"], []]);
 });
+test("Ajustes has a row for the tools of the team only while they are off, whatever the state is", () => {
+  const ids = (team_tools) => topicsOf({ config: { settings: [], ...(team_tools && { team_tools }) }, tokens: false, local: true, agents: false }).map((one) => one.id);
+  assert.deepEqual([undefined, { state: "on" }, { state: "kept", left: [] }, { state: "closed", left: null }, { state: "another" }].map(ids), [[], [], ["teamTools"], ["teamTools"], []]);
+});

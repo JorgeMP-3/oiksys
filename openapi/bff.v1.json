@@ -5726,6 +5726,23 @@
                           "value"
                         ]
                       }
+                    },
+                    "team_tools": {
+                      "type": "object",
+                      "description": "Whether the team can hand in tools. Absent in an installation that never enabled them",
+                      "properties": {
+                        "state": { "enum": ["on", "kept", "closed"] },
+                        "left": {
+                          "type": ["array", "null"],
+                          "description": "Applications of GitHub that remain there. null if they could not be read. Absent while on",
+                          "items": {
+                            "type": "object",
+                            "properties": { "organisation": { "type": "string" }, "application": { "type": "string" } },
+                            "required": ["organisation", "application"]
+                          }
+                        }
+                      },
+                      "required": ["state"]
                     }
                   },
                   "required": [

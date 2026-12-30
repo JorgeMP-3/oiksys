@@ -251,7 +251,7 @@ export function topicsOf({ config, tokens, local, agents, connected = false, git
   const topics = [["admins", ["administran.roles"]], ["factor", ["mfa.roles"]], ["guests", ["clientes.pueden_entrar", "personas.incluir_clientes"]], ["entry", ["entrada.un_boton"]], ["jev", ["jev.imagenes", "jev.fotogramas"]]];
   topics.push(["programs", list(config?.settings).filter(one => one.group === "agent_programs").map(one => one.key)]);
   return [...topics.map(([id, keys]) => ({ id, settings: keys.map((key) => settingOf(config, key)).filter(Boolean) })).filter((topic) => topic.settings.length),
-    ...(github ? [{ id: "github", settings: [] }] : []), ...(connected ? [{ id: "connected", settings: [] }] : []), ...(tokens ? [{ id: "tokens", settings: [] }] : []), ...(agents ? [{ id: "agents", settings: [], href: "/agentes/" }] : []), ...(local ? [] : [{ id: "adoption", settings: [] }])];
+    ...(["kept", "closed"].includes(config?.team_tools?.state) ? [{ id: "teamTools", settings: [], off: config.team_tools }] : []), ...(github ? [{ id: "github", settings: [] }] : []), ...(connected ? [{ id: "connected", settings: [] }] : []), ...(tokens ? [{ id: "tokens", settings: [] }] : []), ...(agents ? [{ id: "agents", settings: [], href: "/agentes/" }] : []), ...(local ? [] : [{ id: "adoption", settings: [] }])];
 }
 /** Only what is different is sent. */
 export const settingChanges = (settings, draft) => Object.fromEntries(settings.filter((one) => Object.hasOwn(draft, one.key) && !same(one.value, draft[one.key])).map((one) => [one.key, draft[one.key]]));

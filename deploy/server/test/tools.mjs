@@ -161,8 +161,11 @@ export async function toolsWalk({ admin, employee, origin, step }) {
       assert.equal(docker("ps", "-aq", "--filter", "name=oiksys-(collector|publisher|rebuilder|git-api)-1"), "");
       await home(admin);
       await home(employee);
-      const session = (await owner("/auth/session")).body;
+      const status = run(cli, "status"), session = (await owner("/auth/session")).body;
       assert.deepEqual([session.handed_in, session.capabilities.herramientas], [undefined, keep]);
+      const { state: told, left } = (await owner("/api/admin/config")).body.team_tools;
+      assert.deepEqual([told, left.map(one => one.organisation)], [keep ? "kept" : "closed", [ORGANISATION]]);
+      assert.ok(status.includes("«" + left[0].application + "»"));
       for (const [path, method, body] of [["", "GET"], ["/look", "POST", {}], ["/publish", "POST", { repository: waiting.repository, digest: waiting.digest }], ["/connection", "GET"]])
         assert.equal((await owner(api + path, method, body)).status, 404, path);
       assert.equal((await owner(waiting.open)).status, 404);
@@ -170,10 +173,9 @@ export async function toolsWalk({ admin, employee, origin, step }) {
       assert.equal(await employee.locator('a[href="' + tool + '"]').count() > 0, keep);
       assert.equal((await employee.goto(origin + tool)).status(), keep ? 200 : 404);
       if (keep) await rendered(employee);
-      const said = run(cli, "status");
-      assert.match(said, keep ? /siguen abiertas/ : /están cerradas/);
-      assert.match(said, new RegExp("https://github.com/organizations/" + ORGANISATION + "/settings/apps/"));
-      for (const secret of secrets(key)) assert.ok(!said.includes(secret));
+      assert.match(status, keep ? /siguen abiertas/ : /están cerradas/);
+      assert.match(status, new RegExp("https://github.com/organizations/" + ORGANISATION + "/settings/apps/"));
+      for (const secret of secrets(key)) assert.ok(!status.includes(secret));
       await park();
     }
     const order = (...args) => { const done = spawnSync(cli, args, { encoding: "utf8" }); assert.equal(done.status, 0, args.join(" ")); return done.stderr; };

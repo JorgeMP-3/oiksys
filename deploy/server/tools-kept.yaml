@@ -5,5 +5,7 @@ services:
     environment:
       OIKSYS_BFF_HERRAMIENTAS: "1"
       OIKSYS_BFF_HERRAMIENTAS_DIR: /tools
+      OIKSYS_TOOLS_OFF: kept
+      OIKSYS_TOOLS_LEFT: ${TOOLS_LEFT}
     volumes:
       - ${STATE}/tools-kept/published:/tools:ro

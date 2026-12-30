@@ -358,6 +358,8 @@ everything and changes its name, and that name is the decision:
 
 - **One rename is the whole change.** The mark of maintenance carries the name that was ordered, so `start` finishes it after a cut.
   The containers that mount the folder are removed before it: Docker would make the old one again, empty.
+- **The portal is told,** by the installer, with `OIKSYS_TOOLS_OFF` and `OIKSYS_TOOLS_LEFT`. Whoever administers reads it as
+  [`team_tools`](oiksys-config-v1.md#get), and «Ajustes» says it in one row.
 - **The database is not touched:** registrations, withdrawals and permissions are the ones of before. With the pages closed,
   the panel of permissions does not show them, and saving another permission leaves them alone.
 - **A release from before this looks only for `tools`,** and so do the timers that it leaves on the server. It finds nothing, so it serves neither.
