@@ -14,8 +14,6 @@ const OWN = "/api/bff/v1/task-proposals";
 const APP = "plane-tasks", MINE = "plane-tasks.mine@1", FINISH = "plane-tasks.finish@1";
 const HOME = "/api/tareas/v1/inicio";
 const HANDOVER = "plane-tasks.handover@1";
-/** The changes of one task, by the name with which the record keeps them. */
-export const PREPARED = [FINISH, HANDOVER];
 const PASS = "/api/tareas/v1/pasar";
 const DAY = 86_400_000;
 // Counted together with the lists of changes (proposals.mjs): it is one person who has to read all of them.

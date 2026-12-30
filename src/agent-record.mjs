@@ -3,9 +3,10 @@
 // No word of an appointment, a task or a change is in them. `AgentReads` (agent-reads.mjs) opens the transaction and says who looks.
 import { iso } from "./context.mjs";
 import { APPS, INSTALLED } from "./modules.mjs";
-import { PREPARED } from "./task-proposals.mjs";
 
 const DAY = 86_400_000, MINUTE = 60_000;
+// What the portal read to prepare a change of one task is in the log of the reads with the name of that change.
+const PREPARED = ["plane-tasks.finish@1", "plane-tasks.handover@1"];
 const NAMES = new Map(APPS.map(app => [app.id, app.label]));
 // The manifest makes the identifier of an operation begin with its application: also of a version that is no longer installed.
 const appOf = operation => operation.split(".")[0];
@@ -38,14 +39,14 @@ export async function changeRows(tx, { since, person }) {
 }
 const counted = outcome => ({ made: outcome.filter(one => one === "done" || one === "differs").length, unknown: outcome.filter(one => one === "unknown").length });
 
-const STATES = { prepared: "waiting", paused: "waiting", approved: "doing", discarded: "discarded", expired: "expired", done: "done", refused: "refused", unknown: "unknown" };
+const STATES = { prepared: "waiting", paused: "waiting", undone: "waiting", approved: "doing", discarded: "discarded", expired: "expired", done: "done", refused: "refused", unknown: "unknown" };
 /** Each change with its last yes and what is known of it now. What the portal has not written down yet, because it was off, is said as it will be. */
 export function folded(rows, now) {
   const all = new Map();
   for (const { proposal_id: id, event, at, ...row } of rows) {
     const one = all.get(id) ?? { id, ...row, prepared: at, yes: null };
     // An event that this version does not know is not a change that was done, nor one that was not.
-    all.set(id, Object.assign(one, { state: STATES[event] ?? "unknown", at, ...(event === "approved" ? { yes: at } : {}) }));
+    all.set(id, Object.assign(one, { state: STATES[event] ?? "unknown", at, ...(event === "approved" ? { yes: at } : event === "undone" ? { yes: null } : {}) }));
   }
   for (const one of all.values()) {
     const ends = one.prepared + DAY;
