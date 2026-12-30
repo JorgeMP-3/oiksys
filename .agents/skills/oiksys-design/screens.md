@@ -9,9 +9,9 @@ On 30 December 2026 the owner chose direction A, «La portada», for Inicio and 
 Inicio. The question: what is waiting for me?
 
 ```text
-┌ LEAD, blue, up to the edges ───────────────────┐ day, agent, me
+┌ LEAD, --ok-hero, up to the edges ──────────────┐ day, agent, me
 │ OikSys   Inicio Clientes Aplicaciones [search] │ Te esperan seis cosas
-│ client                         ┌─────────────┐ │▓[picture] Cartel de Reyes ▓  open: same blue
+│ client                         ┌─────────────┐ │▓[picture] Cartel de Reyes ▓  open: same ground
 │ The fact, very large           │ the picture │ │ [face]    a question
 │ (face) what was asked for      │ nearly as   │ │ [date]    a proposal
 │ (face) what has been done      │ high as the │ │ [picture] …
@@ -21,7 +21,7 @@ Inicio. The question: what is waiting for me?
 ```
 
 - The list does not move. Pressing one, or ↑ and ↓, changes the lead in the same place. What waits is a picture, a face or a date, never an icon.
-- A question has the face of who asks and the answer already written. A proposal of an agent turns the lead black.
+- A question has the face of who asks and the answer already written. A proposal of an agent turns the lead black, also in light.
 - Once solved, the next one opens. When none is left, the lead is the next appointment.
 - Below the day: the clients by their latest work, what was approved since yesterday, the applications in one line.
 
@@ -30,8 +30,8 @@ Inicio. The question: what is waiting for me?
 A client, a project, a person. The question: who are they, how is it going, and what do we know?
 
 ```text
-┌ WHO, their colour ┬ nav, search ─────────────────────┬ WHAT WE KNOW, soft ┐
-│ logo, name        │ LEAD, tint of their colour       │ [search in it]      │
+┌ WHO, --ok-hero ───┬ nav, search ─────────────────────┬ WHAT WE KNOW, soft ┐
+│ logo, name        │ LEAD, on grey                    │ [search in it]      │
 │ (person) name     │ [picture]   The fact, large      │ a fact              │
 │ telephone, large  │             who sent it, when    │ who said it, when   │
 │ (person) name     │             [Verlo en grande]    │ a fact, and who is  │
@@ -54,7 +54,7 @@ It measures 3440 × 1409 px. From 2200 px wide and 900 high nothing is below: wh
 │ (face) …               │ 1060 px high        │ │ [face]          │ Aprobado       [▯][▭][▯]  │
 │ [Verlo en grande]      └─────────────────────┘ │ [date]          │ Aplicaciones              │
 └────────────────────────────────────────────────┴─────────────────┴───────────────────────────┘
-┌ WHO ───────┬ LEAD, tint ──────────┬ the work ──────────────────────────┬ WHAT WE KNOW ───────┐
+┌ WHO ───────┬ LEAD, on grey ───────┬ the work ──────────────────────────┬ WHAT WE KNOW ───────┐
 │ telephone  │ [picture]            │ El trabajo      [▭▭▭][▯][▭▭][▯]    │ all of it, without  │
 │            │ The fact, large      │ Lo que falta por hacer             │ scrolling           │
 └────────────┴──────────────────────┴────────────────────────────────────┴─────────────────────┘
@@ -62,7 +62,7 @@ It measures 3440 × 1409 px. From 2200 px wide and 900 high nothing is below: wh
 
 - Of its 3440 px, the list takes 520 and the day 1190. The lead has the rest.
 - What opens over the page is 2560 px wide at most, so that its buttons stay near the picture. From 1680 px the two versions are seen side by side.
-- In dark, the lead of a person is deep teal and the proposal of an agent is black.
+- In dark, the columns take turns between the night, `--ok-bg`, and `--ok-surface`. What is open has a cyan line on its edge.
 
 ## A list
 
