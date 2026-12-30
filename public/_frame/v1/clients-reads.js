@@ -5,6 +5,7 @@ import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, commonPeriodOf, 
 import { namePeople, worksOf } from "./application-work.js";
 import { AGENT_READS, readsOf } from "./agent-reads.js";
 import { readContext } from "./clients-context.js";
+import { readCard } from "./client-card.js";
 
 const ADS = "/api/anuncios/v1", ADS_PERIOD = "last_30_days";
 const failed = (status, code) => Object.assign(new Error(code), { status, code });
@@ -39,6 +40,8 @@ export function clientReads({ read, blocks = [], work = { sources: {} }, session
   const BLOCKS = {
     // What the company knows of the client, without a period. Whoever may not read it has no block, unless they administer.
     context: { read: (client) => readContext(read, client.id).catch((error) => { if (manages && error.status === 403) return { kind: "denied" }; throw error; }) },
+    // Its logo, its colour, what it is and who to talk to there: the page begins with it, and it is never a block of its own.
+    card: { read: (client) => readCard(read, client.id) },
     // What the agents of this person read of the client. It is a line of the block before, and never a block: what fails is said there.
     reads: { read: async (client) => ({ kind: "omit", of: readsOf(await read(`${AGENT_READS}?client=${id(client)}`).then((body) => ({ status: 200, body }), (error) => ({ status: error?.status ?? 0 }))) }) },
     ads: { periodic: true, read: async (client, period) => {

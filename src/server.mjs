@@ -59,7 +59,7 @@ import { Proposals, createListService, handleList, listRoute } from "./proposals
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { CARD_BODY, ClientCards, cardRoute, handleCard } from "./client-card.mjs";
-import { PHOTO_BODY, handlePhoto, photoRoute } from "./photos.mjs";
+import { PHOTO_BODY, handlePhoto, photoRoute, photosOf } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { WorkNotices } from "./work-notices.mjs";
 import { posterSource } from "./poster-notices.mjs";
@@ -814,7 +814,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const own = await preferences(
       () => publishedTools ? usableTools(user, { tokens: {} }, true) : [],
       () => useViews ? views.menuOrder(user) : undefined,
-      () => teamLinks(db));
+      () => teamLinks(db), undefined,
+      async () => (await photosOf(db, [user.id])).get(user.id) ?? null);
     return personMenu({ matrix, user, see: id => roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search,
       events: config.events, gallery: Boolean(publishedTools), changes: Boolean(changes), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
@@ -1829,7 +1830,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             }
           };
           const afterChange = async (tx, userId, before, after) => {
-            if (before === 'team' && after === 'client') await forgetPerson(tx, [userId]);
+            if (before !== 'team' || after !== 'client') return;
+            const [user] = await tx.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1", [userId]);
+            await forgetPerson(tx, [userId, user?.plane_user_id]);
           };
           const result = await membership.change(identity, body?.user_id, body?.member_type, authorized, now, beforeChange, afterChange);
           return json(res, result.status, result.body);

@@ -170,6 +170,17 @@ test("what is refused: a colour, a telephone or an address that is none, what ca
     changed: { by: { id: WRITER, display_name: "Marta Gil" }, at: new Date(f.clock.now).toISOString() } });
 });
 
+test("a logo is drawn only for whoever may write it, and one at a time for each person, so that the others do not wait", async t => {
+  const f = await company(t), bakery = await f.client("Panadería Calamiga"), { drawInTurn } = await import("../src/pixel-png.mjs");
+  await f.give(READER, bakery, "clientes.leer");
+  // A picture that is none would be 400 if it were looked at first.
+  for (const [who, status] of [[OTHER, 404], [READER, 403]]) assert.equal((await f.write(who, bakery, 0, { logo: { png: "no" } })).status, status);
+  const order = [], one = (person, name) => drawInTurn(person, () => { order.push(name); if (name === "bad") throw new Error("bad"); return name; });
+  const all = await Promise.allSettled([one(WRITER, "a"), one(WRITER, "bad"), one(WRITER, "c"), one(OTHER, "other")]);
+  assert.deepEqual(all.map(({ value, reason }) => value ?? reason.message), ["a", "bad", "c", "other"]);
+  assert.ok(order.indexOf("other") < order.indexOf("c"), "one person with many does not hold the next one: " + order);
+});
+
 test("the agent of a person reads who to talk to as its page has it, and the record never keeps the words", async t => {
   const f = await company(t), bakery = await f.client("Panadería Calamiga"), baker = randomUUID();
   await f.give(WRITER, bakery, ...WRITES); await f.give(READER, bakery, "clientes.leer", "context.leer");
