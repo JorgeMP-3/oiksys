@@ -11,7 +11,7 @@ test("a report of a page of the frame is counted on that page; never with an ide
     assert.equal(reportPage(path), path, path);
     if (path !== "/next/") assert.equal(reportPage(path.slice(0, -1)), path, path);
   }
-  assert.equal(reportPage("/next/planificador/"), "/next/planificador/");
+  assert.equal(reportPage("/next/clientes/"), "/next/clientes/");
   assert.equal(reportPage("/next"), "/next/");
   // A page nested under another is not counted under its parent.
   assert.equal(reportPage("/next/conectar/plane/"), "/next/conectar/plane/");

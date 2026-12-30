@@ -1,12 +1,10 @@
-// Contract nexo-oauth-v1: no request of the browser decides any destination.
+// Contract nexo-oauth-v2: no request of the browser decides any destination.
 import { INSTALLATION } from "./installation.mjs";
 export const INTERNAL_ORIGIN = "http://plane-mcp:8000";
 export const ISSUER = INSTALLATION.mcp;
 export const PUBLIC_ORIGIN = INSTALLATION.origin;
 export const RESOURCE = ISSUER + "/nexo";
 export const SCOPE = "nexo offline_access";
-export const APPROVAL_SCOPE = "nexo nexo.approve";
-export const loginScope = enabled => enabled ? APPROVAL_SCOPE + " offline_access" : SCOPE;
 export const CALLBACK = PUBLIC_ORIGIN + "/auth/callback";
 
 const UNSENT = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
@@ -15,27 +13,27 @@ export class OAuthError extends Error {
 }
 
 export class OAuthClient {
-  constructor({ secret, fetchImpl = fetch, now = Date.now, formatApprovalsEnabled = false }) {
+  constructor({ secret, fetchImpl = fetch, now = Date.now }) {
     if (typeof secret !== "string" || secret.length < 32 || /[\r\n]/.test(secret)) throw new Error("Invalid OAuth secret");
-    this.scope = formatApprovalsEnabled ? APPROVAL_SCOPE : "nexo";
+    this.scope = "nexo";
     this.resource = RESOURCE;
     this.callback = CALLBACK;
     this.authorization = "Basic " + Buffer.from('nexo:' + secret).toString("base64");
     this.fetch = fetchImpl;
     this.now = now;
   }
-  async request(path, { form, json, accessToken } = {}) {
+  async request(path, { form, accessToken } = {}) {
     // A closed list. No public discovery, URLs of the user or redirects (internal ones neither).
     const target = new URL(path, INTERNAL_ORIGIN);
-    const paths = ["/oauth/token", "/oauth/revoke", "/nexo/me", "/nexo/resultados", "/nexo/estudio", "/nexo/paid", "/nexo/recepcion", "/nexo/notificaciones", "/nexo/avisos", "/nexo/plan", "/nexo/planificador", "/nexo/estudio/format-approvals/"];
+    const paths = ["/oauth/token", "/oauth/revoke", "/nexo/me", "/nexo/estudio", "/nexo/paid", "/nexo/recepcion", "/nexo/notificaciones", "/nexo/avisos", "/nexo/plan"];
     if (target.origin !== INTERNAL_ORIGIN || target.hash || target.username || target.password
         || !paths.includes(target.pathname)) throw new OAuthError(502);
     const headers = form ? { "content-type": "application/x-www-form-urlencoded", authorization: this.authorization }
-      : { ...(json ? { "content-type": "application/json" } : {}), authorization: "Bearer " + accessToken };
+      : { authorization: "Bearer " + accessToken };
     let response;
     try {
-      response = await this.fetch(target.href, { method: form || json ? "POST" : "GET", headers,
-        body: form ? new URLSearchParams(form).toString() : json ? JSON.stringify(json) : undefined,
+      response = await this.fetch(target.href, { method: form ? "POST" : "GET", headers,
+        body: form ? new URLSearchParams(form).toString() : undefined,
         redirect: "error", signal: AbortSignal.timeout(20_000) });
     } catch (error) {
       // With no connection established the request did not go out: retrying it is safe (a refresh was not spent).
@@ -53,7 +51,7 @@ export class OAuthClient {
       const value = text ? JSON.parse(text) : {};
       if (!response.ok) {
         const code=typeof value.error === "string" ? value.error : value.error?.code;
-        throw new OAuthError(response.status,["invalid_grant","invalid_token","read_limit","read_conflict","forbidden","rate_limited","invalid_request","insufficient_scope","not_found","section_unavailable","approval_unavailable"].includes(code)?code:"upstream_unavailable");
+        throw new OAuthError(response.status,["invalid_grant","invalid_token","read_limit","read_conflict","forbidden","rate_limited","invalid_request","insufficient_scope","not_found","section_unavailable"].includes(code)?code:"upstream_unavailable");
       }
       return value;
     } catch (error) {
@@ -75,11 +73,8 @@ export class OAuthClient {
   exchange(code, verifier) { return this.tokens({ grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: this.callback }); }
   refresh(tokens) { return this.tokens({ grant_type: "refresh_token", refresh_token: tokens.refresh_token }, tokens); }
   revoke(tokens) { return this.request("/oauth/revoke", { form: { token: tokens.refresh_token } }); }
-  approveFormats(tokens, body) {
-    return this.request("/nexo/estudio/format-approvals/", { accessToken: tokens.access_token, json: body });
-  }
   section(section, tokens, workspace, params = {}) {
-    const path = { me: "me", results: "resultados", studio: "estudio", paid: "paid", inbox: "recepcion", notifications: "notificaciones", notices: "avisos", plan: "plan", planner: "planificador" }[section];
+    const path = { me: "me", studio: "estudio", paid: "paid", inbox: "recepcion", notifications: "notificaciones", notices: "avisos", plan: "plan" }[section];
     if (!path || !/^[a-zA-Z0-9_-]+$/.test(workspace)) throw new OAuthError(400, "invalid_workspace");
     return this.request("/nexo/" + path + "?" + new URLSearchParams({ workspace, ...params }), { accessToken: tokens.access_token });
   }

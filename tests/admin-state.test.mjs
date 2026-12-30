@@ -52,7 +52,7 @@ test("the pages have the name of the menu, whoever looks", async () => {
   const access = { sections: [{ id: "plan", label: "Planificador", editable: true }, { id: "studio", label: "Estudio", editable: true }, { id: "paid", label: "Paid Media", editable: true }, { id: "home", label: "Inicio", editable: true }], access: {} };
   const { admin } = page({ more: { "/roles.json": () => matrix, "/api/admin/access": () => access } });
   await admin.start();
-  assert.deepEqual(admin.state().access.sections.map((one) => one.label), ["Plan", "Piezas", "Inicio"]);
+  assert.deepEqual(admin.state().access.sections.map((one) => one.label), ["Inicio"]);
   const without = page({ down: ["/api/admin/access"] });
   await without.admin.start();
   assert.equal(without.admin.state().access, null);

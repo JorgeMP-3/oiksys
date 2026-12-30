@@ -24,8 +24,8 @@ export const COMPANIES = {
   agency: {
     site: { installation: { name: "Empresa Ejemplo" } }, role: "Administrador", plane: "http://plane.example.test",
     clients: ["Hotel Cala Surna", "Óptica Nortelia", "Panadería Calamiga", "Academia Trazal", "Gimnasio Ritmara"].map((name, i) => ({ id: id(i + 1), name })),
-    menu: [HOME, CLIENTS, entry("studio", "Piezas", PAGES.studio, "studio"), entry("results", "Resultados", PAGES.results, "results"), entry("plan", "Plan", PAGES.plan, "plan"), entry("webs", "Webs", PAGES.webs, "webs")],
-    data: { sources: ["tasks", "pieces", "reception", "signals", "notifications", "agents"], can: ["approve", "clients", "tools"] },
+    menu: [HOME, CLIENTS, entry("webs", "Webs", PAGES.webs, "webs")],
+    data: { sources: ["tasks", "reception", "signals", "notifications", "agents"], can: ["clients", "tools"] },
   },
   workshop: {
     site: { installation: { name: "Taller Veta" } }, role: "Encargada", plane: null,

@@ -26,7 +26,7 @@ const BEFORE = { general: "General", departments: "Departamentos", applications:
  * Ayuda and what is at the foot of the menu. Which ones each person has in their menu depends on their role, so they are said to
  * be in «Menú completo», where everybody finds what they may open.
  * @returns {{ id: string, before: string[], place: string, label: string, href: string, out?: boolean }[]}
- *   `before` is the steps of a path («General», «Planificador»); `label` is the linked name.
+ *   `before` is the steps of a path («General», «CRM»); `label` is the linked name.
  */
 export function interfaceRows({ matrix, site }) {
   const t = T.interfaceGuide, f = T.frame, all = W.frame.all, plane = installation(site).plane;
@@ -61,7 +61,7 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
   const t = T.interfaceGuide, f = T.frame, g = T.guides, i = T.inicio;
   // The names the texts mention are the menu's own, and those of the blocks, the ones they had.
   const names = { ...guideMenu(matrix), look: P.look.title,
-    notices: i.notices.title, quick: i.quick.title, work: i.work.title, notifications: i.notifications.title, org: i.org.title, ownClients: i.clients, inbox: i.inbox.title,
+    notices: i.notices.title, quick: i.quick.title, work: i.work.title, notifications: i.notifications.title, ownClients: i.clients, inbox: i.inbox.title,
     role: P.post.title, permissions: P.can.title, agent: P.agent.title, session: P.out, skip: f.skip, issues: PROBLEMS,
     views: P.menu.title, posts: P.posts.title, plane: P.plane.title, keys: P.keys.title, stored: P.stored.title, secondFactor: P.second.title,
     // What the search finds is what its own box says («Buscar clientes y herramientas»): if that grows, so does this.

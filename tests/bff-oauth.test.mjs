@@ -18,15 +18,15 @@ import { wholeList } from "../test-support/whole-list.mjs";
 const OWNER = "00000000-0000-4000-8000-000000000001", MEMBER = "00000000-0000-4000-8000-000000000002", GUEST = "00000000-0000-4000-8000-000000000003";
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 const close = server => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
-async function fixture(t, { formatApprovalsEnabled = false, staticFiles = {}, identity, clientRegistry, mcpConnect = false, membershipMode = '0', tools = false, personCacheTtl = 0, homeTiming, timingLog } = {}) {
+async function fixture(t, { staticFiles = {}, identity, clientRegistry, mcpConnect = false, membershipMode = '0', tools = false, personCacheTtl = 0, homeTiming, timingLog } = {}) {
   const temp = await tempDir(t, "nexo-bff-");
   let clock = Date.now(), sequence = 0;
   const secret = "synthetic-" + "s".repeat(40), codes = new Map(), refresh = new Map(), access = new Map();
-  const counts = { code: 0, refresh: 0, revoke: 0, trap: 0, approval: 0 };
+  const counts = { code: 0, refresh: 0, revoke: 0, trap: 0 };
   const control = { tokenFailure: false, revokeFailure: false, redirect: false, meUser: null, meFailure: false };
   const users = new Map([[OWNER,20],[MEMBER,15],[GUEST,5]]);
   function pair(user) {
-    const n = ++sequence, value = { access_token: `access-${n}-synthetic`, refresh_token: `refresh-${n}-synthetic`, token_type: "Bearer", scope: control.tokenScope ?? (formatApprovalsEnabled ? "nexo nexo.approve" : "nexo"), expires_in: 3600 };
+    const n = ++sequence, value = { access_token: `access-${n}-synthetic`, refresh_token: `refresh-${n}-synthetic`, token_type: "Bearer", scope: control.tokenScope ?? "nexo", expires_in: 3600 };
     access.set(value.access_token, user); refresh.set(value.refresh_token, user); return value;
   }
   const trap = createServer((req,res) => { counts.trap++; res.end("must not be contacted"); });
@@ -65,19 +65,6 @@ async function fixture(t, { formatApprovalsEnabled = false, staticFiles = {}, id
     }
     const user = access.get(req.headers.authorization?.replace(/^Bearer /,""));
     if (!user) return res.writeHead(401).end('{"error":{"code":"invalid_token"}}');
-    if (url.pathname === "/nexo/estudio/format-approvals/") {
-      counts.approval++;
-      assert.equal(req.method,"POST");assert.equal(req.headers["content-type"],"application/json");
-      assert.equal(req.headers.cookie,undefined);assert.equal(url.search,"");
-      const chunks=[];for await(const chunk of req)chunks.push(chunk);
-      const body=JSON.parse(Buffer.concat(chunks));control.lastApproval=body;
-      assert.equal(body.workspace,"demo");
-      if(control.approvalRedirect)return res.writeHead(302,{location:`http://127.0.0.1:${trap.address().port}/stolen`}).end();
-      if(control.approvalError)return res.writeHead(control.approvalError).end('{"error":{"code":"insufficient_scope"}}');
-      if(control.approvalMalformed)return res.end(JSON.stringify({schema_version:"nexo-format-approvals.v1",request_id:"wrong",results:[]}));
-      return res.end(JSON.stringify({schema_version:"nexo-format-approvals.v1",request_id:body.request_id,
-        results:body.items.map((item,i)=>i===0?{execution_id:item.execution_id,status:"approved",review_version:1}:{execution_id:item.execution_id,status:"failed",error:{code:"author_cannot_approve",status:403}})}));
-    }
     assert.equal(url.searchParams.get("workspace"),"demo");
     if (control.redirect) return res.writeHead(302,{ location:`http://127.0.0.1:${trap.address().port}/stolen` }).end();
     if (url.pathname === "/nexo/me" && control.meFailure) return res.writeHead(503).end('{"error":{"code":"section_unavailable"}}');
@@ -103,7 +90,7 @@ async function fixture(t, { formatApprovalsEnabled = false, staticFiles = {}, id
     return fetch(`http://127.0.0.1:${issuer.address().port}${target.pathname}${target.search}`,options);
   };
   const db=await testDb(t), key=randomBytes(32);
-  const config={formatApprovalsEnabled,key,secret,ownerIds:[OWNER],matrix,workspace:"demo",websDir:join(temp,"webs"),dist,identity,clientRegistry,mcpConnect,membershipMode, personCacheTtl, homeTiming, ...(tools ? { tools: { dir: join(temp, "tools") } } : {})};
+  const config={key,secret,ownerIds:[OWNER],matrix,workspace:"demo",websDir:join(temp,"webs"),dist,identity,clientRegistry,mcpConnect,membershipMode, personCacheTtl, homeTiming, ...(tools ? { tools: { dir: join(temp, "tools") } } : {})};
   // Another instance with the same database and the same key: what bff-a and bff-b will be.
   async function instance() {
     const other=createBffServer(config,{fetchImpl,now:()=>clock,db,timingLog});
@@ -115,7 +102,7 @@ async function fixture(t, { formatApprovalsEnabled = false, staticFiles = {}, id
   const request=(path,options={})=>fetch(origin+path,{redirect:"manual",...options});
   async function beginLogin(user=OWNER, query="") {
     const start=await request("/auth/login"+query), location=new URL(start.headers.get("location"));
-    assert.equal(location.origin,ISSUER); assert.equal(location.searchParams.get("scope"),formatApprovalsEnabled ? "nexo nexo.approve offline_access" : "nexo offline_access");
+    assert.equal(location.origin,ISSUER); assert.equal(location.searchParams.get("scope"),"nexo offline_access");
     assert.equal(location.searchParams.get("code_challenge_method"),"S256");
     const flow=start.headers.getSetCookie()[0].split(";")[0], code="code-"+sequence+"-"+Math.random();
     codes.set(code,{user,challenge:location.searchParams.get("code_challenge")});
@@ -386,7 +373,7 @@ test("no redirect or public backend fallback, including identity reads",async t=
 test("native guest is Client; superuser claim does not bootstrap Nexo",async t=>{
   const f=await fixture(t), guest=await f.login(GUEST), member=await f.login(MEMBER);
   const value=await (await f.authenticated(guest.cookie,"/auth/session")).json(); assert.equal(value.user.role,"client"); assert.equal(value.user.is_guest,true);
-  assert.equal((await f.authenticated(guest.cookie,"/api/sections/studio")).status,403);
+  assert.equal((await f.authenticated(guest.cookie,"/api/sections/paid")).status,403);
   assert.equal((await f.authenticated(member.cookie,"/api/admin/roles")).status,403);
 });
 
@@ -402,7 +389,7 @@ test('panel changes local membership on the next request even while Plane report
   assert.equal((await f.authenticated(member.cookie, '/api/admin/membership', opts)).status, 403);
   assert.equal((await f.authenticated(owner.cookie, '/api/admin/membership', opts)).status, 200);
   assert.equal((await (await f.authenticated(member.cookie, '/auth/session')).json()).user.is_guest, true);
-  assert.equal((await f.authenticated(member.cookie, '/api/sections/studio')).status, 403);
+  assert.equal((await f.authenticated(member.cookie, '/api/sections/paid')).status, 403);
   assert.equal((await f.db.query('SELECT count(*)::int AS n FROM local_membership_audit'))[0].n, 1);
   await f.db.run('DELETE FROM local_membership WHERE user_id=$1', [MEMBER]);
   assert.equal((await f.authenticated(member.cookie, '/auth/session')).status, 403);
@@ -480,7 +467,7 @@ test("owner confirms roles with audit; profile proposal cannot confer authority"
 test("view-as cannot change bearer identity; changing native identity closes session",async t=>{
   const f=await fixture(t), login=await f.login();
   const view=await (await f.authenticated(login.cookie,"/auth/session?view_as=client&user_id="+MEMBER)).json(); assert.equal(view.user.id,OWNER);
-  const value=await (await f.authenticated(login.cookie,"/api/sections/studio")).json(); assert.equal(value.user_id,OWNER);
+  const value=await (await f.authenticated(login.cookie,"/api/sections/paid")).json(); assert.equal(value.user_id,OWNER);
   f.control.meUser=MEMBER;
   assert.equal((await f.authenticated(login.cookie,"/auth/session")).status,401);
 });
@@ -513,21 +500,18 @@ test("static video: MIME of video and subtitles, and byte ranges to jump to a ch
 
 test("section HTTP preserves team/mine/cursor and rejects user-controlled authority",async t=>{
   const f=await fixture(t), login=await f.login();
-  const query="project_id="+MEMBER+"&mine=1&from=2026-10-01&to=2026-10-20&cursor_pending=.opaque%3Asigned";
-  assert.equal((await f.authenticated(login.cookie,"/api/sections/studio?"+query)).status,200);
-  const forwarded=new URLSearchParams(f.calls.findLast(call=>call.path==="/nexo/estudio").query);
-  assert.equal(forwarded.get("workspace"),"demo"); assert.equal(forwarded.get("mine"),"1");assert.equal(forwarded.get("cursor_pending"),".opaque:signed");
+  const query="project_id="+MEMBER+"&mine=1&from=2026-10-01&to=2026-10-20&cursor_alerts=.opaque%3Asigned";
+  assert.equal((await f.authenticated(login.cookie,"/api/sections/paid?"+query)).status,200);
+  const forwarded=new URLSearchParams(f.calls.findLast(call=>call.path==="/nexo/paid").query);
+  assert.equal(forwarded.get("workspace"),"demo"); assert.equal(forwarded.get("mine"),"1");assert.equal(forwarded.get("cursor_alerts"),".opaque:signed");
   const gone = await f.authenticated(login.cookie, "/api/sections/today");
   assert.equal(gone.status, 410);
   assert.deepEqual(await gone.json(), { error: { code: "section_retired", replacement: "/api/sections/plan" } });
   assert.equal(f.calls.some(call => call.path === "/nexo/hoy"), false);
-  const before=f.calls.filter(call=>call.path==="/nexo/estudio").length;
-  for(const invalid of ["workspace=foreign","user_id="+GUEST,"mine=1&mine=0","limit=51","cursor=opaque","cursor_pending="])
-    assert.equal((await f.authenticated(login.cookie,"/api/sections/studio?"+invalid)).status,400);
-  assert.equal(f.calls.filter(call=>call.path==="/nexo/estudio").length,before);
-  const report="project_id="+MEMBER+"&from=2026-10-01&to=2026-10-20&compare_from=2026-09-01&compare_to=2026-09-20&granularity=week";
-  assert.equal((await f.authenticated(login.cookie,"/api/sections/results?"+report)).status,200);
-  assert.equal(new URLSearchParams(f.calls.findLast(call=>call.path==="/nexo/resultados").query).get("granularity"),"week");
+  const before=f.calls.filter(call=>call.path==="/nexo/paid").length;
+  for(const invalid of ["workspace=foreign","user_id="+GUEST,"mine=1&mine=0","limit=51","cursor=opaque","cursor_alerts="])
+    assert.equal((await f.authenticated(login.cookie,"/api/sections/paid?"+invalid)).status,400);
+  assert.equal(f.calls.filter(call=>call.path==="/nexo/paid").length,before);
 });
 
 test("Inicio: notifications and notices with no filters, only with Inicio, and notices cut by role",async t=>{
@@ -578,8 +562,8 @@ test("Plan: the BFF fixes areas by role before the ranking and rejects data of h
 
 test("read_limit survives the private BFF boundary without revoking the session",async t=>{
   const f=await fixture(t), login=await f.login(); f.control.sectionError={status:409,code:"read_limit"};
-  const query="project_id="+MEMBER+"&from=2026-10-01&to=2026-10-20&compare_from=2026-09-01&compare_to=2026-09-20";
-  const result=await f.authenticated(login.cookie,"/api/sections/results?"+query);assert.equal(result.status,409);assert.deepEqual(await result.json(),{error:{code:"read_limit"}});
+  const query="project_id="+MEMBER+"&from=2026-10-01&to=2026-10-20";
+  const result=await f.authenticated(login.cookie,"/api/sections/paid?"+query);assert.equal(result.status,409);assert.deepEqual(await result.json(),{error:{code:"read_limit"}});
   assert.equal((await f.authenticated(login.cookie,"/auth/session")).status,200);
 });
 
@@ -600,69 +584,18 @@ test("Por clasificar: only projects and their cursor towards /nexo/recepcion; th
   for(const path of ["/api/reception/v1/summary","/api/reception/v1/summary?cursor=x"]) assert.equal((await f.authenticated(login.cookie,path)).status,404,path);
 });
 
-test("format approval scope is requested only with the flag and survives refresh",async t=>{
-  const off=await fixture(t), reading=await off.login();
-  const readSession=await (await off.authenticated(reading.cookie,"/auth/session")).json();
-  assert.equal(readSession.capabilities.format_approvals,false);
-  const on=await fixture(t,{formatApprovalsEnabled:true}), login=await on.login();
-  assert.equal(login.result.status,303);
-  assert.equal((await (await on.authenticated(login.cookie,"/auth/session")).json()).capabilities.format_approvals,true);
-  on.advance(3600_000);
-  assert.equal((await on.authenticated(login.cookie,"/auth/session")).status,200);
-  on.advance(3600_000);on.control.tokenScope="nexo";
-  assert.equal((await on.authenticated(login.cookie,"/auth/session")).status,401);
+test("retired reads and format writes stop here even with a session and a valid request token", async t => {
+  const f = await fixture(t), { cookie } = await f.login();
+  const session = await (await f.authenticated(cookie, "/auth/session")).json();
+  assert.equal(session.capabilities.format_approvals, false);
+  for (const path of ["studio", "planner", "results", "studio/format-approvals"]) {
+    const options = path.includes("/") ? { method: "POST", headers: { origin: PUBLIC_ORIGIN, "x-csrf-token": session.csrf_token, "content-type": "application/json" }, body: "{}" } : {};
+    const response = await f.authenticated(cookie, "/api/sections/" + path, options);
+    assert.equal(response.status, 410, path);
+    assert.deepEqual(await response.json(), { error: { code: "section_retired" } });
+  }
+  assert.ok(!f.calls.some(call => /^\/nexo\/(?:estudio|planificador|resultados)/.test(call.path)));
 });
-
-const approvalItem = n => ({project_id:OWNER,work_item_id:MEMBER,execution_id:`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`,expected_review_version:0,expected_issue_revision:"2026-10-21T00:00:00Z",artifact_sha256:"a".repeat(64)});
-const approvalBody = count => ({request_id:OWNER,items:Array.from({length:count},(_,i)=>approvalItem(i+10))});
-const approvalPath="/api/sections/studio/format-approvals";
-test("explicit format batch uses real bearer, fixed workspace and returns each native result",async t=>{
-  const f=await fixture(t,{formatApprovalsEnabled:true}),login=await f.login();
-  const session=await (await f.authenticated(login.cookie,"/auth/session")).json();
-  const body=approvalBody(20),headers={origin:PUBLIC_ORIGIN,"x-csrf-token":session.csrf_token,"content-type":"application/json"};
-  assert.equal((await f.authenticated(login.cookie,approvalPath,{method:"POST",body:JSON.stringify(body)})).status,403);
-  assert.equal((await f.authenticated(login.cookie,approvalPath,{method:"POST",headers:{...headers,origin:"https://evil.invalid"},body:JSON.stringify(body)})).status,403);
-  const result=await f.authenticated(login.cookie,approvalPath,{method:"POST",headers,body:JSON.stringify(body)});
-  assert.equal(result.status,200);const value=await result.json();
-  assert.equal(value.request_id,body.request_id);assert.equal(value.results.length,20);
-  assert.equal(value.results[0].status,"approved");assert.deepEqual(value.results[1].error,{code:"author_cannot_approve",status:403});
-  assert.deepEqual(f.control.lastApproval,{workspace:"demo",...body});assert.equal(f.counts.approval,1);
-  for(const bad of [approvalBody(0),approvalBody(21),{...body,workspace:"other"},{...body,user_id:MEMBER},{...body,request_id:"not-uuid"},{...body,items:[body.items[0],body.items[0]]},{...body,items:[{...body.items[0],token:"injected"}]},{...body,items:[{...body.items[0],expected_review_version:-1}]},{...body,items:[{...body.items[0],artifact_sha256:"A".repeat(64)}]}])
-    assert.equal((await f.authenticated(login.cookie,approvalPath,{method:"POST",headers,body:JSON.stringify(bad)})).status,400);
-  assert.equal((await f.authenticated(login.cookie,approvalPath+"?workspace=other",{method:"POST",headers,body:JSON.stringify(body)})).status,400);
-  assert.equal(f.counts.approval,1);
-  assert.equal((await f.authenticated(login.cookie,approvalPath,{method:"POST",headers,body:" ".repeat(12289)})).status,413);
-  assert.equal((await f.authenticated(login.cookie,approvalPath,{method:"POST",headers:{...headers,"x-csrf-token":"wrong"},body:JSON.stringify(body)})).status,403);
-  f.control.approvalMalformed=true;
-  assert.equal((await f.authenticated(login.cookie,approvalPath,{method:"POST",headers,body:JSON.stringify(body)})).status,503);
-  assert.equal(f.counts.approval,2);
-});
-
-test("approvals fail closed for disabled flag, old sessions and guest; no POST retry or redirect",async t=>{
-  const off=await fixture(t),readLogin=await off.login();
-  const offSession=await (await off.authenticated(readLogin.cookie,"/auth/session")).json();
-  const send=(f,login,session,body=approvalBody(1))=>f.authenticated(login.cookie,approvalPath,{method:"POST",headers:{origin:PUBLIC_ORIGIN,"x-csrf-token":session.csrf_token,"content-type":"application/json"},body:JSON.stringify(body)});
-  off.control.meFailure=true;
-  assert.equal((await send(off,readLogin,offSession)).status,404);assert.equal(off.counts.approval,0);
-  const f=await fixture(t,{formatApprovalsEnabled:true}),login=await f.login();
-  const session=await (await f.authenticated(login.cookie,"/auth/session")).json();
-  const local=await f.server.sessionStore.get(login.cookie.split("=")[1]);
-  await f.server.sessionStore.update(local.id,{...local.tokens,scope:"nexo"});
-  assert.equal((await (await f.authenticated(login.cookie,"/auth/session")).json()).capabilities.format_approvals,false);
-  assert.equal((await send(f,login,session)).status,403);assert.equal(f.counts.approval,0);
-  await f.server.sessionStore.update(local.id,local.tokens);
-  const guest=await f.login(GUEST),guestSession=await (await f.authenticated(guest.cookie,"/auth/session")).json();
-  assert.equal((await send(f,guest,guestSession)).status,403);assert.equal(f.counts.approval,0);
-  f.control.approvalRedirect=true;
-  assert.equal((await send(f,login,session)).status,503);assert.equal(f.counts.approval,1);assert.equal(f.counts.trap,0);
-  f.control.approvalRedirect=false;f.control.approvalError=403;
-  const forbidden=await send(f,login,session);assert.equal(forbidden.status,403);assert.equal((await forbidden.json()).error.code,"insufficient_scope");
-  assert.equal((await f.authenticated(login.cookie,"/auth/session")).status,200);
-  f.control.approvalError=401;
-  assert.equal((await send(f,login,session)).status,401);assert.equal(await f.server.sessionStore.get(login.cookie.split("=")[1]),null);
-  assert.equal(f.counts.approval,3);
-});
-
 
 test("Paid forwards only its offer-alert cursor with the native filters",async t=>{
   const f=await fixture(t),login=await f.login();
@@ -674,28 +607,11 @@ test("Paid forwards only its offer-alert cursor with the native filters",async t
   for(const invalid of ["cursor_offer_alerts=", "cursor_offer_alerts=one&cursor_offer_alerts=two", "cursor_offer_alerts=space+inside", "cursor_offer_alerts="+"x".repeat(4097), "cursor_pending=opaque", "cursor_offer_alerts=ok&view_as=admin"])
     assert.equal((await f.authenticated(login.cookie,"/api/sections/paid?"+invalid)).status,400);
   assert.equal(f.calls.filter(call=>call.path==="/nexo/paid").length,before);
-  for(const section of ["plan","inbox","studio","results"])
+  for(const section of ["plan","inbox"])
     assert.equal((await f.authenticated(login.cookie,"/api/sections/"+section+"?cursor_offer_alerts=opaque")).status,400);
 });
 
 
-test("Planificador forwards its month, type, project and cursors to /nexo/planificador and follows the plan column",async t=>{
-  const f=await fixture(t),owner=await f.login(OWNER),member=await f.login(MEMBER);
-  const session=await (await f.authenticated(owner.cookie,"/auth/session")).json();
-  const confirm=role=>f.authenticated(owner.cookie,"/api/admin/roles",{method:"PUT",headers:{origin:PUBLIC_ORIGIN,"x-csrf-token":session.csrf_token,"content-type":"application/json"},body:JSON.stringify({user_id:MEMBER,role})});
-  assert.equal((await confirm("paid")).status,200);
-  const query=new URLSearchParams({month:"2026-11",type:"vo",project_id:MEMBER,cursor_current:".opaque:current",cursor_previous:".opaque:previous"});
-  assert.equal((await f.authenticated(member.cookie,"/api/sections/planner?"+query)).status,200);
-  const forwarded=new URLSearchParams(f.calls.findLast(call=>call.path==="/nexo/planificador").query);
-  assert.deepEqual(Object.fromEntries(forwarded),{workspace:"demo",...Object.fromEntries(query)});
-  const before=f.calls.filter(call=>call.path==="/nexo/planificador").length;
-  for(const invalid of ["month=2026-13","month=2026-1","type=all","mine=1","from=2026-11-01&to=2026-11-30","kind=video","cursor_pending=opaque","cursor_current=","month=2026-11&month=2026-10","project_id="+MEMBER+"&project_ids="+MEMBER])
-    assert.equal((await f.authenticated(member.cookie,"/api/sections/planner?"+invalid)).status,400);
-  assert.equal(f.calls.filter(call=>call.path==="/nexo/planificador").length,before);
-  assert.equal((await confirm("administration")).status,200);
-  assert.equal((await f.authenticated(member.cookie,"/api/sections/planner")).status,403);
-  assert.equal(f.calls.filter(call=>call.path==="/nexo/planificador").length,before);
-});
 
 // The sign-in checks use only dummy identities and the owned loopback issuer.
 function gate() {
@@ -1013,7 +929,7 @@ test("clients apart (oiksys.clients.v1): always and with no addresses for whoeve
   assert.equal(off.status,200);
   const session=await (await f.authenticated(guest.cookie,"/auth/session")).json();
   assert.equal(session.client_access,false); assert.deepEqual(session.user.projects,[],"without projects");
-  assert.equal((await f.authenticated(guest.cookie,"/api/sections/results")).status,403);
+  assert.equal((await f.authenticated(guest.cookie,"/api/sections/paid")).status,403);
   assert.equal((await f.authenticated(guest.cookie,"/api/profile")).status,403);
   const team=await (await f.authenticated(member.cookie,"/auth/session")).json();
   assert.equal(team.client_access,true,"the team notices nothing");
@@ -1092,28 +1008,28 @@ test("access by role and section (oiksys.access.v1): only sections of the BFF, w
   const read=await (await f.authenticated(owner.cookie,"/api/admin/access")).json();
   assert.equal(read.schema_version,"oiksys.access.v1"); assert.equal(read.version,0);
   assert.ok(!read.roles.some(r=>r.id==="client"),"the client role is not edited here");
-  assert.equal(read.access.agile.studio,"none"); assert.deepEqual(read.seed.agile,read.access.agile);
-  assert.equal((await f.authenticated(member.cookie,"/api/sections/studio")).status,403,"seed: agile does not see Estudio");
+  assert.equal(read.access.agile.paid,"none"); assert.deepEqual(read.seed.agile,read.access.agile);
+  assert.equal((await f.authenticated(member.cookie,"/api/sections/paid")).status,403,"seed: agile does not see Epaid");
 
   f.advance(1000);
-  const done=await put(owner.cookie,csrf,0,[{role:"agile",section:"studio",level:"full"}]);
+  const done=await put(owner.cookie,csrf,0,[{role:"agile",section:"paid",level:"full"}]);
   assert.equal(done.status,200); assert.deepEqual(await done.json(),{version:1});
-  assert.equal((await f.authenticated(member.cookie,"/api/sections/studio")).status,200,"from the next request on, with the database");
-  assert.equal((await put(owner.cookie,csrf,0,[{role:"agile",section:"studio",level:"none"}])).status,409,"an old version");
+  assert.equal((await f.authenticated(member.cookie,"/api/sections/paid")).status,200,"from the next request on, with the database");
+  assert.equal((await put(owner.cookie,csrf,0,[{role:"agile",section:"paid",level:"none"}])).status,409,"an old version");
   const [entry]=(await (await f.authenticated(owner.cookie,"/api/admin/audit")).json()).entries;
-  assert.deepEqual([entry.kind,entry.role,entry.section,entry.before,entry.after,entry.actor.display_name],["acceso","agile","studio","none","full","Propietaria"]);
+  assert.deepEqual([entry.kind,entry.role,entry.section,entry.before,entry.after,entry.actor.display_name],["acceso","agile","paid","none","full","Propietaria"]);
 
   // Without administering, neither reading nor writing.
   const memberCsrf=await csrfOf(member.cookie);
   assert.equal((await f.authenticated(member.cookie,"/api/admin/access")).status,403);
-  assert.equal((await put(member.cookie,memberCsrf,1,[{role:"paid",section:"studio",level:"none"}])).status,403);
+  assert.equal((await put(member.cookie,memberCsrf,1,[{role:"paid",section:"paid",level:"none"}])).status,403);
 
   // Only an owner changes access for roles which administer.
   assert.equal((await send(owner.cookie,csrf,"/api/admin/roles","PUT",{user_id:MEMBER,role:"administration"})).status,200);
   const own=await put(member.cookie,memberCsrf,1,[{role:"administration",section:"results",level:"full"}]);
   assert.equal(own.status,403); assert.deepEqual(await own.json(),{error:"own_role"});
-  assert.equal((await put(member.cookie,memberCsrf,1,[{role:"agile",section:"studio",level:"none"},{role:"admin",section:"home",level:"none"}])).status,403);
-  assert.equal((await put(member.cookie,memberCsrf,1,[{role:"agile",section:"studio",level:"partial"}])).status,200);
+  assert.equal((await put(member.cookie,memberCsrf,1,[{role:"agile",section:"paid",level:"none"},{role:"admin",section:"home",level:"none"}])).status,403);
+  assert.equal((await put(member.cookie,memberCsrf,1,[{role:"agile",section:"paid",level:"partial"}])).status,200);
 
   // Only the sections of the BFF: the modules and Administración stay fixed.
   const fixed=(await (await f.authenticated(owner.cookie,"/api/admin/access")).json()).sections;
@@ -1518,8 +1434,7 @@ test("Menu reads include duration-only timings on success and authentication fai
 
 test("Frame section read timings", async t => {
   const f = await fixture(t), { cookie } = await f.login();
-  const report = `project_id=${MEMBER}&from=2026-10-01&to=2026-10-20&compare_from=2026-09-01&compare_to=2026-09-20&granularity=week`;
-  for (const path of ["/api/sections/planner?month=2026-11", "/api/sections/studio", "/api/sections/paid", "/api/sections/results?" + report]) {
+  for (const path of ["/api/sections/paid", "/api/sections/inbox"]) {
     const samples = [];
     for (let i = 0; i < 31; i++) {
       const start = performance.now(), response = await f.authenticated(cookie, path);
@@ -1556,7 +1471,7 @@ test("Section hourly timing writes route literals and numbers only, and nothing 
   for (let i = 0; i < 2; i++) await keep(await f.authenticated(cookie, "/api/sections/notices"));
   assert.equal((await keep(await f.authenticated(cookie, path))).status, 400, "notices takes no query; it still counts");
   await keep(await f.request("/api/sections/notices"));
-  const sections = ["/api/sections/paid", "/api/sections/studio"];
+  const sections = ["/api/sections/paid"];
   for (const section of sections) {
     const response = await f.authenticated(cookie, `${section}?project_id=${MEMBER}`, { headers: { "x-test-marker": secret.query } });
     assert.equal(response.status, 200, section);
@@ -1568,7 +1483,7 @@ test("Section hourly timing writes route literals and numbers only, and nothing 
   assert.deepEqual(lines, [], "nothing is written inside the hour");
   f.advance(3_600_000);
   await (await f.authenticated(cookie, "/api/sections/inbox")).arrayBuffer();
-  assert.equal(lines.length, 3);
+  assert.equal(lines.length, 2);
   const line = JSON.parse(lines[0]);
   assert.deepEqual(Object.keys(line), ["event", "hour", "route", "n", "total_ms", "plane_ms", "plane_n", "plane_none", "cache_hit", "status", "sampled"]);
   assert.equal(line.route, "/api/sections/notices");

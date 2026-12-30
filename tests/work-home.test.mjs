@@ -5,7 +5,7 @@ import { after, before, describe, test } from "node:test";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 import { workServer } from "../test-support/work-server.mjs";
 
-const PIECE = "pieces:00000000-0000-4000-8000-000000000001", AGENT = "agents:00000000-0000-4000-8000-000000000901", APPROVE = "/api/sections/studio/format-approvals", row = (key) => `[data-key="${key}"]`;
+const TASK = "tasks:t1", AGENT = "agents:00000000-0000-4000-8000-000000000901", row = (key) => `[data-key="${key}"]`;
 
 for (const { name, wide, launch, context } of browsers()) {
   describe(name, { skip: launch ? false : "the engine is not installed", concurrency: 4 }, () => {
@@ -134,25 +134,26 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(`${row("tasks:t1")} .ok-row-main`).focus();
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("ArrowDown");
+      const next = await page.evaluate(() => [...document.querySelectorAll(".ok-row[data-key]")].at(3).dataset.key);
       await page.keyboard.press("j");
-      assert.equal(await focused(), PIECE);
+      assert.equal(await focused(), next);
       await page.keyboard.press("Enter");
       await page.waitForSelector("#ok-panel-title");
-      assert.match(page.url(), /abre=pieces/);
+      assert.equal(new URL(page.url()).searchParams.get("abre"), next);
       await page.keyboard.press("Escape");
       await page.waitForSelector(".ok-panel", { state: "detached" });
-      assert.equal(await focused(), PIECE);
+      assert.equal(await focused(), next);
     });
 
     open("Back closes what was open, and the address opens it again", "agency", "/next/", async ({ page }) => {
-      await page.locator(`${row(PIECE)} .ok-row-main`).click();
+      await page.locator(`${row(TASK)} .ok-row-main`).click();
       await page.waitForSelector("#ok-panel-title");
       await page.goBack();
       await page.waitForSelector(".ok-panel", { state: "detached" });
       await page.goForward();
-      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Escapada Salina 239\u00a0€");
+      assert.equal(await page.locator("#ok-panel-title").textContent(), "Revisar el presupuesto de diciembre con Cuentas");
       await page.reload();
-      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Escapada Salina 239\u00a0€");
+      assert.equal(await page.locator("#ok-panel-title").textContent(), "Revisar el presupuesto de diciembre con Cuentas");
     });
 
     open("on a phone, what opens starts at its beginning, and the list comes back where it was", "agency", "/next/", async ({ page }) => {
@@ -169,38 +170,6 @@ for (const { name, wide, launch, context } of browsers()) {
         await page.waitForSelector(".ok-panel", { state: "detached" });
         assert.equal(await height(), low);
       }
-    });
-
-    open("approving asks first, and then the piece leaves", "agency", "/next/", async ({ page, writes, focused }) => {
-      await (wide ? page.locator(`${row(PIECE)} .ok-row-do`).getByRole("button", { name: "Revisar" }) : page.locator(`${row(PIECE)} .ok-row-main`)).click();
-      await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).click();
-      const ask = page.getByRole("dialog");
-      await ask.waitFor();
-      assert.deepEqual(writes, [], "nothing is sent before the yes");
-      await ask.getByRole("button", { name: "Aprobar" }).click();
-      await page.waitForSelector(row(PIECE), { state: "detached" });
-      assert.deepEqual(writes, ["/api/sections/studio/format-approvals"]);
-      assert.match(await page.locator(".ok-done").innerText(), /Aprobada/);
-      assert.equal(await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).count(), 0, "an approval is not taken back");
-      assert.equal(await focused(), "pieces:00000000-0000-4000-8000-000000000002");
-    });
-
-    open("a yes to a piece that could not be read on coming back says so, and it can be tried again", "agency", `/next/?abre=${PIECE}`, async ({ page, writes }) => {
-      await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).click();
-      const ask = page.getByRole("dialog"), yes = ask.getByRole("button", { name: "Aprobar" }), studio = "**/api/sections/studio";
-      await yes.waitFor();
-      await page.route(studio, (route) => route.fulfill({ status: 503, json: {} }));
-      // Away for more than a minute.
-      await page.evaluate(() => { const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); Date.now = () => now() + 61_000; set(false); Date.now = now; });
-      await page.waitForSelector(row(PIECE), { state: "detached" });
-      await page.locator(".ok-covered").waitFor({ state: "detached" });
-      await yes.click();
-      await ask.getByText("Ahora no se puede leer esta pieza, y no se ha aprobado.").waitFor();
-      assert.deepEqual([writes, await ask.isVisible()], [[], true]);
-      await page.unroute(studio);
-      await yes.click();
-      await page.locator(".ok-done").getByText("Aprobada").waitFor();
-      assert.deepEqual([writes, await ask.count()], [["/api/sections/studio/format-approvals"], 0]);
     });
 
     open("a link to something already resolved opens the list as always, with one line that says it", "agency", "/next/?abre=tasks:t99", async ({ page }) => {
@@ -225,20 +194,6 @@ for (const { name, wide, launch, context } of browsers()) {
       if (!wide) await page.setViewportSize({ width: 390, height: 664 });
       await page.evaluate(() => { scrollTo(0, 300); document.querySelector(".ok-list-area").scrollTop = 300; });
     };
-
-    open("a yes to a piece that somebody else has approved meanwhile is answered in sight, also far down the list", "agency", "/next/", async ({ page }) => {
-      let approved = false;
-      await page.route("**/api/sections/studio", async (route) => { const answer = await route.fetch(), body = await answer.json(); if (approved) body.to_review = body.to_review.filter(({ approval }) => !PIECE.endsWith(approval?.execution_id)); await route.fulfill({ response: answer, json: body }); });
-      await page.route("**/format-approvals", (route) => route.fulfill({ status: 409, json: {} }));
-      await moved(page);
-      await page.locator(`${row(PIECE)} .ok-row-main`).click();
-      await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).click();
-      approved = true;
-      await page.getByRole("dialog").getByRole("button", { name: "Aprobar" }).click();
-      await inSight(page);
-      assert.deepEqual([await page.getByRole("dialog").count(), await page.locator(".ok-panel").count(), await page.locator(row(PIECE)).count()], [0, 0, 0]);
-      if (!wide) assert.ok(await page.evaluate(() => scrollY) > 100, "the list stays where it was");
-    });
 
     open("what closes by itself while it is being read is said in sight, also far down the list", "agency", "/next/", async ({ page }) => {
       let items = Array.from({ length: 20 }, (_, i) => ({ id: "t" + i, title: "Tarea " + i, href: "/demo/browse/" + i, source: { section: "hoy" } }));
@@ -308,26 +263,9 @@ for (const { name, wide, launch, context } of browsers()) {
       });
     }
 
-    open("whoever made a piece is not offered to approve it again, once the server has said so", "agency", `/next/?abre=${PIECE}`, async ({ page, writes }) => {
-      await page.route("**" + APPROVE, (route) => route.fulfill({ json: { schema_version: "nexo-format-approvals.v1", request_id: route.request().postDataJSON().request_id, results: [{ status: "failed", error: { code: "author_cannot_approve" } }] } }));
-      const panel = page.locator(".ok-panel"), approve = panel.getByRole("button", { name: "Aprobar" });
-      await approve.click();
-      await page.getByRole("dialog").getByRole("button", { name: "Aprobar" }).click();
-      await panel.getByRole("alert").waitFor();
-      const offered = async () => [await approve.count(), await page.locator(row(PIECE)).getByRole("button", { name: "Revisar" }).count(), await panel.getByText("Es tuya: la tiene que aprobar otra persona.").count()];
-      assert.deepEqual(await offered(), [0, 0, 1], "and it is said once");
-      assert.ok(await page.evaluate(() => document.querySelector(".ok-panel").contains(document.activeElement)), "the focus stays in what is open");
-      const again = page.waitForResponse("**/api/sections/studio");
-      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-      await again;
-      await page.waitForLoadState("networkidle");
-      assert.deepEqual([await offered(), writes.length], [[0, 0, 1], 1]);
-    });
-
-    open("when the session has ended, nothing that was read stays", "agency", `/next/?abre=${PIECE}`, async ({ page, origin }) => {
+    open("when the session has ended, nothing that was read stays", "agency", `/next/?ver=llegado&abre=${AGENT}`, async ({ page, origin }) => {
       await page.evaluate((url) => fetch(url), `${origin}/next/?sesion=fin`);
-      await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Aprobar" }).click();
+      await page.locator(".ok-panel-do").getByRole("button", { name: "Visto" }).click();
       await page.getByRole("heading", { name: "Entrar" }).waitFor();
       assert.doesNotMatch(await page.content(), /Salina|Surna|Ejemplo|ok-data/);
       await page.evaluate((url) => fetch(url), `${origin}/next/?sesion=si`);
@@ -338,7 +276,7 @@ for (const { name, wide, launch, context } of browsers()) {
     open("a module that says 401 with the session open fails alone", "agency", "/next/", async ({ page }) => {
       await page.route("**/api/sections/plan", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
       await page.reload();
-      await page.waitForSelector(row(PIECE));
+      await page.waitForSelector(row("ads:alerts"));
       await page.getByRole("button", { name: "Reintentar" }).waitFor();
       assert.equal(await page.locator(row("tasks:t1")).count(), 0);
     });
@@ -368,8 +306,8 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     // Every source answers that there is nothing, but for what is given here.
-    const nothingBut = (page, own) => page.route(/\/api\/(sections\/(plan|studio|paid)|reception\/v1\/summary)(\?|$)/, (route) => {
-      const name = /plan|studio|paid|summary/.exec(route.request().url())[0], none = { plan: { schema_version: "nexo-plan.v1", state: "available", sources: {}, more: false, items: [] }, studio: { schema_version: "nexo-estudio.v1", pending: [], to_review: [] },
+    const nothingBut = (page, own) => page.route(/\/api\/(sections\/(plan|paid)|reception\/v1\/summary)(\?|$)/, (route) => {
+      const name = /plan|paid|summary/.exec(route.request().url())[0], none = { plan: { schema_version: "nexo-plan.v1", state: "available", sources: {}, more: false, items: [] },
         paid: { schema_version: "nexo-paid.v1", ready_to_publish: [], alerts: [], offer_alerts: [] }, summary: { schema_version: "oiksys.reception.summary.v1", next_cursor: null, items: [] } };
       const said = own[name]?.(new URL(route.request().url())) ?? {};
       return route.fulfill(typeof said === "number" ? { status: said, json: {} } : { json: { ...none[name], ...said } });
@@ -406,7 +344,6 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual([await line.count(), await page.locator(".ok-row", { hasText: "Pregunta uno" }).count()], [0, 1]);
     });
 
-    // Only with tasks: the mark does not come with the pieces.
     open("what cannot wait goes first and says why, in words too", "agency", "/next/", async ({ page }) => {
       const on = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }), client = { id: "cl_00000000000000000000000001", name: "Hotel Cala Surna" };
       await nothingBut(page, { plan: () => ({ day: on(0), timezone: "Europe/Madrid", items: [["a", "Tarde", -2], ["b", "Hoy mismo", 0], ["c", "Tranquila", 0]].map(([id, title, days]) => ({ id, title, date: on(days), client, href: "/demo/browse/" + id, urgent: id !== "c", source: { section: "hoy" } })) }) });

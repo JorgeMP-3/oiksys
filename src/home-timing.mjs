@@ -3,7 +3,7 @@
 // route list below, never from the request URL.
 export const HOME_TIMING_ROUTES = Object.freeze([
   "/api/sections/notices", "/api/sections/notifications", "/api/sections/inbox", "/api/sections/plan",
-  "/api/sections/paid", "/api/sections/studio",
+  "/api/sections/paid",
 ]);
 const ROUTES = new Set(HOME_TIMING_ROUTES);
 const HOUR = 3_600_000;
