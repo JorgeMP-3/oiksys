@@ -104,8 +104,8 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
       await list.getByText("Nada con eso.").waitFor();
       await list.getByRole("searchbox").fill("");
       // One alone, with the keyboard: the focus goes with it, and comes back to where it was.
-      const mateo = whose.getByRole("button", { name: "El agente de Mateo Lino" }), focused = () => page.evaluate(() => document.activeElement.textContent.trim());
-      await mateo.focus();
+      const theirs = whose.getByRole("button", { name: "El agente de Mateo Lino" }), focused = () => page.evaluate(() => document.activeElement.textContent.trim());
+      await theirs.focus();
       await page.keyboard.press("Enter");
       const card = list.locator(".ok-rec-lead.is-one");
       await card.getByRole("button", { name: "Desconectarlo" }).waitFor();
