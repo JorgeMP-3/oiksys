@@ -12779,7 +12779,8 @@
         "x-oiksys-sin-capacidad": "Only the person with their session and CSRF protection.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "oneOf": [
           { "type": "object", "additionalProperties": false, "required": ["id", "decision", "seen"],
-            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "approve" }, "seen": { "type": "string", "description": "The one of the list that was on the screen" } } },
+            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "approve" }, "seen": { "type": "string", "description": "The one of the list that was on the screen" },
+              "text": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Required only for mail.reply. The full final answer as the person left it" } } },
           { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["discard", "read"] } } }
         ] } } } },
