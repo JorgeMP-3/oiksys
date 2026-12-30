@@ -18,7 +18,8 @@ export function ordered(value) {
   return Object.fromEntries(Object.keys(value).sort().map(key => [key, ordered(value[key])]));
 }
 
-const permitted = (who, op) => who?.role && who.permisos[op.dueno]?.leer && who.permisos.clientes?.leer;
+// What is of a person and of no client, such as their mailbox, does not depend on the clients that they have.
+const permitted = (who, op) => who?.role && who.permisos[op.dueno]?.leer && (op.por_cliente === false || who.permisos.clientes?.leer);
 
 // What each installed program offers to the agent of a person: what it reads (`reads`) and the changes that it only prepares (`actions`).
 function catalogue(signer) {
@@ -30,7 +31,7 @@ function catalogue(signer) {
       if (!instance) continue;
       const stamp = version([instance, ordered(op), app.outside]), gateway = "http://gateway-" + app.id + ":8080";
       if (op.tipo === "accion") {
-        actions.set(id, { ...op, id, stamp, gateway, program: app.wayOut?.programa ?? null, permission: op.permisos[0].split(":")[1],
+        actions.set(id, { ...op, id, stamp, gateway, program: app.program, permission: op.permisos[0].split(":")[1],
           listed: { id, purpose: op.purpose, app: app.label, input: op.input } });
         continue;
       }
@@ -56,12 +57,17 @@ export class AppReads {
 
   // A wildcard or a stale grant can have no active client behind it. Neither discloses a switch
   // or which permissions would be needed. Keep the scope check here, never in the agent.
-  async visiblePrograms(tx, person, ids) {
-    const apps = [...ids];
-    if (!apps.length) return new Set();
+  async #visiblePrograms(tx, person, ids) {
+    const visible = new Set(), apps = [];
+    for (const id of ids) {
+      if (INSTALLED.get(id)?.perClient === false) visible.add(id);
+      else apps.push(id);
+    }
+    if (!apps.length) return visible;
     const [clients, ...scopes] = await this.context.permissions.reaches(person,
       [["clientes", "leer"], ...apps.map(id => [id, "leer"])], tx);
-    return new Set(apps.filter((_, i) => !clients.isDisjointFrom(scopes[i])));
+    apps.forEach((id, i) => { if (!clients.isDisjointFrom(scopes[i])) visible.add(id); });
+    return visible;
   }
 
   // The portal is updated before its applications. While the installed declarations
@@ -88,7 +94,7 @@ export class AppReads {
       for (const id of new Set(choices.filter(op => permitted(who, op)).map(op => op.dueno))) {
         if (!(await programState(tx, id)).enabled) off.add(id);
       }
-      const disabled = await this.visiblePrograms(tx, person, off);
+      const disabled = await this.#visiblePrograms(tx, person, off);
       return (one, may) => choices.flatMap(op => {
         const allowed = grants.some(g => g.connection_id === one.id && g.generation === one.agents_generation && g.stamp === op.stamp);
         const available = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op) && mayPropose(who, op, one);
@@ -122,6 +128,7 @@ export class AppReads {
     if (!grant || !op || !permitted(who, op) || call.grant && call.grant !== grant.id) hidden();
     call.grant = grant.id;
     inputOf(op, given);
+    if (op.por_cliente === false) return [];
     const permissions = this.context.permissions;
     const listed = await permissions.clients(person, "clientes", "leer", tx);
     const { clientes, proyectos } = await permissions.clients(person, op.dueno, "leer", tx, Boolean(op.salida));
@@ -204,6 +211,8 @@ export class AppReads {
     return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" },
       authorization_version: claims.authorization_version, valid_until: new Date(claims.exp * 1000).toISOString(),
       ...(call.preparing ? { preparing: call.preparing } : {}),
+      // Of whom the person asks. The program hears it from here, and neither from the agent nor in an address.
+      ...(call.given.who === undefined ? {} : { input: { who: call.given.who } }),
       agents_generation: call.given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
   }
@@ -220,7 +229,7 @@ export class AppReads {
         const allowed = [...this.reads.values(), ...changes].filter(op => permitted(who, op) && mayPropose(who, op, one)
           && grants.some(g => g.operation === op.id && g.stamp === op.stamp));
         const ids = new Set(allowed.map(op => op.dueno));
-        const visible = await this.visiblePrograms(tx, given.person_id, ids);
+        const visible = await this.#visiblePrograms(tx, given.person_id, ids);
         const enabled = new Set(), disabled = new Set();
         for (const id of ids) {
           if ((await programState(tx, id)).enabled) enabled.add(id);
@@ -275,7 +284,7 @@ export class AppReads {
     const clients = await this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
       const allowed = await this.access(tx, call);
-      if (!allowed.length) hidden();
+      if (op.por_cliente !== false && !allowed.length) hidden();
       call.programVersion = await requireProgram(tx, op.dueno, previousVersion);
       return allowed;
     });
@@ -302,4 +311,4 @@ export class AppReads {
 
 export const createAppReadService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 4096,
   routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [], changes: [] }
-    : path === READ && (body => store ? store.read(connected(body, "operation", ...Object.hasOwn(body ?? {}, "client") ? ["client"] : [])) : hidden()) });
+    : path === READ && (body => store ? store.read(connected(body, "operation", ...["client", "who"].filter(name => Object.hasOwn(body ?? {}, name)))) : hidden()) });

@@ -6,10 +6,11 @@ export const exact = (row, fields) => row && typeof row === "object" && !Array.i
   && Object.keys(row).length === fields.length && fields.every(field => Object.hasOwn(row, field));
 
 export function inputOf(op, given) {
-  const has = Object.hasOwn(given, "client");
-  if (has !== Object.hasOwn(op.input, "client")) invalid();
-  if (has && (typeof given.client !== "string" || !given.client.trim() || given.client.length > op.input.client.maxLength
-    || /[\p{Cc}\p{Cf}]/u.test(given.client))) invalid();
+  for (const name of ["client", "who"]) {
+    const has = Object.hasOwn(given, name), value = given[name];
+    if (has !== Object.hasOwn(op.input, name)) invalid();
+    if (has && (typeof value !== "string" || !value.trim() || value.length > op.input[name].maxLength || /[\p{Cc}\p{Cf}]/u.test(value))) invalid();
+  }
 }
 
 export const realDay = value => typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value))
@@ -58,17 +59,21 @@ export async function answerOf(response, also = []) {
 }
 
 // An installed package can never supply the client name or extra fields.
-export async function resultOf(response, { id, output }, clients) {
+// What somebody from outside wrote goes apart, so that whoever reads it cannot take it for ours.
+export async function resultOf(response, { id, output, por_cliente }, clients) {
   const body = await answerOf(response);
   if (!exact(body, ["operation", "status", "items"]) || body.operation !== id || !output.statuses.includes(body.status)
-      || !Array.isArray(body.items) || body.items.length > output.maxItems || body.status === "no_key" && body.items.length) unavailable();
+      || !Array.isArray(body.items) || body.items.length > output.maxItems || !["complete", "incomplete"].includes(body.status) && body.items.length) unavailable();
   const byId = new Map(clients.map(one => [one.id, one]));
-  const keys = ["client", ...Object.keys(output.fields)];
+  const names = Object.keys(output.fields), outside = names.filter(name => output.fields[name].outside), keys = [...por_cliente ? ["client"] : [], ...names];
+  const apart = row => outside.length ? { ...Object.fromEntries(keys.filter(name => !outside.includes(name)).map(name => [name, row[name]])),
+    written_outside: Object.fromEntries(outside.map(name => [name, row[name]])) } : row;
   const items = body.items.map(row => {
+    if (!por_cliente) return exact(row, keys) && names.every(name => valid(output.fields[name], row[name])) ? apart(row) : unavailable();
     const known = byId.get(row?.client?.id);
     if (!known || !exact(row, keys) || !exact(row.client, ["id"])
       || !Object.entries(output.fields).every(([key, spec]) => valid(spec, row[key], known.project))) unavailable();
-    return { ...row, client: { id: known.id, name: known.name } };
+    return apart({ ...row, client: { id: known.id, name: known.name } });
   });
   return { operation: id, status: body.status, items };
 }
