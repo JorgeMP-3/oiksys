@@ -3,6 +3,7 @@ import D from "../public/_frame/v1/es-departures.js";
 import { planeMembership } from "./plane-membership.mjs";
 import { checkProject, projectDepartures, publicProject } from "./project-departures.mjs";
 import { randomUUID } from "node:crypto";
+import { UUID } from "./roles.mjs";
 import { legible } from "./characters.mjs";
 import { INSTALLATION } from "./installation.mjs";
 import { applicationKind, INSTALLED } from "./modules.mjs";
@@ -77,15 +78,17 @@ async function departures(tx, event = null) {
     WHERE u.status='disabled' AND a.departure IS NOT NULL AND ($1::text IS NULL OR a.id::text=$1)
     AND a.id=(SELECT max(id) FROM oiksys_identity_audit WHERE action='user_disabled' AND user_id=a.user_id)
     ORDER BY a.id DESC`, [event]);
-  const checks = rows.length ? await tx.query(`SELECT event::text,program,checked_at,failed_since,finished_by,finished_name
-    FROM departure_checks WHERE event=ANY($1::bigint[])`, [rows.map(row => row.event)]) : [];
+  const checks = rows.length ? await tx.query(`SELECT c.*,c.event::text AS event,m.actor,m.name,m.at
+    FROM departure_checks c LEFT JOIN plane_confirmations m ON c.program='plane' AND m.withdrawal=c.event::text
+    WHERE c.event=ANY($1::bigint[])`, [rows.map(row => row.event)]) : [];
   return rows.map(({ event, user_id, at, departure, entries }) => {
     const { programs, generation } = JSON.parse(departure);
     return { event, user_id, at: Number(at), generation, programs: combined(programs, entries ? JSON.parse(entries) : []).map(app => {
       const row = checks.find(check => check.event === event && check.program === app.id);
       if (!row) return app;
       return { ...app, checked: Number(row.checked_at), failed: row.failed_since === null ? null : Number(row.failed_since),
-        finished: row.finished_by && { id: row.finished_by, name: row.finished_name } };
+        finished: row.actor ? { id: row.actor, name: row.name, at: Number(row.at) }
+          : row.finished_by && { id: row.finished_by, name: row.finished_name } };
     }) };
   });
 }
@@ -98,9 +101,29 @@ export async function handleDepartures({ db, permissions, actor, authorized, inp
   });
   if (input === undefined) return transact(async tx => {
     const { entries, version } = await readList(tx);
+    const projects = (await projectDepartures(tx, permissions, actor)).map(publicProject);
     return ok({ schema_version: "oiksys.departures.v1", version, programs: combined(programs, entries),
-      projects: (await projectDepartures(tx, permissions, actor)).map(publicProject),
+      projects: projects.filter(row => !row.finished), confirmedProjects: projects.filter(row => row.finished),
       departures: (await departures(tx)).map(({ generation, ...rest }) => rest) });
+  });
+  // Only after an inconclusive check, and only for the same attempt that the administrator saw.
+  if (input?.action === "confirm") return transact(async tx => {
+    let withdrawal, person, client = null, project = null;
+    if (UUID.test(input.id) && input.event === undefined) {
+      const [row] = await projectDepartures(tx, permissions, actor, input.id);
+      if (!row?.failed_since || Number(row.checked_at) !== input.checked) return changed;
+      ({ id: withdrawal, person, client, project } = row);
+    } else if (typeof input.event === "string" && /^\d{1,20}$/.test(input.event) && input.id === undefined) {
+      const [exit] = await departures(tx, input.event);
+      const plane = exit?.programs.find(app => app.id === "plane" && app.kind === "connected");
+      if (!plane?.failed || plane.finished || plane.checked !== input.checked) return changed;
+      withdrawal = exit.event;
+      person = exit.user_id;
+    } else return invalid;
+    await tx.run(`INSERT INTO plane_confirmations(withdrawal,person,client,project,actor,name,at,checked_at)
+      VALUES ($1,$2,$3,$4,$5,(SELECT name FROM identities WHERE user_id=$5),$6,$7)`,
+      [withdrawal, person, client, project, actor, now(), input.checked]);
+    return ok({ saved: true });
   });
   if (["preview", "project"].includes(input?.action)) return checkProject({ input, transact, permissions, actor, now, issue, fetchImpl });
   if (["save", "remove"].includes(input?.action)) return transact(tx => edit(tx, input, actor, now()));
