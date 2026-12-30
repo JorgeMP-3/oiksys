@@ -9,6 +9,8 @@ const start = await companyWithMail({ after });
 test("only the holder of both consents prepares one personal reply, and only its person sees it", async t => {
   const { ask, mine, agentOf, member, owner, read, prepare, list, connect, mail } = await mailAgency(t, start);
   assert.deepEqual((await ask(mine)).body.changes.map(one => one.id), [REPLY]);
+  const key = mail.keys[mail.mail.marta];
+  mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: new Date(), raw: `From: Avisos <avisos@correo.example>\r\nMessage-ID: <w1@correo.example>\r\nSubject: Bienvenida\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Tu clave es ${key.slice(0, 5)}<wbr>${key.slice(5)}</p>` });
   const before = mail.look();
   for (const extra of [{ to: "other@example.test" }, { cc: [] }, { files: [] }, { text: "OK\u202e" }, { text: "\u2067" }, { text: " " }, { text: "a".repeat(2049) }])
     assert.equal((await prepare(extra)).status, 400);
@@ -27,6 +29,8 @@ test("only the holder of both consents prepares one personal reply, and only its
   assert.equal((await member.api(LIST, "POST", approval)).status, 409);
   assert.equal((await prepare({ ref: (await read())[0].id })).body.error.code, "already_proposed");
   assert.equal((await prepare({ ref: (await read("Iñigo"))[0].id })).body.reason, "cannot_reply");
+  // One that has the key of the mailbox inside, as a page writes it, is not read and is not answered.
+  assert.equal((await prepare({ ref: (await read("Avisos"))[0].id })).body.reason, "cannot_reply");
   assert.deepEqual(await list(owner), []);
   assert.equal((await owner.api(LIST, "POST", approval)).status, 404);
   await connect(owner, mail.mail.luis);

@@ -39,12 +39,12 @@ function gate(most) {
 }
 /**
  * Looks for a key in what the outside answers: as it is, or as a program writes a text (in an address, in JSON, in base64). A piece of
- * sixteen characters is enough, or all of a key that has fewer than 32. Capitals are the same. It is given the answer in pieces, in order.
+ * sixteen characters is enough, or all of a key that has fewer than 32. Capitals are the same, and a letter such as «ñ» is found in Latin 1 and in UTF-8. It is given the answer in pieces, in order.
  */
 export function repeated(key) {
   // In base64 it reads in three ways, by what is before it. The characters at both ends that share something else are left out.
   const coded = (before) => Buffer.from(" ".repeat(before) + key).toString("base64").slice([0, 2, 3][before], Math.floor((before + key.length) * 4 / 3));
-  const written = [key, encodeURIComponent(key), JSON.stringify(key).slice(1, -1), coded(0), coded(1), coded(2), Buffer.from(key).toString("latin1")].map((text) => text.toLowerCase());
+  const written = [key, encodeURIComponent(key), JSON.stringify(key).slice(1, -1), coded(0), coded(1), coded(2)].flatMap((text) => [text, Buffer.from(text).toString("latin1")].map((one) => one.toLowerCase()));
   const every = (text, size, step) => Array.from({ length: Math.floor((text.length - size) / step) + 1 }, (_, n) => text.slice(n * step, n * step + size));
   // Sixteen in a row always have one of these eights whole. It is looked for in one pass, and only then the sixteen, as the start of a key is public.
   const long = key.length >= 32, eights = new RegExp([...new Set(written.flatMap((text) => (long ? every(text, 8, 8) : [text])))].map(RegExp.escape).join("|"));
