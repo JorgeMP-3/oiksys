@@ -219,15 +219,24 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const look = () => profile.readAgents(), wrong = ["allowRead", "stopRead"].includes(problem?.action) ? problemLine(d.readFailed, retry(look)) : problem?.action === "end" ? problemLine(d[problem.kind](problem.title), problem.kind === "unknown" ? retry(look) : nothing) : nothing;
     if (agents.kind === "down") return wrong === nothing ? problemLine(d.down, retry(look)) : wrong;
     const { connected, ended, may, address } = agents, end = (one) => ask({ title: d.ask(one.program), text: d.askText, body: (close) => askEnd(close, button({ label: d.end, variant: "primary", click: () => { close(); profile.endAgent(one); } })) });
-    const reads = (one) => !one.reads ? nothing : html`
-      ${one.reads.map(read => {
+    const reads = (one) => {
+      if (!one.reads) return nothing;
+      const choice = read => {
         const label = read.allowed ? d.stopRead : d.allowRead;
         return html`<small><span>${read.purpose}</span>
           <button type="button" class="ok-btn is-sm" aria-label=${label + " · " + read.purpose}
             ?disabled=${!!busy} @click=${() => profile.readAccess(one, read)}>${label}</button></small>`;
-      })}
-      ${one.reads.some(read => read.proposal) ? html`<small>${d.proposalNote}</small>` : nothing}
-      <small>${d.readNote}</small>`;
+      };
+      const off = new Set(one.reads.map(read => read.disabled).filter(Boolean));
+      return html`
+        ${Array.from(off, name => html`<span class="ok-program-off" role="group" aria-label=${d.programOff(name)}>
+          <strong>${d.programOff(name)}</strong>
+          ${one.reads.filter(read => read.disabled === name).map(choice)}
+        </span>`)}
+        ${one.reads.filter(read => !read.disabled).map(choice)}
+        ${one.reads.some(read => read.proposal) ? html`<small>${d.proposalNote}</small>` : nothing}
+        <small>${d.readNote}</small>`;
+    };
     const line = (one) => html`<li data-key=${one.id}><span><b>${one.program}</b><small><span>${mayDo(one, may)}</span></small><small><span>${one.goesTo ? d.from(one.goesTo) : d.device}</span>${one.verified ? nothing : html`<span>${d.unverified}</span>`}</small><small><span>${d.since(when(one.since))}</span><span>${one.used === null ? d.never : d.used(when(one.used))}</span></small>${reads(one)}</span>
       <button type="button" class="ok-btn" aria-label=${d.endOf(one.program, when(one.since))} ?disabled=${busy === "end"} @click=${() => end(one)}>${d.end}</button></li>`;
     const first = connected.slice(0, 5), rest = connected.slice(5);

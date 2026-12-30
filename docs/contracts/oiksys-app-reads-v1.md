@@ -7,6 +7,14 @@ The open task read accepts no client, person, project, route or other argument. 
 and stop on refusal. A chat may remember earlier answers.
 A [task proposal](oiksys-task-proposals-v1.md) needs separate consent. No change travels on a read pass.
 
+When a person lacks an application permission for a change, discovery may add `missing_permissions`.
+Each entry contains only the application's display name `app`, the change's `purpose` and the exact
+`permission` label from Administración. The program must be enabled and already listed by this connection.
+For a client-scoped program it must also be readable for an active client. No client, person, operation ID, input or tool is disclosed
+by the hint. Only `changes` lists callable changes. The connector asks the agent to explain that an
+administrator grants the named permission. Missing consent or a read-only connection alone never
+implies the person lacks an application permission.
+
 ## Company switches
 
 [Administration](oiksys-config-v1.md#company-switches-for-agents) can disable a program for all agents.
@@ -55,6 +63,9 @@ A missing identifier leaves the read off.
 In Mi perfil → Tu agente the person can allow each read separately on each connection. The own connection list
 includes `reads` with `id`, `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
 declaration. It is public and grants no access. A stale page cannot allow a different declaration.
+While a company switch is off, the displayed choices for a program the person can read include its name in
+`disabled`. Client-scoped programs also require a readable active client. This is independent of `allowed`. Turning the program on again
+preserves the person's last choice, including a withdrawal made while it was off.
 `PUT /api/bff/v1/agents/<id>/reads/<stamp>` and `DELETE` there take the person's session, Origin and CSRF.
 They return `{allowed}`. Old and new connections start off. No ten-minute grant carries over.
 Signing out of the portal does not disconnect the agent. Withdraw the read or disconnect the agent to stop it.
