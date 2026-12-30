@@ -373,3 +373,22 @@ test("the archive is bounded before expansion, per file, in all, and by count", 
   reject(zip(Array.from({ length: LIMITS.files + 1 }, (_, i) => [String(i), Buffer.alloc(0)])));
   reject(zip(Array.from({ length: LIMITS.all / LIMITS.file + 1 }, (_, i) => [String(i), Buffer.alloc(LIMITS.file)])));
 });
+
+test("first sign-in fits in two sentences without a login, installation or network", async (t) => {
+  const { host, devkit, stub, dir, point } = await trial(t);
+  const calls = path.join(dir, "gh-log");
+  for (const installed of [false, true]) {
+    stub("gh", "echo \"$*\" >> '" + calls + "'\nexit " + (installed ? 0 : 1));
+    const r = await devkit("cuenta");
+    assert.equal(r.status, 0, r.said);
+    assert.equal(r.said.trim().split(". ").length, 2);
+    assert.match(r.said, /GitHub[^]*verifica tu correo[^]*siete días[^]*Olga Ejemplo[^]*navegador[^]*una sola vez/);
+    assert.equal(r.said.includes("instalaré"), !installed);
+    assert.doesNotMatch(r.said, /gh auth|--web|token|clave/);
+    assert.equal(readFileSync(calls, "utf8"), "--version\n");
+    rmSync(calls);
+  }
+  point({ repositories: host.address, administrator: null });
+  assert.match((await devkit("cuenta")).said, /quien administra/);
+  assert.deepEqual(host.asked, []);
+});

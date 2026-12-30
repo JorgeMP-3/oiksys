@@ -2,11 +2,11 @@
 // ./devkit — create, try and check tools for OikSys. No dependencies: only Node 24.
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { installedModules } from "../installation.mjs";
+import { ADMINISTRATOR, installedModules } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { check } from "../check/check.mjs";
 import { start } from "../simulator/server.mjs";
-import { environment } from "./environment.mjs";
+import { environment, run } from "./environment.mjs";
 import { propose } from "./propose.mjs";
 import { save } from "./save.mjs";
 import { forward } from "./forward.mjs";
@@ -101,6 +101,10 @@ const [command, ...args] = process.argv.slice(2);
 let code;
 switch (command) {
   case "entorno": code = environment() ? 0 : 1; break;
+  case "cuenta":
+    console.log(es.account(ADMINISTRATOR, run("gh", ["--version"]).status === 0));
+    code = 0;
+    break;
   case "entregar":
   case "guardar": {
     const [input, flag, approved] = args, archive = command === "entregar";

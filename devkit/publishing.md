@@ -54,7 +54,17 @@ The code names what was shown. If the folder has changed since, what goes up is 
 
 ### What the person needs
 
-An account of GitHub that whoever administers has invited to the organisation of the company, and to sign in once from the browser: `gh auth login --web`.
+For a first account, run `./devkit cuenta` at the kit root and say just the two sentences it prints, once. This checks only whether the GitHub program is installed. No session or network is needed for this explanation. Do not assume somebody wants an account or start sign-in when they prefer the file.
+
+If they choose an account, the person [creates it and verifies their email](https://docs.github.com/en/get-started/start-your-journey/creating-an-account-on-github). Ask the administrator for an [invitation](https://docs.github.com/en/organizations/managing-membership-in-your-organization/inviting-users-to-join-your-organization) using that address. They accept it within seven days or ask for a fresh invitation. The account needs permission to create private repositories for new tools and to write to existing ones.
+
+For the agent, **only for the company's real organisation, with their permission**:
+
+1. Check `./devkit entorno`. If missing, [install GitHub CLI](https://docs.github.com/en/github-cli/github-cli/quickstart) for their system. Do not assume it comes with Git.
+2. Start [browser sign-in](https://cli.github.com/manual/gh_auth_login) in the person's own private terminal with `gh auth login --hostname <host> --web`, using the host of `repositories`. They finish in the browser themselves. Let them handle any one-time code directly. Never ask for credentials, copy codes into chat or inspect stored credentials.
+3. Check success by the exit status of `gh auth status --hostname <host>` without printing its output. Retry the original request, respecting the file list and consent. A missing login does not mean they need a new account. If signed in but refused, ask the administrator to check membership and access.
+
+Never sign in for the local stand-in. Without an organisation the kit makes files only.
 
 ### Hand in through a colleague
 

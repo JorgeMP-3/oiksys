@@ -62,7 +62,7 @@ If what the person wants needs something that is not here, propose the version t
    **Save at any time:** for «guárdala», `./devkit guardar herramientas/<name>` keeps a private copy at the company to continue on another computer. This does not hand it in.
 2. **Try:** `pnpm dev` opens it inside the simulator. Change the test person and make something fail.
 3. **Check:** `devkit comprobar` looks for secrets, for anything from outside, for reads it does not declare, and runs its tests.
-4. **Hand it in:** the person says «entrégala», and `devkit proponer` shows what goes up and, with their yes, uploads it as a private repository of the company, in GitHub. The person never uses Git. For somebody without an account, `proponer --archivo` leaves a file to send to a colleague. Their agent uses `devkit entregar` to hand it in under the maker’s name after confirming who sent it, without running it.
+4. **Hand it in:** the person says «entrégala», and `devkit proponer` shows what goes up and, with their yes, uploads it as a private repository of the company, in GitHub. The person never uses Git. For a first GitHub account, `devkit cuenta` explains the invitation and browser sign-in once. For somebody without an account, `proponer --archivo` leaves a file to send to a colleague. Their agent uses `devkit entregar` to hand it in under the maker’s name after confirming who sent it, without running it.
 5. **Review and publish.** An administrator opens it, publishes it and grants access.
 
 Writing a permission in the manifest does not grant it: each read is done as the person who opens the tool.
