@@ -1,77 +1,141 @@
-// OikSys frame v1 · the panel of a list of changes that an agent has prepared (proposals-model.js): everything that would be done,
-// one yes for all of it, how it goes and what became of each thing.
+// OikSys frame v1 · a list of changes that an agent has prepared (proposals-model.js), as what leads Inicio: everything that would be done, by client,
+// one yes for all of it, how it goes and what became of each thing. Its styles are in proposals.css.
 import { html, nothing } from "./lib/lit-html.js";
-import { button, closeButton, facts, icon, problemLine } from "./work-controls.js";
+import { button, closeButton, icon, problemLine } from "./work-controls.js";
 import { mailReply, replyResult } from "./mail-reply.js";
 import { momentOf } from "./clients-context.js";
-import { longDay } from "./work-dates.js";
+import { longDay, namedDay } from "./work-dates.js";
+import { agentFace, face, logo } from "./faces.js";
 import { apartIn } from "./proposals-model.js";
 import T, { kindOf } from "./es-proposals.js";
 
-// A longer text is opened by whoever wants to read it: the tasks of the next client would be too far. One with an address is open, because it could
-// lead to what is of another client, and so is one that is not the same for all of them.
-const LONG = 280, ADDRESS = /https?:\/\//i;
 // The day is part of what they say yes to: also its year, when it is not this one.
 const dayOf = (due) => { const year = due.slice(0, 4); return longDay(due) + (year === String(new Date().getFullYear()) ? "" : ` de ${year}`); };
 const said = (one, program) => (typeof one === "function" ? one(program) : one);
+const monthOf = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UTC" });
+const DAY = 86_400_000;
+// A key that was already down, or meant for what was there before, is not a yes to what has just come. Nor is the second press of a double click.
+const NEW = 900;
 
 /** A text with the words that are not the same for the other clients marked: nobody has to compare eight lines by eye. */
 const compared = (text, others) => (others.length ? apartIn(text, others).map((one) => (one.apart ? html`<mark class="ok-apart">${one.text}</mark>` : one.text)) : text);
 
-/** @param {{ changes: ReturnType<typeof import("./proposals-model.js").createChanges>, timeZone?: string, close: () => void }} o */
-export function changesView({ changes, timeZone, close }) {
-  const left = (one, items) => {
-    const { [one.kind]: words } = T.without, item = items?.[one.item];
-    return one.kind === "person" ? words(one.name, item?.title, !item?.who.length) : words(one.name ?? one.count);
-  };
-  /** One client: what would be done there, or what became of it. */
-  function part(one, { state, leaves, operation, parts }, first) {
-    const kind = kindOf(operation), { client, items, text, without, things, made, outcome, reason } = one, waits = state === "prepared", whole = one.state === "done" && outcome?.every((what) => what === "done");
-    // Only while it is read: the same thing for each client, so what changes is what there is to look at.
-    const others = waits && kind.compares ? parts.filter((other) => other !== one && other.items?.length === items?.length) : [];
-    const stands = waits ? kind.things(things) : whole ? T.states.done : one.state === "waiting" && !first ? T.states.next : [T.states[one.state], T.progress(made, things)].join(" · ");
-    const app = leaves ?? kind.app;
-    const why = one.state === "stopped" || one.state === "stopping" ? said(T.stops[reason] ?? T.stops.other, app) : one.state === "waiting" && reason ? said(T.waits[reason] ?? T.waits.unavailable, app) : null;
-    return html`<section class="ok-block-of ok-change" data-state=${one.state ?? "prepared"}>
-      <header><h3>${client ? html`<bdi>${client.name}</bdi>` : T.hidden}</h3><span>${stands}</span></header>
-      ${why ? html`<p class="ok-note">${why}</p>` : nothing}
-      ${items ? html`<ul class="ok-panel-list">${items.map(({ title, who, due, labels }, n) => html`<li><b><bdi>${compared(title, others.map((other) => other.items[n].title))}</bdi></b>
-        ${kind.app && !who.length && !due && !labels.length ? nothing : html`<small><span>${who.length ? T.list(who.map(({ name }) => name)) : T.nobody}</span><span>${others.some((other) => other.items[n].due !== due) ? html`<mark class="ok-apart">${due ? T.until(dayOf(due)) : T.noDay}</mark>` : due ? T.until(dayOf(due)) : T.noDay}</span>${labels.map((label) => html`<span><bdi>${label}</bdi></span>`)}</small>`}
-        ${!waits && outcome && !whole ? html`<small ?data-warn=${one.state !== "waiting" && outcome[n] !== "done"}>${one.state === "waiting" && outcome[n] !== "done" ? T.states.next : kind.outcomes[outcome[n]]}</small>` : nothing}</li>`)}</ul>` : nothing}
-      ${waits && text ? html`<div class="ok-change-text">${text.length > LONG ? html`<details ?open=${ADDRESS.test(text) || others.some((other) => other.text !== text)}><summary>${T.words}</summary><p class="ok-panel-text">${compared(text, others.map((other) => other.text ?? ""))}</p></details>` : html`<h4>${T.words}</h4><p class="ok-panel-text">${compared(text, others.map((other) => other.text ?? ""))}</p>`}</div>` : nothing}
-      ${waits && without.length ? html`<div class="ok-change-left"><h4>${T.without.name}</h4><ul>${without.map((what) => html`<li>${left(what, items)}</li>`)}</ul></div>` : nothing}
-    </section>`;
+/**
+ * @param {{ changes: ReturnType<typeof import("./proposals-model.js").createChanges>, me?: object, timeZone?: string, close: () => void }} o
+ *   me: whose agent it is, for their face
+ */
+export function changesView({ changes, me = null, timeZone, close }) {
+  const copied = new Set();
+  let fresh = { what: "", since: 0 };
+  const press = (run) => (event) => { if (event.detail > 1 || !event.detail && performance.now() - fresh.since < NEW) return; run(); };
+  const key = (name) => html`<kbd aria-hidden="true">${name}</kbd>`;
+  /** The button that leads: Intro presses it from anywhere in the page (home-view.js). */
+  const main = (label, run, disabled = false) => html`<button type="button" class="ok-btn is-primary" data-ok-main="does" ?disabled=${disabled} @click=${press(run)}>${label}${key("Intro")}</button>`;
+  const second = (label, run, disabled = false) => button({ label, disabled, click: press(run) });
+  const until = (yes) => { const at = new Date(Date.parse(yes) + DAY), day = (date) => new Intl.DateTimeFormat("sv-SE", { timeZone }).format(date); return `${namedDay(day(at), new Date()) || longDay(day(at))} a las ${new Intl.DateTimeFormat("es-ES", { timeZone, hour: "2-digit", minute: "2-digit" }).format(at)}`; };
+  const leaf = (due) => { const date = new Date(due + "T12:00:00Z"); return html`<span class="ok-date" aria-hidden="true"><i>${monthOf.format(date)}</i><strong>${date.getUTCDate()}</strong></span>`; };
+
+  /** What is in one sheet, one row for each thing: `part` is where it is done, and `n` which one of it. */
+  const rowsOf = (parts) => parts.flatMap((part) => (part.items ?? []).map((item, n) => ({ item, n, part, what: part.outcome?.[n] ?? null, gone: part.without.filter((one) => one.kind === "person" && one.item === n) })));
+
+  /** The state of one thing, once there is a yes: a word at the side, and under its name what to do about it. */
+  function stands({ part, what, n }, list, going) {
+    const kind = kindOf(list.operation), [word, hint] = kind.outcomes[what ?? "none"], over = ["done", "stopped"].includes(part.state);
+    if (what === "done") return { state: "done", word };
+    if (over || what && what !== "none") return { state: what ?? "none", word, hint: [hint, kind.each && part.state === "stopped" ? said(T.stops[part.reason] ?? T.stops.other, list.leaves ?? kind.app) : ""].filter(Boolean).join(". ") };
+    if (going !== part) return { state: "next", word: T.states.next };
+    const first = part.outcome ? part.outcome.findIndex((one) => one === "none") : part.made;
+    return part.reason ? { state: "next", word: T.states.missing } : n === first ? { state: "now", word: part.state === "stopping" ? T.states.stopping : T.states.waiting } : { state: "next", word: T.states.next };
   }
-  /** The tasks of one client, when each one is done on its own: beside each one, what became of it. */
-  function together(those, { state, leaves, operation }, going) {
-    const kind = kindOf(operation), [{ client }] = those, waits = state === "prepared", made = those.reduce((n, one) => n + one.made, 0), whole = made === those.length;
-    const became = ({ state: how, outcome, reason, ...one }) => (how === "done" ? kind.outcomes.done
-      : ["stopped", "stopping"].includes(how) ? [kind.outcomes[outcome?.[0] ?? "none"], said(T.stops[reason] ?? T.stops.other, leaves)].join(". ")
-      : reason ? said(T.waits[reason] ?? T.waits.unavailable, leaves) : going?.n === one.n ? T.states.waiting : T.states.next);
-    return html`<section class="ok-block-of ok-change" data-state=${waits ? "prepared" : whole ? "done" : "waiting"}>
-      <header><h3>${client ? html`<bdi>${client.name}</bdi>` : T.hidden}</h3><span>${waits ? kind.things(those.length) : whole ? T.states.done : T.progress(made, those.length)}</span></header>
-      <ul class="ok-panel-list">${those.map((one) => { const [item] = one.items ?? []; return html`<li>${item ? html`<b><bdi>${item.title}</bdi></b>
-        <small>${item.who.length ? html`<span><bdi>${kind.to(T.list(item.who.map(({ name }) => name)))}</bdi></span>` : nothing}<span>${item.due ? T.until(dayOf(item.due)) : T.noDay}</span></small>` : html`<b>${kind.things(1)}</b>`}
-        ${waits || whole ? nothing : html`<small ?data-warn=${["stopped", "stopping"].includes(one.state)}>${became(one)}</small>`}</li>`; })}</ul>
+  /** Who will have it: their faces, or an empty place when nobody can. What has nobody by its nature has a box to be ticked. */
+  const signOf = ({ item, what }, kind) => (item.who.length ? html`<span class="ok-changes-who">${item.who.slice(0, 3).map((who) => face(who, "l"))}</span>`
+    : kind.each || kind.app ? html`<span class="ok-changes-tick" ?data-on=${what === "done"} aria-hidden="true">${icon(kind.app ? kind.icon : "check")}</span>` : html`<span class="ok-changes-empty" aria-hidden="true"></span>`);
+  /** The step in strong ink, and the piece that all of them are of in a softer one. */
+  function titleOf(title, piece, others) {
+    const end = " · " + piece, cut = piece && title.endsWith(end) && !others.some((other) => other !== title) ? title.length - end.length : null;
+    return html`<b><bdi>${cut === null ? compared(title, others) : html`${title.slice(0, cut)}<i>${title.slice(cut)}</i>`}</bdi></b>`;
+  }
+
+  /** Everything of one client. `list` is the whole one, and `others` what the rest of the clients would have. */
+  function sheet(parts, list, { waits, going, others, logoOf }) {
+    const kind = kindOf(list.operation), [{ client, text, without }] = parts, rows = rowsOf(parts), things = parts.reduce((n, one) => n + one.things, 0), made = parts.reduce((n, one) => n + one.made, 0), whole = !waits && made === things && parts.every(({ state, outcome }) => state === "done" && outcome?.every((what) => what === "done"));
+    const days = new Set(rows.map(({ item }) => item.due)), [due] = days.size === 1 ? days : [null], alike = others.filter((one) => one.length === rows.length), piece = rows[0]?.item.title;
+    const apart = (n, of) => alike.map((one) => of(one[n].item)), changed = (n) => apart(n, (item) => item.due).some((day) => day !== rows[n].item.due), marked = (what, is) => (is ? html`<mark class="ok-apart">${what}</mark>` : what);
+    const stopped = !kind.each && parts.find((one) => ["stopped", "stopping"].includes(one.state)), rest = without.filter((one) => one.kind !== "person" || !rows[one.item]);
+    const said_ = !waits ? (whole ? T.whole(things) : T.progress(made, things)) : due ? html`${kind.things(things)}, ${marked(`para ${dayOf(due)}`, changed(0))}` : kind.app ? "" : html`${kind.things(things)}${days.size === 1 ? html`, ${marked(T.noDay.toLowerCase(), changed(0))}` : nothing}`;
+    return html`<section class="ok-changes-sheet" data-state=${waits ? "prepared" : whole ? "done" : stopped ? "stopped" : "waiting"}>
+      <header>${client ? logo({ name: client.name, logo: logoOf(client) }) : html`<span class="ok-changes-empty" aria-hidden="true"></span>`}<div><h3>${client ? html`<bdi>${client.name}</bdi>` : kind.app ?? T.hidden}</h3>${said_ === "" ? nothing : html`<p>${said_}</p>`}</div>${due ? leaf(due) : nothing}</header>
+      ${rows.length ? html`<ol>${rows.map((one, i) => {
+        const { item, gone, n } = one, how = waits ? null : stands(one, list, going), names = item.who.map(({ name }) => name), alone = gone.map(({ name }) => T.without.person(name)).join(". ");
+        const about = [
+          names.length ? (kind.to ? kind.to(T.list(names)) : T.list(names)) : kind.each || kind.app ? "" : html`<em>${T.nobody}.</em>`,
+          alone, item.labels.length ? T.labelled(item.labels) : "", days.size > 1 ? marked(item.due ? T.until(dayOf(item.due)) : T.noDay, waits && changed(i)) : "",
+        ].filter(Boolean), line = how?.hint ? how.hint : about.map((what, at) => html`${at ? (names.length || at > 1 || !alone ? " · " : " ") : ""}${what}`);
+        return html`<li data-state=${how?.state ?? nothing}>${signOf(one, kind)}<div>${titleOf(item.title, n || kind.each ? piece : "", apart(i, (other) => other.title))}${about.length || how?.hint ? html`<small>${line}</small>` : nothing}</div>${how ? html`<span class="ok-changes-how">${how.state === "done" ? icon("check") : nothing}${how.word}</span>` : nothing}</li>`;
+      })}</ol>` : nothing}
+      ${waits && text ? html`<p class="ok-changes-text">${compared(text, alike.map(([{ part }]) => part.text ?? ""))}</p>` : nothing}
+      ${waits && rest.length ? html`<div class="ok-changes-left"><h4>${kind.compares ? T.without.name : T.without.other}</h4><ul>${rest.map((one) => html`<li>${T.without[one.kind](one.name ?? one.count)}</li>`)}</ul></div>` : nothing}
+      ${stopped ? html`<p class="ok-changes-why">${said(T.stops[stopped.reason] ?? T.stops.other, list.leaves ?? kind.app)}</p>` : nothing}
     </section>`;
   }
   /** What is drawn for each client. The parts of the same one follow each other. */
   const byClient = (parts) => parts.reduce((all, one) => { const last = all.at(-1); if (last && last[0].client?.id === one.client?.id) last.push(one); else all.push([one]); return all; }, []);
-  function panel(row) {
-    const { list } = row, { state, all, made, good, leaves, parts, disabled: off } = list, kind = kindOf(list.operation), doing = changes.busy(row.key), problem = changes.problem(row.key), waits = state === "prepared", where = T.where(leaves);
-    const held = changes.holds(row), going = held ? null : parts.find((one) => ["waiting", "stopping"].includes(one.state));
-    const does = (decision, label, variant) => button({ label: doing && variant === "primary" ? T.busy : label, variant, disabled: doing || off && decision === "approve", click: () => changes.decide(row, decision) });
-    return html`<article class="ok-panel is-changes" data-state=${state} aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
+  /** How many are not there, and what a person would tell their agent so that it prepares only those. */
+  function missing(row) {
+    const { list } = row, titles = (parts, which) => rowsOf(parts).filter(({ what }) => (what ?? "none") === which).map(({ item }) => item.title), of = byClient(list.parts.filter(({ client }) => client)).map((parts) => ({ name: parts[0].client.name, none: titles(parts, "none"), unknown: titles(parts, "unknown") })).filter(({ none, unknown }) => none.length || unknown.length);
+    return { said: of.map(({ name, none, unknown }) => T.left(name, none.length, unknown.length)).join(". "),
+      errand: of.length ? T.errand.says(row.title, of.flatMap(({ name, none, unknown }) => [none.length && T.errand.none(name, none), unknown.length && T.errand.unknown(name, unknown)].filter(Boolean))) : "" };
+  }
+  async function copy(row, text) {
+    try { await navigator.clipboard.writeText(text); } catch { return; }
+    copied.add(row.key); changes.again();
+    setTimeout(() => { copied.delete(row.key); changes.again(); }, 6_000);
+  }
+
+  /** The title, and the line of who under it, as the list is now. */
+  function saying(row, { held, waits, going, lacks }) {
+    const { list } = row, { state, all, made, good, leaves } = list, kind = kindOf(list.operation), where = T.where(leaves), yes = list.yes ? momentOf(list.yes, Date.now(), timeZone) : "";
+    if (waits) return [row.title, kind.asks(all, where), `${row.proposal.program} · ${momentOf(row.at, Date.now(), timeZone)}`];
+    if (held) return [row.title, T.held, T.soon];
+    if (state === "approved") { const why = going?.reason; return [kind.doing(made, all, where), why ? (T.waits[why] ?? T.waits.unavailable)(leaves ?? kind.app) : row.title, why ? (T.meanwhile[why] ?? T.meanwhile.unavailable)(until(list.yes)) : T.accepted(yes)]; }
+    return good ? [kind.done(all, where), row.title, T.both(yes)] : [kind.part(made, all), lacks.said || row.title, T.accepted(yes)];
+  }
+  function panel(row, view, { logoOf = () => null, later = nothing } = {}) {
+    const { list } = row, { state, all, leaves, parts, disabled: off } = list, kind = kindOf(list.operation), waits = state === "prepared", held = changes.holds(row), doing = changes.busy(row.key), problem = changes.problem(row.key);
+    const now = [row.key, state, held, list.seen].join(" ");
+    if (now !== fresh.what) fresh = { what: now, since: performance.now() };
+    const does = (decision) => () => changes.decide(row, decision), where = T.where(leaves), wrong = problem ? problemLine(T.problems[problem]) : nothing, closes = (event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); };
+    if (parts[0].reply) return letter(row, { waits, held, doing, off, wrong, does, closes, where });
+    const going = held || state !== "approved" ? null : parts.find((one) => ["waiting", "stopping"].includes(one.state)), lacks = state === "ended" && !list.good ? missing(row) : { said: "", errand: "" };
+    const [title, who, small] = saying(row, { held, waits, going, lacks }), sheets = byClient(parts), rows = sheets.map(rowsOf);
+    const compares = waits && kind.compares && sheets.length > 1, note = waits && kind.starts ? kind.starts + (compares && new Set(parts.map(({ text, items }) => JSON.stringify([text, items?.map(({ title: name, due }) => [name, due])]))).size > 1 ? " " + T.compared : "") : "";
+    const [buttons, about] = waits ? [html`${main(doing ? T.busy : kind.yes(all), does("approve"), doing || off)}${second(T.discard, does("discard"), doing)}${later}`, off ? T.off.note(leaves ?? kind.app) : kind.will(all, where)]
+      : held ? [second(T.undo, does("undo"), doing), T.heldNote]
+      : state === "approved" ? [nothing, T.alone]
+      : lacks.errand ? [html`${main(copied.has(row.key) ? T.errand.done : T.errand.name, () => copy(row, lacks.errand))}${second(T.understood, does("read"), doing)}`, T.errand.note]
+      : [main(T.understood, does("read"), doing), ""];
+    return html`<article class="ok-panel is-changes ok-changes" data-state=${state} ?data-held=${held} data-long=${title.length > 60 ? "very" : title.length > 34 ? "" : nothing} aria-labelledby="ok-panel-title" @keydown=${closes}>
+      <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${title}</bdi></h2>
+      <div class="ok-changes-by">${agentFace(me, "l")}<p role="status"><b>${who}</b><small>${small}</small></p></div>
+      ${note ? html`<p class="ok-changes-note">${note}</p>` : nothing}
+      <div class="ok-changes-sheets">${sheets.map((those, i) => sheet(those, list, { waits, going, others: compares ? rows.filter((_, n) => n !== i) : [], logoOf }))}</div>
+      ${wrong}
+      <footer class="ok-changes-foot">${buttons === nothing ? nothing : html`<div class="ok-changes-do">${buttons}</div>`}${about ? html`<p>${about}</p>` : nothing}</footer>
+    </article>`;
+  }
+  /** The reply to a letter is written here, so it stays on paper. */
+  function letter(row, { waits, held, doing, off, wrong, does, closes, where }) {
+    const { list } = row, { state, all, leaves, parts: [part] } = list, kind = kindOf(list.operation), quiet = (label, decision) => button({ label, variant: "quiet", disabled: doing, click: press(does(decision)) }), first = (label, decision, disabled = doing) => button({ label: doing ? T.busy : label, variant: "primary", disabled, click: press(does(decision)) });
+    return html`<article class="ok-panel is-changes" data-state=${state} aria-labelledby="ok-panel-title" @keydown=${closes}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
-      ${waits ? facts([[T.by, T.when(row.proposal.program, momentOf(row.at, Date.now(), timeZone))]]) : nothing}
-      ${waits && kind.starts ? html`<p class="ok-panel-text">${kind.starts}${kind.compares && new Set(parts.map(({ text, items }) => JSON.stringify([text, items?.map(({ title, due }) => [title, due])]))).size > 1 ? " " + T.compared : ""}</p>` : nothing}
-      <div role="status">${waits ? nothing : html`<p class="ok-panel-text">${held ? T.held : state === "approved" ? `${kind.doing(made, all)} ${T.alone}` : parts[0].reply ? replyResult(parts[0], kind) : good ? kind.done(all, where) : `${kind.part(made, all)} ${made < all ? kind.again ?? T.again : ""}`}</p>`}</div>
-      ${parts[0].reply ? mailReply(list, kind, changes, doing || off) : kind.each ? byClient(parts).map((those) => together(those, list, going)) : parts.map((one) => part(one, list, one === going))}
-      ${problem ? problemLine(T.problems[problem]) : nothing}
+      ${waits ? html`<p class="ok-meta">${row.proposal.program} · ${momentOf(row.at, Date.now(), timeZone)}</p>` : nothing}
+      <div role="status">${waits ? nothing : html`<p class="ok-panel-text">${held ? `${T.held}. ${T.soon}` : state === "approved" ? `${kind.doing()} ${T.alone}` : replyResult(part, kind)}</p>`}</div>
+      ${mailReply(list, kind, changes, doing || off)}
+      ${wrong}
       ${state === "approved" && !held ? nothing : html`<footer class="ok-change-foot">
-        ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : parts[0].reply?.ready === false ? kind.offline : kind.will(all, where)}</p>` : nothing}
-        <div class="ok-known-do">${held ? does("undo", T.undo, "quiet") : waits ? html`${parts[0].reply?.ready === false ? nothing : does("approve", kind.yes(all), "primary")}${does("discard", T.discard, "quiet")}` : does("read", T.understood, "primary")}</div>
+        ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : part.reply.ready === false ? kind.offline : kind.will(all, where)}</p>` : nothing}
+        <div class="ok-known-do">${held ? quiet(T.undo, "undo") : waits ? html`${part.reply.ready === false ? nothing : first(kind.yes(all), "approve", doing || off)}${quiet(T.discard, "discard")}` : first(T.understood, "read")}</div>
       </footer>`}
     </article>`;
   }

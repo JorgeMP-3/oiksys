@@ -107,7 +107,7 @@ home.subscribe(() => { const open = home.front(); for (const [own, one] of [[OWN
 const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, ...o }), toSend = sendingView({ sending, ...o });
 const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, decisions, later, open, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
   handed: handedView({ handed, ...o }),
-  changes: { ...changesView({ changes, ...o }), whole: true },
+  changes: { ...changesView({ changes, me: data.person, ...o }), whole: true },
   proposals: proposalView({ home, send, draw: () => shown.draw(), ...o }),
   requests: { panel: (row) => (row.prepared ? toSend : toAnswer).panel(row), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
 for (const one of [answers, sending, changed, pending, handed, changes]) one.subscribe(shown.draw);
