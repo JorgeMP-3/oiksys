@@ -69,7 +69,7 @@ export function resultsOf(body, { clients } = {}, t) {
   return { groups, failed, more, total: count(groups), down: failed.length === sources.length, ...(typeof body.permisos === "string" ? { mark: body.permisos } : {}) };
 }
 /** The clients of `bff.my-clients.v1` as the search says them, for whoever has not written anything yet. */
-export const clientsOf = (body, page, t) => (Array.isArray(body?.clients) ? body.clients : []).map(({ id, name, logo, colour }) => ({ ...SAID.clientes({ titulo: name, cliente: { nombre: name, logo, colour } }, t), url: clientPageOf(id, page) })).filter(({ title, url }) => title && url);
+export const clientsOf = (body, page, t) => (Array.isArray(body?.clients) ? body.clients : []).map(({ id, name, line, logo, colour }) => ({ ...SAID.clientes({ titulo: name, contexto: line, cliente: { nombre: name, logo, colour } }, t), url: clientPageOf(id, page) })).filter(({ title, url }) => title && url);
 const count = (groups) => groups.reduce((sum, group) => sum + group.items.length, 0);
 
 /**

@@ -10067,6 +10067,10 @@
                           "name": {
                             "type": "string"
                           },
+                          "line": {
+                            "type": "string",
+                            "description": "What it is, in one line. Absent when nobody has written it"
+                          },
                           "logo": {
                             "type": "object",
                             "description": "Absent when it has none. The picture is a PNG that only a session of the portal opens, while its person sees the client",

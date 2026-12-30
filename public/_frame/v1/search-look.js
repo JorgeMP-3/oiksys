@@ -5,11 +5,15 @@ import { el, icon } from "./dom.js";
 
 const initials = (name, most) => name.split(/\s+/).filter(Boolean).slice(0, most).map((word) => [...word][0].toUpperCase()).join("");
 const tile = (name) => el("span", { class: "ok-search-tile" }, icon(ICONS[name] ?? ICONS.apps));
-/** A picture that cannot be read leaves its place to what there was without it. */
+// The ones that have arrived, so that one that is drawn again with the next letter does not blink: the browser has it at once.
+const arrived = new Map();
+/** Until the picture is here, and when it cannot be read, there is what there would be without it. */
 function picture(src, look, instead, on = null) {
   const image = el("img", { src, alt: "", class: look, "data-on": on });
-  image.addEventListener("error", () => image.replaceWith(instead()), { once: true });
-  return image;
+  if (image.complete && image.naturalWidth) return image;
+  const meanwhile = instead();
+  image.addEventListener("load", () => { arrived.set(src, image); meanwhile.replaceWith(image); }, { once: true });
+  return meanwhile;
 }
 function client({ nombre: name, logo, colour }) {
   const letter = () => {
