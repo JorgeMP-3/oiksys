@@ -388,11 +388,12 @@ for (const { name, wide, launch, context } of browsers()) {
         await line.waitFor();
         assert.deepEqual([await line.innerText(), await line.evaluate((one) => one.hasAttribute("data-late"))], [said, /retraso/.test(said)]);
       }
-      // And with nobody there yet, it goes to its place: after what somebody asks, and before what is for another day.
+      // And with nobody there yet, on a computer it goes to its place: after what somebody asks, and before what is for another day. A finger gives no notice: on a phone it waits.
       items = [task("t0", -3), task("t1", 2)];
       await page.reload();
       await page.waitForSelector(".ok-row");
       arrive();
+      if (!wide) { await line.waitFor(); return assert.deepEqual([await page.locator(".ok-row b").allInnerTexts(), await line.innerText()], [["Pregunta uno"], "Hay 2 pendientes más, 1 con retraso"]); }
       await page.locator(row("tasks:t0")).waitFor();
       assert.deepEqual([await page.locator(".ok-row b").allInnerTexts(), await line.count()], [["Pregunta uno", "Tarea t0", "Tarea t1"], 0]);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
