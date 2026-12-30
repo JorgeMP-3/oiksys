@@ -63,6 +63,7 @@ import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
 import { problemError, problemStore } from "./problems.mjs";
 import { API as PROBLEMS, LIMITS as PROBLEM_LIMITS } from "../public/_frame/v1/problems-model.js";
 import { administrators } from "./administrators.mjs";
+import { askedPeople, peopleOf } from "./people.mjs";
 import { createPlaneIdentityService } from "./identity/resolve-plane.mjs";
 import { ConsentBindings, createBindingResolver } from "./mcp-consent-binding.mjs";
 import { consentHandoffAssertion } from "./mcp-consent-handoff.mjs";
@@ -1514,6 +1515,17 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
           let result;
           try { result = await administrators(db, membership, roles, identity); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
+        // The names of the people whose identifier an application gives (docs/contracts/oiksys-bff-people-v1.md).
+        if (path === "/api/bff/v1/people") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          const ids = askedPeople(url.searchParams);
+          if (!ids) throw new OAuthError(400, "invalid_request");
+          let result;
+          try { result = await peopleOf(db, membership, ids); } catch { throw new OAuthError(503, "unavailable"); }
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }
