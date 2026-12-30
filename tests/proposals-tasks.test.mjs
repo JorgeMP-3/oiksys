@@ -2,19 +2,12 @@
 // each one in Inicio and says yes once. The portal, Tareas, its way out and an invented Plane are the real ones of an installation.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agency, FINISH, grant, HAND, projects, workshop } from "../test-support/agency.mjs";
+import { agency, at, FINISH, grant, HAND, work } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks, memberThere, ownerThere } from "../test-support/company-with-tasks.mjs";
-import { stateId, task, uuid } from "../test-support/invented-plane.mjs";
+import { stateId, uuid } from "../test-support/invented-plane.mjs";
 
 const start = await companyWithTasks({ after: (fn) => test.after(fn) });
-const at = (project, n) => `${project}.${uuid(7, n)}`, ended = ({ state }) => state === "ended", done = stateId("Hecha");
-/** The projects of the agency with some tasks of Mateo: two in the first client, one that he shares there, and one in the second. */
-function work() {
-  const all = projects(), mine = (n, name, more = {}) => task(n, { name, assignees: [memberThere], state: "En curso", ...more });
-  all[bookshop].tasks.push(mine(70, "Medir el alero", { target_date: "2027-01-08" }), mine(71, "Pedir la chapa"), mine(72, "Fotos de la obra", { assignees: [memberThere, ownerThere] }), task(73, { name: "De Lucía", assignees: [ownerThere] }));
-  all[cafe].tasks.push(mine(80, "Llamar al perito"), mine(81, "Ya está", { state: "Hecha" }));
-  return all;
-}
+const ended = ({ state }) => state === "ended", done = stateId("Hecha");
 const outcomes = (one) => one.parts.map(({ state, reason, outcome }) => [state, reason, outcome]);
 const found = (plane, item) => { const [project, id] = item.split("."); return plane.projects[project].tasks.find((one) => one.id === id); };
 const changes = (plane) => plane.asked.filter(({ method }) => method !== "GET");

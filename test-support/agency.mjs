@@ -20,6 +20,15 @@ export function projects() {
     [cafe]: { members, labels: labels(42), tasks: [] }, [workshop]: { members, labels: labels(43), tasks: [] },
   };
 }
+/** The same ones with some tasks of Mateo: two in the first client, one that he shares there, and one in the second. */
+export function work() {
+  const all = projects(), mine = (n, name, more = {}) => task(n, { name, assignees: [memberThere], state: "En curso", ...more });
+  all[bookshop].tasks.push(mine(70, "Medir el alero", { target_date: "2027-01-08" }), mine(71, "Pedir la chapa"), mine(72, "Fotos de la obra", { assignees: [memberThere, ownerThere] }), task(73, { name: "De Lucía", assignees: [ownerThere] }));
+  all[cafe].tasks.push(mine(80, "Llamar al perito"), mine(81, "Ya está", { state: "Hecha" }));
+  return all;
+}
+/** The identifier of a task, as a read gives it. */
+export const at = (project, n) => `${project}.${uuid(7, n)}`;
 export const grant = (user_id, clients, action = "leer", app = APP) => ({ kind: "persona", user_id, app, action, clients });
 
 /** Opens the agency. `start` is of companyWithTasks(). It gives the two people, the agent, the identifiers of the clients and what a test needs to look. */
