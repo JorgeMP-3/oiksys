@@ -31,6 +31,23 @@ test('isolation and simulator access', async () => {
   } finally { await sim.close(); }
 });
 
+test('isolation of a change: only whoever reaches a row changes it or takes it away', async () => {
+  const sim = await startSimulator();
+  const url = `${sim.url}/api/m/${manifest.nombre}/notes`;
+  const send = (who, method, id, text) => fetch(`${url}/${id}${query}`, { method, headers: headers(who), ...(text === undefined ? {} : { body: JSON.stringify({ text }) }) });
+  try {
+    const { id } = await (await fetch(url + query, { method: 'POST', headers: headers('ana'), body: JSON.stringify({ text: 'Before' }) })).json();
+    const reaches = manifest.datos_propios.alcance === 'persona' ? 404 : 200;
+    assert.equal((await send('bruno', 'PUT', id, 'By another')).status, reaches);
+    assert.equal((await send('carla', 'PUT', id, 'By another')).status, manifest.datos_propios.alcance === 'herramienta' ? 200 : 404);
+    assert.equal((await send('invitado', 'PUT', id, 'By a guest')).status, 403);
+    assert.equal((await send('ana', 'PUT', id, '')).status, 400);
+    assert.deepEqual(await (await send('ana', 'PUT', id, 'After')).json(), { id, text: 'After' });
+    assert.deepEqual((await (await fetch(url + query, { headers: headers('ana') })).json()).notes, [{ id, text: 'After' }]);
+    assert.equal((await send('bruno', 'DELETE', id)).status, reaches);
+  } finally { await sim.close(); }
+});
+
 test('retention deletes old rows but keeps recent rows', async () => {
   const db = await testDatabase();
   const app = await start({ db, manifest, identity: {}, meUrl: '' });

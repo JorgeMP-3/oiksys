@@ -1,0 +1,18 @@
+{
+  "name": "Agencia Tejado",
+  "default": "nora",
+  "people": [
+    { "alias": "marta", "name": "Marta Roble", "from": "Dirección", "role": "admin", "clients": "*" },
+    { "alias": "jorge", "name": "Jorge", "from": "Dirección", "role": "admin", "clients": "*" },
+    { "alias": "luis", "name": "Luis Pardo", "from": "Clientes", "role": "accounts", "clients": ["lumbre", "brizal", "papel"] },
+    { "alias": "nora", "name": "Nora Vidal", "from": "Diseño", "role": "studio", "clients": ["lumbre", "brizal", "timon", "papel"] },
+    { "alias": "bea", "name": "Bea Soto", "from": "Clientes", "role": "accounts", "clients": ["lumbre", "brizal", "timon", "papel"] }
+  ],
+  "clients": [
+    { "alias": "lumbre", "name": "Obrador Lumbre" },
+    { "alias": "brizal", "name": "Cocinas Brizal" },
+    { "alias": "timon", "name": "Autoescuela Timón" },
+    { "alias": "papel", "name": "Librería Papel de Río" },
+    { "alias": "plazuela", "name": "Café de la Plazuela" }
+  ]
+}

@@ -10,14 +10,17 @@
 // It also serves each tool's build on /m/<name>/ with OikSys's CSP, and /_sim/ to change person or simulate an outage.
 //
 //     node simulator/server.mjs [--puerto 4810] [a tool's folder …]
-import { readFileSync, existsSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { fork } from "node:child_process";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadCatalogue, routePattern } from "../catalogue/catalogue.mjs";
 import { BUILT_INS } from "../modules/catalogue.mjs";
+import { withBar } from "./bar.mjs";
+import { COMPANY } from "./company.mjs";
 import { CLIENTS } from "./data.mjs";
 import { installedModules } from "../installation.mjs";
 import { ApiError, can, HANDLERS as ADS } from "./ads.mjs";
@@ -29,7 +32,7 @@ import es from "./es.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEVKIT = path.resolve(HERE, "..");
 const TOOL_ID = "00000000-0000-4000-8000-000000000001";
-const PEOPLE = JSON.parse(readFileSync(path.join(HERE, "people.json"), "utf8"));
+const PEOPLE = COMPANY;
 
 /** Which kinds of person each module admits (like the core's policy) and who answers its capabilities. */
 const MODULES = {
@@ -50,7 +53,7 @@ const readCookies = (header = "") =>
   Object.fromEntries(header.split(";").map((p) => p.trim().split("=")).filter(([k]) => k).map(([k, ...v]) => [k, decodeURIComponent(v.join("="))]));
 
 function personOf(req, fallback) {
-  const alias = readCookies(req.headers.cookie).oiksys_sim_persona ?? fallback;
+  const alias = req.headers["x-oiksys-sim-persona"] ?? readCookies(req.headers.cookie).oiksys_sim_persona ?? fallback; // the header, from a tab with the bar
   const p = PEOPLE.people.find((x) => x.alias === alias);
   return p ? { ...p, authorization_version: `sim-${p.alias}-1` } : null; // "nadie" (nobody) or unknown: no session
 }
@@ -71,7 +74,7 @@ function serveFile(res, file, headers = {}) {
 
 /** A tool's CSP: the shell's, with connect-src limited to the routes of its capabilities. */
 function cspOf(manifest, capabilities, origin) {
-  const routes = new Set(["/_sim/yo"]);
+  const routes = new Set(["/_sim/yo", "/_sim/version/", ...(manifest.tipo === "modulo-completo" ? [`/api/m/${manifest.nombre}/`] : [])]);
   for (const { id } of manifest.capacidades ?? []) {
     const c = capabilities.find((x) => x.id === id);
     if (!c) continue;
@@ -89,7 +92,7 @@ function controlPage(back, person, fault, tools) {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const v = encodeURIComponent(back);
   const people = PEOPLE.people
-    .map((p) => `<li><a href="/_sim/persona?alias=${p.alias}&amp;volver=${v}">${esc(es.people[p.alias].name)}</a>${person?.alias === p.alias ? es.now : ""}<br><small>${esc(es.people[p.alias].explanation)}</small></li>`)
+    .map((p) => `<li><a href="/_sim/persona?alias=${p.alias}&amp;volver=${v}">${esc(p.name)}</a>${person?.alias === p.alias ? es.now : ""}<br><small>${esc(p.explanation)}</small></li>`)
     .join("");
   const faults = Object.entries(es.fault)
     .map(([type, label]) => `<li><a href="/_sim/fallo?tipo=${type}&amp;volver=${v}">${esc(label)}</a>${(fault ?? "ninguno") === type ? es.now : ""}</li>`)
@@ -109,19 +112,21 @@ function controlPage(back, person, fault, tools) {
 /**
  * Start the simulator. `tools` are folders with oiksys-modulo.json; their dist/ is served on /m/<name>/ and the server
  * of a full module runs with a Postgres in memory.
- * @returns {Promise<{url: string, close: () => Promise<void>, signer: object, state: () => Promise<object>}>}
+ *
+ * With `bar`, a build is a page to try as each person of the company: a thin bar on top, and its reads work. `mount` puts
+ * a tool, or a new version of one, without stopping. `dataDir` is where a full module keeps its data. Without it, in memory.
+ * @returns {Promise<{url: string, server: object, mount: Function, unmount: Function, mounted: () => object[], close: () => Promise<void>, signer: object, state: () => Promise<object>}>}
  */
-export async function start({ port = 4810, host = "127.0.0.1", tools = [], defaultPerson = PEOPLE.default, silent = false, now, cataloguePath, actionClock, isolateServers = false } = {}) {
+export async function start({ port = 4810, host = "127.0.0.1", tools = [], defaultPerson = PEOPLE.default, silent = false, now, cataloguePath, actionClock, isolateServers = false, bar = false } = {}) {
   const signer = createSigner();
   const assertions = new Map();
   const { document, capabilities } = loadCatalogue(cataloguePath);
   const unpublished = loadCatalogue(path.join(HERE, "unpublished-capabilities.openapi.json")).capabilities.filter((c) => !capabilities.some((v) => v.id === c.id));
   const routes = [...capabilities, ...unpublished].map((c) => ({ ...c, pattern: routePattern(c.ruta), modulo: c.ruta.split("/")[2] }));
-  const mounted = tools.map((dir) => {
-    const manifest = JSON.parse(readFileSync(path.join(dir, "oiksys-modulo.json"), "utf8"));
-    return { dir: path.resolve(dir), manifest };
-  });
-  const tokens = readFileSync(path.join(DEVKIT, "ui", "tokens-shell.css"), "utf8") + readFileSync(path.join(HERE, "shell", "rail.css"), "utf8");
+  const readTool = (dir, more) => ({ ...more, dir: path.resolve(dir), manifest: JSON.parse(readFileSync(path.join(dir, "oiksys-modulo.json"), "utf8")) });
+  const mounted = tools.map((dir) => readTool(dir));
+  const listed = PEOPLE.people.filter((p) => p.listed && p.member_type === "team");
+  const tokens = readFileSync(path.join(DEVKIT, "ui", "tokens-shell.css"), "utf8") + readFileSync(path.join(HERE, "shell", bar ? "bar.css" : "rail.css"), "utf8");
   const log = (...a) => silent || console.log(...a);
   const actionPreviews = new Map(); let actionRevision = 0;
   const ownerComment = commentOwner({ clients: CLIENTS, can: can, now: actionClock });
@@ -170,6 +175,12 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
       return res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${es.blocksTitle}</title><link rel="stylesheet" href="/styles.css"></head><body><main><h1>${es.blocksTitle}</h1><p>${es.synthetic}</p><a href="/_sim/?volver=${encodeURIComponent(p + url.search)}">${es.change}</a><div id="block"></div></main><script type="module" src="/_sim/blocks.js"></script></body></html>`);
     }
     // The shell -------------------------------------------------------------------------------------------------------
+    if (p === "/_sim/bar.js") return serveFile(res, path.join(HERE, "shell", "bar.js"));
+    const version = p.match(/^\/_sim\/version\/([a-z0-9-]+)$/);
+    if (version) {
+      const tool = mounted.find((item) => item.manifest.nombre === version[1]);
+      return tool ? send(res, 200, { version: tool.version ?? "" }) : errorJson(res, 404, "not_found");
+    }
     if (p === "/_shell/v1/shell.css") return serveText(res, tokens, ".css");
     if (["/_shell/v1/pre.js", "/_shell/v1/marca.js", "/_shell/v1/shell.js"].includes(p)) return serveFile(res, path.join(HERE, "shell", path.basename(p)));
     if (p === "/styles.css") return serveFile(res, path.join(HERE, "shell", "base.css"));
@@ -192,7 +203,7 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
     if (p === "/_sim/yo") {
       const me = personOf(req, defaultPerson);
       return send(res, 200, {
-        person: me && { alias: me.alias, name: es.people[me.alias].name, role: me.role }, fault: faultOf(req),
+        person: me && { alias: me.alias, name: me.name, role: me.role }, fault: faultOf(req),
         tools: mounted.map(({ manifest: m }) => ({ title: m.titulo, path: m.ruta, area: m.area?.titulo ?? es.tools, blocks: m.bloques ?? [] })),
       });
     }
@@ -257,7 +268,9 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
     }
     const own = p.match(/^\/api\/m\/([a-z0-9-]+)\//);
     if (own) {
-      const tool = mounted.find((item) => item.manifest.nombre === own[1] && item.local);
+      const served = () => mounted.find((item) => item.manifest.nombre === own[1]);
+      while (served()?.changing) await served().changing; // a new version is taking over the data: the request waits for it
+      const tool = served()?.local && served();
       if (!tool) return errorJson(res, 404, "not_found");
       const person = personOf(req, defaultPerson);
       if (!person) return errorJson(res, 401, "unauthenticated");
@@ -286,10 +299,21 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
       const file = m[2].endsWith("/") ? path.join(requested, "index.html") : requested;
       const document = m[2].slice(1);
       const isBlock = (h.manifest.bloques ?? []).some(b => b.documento === document);
-      const csp = isBlock ? `default-src 'none'; script-src http://${req.headers.host}; style-src http://${req.headers.host}; img-src http://${req.headers.host} data:; font-src http://${req.headers.host}; connect-src 'none'; frame-ancestors http://${req.headers.host}; sandbox allow-scripts` : cspOf(h.manifest, capabilities, `http://${req.headers.host}`);
+      const origin = `${bar && req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`;
+      const csp = isBlock ? `default-src 'none'; script-src http://${req.headers.host}; style-src http://${req.headers.host}; img-src http://${req.headers.host} data:; font-src http://${req.headers.host}; connect-src 'none'; frame-ancestors http://${req.headers.host}; sandbox allow-scripts` : cspOf(h.manifest, capabilities, origin);
       const headers = { "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*" };
       // The page of a build comes without the bar (base/vite.mjs): in OikSys it is in the page around the tool, and here
       // there is none around it.
+      if (bar && !isBlock && path.basename(file) === "index.html" && existsSync(file)) {
+        const person = listed.find((one) => one.alias === url.searchParams.get("persona"));
+        if (!person) {
+          const last = personOf(req, defaultPerson)?.alias;
+          url.searchParams.set("persona", listed.some((one) => one.alias === last) ? last : defaultPerson);
+          return redirect(res, p + url.search);
+        }
+        res.writeHead(200, { "Content-Type": TYPES[".html"], ...headers, "Cache-Control": "no-store", "Set-Cookie": `oiksys_sim_persona=${person.alias}; Path=/; SameSite=Lax` });
+        return res.end(withBar(readFileSync(file, "utf8"), { person, people: listed, tool: h.manifest.nombre, version: h.version ?? "" }));
+      }
       if (!isBlock && path.basename(file) === "index.html" && existsSync(file)) {
         res.writeHead(200, { "Content-Type": TYPES[".html"], "Cache-Control": "no-cache", ...headers });
         return res.end(readFileSync(file, "utf8").replace("</head>", '<script type="module" src="/_shell/v1/shell.js"></script></head>'));
@@ -364,46 +388,93 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
 
   await new Promise((resolve, reject) => server.once("error", reject).listen(port, host, resolve));
   const url = `http://${host}:${server.address().port}`;
-  try {
-    for (const tool of mounted.filter((item) => item.manifest.tipo === "modulo-completo")) {
-      if (isolateServers) {
-        const child = fork(path.join(DEVKIT, 'check/isolation-module.mjs'), [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
-        const port = await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => { child.kill(); reject(new Error(es.moduleLate)); }, 60000);
-          child.once('error', (error) => { clearTimeout(timer); reject(error); });
-          child.once('exit', () => { clearTimeout(timer); reject(new Error(es.moduleEnded)); });
-          child.once('message', (message) => { clearTimeout(timer); resolve(message.port); });
-          child.send({ dir: tool.dir, manifest: tool.manifest, identity: { jwk: signer.jwks.keys[0], issuer: ISS, toolId: TOOL_ID }, meUrl: `${url}/internal/identity/v1/me` });
-        });
-        tool.local = {
-          port,
-          state: () => new Promise((resolve, reject) => {
-            const timer = setTimeout(() => reject(new Error(es.moduleStateLate)), 10000);
-            child.once('message', (message) => { clearTimeout(timer); message.error ? reject(new Error(message.error)) : resolve(message.state); });
-            child.send('state');
-          }),
-          db: { close: async () => {} },
-          close: async () => {
-            if (child.exitCode !== null || child.signalCode !== null) return;
-            const timer = setTimeout(() => child.kill(), 5000);
-            child.send('close', () => {});
-            await new Promise((resolve) => child.once('exit', resolve));
-            clearTimeout(timer);
-          },
-        };
-        continue;
-      }
-      const require = createRequire(path.join(tool.dir, "package.json"));
-      const { PGlite } = await import(pathToFileURL(require.resolve("@electric-sql/pglite")).href);
-      const pg = new PGlite();
-      const adapt = (client) => ({ query: async (sql, params = []) => client.query(sql, params) });
-      const db = { ...adapt(pg), transaction: (fn) => pg.transaction((tx) => fn(adapt(tx))), close: () => pg.close() };
-      const { start } = await import(pathToFileURL(path.join(tool.dir, "server", "index.ts")).href);
-      const local = await start({ db, manifest: tool.manifest, identity: { jwk: signer.jwks.keys[0], issuer: ISS, toolId: TOOL_ID }, meUrl: `${url}/internal/identity/v1/me` });
-      tool.local = { ...local, db };
+  const full = (tool) => tool.manifest.tipo === "modulo-completo";
+  const stop = async (tool) => { if (tool?.local) { await tool.local.close(); await tool.local.db.close(); } };
+
+  /**
+   * Where the database of a tool starts: its own folder or, in memory, nothing. Making an empty one takes several seconds:
+   * OIKSYS_SIM_DATABASE names one already made, and each start gets a copy that goes away with it.
+   */
+  function databaseOf(tool) {
+    if (tool.dataDir || !process.env.OIKSYS_SIM_DATABASE) return { dataDir: tool.dataDir, forget: () => {} };
+    const dir = mkdtempSync(path.join(tmpdir(), "oiksys-database-")), dataDir = path.join(dir, "data");
+    cpSync(process.env.OIKSYS_SIM_DATABASE, dataDir, { recursive: true });
+    return { dataDir, forget: () => rmSync(dir, { recursive: true, force: true }) };
+  }
+
+  /** The server of a full module, with its database: in this process, or in one of its own with `isolateServers`. */
+  async function startServer(tool) {
+    const identity = { jwk: signer.jwks.keys[0], issuer: ISS, toolId: TOOL_ID }, meUrl = `${url}/internal/identity/v1/me`;
+    const { dataDir, forget } = databaseOf(tool);
+    if (isolateServers) {
+      const child = fork(path.join(DEVKIT, 'check/isolation-module.mjs'), [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+      const port = await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => { child.kill(); reject(new Error(es.moduleLate)); }, 60000);
+        child.once('error', (error) => { clearTimeout(timeout); reject(error); });
+        child.once('exit', () => { clearTimeout(timeout); reject(new Error(es.moduleEnded)); });
+        child.once('message', (message) => { clearTimeout(timeout); message.failed ? reject(new Error(es.moduleEnded, { cause: message.failed })) : resolve(message.port); });
+        child.send({ dir: tool.dir, manifest: tool.manifest, identity, meUrl, dataDir });
+      });
+      const ask = (question, late) => new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(late)), 10000);
+        child.once('message', (message) => { clearTimeout(timer); message.error ? reject(new Error(message.error)) : resolve(message); });
+        child.send(question);
+      });
+      return {
+        port, process: child,
+        state: async () => (await ask('state', es.moduleStateLate)).state,
+        copyTo: (file) => ask({ copyTo: file }, es.moduleStateLate),
+        db: { close: async () => {} },
+        close: async () => {
+          if (child.exitCode !== null || child.signalCode !== null) return;
+          const timer = setTimeout(() => child.kill(), 5000);
+          child.send('close', () => {});
+          await new Promise((resolve) => child.once('exit', resolve));
+          clearTimeout(timer);
+          forget();
+        },
+      };
     }
-  } catch (e) { await Promise.all(mounted.filter((t) => t.local).map(async (t) => { await t.local.close(); await t.local.db.close(); })); await new Promise((resolve) => server.close(resolve)); throw e; }
-  return { url, signer, state: () => mounted.find((t) => t.local?.state)?.local.state(), close: async () => { await Promise.all(mounted.filter((t) => t.local).map(async (t) => { await t.local.close(); await t.local.db.close(); })); await new Promise((resolve) => server.close(resolve)); } };
+    const require = createRequire(path.join(tool.dir, "package.json"));
+    const { PGlite } = await import(pathToFileURL(require.resolve("@electric-sql/pglite")).href);
+    const pg = new PGlite(dataDir);
+    const adapt = (client) => ({ query: async (sql, params = []) => client.query(sql, params) });
+    const db = { ...adapt(pg), transaction: (fn) => pg.transaction((tx) => fn(adapt(tx))), close: async () => { await pg.close(); forget(); } };
+    const { start } = await import(pathToFileURL(path.join(tool.dir, "server", "index.ts")).href);
+    return { ...await start({ db, manifest: tool.manifest, identity, meUrl }), db };
+  }
+
+  /**
+   * Put a tool, or a new version of one that is there, in one go. Its data has one owner at a time: the version before
+   * lets go of it, `keepData` may copy it, and what is asked meanwhile waits. If the new one does not start, `restoreData`
+   * runs, the one before goes on and this throws.
+   */
+  async function mount(dir, { keepData, restoreData, ...more } = {}) {
+    const next = readTool(dir, more), i = mounted.findIndex((item) => item.manifest.nombre === next.manifest.nombre), before = mounted[i];
+    if (!full(next) && !before?.local) { if (before) mounted[i] = next; else mounted.push(next); return next; }
+    let done;
+    if (before) before.changing = new Promise((resolve) => { done = resolve; });
+    try {
+      await stop(before);
+      await keepData?.();
+      if (full(next)) next.local = await startServer(next);
+      if (before) mounted[i] = next; else mounted.push(next);
+      return next;
+    } catch (error) {
+      await restoreData?.();
+      if (before && full(before)) before.local = await startServer(before);
+      throw error;
+    } finally { if (before) before.changing = null; done?.(); }
+  }
+  async function unmount(name) {
+    const i = mounted.findIndex((item) => item.manifest.nombre === name);
+    if (i >= 0) await stop(mounted.splice(i, 1)[0]);
+  }
+  const close = async () => { await Promise.all(mounted.map(stop)); await new Promise((resolve) => server.close(resolve)); };
+  try {
+    for (const tool of mounted.filter(full)) tool.local = await startServer(tool);
+  } catch (e) { await close(); throw e; }
+  return { url, server, signer, mount, unmount, mounted: () => mounted, state: () => mounted.find((t) => t.local?.state)?.local.state(), close };
 }
 
 // Use from the command line -------------------------------------------------------------------------------------------

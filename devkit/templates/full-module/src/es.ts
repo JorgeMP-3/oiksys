@@ -9,5 +9,8 @@ export default {
   none: { title: "Todavía no hay notas", description: "Añade la primera." },
   newNote: "Nueva nota",
   save: "Guardar",
+  retry: "Reintentar",
   remove: "Eliminar",
+  done: "Hecha",
+  failed: "No se ha guardado. Vuelve a intentarlo.",
 };

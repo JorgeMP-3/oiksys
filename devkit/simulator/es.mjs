@@ -61,6 +61,19 @@ export default {
   moduleEnded: "el módulo terminó antes de arrancar",
   moduleStateLate: "el módulo no dio su estado a tiempo",
 
+  // The company of a file (company.mjs)
+  companyWrong: (what) => `La empresa inventada (company.json) no se puede leer: mira «${what}».`,
+
+  // The bar over a page that somebody is trying (bar.mjs)
+  bar: {
+    label: "Vista de prueba",
+    now: "La ves como",
+    who: (name, from) => (from ? `${name}, de ${from}` : name),
+    others: "Verla como",
+    notice: "Es una prueba con datos inventados",
+    fresh: "Hay una versión nueva. Verla",
+  },
+
   // Real data (real.mjs)
   realData: (token) => `Datos reales con los permisos de quien creó este token (${token}…)`,
   tokenFile: "El fichero del token debe ser tuyo y tener permisos 0600.",
@@ -87,5 +100,8 @@ export default {
     ad: (activity, model, offer) => `${activity} · ${model} · ${offer} (sintético)`,
     workItem: (activity, offer) => `Pieza sintética · ${activity} · ${offer}`,
     piece: "Pieza de ejemplo",
+    // The company of a file (company.mjs) says that it is invented in its bar, not in each name.
+    companyAd: (activity, model, offer) => `${activity} · ${model} · ${offer}`,
+    companyWorkItem: (activity, offer) => `${activity} · ${offer}`,
   },
 };

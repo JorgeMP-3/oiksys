@@ -1,0 +1,14 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "mis-clientes-de-diseno",
+  "titulo": "Mis clientes de diseño",
+  "descripcion": "Los rótulos de las carpetas del archivo: una etiqueta por cliente, para imprimir, recortar y pegar.",
+  "tipo": "herramienta-ligera",
+  "ruta": "/m/mis-clientes-de-diseno/",
+  "version": "1.0.0",
+  "dueno": { "nombre": "Nora Vidal", "correo": "nora@tejado.test" },
+  "capacidades": [{ "id": "bff.clientes", "version": "1" }],
+  "permisos": ["anuncios:leer"],
+  "datos_propios": null,
+  "publicacion": { "nivel": "personal" }
+}

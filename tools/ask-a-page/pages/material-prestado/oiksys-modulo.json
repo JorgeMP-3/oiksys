@@ -1,0 +1,21 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "material-prestado",
+  "titulo": "Material prestado",
+  "descripcion": "Quién tiene la cámara, el trípode, el proyector o cualquier otra cosa de la agencia, desde cuándo y hasta cuándo.",
+  "tipo": "modulo-completo",
+  "ruta": "/m/material-prestado/",
+  "version": "1.0.0",
+  "dueno": { "nombre": "Bea Soto", "correo": "bea@tejado.test" },
+  "capacidades": [],
+  "permisos": [],
+  "datos_propios": {
+    "base": "postgres",
+    "que": "Qué cosa de la agencia se llevó cada persona, y las fechas",
+    "datos_personales": true,
+    "retencion_dias": 365,
+    "alcance": "herramienta"
+  },
+  "publicacion": { "nivel": "personal" },
+  "servidor": { "memoria_mb": 256 }
+}

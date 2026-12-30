@@ -3,10 +3,16 @@ import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { ApiError, clientScope, createRouter, dailyRetention, migrate, postgresDatabase, readJson, scopeKey } from '../oiksys/server/index.mjs';
 
+async function textOf(req) {
+  const data = await readJson(req);
+  if (typeof data?.text !== 'string' || !data.text.trim() || data.text.length > 4000) throw new ApiError(400, 'invalid_request');
+  return data.text.trim();
+}
+
 // The server of the module. The simulator and OikSys give it a database, the key of the identity and the address that
 // answers which clients the person sees. `devkit comprobar` tries the isolation through GET /notes, which answers
 // { notes: [{ id, text }] }, and POST /notes, which takes { text } and answers { id, text }: keep both routes, also when
-// the module does something else.
+// the module does something else. PUT /notes/<id> changes one and DELETE takes it away. src/records.ts uses the four of them.
 export async function start({ db, manifest, identity, meUrl, port = 0, host = '127.0.0.1' }) {
   const directory = fileURLToPath(new URL('../migrations/', import.meta.url));
   await migrate(db, directory);
@@ -18,13 +24,17 @@ export async function start({ db, manifest, identity, meUrl, port = 0, host = '1
     const owner = scope === 'cliente' ? clientOwner : scopeKey(scope, claims);
     if (route === '/notes' && req.method === 'GET') return { body: { notes: (await db.query('SELECT id, text FROM notes WHERE owner = $1 ORDER BY created_at, id', [owner])).rows } };
     if (route === '/notes' && req.method === 'POST') {
-      const data = await readJson(req);
-      if (typeof data?.text !== 'string' || !data.text.trim() || data.text.length > 2000) throw new ApiError(400, 'invalid_request');
-      const note = { id: randomUUID(), text: data.text.trim() };
+      const note = { id: randomUUID(), text: await textOf(req) };
       await db.query('INSERT INTO notes (id, owner, text) VALUES ($1, $2, $3)', [note.id, owner, note.text]);
       return { status: 201, body: note };
     }
     const match = route.match(/^\/notes\/([0-9a-f-]{36})$/);
+    if (match && req.method === 'PUT') {
+      const text = await textOf(req);
+      const changed = await db.query('UPDATE notes SET text = $3 WHERE owner = $1 AND id = $2 RETURNING id, text', [owner, match[1], text]);
+      if (!changed.rows.length) throw new ApiError(404, 'not_found');
+      return { body: changed.rows[0] };
+    }
     if (match && req.method === 'DELETE') {
       const removed = await db.query('DELETE FROM notes WHERE owner = $1 AND id = $2 RETURNING id', [owner, match[1]]);
       if (!removed.rows.length) throw new ApiError(404, 'not_found');

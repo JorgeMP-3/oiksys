@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import { App } from "./App";
 import es from "./es";
+import { recordsOf } from "./records";
 
 it("shows its title while it loads", () => {
   expect(renderToString(<App />)).toContain(es.title);
@@ -27,3 +28,8 @@ it("calls its own API with the person's identity and says when it is down", asyn
     await sim.close();
   }
 }, 30000);
+
+it("reads each record from its text, and leaves out what is not one", () => {
+  expect(recordsOf<{ what: string }>([{ id: "1", text: '{"what":"Milk"}' }, { id: "2", text: "A loose note" }, { id: "3", text: "null" }]))
+    .toEqual([{ id: "1", what: "Milk" }]);
+});
