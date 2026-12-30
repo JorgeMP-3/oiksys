@@ -308,7 +308,7 @@ checkout. It checks a successful build after each of a read-only workspace, an i
 
 ## Installed services
 
-`oiksys tools <organization>` turns on the two writers. Both run without a network. They listen on separate private
+`oiksys tools` turns on the two writers, with the name of an organisation to read it with a token, or without it for an owner to [connect it](#connecting-github). Both run without a network. They listen on separate private
 Unix sockets (0600 in 0700 folders) mounted read-only by the portal. A listener replaces a stale socket only after
 checking its type, owner, inode and refusal of a connection. The collector accepts only `POST /look`
 and the four steps of [the connection](#connecting-github). The publisher

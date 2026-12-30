@@ -140,9 +140,11 @@ async function collect(dir, source, organisation, now, storage, verify) {
 // how it went or a word that says what went wrong, and never with a key, a code or an address.
 // `every`: how often it looks by itself, in milliseconds. A company asks its host every five minutes; the example has it in
 // this same computer, and does not make anybody wait.
+// What an installation without a token has in the place of its organisation (deploy/server/tools.py).
+const NOBODY = "oiksys-not-connected";
 // `address`: the host, with the organisation when there is a key of the server for it. `app`: the private folder of the connection.
 export async function serve({ dir, address, key = "", app = null, socket, api, lab = false, every = api ? 300_000 : 0 }) {
-  const { origin, pathname } = new URL(address), organisation = pathname.slice(1);
+  const { origin, pathname } = new URL(address), organisation = app && pathname.slice(1) === NOBODY ? "" : pathname.slice(1);
   if (!app && !(key && organisation)) throw new Error("missing_settings");
   const connection = await connections({ dir: app, host: origin, standing: key && organisation ? { organisation, key } : null, ...(api ? { fetchImpl: gitApi(api, lab) } : {}) });
   let looking = null;

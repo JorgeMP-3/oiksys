@@ -61,7 +61,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-shell-v1`](oiksys-shell-v1.md) | The menu and the look that the pages of tools and modules load | In force |
 | [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool or application | In force |
 | [`oiksys-caja-v1`](oiksys-caja-v1.md) | The box where a tool runs | Off: `OIKSYS_BFF_HERRAMIENTAS` |
-| [`oiksys-handed-in-v1`](oiksys-handed-in-v1.md) | How a tool goes from its repository to the portal: looking, trying it, publishing it, returning it and withdrawing it | Off by default. `oiksys tools <organization>` for invented data only |
+| [`oiksys-handed-in-v1`](oiksys-handed-in-v1.md) | How a tool goes from its repository to the portal: looking, trying it, publishing it, returning it, withdrawing it, and connecting GitHub | Off by default. `oiksys tools` for invented data only |
 | [`oiksys-way-out-v1`](oiksys-way-out-v1.md) | Accepted outside programs, personal keys and company reads | Built |
 | [`oiksys-adverts-v1`](oiksys-adverts-v1.md) | A company reader, the accounts tied to clients and the nightly figures and pictures | Invented Meta only |
 | [`oiksys-plane-tasks-v1`](oiksys-plane-tasks-v1.md) | The tasks of a person in Plane: seeing, finishing and handing over | Seeing: built and reviewed. Finishing and handing over: built, not reviewed |

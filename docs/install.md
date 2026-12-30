@@ -139,8 +139,20 @@ Replace the placeholder with the administrator's ID. Keep the link private. The 
 **Use invented data only.** The server builds each new version from its source and compares the entire page.
 The code itself can still do harm. Only light tools that read can be published. Actions and tools with a server stay off.
 
-The setting is off on every installation. It adds no service, key or network until the operator enables it.
-Choose a dedicated organisation with only private repositories for tools. Give the collector a fine-grained
+The setting is off on every installation. It adds no service, key or network until the operator enables it, once:
+
+```sh
+sudo deploy/server/oiksys tools
+```
+
+Then an owner of the company connects GitHub in the portal, in **Administración → Ajustes → GitHub**, without a terminal.
+The page says each step. They need an account that owns the organisation in GitHub, and to have signed in there first, in the
+same browser. Choose a dedicated organisation with only private repositories for tools. What is created in GitHub
+[only reads](contracts/oiksys-handed-in-v1.md#connecting-github). **It has been rehearsed against a stand-in and never with the real GitHub.**
+
+### With a token instead
+
+An organisation can also be read with a token that the operator puts on the server. Give the collector a fine-grained
 token scoped to that organisation, with **Contents read-only**, the required read-only metadata and a 30-day
 expiry. Its repository selection determines what appears, including whether new repositories appear automatically.
 Never paste the token into a command, environment variable or support message.
@@ -151,6 +163,11 @@ and reads the key without echo. Run the same command with the same name to repla
 ```sh
 sudo deploy/server/oiksys tools empresa-ejemplo
 ```
+
+The last decision counts. This command takes away what an owner connected, and connecting takes the place of the token.
+Disconnecting does not bring the token back.
+
+### What happens then
 
 The collector checks on startup and every five minutes. Open **Herramientas → Entregadas → Mirar ahora** as an
 administrator. Open a version, check the page and the roles shown, then publish. A colleague in an allowed role
@@ -168,7 +185,7 @@ Earlier trials stay closed until the server checks the original commit. A publis
 If a page differs, cannot be built or the original commit is missing, ask the author to use the current kit and
 deliver a higher version with `./devkit proponer`. Moving the tag cannot fix that version.
 
-Only the collector mounts the private reader file. The portal mounts the tools read-only. A separate publisher
+Only the collector mounts the private reader file and the private folder of the application that an owner connected. The portal mounts the tools read-only. A separate publisher
 switches the version. The collector has no network interface to other services. An independent relay lets its
 TLS connection reach only `api.github.com:443`. A lab never starts that relay and uses only the local test host.
 
@@ -178,9 +195,10 @@ up to 512 MiB in total during collection. If a row says the server is low on spa
 filesystem and press **Mirar ahora**. Leave at least 608 MiB free and 8,192 inodes before a download. Under
 load, repositories take turns automatically. Reclaiming a trial leaves published tools and grants in place.
 
-The [private backup](#back-up-and-restore) includes the reader file, the tools, their history and permissions.
+The [private backup](#back-up-and-restore) includes the reader file, the key of the application, the tools, their history and permissions.
 Protect the archive as carefully as the live keys. Restoring an old copy can restore an expired or revoked key.
-Replace it with the command above. Updates and rollback retain the installation folder. With tools enabled, a
+Replace it with the command above, or connect GitHub again. A release from before that page does not know what an owner
+connected or disconnected: after going back to one, it reads with the token of the server if there is one, and with nothing if not. Updates and rollback retain the installation folder. With tools enabled, a
 release without support is refused before shutdown. See the [contract](contracts/oiksys-handed-in-v1.md).
 
 ### Rehearse tools on a disposable host
@@ -192,10 +210,10 @@ Playwright Chromium. From the repository root, run as root under the machine's h
 node deploy/server/test/tools.mjs
 ```
 
-This installs a fresh lab, uses the local Git stand-in, enables tools through the operator command and walks the
+This installs a fresh lab, uses the local Git stand-in, enables tools through the operator command, without a token and then with one, and walks the
 administrator and colleague through the browser. It builds a tool with the kit, checks the refusal of a hand-edited
-page at phone width, then publishes the same tool with the ordinary build. It updates to a second local commit of the same source, backs up,
-moves the original away, restores into the empty state directory and rolls back. Each time it reads from the Git
+page at phone width, then publishes the same tool with the ordinary build. It connects the organisation as an owner does and leaves the token without effect. It updates to a second local commit of the same source, backs up,
+moves the original away, restores into the empty state directory, rolls back and goes back to a token. Each time it reads from the Git
 host again and checks the published files and grants. Only in a lab may the test feed its random key on standard
 input. The private copy and original are left under `/var/lib/oiksys-test-*` on the disposable host.
 On a fresh lab with its first invitation unused, the same walk starts at `node deploy/server/test/accounts.mjs --tools`.
