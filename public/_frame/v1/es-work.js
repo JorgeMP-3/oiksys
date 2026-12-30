@@ -21,7 +21,7 @@ export default catalogue({
     sources: { tasks: "Tarea", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Para publicar", requests: "Pregunta", problems: "Problema", handed: "Herramienta" }, aTool: "Herramienta",
     told: { told: (who) => `Lo cuenta ${who}`, asked: (who) => `La pide ${who}`, answered: (who) => `${who} te ha contestado`, solved: (who) => `${who} lo da por resuelto`, reopened: (who) => `${who} lo ha abierto otra vez` },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", code: "En Plane" },
-    nobody: "Nadie", urgent: "Urgente", team: "Del equipo", theTeam: "El equipo", untitled: "Revisa en Plane", late: (day) => `${day}, con retraso`, lateMark: "Con retraso", noClient: "Sin cliente",
+    bare: "Lo que estabas escribiendo", nobody: "Nadie", urgent: "Urgente", team: "Del equipo", theTeam: "El equipo", untitled: "Revisa en Plane", late: (day) => `${day}, con retraso`, lateMark: "Con retraso", noClient: "Sin cliente",
     expired: (name) => `${name} ha caducado y sus anuncios siguen`, undatedOffer: (name) => `${name} tiene anuncios y no tiene fecha de fin`,
     // With `more`, the list has another page and nobody has counted it.
     ads: (n, more) => (more ? `Al menos ${n === 1 ? "un anuncio necesita que lo mires" : `${n} anuncios necesitan que los mires`}` : n === 1 ? "Un anuncio necesita que lo mires" : `${n} anuncios necesitan que los mires`),

@@ -43,7 +43,7 @@ const unordered = value => (Array.isArray(value) ? value.map(one => JSON.stringi
  * What the agent said, with each client as its identifier, or a refusal. `clients`: the ones that this person reaches now, each with its
  * `project` and with `does`, whether they may do this change there. It writes in `named` each client that is named. One that does not
  * exist, one that this person does not have and a name of two are the same answer. In `asked` it leaves each person that is named, with
- * the clients named beside them and `set`, to write their identifier once they are found.
+ * the clients named beside them and `set`, to write their identifier once they are looked for, or null: it is nobody that can be.
  */
 function resolve(fields, given, clients, named, asked, at = "") {
   if (!given || typeof given !== "object" || Array.isArray(given)) fail(400, "invalid_request", { field: at || "input" });
@@ -87,7 +87,8 @@ function resolve(fields, given, clients, named, asked, at = "") {
 /** What the program would do, exactly as the contract says, or nothing at all. */
 function preparedOf(body, op, named, people) {
   const who = one => exact(one, ["name", "person"]) && text(one.name, 200) && (one.person === null || typeof one.person === "string" && UUID.test(one.person));
-  const item = one => exact(one, ["title", "who", "due", "labels", "seal"]) && text(one.title, 600) && list(one.who, 20, who)
+  const notes = one => (Object.hasOwn(one ?? {}, "notes") ? ["notes"] : []);
+  const item = one => exact(one, ["title", "who", "due", "labels", "seal", ...notes(one)]) && list(one.notes ?? [], 3, note => text(note, 1200)) && text(one.title, 600) && list(one.who, 20, who)
     && (one.due === null || realDay(one.due)) && list(one.labels, 50, label => text(label, 300)) && object(one.seal, 4096);
   const left = (one, items) => one !== null && typeof one === "object" && KINDS.includes(one.kind) && Object.entries(one).every(([key, value]) =>
     key === "kind" || key === "name" && text(value, 300) || key === "count" && Number.isInteger(value) && value > 0 || key === "item" && Number.isInteger(value) && value >= 0 && value < items);
@@ -165,25 +166,25 @@ export class Proposals {
   /** Everybody who can be named: who is of the company now, each with the name that is seen here. */
   #everybody = tx => tx.query(`SELECT u.id, COALESCE(NULLIF(i.name, ''), p.name) AS name FROM oiksys_users u
     LEFT JOIN identities i ON i.user_id=u.id LEFT JOIN identities p ON p.user_id=u.plane_user_id WHERE u.status='active'`);
-  /** Whether somebody else of the team reaches this client in the program now, with the same project. */
+  /** Whether somebody of the team reaches this client in the program now, with the same project. It looks at everything each time, so that how long it takes does not say where it ended. */
   async #reaches(tx, person, op, { id, project }) {
-    if ((await this.permissions.person(person, tx))?.member_type !== "team" || !(await this.permissions.check(person, "clientes", "leer", id, tx)).permitido) return false;
+    const who = await this.permissions.person(person, tx), sees = await this.permissions.check(person, "clientes", "leer", id, tx);
     const { clientes, proyectos } = await this.permissions.clients(person, op.dueno, "leer", tx, op.leaves);
-    return clientes.includes(id) && (!op.leaves || proyectos?.[id] === project);
+    return who?.member_type === "team" && sees.permitido && clientes.includes(id) && (!op.leaves || proyectos?.[id] === project);
   }
-  /** The people that an agent named, or null if one of them is nobody that can be: `[{ id, name, client }]`. */
+  /** The people that an agent named, `[{ id, name, client }]`, and in `nobody` how many of the names are of nobody that can be: those go as null. */
   async #found(tx, person, op, asked) {
-    const all = await this.#everybody(tx), found = [];
+    const all = await this.#everybody(tx), people = [], nobody = new Set();
     for (const { name, clients, set } of asked) {
-      const one = personCalled(all, name);
-      if (!one || one.id === person || !clients.length) return null;
-      for (const client of clients) {
-        if (!await this.#reaches(tx, one.id, op, client)) return null;
-        if (!found.some(other => other.id === one.id && other.client === client.id)) found.push({ id: one.id, name: one.name, client: client.id });
-      }
-      set(one.id);
+      const one = personCalled(all, name), reached = [];
+      // For a name of nobody the same is looked at, of whoever asks.
+      for (const client of clients) reached.push(await this.#reaches(tx, one?.id ?? person, op, client));
+      const right = one && one.id !== person && clients.length > 0 && reached.every(Boolean);
+      set(right ? one.id : null);
+      if (!right) { nobody.add(name); continue; }
+      for (const client of clients) if (!people.some(other => other.id === one.id && other.client === client.id)) people.push({ id: one.id, name: one.name, client: client.id });
     }
-    return found;
+    return { people, nobody: nobody.size };
   }
   /** Whether each one is still who was seen, and still reaches that client. A new name, or somebody else who looks the same, is not what was read. */
   async #same(tx, op, people, clients) {
@@ -222,12 +223,12 @@ export class Proposals {
       await tx.run("DELETE FROM oiksys_handover_attempts WHERE at<=$1", [this.now() - GUESSING]);
     });
   }
-  /** One name that does not match is a guess, and it is written down before it is looked for. Nothing of the name is kept. */
-  async #guess(tx, given, id) {
+  /** Each name that is of nobody is a guess, and it is written down before that is answered. Nothing of the name is kept. With too many, no name is looked for. */
+  async #guess(tx, given, names = 0) {
     const who = [given.person_id, given.connection_id];
     const [{ n }] = await tx.query("SELECT count(*)::int AS n FROM oiksys_handover_attempts WHERE person_id=$1 AND connection_id=$2 AND at>$3", [...who, this.now() - GUESSING]);
     if (n >= GUESSES) fail(429, "too_many_names");
-    await tx.run("INSERT INTO oiksys_handover_attempts (id, person_id, connection_id, at) VALUES ($1,$2,$3,$4)", [id, ...who, this.now()]);
+    for (let left = names; left > 0; left--) await tx.run("INSERT INTO oiksys_handover_attempts (id, person_id, connection_id, at) VALUES ($1,$2,$3,$4)", [randomUUID(), ...who, this.now()]);
   }
 
   /** Of the lists of this person that wait for a yes, the ones that they can see now. */
@@ -242,10 +243,13 @@ export class Proposals {
     return rows.filter(row => this.context.day(row.made) === day);
   }
   async withinLimit(tx, given, active, digest) {
-    const { person_id: person, connection_id: connection } = given, mine = row => row.connection_id === connection;
-    const [same] = await tx.query("SELECT result FROM oiksys_proposals WHERE person_id=$1 AND digest=$2 AND result IN ('prepared','approved')", [person, digest]);
+    const [same] = await tx.query("SELECT result FROM oiksys_proposals WHERE person_id=$1 AND digest=$2 AND result IN ('prepared','approved')", [given.person_id, digest]);
     if (same) fail(409, "already_proposed");
-    const waits = await this.waiting(tx, person, active), days = await this.today(tx, person);
+    await this.#room(tx, given, active);
+  }
+  /** Whether one more list fits. It says nothing of what is in it. */
+  async #room(tx, { person_id: person, connection_id: connection }, active) {
+    const mine = row => row.connection_id === connection, waits = await this.waiting(tx, person, active), days = await this.today(tx, person);
     if (days.length >= LIMITS.day || days.filter(mine).length >= LIMITS.connectionDay
       || waits.length >= LIMITS.waiting || waits.filter(mine).length >= LIMITS.connectionWaiting) fail(429, "proposal_limit");
   }
@@ -257,7 +261,7 @@ export class Proposals {
     this.#preparing.add(person);
     try {
       const { active } = await this.connection(given), named = new Map(), asked = [], id = randomUUID();
-      let input, digest, grant, programVersion, people = [];
+      let input, digest, grant, programVersion, people = [], nobody = 0;
       await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         grant = await this.allowed(tx, given, op);
@@ -267,14 +271,15 @@ export class Proposals {
         for (const one of named.values()) if (op.leaves && !one.project) fail(409, "refused", { reason: "no_project", client: one.name });
         await this.clean(tx, person);
         if (asked.length) {
-          await this.#guess(tx, given, id);
-          people = await this.#found(tx, person, op, asked);
-          if (!people) return; // What was written of the guess stays.
+          await this.#room(tx, given, active);
+          await this.#guess(tx, given);
+          ({ people, nobody } = await this.#found(tx, person, op, asked));
+          // A name of nobody is said last: the program looks first at everything else, that is answered the same for any name.
+          if (nobody) return;
         }
         digest = version([op.id, unordered(input)]);
         await this.withinLimit(tx, given, active, digest);
       });
-      if (!people) hidden();
       const kept = [...named.values()].map(({ id, project, does }) => ({ id, project, does })).sort((a, b) => a.id.localeCompare(b.id));
       const call = { given, op, programVersion, replyRef: op.id === REPLY ? input.ref : null, access: async tx => {
         await this.allowed(tx, given, op, grant);
@@ -285,11 +290,16 @@ export class Proposals {
       const answer = await this.reads.ask(call, clients, op.gateway + op.prepare, { input }, async response => {
         if (response.status === 403) { await response.body?.cancel(); hidden(); }
         const body = await answerOf(response, [404, 409, 422]).catch(error => { if (error instanceof ContextError) throw error; return unavailable(); });
-        if (response.status === 200) return op.id === REPLY ? replyOf(body, input) : preparedOf(body, op, named, people);
         const reason = body?.error?.code;
+        if (nobody && (response.status === 200 || response.status === 409 && reason === "cannot_receive")) return null;
+        if (response.status === 200) return op.id === REPLY ? replyOf(body, input) : preparedOf(body, op, named, people);
         if (response.status === 404) hidden();
         return fail(409, "refused", { reason: REASON.test(reason) ? reason : "refused" });
       });
+      if (!answer) {
+        await this.db.tx(async tx => { await this.permissions.lock(tx); await this.#guess(tx, given, nobody); });
+        hidden();
+      }
       if (op.id === REPLY) digest = version([op.id, answer.parts[0].items[0].seal.stamp, input.text]);
       const { one, active: current } = await this.connection(given);
       return await this.db.tx(async tx => {
@@ -306,7 +316,6 @@ export class Proposals {
             [randomUUID(), id, n, part.client.id, needs(part.client.id), part.items.length, JSON.stringify(part.do),
               JSON.stringify({ items: part.items.map(({ seal, who, ...shown }) => ({ ...shown, who: who.map(({ name }) => name), people: who.map(one => one.person) })), text: part.text, without: part.without, reply: part.reply }),
               JSON.stringify(part.items.map(({ seal }) => seal)), part.people ? JSON.stringify(people.filter(one => one.client === part.client.id && part.people.includes(one.id))) : null]);
-        if (asked.length) await tx.run("DELETE FROM oiksys_handover_attempts WHERE id=$1", [id]);
         await this.record(tx, { ...row, things }, "prepared");
         this.reads.check({ given });
         // The agent learns how much is waiting and where. The names of the people of the other project are only for its person.

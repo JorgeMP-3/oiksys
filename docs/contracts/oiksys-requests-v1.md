@@ -388,6 +388,9 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
   same in the form: an answer that somebody else wrote meanwhile is shown in it, and is replaced only after pressing that. In the panel, the
   notice and that button are above what is new, and the page goes to them: whoever goes on pressing where «Aprobar» was presses nothing.
 - **A form that is open stays** until whoever writes closes it, with their words and with what became of the question, also when it no longer waits for them.
+- **When the question is out of their reach** (`403` or `404` on reading it), of what they had read nothing stays, also with something half written: not the client, who asked, the
+  question, what was said or the words that the form began with. What they had touched stays, in the row, in the panel and in the form, until they
+  close it, and in that tab. If they can read it again, it goes on where it was. The same for a question that their agent prepared.
 - **Opening a question answers nothing.** On a phone it takes the place of the list, so the second of two quick presses in the same
   place does nothing when a question has just opened or closed.
 
