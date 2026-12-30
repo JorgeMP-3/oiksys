@@ -1456,6 +1456,56 @@ class Installation(unittest.TestCase):
                 db.execute("INSERT INTO people VALUES (?, ?, ?, 1798455600000)", (person, person + "@example.test", state))
                 (self.way_out.KEYS / name / person).write_text("marked key")
 
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_the_mail_goes_out_by_its_own_program_to_a_mail_server_and_nowhere_else(self, *_):
+        module, args = self.application_host()
+        text = self.way_out.TEXT
+        args.directory = REPO / "deploy/mail"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        for program in (self.way_out.PROGRAM, self.way_out.MAIL):
+            for args.outside, reason in ((None, "needsAddress"), ("https://mail.example.test", "onlyImaps"), ("imaps://mail.example.test", "updateFirst")):
+                if reason == "updateFirst" and program == self.way_out.MAIL:
+                    continue
+                with self.subTest(outside=args.outside), self.assertRaisesRegex(ValueError, re.escape(text[reason])):
+                    module.prepare(self.state, "test", args)
+            file = self.state / "release" / program
+            file.parent.mkdir(parents=True)
+            file.touch()
+        for args.outside in ("imaps://10.0.0.1", "imaps://mail.example.test/inbox", "imaps://marta@mail.example.test", "imaps://mail.example.test:70000"):
+            with self.subTest(outside=args.outside), redirect_stdout(StringIO()), redirect_stderr(StringIO()), self.assertRaises((ValueError, StopIteration)):
+                module.prepare(self.state, "test", args)
+        # Without encryption, only in a rehearsal, which is what this installation is.
+        with self.assertRaisesRegex(ValueError, "imaps://"):
+            self.way_out.accept(module.read(args.directory / module.MANIFEST), "imap://mail.example.test", False, self.state / "release", private_outside=False, current={})
+        args.outside = "imaps://mail.example.test"
+        with redirect_stdout(StringIO()) as output:
+            module.prepare(self.state, "test", args)
+        said = " ".join(output.getvalue().replace("| ", "").split())
+        for line in (text["mailGoes"].format(program="Correo", address=args.outside), text["mailKey"], text["ofPerson"], text["outsideFields"].format(fields="name, address, subject, text, attachments").strip(), text["optIn"]):
+            self.assertIn(" ".join(line.split()), said)
+        module.apply(self.state, MagicMock())
+        module.configure(self.state, "test")
+        service = module.read(self.state / module.OVERLAY)["services"]["way-out-mail"]
+        self.assertIn(self.way_out.MAIL, service["command"][-1])
+        self.assertEqual(service["environment"]["OIKSYS_OUTSIDE"], args.outside)
+        # What its keep leaves (deploy/server/mail-out/keep.mjs) is told when it is taken out, copied or cut.
+        with closing(sqlite3.connect(self.state / "way-out/mail/accounts.db")) as db, db:
+            db.executescript("""CREATE TABLE mailboxes (id TEXT); CREATE TABLE people (email TEXT, state TEXT, since INTEGER); CREATE TABLE outside (n INTEGER PRIMARY KEY, email TEXT, at INTEGER);
+                CREATE TABLE rounds (one INTEGER, at INTEGER); INSERT INTO people VALUES ('marta@example.test', 'connected', 1798455600000);""")
+        lines = self.way_out.write_left(self.state, "mail", self.state / "left")
+        self.assertEqual(lines[0], text["mailLeft"].format(name="mail"))
+        self.assertIn("marta@example.test", lines[1])
+        with redirect_stdout(StringIO()) as output:
+            self.way_out.warn_restored(self.state)
+            self.way_out.warn_door(self.state, module.policy(self.site))
+        self.assertIn(text["mailRestored"].split("{at}")[0].format(name="mail"), output.getvalue())
+        self.assertIn(text["mailDoor"].format(name="Buzón", program="Correo"), output.getvalue())
+        # A version that has no way out for the mail cannot be put in the place of this one.
+        (self.state / "release" / self.way_out.MAIL).unlink()
+        with self.assertRaisesRegex(ValueError, "no way out for mail"):
+            module.require_support(self.state / "release", self.site)
+
     def test_wrapped_package_rows_stay_marked_and_the_count_precedes_the_question(self):
         module, args = self.going_out()
         original = module.read(args.directory / module.MANIFEST)

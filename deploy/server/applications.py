@@ -122,8 +122,8 @@ def require_support(release, site=None, *, removing=None):
         raise ValueError("This release cannot host applications. Use a compatible release or retire "
                          "the installed applications first with remove-app --keep-data.")
     policies = check_private_routes(site, removing=removing) if site else {}
-    going = way_out.names(policies)
-    if going and not way_out.supported(release):
+    going = [name for name in way_out.names(policies) if not way_out.supported(release, way_out.program(read(site / "modules" / name / MANIFEST)))]
+    if going:
         raise ValueError("This release has no way out for " + ", ".join(going) + ". Use a compatible release or retire "
                          "it first with remove-app --keep-data.")
 
@@ -250,7 +250,7 @@ def review(directory):
     print("Application pages share the portal origin and can act with the visitor's session.")
     print(way_out.TEXT["marked"])
     way_out.package_line(json.dumps({key: manifest.get(key) for key in ("nombre", "titulo", "version", "dueno")}))
-    if "salida" in manifest.get("servidor", {}):
+    if way_out.declared(manifest):
         way_out.describe(manifest)
     try:
         describe_operations(read_keys(manifest), manifest)
@@ -291,7 +291,7 @@ def describe_read(key, op):
     text = way_out.TEXT
     fields = op["output"]["fields"]
     count = op["output"]["maxItems"]
-    scope = text["oneClient"] if "client" in op["input"] else text["allClients"]
+    scope = text["ofPerson"] if not op["por_cliente"] else text["oneClient"] if "client" in op["input"] else text["allClients"]
     rows = text["oneRow"] if count == 1 else text["rows"].format(count=count)
     limits = [text["fieldLength"].format(field=name, limit=spec["maxLength"])
               for name, spec in fields.items() if spec["type"] == "string"]
@@ -299,7 +299,10 @@ def describe_read(key, op):
     statuses = [text["statuses"][status] for status in op["output"]["statuses"]]
     way_out.package_line(text["read"].format(purpose=visible(op["purpose"]), key=key))
     way_out.package_line(f"  {scope} {rows}")
-    way_out.package_line(text["fields"].format(fields=", ".join(fields), limits=", ".join(limits) or text["noText"]))
+    way_out.package_line(text["fields" if op["por_cliente"] else "ownFields"].format(fields=", ".join(fields), limits=", ".join(limits) or text["noText"]))
+    outside = [name for name, spec in fields.items() if spec.get("outside")]
+    if outside:
+        way_out.package_line(text["outsideFields"].format(fields=", ".join(outside)))
     way_out.package_line(text["nullable"].format(fields=", ".join(nullable)) if nullable else text["required"])
     way_out.package_line(text["responses"].format(statuses=", ".join(statuses)))
     way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
@@ -390,8 +393,7 @@ def presentation_changes(previous, kept):
             lines.append(text[field].format(before=visible(previous[field]), after=kept[field]))
             kept[field] = previous[field]
 
-    before = previous["servidor"].get("salida", {}).get("clave", {})
-    after = kept["servidor"].get("salida", {}).get("clave", {})
+    before, after = way_out.key(previous), way_out.key(kept)
     steps_changed = "pasos" in before and "pasos" in after and before["pasos"] != after["pasos"]
     if steps_changed:
         after["pasos"] = before["pasos"]
@@ -454,11 +456,11 @@ def confirm_update(manifest, address, actions, routes, reads, changes, previous,
     way_out.package_line(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
     for line in changes.texts:
         way_out.package_line(line)
-    first_outside = "salida" not in previous["servidor"]
-    steps = manifest["servidor"].get("salida", {}).get("clave", {}).get("pasos", [])
+    first_outside = way_out.declared(previous) is None
+    steps = way_out.key(manifest).get("pasos", [])
     if changes.steps_changed:
         print(text["oldSteps"])
-        way_out.describe_steps(map(visible, previous["servidor"]["salida"]["clave"]["pasos"]))
+        way_out.describe_steps(map(visible, way_out.key(previous)["pasos"]))
         print(text["newSteps"])
         way_out.describe_steps(steps)
     for place in changes.places:
@@ -556,7 +558,7 @@ def prepare(state, revision, args):
             if actions or routes or reads or any(changes):
                 confirm_update(manifest, address, actions, routes, reads, changes, previous, private_ip=private_ip)
                 store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
-                route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
+                route["additions"] = {"actions": list(actions), "firstOutside": bool(address and way_out.declared(previous) is None)}
             store(pending / "plan", json.dumps(route).encode())
             flush_filesystem(pending)
             return
@@ -579,7 +581,7 @@ def prepare(state, revision, args):
     if adding:
         distinct_labels(manifest["acceso"]["acciones"])
         reads = prepare_reads(policies[name], manifest)
-        if reads or "salida" in manifest["servidor"]:
+        if reads or way_out.declared(manifest):
             print(way_out.TEXT["marked"])
         if reads:
             store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
@@ -914,7 +916,8 @@ def configure(state, revision, door=None):
             services[app]["environment"]["OIKSYS_OUTSIDE"] = route["outside"]
             networks["out-" + name] = {}
             services[way_out.service(name)] = way_out.configure(
-                state, name, route["outside"], app, keys, private_host="private_outside" in policies[name])
+                state, name, route["outside"], app, keys, private_host="private_outside" in policies[name],
+                mail=way_out.is_mail(read(state / "site/modules" / name / MANIFEST)))
             services[way_out.service(name)]["environment"]["TZ"] = zone
     services["portal"] = {
         "environment": {"OIKSYS_IDENTITY_PEERS": json.dumps(peers), "OIKSYS_IDENTITY_KID": "installation",
