@@ -17,7 +17,7 @@ In the Incus container, the independent service lives in `/srv/agency-chat`. No 
 
 1. The installer generates `data/client.json` with `client_id` and `client_secret`. Pass them privately to the client, never print them. Set its one exact HTTPS callback from the host, before connecting (replace the example).
    ```sh
-   incus exec CONTAINER -- /srv/agency-chat/control register https://portal.example/callback
+   incus exec CONTAINER -- /srv/agency-chat/control register https://portal.example/canales/_key/return
    ```
 2. **MCP** is `https://mcp.canales.tejado.test:18499/mcp`. Inside the lab resolve that host to `172.17.0.1` (Docker bridge) and trust `data/root.crt`. Stateless Streamable HTTP, JSON replies, Bearer. GET has no event stream. Discovery at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`.
 3. **OAuth** is on the page's origin (outside port), paths `/oauth/v2_user/authorize` and `/api/oauth.v2.user.access`. The latter also works privately at `https://canales.tejado.test:18499/api/oauth.v2.user.access` with the same bridge and CA. No dynamic registration. Send `response_type=code`, `client_id`, `redirect_uri`, `state` and optionally S256 PKCE. Choose a person and consent. The redirect returns state and code (single use, 60 seconds) or error. Exchange with form POST, client credentials in the form or HTTP Basic, `grant_type=authorization_code`, code, redirect_uri, and code_verifier if used. Refresh with `grant_type=refresh_token` and refresh_token. Both return JSON with access_token, token_type Bearer, expires_in (3600 seconds), a rotating refresh_token and user_id. One fixed grant for the lab tools, no scope selection.

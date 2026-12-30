@@ -21,7 +21,7 @@ MCP = "https://mcp.canales.tejado.test:18499/mcp"
 TOKEN = "https://canales.tejado.test:18499/api/oauth.v2.user.access"
 PAGE = "http://127.0.0.1:28499"
 AUTH = PAGE + "/oauth/v2_user/authorize"
-CALLBACK = "https://portal.example/callback"
+CALLBACK = "https://portal.example/canales/_key/return"
 CLIENT = json.loads(Path("data/client.json").read_text())
 TLS = ssl.create_default_context(cafile="data/root.crt")
 SEND = "slack_send_message"
@@ -36,7 +36,8 @@ def login(client, person):
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     req = dict(response_type="code", client_id=CLIENT["client_id"], redirect_uri=CALLBACK,
-               state="one + two & three", code_challenge_method="S256", code_challenge=challenge)
+               state="one + two & three", resource=MCP, scope="channels:read channels:history chat:write",
+               code_challenge_method="S256", code_challenge=challenge)
     assert client.get(AUTH, params={**req, "redirect_uri": CALLBACK + "/"}).status_code == 400
     page = client.get(AUTH, params=req)
     nonce = re.search('name="nonce" value="([^"]+)"', page.text)[1]
@@ -51,7 +52,7 @@ def login(client, person):
         assert query["error"] == ["access_denied"]
         return
     code = dict(grant_type="authorization_code", code=query["code"][0], redirect_uri=CALLBACK,
-                code_verifier=verifier)
+                code_verifier=verifier, resource=MCP)
     assert client.post(TOKEN, data=code).status_code == 401
     code.update(CLIENT)
     data = client.post(TOKEN, data=code).json()
