@@ -49,7 +49,9 @@ for (const { name, wide, launch, context } of browsers()) {
       await use({ ...tools, to: (path) => tools.page.goto(company.address + path) });
       assert.deepEqual(refused, [], "nothing is refused by the policy of the application");
     }));
-    const framed = (page) => page.locator(".ok-frame.is-module > .ok-page > .ok-stage > [data-ok-frame]"), menu = (page) => page.locator(wide ? ".ok-side" : ".ok-bar");
+    const framed = (page) => page.locator(".ok-frame.is-module > .ok-page > .ok-stage > [data-ok-frame]"), menu = (page) => page.locator(wide ? ".ok-side" : ".ok-bar"),
+      // On a computer Inicio has the bar at the top, and its applications are in a list that opens there.
+      fromHome = async (page, path) => { const more = page.locator(".ok-topnav-more"); await more.locator("summary").click(); await more.locator(`a[href="${path}"]`).click(); };
     /** What the frame is made of on this size, as it is on the screen. */
     const shape = (page) => page.evaluate((places) => places.map((place) => { const { x, y, width, height } = document.querySelector(place).getBoundingClientRect(); return [place, ...[x, y, width, height].map(Math.round)].join(" "); }),
       wide ? [".ok-side", ".ok-side > .ok-brand", ".ok-band", ".ok-who.is-side"] : [".ok-crown", ".ok-crown > .ok-brand", ".ok-band", ".ok-bar", ".ok-who.is-top"]);
@@ -57,17 +59,18 @@ for (const { name, wide, launch, context } of browsers()) {
     open("from Inicio to each application and back, the frame is the same and in the same place", async ({ page }) => {
       // Nobody presses «Ver» here: the list of Inicio is not what is looked at.
       await page.removeLocatorHandler(page.locator(".is-late button"));
-      const home = await shape(page);
+      let home = wide ? null : await shape(page);
       for (const [path, label] of Object.values(PAGES)) {
         const direct = menu(page).locator(`a[href="${path}"]`);
         // What is not among the tabs of a phone is in its menu.
-        if (await direct.count()) await direct.first().click();
+        if (wide) await fromHome(page, path);
+        else if (await direct.count()) await direct.first().click();
         else { await menu(page).locator('a[href="/next/todo/"]').click(); await page.locator(`.ok-all a[href="${path}"]`).click(); }
         await framed(page).waitFor();
         assert.equal(new URL(page.url()).pathname, path);
         assert.equal((await page.locator(".ok-band-title").innerText()).trim(), label);
         assert.equal(await page.locator(".ok-app").count(), 0, "nothing of the earlier frame");
-        assert.deepEqual(await shape(page), home, label);
+        assert.deepEqual(await shape(page), home ??= await shape(page), label);
         assert.equal(await menu(page).locator("[aria-current]").count(), 1, label);
         // Its own title is for whoever listens to the page: on the screen it is once.
         assert.ok((await page.locator(".ok-stage .ok-ph h1").boundingBox()).height <= 1, label);

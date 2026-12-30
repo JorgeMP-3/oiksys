@@ -8,7 +8,7 @@ import T from "./es-work.js";
 import I from "./es-home.js";
 import { asking } from "./admins-model.js";
 import { activeIn, countOf, flat, addressOf, pageOf } from "./home-model.js";
-import { clientPageOf } from "./client-id.js";
+import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
 import { agoMoment, forDay, longDay, longMoment, namedDay, shortMoment } from "./work-dates.js";
@@ -86,7 +86,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (hour && day) return I.at(I.for(namedDay(row.due, row.today) || day), hour);
     if (person?.name && asks) return row.due ? I.needs(I.given(person.name), days, day) : I.asks(I.given(person.name), asks);
     if (late) return html`<em data-late>${I.expired(day)}</em>${app ? `, en ${app}` : ""}`;
-    const said = [row.urgent ? I.urgent : "", day && row.source !== "handed" ? I.for(day) : "", row.kind === "work" ? "" : besides(row)].filter(Boolean);
+    const said = [row.urgent ? I.urgent : "", day && row.source !== "handed" ? I.for(day) : "", row.kind === "work" ? "" : besides(row), row.kind === "notice" ? agoMoment(row.at) : ""].filter(Boolean);
     return html`${said.map((one, i) => html`${i ? " · " : ""}${i || !row.urgent ? one : html`<em data-warn>${one}</em>`}`)}${row.shared ? ` · ${t.team}` : ""}`;
   }
   // Its client is beside it already, with its logo and its name in words.
@@ -101,6 +101,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (row.due) return html`<span class="ok-turn-see">${leaf(row)}</span>`;
     return html`<span class="ok-turn-see">${person?.name ? face(person, "l") : row.author || row.sender ? face({ name: row.author || row.sender }, "l") : iconOf(row)}</span>`;
   }
+  // Two clients with the same name are told apart by the end of their reference.
+  const refOf = ({ id }) => { const ref = refsOf(ui.clients ?? []).get(id); return ref ? html` <small class="ok-ref">${t.which.ref(ref)}</small>` : nothing; };
   // Its logo, when it has one, is with the clients of this person: until they are read, its first letter.
   const mark = (client) => (client?.name ? clientMark({ ...client, logo: ui.clients?.find(({ id }) => id === client.id)?.logo }) : nothing);
 
@@ -120,7 +122,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       ${thumb(row)}
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${on ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); choose(row, view); } }}>
         <b>${together(nameOf(row))}</b>
-        <span class="ok-row-context"><span>${until ? comesBack(until) : lineOf(row)}</span>${row.client?.name ? html`<span class="ok-sr"> · ${row.client.name}</span>` : nothing}</span>
+        <span class="ok-row-context"><span>${until ? comesBack(until) : lineOf(row)}</span>${row.client?.name ? html`<span class="ok-sr"> · ${row.client.name}${refOf(row.client)}</span>` : nothing}</span>
       </a>
       ${mark(row.client)}
       ${problem && !on ? problemOfRow(row, problem) : nothing}
@@ -261,7 +263,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     // One that has the whole place draws it up to its edges, with its own name and its own buttons.
     if (panels[row.source]?.whole) return html`<div class="ok-lead is-whole">${panels[row.source].panel(row, home.state().view)}</div>`;
     const state = home.state(), problem = state.problems.get(row.key), page = pageOfClient(row.client), { hour } = row.shows ?? {}, day_ = row.due ? (hour ? I.at(namedDay(row.due, row.today) || dayOf(row), hour).replace(/^, /, "") : dayOf(row)) : "", name = nameOf(row), said = I.lead(name, row.kind === "notice" ? "" : day_);
-    const kicker = row.client?.name && !row.proposed ? html`${mark(row.client)}${page ? html`<a href=${page}>${row.client.name}</a>` : html`<span>${row.client.name}</span>`}` : html`<span class="ok-lead-kind">${iconOf(row)}${labelOf(row)}</span>`;
+    const kicker = row.client?.name && !row.proposed ? html`${mark(row.client)}${page ? html`<a href=${page}>${row.client.name}</a>` : html`<span>${row.client.name}</span>`}${refOf(row.client)}` : html`<span class="ok-lead-kind">${iconOf(row)}${labelOf(row)}</span>`;
     return html`<article class="ok-lead" data-long=${said.length > 90 ? "very" : said.length > 42 ? "" : nothing} data-kind=${row.shows?.picture ? "picture" : panels[row.source] ? "panel" : "day"} aria-labelledby="ok-lead-title">
       <div class="ok-lead-say">
         <p class="ok-lead-of">${kicker}</p>

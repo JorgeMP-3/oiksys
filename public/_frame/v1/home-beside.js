@@ -5,7 +5,7 @@ import T from "./es-work.js";
 import I from "./es-home.js";
 import PAGES from "./pages.js";
 import { worksOf } from "./application-work.js";
-import { clientPageOf } from "./client-id.js";
+import { clientPageOf, refsOf } from "./client-id.js";
 import { flat } from "./home-model.js";
 import { shot, wall } from "./wall.js";
 import { vars } from "./set-vars.js";
@@ -62,10 +62,10 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
   function their(rows) {
     const all = clients();
     if (!all?.length) return nothing;
-    const first = firstClients(all, rows), now = today();
+    const first = firstClients(all, rows), refs = refsOf(all), now = today();
     return html`<section class="ok-theirs" aria-labelledby="ok-theirs"><h2 id="ok-theirs">${I.clients}${all.length > first.length ? html`<a href=${PAGES.clients}>${I.allClients(all.length)}</a>` : nothing}</h2><ul>${first.map((one) => {
       const own = rows.filter((row) => row.client?.id === one.id), found = seenOf(one.id, rows) ?? works.get(one.id), picture = found && found !== "none" ? found : null, letter = [...one.name][0]?.toUpperCase(), line = lineOfClient({ rows: own, today: now, works: found });
-      return html`<li><a href=${clientPageOf(one.id, PAGES.clients)}><span class="ok-theirs-see" ?data-wide=${picture && picture.width > picture.height * WIDE}>${picture ? shot({ ...picture, alt: "" }) : html`<i aria-hidden="true">${letter}</i>`}</span><b>${clientMark(one)}<span>${one.name}</span></b>${line ? html`<small>${line}</small>` : nothing}</a></li>`;
+      return html`<li><a href=${clientPageOf(one.id, PAGES.clients)}><span class="ok-theirs-see" ?data-wide=${picture && picture.width > picture.height * WIDE}>${picture ? shot({ ...picture, alt: "" }) : html`<i aria-hidden="true">${letter}</i>`}</span><b>${clientMark(one)}<span>${one.name}${refs.has(one.id) ? html` <small class="ok-ref">${T.home.which.ref(refs.get(one.id))}</small>` : nothing}</span></b>${line ? html`<small>${line}</small>` : nothing}</a></li>`;
     })}</ul></section>`;
   }
   function recent() {
