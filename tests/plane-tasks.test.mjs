@@ -12,7 +12,7 @@ import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
 import { planeReader } from "../deploy/plane-tasks/server/plane.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { openRecord, recordAt } from "../deploy/plane-tasks/server/record.mjs";
-import { priceLike, pricesIn, textFor } from "../deploy/plane-tasks/server/text.mjs";
+import { priceLike, pricesIn, textFor, told } from "../deploy/plane-tasks/server/text.mjs";
 import { applicationRows, listsOf } from "../public/_frame/v1/home-model.js";
 import { inventedPlane, largeProject, listening, shortName, standInWayOut, stateId, task, uuid } from "../test-support/invented-plane.mjs";
 
@@ -887,6 +887,15 @@ test("the text of a copy has no image and no address of this Plane, and mentions
   assert.deepEqual([of('<p>a<img src="x"></p>'), of('<input type="checkbox" checked="">'), of(null), of("")], ["<p>a</p>", '<input type="checkbox">', "<p></p>", "<p></p>"]);
 });
 
+test("what is read before a yes says all that would be created, and with something that it does not know how to say there is nothing to read", () => {
+  const of = (html) => told(textFor(html, { outside: "https://plane.example.test/demo", people: new Map([["here", {}]]) }), () => "Lucía <b>");
+  assert.equal(of('<p><a href="https://example.test/a?b=1&amp;c=2">aquí</a></p><p><mention-component entity_identifier="here" entity_name="user_mention"></mention-component></p>'), "aquí (https://example.test/a?b=1&c=2)\n@Lucía <b>");
+  assert.equal(of('<ol start="3"><li>a</li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><input type="checkbox" checked>b</li></ul>'), "• a\n\n• ☐ b");
+  for (const html of ['<p title="x">a</p>', '<a href="https://example.test/a" class="x">a</a>', '<mention-component entity_identifier="x" entity_name="issue_mention"></mention-component>', '<img src="x">']) assert.throws(() => told(html, () => "x"), /would not be read/, html);
+  // The emojis are as they are drawn; what hides beside them is not.
+  assert.equal(textFor("<p>❤️ 1️⃣ 👍🏽 a\ufe0f\u{e0101}b\u200bc\u2800</p>", { outside: "https://plane.example.test/demo", people: new Map() }), "<p>❤️ 1️⃣ 👍🏽 abc</p>");
+});
+
 /** Who may also hand over in the client where it is created. */
 const giving = (t, more = {}) => studio(t, { hands: { [olga]: ["cl_a", "cl_b"] }, ...more }), left = (world) => world.written.prepare("SELECT people FROM parts ORDER BY rowid").all().map(({ people: one }) => one);
 
@@ -1020,7 +1029,7 @@ test("a long text made on purpose does not hold everybody back", () => {
   const more = { outside: "https://plane.example.test/demo", people: new Map() };
   for (const one of ["<input ", '<input value="  ', "<a ", '<a href="x">', "<img ", "<!--", "<script>", "&#x", "%2", "<", "plane.example.test/", "<p>Una frase.</p>"]) {
     const began = performance.now();
-    textFor(one.repeat(256 * 1024 / one.length), more);
+    told(textFor(one.repeat(256 * 1024 / one.length), more), String);
     assert.ok(performance.now() - began < 1500, `${one}: 256 KB in ${Math.round(performance.now() - began)} ms`);
   }
 });
