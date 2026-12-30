@@ -231,7 +231,7 @@
   .ok-topbar-main .ok-brandset { font-size: 1.1875rem; }
   .ok-work .ok-topbar-main .is-beside > .ok-brand-mark { width: 2.25rem; height: 2.25rem; }
   .ok-topbar-main .ok-brand-company { font-size: 0.9375rem; }
-  .ok-topnav { display: block; margin-left: clamp(1.5rem, 6vw, 8rem); }
+  .ok-topbar-main > .ok-topnav { display: block; margin-left: clamp(1.5rem, 6vw, 8rem); }
   .ok-topnav > ul { display: flex; }
   .ok-topnav > ul > li > a, .ok-topnav-more > summary { position: relative; display: block; padding: 0.75rem 0.875rem; color: inherit; font-size: 1.0625rem; font-weight: 620; line-height: 1.4; text-decoration: none; white-space: nowrap; list-style: none; cursor: pointer; }
   .ok-topnav-more > summary::-webkit-details-marker { display: none; }
@@ -260,7 +260,10 @@
   .ok-topbar-own .ok-ic { width: 1.5rem; height: 1.5rem; }
   .ok-topbar-own[aria-current]::after { content: ""; position: absolute; inset: auto 0.5rem 0; height: 3px; background: var(--ok-accent); }
   .ok-topbar-own .ok-views-n:not(:empty) { position: absolute; top: 0.125rem; right: 0; min-width: 1.125rem; padding: 0.1875rem 0.25rem; background: var(--ok-accent); color: var(--ok-on-accent); font: 700 0.6875rem / 1 var(--ok-font-num); text-align: center; }
-  .ok-topbar-own.is-agent { width: 2.5rem; height: 2.5rem; background: var(--ok-accent); color: var(--ok-on-accent); }
+  .ok-topbar-own.is-agent { width: 2.5rem; height: 2.5rem; margin-right: 0.375rem; border-radius: 0; background: var(--ok-accent); color: var(--ok-on-accent); }
+  .ok-topbar-own.is-agent > svg { height: 72%; fill: currentColor; }
+  .ok-topbar-face { position: absolute; right: -0.4375rem; bottom: -0.4375rem; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; overflow: hidden; background: var(--ok-surface-2); color: var(--ok-fg); box-shadow: 0 0 0 2px var(--ok-topbar-me-ground, var(--ok-bg)); font: 700 0.5rem / 1 var(--ok-font); }
+  .ok-topbar-face > img { width: 100%; height: 100%; object-fit: cover; }
   .ok-who.is-bar .ok-who-name { display: none; }
   .ok-work .ok-who.is-bar .ok-avatar { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
   .ok-who.is-bar .ok-who-menu { width: 16rem; }
@@ -285,7 +288,7 @@
 }
 @media (min-width: 60rem) and (max-width: 63.99rem) {
   .ok-topbar [data-ok-search] { flex-basis: 8rem; }
-  .ok-topnav { margin-left: 0.5rem; }
+  .ok-topbar-main > .ok-topnav { margin-left: 0.5rem; }
 }
 @media (min-width: 105rem) { .ok-work:has(.ok-topbar) { --ok-topbar-pad: 3rem; } }
 @media (min-width: 137.5rem) { .ok-work:has(.ok-topbar) { --ok-topbar-pad: clamp(2.75rem, 1.65vw, 3.75rem); } .ok-topnav > ul > li > a, .ok-topnav-more > summary { font-size: 1.1875rem; } }

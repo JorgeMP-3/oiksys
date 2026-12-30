@@ -11,7 +11,9 @@ export const hoursOf = (text) => Number(text.slice(0, 2)) + Number(text.slice(3,
 export function rulerOf(rows, now, gap = 24) {
   const all = rows.map((row) => ({ row, at: hoursOf(row.shows.hour) })).sort((a, b) => a.at - b.at), from = Math.min(FROM, ...all.map(({ at }) => Math.floor(at))), to = Math.max(TO, ...all.map(({ at }) => Math.ceil(at))), place = (at) => Math.round((at - from) / (to - from) * 1000) / 10;
   const ends = [], events = all.map(({ row, at }) => { const left = Math.min(place(at), 100 - gap), found = ends.findIndex((end) => left >= end), lane = found < 0 ? ends.length : found; ends[lane] = left + gap; return { row, at: place(at), left, lane }; });
-  return { hours: Array.from({ length: to - from + 1 }, (_, i) => ({ hour: from + i, at: place(from + i) })), events, lanes: ends.length, now: now >= from && now <= to ? place(now) : null };
+  return { hours: Array.from({ length: to - from + 1 }, (_, i) => ({ hour: from + i, at: place(from + i) })), events, lanes: ends.length, now: now >= from && now <= to ? place(now) : null, past: Math.min(100, Math.max(0, place(now))),
+    // The hour under its mark, when nothing is written there.
+    says: now >= from && now <= to && !events.some(({ left, lane }) => !lane && place(now) > left - 5 && place(now) < left + gap) };
 }
 
 /**
@@ -26,7 +28,7 @@ export function firstClients(clients, rows, many = FIVE) {
 export function lineOfClient({ rows, today, works }) {
   const dated = rows.find((row) => row.shows?.hour && row.due >= row.today), late = rows.find((row) => row.urgency === "late"), pieces = rows.filter((row) => row.shows?.picture), others = rows.filter((row) => !row.shows?.hour);
   if (dated && dated.due === today) return I.has.date(namedDay(dated.due, today), dated.shows.hour);
-  if (late) return late.kind === "work" ? I.has.late(forDay(late.due, late.today)) : I.has.piece(pieces.length || 1);
+  if (late && !late.shows?.picture) return I.has.late(forDay(late.due, late.today));
   if (pieces.length) return I.has.piece(pieces.length);
   if (others.length) return I.has.other(others.length);
   if (dated) return I.has.date(namedDay(dated.due, today), dated.shows.hour);
