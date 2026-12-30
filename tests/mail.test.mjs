@@ -78,7 +78,7 @@ test("Marta connects her mailbox and her agent reads what Luis has written to he
   assert.deepEqual([first.state, first.address, first.suggested, first.administers, first.limit], ["not_connected", null, "marta@tejado.test", false, "oiksys"]);
   const me = await world.ready();
   assert.deepEqual([me.state, me.address, me.still_works], ["connected", "marta@tejado.test", false]);
-  const twice = await world.connect(owner, mail.mail.marta);
+  const twice = await world.connect(owner, world.mail.mail.marta);
   assert.deepEqual([twice.status, twice.body.state, twice.body.since, twice.body.still_works, world.keep.left()], [200, "connected", me.since, false, []], "the same key again changes nothing");
   const { status, letters } = await world.read();
   assert.equal(status, "complete");
