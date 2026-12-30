@@ -22,7 +22,7 @@ def written(sender, to, subject, text):
     return message.as_bytes(policy=message.policy.clone(linesep="\r\n"))
 
 
-def post(given):
+def post(given, announce=True):
     sender = os.environ["SMTP_FROM"]
     try:
         smtp = relay()
@@ -40,9 +40,11 @@ def post(given):
     to = [one for one, code in answers.items() if code in (250, 251)]
     refused = next((f" {code}" for code in answers.values() if code not in (250, 251)), "")
     if not to:
+        smtp.close()
         return "refused" + refused
     message = written(sender, to, given["subject"], given["text"] + (f"\n{given['missing']}\n" if refused else ""))
-    print("going" + refused, flush=True)
+    if announce:
+        print("going" + refused, flush=True)
     try:
         # With the whole message, a relay may take its time to accept it.
         smtp.sock.settimeout(60)

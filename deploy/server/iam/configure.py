@@ -27,6 +27,7 @@ from authentik.stages.redirect.models import RedirectStage
 from authentik.stages.user_login.models import UserLoginStage
 from authentik.stages.user_logout.models import UserLogoutStage
 from authentik.stages.user_write.models import UserWriteStage
+from work_mail import EMAIL
 
 TEXT = json.loads(Path("/app/es.json").read_text())
 SITE_NAME = json.loads(Path("/site.json").read_text())["installation"]["name"]
@@ -583,7 +584,9 @@ def apply():
         issuer_mode="per_provider", sub_mode="user_uuid", include_claims_in_id_token=True,
         access_code_validity="minutes=1", access_token_validity="minutes=5",
         redirect_uris=[RedirectURI(RedirectURIMatchingMode.STRICT, PORTAL + "/auth/oidc/callback")]))
-    provider.property_mappings.set(ScopeMapping.objects.filter(managed__in=SCOPES))
+    address, _ = ScopeMapping.objects.update_or_create(name="company-email", defaults=dict(
+        scope_name="email", expression=EMAIL))
+    provider.property_mappings.set([address, *ScopeMapping.objects.filter(managed__in=SCOPES).exclude(scope_name="email")])
     application, _ = Application.objects.update_or_create(slug=CLIENT, defaults=dict(name=name, provider=provider))
     PolicyBinding.objects.update_or_create(target=application, policy=policy("waiting", WAITING), order=0,
                                            defaults=dict(failure_result=False))
