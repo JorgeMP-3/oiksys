@@ -209,7 +209,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const reads = (one) => !one.reads ? nothing : html`
       ${one.reads.map(read => {
         const label = read.allowed ? d.stopRead : d.allowRead;
-        return html`<small><span>${read.purpose}</span>
+        return html`<small><span>${read.purpose}${read.disabled ? html`<br><strong>${d.programOff(read.disabled)}</strong>` : nothing}</span>
           <button type="button" class="ok-btn is-sm" aria-label=${label + " · " + read.purpose}
             ?disabled=${!!busy} @click=${() => profile.readAccess(one, read)}>${label}</button></small>`;
       })}

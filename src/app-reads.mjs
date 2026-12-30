@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
 import { programs, programState, requireProgram } from "./agent-programs.mjs";
-import { INSTALLED } from "./modules.mjs";
+import { ACTION_LABELS, INSTALLED } from "./modules.mjs";
 import { clientCalled, inputOf, resultOf } from "./app-read-schema.mjs";
 import { proposalsFor, mayPropose } from "./task-proposals.mjs";
 
@@ -54,6 +54,16 @@ export class AppReads {
   /** Every change that can be prepared: the two of a task, which are written here, and the ones that each program declares. */
   changes() { return [...proposalsFor(this.reads), ...this.actions.values()]; }
 
+  // A wildcard or a stale grant can have no active client behind it. Neither discloses a switch
+  // or which permissions would be needed. Keep the scope check here, never in the agent.
+  async visiblePrograms(tx, person, ids) {
+    const apps = [...ids];
+    if (!apps.length) return new Set();
+    const [clients, ...scopes] = await this.context.permissions.reaches(person,
+      [["clientes", "leer"], ...apps.map(id => [id, "leer"])], tx);
+    return new Set(apps.filter((_, i) => !clients.isDisjointFrom(scopes[i])));
+  }
+
   // The portal is updated before its applications. While the installed declarations
   // still have their original order, carry over only exact matches from that portal.
   async prepare() {
@@ -74,10 +84,16 @@ export class AppReads {
       const who = await this.context.permissions.person(person, tx);
       const grants = await tx.query("SELECT connection_id, generation, stamp FROM oiksys_app_read_grants WHERE person_id=$1", [person]);
       const choices = [...this.reads.values(), ...this.changes()];
+      const off = new Set();
+      for (const id of new Set(choices.filter(op => permitted(who, op)).map(op => op.dueno))) {
+        if (!(await programState(tx, id)).enabled) off.add(id);
+      }
+      const disabled = await this.visiblePrograms(tx, person, off);
       return (one, may) => choices.flatMap(op => {
         const allowed = grants.some(g => g.connection_id === one.id && g.generation === one.agents_generation && g.stamp === op.stamp);
         const available = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op) && mayPropose(who, op, one);
         return allowed || available ? [{ id: op.id, purpose: op.purpose, stamp: op.stamp, allowed,
+          ...(available && disabled.has(op.dueno) ? { disabled: programs.get(op.dueno).label } : {}),
           ...(op.tipo === "accion" ? { proposal: true } : {}) }] : [];
       });
     });
@@ -195,28 +211,37 @@ export class AppReads {
   async list(given) {
     try {
       const one = await this.active({ given });
-      const disabled = new Set();
       const found = await this.context.db.tx(async tx => {
         await this.context.permissions.lock(tx);
         const who = await this.holder(tx, given);
         const grants = await tx.query(`SELECT operation, stamp FROM oiksys_app_read_grants
           WHERE person_id=$1 AND connection_id=$2 AND generation=$3`, [given.person_id, given.connection_id, given.agents_generation]);
-        const available = async all => {
-          const listed = [];
-          for (const op of all) {
-            if (!permitted(who, op) || !mayPropose(who, op, one) || !grants.some(g => g.operation === op.id && g.stamp === op.stamp)) continue;
-            if ((await programState(tx, op.dueno)).enabled) listed.push(op.listed);
-            else {
-              const [clients, app] = await this.context.permissions.reaches(given.person_id, [["clientes", "leer"], [op.dueno, "leer"]], tx);
-              if (!clients.isDisjointFrom(app)) disabled.add(programs.get(op.dueno).label);
-            }
-          }
-          return listed;
-        };
-        return { operations: await available(this.reads.values()), changes: await available(this.changes()) };
+        const changes = this.changes();
+        const allowed = [...this.reads.values(), ...changes].filter(op => permitted(who, op) && mayPropose(who, op, one)
+          && grants.some(g => g.operation === op.id && g.stamp === op.stamp));
+        const ids = new Set(allowed.map(op => op.dueno));
+        const visible = await this.visiblePrograms(tx, given.person_id, ids);
+        const enabled = new Set(), disabled = new Set();
+        for (const id of ids) {
+          if ((await programState(tx, id)).enabled) enabled.add(id);
+          else if (visible.has(id)) disabled.add(programs.get(id).label);
+        }
+        const result = { operations: [], changes: [] };
+        for (const op of allowed) if (enabled.has(op.dueno)) {
+          (op.tipo === "accion" ? result.changes : result.operations).push(op.listed);
+        }
+        if (disabled.size) result.disabled = [...disabled];
+        // A missing personal permission is different from consent withheld on this connection.
+        // Only give labels for a program the agent can already use. No targets or callable inputs.
+        const missing = changes.filter(op => enabled.has(op.dueno) && visible.has(op.dueno)
+          && !who.permisos[op.dueno][op.permission] && ACTION_LABELS[op.dueno]?.[op.permission]);
+        if (missing.length) result.missing_permissions = missing.map(op => ({
+          app: op.listed.app, purpose: op.purpose, permission: ACTION_LABELS[op.dueno][op.permission]
+        }));
+        return result;
       });
       this.check({ given });
-      return disabled.size ? { ...found, disabled: [...disabled] } : found;
+      return found;
     } catch (error) {
       if (error instanceof ContextError && error.status === 404) return { operations: [], changes: [] };
       throw error;
