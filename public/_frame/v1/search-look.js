@@ -6,8 +6,8 @@ import { el, icon } from "./dom.js";
 const initials = (name, most) => name.split(/\s+/).filter(Boolean).slice(0, most).map((word) => [...word][0].toUpperCase()).join("");
 const tile = (name) => el("span", { class: "ok-search-tile" }, icon(ICONS[name] ?? ICONS.apps));
 /** A picture that cannot be read leaves its place to what there was without it. */
-function picture(src, look, instead) {
-  const image = el("img", { src, alt: "", class: look });
+function picture(src, look, instead, on = null) {
+  const image = el("img", { src, alt: "", class: look, "data-on": on });
   image.addEventListener("error", () => image.replaceWith(instead()), { once: true });
   return image;
 }
@@ -15,10 +15,10 @@ function client({ nombre: name, logo, colour }) {
   const letter = () => {
     const node = el("span", { class: "ok-search-letter", text: initials(name, 1) });
     // By its property: the page takes no style that is written in it.
-    if (colour) for (const [key, value] of [["--ok-search-own", colour.value], ["--ok-search-ink", colour.ink]]) node.style.setProperty(key, value);
+    if (colour) for (const [key, value] of [["background-color", colour.value], ["color", colour.ink]]) node.style.setProperty(key, value);
     return node;
   };
-  return logo ? picture(logo.src, `ok-search-logo is-on-${logo.on}`, letter) : letter();
+  return logo ? picture(logo.src, "ok-search-logo", letter, logo.on) : letter();
 }
 function person({ name, photo }) {
   const letters = () => el("span", { class: "ok-search-face", text: initials(name, 2) });

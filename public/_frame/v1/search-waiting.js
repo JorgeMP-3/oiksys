@@ -58,7 +58,7 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
     return [whose ? fill(of, { name, client: whose }) : alone, asked, when].filter(Boolean).map(capital).join(". ");
   }
   /** What is seen of a row; and `also`, what it is found by besides. */
-  const itemOf = (row, view) => ({ title: visible(row.shows?.name || row.title), context: visible(lineOf(row)), also: visible([row.title, row.context, row.label ?? t.sources[row.source] ?? ""].join(" ")),
+  const itemOf = (row, view) => ({ title: visible(row.shows?.hour ? row.shows.name : row.title), context: visible(lineOf(row)), also: visible([row.title, row.context, row.label ?? t.sources[row.source] ?? ""].join(" ")),
     url: groupOf(row.source) === OWN ? pages.home + addressOf("", { view, open: row.key }) : row.href,
     look: row.shows?.picture ? { picture: row.shows.picture.small } : { icon: row.icon ?? "home" } });
 

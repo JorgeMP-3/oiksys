@@ -79,7 +79,7 @@ export default catalogue({
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
       ["En {home} ya no se eligen los bloques", "{home} es la misma lista para todo el equipo, y cada persona ve en ella lo suyo. Los bloques que había elegido cada una se guardan, pero no se ven."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],
-      ["Hay un buscador arriba", "Encuentra {found}. Escribe al menos dos letras, muévete con las flechas y pulsa Intro para abrir. En el móvil se abre con la lupa.", "search"],
+      ["Hay un buscador arriba", "Encuentra {found}. Pulsa «/» en cualquier página, escribe al menos dos letras y elige con las flechas e Intro. En el móvil se abre con la lupa.", "search"],
       ["Lo tuyo está en tu nombre", "Púlsalo, al pie del menú o arriba en el móvil: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu puesto, tus permisos y tu agente."],
       ["Las aplicaciones, como estaban", "{applications}"],
     ],

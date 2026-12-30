@@ -114,7 +114,7 @@ test("a slow source holds nobody back, and one that fails is not one that has no
 });
 
 test("each one says what it is, of whom and for when, and shows its picture", async () => {
-  const picture = { src: "v1/pictures/big.png", small: "v1/pictures/small.png", width: 420, height: 594, alt: "El cartel" }, items = [app("plane-tasks", "Tareas"), app("appointments", "Citas"), app("campaigns", "Campañas")];
+  const picture = { src: "/api/campaigns/v1/pictures/big.png", small: "/api/campaigns/v1/pictures/small.png", width: 420, height: 594, alt: "El cartel" }, items = [app("plane-tasks", "Tareas"), app("appointments", "Citas"), app("campaigns", "Campañas")];
   const own = page({ "/api/plane-tasks/v1/inicio": work([{ ...invoice, title: "Factura de noviembre", due: "2026-12-29" }]), "/api/appointments/v1/inicio": work([{ id: "2", title: "17:15 · Revisar la factura", due: "2027-01-04", time: "17:15", client: { id: "cl_b" } }]),
     "/api/campaigns/v1/inicio": work([{ id: "3", title: "Cartel de la factura", due: "2026-12-31", client: { id: "cl_b" }, context: "Por aprobar, versión 2", picture, person: { id: "00000000-0000-4000-8000-000000000002" }, asks: "espera tu visto bueno" }]),
     "/api/bff/v1/people": { people: [] } }, { sources: items.map(({ id }) => "app:" + id), catalogue: [{ id: "applications", items }] });

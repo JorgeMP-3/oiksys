@@ -39,7 +39,7 @@ const FOLLOW = {
     // The box is in the bar of every page. In Inicio what comes late takes the focus from it here, because openOn() presses it.
     await s.go(HELP);
     const box = s.page.locator("[data-ok-search-input]");
-    if (s.wide) { await s.see("Buscar", s.page.getByPlaceholder("Buscar", { exact: true })); await s.page.keyboard.press("Control+k"); }
+    if (s.wide) { await s.see("Buscar", s.page.locator(".ok-search-open")); await s.page.keyboard.press("Control+k"); }
     else await s.page.locator(".ok-search-open:visible").click();
     await s.page.waitForFunction(() => document.activeElement?.getAttribute("role") === "combobox");
     await box.fill("perf");

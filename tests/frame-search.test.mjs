@@ -24,7 +24,7 @@ const client = (id, title, extra = {}) => ({ tipo: "cliente", id, titulo: title,
 const tool = (id, title, extra = {}) => ({ tipo: "herramienta", id, titulo: title, url: `/m/${id}/`, ...extra });
 const answer = (clients, tools, states = ["ok", "ok"]) => ({ schema_version: "oiksys-busqueda.v1", fuentes: [
   { fuente: "clientes", estado: states[0], resultados: clients }, { fuente: "herramientas", estado: states[1], resultados: tools }] });
-const results = (body, o = {}) => results(body, o, T);
+const results = (body, o = {}) => resultsOf(body, o, T);
 // A page as the search says it, and what is read of each one.
 const paged = (title, url, context, icon) => ({ title, url, context, look: { icon } }), OFFER = (text) => `${T.inHelp.replace("{text}", text)} | ${T.said.help}`;
 
@@ -35,8 +35,8 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
   const paid = pagesOf(menuOf({ role: "paid" }, [{ nombre: "cuotas", ruta: "/m/cuotas/", titulo: "Motor de cuotas" }]), PAGES, T, groups);
   const titles = (pages) => pages.map((page) => page.title);
   // The menu in its order, each entry under the title of its group; then the sheets, then the guides.
-  // Clientes is the frame's own entry, after Inicio: the box finds it under «Ir a» like any entry of the menu.
-  assert.deepEqual(paid.slice(0, 2).map(({ title, url, context }) => [title, url, context]), [["Inicio", "/next/", ""], ["/next/clientes/", ""]]);
+  // Clientes is the frame's own entry, after Inicio: it is found like any entry of the menu.
+  assert.deepEqual(paid.slice(0, 2).map(({ title, url, context }) => [title, url, context]), [["Inicio", "/next/", ""], ["Clientes", "/next/clientes/", ""]]);
   assert.ok(paid.every((page) => page.look.icon), "each one has its icon");
   for (const id of ["estudio", "planificador", "resultados"]) assert.ok(!paid.some(item => item.url === "/next/" + id + "/"));
   assert.deepEqual(pagesFor(paid, "client").map((page) => page.url), ["/next/clientes/"]);
