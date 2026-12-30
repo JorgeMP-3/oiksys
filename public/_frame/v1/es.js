@@ -79,7 +79,7 @@ export default catalogue({
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
       ["En {home} ya no se eligen los bloques", "{home} es la misma lista para todo el equipo, y cada persona ve en ella lo suyo. Los bloques que había elegido cada una se guardan, pero no se ven."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],
-      ["Hay un buscador arriba", "Encuentra {found}. Escribe al menos dos letras, muévete con las flechas y pulsa Intro para abrir. En el móvil se abre con la lupa.", "search"],
+      ["Hay un buscador arriba", "Encuentra {found}. Pulsa «/» en cualquier página, escribe al menos dos letras y elige con las flechas e Intro. En el móvil se abre con la lupa.", "search"],
       ["Lo tuyo está en tu nombre", "Púlsalo, al pie del menú o arriba en el móvil: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu puesto, tus permisos y tu agente."],
       ["Las aplicaciones, como estaban", "{applications}"],
     ],
@@ -292,12 +292,25 @@ export default catalogue({
     projectsUnavailable: "Tu cuenta está conectada. Ahora no podemos comprobar qué proyectos puedes abrir.",
   },
   search: {
-    hint: "Buscar páginas, clientes, herramientas y respuestas",
+    hint: "Buscar clientes, personas, trabajo, respuestas y páginas",
+    // What the field says while it is empty.
+    ask: "Un cliente, una pieza, una factura, una respuesta",
     open: "Buscar",
     close: "Cerrar la búsqueda",
     results: "Resultados de la búsqueda",
-    groups: { pages: "Ir a", clientes: "Clientes", herramientas: "Herramientas", respuestas: "Lo que sabemos", inicio: "En tu Inicio" }, mine: "tu Inicio",
-    previous: (text) => `Lo último confirmado · ${text}`,
+    // Where it was looked for, for the line under what was found.
+    groups: { clientes: "Clientes", contactos: "Contactos", herramientas: "Herramientas", respuestas: "Lo que sabemos", personas: "Personas", inicio: "tu Inicio", ayuda: "Ayuda" },
+    // The line under each thing: what it is, and of whom.
+    said: {
+      client: "Cliente", contact: "Contacto de {client}", role: "{role} de {client}", known: "Lo que sabemos de {client}", confirmed: "Lo último confirmado de {client}",
+      tool: "Herramienta del equipo", app: "Aplicación", admin: "Administra {marca}", help: "Ayuda",
+      late: "Venció {day}", due: "Vence {day}", at: "{day}, a las {hour}", asks: "{person} {asks}",
+      // What an application calls its work, by its id: with its client, and without one. Another one has its name.
+      work: { "plane-tasks": ["Tarea de {client}, en Plane", "Tarea, en Plane"], appointments: ["Cita de {client}", "Cita"], campaigns: ["{client}", "Pieza"] },
+      other: "{name}. {client}",
+    },
+    // When nothing is found: the same words, in the answers of Ayuda.
+    inHelp: "Buscar «{text}» en la ayuda",
     // The sheets and written guides the box finds by name (the keys of pages.js); one without a name is not found.
     pages: { "app-plane": "Plane", "app-anuncios": "Anuncios", "app-crm": "CRM", "app-tableros": "Tableros", "app-administracion": "Administración",
       "app-mcp": "MCP de {marca}", "app-correo": "Correo para agentes", "app-vault": "Vaultwarden",
@@ -315,7 +328,7 @@ export default catalogue({
     video: "Vídeo",
     short: "Escribe al menos dos letras",
     searching: "Buscando…",
-    empty: "Sin resultados",
+    empty: "Nada con ese nombre",
     failed: "No se pudo buscar",
     busy: "Demasiadas búsquedas seguidas. Espera un momento y sigue escribiendo.",
     failedIn: "No se pudo buscar en",

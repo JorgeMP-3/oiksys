@@ -3,6 +3,7 @@
 // who administers and for who does not; on a computer and on a phone. An answer with nobody to follow it here fails.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { after, before, describe, test } from "node:test";
 import { chromium } from "playwright-core";
 import T from "../public/_frame/v1/es-help.js";
@@ -42,7 +43,15 @@ const FOLLOW = {
     // The box is in the bar of every page. In Inicio what comes late takes the focus from it here, because openOn() presses it.
     await s.go(HELP);
     const box = s.page.locator("[data-ok-search-input]");
-    if (s.wide) { await s.see("Buscar", s.page.getByPlaceholder("Buscar", { exact: true })); await s.page.keyboard.press("Control+k"); }
+    if (s.wide) {
+      await s.see("Buscar", s.page.locator(".ok-search-open"));
+      await s.page.keyboard.press("/");
+      await box.waitFor();
+      s.found.add("/");
+      await s.page.keyboard.press("Escape");
+      await box.waitFor({ state: "hidden" });
+      await s.page.keyboard.press("Control+k");
+    }
     else await s.page.locator(".ok-search-open:visible").click();
     await s.page.waitForFunction(() => document.activeElement?.getAttribute("role") === "combobox");
     await box.fill("perf");
@@ -139,6 +148,11 @@ const FOLLOW = {
     await s.page.route("**/api/bff/v1/personal-tokens", (route) => route.request().method() === "POST" ? route.fulfill({ status: 403, json: { error: { code: "reauth_required" } } }) : route.fallback());
     await s.see("Crear clave", s.page.locator(".ok-panel").getByRole("button", { name: "Crear clave" }), true);
     await s.see("Volver a entrar", s.page.getByRole("link", { name: "Volver a entrar" }));
+  },
+  // The link is sent from the server, and nothing here does it: it is said as the installer does it (docs/install.md).
+  entrar: async (s) => {
+    assert.match(await readFile(new URL("../docs/install.md", import.meta.url), "utf8"), /recovery links expire in 24 hours and work once/);
+    assert.match(s.said, /Sirve una vez, durante 24 horas/);
   },
   alta: async (s) => {
     await s.go(CLIENTS);

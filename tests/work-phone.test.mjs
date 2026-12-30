@@ -53,13 +53,13 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await own.waitFor({ state: "detached" });
   });
 
-  open("the last result of a search is reached with the keyboard open, and closing it leaves the results", "/next/?rol=admin", ".ok-row", async ({ page }) => {
-    const clients = Array.from({ length: 9 }, (_, i) => ({ tipo: "cliente", id: `c${i}`, titulo: `Cliente inventado ${i + 1}`, url: `/anuncios/?cliente=c${i}` }));
+  open("the search takes the whole phone, its last result is reached with the keyboard open, and closing the keyboard leaves it there", "/next/?rol=admin", ".ok-row", async ({ page }) => {
+    const clients = Array.from({ length: 6 }, (_, i) => ({ tipo: "cliente", id: `c${i}`, titulo: `Cliente inventado ${i + 1}`, url: `/anuncios/?cliente=c${i}` }));
     await page.route("**/api/bff/v1/buscar?*", (route) => route.fulfill({ json: { schema_version: "oiksys-busqueda.v1", fuentes: [{ fuente: "clientes", estado: "ok", resultados: clients }, { fuente: "herramientas", estado: "ok", resultados: [] }] } }));
     await page.locator("[data-ok-search-open]").click();
     const panel = page.locator("[data-ok-search-panel]"), box = page.locator("[data-ok-search-input]"), options = panel.locator(".ok-search-option");
     await box.fill("inventado");
-    await options.filter({ hasText: "Cliente inventado 9" }).waitFor({ state: "attached" });
+    await options.filter({ hasText: "Cliente inventado 6" }).waitFor({ state: "attached" });
     for (const top of [0, DRAGGED]) {
       await keyboard(page, SEEN, top);
       await options.last().evaluate((node) => node.closest("[data-ok-search-panel]").scrollTo(0, 99_999));
@@ -68,8 +68,10 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await keyboard(page);
     await box.evaluate((node) => node.blur());
     assert.equal(await panel.isVisible(), true, "the keyboard has gone and the results are still there");
-    await page.locator(".ok-crown").dispatchEvent("pointerdown");
-    assert.equal(await panel.isVisible(), false, "a finger outside closes them");
+    const { x, y, width, height } = await page.locator("[data-ok-search-layer]").boundingBox(), screen = page.viewportSize();
+    assert.deepEqual([x, y, width, height], [0, 0, screen.width, screen.height]);
+    await page.locator("[data-ok-search-close]").click();
+    assert.equal(await panel.isVisible(), false, "its button closes it");
   });
 
   open("in the application installed on a phone, the title does not go under the clock when the page moves", "/next/", ".ok-row", async ({ page }) => {

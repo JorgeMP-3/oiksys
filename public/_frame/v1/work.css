@@ -68,8 +68,6 @@
 .ok-band-count { color: var(--ok-fg-3); font: 400 var(--ok-t-small) / 1 var(--ok-figure-font); font-variant-numeric: tabular-nums; }
 .ok-band-end { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
 .ok-band-back { display: none; align-items: center; gap: 0.125rem; min-height: 2.75rem; margin-left: -0.5rem; padding-right: 0.75rem; color: var(--ok-link); font-weight: 500; text-decoration: none; }
-.ok-work .ok-search kbd { font-size: var(--ok-t-caption); }
-.ok-work .ok-search-group { color: var(--ok-fg-2); font: var(--ok-strong) var(--ok-t-caption) / 1.3 var(--ok-font); letter-spacing: 0; text-transform: none; }
 .ok-work .ok-btn:where(:not(.is-module .ok-stage *)) { gap: 0.375rem; border-radius: var(--ok-r-ctl); box-shadow: none; font-weight: 500; line-height: 1; white-space: nowrap; }
 .ok-work :is(.ok-app-root, .ok-ask) .ok-btn { min-height: var(--ok-h); padding: 0 0.75rem; font-size: var(--ok-t-small); }
 .ok-work :is(.ok-app-root, .ok-ask) .ok-btn.is-icon { width: var(--ok-h); padding: 0; }
@@ -93,7 +91,6 @@
 /* Without a number it leaves no gap: the line under a tab is as long as its word. */
 .ok-views-n:empty { display: none; }
 
-@container ok-band (max-width: 30rem) { .ok-work .ok-search kbd { display: none; } }
 @container ok-band (max-width: 16rem) {
   /* On one line with the buttons if both fit; if not, they go under it. */
   .ok-band-title { flex: 0 1 auto; max-width: 100%; padding-block: 0.25rem; white-space: normal; overflow-wrap: anywhere; }
@@ -135,18 +132,9 @@
   .ok-work { --ok-bar-row: min(3.5rem, 80px); --ok-bar-h: calc(var(--ok-bar-row) + 1px + env(safe-area-inset-bottom)); }
   .ok-page { padding-bottom: var(--ok-bar-h); }
   .ok-work { --ok-gutter: 1rem; --ok-title-size: 1.375rem; }
-  .ok-work .ok-band-end .ok-search-box { position: static; }
-  .ok-work .ok-search-box:not([data-open]) .ok-search { display: none; }
-  .ok-work .ok-btn.ok-search-open { display: inline-flex; }
-  .ok-work .ok-search-box[data-open] { position: absolute; z-index: 15; inset: 0; display: flex; align-items: center; padding: 0 0.5rem 0 1rem; background: var(--ok-surface); }
-  .ok-work .ok-search-box[data-open] .ok-search-open { display: none; }
-  .ok-work .ok-search-box[data-open] .ok-search { position: static; width: 100%; border: 0; padding: 0; outline: 0; font-size: 1rem; }
-  .ok-work .ok-search-box[data-open] .ok-search-close { display: inline-flex; }
-  .ok-work .ok-search kbd { display: none; }
   .ok-crown > .ok-brand { min-height: 2.75rem; }
   .ok-work .ok-band-end { margin-right: -0.625rem; }
   .ok-work .ok-band-end:has(.ok-band-action:not([hidden])) { margin-right: 0; }
-  .ok-work .ok-search-panel { top: 100%; left: 0; right: 0; max-height: calc(var(--ok-seen, 100dvh) - var(--ok-band) - 3.25rem - var(--ok-strip, 0px) - env(safe-area-inset-top) - var(--ok-under, var(--ok-bar-h))); border-width: 1px 0; border-radius: 0; }
 }
 @media (max-width: 44.99rem) {
   .ok-work .ok-band-action { width: 2.75rem; padding: 0; }
@@ -185,13 +173,8 @@
   /* With large letters the search gives way first, all of it (so many times more than the button: less than a pixel would
      break its name in two), and then the name of the button takes a second line. Neither goes out of the side. */
   .ok-work .ok-band-end { min-width: 0; }
-  .ok-work .ok-search-box { flex: 0 99999 auto; width: 17.5rem; min-width: 5.5rem; }
+  .ok-work .ok-search-box { flex: 0 99999 auto; width: 20.625rem; min-width: 5.5rem; }
   .ok-work .ok-band-action { min-width: min-content; line-height: 1.1; text-align: left; white-space: normal; }
-  .ok-work .ok-search { border-color: transparent; background: var(--ok-surface-2); }
-  .ok-work .ok-search:hover { border-color: var(--ok-line); }
-  /* Inside its box: the button beside it is 8 px away. */
-  .ok-work .ok-search:focus-within { border-color: transparent; outline-offset: -2px; }
-  .ok-work .ok-search-panel { right: 0; left: auto; width: 26rem; }
 
   .ok-side { position: relative; z-index: 13; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: none; }
   .ok-side > .ok-brand { min-height: var(--ok-band); padding: 0.625rem 1rem; }
@@ -248,9 +231,8 @@
   .ok-topbar .ok-band { position: static; flex: 1; justify-content: flex-end; min-width: 0; min-height: 0; padding: 0 0 0 1rem; border: 0; background: none; }
   .ok-topbar .ok-band-title { position: absolute; width: 1px; height: 1px; flex: none; clip-path: inset(50%); }
   .ok-topbar .ok-band-back { display: none; }
-  .ok-topbar [data-ok-search] { flex: 0 1 20.625rem; min-width: 5.5rem; }
-  .ok-topbar :is([data-ok-search-open]:only-child, .ok-search) { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.875rem; padding: 0 0.75rem 0 0.875rem; border: 0; border-radius: var(--ok-r-ctl); background: var(--ok-topbar-field, var(--ok-surface-2)); color: inherit; font: 400 1rem / 1 var(--ok-font); text-align: left; cursor: pointer; }
-  .ok-topbar :is([data-ok-search-open]:only-child, .ok-search) kbd { margin-left: auto; border-color: currentColor; }
+  .ok-topbar .ok-search-box { flex: 0 1 20.625rem; min-width: 5.5rem; }
+  .ok-topbar .ok-search-open { min-height: 2.875rem; padding-left: 0.875rem; background: var(--ok-topbar-field, var(--ok-surface-2)); color: inherit; }
 
   .ok-topbar-day { margin-right: auto; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.25; white-space: nowrap; }
   .ok-topbar-day b { display: block; color: var(--ok-fg); font-size: 1.125rem; font-weight: 720; letter-spacing: -0.015em; }
@@ -276,18 +258,16 @@
   .ok-topbar[data-ok-ground="hero"] .ok-topbar-main { color: var(--ok-on-hero); }
   .ok-topbar[data-ok-ground="hero"] .ok-topbar-main > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: inherit; }
   .ok-topbar[data-ok-ground="hero"] .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
-  .ok-topbar[data-ok-ground="hero"] :is(.ok-search:not(:focus-within), [data-ok-search-open]:only-child) :is(.ok-ic, kbd, .ok-search-input)::placeholder { color: inherit; opacity: 0.93; }
-  .ok-topbar[data-ok-ground="hero"] .ok-search:not(:focus-within) :is(.ok-search-input, kbd) { color: inherit; }
-  .ok-topbar[data-ok-ground="hero"] .ok-search:focus-within { background: var(--ok-surface); color: var(--ok-fg-3); }
+  .ok-topbar[data-ok-ground="hero"] .ok-search-open:hover { background: color-mix(in srgb, var(--ok-on-hero) 22%, transparent); }
   .ok-topbar[data-ok-ground="hero"] .ok-topbar-main > :is(.ok-brand, .ok-topnav, .ok-band) :is(a, summary, button):focus-visible { outline-color: currentColor; }
 }
 @media (min-width: 60rem) and (max-width: 85rem) {
   .ok-work:has(.ok-topbar) { --ok-topbar-pad: 1.75rem; }
-  .ok-topbar [data-ok-search] { flex-basis: 14.375rem; }
+  .ok-topbar .ok-search-box { flex-basis: 14.375rem; }
   .ok-topbar-me { padding-left: 1.375rem; gap: 0.5rem; }
 }
 @media (min-width: 60rem) and (max-width: 63.99rem) {
-  .ok-topbar [data-ok-search] { flex-basis: 8rem; }
+  .ok-topbar .ok-search-box { flex-basis: 8rem; }
   .ok-topbar-main > .ok-topnav { margin-left: 0.5rem; }
 }
 @media (min-width: 105rem) { .ok-work:has(.ok-topbar) { --ok-topbar-pad: 3rem; } }
@@ -901,9 +881,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-work .ok-writes-back .ok-btn .ok-ic { width: 1.125rem; height: 1.125rem; }
   /* Written beside what it is about: its buttons go over the field, because Safari brings the field, and only it, over the keyboard. */
   .ok-writes-in > .ok-fill-end { order: -1; justify-content: space-between; }
-  /* What says or saves something goes with the part that is seen, and the results of a search end over the keyboard. */
+  /* What says or saves something goes with the part that is seen, and a search on a phone ends over the keyboard. */
   [data-ok-keyboard] .ok-work .ok-done-place { inset: calc(var(--ok-seen-top) + var(--ok-head)) 0 auto; }
-  [data-ok-keyboard] .ok-work .ok-search-panel { --ok-under: 0px; padding-bottom: 3rem; }
+  [data-ok-keyboard] .ok-work .ok-search-layer { height: var(--ok-seen); max-height: none; margin-top: var(--ok-seen-top); }
   /* What is under the page being written is not to be reached either. */
   .ok-work:has(.ok-panel.ok-writes) :is(.ok-crown, .ok-band-back, .ok-band-end, .ok-views, .ok-bar, .ok-list-area) { visibility: hidden; }
   /* With the keyboard, one pixel more than fits: a finger then moves this and not the page behind, which would leave it blank. */
