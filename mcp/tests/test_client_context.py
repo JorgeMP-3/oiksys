@@ -472,14 +472,20 @@ def test_a_mail_reply_is_just_a_draft_and_no_outside_words_come_back(client, ask
     allow(ask.connection, mcp='write')
     arguments = {'operation': 'mail.reply@1', 'input': {'ref': 'letter', 'text': 'Yes, at twelve.'}}
 
+    again = {}
+
     def route(request):
         assert request.url.path == '/internal/proposals/v1/prepare'
         assert json.loads(request.content)['input'] == arguments['input']
-        return httpx.Response(200, json={**PREPARED, 'operation': arguments['operation'], 'things': 1, 'subject': 'outside', 'clients': []})
+        return httpx.Response(200, json={**PREPARED, 'operation': arguments['operation'], 'things': 1, 'subject': 'outside', 'clients': [], **again})
 
     monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
     result = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']['structuredContent']
     assert 'Nothing sent' in result['message'] and 'Inicio' in result['message'] and 'outside' not in str(result)
+    assert 'already been answered' not in result['message']
+    again['answered'] = True
+    result = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']['structuredContent']
+    assert 'already been answered' in result['message'] and 'Nothing sent' in result['message']
 
 
 def test_moving_an_appointment_waits_for_the_person_and_only_sends_the_slot(client, ask, monkeypatch):
