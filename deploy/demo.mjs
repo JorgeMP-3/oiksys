@@ -52,7 +52,7 @@ export function demoTransport(prefix, session) {
     return { upstream, headers };
   }
 
-  return { enter, forward, upstreamCookie };
+  return { enter, forward, upstreamCookie, cookieOf };
 }
 
 export const demoOrigin = req => `${req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`;
