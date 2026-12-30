@@ -91,7 +91,7 @@ function checkPermissions(body) {
 }
 
 function checkSearch(body) {
-  keys(body, ['schema_version', 'fuentes']); assert.equal(body.schema_version, 'oiksys-busqueda.v1');
+  keys(body, ['schema_version', 'fuentes', 'permisos']); assert.equal(body.schema_version, 'oiksys-busqueda.v1'); types(body, { permisos: 'string' });
   assert.deepEqual(body.fuentes.map(x => x.fuente), ['clientes', 'herramientas']);
   for (const source of body.fuentes) {
     keys(source, ['fuente', 'estado', 'resultados']); types(source, { fuente: 'string', estado: 'string' });

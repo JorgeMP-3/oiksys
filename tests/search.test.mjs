@@ -101,6 +101,9 @@ test('HTTP search checks current permissions and publication', async t => {
   const body=await res.json();
   assert.deepEqual(body.fuentes[0].resultados,[]);
   assert.deepEqual(body.fuentes[1].resultados.map(x=>x.url),['/m/allowed/']);
+  // What this person may do, as one text: the same while it is the same, whatever others are given or whatever client there is.
+  const markOf=async (who=cookie)=>(await (await f.request(PATH,who)).json()).permisos;
+  assert.match(body.permisos,/^[\w-]{43}$/);
   assert.doesNotMatch(JSON.stringify(body),/secret|ungranted|unpublished|retired/i);
   const owner={id:OWNER,is_owner:true,role:'admin',can_manage_roles:true};
   const permissions=f.server.permisosStore, state=(await permissions.read(owner)).body;
@@ -108,6 +111,7 @@ test('HTTP search checks current permissions and publication', async t => {
     {kind:'persona',user_id:ANA,app:'clientes',action:'leer',clients:[client.id]}]},tx=>f.server.roleStore.effective({id:OWNER,is_guest:false},tx));
   assert.equal(grant.status,200);
   const visible=await (await f.request(PATH,cookie)).json();
+  assert.notEqual(visible.permisos,body.permisos,'given a client, it is another');
   assert.deepEqual(visible.fuentes[0].resultados.map(x=>x.url),[`/anuncios/?cliente=${client.id}`]);
   const role = tx => f.server.roleStore.effective({id:OWNER,is_guest:false}, tx);
   const scope = {kind:'persona', user_id:ANA, action:'leer'};
@@ -117,11 +121,25 @@ test('HTTP search checks current permissions and publication', async t => {
   assert.equal(direct.status, 200);
   const found = await (await f.request(PATH, cookie)).json();
   assert.deepEqual(found.fuentes[0].resultados.map(item => item.url), [`/next/clientes/?cliente=${client.id}`]);
+  assert.notEqual(found.permisos, visible.permisos, 'the same client with less to do in it is another');
+  assert.equal(await markOf(), found.permisos);
+  // Whoever has every client in some application sees a new one there. Without any of those, not even that it exists.
+  const every = Object.entries((await permissions.person(ANA)).permisos).flatMap(([app, actions]) =>
+    Object.entries(actions).filter(([, clients]) => clients === '*').map(([action]) => ({...scope, app, action, clients:[]})));
+  const narrow = await permissions.update(owner, {version:direct.body.version, changes:every}, role);
+  assert.equal(narrow.status, 200);
+  const before = await markOf(), unseen = await registry.create(OWNER, {name:'Somebody else, unseen'}, async () => true);
+  const others = await permissions.update(owner, {version:narrow.body.version, changes:[{...scope, user_id:OWNER, app:'clientes', clients:[unseen.id]}]}, role);
+  assert.equal(others.status, 200);
+  assert.equal(await markOf(), before, 'what others are given, or a client they do not see, does not show in it');
   for (const path of ['/api/bff/v1/buscar?q=x','/api/bff/v1/buscar?q='+ 'a'.repeat(101),PATH+'&fuentes=clientes,clientes',PATH+'&bad=1'])
     assert.equal((await f.request(path,cookie)).status,400);
   f.server.permisosStore.clients=async()=>{throw Error('private');};
   const partial=await (await f.request(PATH,cookie)).json();
   assert.equal(partial.fuentes[0].estado,'error'); assert.equal(partial.fuentes[1].estado,'ok');
+  f.server.permisosStore.mark=async()=>{throw Error('private');};
+  const unmarked=await (await f.request(PATH,cookie)).json();
+  assert.ok(!('permisos' in unmarked),'if it cannot be read, it is not said'); assert.equal(unmarked.fuentes[1].estado,'ok');
 });
 
 test('the session says whether search is on: true for the team while the flag is on, absent otherwise', async t => {

@@ -23,7 +23,7 @@ import T from "./es-work.js";
 // A link of the previous home named its section behind a fragment (/#plan…): it goes to the page of that section.
 const moved = pageOfFragment(location.hash, PAGES);
 if (moved) location.replace(moved);
-startFrame({ own: () => home.found() });
+startFrame();
 // The application installed on a phone opens here: its service worker keeps the styles, scripts and icons that carry a
 // fingerprint, so it opens at once, and nothing else (/sw.js). A browser tab does not need it.
 if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => { /* it opens without it */ });

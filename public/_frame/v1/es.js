@@ -296,7 +296,7 @@ export default catalogue({
     open: "Buscar",
     close: "Cerrar la búsqueda",
     results: "Resultados de la búsqueda",
-    groups: { pages: "Ir a", clientes: "Clientes", herramientas: "Herramientas", respuestas: "Lo que sabemos" },
+    groups: { pages: "Ir a", clientes: "Clientes", herramientas: "Herramientas", respuestas: "Lo que sabemos", inicio: "En tu Inicio" }, mine: "tu Inicio",
     previous: (text) => `Lo último confirmado · ${text}`,
     // The sheets and written guides the box finds by name (the keys of pages.js); one without a name is not found.
     pages: { "app-plane": "Plane", "app-anuncios": "Anuncios", "app-crm": "CRM", "app-tableros": "Tableros", "app-administracion": "Administración",
@@ -319,6 +319,11 @@ export default catalogue({
     failed: "No se pudo buscar",
     busy: "Demasiadas búsquedas seguidas. Espera un momento y sigue escribiendo.",
     failedIn: "No se pudo buscar en",
+    // After it, when what did answer has nothing.
+    rest: "En lo demás no hay nada",
+    // A source that has not answered yet, and one that was read by halves.
+    still: "Buscando todavía en",
+    partial: "Puede faltar algo de",
     more: "Afina la búsqueda: hay más en",
     one: "1 resultado",
     many: "resultados",
