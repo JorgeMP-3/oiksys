@@ -180,11 +180,11 @@ def test_write_connection_can_prepare_but_never_approve(company, monkeypatch):
     assert accepted.status_code == 200
     token = company.exchange(accepted)['access_token']
     tools = {t['name']: t for t in company.rpc(token, 'tools/list')['tools']}
-    for name in ('prepare_task_finish', 'prepare_task_handover'):
+    for name in ('prepare_task_finish', 'prepare_task_handover', 'prepare_change'):
         assert tools[name]['annotations']['readOnlyHint'] is False
     assert not any('approve' in name for name in tools)
     del company.permissions['mcp']['editar']
-    assert not {'prepare_task_finish', 'prepare_task_handover'} & {t['name'] for t in company.rpc(token, 'tools/list')['tools']}
+    assert not {'prepare_task_finish', 'prepare_task_handover', 'prepare_change'} & {t['name'] for t in company.rpc(token, 'tools/list')['tools']}
 
 
 def test_a_full_door_keeps_a_consent_in_progress_and_a_working_connection(client, company, monkeypatch):
