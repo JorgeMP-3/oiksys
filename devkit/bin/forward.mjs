@@ -88,8 +88,7 @@ export async function forward(file, approved, by = null) {
     if (tree !== expected) { console.error(es.invalidArchive); return 1; }
     const code = createHash("sha256").update(JSON.stringify([REPOSITORIES, point, tree])).digest("hex").slice(0, 12);
     if (!approved) {
-      if (point.requested || point.by) console.log(es.people(point));
-      console.log(es.askSender(manifest, REPOSITORIES, files.filter((name) => !/^(oiksys|dist)\//.test(name)), code));
+      console.log(es.askSender(manifest, REPOSITORIES, files.filter((name) => !/^(oiksys|dist)\//.test(name)), code, point));
       return 0;
     }
     if (approved !== code) { console.error(es.archiveChanged); return 1; }

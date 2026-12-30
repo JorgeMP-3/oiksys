@@ -116,7 +116,7 @@ switch (command) {
   case "guardar": {
     const archive = command === "entregar", by = archive ? option(args, "--por") : undefined;
     const [input, flag, approved] = args;
-    if (![1, 3].includes(args.length) || (args.length === 3 && (flag !== "--confirmar" || !approved)) ||
+    if ((archive && process.argv.includes("--por") && !by) || ![1, 3].includes(args.length) || (args.length === 3 && (flag !== "--confirmar" || !approved)) ||
         (!archive && !statSync(input, { throwIfNoEntry: false })?.isDirectory())) { console.error(archive ? es.usageForward : es.usageSave); code = 2; break; }
     code = await (archive ? forward : save)(path.resolve(input), approved, by);
     break;
@@ -125,7 +125,8 @@ switch (command) {
     const asked = args.includes("--entregar"), shown = option(args, "--entregar");
     const requested = option(args, "--solicita"), by = option(args, "--por");
     const dirs = args.filter((arg) => !arg.startsWith("--")), fileOnly = args.includes("--archivo"), dry = args.includes("--seco");
-    if (dirs.length !== 1 || args.length !== 1 + Number(fileOnly || dry) || (asked && (!shown || fileOnly || dry || requested || by))
+    if ((process.argv.includes("--solicita") && !requested) || (process.argv.includes("--por") && !by)
+      || dirs.length !== 1 || args.length !== 1 + Number(fileOnly || dry) || (asked && (!shown || fileOnly || dry || requested || by))
       || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usagePropose); code = 2; break; }
     code = await propose(path.resolve(dirs[0]), { dry, fileOnly, approved: shown, requested, by });
     break;

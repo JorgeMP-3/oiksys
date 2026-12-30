@@ -8,7 +8,8 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { run } from "./environment.mjs";
 import { DEVKIT } from "./prepare.mjs";
-import { RECORD, packed } from "./pack.mjs";
+import { RECORD, hasPhone, packed } from "./pack.mjs";
+import { secretErrors } from "../check/check.mjs";
 
 const SHA = /^[0-9a-f]{40}$/;
 const hash = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -111,13 +112,14 @@ export function startingPoint(dir, name, address) {
 
 export function validateDetails({ requested, by, restore }) {
   for (const name of [requested, by]) if (name != null && (typeof name !== "string" || !name.trim()
-    || name.length > 100 || /[<>@\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name))) fail("badPerson");
+    || name.length > 100 || /[<>@\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name) || hasPhone(name)
+    || secretErrors("commit", Buffer.from(name)).length)) fail("badPerson");
   if (restore != null && (typeof restore !== "string" || !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(restore))) fail("badPlan");
 }
 
 function checkStart(own, main, point) {
-  if ((main ?? null) === point.seen) return;
-  if (main && point.previous && git(own, ["rev-parse", `${main}^{tree}`]).trim() === point.previous) return;
+  if ((main ?? null) === point.seen) return point.base;
+  if (main && point.previous && git(own, ["rev-parse", `${main}^{tree}`]).trim() === point.previous) return main;
   fail("anotherDelivery");
 }
 
@@ -200,8 +202,9 @@ export async function readHistory(own, plan, address) {
   const pinned = item => has(item?.commit) && typeof item.version === "string" && versions.has("v" + item.version) && refs.get(`refs/tags/v${item.version}`) === item.commit;
   if (!pinned(plan.published) || (plan.restore && !pinned(plan.restore))) fail("versionHistory");
   if (hash(main) !== plan.reviewed) fail("anotherDelivery");
-  const tool = reference(git(own, ["show", "-s", "--format=%B", main]));
-  if (!tool) fail("versionHistory");
+  const toolOf = commit => reference(git(own, ["show", "-s", "--format=%B", commit]));
+  const tool = toolOf(plan.published.commit);
+  if (!tool || toolOf(main) !== tool || (plan.restore && toolOf(plan.restore.commit) !== tool)) fail("versionHistory");
   const last = [...versions].map(tag => tag.match(VERSION)).reduce((a, b) => later(a, b) ? a : b);
   const next = last.slice(1).map(Number);
   for (let i = 2; i >= 0; i--) {
@@ -301,14 +304,14 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
     if (git(own, ["rev-parse", `refs/tags/${tag}^{tree}`]).trim() !== tree) fail("versionTaken", manifest.version);
     return done(true, refs.get(`refs/tags/${tag}`));
   }
-  checkStart(own, main, point);
+  const base = checkStart(own, main, point);
   const last = [...versions].map((version) => version.match(VERSION)).reduce((a, b) => (a && later(a, b) ? a : b), null);
   if (last && !later(mine, last)) fail("versionBehind", last[0].slice(1));
   // The maker in the manifest answers for the tool. They need not have asked for this change or handed it in.
   const by = isLocal(address) ? point.by ?? null : (await api("GET", "/user")).body?.login;
   if (!isLocal(address) && !by) fail("noSession", new URL(address).hostname);
   validateDetails({ ...point, by });
-  const delivery = JSON.stringify({ requested: point.requested, by, base: point.base, restore: point.restore });
+  const delivery = JSON.stringify({ requested: point.requested, by, base, restore: point.restore });
   const commit = git(own, ["commit-tree", tree, ...(main ? ["-p", main] : []), "-m", `Version ${manifest.version}`, "-m", `Tool: ${tool}`, "-m", `Delivery: ${delivery}`],
     { env: { GIT_AUTHOR_NAME: point.requested ?? "OikSys", GIT_AUTHOR_EMAIL: "kit@oiksys.invalid",
       GIT_COMMITTER_NAME: by ?? "OikSys", GIT_COMMITTER_EMAIL: "kit@oiksys.invalid" } }).trim();

@@ -20,7 +20,7 @@ A plan of 29 December 2026. **All six parts are built, against a stand-in for Gi
 
 - **An account of GitHub in the organisation.** Once, the person makes it, accepts [the invitation](https://docs.github.com/en/organizations/managing-membership-in-your-organization/inviting-users-to-join-your-organization) within seven days, and signs in from the browser. Members [can create repositories](https://docs.github.com/en/organizations/managing-peoples-access-to-your-organization-with-roles/roles-in-an-organization) unless the owner forbids it.
 - **The kit does the rest:** `guardar` keeps a copy at any time, on a branch of its own that no version descends from, and `proponer` hands in a version. Both create the private repository if there is none.
-- **Without an account,** they send the file that `proponer` leaves to a colleague who has one. The colleague's agent asks them who sent it, runs nothing of it, and hands it in with the name of whoever made it.
+- **Without an account,** they send the file that `proponer` leaves to a colleague who has one. The colleague's agent asks them who sent it and runs nothing of it. The history shows the requester from the proposal, the colleague who submitted it, the person responsible from the manifest and the person who published it. Only the publisher is authenticated by the portal.
 
 ## How OikSys reads it
 

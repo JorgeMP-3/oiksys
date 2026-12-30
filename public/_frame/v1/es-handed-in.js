@@ -33,7 +33,9 @@ export default {
   active: version => `Se usa la ${version}`,
   recovery: version => `Recuperar la ${version}`,
   recoverHelp: "Pasa la ficha a tu agente. Te preparará otra versión para que la pruebes antes de publicarla.",
-  delivery: ({ requested, submitted }) => `Según la entrega, la pidió ${requested ?? "—"} y la entregó ${submitted ?? "—"}.`,
+  delivery: ({ requested, submitted }) => requested || submitted
+    ? `Según la entrega, la pidió ${requested ?? "—"} y la entregó ${submitted ?? "—"}.`
+    : "No consta quién la pidió ni quién la entregó.",
   responsible: owner => `Responde ${owner ?? "—"}.`,
   restored: version => `Recupera la versión ${version}.`,
   publisher: (by, when) => `La publicó ${by ?? "—"} ${when}.`,
@@ -131,7 +133,7 @@ export default {
   failed: {
     own_permissions: "Cambia lo que tiene alguien que administra, y eso solo puede decidirlo la persona dueña.",
     who_changed: "No se ha publicado: mientras mirabas ha cambiado quién la tiene. Léelo otra vez en su ficha.",
-    base_changed: "Ha cambiado la versión en uso. Pide al agente que reúna los cambios antes de volver a entregarla.",
+    base_changed: "Ha cambiado la versión en uso. Devuelve esta entrega desde «Te toca» y pide que reúnan los cambios.",
     older_version: "Ya se usa una versión posterior.",
     area_title_conflict: "El nombre de su apartado del menú no es el que ya se usa.",
     not_found: "Esa versión ya no está. Pulsa «Mirar ahora».",

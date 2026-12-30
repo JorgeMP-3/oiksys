@@ -1,7 +1,8 @@
 // What ./devkit says in the terminal: in Spanish, for the person who builds the tool.
-const claims = (m) => `Lo que dice el archivo
+const claims = (m, point) => `Lo que dice el archivo
   Título       ${JSON.stringify(m.titulo)}
   Versión      ${JSON.stringify(m.version)}
+  Para         ${JSON.stringify(m.publicacion.nivel === "general" ? "todo el equipo" : m.publicacion.roles.join(", "))}${point?.requested ? "\n  La pidió     " + JSON.stringify(point.requested) : ""}${point?.restore ? "\n  Recupera     " + JSON.stringify(point.restore) : ""}
   Responsable  ${JSON.stringify(m.dueno.nombre)}
   Correo       ${JSON.stringify(m.dueno.correo)}`;
 const fields = { file: "el nombre de un archivo", maker: "el nombre de la persona", mail: "el correo", title: "el título" };
@@ -25,7 +26,7 @@ export default {
   proponer <carpeta> [--solicita nombre] [--por nombre] [--seco | --archivo | --entregar <código>]
                                         La comprueba, enseña lo que subiría y, con un sí, la entrega
                                         --archivo solo deja el archivo para enviar a un compañero
-  entregar <archivo.zip> [--confirmar <código>]
+  entregar <archivo.zip> [--por nombre] [--confirmar <código>]
                                         Entrega la herramienta de otra persona sin ejecutarla
   catalogo                              Lo que una herramienta puede leer de OikSys o proponerle
 
@@ -39,8 +40,8 @@ ${files.map(file => "  " + JSON.stringify(file)).join("\n")}
 Enseña las dos opciones y pregunta cuál conservar. Todavía no se ha entregado nada.`,
   resumed: (current, next, out, old, local) => `${old ? "He recuperado la " + old : local ? "He reunido los cambios con la " + current : "He copiado la " + current} en ${out}. La nueva será la ${next}. Pruébala y enseña el resultado antes de pedir permiso para entregarla.`,
   people: ({ requested, by, restore }) => [requested && `La pidió ${JSON.stringify(requested)}.`, by && `La entrega ${JSON.stringify(by)}.`, restore && `Recupera la versión ${restore}.`].filter(Boolean).join(" "),
-  usagePropose: "Uso: ./devkit proponer <carpeta> [--seco | --archivo | --entregar <código>]",
-  usageForward: "Uso: ./devkit entregar <archivo.zip> [--confirmar <código>]",
+  usagePropose: "Uso: ./devkit proponer <carpeta> [--solicita nombre] [--por nombre] [--seco | --archivo | --entregar <código>]",
+  usageForward: "Uso: ./devkit entregar <archivo.zip> [--por nombre] [--confirmar <código>]",
   usageSave: "Uso: ./devkit guardar <carpeta> [--confirmar <código>]",
   usagePrepare: "Uso: ./devkit preparar <carpeta> [--no-publicadas]",
   usageCheck: "Uso: ./devkit comprobar <carpeta> [--rapido] [--renombrar]",
@@ -103,9 +104,9 @@ Todavía no se ha subido nada. Con tu sí, repite la orden con --confirmar ${cod
   invalidArchive: "No puedo entregar este archivo. Pide a quien hizo la herramienta que te envíe el ZIP original de la versión actual del kit, sin abrirlo ni modificarlo.",
   invalidText: (field, code, path) => `No puedo entregar este archivo porque hay un carácter no permitido (${code}) en ${fields[field]}. Pide a quien te lo envió que lo quite y te lo vuelva a enviar.${path ? `\n\nLo que dice el archivo\n  ${JSON.stringify(path)}` : ""}`,
   archiveChanged: "El archivo o el destino ha cambiado. Vuelve a comprobar quién te lo envió antes de confirmar.",
-  askSender: (m, address, files, code) => `Se subirán los archivos de la lista, la página ya hecha (dist/) y la carpeta oiksys/ del kit a ${address}/${m.nombre}.
+  askSender: (m, address, files, code, point) => `Se subirán los archivos de la lista, la página ya hecha (dist/) y la carpeta oiksys/ del kit a ${address}/${m.nombre}.${point.by ? "\nLa entrega " + JSON.stringify(point.by) + "." : ""}
 
-${claims(m)}
+${claims(m, point)}
 ${files.map((file) => "  " + JSON.stringify(file)).join("\n")}
 
 El kit no puede comprobar quién hizo la herramienta. Comprueba que no haya nombres ni datos de clientes reales. Lo que se sube es difícil de borrar.
@@ -201,7 +202,7 @@ Está guardada en ${url}`,
     mayNotCreate: (organisation) => `Esta cuenta no puede crear repositorios en ${organisation}. Pide a quien administra que compruebe tu invitación y tus permisos.`,
     nameTaken: (url) => `Ya hay un repositorio con ese nombre y no es el de esta carpeta: ${url}\nSi es otra herramienta, ponle otro nombre a la tuya. Si es la misma, sigue desde una copia de su repositorio.`,
     publicRepository: (url) => `Ese repositorio es público, y ahí no se sube nada: ${url}\nPide a quien administra que lo haga privado.`,
-    versionTaken: (version) => `La versión ${version} ya se entregó con otros ficheros. Sube el número de version en oiksys-modulo.json y vuelve a proponerla.`,
+    versionTaken: (version) => `La versión ${version} ya se entregó con otros ficheros. Revisa lo publicado en Herramientas, reúne los cambios y propón una versión nueva.`,
     versionBehind: (last) => `Ya se entregó la versión ${last}, que es posterior. Pon un número mayor en version, en oiksys-modulo.json.`,
     versionHistory: () => "Pide a quien administra vuestro OikSys que revise el historial de versiones antes de volver a intentarlo.",
     git: (said) => `Git no ha podido subirla:\n${said}`,

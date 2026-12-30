@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { REPOSITORIES } from "../installation.mjs";
-import { readHistory } from "./hand-in.mjs";
+import { readHistory, validateDetails } from "./hand-in.mjs";
 import { packed, RECORD, sourceFile } from "./pack.mjs";
 import { run } from "./environment.mjs";
 import es from "./es.mjs";
@@ -67,6 +67,7 @@ export async function resume(ticket, out, local) {
     const plan = JSON.parse(readFileSync(ticket, "utf8"));
     valid(plan?.schema_version === "oiksys-edit.v1" && typeof plan.name === "string" && /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(plan.name)
       && Number.isSafeInteger(plan.repository) && !(plan.restore && local));
+    validateDetails({ requested: plan.requested, restore: plan.restore?.version });
     const history = await readHistory(join(temp, "history"), plan, REPOSITORIES);
     const { reference, main, version } = history;
     const files = sources(history, plan.restore?.commit ?? plan.published.commit);
