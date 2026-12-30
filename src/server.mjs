@@ -69,6 +69,8 @@ import { createMcpPersonService } from "./identity/mcp-person.mjs";
 import { createDirectoryService } from "./directory.mjs";
 import { JevStore, createJevService } from "./jev.mjs";
 import { EventsStore, createEventsService } from "./events.mjs";
+import { PEOPLE, inventedAnswer, inventedBox, inventedPerson, inventedRoute, unanswered } from "./invented.mjs";
+import HANDED from "../public/_frame/v1/es-handed-in.js";
 import { HandedIn, TRIAL, TURN, accessOf, handedInRoute, handleHandedIn } from "./handed-in.mjs";
 import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, trialNotice, mayUse } from "./tools.mjs";
 import { INSTALLATION, SERVICES, builtNoun } from "./installation.mjs";
@@ -927,12 +929,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     }
     res.setHeader("X-Content-Type-Options", "nosniff");
     if (isPage) {
+      // As one of the invented people, or as whoever is looking. A name that is not one of them opens nothing: it would look like one.
+      const { searchParams: asked } = new URL(req.url, "http://localhost"), as = asked.has("como") ? inventedPerson(asked.get("como")) : null;
+      if (asked.has("como") && (!as || asked.getAll("como").length > 1)) return notFound();
       const page = await pageOf(session), built = page && await readFile(join(company.live().dist, "_frame/v1/tool.html"), "utf8").catch(() => null);
       if (!built) return notFound();
-      const manifest = { ...bundle.manifest, id: digest, ruta: base };
-      const own = { ...boxConfig(manifest, await currentBoxCatalogue()), acceso: accessOf(digest) };
+      const manifest = { ...bundle.manifest, id: digest, ruta: base }, readable = await currentBoxCatalogue();
+      const mine = { ...boxConfig(manifest, readable), acceso: accessOf(digest) }, own = as ? inventedBox(mine, readable, digest, as) : mine;
+      const notice = trialNotice({ version: manifest.version, address: base, turn: asked.get("desde") === "inicio" ? digest : null, people: PEOPLE, as, missing: as ? unanswered(manifest).map(id => HANDED.what[id] ?? id) : [] });
       res.setHeader("Content-Security-Policy", toolPageCsp(CSP, PUBLIC_ORIGIN, `${name}/~${digest}`));
-      const html = Buffer.from(renderFrame(toolInFrame(built, manifest, own, trialNotice(manifest.version, new URL(req.url, "http://localhost").searchParams.get("desde") === "inicio" ? digest : null)), page));
+      const html = Buffer.from(renderFrame(toolInFrame(built, manifest, own, notice), page));
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length, "cache-control": "private, no-store" });
       return res.end(req.method === "HEAD" ? undefined : html);
     }
@@ -1891,6 +1897,18 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (url.search) throw new OAuthError(400, "invalid_request");
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, await handedIn.turn(identity));
+        }
+        // What a version reads while it is tried as an invented person: only invented answers, and only for whoever administers.
+        const invented = inventedRoute(path);
+        if (invented) {
+          if (!handedIn) throw new OAuthError(404, "not_found");
+          if (identity.is_guest !== false || !identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          const tried = await handedIn.trial(invented.digest);
+          if (!tried) throw new OAuthError(404, "not_found");
+          res.setHeader("Cache-Control", "private, no-store");
+          const answer = inventedAnswer({ ...invented, manifest: tried.manifest, catalogue: await currentBoxCatalogue(), search: url.search, now: new Date(now()) });
+          return json(res, answer.status, answer.body);
         }
         // The tools the team has handed in: seeing them, looking again, publishing one and returning it (oiksys-handed-in.v1).
         if (handedInRoute(path)) {

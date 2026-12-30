@@ -4,7 +4,11 @@ export default {
   // Above a tool that whoever administers opens before publishing it (src/tools.mjs).
   trial: {
     title: (version) => `Estás probando la versión ${version}.`,
-    text: "Esta página solo la abre quien administra. Lee con tus permisos.",
+    text: "La ves tú, con tus permisos y los datos de la empresa.",
+    invented: (name) => `La ves como ${name}, una persona inventada. Sus clientes y sus datos también son inventados.`,
+    missing: (what) => `También lee ${what.length < 2 ? what[0] : `${what.slice(0, -1).join(", ")} y ${what.at(-1)}`}, y de eso no hay datos inventados: esa parte dará un fallo o saldrá vacía.`,
+    as: "Probarla como",
+    you: "Tú",
     back: "Volver a Herramientas",
     toTurn: "Volver a «Te toca»",
   },

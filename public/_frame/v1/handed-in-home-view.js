@@ -47,7 +47,9 @@ export function handedView({ handed, timeZone, close }) {
       <p class="ok-panel-text">${tool.text}</p>
       ${facts([[t.facts.whom, forWhom(tool)], [t.facts.reads, reads.length ? reads.join(", ") : t.nothing], [t.facts.owner, `${tool.owner}, ${t.proves}`], [t.facts.version, t.version(tool.version, tool.published?.version)]])}
       ${said.map((text) => html`<p class="ok-note">${text}</p>`)}
-      <section class="ok-block-of"><h3>${t.try}</h3><div class="ok-known-do">${linkButton({ label: t.tryAs, href: tool.open + "?desde=inicio" })}</div></section>
+      <section class="ok-block-of"><h3>${t.try}</h3>${quiet(t.invented(Object.values(T.invented)))}<div class="ok-known-do">
+        ${Object.entries(T.invented).map(([alias, name]) => linkButton({ label: t.tryAs(name), href: `${tool.open}?como=${alias}&desde=inicio` }))}
+        ${linkButton({ label: t.tryMine, href: tool.open + "?desde=inicio" })}</div></section>
       ${problem && !form ? problemLine(problem) : nothing}
       <div class="ok-panel-do">
         ${button({ label: busy === "publishing" ? T.publishing : one, variant: "primary", disabled: Boolean(busy), click: () => handed.publish(tool) })}

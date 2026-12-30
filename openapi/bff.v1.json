@@ -4022,6 +4022,87 @@
         }
       }
     },
+    "/api/bff/v1/handed-in/{digest}/{person}/{capability}": {
+      "get": {
+        "operationId": "handed-in.invented",
+        "summary": "What a tool that has been handed in reads while it is tried as an invented person",
+        "description": "Only invented answers, with the shape of the capability. The parameters of the capability, also those of its path, go in the query.",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Only for whoever administers, inside the page of a trial; it answers nothing real, so it is not a catalogue capability.",
+        "parameters": [
+          {
+            "name": "digest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "name": "person",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "vera",
+                "leo"
+              ]
+            }
+          },
+          {
+            "name": "capability",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "One that the manifest of that version declares"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invented answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "As the contract of the capability",
+                  "properties": {
+                    "schema_version": {
+                      "type": "string",
+                      "description": "In those of the portal; the others say it in `schema`"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter of the capability is missing or is not valid"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not somebody who administers"
+          },
+          "404": {
+            "description": "Not in this company, or not that version, person or capability"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "That capability has no invented answer, or it cannot be read"
+          }
+        }
+      }
+    },
     "/api/admin/handed-in/publish": {
       "post": {
         "operationId": "bff.handed-in-publish",

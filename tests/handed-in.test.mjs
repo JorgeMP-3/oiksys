@@ -12,7 +12,10 @@ import { publishCopy } from "../deploy/example/repositories.mjs";
 import { look } from "../deploy/herramientas/collector.mjs";
 import { LIMITS, refuse, repositories } from "../deploy/herramientas/repositories.mjs";
 import { rowOf } from "../public/_frame/v1/handed-in.js";
+import { createRelay } from "../public/herramientas/rele.js";
+import { inventedAnswer, inventedPerson, unanswered } from "../src/invented.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
+import { trialNotice } from "../src/tools.mjs";
 import { build } from "../test-support/build.mjs";
 import { gitHost } from "../test-support/git-host.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -24,11 +27,13 @@ const manifest = (name, version, more = {}) => JSON.stringify({ schema: "oiksys-
 const files = (name, version, text, more) => ({ "oiksys-modulo.json": manifest(name, version, more), "src/App.tsx": "export {};",
   "dist/index.html": `<!doctype html><html lang="es"><title>x</title><script type="module" src="/m/${name}/assets/app-AbCd1234.js"></script>`, "dist/assets/app-AbCd1234.js": `document.body.append(${JSON.stringify(text)}, "/m/${name}/assets/x");` });
 
+// What the reads of the example company are, by capability.
+const example = JSON.parse(await readFile(new URL("../deploy/example/capabilities.json", import.meta.url), "utf8"));
 // The pages are built once for all: they are only read.
 const built = await tempDir({ after }, "handed-in-dist-");
 before(() => build(join(built, "dist")));
 
-async function start(t) {
+async function start(t, options = {}) {
   const dir = await tempDir(t, "handed-in-"), host = await gitHost({ dir: join(dir, "host"), readers: [KEY] });
   t.after(() => host.close());
   // A version, as the kit leaves it: a commit with exactly those files, and its tag.
@@ -51,7 +56,7 @@ async function start(t) {
     if (operation.command === "activate") activated.push(operation.version);
     return publishCopy(() => env)(operation);
   } };
-  env = await bff(t, { dist: join(built, "dist"), members: { [STUDIO]: 15, [ADMIN]: 15 }, names: { [STUDIO]: "Nora de Estudio" }, collector });
+  env = await bff(t, { dist: join(built, "dist"), members: { [STUDIO]: 15, [ADMIN]: 15 }, names: { [STUDIO]: "Nora de Estudio" }, collector, ...options });
   for (const id of [STUDIO, ADMIN]) await env.server.roleStore.seen({ id, display_name: "Persona", is_guest: false });
   await env.server.db.run("INSERT INTO role_assignments VALUES ($1,'studio',$3,0), ($2,'admin',$3,0)", [STUDIO, ADMIN, OWNER]);
   const as = async (id) => {
@@ -113,6 +118,53 @@ test("from the repository to Ana: opened, published with its permission, changed
   const [third] = (await olga.look()).tools;
   await writeFile(join(kept(), third.digest, "assets/app-AbCd1234.js"), "changed");
   assert.equal((await olga.get(third.open)).status, 404); assert.deepEqual(await olga.publish(third), { status: 409, body: { error: "damaged" } });
+});
+
+test("tried as two invented people with other clients, a version reads nothing real", { timeout: 120_000 }, async (t) => {
+  const { hand, env, as } = await start(t, { catalogue: () => example }), olga = await as(OWNER), ana = await as(ANA);
+  const reads = ["bff.clientes", "anuncios.totales", "bff.my-tools"];
+  await hand("gasto", "0.1.0", files("gasto", "0.1.0", "x", { capacidades: reads.map((id) => ({ id, version: "1" })), permisos: ["anuncios:leer"] }));
+  const [tool] = (await olga.look()).tools;
+  assert.equal(tool.state, "new", JSON.stringify(tool));
+  // What the page of each one gives its box, used as the box uses it: every address it asks is written down.
+  async function open(person, path = tool.open + "?como=" + person) {
+    const page = await olga.get(path), html = await page.text(), asked = [];
+    assert.equal(page.status, 200);
+    const config = JSON.parse(/data-caja-config>([^<]*)</.exec(html)[1]), relay = createRelay(config, { origin: PUBLIC_ORIGIN, fetchImpl: async (url) => { const { pathname, search } = new URL(url); asked.push(pathname); return olga.get(pathname + search); } });
+    let id = 0;
+    return { html, config, asked, read: (capability, params = {}) => relay.attend({ v: 1, id: `r${++id}`, capacidad: capability, params }) };
+  }
+  const vera = await open("vera"), second = await open("leo"), seen = {};
+  for (const [name, one] of [["vera", vera], ["leo", second]]) {
+    const clients = await one.read("bff.clientes"); assert.equal(clients.ok, true, JSON.stringify(clients));
+    seen[name] = clients.datos.clients.map((client) => client.name);
+    assert.ok(seen[name].every((client) => client.endsWith("(sintético)")));
+    const spent = await one.read("anuncios.totales", { client_id: clients.datos.clients.find((client) => /Nortelia|Surna/.test(client.name)).id, period: "month" });
+    assert.equal(spent.ok, true, JSON.stringify(spent)); assert.ok(spent.datos.groups[0].current.spend);
+    assert.deepEqual((await one.read("bff.my-tools")).datos.tools.map((each) => each.name), ["gasto"]);
+    // Nothing that it was given, and nothing that it asked, is a read of the company.
+    assert.deepEqual(one.asked.filter((path) => path !== `${API}/${tool.digest}` && !path.startsWith(`/api/bff/v1/handed-in/${tool.digest}/${name}/`)), []);
+    assert.ok(Object.values(one.config.capacidades).every((cap) => cap.ruta.startsWith(`/api/bff/v1/handed-in/${tool.digest}/${name}/`))); assert.equal(one.config.propia ?? one.config.acciones, undefined);
+    assert.equal((await one.read("anuncios.totales", {})).status, 400); assert.equal((await one.read("crm.resultados", { client_id: "x" })).code, "caja_fuera_del_manifiesto");
+  }
+  assert.deepEqual([seen.vera.length, seen.leo.length, seen.vera.filter((client) => seen.leo.includes(client)).length], [2, 1, 0]);
+  const other = (await second.read("bff.clientes")).datos.clients[0].id;
+  assert.equal((await vera.read("anuncios.totales", { client_id: other, period: "month" })).status, 404, "one does not read the client of the other");
+  assert.match(vera.html, /La ves como Vera, una persona inventada/); assert.match(vera.html, /aria-current="page">Vera</);
+  const mine = await open(null, tool.open); assert.match(mine.html, /aria-current="page">Tú</); assert.equal(mine.config.capacidades["bff.clientes"].ruta, "/api/bff/v1/clientes");
+
+  // A name that is not one of them does not open as whoever is looking. And only whoever administers reads.
+  const read = `/api/bff/v1/handed-in/${tool.digest}/vera/bff.clientes`;
+  for (const query of ["?como=ana", "?como=", "?como=vera&como=leo"]) assert.equal((await olga.get(tool.open + query)).status, 404, query);
+  assert.deepEqual([(await ana.get(read)).status, (await ana.get(tool.open + "?como=vera")).status, (await env.request(read)).status, (await olga.post(read, {})).status], [403, 404, 401, 405]);
+  for (const path of [read.replace("vera", "ana"), read.replace("bff.clientes", "crm.resultados"), read.replace(tool.digest, "0".repeat(64))]) assert.equal((await olga.get(path)).status, 404, path);
+});
+
+test("a read that has no invented answer is an error, and is said", () => {
+  const manifest = { capacidades: [{ id: "agenda.citas", version: "1" }, { id: "bff.clientes", version: "1" }] }, catalogue = new Map([["agenda.citas@1", { query: [], pathParams: [], patrones: {} }]]);
+  assert.deepEqual(unanswered(manifest), ["agenda.citas"]);
+  assert.deepEqual(inventedAnswer({ manifest, catalogue, person: inventedPerson("vera"), capability: "agenda.citas", search: "", now: new Date() }), { status: 503, body: { error: { code: "no_invented_answer" } } });
+  assert.match(trialNotice({ version: "0.1.0", address: "/m/x/", people: [], as: { name: "Vera" }, missing: ["agenda.citas"] }), /También lee agenda\.citas, y de eso no hay datos inventados/);
 });
 
 test("only whoever administers sees, opens and publishes, and an administrator does not give a permission to those who administer", { timeout: 120_000 }, async (t) => {
