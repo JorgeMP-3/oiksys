@@ -86,7 +86,7 @@ test("the block of a client brings its pieces, seen, and its lines in words when
   const found = await read({ work, more: 3 });
   assert.deepEqual([found.kind, found.items, found.more], ["ready", items, 3]);
   assert.deepEqual(found.work, [
-    { id: "p1", name: "Cartel de Reyes", hour: "", picture, person: { id: MAKER, name: "Nora" }, asks: "espera tu visto bueno", since: item.since, before: null, state: "Por aprobar", done: false, due: "2026-12-31", text: "", href: "/pieces/?item=p1" },
+    { id: "p1", name: "Cartel de Reyes", hour: "", picture, person: { id: MAKER, name: "Nora", photo: null }, asks: "espera tu visto bueno", since: item.since, before: null, state: "Por aprobar", done: false, due: "2026-12-31", text: "", href: "/pieces/?item=p1" },
     { id: "p/2", name: "Primera reunión", hour: "10:00", picture: null, person: null, asks: "", since: null, before: null, state: "Última cita", done: true, due: "2026-01-02", text: "Fue bien", href: "/pieces/?item=p%2F2" }]);
   // One of before, or with something that cannot be a piece: the block is what it was.
   for (const wrong of [undefined, null, "x", [], [null], [{ ...item }], [{ ...item, state: " " }], [{ ...work[0], id: 7 }], [{ ...work[0], title: "\u3164" }]]) assert.deepEqual(await read({ work: wrong, more: 3 }), { kind: "ready", items }, JSON.stringify(wrong));

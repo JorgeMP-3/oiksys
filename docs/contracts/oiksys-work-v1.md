@@ -266,8 +266,8 @@ The block of `interfaz.cliente` can bring, beside `items`, the pieces of that cl
 
 [Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour and who noted it.
 
-**What is drawn today:** Inicio and the page of a client read all of this, and their pages still show the words. The ones that draw it come with
-the new Inicio.
+**What is drawn today:** Inicio draws all of it: the item that leads and the list with their picture, their hour or their day, the hours of today, and what was
+done since yesterday. An item whose hour is still to come does not wait for anybody: it is in the day, and it is not counted.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
@@ -363,8 +363,10 @@ offered to add the first one **only when the registry has no active client**. Wh
 cannot be read, it says that their clients could not be read. Where something else sends rows, the list of Inicio comes first, and
 this is said only with nothing in it.
 
-**«Lo primero» goes on top:** what is past its day, the oldest first, and then what somebody marked as urgent, whatever its day is.
-After it, «Hoy», «Esta semana», «Más adelante», «Sin confirmar» and «Sin fecha». A row that is late says «Con retraso», in words and not only in red.
+**The order is one rule, in one place** (`inOrder`, `home-model.js`). First what somebody waits for from this person: what is past its day, today, tomorrow, and
+what has no day. Then what is only theirs: late or urgent, today and what goes wrong, the rest by day, «Sin confirmar» and what has no day. With the same turn, the
+nearest day first, then what is marked as urgent, and then whoever has waited longest. The first one leads the page, large, until another one is chosen: it does not
+change by itself in front of somebody. What is late says «Venció ayer», in words and not only in red.
 **«Sin confirmar» shows five,** so that some old answers do not bury what has a day, nor are they lost under the tasks that have none. Its
 number is of all of them. «Ver más» says how many are left and shows them; when more than 50 wait, the rest come as the first ones are
 confirmed, and it is said there. With six, the six are shown.
@@ -379,7 +381,10 @@ its name is chosen all the same and is not in the address. With nothing left of 
 something could not be read: the list stays of that client, without rows if it has none, and says what is missing. While a source has not answered, the same
 place says «Leyendo el resto…».
 
-**On a phone a row is its title and one line**, and the whole row opens. Only what is done there, «Visto», has a button.
+**A row is its picture, its face or its day, its name and one line**, and the whole row opens: the one that is open leads the page. On a phone it takes the place of the list.
+
+**«Más tarde» leaves a row for another moment,** this afternoon, tomorrow at nine or on Monday, never after the day it is for. It goes to the end, apart, is not counted, and can be brought back. It is only of this person
+in this browser (`localStorage`, `ok:later:<person>`), and nothing is said to the application. A row that changes meanwhile, another version or another day, comes back at once.
 
 **A page left open is read again** two minutes after the last time, while it is in sight: what somebody else has done or undone does not stay.
 
@@ -448,7 +453,7 @@ An application offers it on each item that **this person may finish now**, and o
 |---|---|
 | `completion.label` | What the button says, 1 to 40 characters |
 | `completion.past` | What is said once it is done, 1 to 60 characters |
-| `completion.about` | Optional: what finishing does, and for whom, 1 to 160 characters. Only the application knows it. It is said in the question |
+| `completion.about` | Optional: what finishing does, and for whom, 1 to 160 characters. Only the application knows it. It is said by the button |
 | `revision` | How the application knows that the row is still the one this person saw: a text of 1 to 200 characters or a whole number. Inicio does not look inside, and gives it back as it came. `0` is one |
 
 `revision` alone offers nothing. A `completion` without a `revision`, or of another shape, and the answer is not believed, as with any other field.
@@ -456,9 +461,10 @@ An application offers it on each item that **this person may finish now**, and o
 **What is asked.** Inicio sends a `POST` to the address of `interfaz.inicio`, the one that it reads, with `{ "id", "revision", "done": true }`. The manifest does not
 change, so an installed application can start to offer it with an [`update-app`](../install.md#update-an-application). Done, the answer is a `200` with `"done": true`; what else it brings is not looked at.
 
-**A finger that slips finishes nothing.** The row never has this button, neither on a phone nor on a wide screen: it is in the row once open. It asks before it sends: «¿Terminar
-«Revisar el presupuesto»?», what `about` says, «Desde Inicio no se puede deshacer.», and the same button again, or «Cancelar».
-**What is sent is the `id` and the `revision` that the row had when the question was opened.** The list reads itself again meanwhile, and what changed underneath is not finished unseen.
+**A finger that slips can be taken back.** The row never has this button, neither on a phone nor on a wide screen: it is in what leads, once open. Pressed, the row leaves the list and
+«Deshacer» is there for six seconds; only then is it sent. The next decision, closing the page or signing out send it at once.
+**What is sent is the `id` and the `revision` that the row had when it was pressed.** The list reads itself again meanwhile, and what changed underneath is not finished unseen. **Nobody is told that
+it is done before the application says so,** and when it says no the row comes back with the reason.
 
 **Who checks what.** What the page shows gives no permission:
 
@@ -480,7 +486,7 @@ change, so an installed application can start to offer it with an [`update-app`]
 | `result_unknown`, a failure without a code, or no answer | «No se sabe si se ha guardado», with «Comprobar», which reads again. If the row has gone, «Ya no está en tu lista». If it is still there, «Todavía no consta que se haya guardado», with «Comprobar» again, and the button can be pressed: a slow outside may save it later, so nobody says no |
 | Any other `4xx` | «No se ha guardado» |
 
-A row of an application that goes by itself while somebody has it open is said in the same way, «Ya no está en tu lista» with its title, also when they say yes to its question afterwards. Nothing is sent then.
+A row of an application that goes by itself while somebody has it open is said in the same way, «Ya no está en tu lista» with its title. Nothing is sent then.
 
 **What the application promises** when it offers it:
 
@@ -491,8 +497,8 @@ A row of an application that goes by itself while somebody has it open is said i
 
 The page does its part: it does not use a reading of that application that began before the answer.
 
-*Proved:* (T) each row of the tables, with an invented application; the list read again with the question open; a reading that ends after the answer; two people at once, one write; two presses; the answer that never comes. In a real browser, on a phone and on a wide screen: finishing one, the question closed without an
-answer, and somebody without the permission, who has no button and gets a `403` asking directly.
+*Proved:* (T) each row of the tables, with an invented application; the list read again while it could be taken back; a reading that ends after the answer; two people at once, one write; two presses; the answer that never comes. In a real browser, on a phone and on a wide screen: finishing one, taking it back, and somebody without the
+permission, who has no button and gets a `403` asking directly.
 
 ### Answering a row of an application
 
@@ -536,7 +542,7 @@ The page says the same as when a row is finished, and tells apart two ways of be
 | `409` `already_answered` | «Ya estaba decidido antes de tu respuesta». It does not say who: it may have been this person, in another window |
 | Any other `409` | «Alguien lo ha cambiado antes», or «Ya no está en tu lista» |
 
-[Campañas](../../deploy/campaigns) offers it. **No page has these buttons yet:** they come with the new Inicio, and until then the row opens in Campañas.
+[Campañas](../../deploy/campaigns) offers it. The buttons are in [the piece in large](oiksys-frame-v1.md#a-piece-in-large), beside its picture. An answer waits six seconds there too, and can be taken back with its words.
 
 *Proved:* (T) the two answers with the real Campañas and the state of Inicio; a newer version, one already decided, the same press twice, whoever uploaded it and whoever loses the permission or the client meanwhile; an answer
 that is not right; the picture that has not loaded, or is another one.

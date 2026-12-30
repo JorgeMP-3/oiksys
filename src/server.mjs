@@ -836,7 +836,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // A restart can change the set of installed modules since the static build, and the company the menu of a role.
       const dynamicRoles = path === "/roles.json" && (CONFIGURED.length || company.live().id > 1);
       const data = dynamicRoles ? Buffer.from(publicRoles(matrix)) : asset?.data ?? await readFile(file);
-      if (session && extname(file) === ".html" && /<!--ok:(?:menu|pages)-->/.test(data)) {
+      if (session && extname(file) === ".html" && data.includes("<!--ok:data-->")) {
         if (data.includes("<!--ok:box-->")) return errorPage(req, res, 404); // half a page: the server fills it in
         if (session.tokens.provider === "sonda") return res.writeHead(403).end();
         const page = await pageOf(session);

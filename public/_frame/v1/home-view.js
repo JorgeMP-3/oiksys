@@ -62,7 +62,6 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       .catch((error) => ({ clients: [403, 404].includes(error?.status) ? [] : null, failed: true }));
     if (late()) return;
     const asks = !found.failed && !found.clients.length && data.can?.includes("clients");
-    if (found.clients || sure) home.know(found.failed ? null : found.clients);
     // The clients that were there stay. That there was none does not: it is no longer known.
     set({ tried: true, clients: found.clients ?? (!sure && ui.clients?.length ? ui.clients : null), apart: Boolean(data.plane) && found.known === false,
       registered: !asks ? null : Number.isInteger(ui.registered) ? ui.registered : "loading" });
@@ -137,8 +136,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const { missing, partial, more: further, again } = home.lacks(), isApp = (id) => id.startsWith("app:"), parts = partial.filter((id) => !isApp(id)), apps = partial.filter(isApp), mine = view === "mine", late = home.late();
     const all = flat(lists, view), away = mine ? home.later() : [], none = !all.length;
     const instead = mine && bare(), unread = instead && (!ui.clients || ["loading", "down"].includes(ui.registered)), waiting = of("loading").length > 0 || (unread && (!ui.tried || ui.registered === "loading"));
-    // Those of every client say below how many are left and what becomes of them. Of one alone, that there are more is said above.
-    const far = state.only ? 0 : (state.sources.unconfirmed?.beyond ?? 0), above = further.filter(({ id }) => id !== "unconfirmed" || state.only);
+    // How many are left without confirming is said below, with what becomes of them.
+    const far = state.sources.unconfirmed?.beyond ?? 0, above = further.filter(({ id }) => id !== "unconfirmed");
     // What nobody has confirmed is never many: the rest comes when somebody asks for it.
     const pending = mine ? all.filter((row) => row.source === "unconfirmed") : [];
     ui.pending ||= pending.slice(FEW).some((row) => row.key === front);
@@ -234,13 +233,13 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const { any, all } = known(row);
     return any && !(row.due && !row.body && !row.ads?.length) ? html`<div class="ok-lead-paper"><div class="ok-panel">${all}</div></div>` : row.due ? day(row) : html`<div class="ok-lead-sign">${iconOf(row)}</div>`;
   }
-  const mainButton = (label, click, disabled = false) => html`<button type="button" class="ok-btn is-primary" data-ok-main ?disabled=${disabled} @click=${(event) => { if (!resting(event)) click(event); }}>${label}${key(I.enter)}</button>`;
+  const mainButton = (label, click, disabled = false, about = "") => html`<button type="button" class="ok-btn is-primary" data-ok-main title=${about || nothing} ?disabled=${disabled} @click=${(event) => { if (!resting(event)) click(event); }}>${label}${key(I.enter)}</button>`;
   const mainLink = (label, href, out = false) => html`<a class="ok-btn is-primary" data-ok-main href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}>${label}${key(I.enter)}</a>`;
   function does(row) {
     const state = home.state(), busy = state.busy.has(row.key), has = (id) => row.actions.includes(id), page = pageOfClient(row.client), picture = row.shows?.picture, out = [];
     if (picture) out.push(mainButton(I.big, () => openPieces(series(), row.key)));
     else if (row.answering) out.push(mainButton(I.answer, () => openPieces([row], row.key)));
-    if (has("finish")) out.push(out.length ? button({ label: row.finish.label, disabled: busy, click: (event) => { if (!resting(event)) finish(row); } }) : mainButton(row.finish.label, () => finish(row), busy));
+    if (has("finish")) out.push(out.length ? button({ label: row.finish.label, disabled: busy, click: (event) => { if (!resting(event)) finish(row); } }) : mainButton(row.finish.label, () => finish(row), busy, row.finish.about));
     if (has("seen")) out.push(mainButton(a.seen, () => home.act("seen", row.key), busy));
     if (!panels[row.source]) {
       if (has("see") && page) out.push(mainLink(a.openClient, page));
