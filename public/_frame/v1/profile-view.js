@@ -5,6 +5,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import W from "./es-work.js";
 import T from "./es-profile.js";
+import { noticePreference } from "./profile-notices.js";
 import { LINES, mayDo, serverName, when } from "./agents-model.js";
 import { quoted, twins } from "./agent-reads.js";
 import { daysOf, firstDays } from "./agent-record.js";
@@ -56,6 +57,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     return [c.places(all), clients.kind === "ready" ? c.clients(clients.items.length, clientsName) : null].filter(Boolean).join(" · ");
   }
   const linked = ({ session }) => session?.plane_connected === true;
+  const notices = noticePreference(draw);
   const keysNow = ({ keys }) => { if (keys.kind !== "ready") return keys.kind === "loading" ? "" : T.unread; const { active } = keysOf(keys.items); return active.length ? `${k.active(active.length)} · ${k.until(untilOf(active[0].expires_at)).toLocaleLowerCase("es")}` : k.none; };
 
   function area(state) {
@@ -64,6 +66,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const free = session?.user && postOf(session.user, state.profile).free === true;
     return html`
       <h2 class="ok-sr">${T.me}</h2><ul class="ok-rows is-me">${row({ key: "puesto", sign: "profile", title: data.person?.name || r.title, now: postNow(state) || role, late: free, does: free ? button({ label: r.choose, variant: "primary", click: () => go("puesto") }) : html`<button class="ok-btn" type="button" data-ok-logout>${T.out}</button>` })}</ul>
+      <ul class="ok-rows">${notices(session, set)}</ul>
       ${group("look", html`
         ${set(mode === "dark" ? "moon" : "sun", T.look.title, T.look.mode, [["light", T.look.light, "sun"], ["dark", T.look.dark, "moon"]], mode, (id) => theme.set({ mode: id }))}
         ${about.themes ? set("piece", T.look.theme, T.look.theme, about.themes.map((id) => [id, T.look.themes[id]]), look.theme, (id) => theme.set({ theme: id })) : nothing}

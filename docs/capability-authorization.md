@@ -80,6 +80,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `POST /api/problems/v1/{id}/seen` | Only the author can advance the read position | `problems-server` |
 | `POST /api/problems/v1/{id}/delete` | Administrators or the author while nobody else has replied | `problems-server` |
 | `PATCH /api/profile` | The person of the session, and only their proposal of role and department. It gives neither. Not for guests | `profile-http` |
+| `GET /api/bff/v1/work-notices`, `PUT /api/bff/v1/work-notices` | A team member signed in with their own account, only their own mail preference. The write checks the session again, Origin and CSRF | `work-notices` |
 | `GET /api/whatsapp-binding`, `POST /api/whatsapp-binding` | **Own data**, with an OikSys sign-in, checked again when writing | `bff-oidc` |
 | `GET /api/bff/v1/personal-tokens`, `DELETE /api/bff/v1/personal-tokens/{id}` | **Own data** | `personal-tokens` |
 | `PUT /api/bff/v1/agents/{id}/reads/{stamp}`, `DELETE /api/bff/v1/agents/{id}/reads/{stamp}` | Own session, origin and CSRF. Allow one declared read for this connection or withdrawal | `agents` |
