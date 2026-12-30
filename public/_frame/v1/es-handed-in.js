@@ -12,7 +12,7 @@ export default {
   looked: (when) => `Mirado ${when}.`,
   never: "Todavía no se ha mirado.",
   loading: "Cargando lo que se ha entregado…",
-  none: ["No hay nada entregado", "Cuando alguien le diga «entrégala» a su agente, saldrá sola aquí y en tu Inicio, en «Te toca»."],
+  none: ["No hay nada entregado", "Cuando alguien le diga «entrégala» a su agente, saldrá sola aquí y en tu Inicio."],
   down: "No se ha podido leer lo que se ha entregado.",
   retry: "Reintentar",
   // Why «Mirar ahora» brought nothing new. What was there stays.
@@ -126,7 +126,7 @@ export default {
     not_found: "Esa versión ya no está. Pulsa «Mirar ahora».",
     other: "No se ha podido publicar. Prueba otra vez.",
     // What «Devolver» can be told.
-    another_version: "No se ha hecho nada: ha llegado otra versión mientras mirabas. Está en «Te toca».",
+    another_version: "No se ha hecho nada: ha llegado otra versión mientras mirabas. Está en Inicio.",
     notReturned: "No se ha podido devolver. Prueba otra vez.",
     already_published: "No se ha devuelto: esa versión ya está publicada.",
     already_returned: "Otra persona la ha devuelto antes.",
@@ -136,6 +136,6 @@ export default {
     not_published: "Ya no está publicada.",
     notWithdrawn: "No se ha podido retirar. Prueba otra vez.",
     holds_changed: "No se ha retirado: mientras mirabas ha cambiado quién la tiene o qué versión se usa. Prueba otra vez.",
-    unknown: "No se sabe si se ha guardado. Mira si sigue en «Te toca» antes de repetirlo.",
+    unknown: "No se sabe si se ha guardado. Mira si sigue en Inicio antes de repetirlo.",
   },
 };
