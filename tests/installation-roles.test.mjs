@@ -35,6 +35,20 @@ test("only an absent legacy matrix gets the example defaults", async t => {
   }
 });
 
+test("a tool in a role menu may share a retired page name without taking its place", async t => {
+  const file = join(await tempDir(t, "role-tools-"), "roles.json");
+  const roles = structuredClone(matrix);
+  for (const name of ["piezas", "estudio", "resultados", "planificador", "webs"]) {
+    roles.roles[1].menu = ["home", "tool:" + name];
+    await writeFile(file, JSON.stringify(roles));
+    const loaded = loadMatrix(file);
+    assert.deepEqual(loaded.roles[1].menu, roles.roles[1].menu);
+    assert.deepEqual(JSON.parse(publicRoles(loaded)).roles[1].menu, ["home"]);
+    roles.roles[1].menu = ["home", name];
+    assert.throws(() => validateMatrix(roles), /menu for repair/);
+  }
+});
+
 test("removed sections cannot be revived by old overrides or new writes", async () => {
   const store = new AccessStore({ query: async () => [{ role: "repair", section: "paid", level: "full" }] }, matrix);
   assert.deepEqual((await store.matrix()).repair, { home: "full" });
