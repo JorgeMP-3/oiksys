@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import pty
 import re
 import runpy
 import secrets
@@ -944,6 +945,28 @@ class Installation(unittest.TestCase):
         self.assertEqual((ended.exception.code, read[0][1], read[-1][1]), (3, "first\n", "last\n"))
         self.assertGreater(at["last"] - at["first"], 0.5)
         self.assertTrue(any("Sigue en marcha." in text for text in at), "it says so when what it runs writes nothing")
+
+    def test_a_terminal_that_goes_away_takes_nothing_from_what_goes_on(self):
+        """The one that waits shares the folders of the one that works: on its way out it must not tidy them."""
+        result = self.state.parent / "result"
+        pid, terminal = pty.fork()
+        if pid == 0:
+            try:
+                with tempfile.TemporaryDirectory(dir=self.state.parent) as folder:
+                    self.ops["detach"]()
+                    time.sleep(1)
+                    os.write(1, b"a step\n")
+                    time.sleep(1)
+                    result.write_text(str(Path(folder).is_dir()))
+            finally:
+                os._exit(0)
+        self.assertIn(self.ops["TEXT"]["detached"][:20].encode(), os.read(terminal, 4096))
+        os.close(terminal)
+        os.waitpid(pid, 0)
+        deadline = time.monotonic() + 10
+        while not result.exists() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        self.assertEqual(result.read_text(), "True")
 
     @patch("os.getuid", return_value=0)
     def test_somebody_who_asks_meanwhile_reads_the_step(self, _getuid):

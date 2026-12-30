@@ -1104,8 +1104,9 @@ def detach():
             return
         try:
             follow(pid, output)
-        except KeyboardInterrupt:
-            # The operation goes on. What this process would tidy on its way out is what the other one is using.
+        except (KeyboardInterrupt, OSError):
+            # Ctrl-C, or the terminal is gone. The operation goes on, and what this process would tidy on its way out is
+            # what the other one is using.
             os._exit(130)
 
 
