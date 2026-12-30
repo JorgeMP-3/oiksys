@@ -797,7 +797,7 @@ The agent may remember earlier answers.
 for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
 contains the date and time in the company zone. The reason remains private.
 
-**Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.0 or later. Give the person **Agentes → Editar**
+**Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.1 or later. Give the person **Agentes → Editar**
 and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora
 de una cita» in **Mi perfil**. Ask «Pasa la cita de la panadería al martes a las doce». Check the client, reason and both times
 in **Inicio**. Only «Mover la cita» there [changes the appointment](contracts/oiksys-proposals-v1.md#moving-an-appointment).
