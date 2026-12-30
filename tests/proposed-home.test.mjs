@@ -10,8 +10,8 @@ const body = { schema_version: SCHEMA, clients: [{ client: { id: LUMBRE, name: "
 test("each client has one row, that opens its page, and says how many wait and who proposes them", () => {
   const rows = proposedRows(body, { page });
   assert.deepEqual(rows.map(({ key, title, href, waits, client, proposal, actions }) => ({ key, title, href, waits, client: client.name, agent: proposal.program, actions })), [
-    { key: "proposed:" + LUMBRE, title: "Tu agente propone 8 cosas de Obrador Lumbre", href: `${page}?cliente=${LUMBRE}`, waits: true, client: "Obrador Lumbre", agent: "Agente · «Claude Code»", actions: ["open"] },
-    { key: "proposed:" + HOTEL, title: "Tu agente propone una cosa de Hotel Cala Surna", href: `${page}?cliente=${HOTEL}`, waits: true, client: "Hotel Cala Surna", agent: "Agente · «Codex»", actions: ["open"] }]);
+    { key: "proposed:" + LUMBRE, title: "Tu agente propone ocho datos de Obrador Lumbre", href: `${page}?cliente=${LUMBRE}&propuestas=1`, waits: true, client: "Obrador Lumbre", agent: "Agente · «Claude Code»", actions: ["open"] },
+    { key: "proposed:" + HOTEL, title: "Tu agente propone un dato de Hotel Cala Surna", href: `${page}?cliente=${HOTEL}&propuestas=1`, waits: true, client: "Hotel Cala Surna", agent: "Agente · «Codex»", actions: ["open"] }]);
   const { mine } = listsOf(rows, { now: new Date(at), timeZone: "Europe/Madrid" });
   assert.deepEqual(mine.map(({ id, rows }) => [id, rows.length]), [["today", 2]], "they wait for this person, so they are of today");
 });

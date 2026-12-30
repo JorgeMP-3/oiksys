@@ -15,7 +15,8 @@ const LIST = "/next/clientes/", ENGINES = browsers().filter(({ name }) => name !
 const HOTEL = newClientId(Buffer.alloc(16, 1)), id = (n) => `30000000-0000-4000-8000-00000000000${n}`;
 const FACTS = [["Quién aprueba", "Las piezas las aprueba Irene Salas.", "Irene Salas", "2026-12-14"], ["Cómo hablarle", "Prefieren que se les hable de tú.", "Irene Salas", null],
   ["Los viernes", "Los viernes no se le llama porque tiene médico.", null, null], ["Las fotos", "Las fotos son siempre suyas.", null, "2026-12-09"]];
-const block = (page) => page.locator(".ok-pt"), open = (page) => page.locator(".ok-pt-one.is-open"), lacks = (page) => page.locator(".ok-pt-lacks"), button = (at, name) => at.getByRole("button", { name, exact: true });
+const stage = (page) => page.locator(".ok-pt"), sentence = (page) => page.locator(".ok-pt-new .ok-pt-text"), title = (page) => page.locator("#ok-pt-now"), lacks = (page) => page.locator(".ok-pt-lacks"), here = (page) => page.locator(".ok-pt-here"), done = (page) => page.locator(".ok-done-place"), button = (at, name) => at.getByRole("button", { name, exact: true });
+const known = (page) => page.locator(".ok-known"), marks = (page) => page.locator(".ok-cl-who .ok-pt-list button").evaluateAll((all) => all.map((one) => one.dataset.is ?? (one.ariaCurrent ? "open" : "")));
 // Nothing decides about what has just opened, and a person does not press so soon.
 const calm = (page) => page.waitForTimeout(1000);
 
@@ -33,76 +34,83 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
   after(async () => { await browser?.close(); await demo?.close(); });
 
   test("Olga decides about each one, and the others have only what she kept", { timeout: LIMIT }, (t) => openOn(t, { browser, context, origin: demo.address, path: `${LIST}?rol=admin`, ready: ".ok-client" }, async ({ page, writes, api }) => {
-    const enter = async (at) => { await at.locator(".ok-client a", { hasText: "Hotel Cala Surna" }).click(); await lacks(at).waitFor(); };
+    const enter = async (at) => { await at.locator(".ok-client a", { hasText: "Hotel Cala Surna" }).click(); await at.locator(".ok-cl-known:not([aria-busy])").waitFor(); };
     await enter(page);
-    // One is open, with who said it and which day, and the others in their words.
-    assert.match(await block(page).innerText(), /Tu agente propone 4 cosas\s+Solo lo ves tú\. Lo que guardes lo leerán \d+ personas y sus agentes\./);
-    assert.match(await open(page).innerText(), /^Quién aprueba\s+Propuesta\s+Las piezas las aprueba Irene Salas\.\s+IS\s+Lo dijo Irene Salas, el 14 de diciembre\s+Sí, guardarlo\s*S?\s+Corregirlo\s*C?\s+Tirarlo\s*T?$/);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "nothing goes out at the side");
+    // What waits for her about this client says so in its page, and opens the place where each one is decided.
+    const way = page.locator('.ok-cl-main a[href*="propuestas=1"]').first();
+    await way.waitFor();
+    assert.match(await page.locator(".ok-cl-main").innerText(), /Tu agente propone cuatro datos de Hotel Cala Surna/);
+    await way.click();
+    await sentence(page).waitFor();
+    // One leads, with who said it and which day. The others are in sight, and where it would live, it has a dashed edge.
+    assert.match(await stage(page).innerText(), /^Tu agente propone cuatro datos de este cliente\s+Los dejó «Claude Code» .+\. Solo los ves tú\s+Seguir luego\s+Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+IS\s+Lo dijo Irene Salas, el 14 de diciembre\s+Sí, guardarlo\s*S?\s+Corregirlo\s*C?\s+Tirarlo\s*T?\s+Lo que guardes lo leerán \S+ personas, contigo, y sus agentes\.$/);
+    assert.match(await here(page).innerText(), /^Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+Propuesta\. Solo la ves tú$/);
+    assert.deepEqual([await marks(page), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], [["open", "", "", ""], true], "nothing goes out at the side");
     // What nobody has written, of the things that are worth knowing of anybody. The others wait already.
-    assert.deepEqual(await lacks(page).getByRole("button").allInnerTexts(), ["Cómo paga"]);
+    assert.deepEqual(await lacks(page).locator("li b").allInnerTexts(), ["Cómo paga"]);
     assert.deepEqual([(await api(`/api/bff/v1/clients/${HOTEL}/context`)).body.texts, writes], [[], []], "nothing is known yet");
 
     // The first one is taken back in time, and nothing has gone.
     await calm(page);
     await button(page, "Sí, guardarlo: Quién aprueba").click();
-    await block(page).getByText("Se guarda «Quién aprueba»").waitFor();
-    assert.deepEqual([await open(page).locator("h5").innerText(), await page.evaluate(() => document.activeElement.textContent)], ["Cómo hablarle", "Cómo hablarle"], "the next one opens, and the focus is on its name and not on its yes");
-    await button(page, "Deshacer: Quién aprueba").click();
-    assert.equal(await open(page).locator("h5").innerText(), "Quién aprueba");
+    await done(page).getByText("Se guarda «Quién aprueba»…").waitFor();
+    assert.deepEqual([await title(page).innerText(), await page.evaluate(() => document.activeElement.textContent), (await marks(page))[0]], ["Cómo hablarle", "Cómo hablarle", "going"], "the next one opens, and the focus is on its name and not on its yes");
+    await button(done(page), "Deshacer").click();
+    assert.equal(await title(page).innerText(), "Quién aprueba");
     await calm(page);
     assert.deepEqual(writes, []);
     // Kept, it is one more text of the client, with who said it.
     await button(page, "Sí, guardarlo: Quién aprueba").click(); await calm(page);
     await button(page, "Tirarlo: Cómo hablarle").click();
-    const known = page.locator(".ok-known");
-    await known.waitFor();
-    assert.match(await known.innerText(), /Quién aprueba[\s\S]+Las piezas las aprueba Irene Salas\.\s+Lo dijo Irene Salas, el 14 de diciembre\. Lo escribió Olga Ejemplo, .+ Lo confirmó Olga Ejemplo, /);
-    // The one with a private reason is looked at twice, and corrected.
-    await open(page).getByText("Puede ser algo privado. Léelo dos veces.").waitFor(); await calm(page);
+    await known(page).waitFor();
+    assert.match(await known(page).innerText(), /Quién aprueba[\s\S]+Las piezas las aprueba Irene Salas\.[\s\S]+Lo dijo Irene Salas, el 14 de diciembre/);
+    // The one with a private reason is looked at twice, and corrected where it is.
+    await stage(page).getByText("Puede ser algo privado. Léelo dos veces.").waitFor(); await calm(page);
     await button(page, "Corregirlo: Los viernes").click();
-    await page.getByLabel("Qué hay que saber").fill("Los viernes no se le llama.");
+    await page.getByLabel("El dato").fill("Los viernes no se le llama.");
     await page.getByLabel("Quién lo dijo").fill("Irene Salas");
-    assert.equal(await open(page).getByText("Puede ser algo privado").count(), 0);
-    await button(open(page), "Guardar lo mío").click();
-    await open(page).getByText("Las fotos son siempre suyas.").waitFor();
-    assert.match(await open(page).innerText(), /Se dijo el 9 de diciembre\. No se sabe quién/);
-    // Whoever leaves the page does not lose what they had decided.
+    assert.deepEqual([await stage(page).getByText("Puede ser algo privado").count(), await here(page).innerText().then((all) => all.includes("médico"))], [0, false]);
+    await page.getByLabel("El dato").press("Enter");
+    await stage(page).getByText("Las fotos son siempre suyas.").waitFor();
+    assert.match(await stage(page).innerText(), /Se dijo el 9 de diciembre\. No se sabe quién/);
+    // Whoever leaves the page does not lose what they had decided, and comes back to where they were.
     await page.reload();
-    await known.nth(1).waitFor();
-    assert.deepEqual(await known.locator("h4").allInnerTexts(), ["Quién aprueba", "Los viernes"]);
-    assert.match(await block(page).innerText(), /Tu agente propone una cosa/);
+    await known(page).nth(1).waitFor(); await sentence(page).waitFor();
+    assert.deepEqual([(await known(page).locator("h4").allInnerTexts()).sort(), await marks(page)], [["Los viernes", "Quién aprueba"], ["open"]]);
     // The last one went as the page was left, which this list does not always see. What the page shows now says that it arrived.
     assert.deepEqual([...new Set(writes)].map((path) => path.split("/").slice(-2).join("/")).slice(0, 2), [`${id(0)}/keep`, `proposed-texts/${id(1)}`]);
     const sent = writes.length;
 
     // One letter for each answer. Not while it is held down, nor where somebody writes, nor with its answers out of sight.
-    await open(page).scrollIntoViewIfNeeded(); await calm(page);
+    await page.locator(".ok-pt-do.is-new").scrollIntoViewIfNeeded(); await calm(page);
     await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "s", repeat: true, bubbles: true })));
     await page.keyboard.press("c");
     assert.equal(await page.evaluate(() => document.activeElement.value), "Las fotos son siempre suyas.", "to correct it is to be in its words");
-    await page.keyboard.type("st");
-    await button(open(page), "Dejarlo como estaba").click();
-    await page.keyboard.press("s");
-    await block(page).getByText("Se guarda «Las fotos»").waitFor();
-    await page.keyboard.press("Control+z");
-    await open(page).getByText("Las fotos son siempre suyas.").waitFor();
+    await page.keyboard.type("st"); await page.keyboard.press("Escape");
+    await sentence(page).getByText("Las fotos son siempre suyas.", { exact: true }).waitFor();
+    await page.keyboard.press("t");
+    await done(page).getByText("Se tira «Las fotos»…").waitFor();
+    assert.match(await stage(page).innerText(), /Lo último sale dentro de un momento[\s\S]+Falta saber cómo paga/);
     assert.equal(writes.length, sent, "and nothing of this one has gone");
+    await page.keyboard.press("Control+z");
+    await sentence(page).getByText("Las fotos son siempre suyas.", { exact: true }).waitFor(); await calm(page);
+    await button(page, "Tirarlo: Las fotos").click();
 
-    // What is missing is the way to write it.
-    await button(lacks(page), "Cómo paga").click();
-    assert.equal(await page.locator(".ok-ask input").inputValue(), "Cómo paga");
-    await page.locator(".ok-ask textarea").fill("A 30 días.");
-    await button(page.locator(".ok-ask"), "Guardar").click();
-    await lacks(page).getByRole("button", { name: "Cómo paga" }).waitFor({ state: "detached" });
+    // At the end, what nobody has written, with the place to write it.
+    await stage(page).getByText("Has tirado uno").waitFor();
+    assert.match(await stage(page).innerText(), /Tirado: Las fotos son siempre suyas\./);
+    await page.getByLabel("Nadie lo ha escrito aún.").fill("A 30 días."); await page.keyboard.press("Enter");
+    await stage(page).getByText("Ya sabemos lo que hacía falta").waitFor();
+    await button(page, "Ver el cliente").click();
+    await stage(page).waitFor({ state: "detached" });
+    assert.deepEqual([new URL(page.url()).search.includes("propuestas"), await page.locator('.ok-cl-main a[href*="propuestas=1"]').count()], [false, 0], "nothing waits any more");
 
-    // Bea has the client and reads what was kept, and nothing of what still waits.
+    // Bea has the client and reads what was kept, and nothing of what was proposed, nor by its address.
     const own = await browser.newContext(context), bea = await own.newPage(); t.after(() => own.close());
     bea.setDefaultTimeout(20_000);
-    await bea.goto(`${demo.address}${LIST}?rol=accounts`);
-    await enter(bea);
-    await bea.locator(".ok-known").nth(2).waitFor();
-    assert.deepEqual([await block(bea).count(), (await apiOf(bea)(`/api/bff/v1/clients/${HOTEL}/proposed-texts`)).body.waiting, (await apiOf(bea)("/api/bff/v1/proposed-texts")).body.clients], [0, [], []]);
+    await bea.goto(`${demo.address}${LIST}?rol=accounts&cliente=${HOTEL}&propuestas=1`);
+    await known(bea).nth(2).waitFor();
+    assert.deepEqual([await stage(bea).count(), (await apiOf(bea)(`/api/bff/v1/clients/${HOTEL}/proposed-texts`)).body.waiting, (await apiOf(bea)("/api/bff/v1/proposed-texts")).body.clients], [0, [], []]);
     assert.equal(await lacks(bea).getByRole("button").count(), 0, "whoever may not write reads what is missing");
   }));
 });
