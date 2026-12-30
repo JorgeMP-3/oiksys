@@ -11654,6 +11654,45 @@
         }
       }
     },
+    "/api/bff/v1/work-notices": {
+      "get": {
+        "operationId": "workNotices.read",
+        "summary": "Read my choice of mail when somebody is waiting for me",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "A preference of the signed-in person only.",
+        "responses": {
+          "200": { "description": "My choice", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkNotices" } } } },
+          "400": { "description": "Unexpected query" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Team member with own login required" },
+          "404": { "description": "Work mail unavailable here" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Service unavailable" }
+        }
+      },
+      "put": {
+        "operationId": "workNotices.choose",
+        "summary": "Turn my work notices on or off",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "Only the signed-in person can change their preference.",
+        "parameters": [
+          { "name": "Origin", "in": "header", "required": true, "schema": { "type": "string" } },
+          { "name": "X-CSRF-Token", "in": "header", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkNotices" } } } },
+        "responses": {
+          "200": { "description": "Saved choice", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkNotices" } } } },
+          "400": { "description": "Invalid choice or unexpected query" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Not a team member with own login, or Origin or CSRF check failed" },
+          "404": { "description": "Work mail unavailable here" },
+          "405": { "description": "Method not allowed" },
+          "413": { "description": "Body over 256 bytes" },
+          "415": { "description": "JSON required" },
+          "503": { "description": "Service unavailable" }
+        }
+      }
+    },
     "/api/profile": {
       "patch": {
         "operationId": "profile.patch_proposal",
@@ -18999,6 +19038,10 @@
       }
     },
     "schemas": {
+      "WorkNotices": {
+        "type": "object", "additionalProperties": false, "required": ["enabled"],
+        "properties": { "enabled": { "type": "boolean", "default": true } }
+      },
       "ToolSource": {
         "type": "object", "additionalProperties": false, "required": ["version", "commit"],
         "properties": { "version": { "type": "string" }, "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" } }
