@@ -1,5 +1,7 @@
 # Tools from GitHub
 
+**Block 5 of [the plan](plan.md#next) goes on from here.** On 30 December 2026 two invented people changed the same tool, and the second lost the work of the first without a warning. That comes first, with a way to turn all of it off.
+
 A plan of 29 December 2026. **All six parts are built, against a stand-in for GitHub:** [what it promises](contracts/oiksys-handed-in-v1.md), [what the kit does](../devkit/publishing.md) and [how to try it](../deploy/example/README.md#hand-in-a-tool). Nobody has tried them with the real one. [Parts 3 and 4](install.md#tools-handed-in-by-the-team) run on an installed company with invented data. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
 
 **Each tool is a private repository. The person never sees Git: their agent saves and hands in. In the portal, whoever administers tries, publishes and withdraws.**

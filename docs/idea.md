@@ -31,8 +31,8 @@ flowchart TB
   end
   people(["People"]) -- "through the portal" --> core
   agents(["Their AI agents"]) -- "through a door of their own" --> core
-  core --> made["<b>2 · Applications made for OikSys</b><br>Citas, Campañas, Anuncios,<br>and those that people make"]
-  core --> joined["<b>2 · Programs that already exist</b><br>connected, such as Plane"]
+  core --> made["<b>2 · Applications joined whole</b><br>Citas, Campañas, Anuncios,<br>and those that people make"]
+  core --> joined["<b>2 · Programs that go on being themselves</b><br>connected, such as Plane, or only linked"]
   around["<b>3 · What goes round them</b><br>Installer, backups, kit"] -.- core
 ```
 
@@ -56,10 +56,13 @@ The base that every company needs. It is nine pieces, in three groups:
 
 ### 2. The applications
 
-They rest on the Core, and each company installs the ones it wants. There are two kinds:
+They rest on the Core, and each company installs the ones it wants. There are three kinds, and what tells them apart is who decides, not who wrote them:
 
-- **Made for OikSys.** People, permissions and clients are already there for them. Some come from this project: Citas (appointments), Campañas (approving designs) and Anuncios (the figures of adverts). Others are made by the people of a company with their own agent.
-- **Programs that already exist.** They are connected by a link, by sharing data or as each one allows, and keep what is theirs. The first is Plane, a free program for tasks.
+- **Joined whole** («Integrada»). OikSys decides who gets in, and people, permissions and clients are already there. Some come from this project: Citas (appointments), Campañas (approving designs) and Anuncios (the figures of adverts). Others are made by the people of a company with their own agent, or are programs with open code that were joined.
+- **Connected** («Conectada»). The other program decides, and OikSys shares something with it. The first is Plane, a free program for tasks.
+- **Linked** («Enlace»). OikSys only opens it.
+
+**What a program already does is not built again.** It is connected or linked.
 
 ### 3. What goes round them
 
@@ -69,13 +72,14 @@ They rest on the Core, and each company installs the ones it wants. There are tw
 
 ## What works today
 
-**On 29 December 2026 OikSys is in development, and no company uses it.** Everything has been tried with invented data only.
+**On 30 December 2026 OikSys is in development, and no company uses it.** Everything has been tried with invented data only.
 
 | | |
 |---|---|
-| **Works** | Seven pieces of the Core: portal, people and permissions, clients, context, agents, requests and record. The installer, the backups and the application Citas. Plane is connected: its tasks are seen and finished from OikSys |
-| **Half made** | Tools: there is a catalogue without a screen, and agents do not see the applications that a company installs |
-| **Under way** | Campañas and Anuncios |
+| **Works** | Seven pieces of the Core: portal, people and permissions, clients, context, agents, requests and record. The installer, the backups and the applications Citas and Campañas. Plane is connected: its tasks are seen and finished from OikSys, also by an agent when its person says yes |
+| **Half made** | Tools: agents reach Plane and Citas, and no other program yet. Handing in what a team makes works against a stand-in for GitHub |
+| **Under way** | Closing and tidying what is made. Then the new portal, and one door for agents to every program |
+| **Stopped** | Anuncios, by the owner |
 | **Not started** | Skills |
 | **Later** | Installing the applications that people make. An agent can already make one with the kit and try it on a computer, but for now a company installs only those of this project. Connecting ClickUp, another program for tasks |
 
