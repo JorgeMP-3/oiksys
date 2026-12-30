@@ -37,7 +37,7 @@ One line for each day, agent, application and same clients, from [`oiksys_app_re
 One line for each change, from the two places where one waits for a yes: [one task](oiksys-task-proposals-v1.md) and
 [a list with one yes](oiksys-proposals-v1.md). **The yes, the doing and the result are three things,** and each one is said only if it is written down.
 
-`yes_at` is the last yes, always of its own person, or `null`: nobody has said it. `at` is when it came to its `state`:
+`yes_at` is the last yes, always of its own person, or `null`: nobody has said it, or they took it back before anything began. `at` is when it came to its `state`:
 
 | `state` | What is known |
 |---|---|

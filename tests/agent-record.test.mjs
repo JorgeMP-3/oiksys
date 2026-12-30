@@ -81,6 +81,9 @@ test("nobody said yes in its day, it stopped being valid before, or the company 
 test("the yes of now is being done until a minute has gone by", () => {
   const rows = [{ proposal_id: "a", event: "prepared", at: 0 }, { proposal_id: "a", event: "approved", at: 1000 }];
   assert.deepEqual([30_000, 62_000].map(now => folded(rows, now)[0].state), ["doing", "unknown"]);
+  // A yes that its person took back before anything began is no yes: it waits as before, and it can be said again.
+  const undone = [...rows, { proposal_id: "a", event: "undone", at: 4000 }], [back] = folded(undone, 5000), [again] = folded([...undone, { proposal_id: "a", event: "approved", at: 6000 }], 7000);
+  assert.deepEqual([back.state, back.yes, again.state, again.yes], ["waiting", null, "doing", 6000]);
 });
 
 test("the letters that an agent read and the reply that it prepared have no client, and nobody finds them here", () => {
