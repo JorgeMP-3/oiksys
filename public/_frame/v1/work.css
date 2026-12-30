@@ -280,6 +280,9 @@
   .ok-topbar .ok-search-box { flex-basis: 8rem; }
   /* With a button of its own, the date goes too, and of the search only its sign is left. */
   .ok-topbar:has(.ok-band-action:not([hidden])) .ok-topbar-day { display: none; }
+  .ok-topbar .ok-band:has(.ok-band-action:not([hidden])) { min-width: 11.5rem; }
+  .ok-topbar:has(.ok-topnav-here) :is(.ok-topnav > ul > li > a, .ok-topnav-more > summary) { padding-inline: 0.5rem; }
+  .ok-topbar:has(.ok-topnav-here) :is(.ok-topnav > ul > li > a, .ok-topnav-more > summary)::after { inset-inline: 0.5rem; }
   .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-box { min-width: 3rem; }
   .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-open { gap: 0; }
   .ok-work .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-box kbd { display: none; }
