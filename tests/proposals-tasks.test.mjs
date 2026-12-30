@@ -96,6 +96,89 @@ test("a name is nobody when it is of two or looks like another, and an agent can
   assert.deepEqual(await lists(), []);
 });
 
+test("what is refused of a task, or because there is no room, is the same for any name and counts none", { timeout: 90_000 }, async (t) => {
+  const { company, owner, agent, connect } = await agency(t, start, { projects: work() }), { plane } = company;
+  await connect(owner, people[0]);
+  const said = async (item, to) => { const before = plane.asked.length, { status, body } = await company.prepare(agent, { tasks: [{ item, to }] }, HAND); return [status, body.error?.code, body.reason ?? null, plane.asked.length - before].join(" "); };
+  const counted = async () => (await company.db.query("SELECT count(*)::int AS n FROM oiksys_handover_attempts"))[0].n;
+  // Of somebody else, not there, shared and finished: of Lucía, who could receive them, and of nobody. The same is asked of Plane.
+  for (const [item, reason] of [[at(bookshop, 73), "not_theirs"], [at(bookshop, 999), "not_theirs"], [at(bookshop, 72), "shared"], [at(cafe, 81), "is_over"]]) {
+    const [right, nobody] = [await said(item, "Lucía"), await said(item, "Rosa")];
+    assert.match(right, new RegExp(`^409 refused ${reason} [1-9]$`));
+    assert.equal(nobody, right);
+  }
+  // With the task right, a name of nobody is said as before.
+  assert.equal(await counted(), 0);
+  assert.match(await said(at(bookshop, 70), "Rosa"), /^404 not_found  [1-9]$/);
+  assert.equal(await counted(), 1);
+  for (const item of [at(bookshop, 70), at(bookshop, 71), at(cafe, 80)]) assert.equal((await company.prepare(agent, { tasks: [{ item }] }, FINISH)).status, 200);
+  for (const name of ["Lucía", "Rosa", "Roble", "Mateo"]) assert.equal(await said(at(bookshop, 70), name), "429 proposal_limit  0");
+  assert.equal(await counted(), 1);
+});
+
+test("each name of nobody counts, also several in one call, and a right one never does", { timeout: 90_000 }, async (t) => {
+  const { company, owner, member, agent, connect, set, a, b } = await agency(t, start, { projects: work() });
+  const said = async (...tasks) => { const { status, body } = await company.prepare(agent, { tasks: tasks.map(([item, to]) => ({ item, to })) }, HAND); return [status, body.error?.code, body.reason ?? ""].join(" ").trim(); };
+  const counted = async () => (await company.db.query("SELECT count(*)::int AS n FROM oiksys_handover_attempts"))[0].n;
+  // Lucía is right and has not connected her account: whatever is answered of the task, her name is no guess.
+  for (let n = 0; n < 6; n++) assert.equal(await said([at(bookshop, 70), "Lucía"]), "409 refused cannot_receive");
+  assert.equal(await counted(), 0);
+  await connect(owner, people[0]);
+  // The one that is right does not count beside the others, and one that is said twice is one.
+  await said([at(bookshop, 70), "Lucía"], [at(bookshop, 71), "Rosa"], [at(cafe, 80), "Rosa"]);
+  assert.equal(await counted(), 1);
+  // One that is right for a client that she sees, and not for the other one, is of nobody there.
+  await set([grant(owner.id, [a])]);
+  assert.deepEqual([await said([at(cafe, 80), "Lucía"]), await counted()], ["404 not_found", 2]);
+  assert.deepEqual([await said([at(bookshop, 70), "Olga"], [at(bookshop, 71), "Rita"], [at(cafe, 80), "Paz"]), await counted()], ["404 not_found", 5]);
+  assert.equal(await said([at(bookshop, 70), "Lucía"]), "429 too_many_names");
+  await company.db.run("UPDATE oiksys_handover_attempts SET at=at-600001");
+  assert.equal(await said([at(bookshop, 70), "Lucía"]), "200");
+});
+
+test("before finishing, its person reads that a task is of several people and which steps of a piece are open, and the agent does not", { timeout: 90_000 }, async (t) => {
+  const { company, agent, lists } = await agency(t, start, { projects: work() }), { tasks } = company.plane.projects[bookshop], step = (n, name, more = {}) => ({ ...tasks.find(({ id }) => id === uuid(7, 51)), id: uuid(7, n), name, created: n, ...more });
+  // One that is over, and one of another piece, that has more than fit.
+  tasks.find(({ id }) => id === uuid(7, 52)).state = "Hecha";
+  tasks.push(...Array.from({ length: 8 }, (_, n) => step(100 + n, `Foto ${n + 1}`, { parent: uuid(7, 71) })));
+  const asked = await company.prepare(agent, { tasks: [PIECE, at(bookshop, 72), at(bookshop, 51), at(bookshop, 71), at(cafe, 80)].map((item) => ({ item })) }, FINISH);
+  assert.equal(asked.status, 200, JSON.stringify(asked.body));
+  assert.doesNotMatch(JSON.stringify(asked.body), /Revisión|varias|notes/);
+  assert.deepEqual((await lists())[0].parts.map(({ items: [{ title, notes }] }) => [title, notes]), [["Cartel de otoño", ["Pasos sin terminar: Guion y Revisión"]], ["Fotos de la obra", ["Es de varias personas"]],
+    ["Guion · Cartel de otoño", undefined], ["Pedir la chapa", ["Pasos sin terminar: Foto 1, Foto 2, Foto 3, Foto 4, Foto 5 y 3 más"]], ["Llamar al perito", undefined]]);
+  // What cannot be read is not taken for nothing.
+  company.plane.fault = ({ path }) => (path.endsWith("/work-items/") ? 500 : null);
+  assert.equal((await company.prepare(agent, { tasks: [{ item: at(bookshop, 70) }] }, FINISH)).status, 503);
+  assert.equal((await lists()).length, 1);
+});
+
+test("whoever was taken out of the project only in Plane receives nothing, nor when they come back", { timeout: 90_000 }, async (t) => {
+  const { company, owner, member, agent, connect, lists, decide, until } = await agency(t, start, { projects: work() }), { plane } = company;
+  await connect(owner, people[0]);
+  assert.equal((await company.prepare(agent, { tasks: [{ item: at(bookshop, 70), to: "Lucía" }, { item: at(cafe, 80), to: "Lucía" }] }, HAND)).status, 200);
+  plane.projects[bookshop].left = [ownerThere];
+  assert.equal((await decide(member, (await lists())[0], "approve")).status, 200);
+  assert.deepEqual(outcomes(await until(ended)), [["stopped", "cannot_receive", ["none"]], ["done", null, ["done"]]]);
+  plane.projects[bookshop].left = [];
+  await new Promise((go) => setTimeout(go, 1500));
+  assert.deepEqual([found(plane, at(bookshop, 70)).assignees, changes(plane).length], [[memberThere], 1]);
+});
+
+test("a change that Plane saves late is sent once, and does not close again what somebody opened", { timeout: 60_000 }, async (t) => {
+  const { company, member, agent, lists, decide, until } = await agency(t, start, { projects: work() }), { plane } = company, item = at(bookshop, 70);
+  let saved, n = 0;
+  const first = new Promise((go) => { saved = go; });
+  plane.before = async ({ method }) => { if (method === "PATCH" && ++n === 1) await new Promise((go) => setTimeout(go, 9000)); };
+  plane.after = ({ method }) => { if (method === "PATCH" && found(plane, item).state === "Hecha") saved(); };
+  assert.equal((await company.prepare(agent, { tasks: [{ item }] }, FINISH)).status, 200);
+  assert.equal((await decide(member, (await lists())[0], "approve")).status, 200);
+  assert.deepEqual(outcomes(await until(ended)), [["done", null, ["done"]]]);
+  Object.assign(found(plane, item), { state: "En curso", updated_at: "2026-12-30T12:00:00.000000Z" });
+  await first;
+  await new Promise((go) => setTimeout(go, Math.max(0, n > 1 ? 4000 : 200)));
+  assert.deepEqual([found(plane, item).state, n], ["En curso", 1]);
+});
+
 test("a reply that is lost is looked for and nothing is done twice, and somebody else's change after it is not undone", { timeout: 120_000 }, async (t) => {
   const { company, member, wire, agent, lists, decide, until } = await agency(t, start, { projects: work() }), { plane } = company;
   const yes = async (...items) => { const said = await company.prepare(agent, { tasks: items.map((item) => ({ item })) }, FINISH); assert.equal(said.status, 200, JSON.stringify(said.body)); assert.equal((await decide(member, (await lists())[0], "approve")).status, 200); };

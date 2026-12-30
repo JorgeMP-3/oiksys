@@ -4,7 +4,7 @@ A connected agent can leave a change **prepared** in any program that declares i
 everything that is going to be done and says yes **once**. OikSys then does it, piece by piece, and finishes what
 was cut without asking again. An agent never says yes, by any way.
 
-**State:** Tareas 1.9.0 offers copying a piece with its steps and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment). (T) marks what a test proves, in
+**State:** Tareas 1.10.0 offers copying a piece with its steps and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment). (T) marks what a test proves, in
 `tests/proposals-company.test.mjs` unless another one is named.
 
 ## 1. The card
@@ -97,7 +97,8 @@ the person reads the whole name before the yes: «Benimar». A client that does 
 that fits two give the same 404, and so does a task of a project that they do not have (T).
 
 Then it posts `{"input"}` to `prepare` of the program, with the [pass of an agent](oiksys-identity-v1.md#the-pass) that says the
-operation. In that input each client and each person is already its identifier. `/me` gives for that pass only the clients that were named. The
+operation. In that input each client and each person is already its identifier, or null for a name of a person that is of nobody. The program says
+what is wrong with everything else first, and with a person last, as `cannot_receive`: so nothing that it says of a task depends on the name. `/me` gives for that pass only the clients that were named. The
 program reads what there is **now** and answers what would be done. What the agent says of a task is never shown as if it was so.
 
 ```json
@@ -112,28 +113,30 @@ program reads what there is **now** and answers what would be done. What the age
 A **part** is what is done in one go, in one client. `do` and `seal` are of the program: the portal keeps them and
 gives them back as they were. `seal` says what each thing has to be, so that the program and its way out can tell
 whether it is still what was seen. `without` says what does not go: `person`, `label`, `pictures`, `mentions` and `links`.
+`notes`, that a thing may have, is up to three sentences of the program that its person should read before the yes: «Es de varias personas».
 In `who`, `name` is how the program calls that person and `person` is who they are in OikSys, or null when it does not know. When the
 input names people, each part also has `people`, the identifiers of the ones that it is for, only among the ones that were named for that client.
 
 The agent gets `{"result": "prepared", "operation", "subject", "things", "until", "clients": [{"name", "things", "without"}]}`. There
-`without` is only yes or no: who does not go, by name, is for its person.
+`without` is only yes or no: who does not go, by name, is for its person, and so are the `notes`.
 
 **A name of a person.** Accents and capitals do not matter, and whole words of a name are enough when they are of only one person of the
 company: «Lucía». The whole name is read before the yes. A name is of nobody, with the same 404, when it is of the person who asks, when
 somebody else is called the same or would look the same on a screen (an accent, a letter of another alphabet, a character that is not seen),
-or when that person does not reach the client in that program. Each name that does not match counts, and it is written down before anybody is looked for: after five in ten
-minutes that connection gets 429 `too_many_names`, also for a right one. Only an identifier, the person, the connection and the time are kept.
+or when that person does not reach the client in that program. The limits of lists, and then what is asked for, are looked at before any name: their refusals are
+the same whoever is named, and nothing is counted. Only when all of that is right a name is said to be of nobody, and then each one counts: six in one call are six. A right one
+never does, whatever its answer is. After five in ten minutes that connection gets 429 `too_many_names`, also for a right one. Only an identifier, the person, the connection and the time are kept.
 If somebody is called another way, or another person comes to look the same, a list that waits is not shown any more (T, `tests/proposals-tasks.test.mjs`).
 
 | It answers | When |
 |---|---|
 | 400 `invalid_request`, with `field` | The input is not the one of the card. `field` says where: `copies.0.due` |
-| 404 `not_found` | The consent is not there, or a client or a person that was named is of nobody, of two or out of the reach of this person. It never says which |
+| 404 `not_found` | The consent is not there, or a client or a person that was named is of nobody, of two or out of the reach of this person. It never says which. A person, only once the limits and the rest of the change have been looked at |
 | 409 `refused`, with `reason` | It cannot be done like that, and the clients were right. `no_project` and `no_permission`, with the `client`, that this person sees, and `too_many` are of the portal. Tareas has `no_kinds` and `kinds_unreadable`, when the company [has not said its kinds of piece](oiksys-plane-tasks-v1.md#the-kinds-of-piece) or the file cannot be read, `not_theirs`, of a task of somebody else or that is not there, `same_client`, `repeated`, `is_over`, `only_inside`, `shared`, `cannot_receive`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
 | 409 `already_proposed` | The same change waits for a yes, or is being done, also with its clients or tasks in another order |
 | 409 `program_off` | The company has the program [turned off for agents](oiksys-app-reads-v1.md#company-switches). Only for whoever could do it: the permission, the client and the consent are looked at first (T) |
 | 429 `proposal_limit` | A list waits for 24 hours. There are five waiting for each person, three for each connection, and twenty and ten prepared in a day |
-| 429 `too_many_names` | Five names of people that did not match, in ten minutes, from this connection |
+| 429 `too_many_names` | Five names of people that were of nobody, in ten minutes, from this connection |
 | 429 `try_later` | The program outside, or its way out, admits no more from an agent in this minute |
 
 ## 3. The yes
@@ -216,21 +219,28 @@ and what was waiting there when the portal is updated ends as expired.
 
 | It is not prepared | When |
 |---|---|
-| 404 | The task is not there, or is not of whoever asks |
+| `not_theirs` | The task is not there, or is not of whoever asks: which of them is not said. In a project of no client of theirs it is 404 `not_found` |
 | `is_over` | It is already finished or cancelled |
 | `only_inside` | The project has several states that finish a task, so only a person can choose, in Plane |
 | `shared` | Somebody else has it too: handing it over would take it from them |
-| `cannot_receive` | The person who was named has not connected their account, is not in that project of Plane, or does not reach it in Tareas |
+| `cannot_receive` | The person who was named has not connected their account, is not in that project of Plane, or does not reach it in Tareas. It is looked at when every task of the list is right (T) |
 | `repeated` | The same task twice |
+
+Before the yes, and only for its person, Inicio also says what the page of Tareas says of a task that is going to be finished: «Es de varias personas», and of a piece,
+«Pasos sin terminar: Guion y Revisión», as they were when it was prepared (T). Neither stops it: finishing a piece does not finish its steps.
 
 The `seal` of a task that is already there says which one it is, its `revision`, its `state` and its `people`, all as they were read, and `change`: the only field that will
 change, with its value. To hand over it has `to`, who receives it. Tareas reads the task again and changes it only if all of that is still so.
 If it already is as it was going to be, it is `done` and nothing leaves. The way out compares it too, with the last time that this part read the task,
 and to hand over it checks that `people` of `/me` still has whoever receives it and that the account is the one that they have connected now.
+Tareas asks Plane again who is in the project. Whoever was taken out of it only there gets nothing: that part stops with `cannot_receive`, and nothing is sent if they come back (T).
 A task that OikSys finished and somebody opens again afterwards stays open, also when the answer had been lost (T, `tests/proposals-tasks.test.mjs`, `tests/way-out.test.mjs`).
 
-**What cannot be avoided.** Plane does not say whether a task has changed in the moment between that last reading and the change. Plane replaces the whole list of
-who has a task, so somebody who is added to it in that instant loses it.
+**What cannot be avoided.** Plane does not say whether a task has changed in the moment between that last reading and the change. Normally it is some milliseconds,
+**and up to 10 seconds if everything is slow:** a change leaves in the first six of a request, and is waited for four. Plane replaces the whole list of
+who has a task, so somebody who is added to it in that moment loses it.
+When nobody knows whether Plane saved a change, it is looked at every three seconds and not sent again for 30. A second one, that was not needed, would close again
+a task that somebody had opened meanwhile (T).
 
 ### Moving an appointment
 
