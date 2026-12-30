@@ -73,7 +73,8 @@ for (const { name, launch, context } of browsers(["computer"])) {
     });
 
     open("after «Visto» with the keyboard, the next rows are not behind the line that says it", { width: 720, height: 450 }, "/next/?rol=admin&ver=llegado", ".ok-row", async ({ page }) => {
-      await page.locator(".ok-row-main").first().press("Enter");
+      // What an agent tells is what is seen here.
+      await page.locator('.ok-turn[data-key^="agents:"] .ok-row-main').first().press("Enter");
       await page.locator(".ok-lead-do button", { hasText: "Visto" }).first().focus();
       await page.keyboard.press("Enter");
       await page.waitForSelector(".ok-done");

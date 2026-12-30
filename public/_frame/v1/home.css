@@ -293,7 +293,8 @@
   .ok-ruler ul { display: grid; gap: 0.875rem; }
   .ok-ruler li { position: relative; inset: auto; width: auto; padding-left: 0.875rem; }
   .ok-ruler li::before { inset: 0 auto 0 0; height: 100%; background: var(--ok-accent); }
-  .ok-theirs ul, .ok-programs ul { grid-template-columns: 1fr 1fr; }
+  /* Two in each line, or one with very large letters. */
+  .ok-theirs ul, .ok-programs ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7.75rem, 40%)), 1fr)); }
   .ok-theirs-see { height: 11.25rem; }
   /* While it is read, the one that leads holds the page: the list comes under it with everything else, and nothing is pushed. */
   .ok-lead.is-coming { align-content: start; min-height: calc(100svh - 11rem); }
@@ -307,6 +308,10 @@
   .ok-lead:not(.is-whole) { grid-template-columns: minmax(0, 1fr) auto; }
   .ok-lead[data-kind="picture"] .ok-lead-sheets { --h: min(24rem, calc(44cqi / var(--r))); }
 }
+/* What has just been done stays at the foot until it is closed: the end of each part can be brought out from under it. */
+.ok-home:has(.ok-done) > .ok-home-under, .ok-work[data-ok-open] .ok-home:has(.ok-done) > .ok-home-lead > .is-whole { padding-bottom: 11rem; }
+@media (min-width: 60rem) { .ok-home:has(.ok-done) > .ok-turns { padding-bottom: 11rem; scroll-padding-bottom: 5rem; } }
+@media (max-width: 59.99rem) { .ok-work[data-ok-open] .ok-home:has(.ok-done) > .ok-home-lead { padding-bottom: 11rem; } }
 @media (prefers-reduced-motion: no-preference) {
   .ok-lead { animation: ok-lead-in 0.18s ease-out; }
   @keyframes ok-lead-in { from { opacity: 0.35; } }
