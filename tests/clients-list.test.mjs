@@ -160,7 +160,8 @@ async function before(db) {
 }
 /** The company goes from the version before to this one, up to the moment when the portal starts. */
 async function update(db) {
-  for (const table of ["tool_connection_audit", "oiksys_tool_returns", "oiksys_handover_attempts", "oiksys_task_proposals", "oiksys_task_proposal_log", "oiksys_app_read_grants", "oiksys_app_reads", "problem_deletions", "problem_receipts", "problem_pictures", "problem_messages", "problems", "oiksys_request_log", "oiksys_requests", "oiksys_clients_list"]) await db.run("DROP TABLE " + table);
+  await db.run("ALTER TABLE oiksys_identity_audit DROP COLUMN departure");
+  for (const table of ["departure_checks", "departure_programs", "tool_connection_audit", "oiksys_tool_returns", "oiksys_handover_attempts", "oiksys_task_proposals", "oiksys_task_proposal_log", "oiksys_app_read_grants", "oiksys_app_reads", "problem_deletions", "problem_receipts", "problem_pictures", "problem_messages", "problems", "oiksys_request_log", "oiksys_requests", "oiksys_clients_list"]) await db.run("DROP TABLE " + table);
   await db.run("ALTER TABLE tool_registry DROP COLUMN repository, DROP COLUMN withdrawn_at, DROP COLUMN withdrawn_by");
   await db.run("ALTER TABLE tool_bundles DROP COLUMN source_commit, DROP COLUMN published_by, DROP COLUMN published_at");
   await db.run("DELETE FROM schema_migrations WHERE version >= 40");
