@@ -1,8 +1,8 @@
 # Four first screens
 
-Read it when you lay out a whole page. They are drawn for a computer of 1440 × 900, and they are a start, not a mould.
+Read it when you lay out a whole page. They are drawn for a computer of 1440 × 900, and they are a start, not a mould. On a phone they are one column: the lead, what waits, the rest.
 
-On 30 December 2026 the owner chose direction A, «La portada», for Inicio and for the page of a client, with the computer first. The two first screens below are its layout. Whoever builds them moves their CSS to [pieces.md](pieces.md).
+On 30 December 2026 the owner chose direction A, «La portada», for Inicio and for the page of a client, with the computer first. The two first screens below are its layout. Whoever builds them moves their CSS to [pieces.md](pieces.md). The list at one side, the piece that opens over the page and the keys on the buttons were seen in Basecamp, ClickUp, Frame.io, Attio and Orca.
 
 ## The start of the day
 
@@ -42,6 +42,27 @@ A client, a project, a person. The question: who are they, how is it going, and 
 
 - The two sides stay while the work passes between them: the telephone is always in sight.
 - At 1280 px the sides are 284 and 336 px wide. On a wide screen the work grows and the sides grow little.
+
+## The same two in the owner's window
+
+It measures 3440 × 1409 px. From 2200 px wide and 900 high nothing is below: what was under the lead goes beside it, and the page does not scroll.
+
+```text
+┌ LEAD, the whole height ────────────────────────┬ what waits ─────┬ day ─────────── agent, me ┐
+│ The fact,              ┌─────────────────────┐ │▓[picture] open ▓│ Hoy  9 ──●── ▌12:30 ▌17:15│
+│ up to 110 px           │ the picture,        │ │ [picture] 94 px │ Tus clientes   [▭][▭][▭]  │
+│ (face) …               │ 1060 px high        │ │ [face]          │ Aprobado       [▯][▭][▯]  │
+│ [Verlo en grande]      └─────────────────────┘ │ [date]          │ Aplicaciones              │
+└────────────────────────────────────────────────┴─────────────────┴───────────────────────────┘
+┌ WHO ───────┬ LEAD, tint ──────────┬ the work ──────────────────────────┬ WHAT WE KNOW ───────┐
+│ telephone  │ [picture]            │ El trabajo      [▭▭▭][▯][▭▭][▯]    │ all of it, without  │
+│            │ The fact, large      │ Lo que falta por hacer             │ scrolling           │
+└────────────┴──────────────────────┴────────────────────────────────────┴─────────────────────┘
+```
+
+- Of its 3440 px, the list takes 520 and the day 1190. The lead has the rest.
+- What opens over the page is 2560 px wide at most, so that its buttons stay near the picture. From 1680 px the two versions are seen side by side.
+- In dark, the lead of a person is deep teal and the proposal of an agent is black.
 
 ## A list
 
