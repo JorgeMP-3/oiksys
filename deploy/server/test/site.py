@@ -2955,7 +2955,7 @@ class Installation(unittest.TestCase):
         source.mkdir(exist_ok=True)
         known = ["identidad:person"]
         # A release with the requests of people and not yet those of their agents has `requests.mjs` and not the scope.
-        for file, scope in (("context.mjs", "context:read"), ("requests.mjs", None), ("requests-agent.mjs", "requests:agent"), ("app-reads.mjs", "apps:read"), ("task-proposals.mjs", "apps:propose")):
+        for file, scope in (("context.mjs", "context:read"), ("proposed-texts.mjs", "context:propose"), ("requests.mjs", None), ("requests-agent.mjs", "requests:agent"), ("app-reads.mjs", "apps:read"), ("task-proposals.mjs", "apps:propose")):
             (source / file).touch()
             known += [scope] * bool(scope)
             module.configure(self.state, "test", self.ops["door"]())
