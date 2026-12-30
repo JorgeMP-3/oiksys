@@ -9,8 +9,8 @@ A [task proposal](oiksys-task-proposals-v1.md) needs separate consent. No change
 
 When a person lacks an application permission for a change, discovery may add `missing_permissions`.
 Each entry contains only the application's display name `app`, the change's `purpose` and the exact
-`permission` label from Administración. The program must be enabled, already listed by this connection
-and readable for at least one active client. No client, person, operation ID, input or tool is disclosed
+`permission` label from Administración. The program must be enabled and already listed by this connection.
+For a client-scoped program it must also be readable for an active client. No client, person, operation ID, input or tool is disclosed
 by the hint. Only `changes` lists callable changes. The connector asks the agent to explain that an
 administrator grants the named permission. Missing consent or a read-only connection alone never
 implies the person lacks an application permission.
