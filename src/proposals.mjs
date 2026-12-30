@@ -321,6 +321,8 @@ export class Proposals {
       const work = this.#each(person).catch(() => {}).finally(() => { this.#working.delete(person); return this.#again(); });
       this.#working.set(person, work);
     }
+    // What another portal was doing when it stopped is of nobody until its time is over.
+    if (!this.#working.size) await this.#again();
   }
   async #again() {
     if (this.#closed) return;
