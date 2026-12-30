@@ -70,7 +70,7 @@ export function changesView({ changes, timeZone, close }) {
       ${parts[0].reply ? mailReply(list, kind, changes, doing || off) : kind.each ? byClient(parts).map((those) => together(those, list, going)) : parts.map((one) => part(one, list, one === going))}
       ${problem ? problemLine(T.problems[problem]) : nothing}
       ${state === "approved" && !held ? nothing : html`<footer class="ok-change-foot">
-        ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : parts[0].reply?.ready === false ? kind.offline : kind.will(all, where)}</p>` : nothing}
+        ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : parts[0].reply?.ready === false ? kind.offline(parts[0].reply) : kind.will(all, where)}</p>` : nothing}
         <div class="ok-known-do">${held ? does("undo", T.undo, "quiet") : waits ? html`${parts[0].reply?.ready === false ? nothing : does("approve", kind.yes(all), "primary")}${does("discard", T.discard, "quiet")}` : does("read", T.understood, "primary")}</div>
       </footer>`}
     </article>`;
