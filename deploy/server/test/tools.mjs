@@ -87,7 +87,15 @@ export async function toolsWalk({ admin, employee, origin, step }) {
   assert.ok(!existsSync(state + "/tools"));
   assert.equal((await owner(api)).status, 404);
   assert.equal((await owner("/auth/session")).body.capabilities.herramientas, false);
-  at("Enable tools, confirm isolation and hand in a private repository");
+  at("Enable tools without a token, for an owner to connect GitHub");
+  await park();
+  assert.match(run(cli, "tools"), /Un propietario conecta GitHub en Administración/);
+  await home(admin);
+  const nobody = (await owner(connection)).body;
+  assert.deepEqual([nobody.by, nobody.organisation, nobody.state, nobody.can_connect], [null, null, "not_connected", true]);
+  assert.equal((await owner(api)).body.state, "not_connected");
+  assert.match(run(cli, "tools"), /ya están activadas/);
+  at("Read with a token, confirm isolation and hand in a private repository");
   await park();
   const scratch = mkdtempSync("/var/lib/oiksys-test-"), original = revision();
   let connected = false;

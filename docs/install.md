@@ -210,7 +210,7 @@ Playwright Chromium. From the repository root, run as root under the machine's h
 node deploy/server/test/tools.mjs
 ```
 
-This installs a fresh lab, uses the local Git stand-in, enables tools through the operator command and walks the
+This installs a fresh lab, uses the local Git stand-in, enables tools through the operator command, without a token and then with one, and walks the
 administrator and colleague through the browser. It builds a tool with the kit, checks the refusal of a hand-edited
 page at phone width, then publishes the same tool with the ordinary build. It connects the organisation as an owner does and leaves the token without effect. It updates to a second local commit of the same source, backs up,
 moves the original away, restores into the empty state directory, rolls back and goes back to a token. Each time it reads from the Git
