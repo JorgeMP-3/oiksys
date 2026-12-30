@@ -20,6 +20,7 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
     const round = ++reading, answer = await read(path).catch(() => null);
     if (round !== reading) return;
     data = answer?.schema_version === "oiksys.departures.v1" ? answer : null;
+    if (data) data.projects ??= [];
     redraw();
     if (!look || !data) return;
     const jobs = data.departures.filter(exit => exit.programs.some(one => pending(one) && one.kind === "connected"))
@@ -59,15 +60,17 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
       const result = await send(path, { action: "preview", client: id, person: form.target.id }).catch(() => null);
       if (selection !== key) return;
       if (result?.status === 200 && result.body?.member === true) preview.push({ name, manage: result.body.manage });
-      else if (result?.status !== 409 && result?.body?.member !== false) preview.push({ name });
+      else if (result?.status === 200 && result.body?.member === null) preview.push({ name });
+      else if (result?.status !== 409 && result?.status !== 200) preview.push({});
       redraw();
     }
     checkingForm = false;
     redraw();
   }
   function warningBefore() {
-    return html`${preview.map(row => html`<p class="ok-fill-note" role="status">${row.manage ? html`${D.before(row.name)} ${manage(row)}` : D.unknown(row.name)}</p>`)}
-      ${checkingForm ? html`<p class="ok-fill-note" role="status">${D.reading}</p>` : nothing}`;
+    if (!preview.length && !checkingForm) return nothing;
+    return html`<div class="adm-preview">${preview.map(row => html`<p class="ok-fill-note" role="status">${row.manage ? html`${D.before(row.name)} ${manage(row)}` : row.name ? D.unknown(row.name) : D.failed}</p>`)}
+      ${checkingForm ? html`<p class="ok-fill-note" role="status">${D.reading}</p>` : nothing}</div>`;
   }
   const manage = row => html`<a href=${row.manage} target="_blank" rel="noopener noreferrer">${D.manageProject} ↗</a>`;
   function update() {

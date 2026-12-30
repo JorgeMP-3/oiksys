@@ -131,7 +131,7 @@ What the agents of the people read of a client is not here: it is [apart](oiksys
 
 Only a live team administrator may read or write `/api/admin/departures`, with the usual Origin and CSRF checks
 for POST. The portal checks the session and role again inside the transaction. No personal token, tool or agent route.
-No client name, project, outside account or key in either direction.
+No outside account or key in either direction. A company departure returns no client or project.
 
 A successful `desactivar` already writes one `user_disabled` audit event and ends the person's sessions and
 [agents](oiksys-agent-connections-v1.md). That event now also keeps the previous generation and the installation's
@@ -141,7 +141,7 @@ A retry does not create an event. Reactivation hides the old departure. A later 
 again. A company agent retains its own grants. The company agent directory has no field for its human supervisor,
 so the page reminds administrators to check these agents separately when they exist.
 
-* GET returns `{schema_version, version, programs, departures}`. Each departure has `event` (audit ID as text),
+* GET returns `{schema_version, version, programs, departures, projects}`. Each departure has `event` (audit ID as text),
   `user_id`, `at` (Unix milliseconds) and its own `programs`. A program has `id`, `kind` (integrated, connected or link),
   a name or the installation's mail/password identifier and, for outside services, `url`, `manage` and an optional
   `responsible` (defaults to Administration). `checked` and `failed` are milliseconds of the last attempt and first
@@ -157,4 +157,18 @@ so the page reminds administrators to check these agents separately when they ex
   Read again for the outcome. The page checks automatically on opening Administration, after a departure and on
   returning from the outside program. The button retries one check. No background use of personal keys.
 
-Proved by `tests/departures.test.mjs` with the four installed applications and an invented Plane.
+## Taking one client away
+
+* POST `{action:"preview", person, client}` checks a current, manageable grant while the administrator edits a
+  person's client list. The portal resolves the current project itself. The answer is `{member:true, manage}` with the
+  project members URL, `{member:false}` for confirmed absence, or `{member:null}` for an inconclusive read. No work is
+  saved by a preview. Neither a slow answer nor a failed check delays saving the permission.
+* GET includes `projects`, the pending [client withdrawals](oiksys-permisos-v1.md#taking-one-client-away).
+  Each has `id`, `person`, `client`, client `name`, project members URL `manage`, and nullable `checked` and `failed`
+  in Unix milliseconds. POST `{action:"project",id}` checks only that recorded loss. It returns `{saved:true}` as
+  for a workspace check. A complete negative read clears it. An inconclusive read keeps it with the first failure time.
+* Only an administrator who can read that client in Tareas sees or checks its project. No self-checks. The
+  administrator, person, grant, generation and link must still match after the read. A hidden or stale request gets 409.
+  Restoring access or leaving the company hides that work. A new withdrawal gets a fresh ID.
+
+Proved by `tests/departures.test.mjs` and `tests/project-departures.test.mjs` with an invented Plane.
