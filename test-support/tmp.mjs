@@ -16,10 +16,16 @@ export async function tempDir(t, prefix) {
 // the run.
 let run;
 export async function globalSetup() {
+  // The browser of the interface tests: the pinned Playwright, unless another one is given.
+  let browser;
+  try { browser = import.meta.resolve("playwright-core"); }
+  catch {
+    // If this function throws, Node 24 ends with a 0 and not a word, which reads as a pass.
+    console.error("No test has run: this folder does not have its packages. Run `pnpm install --frozen-lockfile` first.");
+    process.exit(1);
+  }
   run = await mkdtemp(join(tmpdir(), "oiksys-test-"));
   process.env.TMPDIR = run;
-  // The browser of the interface tests: the pinned Playwright, unless another one is given.
-  const browser = import.meta.resolve("playwright-core");
   process.env.PROFILE_BROWSER_MODULE ??= browser;
   process.env.PLAYWRIGHT_MODULE ??= browser;
 }
