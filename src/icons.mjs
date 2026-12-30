@@ -37,7 +37,7 @@ export const ICONS = {
 export const APP_ICONS = {
   plane: "plane", anuncios: "ads", crm: "results", tableros: "boards", administracion: "administration",
   mcp: "connections", correo: "mail", vault: "vault", clickup: "source", webs: "webs", issues: "issues",
-  "plane-tasks": "task", appointments: "calendar", campaigns: "piece", adverts: "ads",
+  "plane-tasks": "task", appointments: "calendar", campaigns: "piece", adverts: "ads", mail: "mail",
 };
 
 /** The name of the drawing of an installed application: the one its company chose, the one it has here, or the generic one. Always one of these. */
