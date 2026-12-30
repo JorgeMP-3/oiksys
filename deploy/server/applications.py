@@ -406,6 +406,12 @@ def presentation_changes(previous, kept):
             lines.append(text[field].format(before=visible(previous[field]), after=kept[field]))
             kept[field] = previous[field]
 
+    # The words of what it keeps. Where, whether it is of people and for how long stay in the comparison.
+    keeps, now = previous["datos_propios"], kept["datos_propios"]
+    if keeps and now and keeps["que"] != now["que"]:
+        lines.append(text["que"].format(before=visible(keeps["que"]), after=now["que"]))
+        now["que"] = keeps["que"]
+
     before, after = way_out.key(previous), way_out.key(kept)
     steps_changed = "pasos" in before and "pasos" in after and before["pasos"] != after["pasos"]
     if steps_changed:
