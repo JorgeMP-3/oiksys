@@ -29,6 +29,8 @@ Under way. A limit is when the work stops and what there is gets shown:
 
 There are two lines of work at most, one inside and one in the portal, so that the owner never has more than two things to try. All of it is tried in one place, the invented agency.
 
+**`main` waits for two reviews to be good:** the one of [building each tool again](https://github.com/JorgeMP-3/oiksys/pull/288), which goes on since the owner answered how, and the one of [installing in a private network](https://github.com/JorgeMP-3/oiksys/pull/362), which found something to correct. Then it takes the last commit on which the whole suite passed.
+
 ## Next
 
 In this order. The hours are of agents, and an estimate. Blocks 2 and 3 go at the same time: one changes what is seen, and the other what an agent can do.
@@ -47,7 +49,6 @@ In this order. The hours are of agents, and an estimate. Blocks 2 and 3 go at th
 
 ## Waiting for the owner
 
-- **The review of [building each tool again](https://github.com/JorgeMP-3/oiksys/pull/288):** it was cut half way, and only the owner says with which model it ends. `main` goes no further until then.
 - **One of two directions for Inicio,** before block 2.
 - **Which mail the team uses,** before block 4.
 - **An organisation in GitHub,** and who reads the code of each tool, before block 5.
