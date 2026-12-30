@@ -90,7 +90,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 
 ### What every request does first
 
-1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent read of Inicio](oiksys-app-reads-v1.md).
+1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent read of Inicio](oiksys-app-reads-v1.md) and [a list of copies](#prepared-by-an-agent).
 2. At the same time, it asks the portal `/me`, for the session and the team, and `clientes` with `con=proyectos`, for the clients and their projects; and the way out `_account`, for the account and its key.
 3. A client or a project that is not in that answer does not exist: 404.
 
@@ -241,7 +241,7 @@ They are of each company: `/data/kinds.json` in the container, `kinds.json` besi
 
 #### How to ask for it
 
-The page only draws. **The whole operation is in the server,** and whoever comes later, such as the agent of a person, asks for the same. Today a pass with `canal` is refused, as in all the rest.
+The page only draws. **The whole operation is in the server,** and [an agent](#prepared-by-an-agent) gets the same one. No other pass with `canal` is taken here.
 
 | Address | Answer |
 |---|---|
@@ -296,6 +296,19 @@ From a task of theirs that is not a step, a person copies it to another client. 
 - Plane does not give the steps of a piece, so the whole project is read, in pages of 250 and 40 at most. If it is not whole, 503: a step that is missing would be missing in the copy.
 - A text that does not fit is said before anything is created. It cannot be cut in two. One of more than 256 KB is not even read.
 - To several clients at once, whoever asks makes one request for each one, each with its own `id` and its own result. The page does so, one after another.
+
+#### Prepared by an agent
+
+[One yes for several copies](oiksys-proposals-v1.md): the agent of a person prepares them, and its person approves them in Inicio. It is the same copy, with these differences:
+
+| | |
+|---|---|
+| `POST /api/tareas/v1/propuesta` | Only with the pass of an agent for `plane-tasks.copy@1`. `{"input": {"item", "copies": [{"client", "title", "due", "replace"}]}}`, from 1 to 10. It changes nothing |
+| `POST /api/tareas/v1/aprobada` | Only with the pass of an approved part. Its `id` is the one of the piece here. It starts only if what it would create now has the same seals. The page never says it was left half way: the portal goes on with it |
+| `GET /api/tareas/v1/hecha?id=` | Only with that pass and for that part. What is written down here of it |
+| `replace` | Up to 5 pairs, `text` and `with`, in the title, the steps and the text, each exactly as it is read. Words that are not there are 409 `text_missing`, and words that change style half way, such as «desde **39 €**», 409 `text_split`: the price would have stayed as it was |
+| Labels and people | The ones that go without anybody choosing: those of `choices` that the piece has and exist there, of its kind and of `carried`. Who is not in that project is said by name, and their step stays without anybody |
+| Somebody who leaves in between | Nothing is created without them on its own, as the page does: that part stops with `changed` |
 
 #### The text
 

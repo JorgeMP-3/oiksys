@@ -3758,7 +3758,7 @@
   },
   {
     "name": "list_app_reads",
-    "description": "Find the operations I allow now. Call again for each live question.",
+    "description": "Find what I allow now: `operations` to read, and `changes` to prepare for my approval. Call again for each live question.",
     "inputSchema": {
       "properties": {},
       "title": "list_app_readsArguments",
