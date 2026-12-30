@@ -16,8 +16,8 @@ test("workshop home, client scope, the registry and a guest with no menu", { tim
   const manager = await account(demo.address, "admin"), worker = await account(demo.address, "carpentry");
   for (const person of [manager, worker]) {
     const { html, data } = await person.page();
-    const nav = /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec(html)[1];
-    assert.deepEqual([...nav.matchAll(/<span>([^<]+)<\/span>/g)].map(m => m[1]), ["Inicio", "Clientes", "Lista de cortes"]);
+    const nav = /<nav class="ok-topnav"[^>]*>(.*?)<\/nav>/s.exec(html)[1];
+    assert.deepEqual([...nav.matchAll(/<a [^>]*>(?:<svg.*?<\/svg><span>)?([^<]+)</gs)].map(m => m[1]), ["Inicio", "Clientes", "Lista de cortes", "Menú completo"]);
     assert.deepEqual(data.can, person === manager ? ["problems", "clients", "tools", "own_permissions"] : ["problems", "tools"]);
     assert.deepEqual([data.sources, data.blocks.map((block) => block.id), data.notes, data.plane], [["requests", "proposed", "context", "unconfirmed", "problems"], ["context"], [], null], "only what is OikSys's own is asked for, and nothing is said of the rest");
     assert.equal(data.guides, undefined, "its search offers no sheet nor guide: they are not there");

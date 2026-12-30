@@ -61,7 +61,7 @@ export default catalogue({
     home: "Volver a Inicio",
   },
   menuGuide: (modules, size, admin) => ({
-    foot: admin ? admin + ", si administras, y tu nombre: " : "Tu nombre: ",
+    foot: admin ? `${admin}, si administras, ` : "",
     applications: size ? modules + (size === 1 ? " conserva" : " conservan") + " por ahora su menú de antes." : "",
   }),
   // The written guide and the first-day guide share the installed names.
@@ -74,13 +74,13 @@ export default catalogue({
     // A third element says when the row is true: "search" (the session has the search box) or "views" (Views are on).
     // Such a row comes hidden and shell.js shows it (data-ok-if).
     changes: [
-      ["Un menú corto, el de tu trabajo", "Tu menú tiene las páginas que más usa tu puesto: seis en el ordenador y cuatro en la barra del móvil. Lo demás que puedes abrir está en «{all}», por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
+      ["Un menú corto, el de tu trabajo", "En el ordenador está arriba: {home}, {clients} y «Aplicaciones», que abre las tuyas y las herramientas del equipo. En el móvil está abajo, con las cuatro páginas que más usa tu puesto. Todo lo que puedes abrir está en «{all}», por grupos y con un filtro."],
       ["El menú ya no se agrupa por áreas", "Las áreas que tenía el menú se guardan, pero no se ven. Tu menú va en el orden de tu puesto, o en el tuyo si lo has cambiado."],
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
       ["En {home} ya no se eligen los bloques", "{home} es la misma lista para todo el equipo, y cada persona ve en ella lo suyo. Los bloques que había elegido cada una se guardan, pero no se ven."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],
       ["Hay un buscador arriba", "Encuentra {found}. Pulsa «/» en cualquier página, escribe al menos dos letras y elige con las flechas e Intro. En el móvil se abre con la lupa.", "search"],
-      ["Lo tuyo está en tu nombre", "Púlsalo, al pie del menú o arriba en el móvil: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu puesto, tus permisos y tu agente."],
+      ["Lo tuyo está arriba a la derecha", "Pulsa tu foto o tus iniciales: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu puesto, tus permisos y tu agente."],
       ["Las aplicaciones, como estaban", "{applications}"],
     ],
     // The parts of Mi perfil in the order of its page, each with a name and a description.
@@ -106,7 +106,7 @@ export default catalogue({
     // Pages unique to this frame have no earlier address.
     fresh: "No existía",
     own: "Tu menú",
-    foot: "Al pie del menú",
+    foot: "En tu cuenta, arriba a la derecha",
     portal: "Portal",
     plane: "Desde Aplicaciones",
     // What the Inicio of before had, block by block: [its name, the page that has it now (pages.js), the part of it].
@@ -119,9 +119,9 @@ export default catalogue({
       ["{inbox}", "home", " › «{mine}»"],
     ],
     extra: [
-      ["{profile}, al pie de la barra", ": en tu nombre"],
-      ["El botón de claro y oscuro, al pie de la barra", " › «{look}», y en tu nombre"],
-      ["«{logout}», al pie de la barra", " › «{session}», y en tu nombre"],
+      ["{profile}, al pie de la barra", ": en tu cuenta, arriba a la derecha"],
+      ["El botón de claro y oscuro, al pie de la barra", " › «{look}», y en tu cuenta"],
+      ["«{logout}», al pie de la barra", " › «{session}», y en tu cuenta"],
     ],
     // The addresses of before that are no page of the menu (src/frame-pages.mjs: ALIASES): what each was, in words.
     aliases: { "/shell/": "El Inicio de antes, con tu sesión abierta", "/bienvenida/": "La página de bienvenida, con sus vídeos", "/movil/": "La app instalada en el móvil", "/tu-proyecto/": invited("La página de un cliente invitado, abierta con una cuenta del equipo", "La página de una persona invitada, abierta con una cuenta del equipo") },
@@ -157,10 +157,10 @@ export default catalogue({
     ],
     menuTitle: "El menú",
     menu: [
-      ["Lo de cada día", "Las páginas que más usa tu puesto, con {home} la primera."],
+      ["Lo de cada día", "Arriba, en el ordenador: {home}, {clients} y «Aplicaciones», que abre las tuyas y las herramientas del equipo."],
       ["{all}", "Todo lo que puedes abrir, por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
       ["{help}", "Respuestas cortas y guías. Ahí están también {helpList}."],
-      ["Al pie", "{foot}el modo claro u oscuro, {profile} y «{logout}»."],
+      ["Tu cuenta", "Es tu foto o tus iniciales, arriba a la derecha: {foot}el modo claro u oscuro, {profile} y «{logout}»."],
     ],
     menuNote: "En tu menú solo sale lo que tu puesto incluye: no es raro que otra persona vea alguna entrada más o menos que tú.",
     homeTitle: "{home} y {views}",

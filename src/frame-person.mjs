@@ -30,12 +30,14 @@ ${notes[id] ?? ""}<ul>${items.map(({ label, href, icon, kind, about = "", out = 
 
 /**
  * The bar at the top: Inicio, Clientes and, in one list that opens, each application and tool of this person, in their order, and
- * «Menú completo» with the rest. A page that is none of them is in that list.
+ * «Menú completo» with the rest. A page that is none of the first two has its own name after them, lit: a person always reads there where they are.
+ * @param {{ id: string, title: string, href?: string }} here  the page that is open; its title is already escaped
  */
-function pagesOf(catalogue, all, current) {
+function pagesOf(catalogue, all, here) {
   const of = (id) => catalogue.find((group) => group.id === id)?.items ?? [], pages = ["home", "clients"].flatMap((id) => of("pages").find((item) => item.id === id) ?? []), apps = [...of("applications"), ...of("tools")];
-  const link = ({ id, label, href }) => `<li><a href="${esc(href)}"${id === current ? ' aria-current="page"' : ""}>${esc(label)}</a></li>`;
-  return `<ul>${pages.map(link).join("")}<li><details class="ok-topnav-more" data-ok-drop><summary${pages.some(({ id }) => id === current) ? "" : ' data-current'}>${esc(t.applications)}</summary><div class="ok-topnav-list"><ul>${[...apps, ...(all ? [{ ...all, icon: "apps" }] : [])].map(entry(current)).join("")}</ul></div></details></li></ul>`;
+  const link = ({ id, label, href }) => `<li><a href="${esc(href)}"${id === here.id ? ' aria-current="page"' : ""}>${esc(label)}</a></li>`;
+  const own = pages.some(({ id }) => id === here.id) ? "" : `<li class="ok-topnav-here"><a${here.href ? ` href="${esc(here.href)}"` : ""} aria-current="page">${here.title}</a></li>`;
+  return `<ul>${pages.map(link).join("")}<li><details class="ok-topnav-more" data-ok-drop><summary>${esc(t.applications)}</summary><div class="ok-topnav-list"><ul>${[...apps, ...(all ? [{ ...all, icon: "apps" }] : [])].map(entry(here.id)).join("")}</ul></div></details></li>${own}</ul>`;
 }
 // The agents' piece of the mark (brand/oiksys-mark-small.svg): with the small face of a person, it is their agent.
 const PIECE = '<svg viewBox="22 -3 72 106" aria-hidden="true"><path d="M63.14,3.82c9.59,2.72 17.95,8.35 24.08,15.87c-1,0.18 -2,0.37 -3,0.56c-5.59,1.08 -11.04,0.84 -15.83,4.52c-6.26,4.82 -8.61,13.98 -9.99,21.38c-1.76,9.4 -1.95,19.14 -4.65,28.35c-1.17,3.97 -3.16,7.53 -5.07,11.17c-1.95,3.74 -4.35,7.48 -8.24,9.45c-1.01,0.51 -2.14,0.87 -3.32,1.13c-9.7,-2.69 -18.16,-8.36 -24.35,-15.95c1,-0.18 2,-0.36 3,-0.56c5.4,-1.05 10.52,-0.86 15.28,-4.12c5.16,-3.54 7.69,-10.34 9.26,-16.14c3.5,-12.9 2.04,-27.62 8.15,-39.74c2.71,-5.37 5.42,-12 11.09,-14.87c1.06,-0.54 2.35,-0.82 3.58,-1.06z"/></svg>';
@@ -71,6 +73,8 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
   const side = menu.slice(0, IN_MENU), underAll = ![...side, ...foot].some((item) => item.id === current);
   // On the phone, a page that has no place of its own in the bar is under «Menú».
   const tabs = [...menu.slice(0, IN_TABS), ...(all ? [{ ...all, label: t.allShort }] : [])], tab = tabs.some((item) => item.id === current) ? current : "all";
+  // Its name leads to it, except the one of a page inside another, as a written guide of Ayuda.
+  const title = /class="ok-band-title"[^>]*>([^<]*)</.exec(html)?.[1] ?? "", here = { id: named, title, href: [...foot, ...(data.catalogue ?? []).flatMap((group) => group.items)].find((item) => !item.out && (item.id === named || item.id === current) && esc(item.label) === title)?.href };
   const catalogue = data.catalogue ?? [], make = data.can?.includes("tools") ? PAGES.guias + "?abrir=crear" : null;
   const late = data.partial?.includes("tools"), without = make && !catalogue.some((group) => group.id === "tools" && group.items.length);
   const note = late ? `${esc(T.all.toolsDown)} <a href="${esc(all?.href ?? "")}">${esc(T.all.toolsAgain)}</a>` : without ? esc(T.all.noTools) : "";
@@ -80,9 +84,9 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
   const { date, name: weekday, day } = todayParts(now, data.time_zone);
   const face = person.photo ? `<img src="${esc(person.photo.src)}" width="${Number(person.photo.width)}" height="${Number(person.photo.height)}" alt="">` : esc(initialsOf(person.name));
   const marks = {
-    pages: pagesOf(catalogue, all, current), own: ownOf(catalogue, face, current), day: `<time class="ok-topbar-day" datetime="${date}" data-ok-day><b>${esc(weekday)}</b> <span>${esc(day)}</span></time>`,
+    pages: pagesOf(catalogue, all, here), own: ownOf(catalogue, face, current), day: `<time class="ok-topbar-day" datetime="${date}" data-ok-day><b>${esc(weekday)}</b> <span>${esc(day)}</span></time>`,
     catalogue: catalogue.filter((group) => group.items.length || notes[group.id] || (group.id === "tools" && make)).map(groupOf(make, notes)).join(""),
-    menu: entries(side, current), foot: entries(foot, underAll ? "all" : current), tabs: entries(tabs, tab, inLines),
+    menu: entries(side, current), foot: entries(foot, current), tabs: entries(tabs, tab, inLines),
     name: esc(person.name), role: esc(person.role), initials: face,
     // Data, not a script: the browser never runs this type, and «<» cannot close it.
     data: `<script type="application/json" id="ok-data">${JSON.stringify({ ...data, search }).replaceAll("<", "\\u003c")}</script>`,

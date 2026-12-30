@@ -38,7 +38,7 @@ test("the guide needs a session, and Ayuda answers it by itself instead of leadi
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fguias%2Fprimer-dia%2F"]);
   const served = await on.request(FIRST_DAY_GUIDE, cookie), html = await served.text();
   assert.equal(served.status, 200);
-  assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-frame">/);
+  assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-frame is-bar is-sheet">/);
   assert.match(html, /<title>Tu primer día · OikSys<\/title>/);
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=/, "no bridge and no inline styles");
@@ -60,10 +60,10 @@ test("the parts of the first day, in their order, with the names of the menu and
   assert.ok(text.includes(`pulsa «${T.entry.login}»`) && text.includes(`«${W.frame.allShort}» abre todo lo demás`));
   assert.ok(text.includes("Tu cuenta de {marca} sirve para todo {marca}"));
   // The menu: what each role uses, «Menú completo», Ayuda, and at the foot Administración and the name.
-  assert.ok(text.includes("Las páginas que más usa tu puesto, con Inicio la primera."));
+  assert.ok(text.includes("Arriba, en el ordenador: Inicio, Clientes y «Aplicaciones», que abre las tuyas y las herramientas del equipo."));
   assert.ok(text.includes(W.frame.all + "Todo lo que puedes abrir, por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."));
   assert.ok(text.includes("Respuestas cortas y guías. Ahí están también Aplicaciones, Novedades, Problemas y Cómo se conecta."));
-  assert.ok(text.includes("Administración, si administras, y tu nombre: el modo claro u oscuro, Mi perfil y «Salir»."));
+  assert.ok(text.includes("arriba a la derecha: Administración, si administras, el modo claro u oscuro, Mi perfil y «Salir»."));
   assert.deepEqual(HELP.map(([id]) => T.frame.help[id]), ["Aplicaciones", "Guías", "Noticias", "Incidencias", "Cómo se conecta"]);
   // «Tu menú» only where Views are on, as in «La interfaz nueva».
   assert.deepEqual([...html.matchAll(/<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]), ["Tu menú"]);

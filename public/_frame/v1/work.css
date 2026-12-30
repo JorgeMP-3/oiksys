@@ -199,7 +199,7 @@
 /* On a computer, in the place of the menu at the side: the mark, the pages and the search, and at the right what is of this person.
    It has no ground: the columns of the page reach the edge of the window under it. The page gives its two columns in
    --ok-topbar-cols and a ground, if it needs one, in --ok-topbar-ground and --ok-topbar-me-ground. On a phone the frame is the same. */
-.ok-topbar, .ok-topbar-main { display: contents; }
+.ok-topbar, .ok-topbar-main, .ok-topbar-now { display: contents; }
 .ok-topbar-main > :is(.ok-brand, .ok-topnav), .ok-topbar-me { display: none; }
 @media (min-width: 60rem) {
   .ok-work:has(.ok-topbar) { --ok-topbar-h: 4.75rem; --ok-topbar-pad: 2.25rem; }
@@ -220,7 +220,12 @@
   .ok-topnav-more > summary::-webkit-details-marker { display: none; }
   :is(.ok-topnav > ul > li > a, .ok-topnav-more > summary)::after { content: ""; position: absolute; inset: auto 0.875rem 0.375rem; height: 3px; background: var(--ok-topbar-line, var(--ok-accent)); opacity: 0; }
   :is(.ok-topnav > ul > li > a, .ok-topnav-more > summary):hover::after { opacity: 0.4; }
-  :is(.ok-topnav > ul > li > a[aria-current], .ok-topnav-more > summary[data-current], .ok-topnav-more[open] > summary)::after { opacity: 1; }
+  :is(.ok-topnav > ul > li > a[aria-current], .ok-topnav-more[open] > summary)::after { opacity: 1; }
+  /* The name of a page that is not in the bar: it is the title of the page too, and a long one ends in «…». */
+  .ok-topnav > ul, .ok-topnav { min-width: 0; }
+  .ok-topnav > ul > li { flex: none; }
+  .ok-topnav > ul > .ok-topnav-here { flex: 0 1 auto; min-width: 5rem; }
+  .ok-topnav > ul > .ok-topnav-here > a { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
   .ok-topnav-more { position: relative; }
   .ok-topnav-list { position: absolute; z-index: 40; top: calc(100% + 0.25rem); left: 0; width: 18rem; max-height: calc(100dvh - 6rem); padding: 0.375rem; overflow: auto; border: 1px solid var(--ok-line); border-radius: var(--ok-r-sheet); background: var(--ok-raised); box-shadow: var(--ok-shadow); }
   .ok-topnav-list a { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0 0.75rem; border-radius: var(--ok-r-ctl); color: var(--ok-fg); font-size: 1rem; text-decoration: none; }
@@ -233,6 +238,17 @@
   .ok-topbar .ok-band-back { display: none; }
   .ok-topbar .ok-search-box { flex: 0 1 20.625rem; min-width: 5.5rem; }
   .ok-topbar .ok-search-open { min-height: 2.875rem; padding-left: 0.875rem; background: var(--ok-topbar-field, var(--ok-surface-2)); color: inherit; }
+
+  /* A page with no columns of its own: one sheet under the bar, which is on the ground of the application as the menu at the side was. */
+  .ok-frame.is-bar.is-sheet > .ok-page { background: var(--ok-surface); }
+  /* What moves is what is under the bar, and in a page of two parts each one by itself. The window moves only with an application (below). */
+  .ok-frame.is-bar.is-sheet { height: calc(100dvh - var(--ok-strip, 0px)); }
+  .ok-frame.is-bar.is-sheet > .ok-page { height: 100%; min-height: 0; }
+  .ok-frame.is-bar.is-sheet .ok-stage { overflow: auto; }
+  .ok-frame.is-bar.is-sheet .ok-views { display: flex; flex: none; padding-inline: var(--ok-topbar-pad); }
+  .is-sheet .ok-topbar { --ok-topbar-field: var(--ok-surface); background: var(--ok-bg); }
+  .is-sheet .ok-topbar-own:hover { background: var(--ok-surface); }
+  .is-sheet .ok-stage.is-old { padding-inline: var(--ok-topbar-pad); }
 
   .ok-topbar-day { margin-right: auto; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.25; white-space: nowrap; }
   .ok-topbar-day b { display: block; color: var(--ok-fg); font-size: 1.125rem; font-weight: 720; letter-spacing: -0.015em; }
@@ -250,16 +266,26 @@
   .ok-work .ok-who.is-bar .ok-avatar { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
   .ok-who.is-bar .ok-who-menu { width: 16rem; }
   .ok-who.is-bar .ok-who-menu a { display: flex; align-items: center; gap: 0.625rem; min-height: var(--ok-h-lg); padding: 0 0.625rem; border-radius: var(--ok-r-ctl); color: var(--ok-fg); font-size: var(--ok-t-body); text-decoration: none; }
-  .ok-who.is-bar .ok-who-menu a:hover { background: var(--ok-surface-2); }
+  .ok-who.is-bar .ok-who-menu a:is(:hover, [aria-current]) { background: var(--ok-surface-2); }
   .ok-who.is-bar .ok-who-menu a .ok-ic { display: none; }
 
-  /* On the ground of the lead. What opens over it has its own. */
-  .ok-topbar[data-ok-ground="hero"] { --ok-topbar-line: var(--ok-hero-piece-apps); --ok-topbar-field: color-mix(in srgb, var(--ok-on-hero) 12%, transparent); }
-  .ok-topbar[data-ok-ground="hero"] .ok-topbar-main { color: var(--ok-on-hero); }
-  .ok-topbar[data-ok-ground="hero"] .ok-topbar-main > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: inherit; }
-  .ok-topbar[data-ok-ground="hero"] .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
-  .ok-topbar[data-ok-ground="hero"] .ok-search-open:hover { background: color-mix(in srgb, var(--ok-on-hero) 22%, transparent); }
-  .ok-topbar[data-ok-ground="hero"] .ok-topbar-main > :is(.ok-brand, .ok-topnav, .ok-band) :is(a, summary, button):focus-visible { outline-color: currentColor; }
+  /* On the blue ground, which the page gives in --ok-topbar-ground. What opens over it has its own. "hero-whole": in a page whose first
+     ground goes from side to side, also what is of this person; in the window of three columns, where the page has one more, only the first half. */
+  .ok-topbar[data-ok-ground^="hero"] { --ok-topbar-line: var(--ok-hero-piece-apps); --ok-topbar-field: color-mix(in srgb, var(--ok-on-hero) 12%, transparent); }
+  .ok-topbar[data-ok-ground="hero-whole"] { --ok-topbar-ground: var(--ok-hero); }
+  .ok-topbar[data-ok-ground^="hero"] .ok-topbar-main { color: var(--ok-on-hero); }
+  .ok-topbar[data-ok-ground^="hero"] .ok-topbar-main > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: inherit; }
+  .ok-topbar[data-ok-ground^="hero"] .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
+  .ok-topbar[data-ok-ground^="hero"] .ok-search-open:hover { background: color-mix(in srgb, var(--ok-on-hero) 22%, transparent); }
+  .ok-topbar[data-ok-ground^="hero"] .ok-topbar-main > :is(.ok-brand, .ok-topnav, .ok-band) :is(a, summary, button):focus-visible { outline-color: currentColor; }
+}
+@media (min-width: 60rem) and (max-width: 137.49rem), (min-width: 60rem) and (max-height: 56.24rem) {
+  .ok-topbar[data-ok-ground="hero-whole"] { --ok-topbar-me-ground: var(--ok-hero); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own:not(.is-agent), .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-day b, .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-day span { color: var(--ok-on-hero); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own:not(.is-agent):hover { background: color-mix(in srgb, var(--ok-on-hero) 16%, transparent); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own[aria-current]::after { background: var(--ok-topbar-line); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own.is-agent { background: var(--ok-hero-piece-apps); color: var(--ok-hero); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-me :is(.ok-topbar-own, summary):focus-visible { outline-color: var(--ok-on-hero); }
 }
 @media (min-width: 60rem) and (max-width: 85rem) {
   .ok-work:has(.ok-topbar) { --ok-topbar-pad: 1.75rem; }
@@ -462,6 +488,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-stage, .ok-split[data-side] > :is(.ok-list-area, .ok-panel) { scroll-padding-block: 0.5rem; }
 .ok-work :is(.ok-stage, .ok-list-area):has(.ok-own-note.is-late) { scroll-padding-block: 3.25rem; }
 .ok-stage:has(.ok-done), .ok-split[data-side]:has(.ok-done) > :is(.ok-list-area, .ok-panel) { scroll-padding-bottom: 5rem; }
+@media (min-width: 60rem) { .ok-stage:has(.ok-done), .ok-split[data-side]:has(.ok-done) > :is(.ok-list-area, .ok-panel) { scroll-padding-bottom: 11rem; } }
 /* With very large type there is no room beside the title: what to do goes under it. */
 @container ok-list (max-width: 17rem) {
   .ok-row { grid-template-columns: 1.125rem minmax(0, 1fr); row-gap: 0.5rem; }
@@ -775,6 +802,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* Of a module too, whose title is only taken away when it is the one of the band (mount.js). */
 .ok-stage.is-old { padding-inline: var(--ok-gutter); }
 .ok-work .ok-stage.is-old > .ok-sheet { width: 100%; max-width: none; margin: 0; padding: 1rem 0 4rem; border: 0; background: none; box-shadow: none; }
+/* One that is laid out up to the edges of the window draws its own margins (oiksys-frame-v1.md, «The bar around it»). */
+.ok-work .ok-stage.is-old:has(> [data-ok-wide]) { padding-inline: 0; }
+.ok-work .ok-stage.is-old > .ok-sheet[data-ok-wide] { padding: 0; }
 /* Its title is already in the band. */
 .ok-work .is-old > :not([data-ok-frame]) .ok-ph h1, .ok-work [data-ok-titled] .ok-ph h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -789,11 +819,10 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .is-module > .ok-page { overflow-x: clip; }
 .is-module .ok-stage { word-spacing: normal; }
 @media (min-width: 60rem) {
-  .ok-frame.is-module { height: auto; min-height: 100dvh; }
-  .is-module > .ok-side { position: sticky; top: 0; height: 100dvh; }
-  .is-module > .ok-page { height: auto; min-height: 100dvh; }
-  .is-module .ok-band { position: relative; }
-  .is-module .ok-stage { overflow: visible; }
+  .ok-frame.is-bar.is-module { height: auto; min-height: 100dvh; }
+  .is-module .ok-topbar { position: relative; }
+  .ok-frame.is-bar.is-module > .ok-page { height: auto; min-height: 100dvh; }
+  .ok-frame.is-bar.is-module .ok-stage { overflow: visible; }
 }
 /* What the tabs take of the foot of a phone, and the clock of its top, for what the module keeps there (mount.js). A dialog goes
    over them. The bar of before was a little taller than the band: what stays under it leaves no gap. */
@@ -962,17 +991,16 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-panel:has(.ok-panel-do) ~ .ok-done-place > .ok-done { padding-bottom: 0.5rem; }
   .ok-split:has(.ok-done) > .ok-panel:has(.ok-panel-do) { padding-bottom: 15rem; }
 }
+/* On a computer, one box in the middle, near the bottom edge and as wide as its words: a line from side to side would leave «Deshacer» in a
+   corner of a wide window, and there are six seconds to find it. Beside the box, what is under it can still be pressed. */
 @media (min-width: 60rem) {
-  .ok-done-place { left: 14rem; }
+  .ok-done-place { bottom: 2rem; left: 14rem; display: grid; justify-items: center; pointer-events: none; }
   .ok-work:has(.ok-topbar) .ok-done-place { left: 0; }
-  .ok-done { --press: 2.25rem; padding-left: var(--ok-gutter); }
-  /* All on one line, where there is room for it with the letters there are. */
-  @container ok-done (min-width: 40rem) {
-    .ok-done { grid-template-columns: fit-content(60%) minmax(0, 1fr) auto; }
-    .ok-done > div { grid-column: 3; }
-    .ok-done-more, .ok-done-problem { grid-column: 2; grid-row: 1; padding: calc((var(--press) - 1lh) / 2) 0; }
-    .ok-done-problem { justify-self: end; margin: 0; border: 0; }
-  }
+  .ok-done { --press: 2.5rem; width: max-content; max-width: min(32.5rem, calc(100% - 2rem)); padding: 0.375rem 0.5rem 0.375rem 1.25rem; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18), 0 12px 40px rgb(0 0 0 / 0.35); font-size: 1rem; line-height: 1.35; pointer-events: auto; }
+  [data-ok-mode="dark"] .ok-done { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18), 0 12px 40px rgb(0 0 0 / 0.5); }
+  .ok-done > p:first-child > span { flex-basis: auto; }
+  .ok-done button { font-size: 1rem; }
+  .ok-done-more, .ok-done-problem { font-size: var(--ok-t-body); }
 }
 
 /* After a while out of sight, what was read is not seen until it has been read again. The frame stays. */
@@ -985,7 +1013,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* ── On paper ─────────────────────────────────────────────────────────────── */
 /* The title and the content (the rest, in frame.css). What only leads elsewhere stays out, and nothing scrolls. */
 @media print {
-  .ok-work :is(.ok-side, .ok-crown, .ok-band-back, .ok-band-end, .ok-views, .ok-bar, .ok-done-place) { display: none; }
-  .ok-work :is(.ok-frame, .ok-page, .ok-stage) { display: block; height: auto; min-height: 0; padding: 0; overflow: visible; box-shadow: none; }
+  .ok-work :is(.ok-side, .ok-crown, .ok-topbar .ok-brand, .ok-topnav, .ok-topbar-me, .ok-band-back, .ok-band-end, .ok-views, .ok-bar, .ok-done-place) { display: none; }
+  .ok-work :is(.ok-frame, .ok-page, .ok-stage, .ok-topbar, .ok-topbar-main) { display: block; height: auto; min-height: 0; padding: 0; overflow: visible; box-shadow: none; }
   .ok-work .ok-band { position: static; min-height: 0; margin-bottom: 1rem; padding: 0; box-shadow: none; }
+  .ok-work .ok-topbar .ok-band-title { position: static; width: auto; height: auto; clip-path: none; }
 }

@@ -3,7 +3,7 @@
 // (docs/contracts/oiksys-company-v1.md, tests/company-model.test.mjs).
 
 /** What the menu shows on each device: the first ones on the phone's bar, some more on the computer, the rest in «Todo». */
-export const IN_TABS = 4, IN_MENU = 6;
+export const IN_TABS = 4;
 export const NAME_MAX = 60, WORD_MAX = 40;
 
 // ── The name ──

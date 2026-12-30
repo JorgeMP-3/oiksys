@@ -37,11 +37,11 @@ ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 
 // The person: their name, light or dark, their profile and the way out. A <details>, so it opens without a script. In the bar at the
 // top it has what the menu at the side has at its foot too.
-const person = (place) => `<details class="ok-who is-${place}" data-ok-who>
+const person = (place, current) => `<details class="ok-who is-${place}" data-ok-who>
 <summary><span class="ok-avatar" aria-hidden="true"><!--ok:initials--></span><span class="ok-who-name"><b><!--ok:name--></b><small><!--ok:role--></small></span><span class="ok-sr">${esc(t.person)}</span></summary>
 <div class="ok-who-menu">
 <div class="ok-modes" role="group" aria-label="${esc(t.mode)}"><button type="button" data-ok-mode-set="light" aria-pressed="false">${glyph("sun")}${esc(t.light)}</button><button type="button" data-ok-mode-set="dark" aria-pressed="false">${glyph("moon")}${esc(t.dark)}</button></div>
-<a href="${PAGES.perfil}">${esc(t.profile)}</a>
+<a href="${PAGES.perfil}"${current === "perfil" ? ' aria-current="page"' : ""}>${esc(t.profile)}</a>
 ${place === "bar" ? "<!--ok:foot-->\n" : ""}<button type="button" data-ok-logout>${esc(t.logout)}</button>
 </div>
 </details>`;
@@ -55,9 +55,10 @@ ${place === "bar" ? "<!--ok:foot-->\n" : ""}<button type="button" data-ok-logout
  * @param {boolean} [o.fresh]  false on a page of before inside the frame, which brings its own heading
  * @param {boolean} [o.bar]  the bar at the top in the place of the menu at the side (oiksys-frame-v1.md, «The bar at the top»). On a phone the frame is the same
  * @param {"hero"} [o.ground]  what the page puts under the first part of the bar, which has none of its own
+ * @param {boolean} [o.sheet]  with the bar, a page that has no columns of its own: one sheet under it, with its margins
  * @param {string} o.main  the content, already escaped; of a page of before, its whole <main>
  */
-export function workDocument({ site, lockup, current, title, script, styles, main, views = [], action = null, fresh = true, bar = false, ground = null }) {
+export function workDocument({ site, lockup, current, title, script, styles, main, views = [], action = null, fresh = true, bar = false, ground = null, sheet = false }) {
   const { name, theme, logo } = installation(site), home = esc(t.home(name)), brand = `<a class="ok-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>`, skip = `<a class="ok-skip ok-btn is-primary is-sm" href="#ok-main">${esc(t.skip)}</a>`;
   const band = `<header class="ok-band">
 <a class="ok-band-back" href="?" data-ok-back hidden>${glyph("back")}<span>${esc(title)}</span></a>
@@ -66,18 +67,18 @@ ${fresh ? `<h1 class="ok-band-title" tabindex="-1">${esc(title)}</h1>` : `<p cla
 </header>`;
   return `${head({ title: `${title} · OikSys`, theme, logo, script, styles })}
 <body class="ok ok-work" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}">
-<div class="ok-frame${bar ? " is-bar" : ""}">
+<div class="ok-frame${bar ? " is-bar" : ""}${bar && sheet ? " is-sheet" : ""}">
 ${bar ? skip : `<aside class="ok-side" id="ok-rail">
 ${skip}
 ${brand}
 <nav class="ok-menu" aria-label="${esc(t.nav)}"><!--ok:menu--></nav>
 <nav class="ok-menu is-foot" aria-label="${esc(t.more)}"><!--ok:foot--></nav>
-${person("side")}
+${person("side", current)}
 </aside>`}
 <div class="ok-page">
 <section class="ok-crown" aria-label="${esc(t.crown)}">
 ${brand}
-${person("top")}
+${person("top", current)}
 </section>
 ${bar ? `<div class="ok-topbar"${ground ? ` data-ok-ground="${ground}"` : ""}>
 <div class="ok-topbar-main">
@@ -85,8 +86,8 @@ ${brand}
 <nav class="ok-topnav" aria-label="${esc(t.nav)}"><!--ok:pages--></nav>
 ${band}
 </div>
-<div class="ok-topbar-me"><!--ok:day--><!--ok:own-->
-${person("bar")}
+<div class="ok-topbar-me"><div class="ok-topbar-now"><!--ok:day--><!--ok:own--></div>
+${person("bar", current)}
 </div>
 </div>` : band}
 ${views.length ? `<nav class="ok-views" aria-label="${esc(t.views)}">${views.map(({ id, label, href }, i) => `<a href="${esc(href)}" data-ok-view="${esc(id)}"${i ? "" : ' aria-current="true"'}>${esc(label)}<span class="ok-views-n" data-ok-view-count></span></a>`).join("")}</nav>` : ""}
@@ -119,14 +120,14 @@ export const clientsPage = (o) => workDocument({ ...o, current: "clients", title
  * A tool of the team inside the frame: the build leaves the name of the tool and its box to be filled when somebody opens
  * it (toolInFrame, src/tools.mjs). `data-ok-frame` tells the box to pass on the look (public/herramientas/caja.js).
  */
-export const toolPage = (o) => workDocument({ ...o, current: "tool:[[tool]]", title: "[[title]]", script: "/_frame/v1/tool.js", main: "<!--ok:box-->" }).replace("<html ", '<html data-ok-frame="next" ');
+export const toolPage = (o) => workDocument({ ...o, bar: true, sheet: true, current: "tool:[[tool]]", title: "[[title]]", script: "/_frame/v1/tool.js", main: "<!--ok:box-->" }).replace("<html ", '<html data-ok-frame="next" ');
 /**
  * The frame around a page that the portal does not write, the one of a module: half a page. The server fills it for whoever
  * asks (aroundModule, src/frame-person.mjs), and public/_frame/v1/mount.js puts the page of the module in its place.
  */
-export const moduleFrame = (o) => workDocument({ ...o, current: "[[current]]", title: "[[title]]", script: "/_frame/v1/mount.js", fresh: false, main: "<!--ok:module-->" }).replace('<div class="ok-frame">', '<div class="ok-frame is-module">');
+export const moduleFrame = (o) => workDocument({ ...o, bar: true, sheet: true, current: "[[current]]", title: "[[title]]", script: "/_frame/v1/mount.js", fresh: false, main: "<!--ok:module-->" }).replace('<div class="ok-frame ', '<div class="ok-frame is-module ');
 /** Todo: everything this person may open. The server writes the list (src/frame-person.mjs), so it needs no reads. */
-export const allPage = (o) => workDocument({ ...o, current: "all", title: T.titles.all, script: "/_frame/v1/all.js",
+export const allPage = (o) => workDocument({ ...o, bar: true, sheet: true, current: "all", title: T.titles.all, script: "/_frame/v1/all.js",
   main: `<div class="ok-all"><p class="ok-all-filter"><label><span class="ok-sr">${esc(T.all.filter)}</span><input type="search" placeholder="${esc(T.all.filter)}" autocomplete="off" spellcheck="false" enterkeyhint="done" data-ok-all-filter></label></p>
 <!--ok:catalogue-->
 <p class="ok-none" role="status" data-ok-all-none hidden><b>${esc(T.all.none)}</b></p></div>` });

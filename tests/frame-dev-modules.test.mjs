@@ -51,7 +51,7 @@ test("the preview answers the reads of /equipo/ with the shape of its API, and s
     assert.equal(status, 200, name);
     assert.match(html, new RegExp(`<iframe data-caja data-src="/m/${name}/index\\.html" sandbox="allow-scripts"`));
     assert.match(html, /<link rel="stylesheet" href="\/_frame\/v1\/work\.css[^"]*">[\s\S]*<script type="module" src="\/_frame\/v1\/tool\.js[^"]*">/);
-    assert.match(html, /<nav class="ok-menu"[^>]*><ul>/, "inside the frame, with the menu of the person");
+    assert.match(html, /<nav class="ok-topnav"[^>]*><ul>/, "inside the frame, with the menu of the person");
     assert.ok(policy.includes(`frame-src ${base}/m/${name}/`) && !policy.includes("oiksys.example"), policy);
     const [inside, document, own] = await page(`/m/${name}/index.html`, asFrame);
     assert.equal(inside, 200);

@@ -49,17 +49,17 @@ for (const { name, wide, launch, context } of browsers()) {
       await use({ ...tools, to: (path) => tools.page.goto(company.address + path) });
       assert.deepEqual(refused, [], "nothing is refused by the policy of the application");
     }));
-    const framed = (page) => page.locator(".ok-frame.is-module > .ok-page > .ok-stage > [data-ok-frame]"), menu = (page) => page.locator(wide ? ".ok-side" : ".ok-bar"),
+    const framed = (page) => page.locator(".ok-frame.is-module > .ok-page > .ok-stage > [data-ok-frame]"), menu = (page) => page.locator(wide ? ".ok-topnav" : ".ok-bar"),
       // On a computer Inicio has the bar at the top, and its applications are in a list that opens there.
       fromHome = async (page, path) => { const more = page.locator(".ok-topnav-more"); await more.locator("summary").click(); await more.locator(`a[href="${path}"]`).click(); };
     /** What the frame is made of on this size, as it is on the screen. */
     const shape = (page) => page.evaluate((places) => places.map((place) => { const { x, y, width, height } = document.querySelector(place).getBoundingClientRect(); return [place, ...[x, y, width, height].map(Math.round)].join(" "); }),
-      wide ? [".ok-side", ".ok-side > .ok-brand", ".ok-band", ".ok-who.is-side"] : [".ok-crown", ".ok-crown > .ok-brand", ".ok-band", ".ok-bar", ".ok-who.is-top"]);
+      wide ? [".ok-topbar", ".ok-topbar .ok-brand", ".ok-topnav li", ".ok-topnav-more", ".ok-who.is-bar"] : [".ok-crown", ".ok-crown > .ok-brand", ".ok-band", ".ok-bar", ".ok-who.is-top"]);
 
     open("from Inicio to each application and back, the frame is the same and in the same place", async ({ page }) => {
       // Nobody presses «Ver» here: the list of Inicio is not what is looked at.
       await page.removeLocatorHandler(page.locator(".is-late button"));
-      let home = wide ? null : await shape(page);
+      const home = await shape(page);
       for (const [path, label] of Object.values(PAGES)) {
         const direct = menu(page).locator(`a[href="${path}"]`);
         // What is not among the tabs of a phone is in its menu.
@@ -70,8 +70,10 @@ for (const { name, wide, launch, context } of browsers()) {
         assert.equal(new URL(page.url()).pathname, path);
         assert.equal((await page.locator(".ok-band-title").innerText()).trim(), label);
         assert.equal(await page.locator(".ok-app").count(), 0, "nothing of the earlier frame");
-        assert.deepEqual(await shape(page), home ??= await shape(page), label);
-        assert.equal(await menu(page).locator("[aria-current]").count(), 1, label);
+        assert.deepEqual(await shape(page), home, label);
+        const lit = page.locator(wide ? ".ok-topnav > ul > li > [aria-current]" : ".ok-bar [aria-current]");
+        assert.equal(await lit.count(), 1, label);
+        if (wide) assert.equal(await lit.innerText(), label, "its own name is the one that is lit");
         // Its own title is for whoever listens to the page: on the screen it is once.
         assert.ok((await page.locator(".ok-stage .ok-ph h1").boundingBox()).height <= 1, label);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label} fits`);
@@ -85,9 +87,9 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route(`**${FRAME}*`, async (route) => { await new Promise((done) => { release = done; }); await route.continue(); });
       await page.goto(company.address + "/citas/", { waitUntil: "commit" });
       await page.locator("body > [data-ok-frame]").waitFor({ state: "attached" });
-      const look = () => page.evaluate(() => { const host = document.querySelector("[data-ok-frame]"), shape = getComputedStyle(document.body, "::before"); return [getComputedStyle(host).visibility, shape.content, shape.left]; });
+      const look = () => page.evaluate(() => { const host = document.querySelector("[data-ok-frame]"), shape = getComputedStyle(document.body, "::before"); return [getComputedStyle(host).visibility, shape.content, shape.top]; });
       await page.waitForFunction(() => getComputedStyle(document.body, "::before").position === "fixed");
-      assert.deepEqual(await look(), ["hidden", '""', wide ? "224px" : "0px"]);
+      assert.deepEqual(await look(), ["hidden", '""', wide ? "76px" : "52px"]);
       while (!release) await page.waitForTimeout(20);
       release();
       await framed(page).waitFor();
@@ -110,7 +112,7 @@ for (const { name, wide, launch, context } of browsers()) {
     open("somebody else signs in on another tab: the application that was open is not seen any more, and then it is theirs", async ({ page, to }) => {
       await to("/citas/");
       await framed(page).waitFor();
-      const name = page.locator(wide ? ".ok-who.is-side" : ".ok-who.is-top"), had = await name.textContent();
+      const name = page.locator(wide ? ".ok-who.is-bar" : ".ok-who.is-top"), had = await name.textContent();
       assert.match(had, /Nora|Marta|Lucía|[A-Z]/);
       const again = page.waitForEvent("load"), other = await page.context().newPage();
       await other.goto(`${company.address}/__entrar?quien=empleado`);

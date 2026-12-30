@@ -47,7 +47,7 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
   const served = await on.request(INTERFACE_GUIDE, cookie), html = await served.text();
   assert.equal(served.status, 200);
   // A native page of the frame: its rail in the markup, Guías as the menu entry, page.js, no v1 stylesheet.
-  assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-frame">/);
+  assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-frame is-bar is-sheet">/);
   assert.match(html, /<title>La interfaz nueva · OikSys<\/title>/);
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=|\{[a-zA-Z]+\}/, "no bridge, no inline styles and no marker without a value");
@@ -80,7 +80,7 @@ test("the table «Antes → Ahora» has every entry of the menu of the frame, wi
   // Each role has its own menu: what is true for everybody is that the rest is in «Menú completo».
   assert.equal(row("home").place, "Tu menú");
   assert.deepEqual(row("crm"), { id: "crm", before: ["General", "CRM"], place: "Menú completo", label: "CRM", href: "/crm/" });
-  assert.deepEqual(row("administration"), { id: "administration", before: ["Departamentos", "Administración"], place: "Al pie del menú", label: "Administración", href: "/equipo/" });
+  assert.deepEqual(row("administration"), { id: "administration", before: ["Departamentos", "Administración"], place: "En tu cuenta, arriba a la derecha", label: "Administración", href: "/equipo/" });
   for (const [id, label, href] of help) assert.deepEqual(row(id), { id, before: ["Portal", T.frame.help[id]], place: "Ayuda", label, href });
   // The blocks of the Inicio of before, each in the page that has it now.
   const now = Object.fromEntries([...html.matchAll(/<tr><td>Inicio › ([^<]+)<\/td><td><a class="ok-link" href="([^"]+)">([^<]+)<\/a>([^<]*)<\/td>/g)].map((m) => [m[1], [m[2], m[3] + m[4]]]));
@@ -93,7 +93,7 @@ test("the table «Antes → Ahora» has every entry of the menu of the frame, wi
   assert.match(html, /<div class="ok-table-wrap" tabindex="0" role="group" aria-labelledby="ok-s-where">\n<table class="ok-table" aria-labelledby="ok-s-where">\n<thead><tr><th scope="col">Antes<\/th><th scope="col">Ahora<\/th><\/tr><\/thead>/);
   // Mi perfil, the look and signing out: not entries of the menu, three more rows that lead to Mi perfil.
   assert.equal(html.split(`<a class="ok-link" href="${PAGES.perfil}">Mi perfil</a>`).length - 1, 3);
-  assert.ok(html.includes("› «Aspecto», y en tu nombre</td>") && html.includes("› «Salir», y en tu nombre</td>"));
+  assert.ok(html.includes("› «Aspecto», y en tu cuenta</td>") && html.includes("› «Salir», y en tu cuenta</td>"));
 });
 
 test("the guide says what there is: sections, names of the menu and of Mi perfil, the search box and who to tell", async () => {
@@ -113,8 +113,8 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   const always = html.replace(/<li class="ok-item" data-ok-[^>]* hidden>[\s\S]*?<\/li>/g, "").replace(/<[^>]+>/g, "");
   assert.doesNotMatch(always, /buscador|lupa/);
   // The menu, by the names the frame itself shows, and how many entries it shows of it (src/frame-person.mjs).
-  assert.ok(text.includes(`está en «${W.frame.all}», por grupos y con un filtro`) && text.includes("seis en el ordenador y cuatro en la barra del móvil"));
-  assert.match(await readFile(join(root, "src/frame-person.mjs"), "utf8"), /IN_MENU = 6, IN_TABS = 4/);
+  assert.ok(text.includes(`está en «${W.frame.all}», por grupos y con un filtro`) && text.includes("con las cuatro páginas que más usa tu puesto"));
+  assert.match(await readFile(join(root, "src/frame-person.mjs"), "utf8"), /IN_TABS = 4/);
   // What people chose before and is kept without being drawn is said by name: the areas of the menu and the blocks of Inicio.
   assert.ok(text.includes("El menú ya no se agrupa por áreas") && text.includes("En Inicio ya no se eligen los bloques"));
   assert.ok(text.includes("En «Menú completo» solo sale lo que tú puedes abrir."));

@@ -16,7 +16,7 @@ test("the page carries the menu of the person and is never kept; the template al
   const manager = await account(demo.address, "admin"), page = await manager.request("/m/cortes/"), html = await page.text();
   assert.equal(page.headers.get("cache-control"), "private, no-store");
   assert.match(page.headers.get("content-security-policy"), /frame-src [^;]*\/m\/cortes\//);
-  assert.match(/<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec(html)[1], /href="\/m\/cortes\/"[^>]*aria-current="page"/);
+  assert.match(/<nav class="ok-topnav"[^>]*>(.*?)<\/nav>/s.exec(html)[1], /href="\/m\/cortes\/"[^>]*aria-current="page"/);
   assert.match(html, /<iframe data-caja data-src="\/m\/cortes\/index\.html" sandbox="allow-scripts"/);
   assert.doesNotMatch(html, /\[\[|<!--ok:/);
   assert.equal((await manager.request("/_frame/v1/tool.html")).status, 404);

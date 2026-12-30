@@ -113,10 +113,10 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     return problemLine(problemText(problem), way === "retry" ? html`<button type="button" @click=${() => (problem.action === "answer" || problem.action === "finish" ? decisions.again(row.key) : home.act(problem.action, row.key))}>${T.retry}</button>`
       : way === "check" ? html`<button type="button" @click=${() => home.check(row.key)}>${a.check}</button>` : nothing);
   }
-  /** The one that already leads does what its large button does. With the mouse only when that opens something: the second press of a double click ends no work. */
+  /** The one that already leads does what its large button does. With the mouse only when that opens something: the second press of a double click ends no work, and keeps it in front. */
   function choose(row, view, mouse = false) {
     const main = place.querySelector("[data-ok-main]");
-    if (home.front() === row.key && !isStacked()) return mouse && main?.dataset.okMain === "does" ? undefined : main?.click();
+    if (home.front() === row.key && !isStacked()) return mouse && main?.dataset.okMain === "does" ? keep(row) : main?.click();
     home.go({ view, open: row.key }, { replace: !isStacked() });
   }
   function rowOf(row, view, front, isLater = false) {
@@ -187,9 +187,14 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   }
 
   // ── The one that leads ────────────────────────────────────────────────────
+  /**
+   * The one that led by itself, once somebody has done something with it, is as if they had opened it: when it goes by itself, it is said.
+   */
+  function keep(row) { const { view, open } = home.state(); if (!isStacked() && open !== row.key) home.go({ view, open: row.key }, { replace: true }); }
   /** What is answered here can be taken back for six seconds (decisions.js). It leaves the list at once, and the next one comes. */
   function finish(row) {
     const { finish: how } = row;
+    keep(row);
     if (!decisions.hold({ key: row.key, action: "finish", title: nameOf(row), past: how.past, press: how })) return;
     calm = performance.now() + CALM;
   }

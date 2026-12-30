@@ -174,7 +174,7 @@ test("box: the tool does not see the session, does not go out to the network and
   await page.goto(PUBLIC_ORIGIN + "/m/prueba/");
   // The page is the portal's, with its menu and the name of the tool.
   assert.equal(await page.locator("h1").innerText(), "Herramienta de prueba");
-  assert.equal(await page.locator('.ok-menu a[href="/next/"]').isVisible(), true);
+  assert.equal(await page.locator('.ok-topnav > ul > li > a[href="/next/"]').isVisible(), true);
 
   const frame = page.frameLocator("iframe[data-caja]");
   await frame.locator("body[data-resultado]").waitFor({ state: "attached" });
