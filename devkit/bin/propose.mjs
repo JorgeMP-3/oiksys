@@ -21,7 +21,7 @@ const built = (copy, at = "dist/") => readdirSync(path.join(copy, at), { withFil
   entry.name.startsWith(".") ? [] : entry.isDirectory() ? built(copy, `${at}${entry.name}/`) : [at + entry.name]);
 
 // Where whoever administers looks at what has been handed in.
-const PAGE = `${ORIGIN}/next/herramientas/`;
+const PAGE = `${ORIGIN}/next/`;
 
 async function yes(question) {
   const prompt = createInterface({ input: stdin, output: stdout });

@@ -62,9 +62,11 @@ On a phone: [the same page at 390 px](../../docs/images/example-tool-mobile.png)
 `pnpm start` also opens a stand-in for GitHub on this computer, at <http://localhost:4390>, where the kit of this repository hands in its tools. Nothing goes to GitHub, and nobody needs an account. Set `OIKSYS_EXAMPLE_REPOSITORIES_PORT` for another port. What is handed in and published is lost when the example stops.
 
 1. Make a tool with the kit and hand it in, or ask your agent: «entrégala». `./devkit/devkit proponer <folder>` shows what goes up, and the command it prints uploads it.
-2. [As Olga](http://localhost:4393/__entrar?quien=dueno), who administers, open [Herramientas](http://localhost:4393/next/herramientas/) and press «Mirar ahora». Open the tool, go back and press «Publicar para…».
-3. [As Ana](http://localhost:4393/__entrar?quien=ana), open it from the menu.
-4. Change it, raise `version` in its manifest and hand it in again. Ana keeps the first until Olga publishes the second.
+2. [As Olga](http://localhost:4393/next/?rol=admin), who administers, it is in «Te toca» in a few seconds: the example looks every five. Try it as Vera and as Leo, who are invented and have other clients, and with your own permissions.
+3. Press «Devolver» and write why. [As Nora](http://localhost:4393/next/?rol=nora), of Estudio, read it in «Te toca». Nora is who made it if its manifest says `nora@oiksys.example` in `dueno.correo`. If it says another address, the page tells Olga that nobody will read the reason.
+4. Change it, raise `version` in its manifest and hand it in again. The note leaves, and as Olga press «Publicar para…».
+5. [As Ana](http://localhost:4393/next/?rol=paid), of Paid Media, open it from the menu, if the tool is for them.
+6. As Olga, in [Herramientas](http://localhost:4393/next/herramientas/), press «Retirar». Ana no longer has it. «Publicar otra vez» brings it back with the permissions it had.
 
 ## Try the publication command
 
@@ -88,7 +90,7 @@ Add these to any address while it runs; they stay until you change them:
 |---|---|
 | `/__entrar?quien=ana` | The portal as Ana, who works in Paid Media (`dueno`: the owner; `invitado`: a client) |
 | `/__salir` | The sign-in page |
-| `/next/?rol=admin` | A new session for that role. Also `management`, `studio`, `paid`, `accounts`, `agile`, `administration`, `sin` (one client grant, no role) and `client` (guest) |
+| `/next/?rol=admin` | A new session for that role. Also `nora` (of Estudio, who makes tools), `management`, `studio`, `paid`, `accounts`, `agile`, `administration`, `sin` (one client grant, no role) and `client` (guest) |
 | `/next/?datos=vacio` | Nothing to do (`muchos`: a lot; `ok`: back to normal) |
 | `/next/noticias/?noticias=ok` | Invented news of several kinds instead of those of `news.json` (`muchas`: forty) |
 | `/next/?plan=503` | One source that does not answer |
