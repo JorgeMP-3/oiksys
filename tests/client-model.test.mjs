@@ -1,0 +1,65 @@
+// The page of a client, from what each application says of it and what waits for whoever looks: what leads, what is seen and in which words.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ago, clientPage, dayOf, leadOf, lineOf, marked, onDay, says, wordsOf } from "../public/_frame/v1/client-model.js";
+import { lineOfClient } from "../public/_frame/v1/home-beside.js";
+
+const TODAY = "2026-12-30", ZONE = "Europe/Madrid", picture = { src: "/api/campanas/v1/imagen?v=1", small: "/api/campanas/v1/miniatura?v=1", width: 1080, height: 1350, alt: "Cartel" };
+const piece = (id, own = {}) => ({ id, name: "Pieza " + id, hour: "", picture, person: { id: "p", name: "Nora" }, state: "Aprobada", done: true, due: null, since: "2026-12-22T10:00:00Z", href: "/campanas/?item=" + id, ...own });
+const row = (id, own = {}) => ({ key: "app:campaigns:" + id, place: "mine", title: "Pieza " + id, label: "Campañas", due: "2026-12-31", late: false, urgent: false, href: null, row: { source: "app:campaigns", label: "Campañas", shows: { name: "Pieza " + id, picture, person: { id: "p", name: "Nora" }, asks: "espera tu visto bueno", since: "2026-12-30T08:00:00Z" } }, ...own });
+const page = (rows, work = [], more = 0) => clientPage({ rows, today: TODAY, timeZone: ZONE, blocks: [{ id: "app:campaigns", label: "Campañas", href: "/campanas/", answer: { kind: "ready", work, more } }] });
+
+test("what waits and has a picture leads, is not said twice, and the others that wait go first in the wall", () => {
+  const words = row("w", { row: { source: "requests", context: "Pregunta Luis" }, key: "requests:w" });
+  const now = page([words, row("a"), row("b")], [piece("z"), piece("a", { done: false, state: "Por aprobar" }), piece("b", { done: false, state: "Por aprobar" })]);
+  assert.equal(now.lead.key, "app:campaigns:a");
+  assert.deepEqual(now.pieces.map(({ id }) => id), ["b", "z"]);
+  assert.deepEqual(now.others.map(({ key }) => key), ["requests:w"], "what is in the wall is not a line too");
+  assert.equal(page([words]).lead.key, "requests:w", "without a picture, the first thing that waits leads in words");
+  assert.equal(page([]).lead, null);
+});
+
+test("a visit has its hour today and its day after, a task its own list, and what nobody has confirmed is in its own column", () => {
+  const visit = (id, due, hour, own = {}) => piece(id, { picture: null, hour, due, done: false, state: "Próxima cita", name: "Fotos", ...own });
+  const now = page([row("t", { key: "tasks:t", row: { source: "app:plane-tasks" } }), row("k", { key: "context:k", href: "/clientes/?texto=k", row: { source: "unconfirmed" } })],
+    [visit("later", "2027-01-08", "07:00"), visit("soon", TODAY, "12:30"), visit("was", "2026-12-20", "10:00", { done: true, state: "Última cita" })]);
+  assert.deepEqual(now.next.map(({ when, said }) => [when, said]), [["12:30", "Fotos"], ["8 ene", "Fotos, a las 07:00"]], "a day of the next weeks goes without its year");
+  assert.equal(now.last.length, 1);
+  assert.deepEqual([now.tasks.length, now.others.length, now.lead, now.pieces.length], [1, 0, null, 0]);
+});
+
+test("a piece says how it is and the day that matters: for when it is while it waits, and since when once it is done", () => {
+  const say = (own) => lineOf(piece("a", own), TODAY, ZONE);
+  assert.equal(say({ since: "2026-12-29T09:00:00Z" }), "Aprobada ayer");
+  assert.equal(say({}), "Aprobada el 22 dic");
+  assert.equal(say({ done: false, state: "Por aprobar", due: "2026-12-31" }), "Por aprobar, para mañana");
+  assert.match(say({ done: false, state: "Cambios pedidos", due: "2026-12-29" }), /ayer/);
+  assert.equal(say({ since: null }), "Aprobada", "without a day nothing is made up");
+  assert.equal(onDay("2027-01-02", TODAY).startsWith("el "), true);
+  assert.equal(dayOf("no", ZONE), "");
+});
+
+test("the lead is its name with its day, and who asks for it only when their name is known", () => {
+  const { title, asks } = leadOf(row("a", { title: "Cartel", row: { ...row("a").row, shows: { ...row("a").row.shows, name: "Cartel de Reyes" } } }), TODAY);
+  assert.equal(title, "Cartel de Reyes, para mañana");
+  assert.equal(asks, "Nora espera tu visto bueno");
+  assert.doesNotMatch(leadOf(row("a", { row: { ...row("a").row, shows: { ...row("a").row.shows, person: null } } }), TODAY).asks, /null|undefined/);
+  const at = Date.parse("2026-12-30T12:00:00Z"), since = (minutes) => ago(new Date(at - minutes * 60_000).toISOString(), () => "ayer a las 9:00", at);
+  assert.deepEqual([since(0), since(20), since(300), ago(null, () => "", at)], ["Ahora mismo", "Hace 20 minutos", "Ayer a las 9:00", ""]);
+});
+
+test("what is known is found without accents or capitals, by all its words, and only those letters are marked", () => {
+  const text = { title: "Encargos de roscón", text: "Se cierran el 4 de enero." };
+  assert.equal(says(text, wordsOf("ROSCON enero")), true);
+  assert.equal(says(text, wordsOf("roscón febrero")), false);
+  assert.deepEqual(marked("Roscón de Reyes", wordsOf("roscon")), [["Roscón", true], [" de Reyes", false]]);
+  assert.equal(marked("<b>Día</b> 𝒜", wordsOf("dia")).map(([part]) => part).join(""), "<b>Día</b> 𝒜", "nothing is lost or changed");
+});
+
+test("under a client, the first sentence that is true, and nothing while nobody knows", () => {
+  const of = (rows, works = null) => lineOfClient({ rows, today: TODAY, works });
+  assert.equal(of([]), "");
+  assert.equal(of([], "none"), "Aún no tiene piezas");
+  assert.equal(of([{ due: TODAY, today: TODAY, shows: { hour: "12:30" } }, row("a").row]), "Cita hoy, a las 12:30");
+  assert.equal(of([row("a").row]), "Una pieza te espera");
+});

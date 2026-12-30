@@ -33,4 +33,13 @@ export default catalogue({
   down: phrase`No se han podido leer los datos de ${agree("este", "esta")} cliente.`,
   removed: (name) => `Has quitado a ${name}`, did: { card: "Guardado", contact: "Guardado", removed: "Quitado", kept: "No se ha quitado" },
   ago: { now: "Ahora mismo", minutes: (n) => (n === 1 ? "Hace un minuto" : `Hace ${n} minutos`) },
+  // The answer to a question that comes from a note, under it.
+  answer: {
+    someone: "Alguien", asks: (who, day) => `${who} pregunta${day ? ` ${day}` : ""}:`, yourAgent: "Tu agente", agentOf: (who) => `El agente de ${who}`, you: "Tú",
+    withThis: (from) => (from === "Tú" ? "Has propuesto contestarle con esto." : `${from} propone contestarle con esto.`), words: (from) => (from === "Tú" ? "Has escrito:" : `${from} ha escrito:`),
+    changed: "La nota ha cambiado después: puede que la respuesta sea de antes.", send: (who) => `Enviárselo a ${who}`, sendNote: "Contestar con esta nota", see: "Ver la respuesta", other: "Contestar otra cosa",
+    sending: (who) => `Se lo envías a ${who}…`, sent: "Respuesta enviada",
+    problems: { draft: "Alguien ha cambiado la respuesta mientras tanto. Mírala en Inicio.", context: "Alguien ha cambiado lo que sabemos de este cliente mientras tanto. Vuelve a mirarlo.", gone: "Ya está contestada.", denied: "Ya no puedes contestar a esto.", area: "Ahora no se puede contestar a esto.",
+      unknown: "No se sabe si se ha enviado. Puedes volver a intentarlo: no se envía dos veces.", down: "No se ha enviado." },
+  },
 });

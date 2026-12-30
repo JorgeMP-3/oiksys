@@ -6,7 +6,8 @@ import { band, data, read, send, session, startFrame } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createProfile } from "./profile-state.js";
 import { addressOf, meantBy } from "./profile-rows.js";
-import { createMyPhoto, faceInFrame, photoView } from "./my-photo.js";
+import { createMyPhoto } from "./my-photo.js";
+import { faceInFrame, photoView } from "./my-photo-view.js";
 import { mountProfile } from "./profile-view.js";
 import T from "./es-profile.js";
 

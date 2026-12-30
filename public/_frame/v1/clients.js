@@ -1,12 +1,14 @@
 // OikSys frame v1 · Clients: the list of the person's clients and, with ?cliente=<cl_…>, one of them beside it. What it
 // reads is in clients-reads.js, what it remembers in clients-state.js, and clients-view.js draws it.
-import { data, session, read, send, drafts, band, returned, said, startFrame, PAGES, T } from "./work-frame.js";
+import { data, session, read, send, drafts, leaving, band, returned, said, startFrame, PAGES, T } from "./work-frame.js";
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
 import { createCard } from "./client-card.js";
 import { createPeople } from "./people.js";
 import { createWorks } from "./client-works.js";
+import { createDecisions, sentOnLeaving } from "./decisions.js";
+import { createNoteAnswers, sendAnswer } from "./note-answers.js";
 import { plain } from "./work-controls.js";
 import { answersRead, createAsking } from "./requests.js";
 import { homeReads } from "./home-reads.js";
@@ -41,8 +43,17 @@ const openPiece = async (series, at, find) => (await import("./layer.js")).openL
   if (app) clients.ended(app);
 } });
 
-// The latest work of each client, for the list.
 let drawn = () => {};
+// The answers that come from a note of the client: they wait six seconds, as every decision, and then the question goes from both places.
+const notes = createNoteAnswers({ read, tell: () => drawn() }), decisions = createDecisions({ run: sendAnswer(send), ready: session });
+sentOnLeaving(decisions, { out: leaving });
+decisions.subscribe(() => {
+  const last = decisions.last(), one = clients.client();
+  if (last?.kind === "done") { decisions.dismiss(); if (one) clients.retry("context"); clients.tell("noteSent", last.title); clients.ended("requests", "context", "unconfirmed"); }
+  if (last?.kind === "refused" && !["unknown", "down"].includes(last.problem.kind)) { notes.again(last.key); if (last.problem.kind === "context" && one) clients.retry("context"); }
+});
+clients.subscribe(() => { const one = clients.client(); if (one) notes.seen(clients.rowsOf(one.id)); });
+// The latest work of each client, for the list.
 const place = document.querySelector("[data-ok-clients]"), works = createWorks({ read, blocks: data.blocks ?? [], tell: () => drawn() });
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
@@ -71,7 +82,7 @@ returned((sure) => { if (clients.state().chosen.kind === "list") works.again(); 
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
-drawn = mountClients(place, { clients, works, context, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
+drawn = mountClients(place, { clients, works, notes, decisions, context, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),
   // Whether they can connect their account by themselves, only the session knows.

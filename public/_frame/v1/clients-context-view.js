@@ -19,12 +19,12 @@ const MANY = 4;
 const HEAD = 150;
 
 /**
- * @param {{ me: string, people: ReturnType<typeof import("./people.js").createPeople>, draw: () => void, context: ReturnType<typeof import("./clients-context.js").createContext>, asked: ReturnType<typeof import("./requests-view.js").askingView>, timeZone?: string, textsOf: (client: string) => object[], nameOf: (client: string) => string, readsOf: (client: string) => object | undefined, again: (client: string) => unknown, reads: string, denied: () => string, permissions: string | null }} o
+ * @param {{ me: string, people: ReturnType<typeof import("./people.js").createPeople>, draw: () => void, context: ReturnType<typeof import("./clients-context.js").createContext>, asked: ReturnType<typeof import("./requests-view.js").askingView>, timeZone?: string, answersUnder?: (text: object, client: string) => unknown, textsOf: (client: string) => object[], nameOf: (client: string) => string, readsOf: (client: string) => object | undefined, again: (client: string) => unknown, reads: string, denied: () => string, permissions: string | null }} o
  *   readsOf: what the agents of this person read of the client (agent-reads.js). again: reading it again. reads: where all of it is
  *   denied: whom to ask for the permission, in words. permissions: where it is given
  * @returns {{ column: (answer: object, client: string) => unknown, follow: () => void }}  `follow`, after drawing the page: the form opens and closes as its state says
  */
-export function contextView({ me, people, draw, context, asked, timeZone, textsOf, nameOf, readsOf, again, reads, denied, permissions }) {
+export function contextView({ me, people, draw, context, asked, timeZone, answersUnder = () => nothing, textsOf, nameOf, readsOf, again, reads, denied, permissions }) {
   const when = (iso) => momentOf(iso, Date.now(), timeZone);
   const saidOf = ({ written_by: author, written_at: at, confirmed }) => [K.wrote(whoOf(author), when(at)), confirmed && K.confirmed(whoOf(confirmed.by), when(confirmed.at))].filter(Boolean).join(" ");
 
@@ -58,7 +58,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, textsO
       <header><h4 id="ok-k-${text.id}" tabindex="-1">${now.title}</h4>${quietly.length && !doing ? menu({ title: text.title, items: quietly, trigger: { label: `${T.more}: ${text.title}`, icon: "dots", only: true, variant: "quiet" } }) : nothing}</header>
       <p class="ok-known-text">${now.text}</p>
       ${source(text)}
-      ${asked.under(text, client)}
+      ${asked.under(text, client)}${answersUnder(text, client)}
       ${last ? box(K.before, found(text.id, { ...last, title: last.title === text.title ? "" : last.title }), K.confirmed(whoOf(last.confirmed?.by), when(last.confirmed?.at))) : nothing}
       ${why ? problemLine(why) : nothing}
       ${own ? half(client, text.id, K.half.change, own) : nothing}
