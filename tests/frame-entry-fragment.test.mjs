@@ -29,14 +29,13 @@ test("the sign-in returns to the page of the section that the old link asked for
   }
   const to = (path) => ({ plane: "/auth/login?" + new URLSearchParams({ next: path }), own: "/auth/oidc/login?" + new URLSearchParams({ next: path }) });
   // Every section of the v1 home that has a page: the sign-in comes back to it.
-  for (const id of ["plan", "results", "studio", "paid", "webs", "perfil"]) assert.deepEqual(await entry({ hash: "#" + id }), to(PAGES[id]), id);
-  assert.equal(PAGES.results, "/next/resultados/");
+  for (const id of ["perfil"]) assert.deepEqual(await entry({ hash: "#" + id }), to(PAGES[id]), id);
   // No fragment, Inicio's own, one that is no page, or something that is not an id: Inicio.
-  for (const hash of ["", "#", "#home", "#nada", "#__proto__", "#/next/resultados/", "#results/x"]) assert.deepEqual(await entry({ hash }), to("/next/"), hash);
+  for (const hash of ["#webs", "#plan", "#results", "#studio", "#paid", "", "#", "#home", "#nada", "#__proto__", "#/next/resultados/", "#results/x"]) assert.deepEqual(await entry({ hash }), to("/next/"), hash);
   // A `next` asked on purpose comes first; one the entry would not accept leaves the fragment to decide.
   assert.deepEqual(await entry({ search: "?next=%2Fnext%2Fnoticias%2F", hash: "#results" }), to("/next/noticias/"));
-  assert.deepEqual(await entry({ search: "?next=https%3A%2F%2Fevil.example%2F", hash: "#results" }), to("/next/resultados/"));
+  assert.deepEqual(await entry({ search: "?next=https%3A%2F%2Fevil.example%2F", hash: "#results" }), to("/next/"));
   assert.deepEqual(await entry({ search: "?next=%2F%2Fevil.example%2F" }), to("/next/"));
   // Without the installation's own login only Plane's link exists, with the same way back.
-  assert.equal((await entry({ hash: "#studio" }, false)).plane, "/auth/login?next=%2Fnext%2Festudio%2F");
+  assert.equal((await entry({ hash: "#studio" }, false)).plane, "/auth/login?next=%2Fnext%2F");
 });

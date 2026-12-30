@@ -3,6 +3,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 from io import BytesIO, StringIO
 import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -10,9 +11,12 @@ import re
 import runpy
 import secrets
 import shutil
+import signal
+import socket
 import subprocess
 import tarfile
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
 import unittest
@@ -467,20 +471,65 @@ class Installation(unittest.TestCase):
         for args in (("127.0.0.1", "10.80.10.2"), ("0.0.0.0", "10.80.10.2", "8471"), ("10.80.10.2", "10.80.10.2", "8471"),
                      ("127.0.0.1", "portal", "8471"), ("127.0.0.1", "10.80.10.2", "80"), ("127.0.0.1", "10.80.10.2", "84711")):
             self.assertNotEqual(forward(*args).returncode, 0, args)
+        # Numbers that cannot be an address or a port of theirs.
+        for args in (("999.1.1.1", "10.80.10.2", "8471"), ("000.0.0.0", "10.80.10.2", "8471"), ("127.0.0.1", "10.80.010.2", "8471"),
+                     ("127.0.0.1", "10.80.10.2", "1023"), ("127.0.0.1", "10.80.10.2", "65536"), ("--remove",), ("--remove", "80")):
+            self.assertNotEqual(forward(*args).returncode, 0, args)
         self.assertEqual(list(units.iterdir()), [])
         self.assertEqual(forward("127.0.0.1", "10.80.10.2", "8471", "8472").returncode, 0)
         self.assertEqual(sorted(one.name for one in units.iterdir()), [
             f"oiksys-forward-{port}.{kind}" for port in (8471, 8472) for kind in ("service", "socket")])
         self.assertIn("\nListenStream=127.0.0.1:8471\n", (units / "oiksys-forward-8471.socket").read_text())
-        self.assertIn("systemd-socket-proxyd 10.80.10.2:8471\n", (units / "oiksys-forward-8471.service").read_text())
-        # The other half, inside the container, where its neighbours could also knock.
-        inside = forward("10.80.10.2", "127.0.0.1", "8471", "8472")
-        if shutil.which("nft"):
-            self.assertEqual(inside.returncode, 0, inside.stderr)
-            self.assertIn("ip daddr 10.80.10.2 ip saddr != { 10.80.10.1, 10.80.10.2 } tcp dport { 8471,8472 } drop",
-                          (units / "oiksys-forward.nft").read_text())
-        else:
-            self.assertIn("nftables", inside.stderr)
+        self.assertRegex((units / "oiksys-forward-8471.service").read_text(), "systemd-socket-proxyd .* 10\\.80\\.10\\.2:8471\n")
+        # The other half, inside the container, where its neighbours could also knock. Each port says who enters.
+        for args in (("--from",), ("--from", "server", "10.80.10.2", "127.0.0.1", "8471"),
+                     ("--from", "10.80.10.2", "10.80.10.2", "127.0.0.1", "8471"),
+                     ("--from", "10.80.10.129", "127.0.0.1", "10.80.10.2", "8471")):
+            self.assertNotEqual(forward(*args).returncode, 0, args)
+        inside = forward("--from", "10.80.10.129", "10.80.10.2", "127.0.0.1", "8471", "8472")
+        self.assertEqual(inside.returncode, 0, inside.stderr)
+        first = (units / "oiksys-forward-8471.service").read_text()
+        # Opening the door for agents later leaves the first two as they were.
+        self.assertEqual(forward("--from", "10.80.10.129", "10.80.10.2", "127.0.0.1", "8473").returncode, 0)
+        self.assertEqual((units / "oiksys-forward-8471.service").read_text(), first)
+        for port in (8471, 8472, 8473):
+            order = re.search("^ExecStart=(.*)$", (units / f"oiksys-forward-{port}.service").read_text(), re.M)[1]
+            self.assertIn(f"TCP4-LISTEN:{port},bind=10.80.10.2,range=10.80.10.129/32,", order)
+        # A port is taken away alone, and one that is not there is no error.
+        self.assertEqual(forward("--remove", "8473", "8474").returncode, 0)
+        self.assertEqual(sorted(one.name for one in units.iterdir()), ["oiksys-forward-8471.service", "oiksys-forward-8472.service"])
+        if not shutil.which("socat"):
+            self.skipTest("without socat nobody can knock: the laboratory of the pull request does it with systemd")
+        answers = type("Answers", (BaseHTTPRequestHandler,), {"log_message": lambda *_: None})
+        with ThreadingHTTPServer(("127.0.0.1", 0), answers) as behind, socket.socket() as free:
+            free.bind(("127.0.0.2", 0))
+            port, target = free.getsockname()[1], behind.server_address[1]
+            free.close()
+            threading.Thread(target=behind.serve_forever, daemon=True).start()
+            order = (order.replace("TCP4-LISTEN:8473", f"TCP4-LISTEN:{port}").replace("127.0.0.1:8473", f"127.0.0.1:{target}")
+                     .replace("10.80.10.129", "127.0.0.3").replace("10.80.10.2", "127.0.0.2"))
+            with subprocess.Popen(order.split(), start_new_session=True, stderr=subprocess.DEVNULL) as carrier:
+                try:
+                    # The server is let in, and its neighbour gets not one byte.
+                    self.assertTrue(self.knock("127.0.0.3", port))
+                    self.assertFalse(self.knock("127.0.0.4", port))
+                    self.assertTrue(self.knock("127.0.0.3", port))
+                finally:
+                    os.killpg(carrier.pid, signal.SIGTERM)
+                    behind.shutdown()
+
+    @staticmethod
+    def knock(caller, port):
+        for _ in range(50):
+            try:
+                with socket.create_connection(("127.0.0.2", port), 5, (caller, 0)) as line:
+                    line.sendall(b"GET / HTTP/1.0\r\n\r\n")
+                    return bool(line.recv(1))
+            except ConnectionRefusedError:
+                time.sleep(0.1)
+            except (ConnectionResetError, BrokenPipeError):
+                return False
+        raise AssertionError("nobody opened the port")
 
     @patch("os.chown")
     def test_lab_cannot_send_mail_through_a_replacement_relay(self, _chown):
@@ -1422,7 +1471,7 @@ class Installation(unittest.TestCase):
                     patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
                 def refuse(question):
                     lines = output.getvalue().splitlines()
-                    self.assertEqual(lines[-1], "Permisos nuevos: 1  Lugares: 1  Textos: 1  Pasos: 6  Lecturas: 0  Rutas: 0")
+                    self.assertEqual(lines[-1], "Permisos nuevos: 1  Lugares: 1  Textos: 1  Pasos: 6  Lecturas: 0  Cambios de agentes: 0  Rutas: 0")
                     self.assertEqual(lines.count(self.way_out.TEXT["pause"]), 1)
                     self.assertGreater(len(lines), 24)
                     for line in lines[:-1]:
@@ -1455,7 +1504,7 @@ class Installation(unittest.TestCase):
         outside = candidate["servidor"]["salida"]
         for n, step in enumerate(outside["clave"]["pasos"], 1):
             self.assertEqual(said.count(f"{n}. {step}"), 1)
-        self.assertIn(f"Pasos: 6  Lecturas: 1  Rutas: {len(outside['rutas'])}", said)
+        self.assertIn(f"Pasos: 6  Lecturas: 1  Cambios de agentes: 0  Rutas: {len(outside['rutas'])}", said)
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1763,6 +1812,44 @@ class Installation(unittest.TestCase):
         self.confirm.assert_called_once()
         self.assertNotEqual(module.policy(pending / "site"), module.policy(self.site))
 
+    def test_a_change_that_agents_prepare_is_read_whole_before_the_question(self):
+        module, args = self.going_out()
+        contract = (REPO / "docs/contracts/oiksys-proposals-v1.md").read_text()
+        card = json.loads(contract.split("```json\n", 1)[1].split("\n```", 1)[0])
+        directory = self.state.parent / "tareas"
+        shutil.copytree(args.directory, directory)
+        file = directory / module.MANIFEST
+        previous = module.read(file)
+        manifest = module.read(file)
+        manifest["agent_operations"].append(card)
+        file.write_text(json.dumps(manifest))
+        with redirect_stdout(StringIO()) as review:
+            module.review(directory)
+        said = unwrapped(review.getvalue())
+        for expected in (card["purpose"], "plane-tasks.copy@1", "«Crear y copiar tareas» (crear)", "la persona dice que sí en Inicio",
+                         "item, copies (client, title, due, replace (text, with))", "título, de quién, para cuándo, etiquetas, texto. Como máximo, 40",
+                         "Sale a Plane", "no lo puede deshacer", "/api/tareas/v1/hecha", "description_html, target_date", "autorizar en Mi perfil que su agente prepare",
+                         "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ assignees"):
+            self.assertIn(expected, said)
+        prepared, done = said.split("Con el sí, lee y escribe:")
+        self.assertNotIn("POST", prepared[prepared.index("Al prepararlo solo lee:"):])
+        self.assertIn("POST", done)
+        policies = {"read_instances": {"plane-tasks.mine@1": "a" * 32}}
+        changed = module.prepare_reads(policies, manifest, previous)
+        self.assertEqual(list(changed), ["plane-tasks.copy@1"])
+        self.assertEqual(policies["read_instances"]["plane-tasks.mine@1"], "a" * 32)
+        first = policies["read_instances"]["plane-tasks.copy@1"]
+        # A card that asks for something else starts again without anybody's consent, and the old one is read beside it.
+        wider = json.loads(json.dumps(manifest))
+        wider["agent_operations"][1]["maxItems"] = 12
+        changed = module.prepare_reads(policies, wider, manifest)
+        self.assertNotEqual(policies["read_instances"]["plane-tasks.copy@1"], first)
+        with redirect_stdout(StringIO()) as shown:
+            module.describe_operations(changed, wider, module.read_keys(manifest), manifest)
+        before, after = unwrapped(shown.getvalue()).split("Ahora:")
+        self.assertIn("Como máximo, 40", before)
+        self.assertIn("Como máximo, 12", after)
+
     def test_a_read_shows_changed_nullable_fields_and_possible_responses(self):
         module, args = self.going_out()
         file = args.directory / module.MANIFEST
@@ -1777,7 +1864,7 @@ class Installation(unittest.TestCase):
             manifest = module.read(file)
             change(manifest["agent_operations"][0]["output"])
             with redirect_stdout(StringIO()) as shown:
-                module.describe_reads(module.read_keys(manifest), previous)
+                module.describe_operations(module.read_keys(manifest), manifest, previous, manifest)
             before, after = unwrapped(shown.getvalue()).split("Ahora:")
             self.assertIn("sin valor: due, revision.", before)
             self.assertIn("posibles: completa, incompleta, sin clave válida.", before)

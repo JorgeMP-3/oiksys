@@ -99,7 +99,7 @@ const poster = (name, most) => cleanJpeg(readFileSync(new URL(`./posters/${name}
 
 /**
  * What a company has after its first week, so that no application is empty: clients, who may do what, tasks with the key of each
- * person, appointments of today and tomorrow, and pieces to approve. Marta is the owner and Luis the other person.
+ * person, appointments of today and tomorrow, pieces to approve, and the look of its clients and its people. Marta is the owner and Luis the other person.
  */
 export async function firstWeek(company, { day = localDay() } = {}) {
   const { prepareAgency } = await import("./company-with-adverts.mjs"), { firstTasks } = await import("./company-with-tasks.mjs"), { OWNER, ANA } = await import("./tools.mjs");
@@ -110,7 +110,7 @@ export async function firstWeek(company, { day = localDay() } = {}) {
   };
   const [owner, other] = [await enter("dueno"), await enter("empleado")], every = ["admin", "member"], may = (role, app, action) => ({ kind: "rol", role, app, action, clients: "*" });
   await firstTasks(owner, () => every.map((role) => may(role, TASKS, "leer")));
-  const { version } = (await owner("/api/admin/permisos")).body, given = await owner("/api/admin/permisos", "PUT", { version, changes: [...every.flatMap((role) => [...["leer", "editar", "llegada"].map((action) => may(role, "appointments", action)), ...["leer", "editar"].map((action) => may(role, "campaigns", action))]), may("admin", "campaigns", "aprobar")] });
+  const { version } = (await owner("/api/admin/permisos")).body, given = await owner("/api/admin/permisos", "PUT", { version, changes: [...every.flatMap((role) => [...["leer", "editar", "llegada"].map((action) => may(role, "appointments", action)), ...["leer", "editar"].map((action) => may(role, "campaigns", action))]), may("admin", "campaigns", "aprobar"), ...every.flatMap((role) => ["leer", "editar"].map((action) => may(role, "context", action))), may("admin", "context", "confirmar")] });
   if (given.status !== 200) throw new Error("permisos " + given.status);
   for (const [person, call, name] of [[OWNER, owner, "marta"], [ANA, other, "luis"]]) for (const [who, url, body] of [[owner, "people/" + person, { account: name + "@example.test" }], [call, "me", { key: "plane_api_" + name }]]) {
     const { status } = await who("/api/tareas/_key/" + url, "PUT", body);
@@ -124,6 +124,8 @@ export async function firstWeek(company, { day = localDay() } = {}) {
   await db.run("INSERT INTO local_membership VALUES ($1,'team')", [HUGO]);
   await db.run("INSERT INTO role_assignments VALUES ($1,'member',$2,0)", [HUGO, OWNER]);
   if ((await owner("/api/tareas/_key/people/" + HUGO, "PUT", { account: "hugo@example.test" })).status !== 200) throw Error("Naming Hugo");
+  const { MATRIX } = await import("../src/installation-roles.mjs"), { agencyPictures, giveLook } = await import("./agency-look.mjs");
+  await giveLook({ db, config: { matrix: MATRIX, ownerIds: [OWNER], membershipMode: "1" }, portal: new URL("../src/", import.meta.url), pictures: await agencyPictures() });
   for (const [version, name, url, manage, responsible] of [
     [0, "Slack", "https://chat.example.test", "https://chat.example.test/admin", "Marta Roble"],
     [1, "Contraseñas", "https://vault.example.test", "https://vault.example.test/admin", "Luis Lino"],

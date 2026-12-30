@@ -7182,13 +7182,99 @@
                       "items": {
                         "type": "object"
                       }
+                    },
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "person",
+                          "client",
+                          "name",
+                          "manage",
+                          "checked",
+                          "failed"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "person": {
+                            "type": "string"
+                          },
+                          "client": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "manage": {
+                            "type": "string"
+                          },
+                          "checked": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "failed": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "confirmedProjects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "person",
+                          "client",
+                          "name",
+                          "manage",
+                          "checked",
+                          "failed",
+                          "finished"
+                        ],
+                        "properties": {
+                          "finished": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "name",
+                              "at"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "at": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
                     }
                   },
                   "required": [
                     "schema_version",
                     "version",
                     "programs",
-                    "departures"
+                    "departures",
+                    "projects",
+                    "confirmedProjects"
                   ]
                 }
               }
@@ -7230,10 +7316,28 @@
                   "properties": {
                     "saved": {
                       "type": "boolean"
+                    },
+                    "member": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "manage": {
+                      "type": "string"
                     }
                   },
-                  "required": [
-                    "saved"
+                  "oneOf": [
+                    {
+                      "required": [
+                        "saved"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "member"
+                      ]
+                    }
                   ]
                 }
               }
@@ -7279,7 +7383,10 @@
                       "save",
                       "remove",
                       "done",
-                      "check"
+                      "check",
+                      "preview",
+                      "project",
+                      "confirm"
                     ]
                   },
                   "version": {
@@ -7305,6 +7412,15 @@
                   },
                   "responsible": {
                     "type": "string"
+                  },
+                  "person": {
+                    "type": "string"
+                  },
+                  "client": {
+                    "type": "string"
+                  },
+                  "checked": {
+                    "type": "integer"
                   }
                 }
               }
@@ -9562,6 +9678,116 @@
         }
       }
     },
+    "/api/bff/v1/people": {
+      "get": {
+        "operationId": "bff.people",
+        "summary": "Names of the people an application knows by their identifier",
+        "description": "Whoever has left the company keeps their name. A guest, or an identifier that is not known, is absent.",
+        "x-oiksys-sin-capacidad": "Contains personal data (names); not published as a catalogue capability.",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "description": "1 to 60 identifiers, separated by commas",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ones that are, or were, of the team and have a name to show",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schema_version",
+                    "people"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-people.v1"
+                    },
+                    "people": {
+                      "type": "array",
+                      "maxItems": 60,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "photo": {
+                            "type": "object",
+                            "description": "The one they have put, while they are of the team. Absent otherwise",
+                            "additionalProperties": false,
+                            "required": [
+                              "src",
+                              "width",
+                              "height"
+                            ],
+                            "properties": {
+                              "src": {
+                                "type": "string"
+                              },
+                              "width": {
+                                "type": "integer"
+                              },
+                              "height": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Team session required"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "Names unavailable"
+          }
+        }
+      }
+    },
     "/api/bff/v1/my-permissions": {
       "get": {
         "operationId": "bff.my-permissions",
@@ -9837,6 +10063,72 @@
                           },
                           "name": {
                             "type": "string"
+                          },
+                          "logo": {
+                            "type": "object",
+                            "description": "Absent when it has none. The picture is a PNG that only a session of the portal opens, while its person sees the client",
+                            "additionalProperties": false,
+                            "required": [
+                              "src",
+                              "width",
+                              "height",
+                              "on"
+                            ],
+                            "properties": {
+                              "src": {
+                                "type": "string"
+                              },
+                              "width": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 640
+                              },
+                              "height": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 320
+                              },
+                              "on": {
+                                "enum": [
+                                  "any",
+                                  "light",
+                                  "dark"
+                                ],
+                                "description": "The ground over which it is seen"
+                              }
+                            }
+                          },
+                          "colour": {
+                            "type": "object",
+                            "description": "Absent when it has none",
+                            "additionalProperties": false,
+                            "required": [
+                              "value",
+                              "ink",
+                              "on_light",
+                              "on_dark"
+                            ],
+                            "properties": {
+                              "value": {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "ink": {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$",
+                                "description": "What is read over it"
+                              },
+                              "on_light": {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$",
+                                "description": "The same one, as a text or a line over a light ground of the portal"
+                              },
+                              "on_dark": {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$",
+                                "description": "The same, over a dark one"
+                              }
+                            }
                           },
                           "directory_only": {
                             "type": "boolean",
@@ -13438,6 +13730,755 @@
           }
         }
       },
+      "/api/bff/v1/clients/{client}/card": {
+        "get": {
+          "operationId": "clientCard.read",
+          "summary": "What a client looks like, what it is and who to talk to there",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Whoever sees the client reads it, and each request decides it again; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The card and its contacts",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "client",
+                      "may_write",
+                      "card",
+                      "contacts"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.client-card.v1"
+                      },
+                      "client": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "may_write": {
+                        "type": "boolean"
+                      },
+                      "card": {
+                        "$ref": "#/components/schemas/ClientCard"
+                      },
+                      "contacts": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/ClientContact"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request, and `field` says which one"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The client, the contact or the picture does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        },
+        "put": {
+          "operationId": "clientCard.write",
+          "summary": "Write the line, the colour and the logo of a client",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "version",
+                    "line",
+                    "colour",
+                    "logo"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "The last version the person has seen"
+                    },
+                    "line": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 100
+                    },
+                    "colour": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^#[0-9a-fA-F]{6}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "logo": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The logo it has, to keep it"
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "png"
+                          ],
+                          "properties": {
+                            "png": {
+                              "type": "string",
+                              "contentEncoding": "base64",
+                              "description": "A PNG that the browser has drawn"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Whoever sees the client reads it, and each request decides it again; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The card as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "card"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.client-card.v1"
+                      },
+                      "card": {
+                        "$ref": "#/components/schemas/ClientCard"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request, and `field` says which one"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The client, the contact or the picture does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "There is a later version, and `version` says which"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/clients/{client}/contacts/{id}": {
+        "put": {
+          "operationId": "clientCard.writeContact",
+          "summary": "Write somebody to talk to at a client, or change them",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            },
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "version",
+                    "name",
+                    "role",
+                    "phone",
+                    "email"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "The last version the person has seen"
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "role": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 40
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 254
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Whoever sees the client reads it, and each request decides it again; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The contact as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "contact"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.client-card.v1"
+                      },
+                      "contact": {
+                        "$ref": "#/components/schemas/ClientContact"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request, and `field` says which one"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The client, the contact or the picture does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "There is a later version, and `version` says which"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        },
+        "delete": {
+          "operationId": "clientCard.removeContact",
+          "summary": "Remove somebody to talk to: nothing of them is kept",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            },
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "version"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "The last version the person has seen"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Whoever sees the client reads it, and each request decides it again; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "Which one was removed",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "removed"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.client-card.v1"
+                      },
+                      "removed": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request, and `field` says which one"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The client, the contact or the picture does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "There is a later version, and `version` says which"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/clients/{client}/logo/{id}.png": {
+        "get": {
+          "operationId": "clientCard.logo",
+          "summary": "The logo of a client",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            },
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Whoever sees the client reads it, and each request decides it again; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "Private, re-encoded picture",
+              "content": {
+                "image/png": {
+                  "schema": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request, and `field` says which one"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The client, the contact or the picture does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/my-photo": {
+        "get": {
+          "operationId": "photos.mine",
+          "summary": "My photo",
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each person of the team, only their own photo; it is not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The photo, or null",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TeamPhoto"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request, or a picture that cannot be read"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        },
+        "put": {
+          "operationId": "photos.put",
+          "summary": "Put my photo, or another one",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "png"
+                  ],
+                  "properties": {
+                    "png": {
+                      "type": "string",
+                      "contentEncoding": "base64",
+                      "description": "A PNG that the browser has drawn"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each person of the team, only their own photo; it is not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The photo as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TeamPhoto"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request, or a picture that cannot be read"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        },
+        "delete": {
+          "operationId": "photos.remove",
+          "summary": "Take my photo away",
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each person of the team, only their own photo; it is not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "No photo",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TeamPhoto"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request, or a picture that cannot be read"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/people/{person}/photo/{id}.png": {
+        "get": {
+          "operationId": "photos.picture",
+          "summary": "The photo of a person of the team",
+          "parameters": [
+            {
+              "name": "person",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Only for a session of the team, and only while the person of the photo is of the team; it is not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "Private, re-encoded picture",
+              "content": {
+                "image/png": {
+                  "schema": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request, and `field` says which one"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "No such photo now, or its person is not of the team"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
       "/api/bff/v1/clients/{client}/request-areas": {
         "get": {
           "operationId": "request.areas",
@@ -15183,6 +16224,92 @@
                           }
                         }
                       },
+                      "card": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "line",
+                          "contacts"
+                        ],
+                        "description": "What the client is and who to talk to there, as the page of the client has it",
+                        "properties": {
+                          "line": {
+                            "oneOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "contacts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "version",
+                                "name",
+                                "role",
+                                "phone",
+                                "email"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "role": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 80
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "phone": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 3,
+                                      "maxLength": 40
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "email": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 254
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
                       "texts": {
                         "type": "array",
                         "items": {
@@ -15219,6 +16346,7 @@
                       {
                         "required": [
                           "client",
+                          "card",
                           "texts"
                         ]
                       },
@@ -16765,6 +17893,290 @@
           "schema_version"
         ]
       },
+        "ClientCard": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "line",
+            "logo",
+            "colour",
+            "changed"
+          ],
+          "properties": {
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "0 when nothing was ever written"
+            },
+            "line": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "logo": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "src",
+                    "width",
+                    "height",
+                    "on"
+                  ],
+                  "properties": {
+                    "src": {
+                      "type": "string"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 640
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 320
+                    },
+                    "on": {
+                      "enum": [
+                        "any",
+                        "light",
+                        "dark"
+                      ],
+                      "description": "The ground over which it is seen"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "colour": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "value",
+                    "ink",
+                    "on_light",
+                    "on_dark"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$"
+                    },
+                    "ink": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$",
+                      "description": "What is read over it"
+                    },
+                    "on_light": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$",
+                      "description": "The same one, as a text or a line over a light ground of the portal"
+                    },
+                    "on_dark": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$",
+                      "description": "The same, over a dark one"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "changed": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "by",
+                    "at"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "ClientContact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "version",
+            "name",
+            "role",
+            "phone",
+            "email",
+            "changed"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "role": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "phone": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "email": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 254
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "changed": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "by",
+                "at"
+              ],
+              "properties": {
+                "by": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "display_name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        },
+        "TeamPhoto": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "photo"
+          ],
+          "properties": {
+            "schema_version": {
+              "const": "oiksys.photos.v1"
+            },
+            "photo": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "src",
+                    "width",
+                    "height"
+                  ],
+                  "properties": {
+                    "src": {
+                      "type": "string"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 256
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 256
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
         "ContextText": {
           "type": "object",
           "additionalProperties": false,

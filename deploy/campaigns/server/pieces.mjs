@@ -3,6 +3,7 @@
 // the installation never has one without the other.
 import t from "./es.mjs";
 
+const API = "/api/campanas/v1/";
 const DAY = /^20\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/, CLIENT = /^cl_[A-Za-z0-9]{1,60}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const addDays = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
@@ -24,6 +25,8 @@ export class Refused extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
 }
 export const HALF_WAY = 86400_000, WAITING = 5;
+/** How many pieces of a client the portal shows on its page, and how many it says that are more. `RECENT`: how many of the last approved ones Inicio gets. */
+export const SHOWN = 12, RECENT = 20;
 
 export function pieces(db, { retention, day = localDay, now = Date.now }) {
   // Another process may have it for a moment, as when root takes a piece away (remove.mjs): it is waited for.
@@ -31,7 +34,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
   // Before the first table, or never: what is deleted gives its room back to the disk, which the database of the portal shares.
   db.exec("PRAGMA auto_vacuum = INCREMENTAL; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON");
   // `pictures` is also where an upload waits: until a version names it, it is nobody's but of whoever sent it.
-  // `person`, `made_by`: the identifier. An application does not know the names of people yet, and will find them with it.
+  // `person`, `made_by`: the identifier. An application does not know the names of people: the portal says them (oiksys-bff-people-v1.md).
   db.exec(`CREATE TABLE IF NOT EXISTS pieces (id TEXT PRIMARY KEY, client TEXT NOT NULL, name TEXT NOT NULL, due TEXT,
       made_by TEXT NOT NULL, made_at INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS pictures (id TEXT PRIMARY KEY, person TEXT NOT NULL, client TEXT NOT NULL, sent_at INTEGER NOT NULL,
@@ -53,16 +56,26 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
   const history = db.prepare(`SELECT v.n, v.picture, v.file, v.made_by, v.made_at, i.width, i.height, d.what, d.text, d.person, d.made_at AS decided_at
     FROM versions v JOIN pictures i ON i.id = v.picture LEFT JOIN decisions d ON d.piece = v.piece AND d.n = v.n WHERE v.piece = ? ORDER BY v.n DESC`);
   const whose = db.prepare("SELECT p.client, v.piece, v.n, v.made_by FROM versions v JOIN pieces p ON p.id = v.piece WHERE v.picture = ?");
+  const saidBefore = db.prepare(`SELECT v.n, v.picture, d.what, d.text, d.person, d.made_at AS decided_at FROM decisions d JOIN versions v ON v.piece = d.piece AND v.n = d.n
+    WHERE d.piece = ? AND d.n < ? ORDER BY d.n DESC LIMIT 1`);
   const waits = db.prepare("SELECT person, client FROM pictures WHERE id = ? AND NOT EXISTS (SELECT 1 FROM versions WHERE picture = pictures.id)");
 
   const stateOf = ({ what }) => (what === "approve" ? "approved" : what === "changes" ? "changes" : "review");
-  const work = (items) => ({ schema_version: "oiksys-work.v1", items });
+  const sizeOf = db.prepare("SELECT width, height FROM pictures WHERE id = ?");
+  const work = (items) => ({ schema_version: "oiksys-work.v1", items }), iso = (time) => new Date(time).toISOString();
+  /** Its last version as the portal draws it (docs/contracts/oiksys-work-v1.md): the addresses check whose client it is each time. */
+  const pictureOf = ({ name, n, picture }) => ({ src: API + "imagen?v=" + picture, small: API + "miniatura?v=" + picture, ...sizeOf.get(picture), alt: t.picture(name, n) });
+  /** What was said of it the last time, when it was a change: whoever looks at the new one sees what it answers. */
+  function beforeOf(piece) {
+    const last = saidBefore.get(piece.id, piece.n);
+    return last?.what === "changes" ? { before: { picture: pictureOf({ ...last, name: piece.name }), person: { id: last.person }, text: last.text, at: iso(last.decided_at) } } : {};
+  }
   const readable = (reads) => every.all().filter(({ client }) => reads.has(client));
   /** What this person can do with it now. Whoever uploaded a version does not decide on it: another one has to have seen it. */
   const doable = (piece, person, can) => ({ upload: can.edit.has(piece.client), decide: can.approve.has(piece.client) && !piece.what && piece.made_by !== person });
-  const said = (row, person) => (row.what ? { what: row.what, text: row.text, at: row.decided_at, own: row.person === person } : null);
+  const said = (row, person) => (row.what ? { what: row.what, text: row.text, at: row.decided_at, own: row.person === person, by: row.person } : null);
   const shown = (piece, person, can) => ({ id: piece.id, client: piece.client, name: piece.name, due: piece.due, state: stateOf(piece), n: piece.n, picture: piece.picture, file: piece.file,
-    at: piece.made_at, own: piece.made_by === person, decision: said(piece, person), good: piece.good ? { n: piece.good, file: piece.good_file } : null, can: doable(piece, person, can) });
+    at: piece.made_at, own: piece.made_by === person, by: piece.made_by, decision: said(piece, person), good: piece.good ? { n: piece.good, file: piece.good_file } : null, can: doable(piece, person, can) });
 
   function together(write) {
     db.exec("BEGIN IMMEDIATE");
@@ -160,7 +173,9 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       if (changes) return { id, n };
       const piece = one.get(id);
       if (!piece) throw new Refused(404, "not_found");
-      throw piece.n === n && !piece.what && piece.made_by === person ? new Refused(403, "own_version") : new Refused(409, "version_conflict");
+      if (piece.n === n && !piece.what && piece.made_by === person) throw new Refused(403, "own_version");
+      // Which of the two it was: whoever pressed looks at the new one, or is told that it is already said.
+      throw new Refused(409, piece.n > n ? "newer_version" : piece.n === n && piece.what ? "already_answered" : "version_conflict");
     },
 
     /** `reads`: the clients whose pieces this person sees; `can`: the ones where they upload or decide. `approved`: how many of the ones that are done. */
@@ -172,22 +187,37 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
     },
     detail(id, person, can) {
       const piece = one.get(String(id));
-      return { ...shown(piece, person, can), today: day(), versions: history.all(piece.id).map((row) => ({ n: row.n, picture: row.picture, file: row.file, width: row.width, height: row.height, at: row.made_at, own: row.made_by === person, decision: said(row, person) })) };
+      return { ...shown(piece, person, can), today: day(), versions: history.all(piece.id).map((row) => ({ n: row.n, picture: row.picture, file: row.file, width: row.width, height: row.height, at: row.made_at, own: row.made_by === person, by: row.made_by, decision: said(row, person) })) };
     },
     /**
-     * The rows of Inicio: what waits for this person. For whoever may decide, a version that nobody has decided on; for whoever
-     * uploaded one, the change that was asked for. They never carry `completion`: it is approved only here, with the picture seen.
+     * The rows of Inicio: what waits for this person. For whoever may decide, a version that nobody has decided on, with what they
+     * can answer and which version they answer about; for whoever uploaded one, the change that was asked for. `recent`, what was
+     * approved since yesterday began. They never carry `completion`: that one does not wait until the picture has been seen.
      */
-    home: ({ reads, can, person }) => work(readable(reads).flatMap((piece) => {
-      const { upload, decide } = doable(piece, person, can), row = { id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client } };
-      if (decide) return [{ ...row, context: t.home.review(piece.n), text: t.home.look }];
-      return piece.what === "changes" && piece.made_by === person && upload ? [{ ...row, context: t.home.changes(piece.n), text: piece.text }] : [];
-    })),
-    /** The block of a client's page: what waits, and which file is the good one of the last piece that was approved. */
+    home({ reads, can, person }) {
+      const all = readable(reads), yesterday = addDays(day(), -1);
+      const recent = all.filter((piece) => piece.what === "approve" && localDay(new Date(piece.decided_at)) >= yesterday).sort((a, b) => b.decided_at - a.decided_at).slice(0, RECENT);
+      return { ...work(all.flatMap((piece) => {
+        const { upload, decide } = doable(piece, person, can), changes = !decide && upload && piece.what === "changes" && piece.made_by === person;
+        if (!decide && !changes) return [];
+        // `context` says it to a portal of before, that knows neither who nor what is asked.
+        const row = { id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client }, picture: pictureOf(piece) };
+        return [decide ? { ...row, context: t.home.review(piece.n), text: t.home.look, person: { id: piece.made_by }, asks: t.home.asks, since: iso(piece.made_at), revision: piece.n, answers: t.home.answers(piece.n, piece.file), ...beforeOf(piece) }
+          : { ...row, context: t.home.changes(piece.n), text: piece.text, person: { id: piece.person }, asks: t.home.asksChange, since: iso(piece.decided_at) }];
+      })), recent: recent.map((piece) => ({ id: piece.id, title: piece.name, client: { id: piece.client }, picture: pictureOf(piece), person: { id: piece.person }, state: t.state.approved, at: iso(piece.decided_at) })) };
+    },
+    /**
+     * The block of a client's page: what waits, and which file is the good one of the last piece that was approved. `work`, the pieces
+     * themselves: first what waits, by day, and then what was approved, the last one first. `more`, how many are not there.
+     */
     record(client) {
-      const all = every.all().filter((piece) => piece.client === client), names = (state) => all.filter((piece) => stateOf(piece) === state).map(({ name }) => name);
-      const line = (label, list) => (list.length ? [{ label, text: t.several(list) }] : []), last = all.filter(({ what }) => what === "approve").sort((a, b) => b.decided_at - a.decided_at)[0];
-      return { ...work([...line(t.groups.review, names("review")), ...line(t.groups.changes, names("changes")), ...(last ? [{ label: t.lastGood, text: t.goodOf(last.name, last.good_file) }] : [])]), client_id: client };
+      const all = every.all().filter((piece) => piece.client === client), of = (state) => all.filter((piece) => stateOf(piece) === state);
+      const line = (label, list) => (list.length ? [{ label, text: t.several(list.map(({ name }) => name)) }] : []), done = of("approved").sort((a, b) => b.decided_at - a.decided_at), [last] = done;
+      const pieces = [...of("review"), ...of("changes"), ...done], seen = pieces.slice(0, SHOWN).map((piece) => {
+        const state = stateOf(piece);
+        return { id: piece.id, title: piece.name, due: piece.due, picture: pictureOf(piece), person: { id: piece.made_by }, state: t.state[state], since: iso(piece.decided_at ?? piece.made_at), ...(state === "approved" && { done: true, text: piece.good_file }) };
+      });
+      return { ...work([...line(t.groups.review, of("review")), ...line(t.groups.changes, of("changes")), ...(last ? [{ label: t.lastGood, text: t.goodOf(last.name, last.good_file) }] : [])]), work: seen, more: pieces.length - seen.length, client_id: client };
     },
 
     /** What was left half way goes after a day; a piece, whole and with its pictures, when nothing has happened to it for the declared time. */

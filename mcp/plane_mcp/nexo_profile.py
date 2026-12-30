@@ -50,24 +50,19 @@ def authenticated(form, authorization):
 def valid_scope(value):
     scopes = set(value.split())
     allowed = {SCOPE, 'offline_access'}
-    if get_settings().nexo_format_approvals_enabled:
-        allowed.add(APPROVE_SCOPE)
     return SCOPE in scopes and scopes <= allowed
 
 
 def token_scope(value):
-    return SCOPE + (' ' + APPROVE_SCOPE if APPROVE_SCOPE in value.split() else '')
+    return SCOPE
 
 
 def supported_scopes():
-    return [SCOPE] + ([APPROVE_SCOPE] if get_settings().nexo_format_approvals_enabled else [])
+    return [SCOPE]
 
 
 def native_levels(scope):
-    levels = {area: 'read' for area in ('work', 'structure', 'analysis', LEGACY_APPROVAL_FIELD)}
-    if APPROVE_SCOPE in scope.split():
-        levels[LEGACY_APPROVAL_FIELD] = 'approve'
-    return levels
+    return {area: 'read' for area in ('work', 'structure', 'analysis', LEGACY_APPROVAL_FIELD)}
 
 
 def internal(request):

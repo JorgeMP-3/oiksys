@@ -2,7 +2,7 @@
 // (/guias/videos.json) and how a length is written.
 import T from "./es.mjs";
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
-export const WRITTEN_GUIDES = [["webs", T.writtenGuides.webs.title, T.writtenGuides.webs.text, "/guias/webs/"], ["mcp", T.writtenGuides.mcp.title, T.writtenGuides.mcp.text, "/conectar/plane/"], ["correo", T.writtenGuides.mail.title, T.writtenGuides.mail.text, "/conectar/correo/"], ["clickup", T.writtenGuides.clickup.title, T.writtenGuides.clickup.text, "/conectar/clickup/"], ["movil", T.writtenGuides.phone.title, T.writtenGuides.phone.text, "/guias/movil/"], ["plane", T.writtenGuides.applications.title, T.writtenGuides.applications.text, "/aplicaciones/"]];
+export const WRITTEN_GUIDES = [["mcp", T.writtenGuides.mcp.title, T.writtenGuides.mcp.text, "/conectar/plane/"], ["correo", T.writtenGuides.mail.title, T.writtenGuides.mail.text, "/conectar/correo/"], ["clickup", T.writtenGuides.clickup.title, T.writtenGuides.clickup.text, "/conectar/clickup/"], ["movil", T.writtenGuides.phone.title, T.writtenGuides.phone.text, "/guias/movil/"], ["plane", T.writtenGuides.applications.title, T.writtenGuides.applications.text, "/aplicaciones/"]];
 
 // Paths with no first slash: the player adds where it is served from.
 export function videosManifest(guides) {

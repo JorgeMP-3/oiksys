@@ -210,7 +210,7 @@ export const GUIDE_OF = { plane: "plane", correo: "correo", mcp: "claude", click
 
 /**
  * Aplicaciones: what each tool does, what it is used for and how to get in (content/apps.json, plus
- * Incidencias and Webs). Each one has its own sheet (render-frame-sheets.mjs).
+ * Incidencias). Each one has its own sheet (render-frame-sheets.mjs).
  * @param {{ site: object, lockup: string, apps: object[], guides: { guides: object[] } }} o  apps: the catalogue and the extra ones.
  */
 export function appsPage({ site, lockup, apps, guides }) {
@@ -241,63 +241,6 @@ ${GROUPS.filter((g) => apps.some((a) => a.group === g.id)).map(group).join("\n")
 }
 
 /**
- * Resultados: compare two periods of a project. The form is built here; the projects of the person and the
- * report arrive through /_frame/v1/report.js, from GET /api/sections/results.
- */
-export function resultsPage({ site, lockup }) {
-  const t = T.results;
-  const date = (name, label) => `<div class="ok-field"><label for="ok-r-${name}">${esc(label)}</label><input class="ok-input" id="ok-r-${name}" name="${name}" type="date" required></div>`;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "results", script: "/_frame/v1/report.js", main: `<header class="ok-ph">
-<div class="ok-ph-main"><p class="ok-label">${esc(T.frame.groups.paid)}</p><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
-</header>
-<form class="ok-card is-sunk ok-form" data-ok-report-form aria-describedby="ok-r-limit">
-<div class="ok-form-row">
-<div class="ok-field"><label for="ok-r-project">${esc(t.project)}</label><span class="ok-select"><select id="ok-r-project" name="project_id" required><option value="">${esc(t.choose)}</option></select></span></div>
-<div class="ok-field"><span class="ok-field-label" id="ok-r-presets">${esc(t.presets)}</span><div class="ok-seg" role="group" aria-labelledby="ok-r-presets">${[7, 28, 90].map((days) => `<button type="button" data-ok-preset="${days}" aria-pressed="${days === 7}">${esc(t.days(days))}</button>`).join("")}</div></div>
-<div class="ok-field"><label for="ok-r-series">${esc(t.series)}</label><span class="ok-select"><select id="ok-r-series" name="granularity">${Object.entries(t.granularity).map(([value, text]) => `<option value="${value}">${esc(text)}</option>`).join("")}</select></span></div>
-</div>
-<div class="ok-form-row">
-<fieldset class="ok-fieldset"><legend>${esc(t.now)}</legend>${date("from", t.from)}${date("to", t.to)}</fieldset>
-<fieldset class="ok-fieldset"><legend>${esc(t.previous)}</legend>${date("compare_from", t.from)}${date("compare_to", t.to)}</fieldset>
-</div>
-<div class="ok-form-row">
-<button class="ok-btn is-primary" type="submit">${esc(t.go)}</button>
-<button class="ok-btn is-sm" type="button" data-ok-previous>${esc(t.usePrevious)}</button>
-<p class="ok-hint" role="status" data-ok-period-status></p>
-</div>
-<p class="ok-hint" id="ok-r-limit">${esc(t.limit)}</p>
-</form>
-<div class="ok-report" data-ok-report><div class="ok-state"><b>${esc(t.start[0])}</b><p>${esc(t.start[1])}</p></div></div>` });
-}
-
-/**
- * Planificador: the campaigns of the month by brand, product and client. The page is the frame of the board;
- * /_frame/v1/plan.js fills it from GET /api/sections/planner, and every piece opens in Plane.
- */
-export function plannerPage({ site, lockup }) {
-  const t = T.plan, { plane } = installation(site);
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "plan", script: "/_frame/v1/plan.js", panel: true, main: `<div data-ok-plan data-ok-plane="${esc(plane)}">
-<header class="ok-ph">
-<div class="ok-ph-main"><div class="ok-plan-heading"><h1 class="ok-h1">${esc(t.title)}</h1><nav class="ok-seg" aria-label="${esc(t.viewsLabel)}" data-ok-plan-views></nav></div><p class="ok-lede" data-ok-plan-lede>${esc(t.lede)}</p></div>
-<div class="ok-filters" data-ok-plan-nav><div class="ok-seg" role="group" aria-label="${esc(t.month)}" data-ok-plan-months></div><button class="ok-btn is-sm" type="button" data-ok-plan-refresh>${esc(t.refresh)}</button></div>
-</header>
-<div class="ok-filters is-bar" role="group" aria-label="${esc(t.filters)}" data-ok-plan-filters>
-<div class="ok-seg" role="group" aria-label="${esc(t.type)}" data-ok-plan-type></div>
-<div class="ok-field is-inline"><label for="ok-plan-dealer">${esc(t.dealer)}</label><span class="ok-select"><select id="ok-plan-dealer" data-ok-plan-dealer><option value="all">${esc(t.allDealers)}</option></select></span></div>
-<div class="ok-chips" role="group" aria-label="${esc(t.shows)}" data-ok-plan-shows></div>
-</div>
-<p class="ok-meta" data-ok-plan-people hidden>${esc(t.peopleUnavailable)}</p>
-<p class="ok-meta">${esc(t.chain.scope)}</p>
-<dl class="ok-metrics" data-ok-plan-kpis hidden></dl>
-<p class="ok-meta" data-ok-plan-cycles hidden></p>
-<div class="ok-chips" role="group" aria-label="${esc(t.brands)}" data-ok-plan-brands></div>
-<div class="ok-chips" role="group" aria-label="${esc(t.models)}" data-ok-plan-models></div>
-<p class="ok-meta" role="status" data-ok-plan-status></p>
-<div class="ok-boards" data-ok-plan-board></div>
-</div>` });
-}
-
-/**
  * Herramientas, the gallery: the team tools the person may use and how to make one. The page is only the
  * place and the fixed steps of «Crea la tuya»; /_frame/v1/tools.js reads the list (the menu's own read) and shows the
  * steps to the team, never to a guest. The kit's address is the installation's (site.devkitUrl); without one the
@@ -324,40 +267,4 @@ ${kit ? `<div class="ok-app-actions"><a class="ok-btn is-sm" href="${esc(kit)}" 
 </div>
 </section>
 </div>` });
-}
-
-export function piecesPage({ site, lockup }) {
-  const t = T.dept, own = t.studio, { plane } = installation(site);
-  const select = (name, label, options) => `<div class="ok-field is-inline"><label for="ok-d-${name}">${esc(label)}</label><span class="ok-select"><select id="ok-d-${name}" name="${name}">${options.map(([value, text]) => `<option value="${esc(value)}">${esc(text)}</option>`).join("")}</select></span></div>`;
-  // A column of the flow says how many pieces it holds beside its heading; pieces.js writes it. The approved column
-  // and the second view wait hidden until the script knows whether they are for this person and this address.
-  // A column of the path draws where it stands in it (the steps before it done, its own on now); its heading says it in words.
-  const STEPS = ["todo", "doing", "review", "approved"];
-  const track = (key) => (STEPS.includes(key) ? `<span class="ok-track" aria-hidden="true">${STEPS.map((step, i) => `<span${i < STEPS.indexOf(key) ? ' class="is-done"' : step === key ? ' class="is-now"' : ""}></span>`).join("")}</span>\n` : "");
-  const block = (key, [title, note], { count = false, hidden = false, next = t.next } = {}) => `<section class="ok-card ok-block" data-ok-block="${key}" aria-labelledby="ok-b-${key}"${hidden ? " hidden" : ""}>
-${track(key)}<h2 class="ok-h2" id="ok-b-${key}">${count ? `<span>${esc(title)}</span> <span class="ok-meta" data-ok-count></span>` : esc(title)}</h2>
-<p class="ok-meta">${esc(note)}</p>
-<div data-ok-block-content aria-busy="true"></div>
-<button class="ok-btn is-sm" type="button" data-ok-next="${key}" hidden>${esc(next)}</button>
-</section>`;
-  const cards = [...STEPS.map((key) => block(key, own.columns[key], { count: true, hidden: key === "approved", next: own.more })), block("performance", own.performance, { hidden: true })];
-  return frameDocument({ site, lockup, title: own.pageTitle, current: "studio", script: "/_frame/v1/pieces.js", panel: true, main: `<header class="ok-ph">
-<div class="ok-ph-main"><p class="ok-label">${esc(own.area)}</p><h1 class="ok-h1">${esc(own.title)}</h1><p class="ok-lede">${esc(own.lede)}</p></div>
-<nav class="ok-app-actions" data-ok-pieces-views aria-label="${esc(own.views)}"><a class="ok-btn is-sm" href="?vista=rendimiento" data-ok-view="performance">${esc(own.performanceLink)}</a><a class="ok-btn is-sm" href="?vista=equipo" data-ok-view="team">${esc(T.inicio.org.title)}</a><a class="ok-btn is-sm" href="./" data-ok-view="flow" hidden>${esc(own.flowLink)}</a></nav>
-</header>
-<form class="ok-filters is-bar" data-ok-dept-filters aria-label="${esc(t.filters)}">
-${select("project_id", t.project, [["", t.allProjects]])}
-${select("mine", t.pieces, [["0", t.team], ["1", t.mine]])}
-${select("kind", t.kind, Object.entries(t.kinds))}
-<fieldset class="ok-fieldset is-inline"><legend>${esc(t.dates)}</legend><input class="ok-input" name="from" type="date" aria-label="${esc(t.from)}"><span aria-hidden="true">–</span><input class="ok-input" name="to" type="date" aria-label="${esc(t.to)}"></fieldset>
-<button class="ok-btn is-sm" type="submit">${esc(t.apply)}</button>
-</form>
-<p class="ok-hint" data-ok-dept-scope>${esc(own.scope)}</p>
-<div class="ok-grid" data-ok-dept="studio" data-ok-plane="${esc(plane)}">
-${cards.join("\n")}
-</div>
-<section class="ok-section" aria-labelledby="ok-s-org" data-ok-org-section hidden>
-<h2 class="ok-h2" id="ok-s-org">${esc(T.inicio.org.title)} <span class="ok-meta">${esc(T.inicio.org.text)}</span></h2>
-<div class="ok-card ok-org" data-ok-org aria-busy="true"></div>
-</section>` });
 }

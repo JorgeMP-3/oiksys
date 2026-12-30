@@ -229,7 +229,8 @@ test("the answers use the words of each company, and nobody reads about what the
   const clinic = said(["problems", "search", "clients", "administration", "tools", "tool"]);
   assert.match(clinic, /Pacientes/);
   assert.doesNotMatch(clinic, /\{[a-z]+\}|\b(?:clientes?|piezas?|proyectos?|plane|leads?|gasto|concesionarios?)\b/i);
-  assert.match(said(["approve", "keys", "connect_plane"]), /Aprobar una pieza.*Plane/);
+  assert.match(said(["keys", "connect_plane"]), /Plane/);
+  assert.doesNotMatch(said(["approve"]), /Aprobar una pieza/);
 });
 
 test("each one is told how they get a permission, and nobody is sent to ask themselves", () => {

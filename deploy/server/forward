@@ -1,47 +1,102 @@
 #!/bin/bash
-# Takes TCP ports from one address of this machine to another address, also after a restart, with sockets of systemd.
+# Takes TCP ports from one address of this machine to another address, also after a restart, with units of systemd.
 #
-#   sudo forward LISTEN TARGET PORT…
+#   sudo forward [--from SERVER] LISTEN TARGET PORT…
+#   sudo forward --remove PORT…
 #
 # For a private installation whose container cannot share its loopback with the machine that runs Tailscale Serve
 # (docs/install.md, «When Serve runs outside the container»). Repeat it with another TARGET to change where they go.
-# When LISTEN is not the loopback, only the first address of its network, which is the machine outside, may enter.
+#
+# When LISTEN is not the loopback, only one address may enter: the server. Without --from it is the way out of this
+# container by that network. socat looks at who calls before it opens anything towards TARGET, so there is no rule of a firewall to lose:
+# without socat there is no port. It trusts the address, and only the server can stop another container from taking it.
 set -euo pipefail
 units=${UNITS:-/etc/systemd/system}
 fail() { echo "$1" >&2; exit 1; }
-[ $# -ge 3 ] || fail "Usage: forward LISTEN TARGET PORT…"
-listen=$1 target=$2; shift 2
-address='^([0-9]{1,3}\.){3}[0-9]{1,3}$'
-[[ $listen =~ $address && $target =~ $address ]] || fail "Use two IPv4 addresses."
-[ "$listen" != "$target" ] || fail "The two addresses are the same."
-[ "$listen" != 0.0.0.0 ] || fail "Say one address: every one would open the ports to the network."
+usage="Usage: forward [--from SERVER] LISTEN TARGET PORT…, or forward --remove PORT…"
+from='' listen='' target=''
+case ${1:-} in
+  --remove) shift;;
+  --from) [ $# -ge 5 ] || fail "$usage"; from=$2 listen=$3 target=$4; shift 4;;
+  *) [ $# -ge 3 ] || fail "$usage"; listen=$1 target=$2; shift 2;;
+esac
+[ $# -ge 1 ] || fail "$usage"
 for port in "$@"; do
-  [[ $port =~ ^[1-9][0-9]{3,4}$ ]] && [ "$port" -le 65535 ] || fail "Use ports from 1024 to 65535."
+  [[ $port =~ ^[1-9][0-9]{3,4}$ ]] && [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || fail "Use ports from 1024 to 65535."
 done
+if [ -n "$listen" ]; then
+  [ "$listen" != 0.0.0.0 ] || fail "Say one address: every one would open the ports to the network."
+  number='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+  address="^(22[0-3]|2[01][0-9]|1[0-9][0-9]|[1-9][0-9]?)(\.$number){3}\$"
+  [[ $listen =~ $address && $target =~ $address ]] || fail "Use two IPv4 addresses."
+  [ "$listen" != "$target" ] || fail "The two addresses are the same."
+  if [[ $listen != 127.* ]]; then
+    # The other containers of the same network have nothing to do here, and could write the address of any device.
+    if [ -z "$from" ]; then
+      card=$(ip -4 -o addr show to "$listen" | awk '{print $2}')
+      from=$(ip -4 route show default dev "${card:-none}" 2> /dev/null | awk '{print $3}' | sort -u) || true
+    fi
+    [[ $from =~ $address && $from != "$listen" ]] || fail "Say which address the server has in this network: --from SERVER."
+    [ -n "${UNITS:-}" ] || [ -x /usr/bin/socat ] || fail "Install socat first."
+  elif [ -n "$from" ]; then
+    fail "--from goes with an address of the network. On the loopback only this machine enters."
+  fi
+fi
+
+# Everything is looked at before anything is touched.
+old=() new=()
+for port in "$@"; do
+  name=oiksys-forward-$port ours=
+  for kind in socket service; do
+    [ -e "$units/$name.$kind" ] || continue
+    old+=("$name.$kind")
+    if grep -qE "^ListenStream=$listen:$port\$|TCP4-LISTEN:$port,bind=$listen," "$units/$name.$kind" &&
+      [ -z "${UNITS:-}" ] && systemctl is-active -q "$name.$kind"; then ours=yes; fi
+  done
+  if [[ $listen == 127.* ]]; then new+=("$name.socket"); else new+=("$name.service"); fi
+  if [ -z "${UNITS:-}${ours}" ] && [ -n "$listen" ] &&
+    ss -Hltn "sport = :$port" | awk '{print $4}' | grep -qxF -e "$listen:$port" -e "0.0.0.0:$port" -e "*:$port"; then
+    fail "Another program has port $port: ss -ltnp. Nothing was changed."
+  fi
+done
+# All of them close before any opens, and stay closed if this is cut: half of one company and half of another never answer.
+if [ -z "${UNITS:-}" ] && [ ${#old[@]} -gt 0 ]; then
+  systemctl stop "${old[@]}"
+  systemctl disable -q "${old[@]}"
+fi
+for one in "${old[@]}"; do rm -f "$units/$one"; done
+if [ -z "$listen" ]; then
+  [ -n "${UNITS:-}" ] || systemctl daemon-reload
+  echo "Closed: $*"
+  exit 0
+fi
 for port in "$@"; do
   name=oiksys-forward-$port
-  printf '[Unit]\nDescription=OikSys, port %s from %s to %s\n[Socket]\nListenStream=%s:%s\nFreeBind=true\n[Install]\nWantedBy=sockets.target\n' \
-    "$port" "$listen" "$target" "$listen" "$port" > "$units/$name.socket"
-  printf '[Unit]\nRequires=%s.socket\n[Service]\nDynamicUser=yes\nNoNewPrivileges=yes\nExecStart=/usr/lib/systemd/systemd-socket-proxyd %s:%s\n' \
-    "$name" "$target" "$port" > "$units/$name.service"
+  if [[ $listen == 127.* ]]; then
+    printf '[Unit]\nDescription=OikSys, port %s from %s to %s\n[Socket]\nListenStream=%s:%s\nFreeBind=true\n[Install]\nWantedBy=sockets.target\n' \
+      "$port" "$listen" "$target" "$listen" "$port" > "$units/$name.socket"
+    printf '[Unit]\nRequires=%s.socket\n[Service]\nDynamicUser=yes\nNoNewPrivileges=yes\nLimitNOFILE=8192\nExecStart=/usr/lib/systemd/systemd-socket-proxyd --connections-max=512 %s:%s\n' \
+      "$name" "$target" "$port" > "$units/$name.service"
+  else
+    printf '[Unit]\nDescription=OikSys, port %s from %s to %s, only for %s\nStartLimitIntervalSec=0\n[Service]\nDynamicUser=yes\nNoNewPrivileges=yes\nTasksMax=infinity\nExecStart=/usr/bin/socat TCP4-LISTEN:%s,bind=%s,range=%s/32,ip-freebind,reuseaddr,nodelay,backlog=1024,fork,max-children=512 TCP4:%s:%s,nodelay\nRestart=always\nRestartSec=1\nSuccessExitStatus=143\n[Install]\nWantedBy=multi-user.target\n' \
+      "$port" "$listen" "$target" "$from" "$port" "$listen" "$from" "$target" "$port" > "$units/$name.service"
+  fi
 done
-if [[ $listen != 127.* ]]; then
-  # The other containers of the same network have nothing to do here, and could write the address of any device.
-  command -v nft > /dev/null || fail "Install nftables first."
-  printf '[Unit]\nDescription=OikSys, who reaches the forwarded ports\nBefore=sockets.target\nDefaultDependencies=no\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=%s -f %s\n[Install]\nWantedBy=sysinit.target\n' \
-    "$(command -v nft)" "$units/oiksys-forward.nft" > "$units/oiksys-forward-guard.service"
-  printf 'table inet oiksys_forward\ndelete table inet oiksys_forward\ntable inet oiksys_forward {\n  chain input {\n    type filter hook input priority filter - 10; policy accept;\n    ip daddr %s ip saddr != { %s, %s } tcp dport { %s } drop\n  }\n}\n' \
-    "$listen" "${listen%.*}.1" "$listen" "$(IFS=,; echo "$*")" > "$units/oiksys-forward.nft"
-fi
 [ -z "${UNITS:-}" ] || exit 0
 systemctl daemon-reload
-if [[ $listen != 127.* ]]; then
-  systemctl enable -q oiksys-forward-guard.service
-  systemctl restart oiksys-forward-guard.service
-fi
+# Many orders in a row are not a failure.
+systemctl reset-failed "${old[@]}" "${new[@]}" 2> /dev/null || true
+systemctl enable -q "${new[@]}"
+systemctl start "${new[@]}"
 for port in "$@"; do
-  systemctl stop "oiksys-forward-$port.service" 2> /dev/null || true
-  systemctl enable -q "oiksys-forward-$port.socket"
-  systemctl restart "oiksys-forward-$port.socket"
-  echo "$listen:$port -> $target:$port"
+  if [[ $listen == 127.* ]]; then
+    echo "$listen:$port -> $target:$port"
+  else
+    timeout 10 bash -c "until ss -Hltnp 'src = $listen:$port' | grep -q socat; do sleep 0.2; done" ||
+      fail "Port $port is not open. See why: journalctl -u oiksys-forward-$port"
+    echo "$listen:$port -> $target:$port, only for $from"
+  fi
 done
+if [[ $listen != 127.* ]]; then
+  echo "This container cannot know if another one takes the address $from. The server has to forbid it: docs/install.md, «When Serve runs outside the container»."
+fi

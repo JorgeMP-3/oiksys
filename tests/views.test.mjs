@@ -29,7 +29,7 @@ test('shared views filter every answer, preserve more, and fall back when privat
   const created = await store.create(a,payload,auth(a),[]), view = created.body.view;
   assert.equal(created.status,201);
   const builtin = await store.active(b,[]); assert.equal(builtin.body.source,'builtin');
-  assert.deepEqual(builtin.body.view.menu, ['home','clients','results','crm','webs']);
+  assert.deepEqual(builtin.body.view.menu, ['home','clients','crm']);
   await store.choose(b,{view_id:view.id},auth(b),[]);
   const active = (await store.active(b,[])).body;
   assert.equal(active.source,'chosen'); assert.deepEqual(active.view.menu,['home']);
@@ -270,22 +270,22 @@ test('legacy guest transition forgets views on authentication; CSRF and unknown 
   assert.equal((await local.request(B,endpoint+'/active')).status,403);
 });
 
-test('the block catalogue: org.work is offered to who sees Estudio, in the order of the built panel', async t => {
+test('the block catalogue: only current blocks are offered, in the order of the built panel', async t => {
   const {store} = await setup(t);
   const blocks = async person => (await store.catalogueFor(person,[])).body.blocks;
-  // `paid` sees Estudio; `agile` does not, and gets neither the block nor a view that keeps it.
-  assert.deepEqual((await blocks(a)).map(x=>x.id), ['work.notices','quick.access','work.today','plane.notifications','org.work','ads.clients','reception.inbox']);
-  assert.deepEqual((await blocks(a)).find(x=>x.id==='org.work'), { id:'org.work', title:'Mi organización', route:'/api/sections/studio' });
+  // `paid` sees ads; `agile` does not, and gets neither the block nor a view that keeps it.
+  assert.deepEqual((await blocks(a)).map(x=>x.id), ['work.notices','quick.access','work.today','plane.notifications','ads.clients','reception.inbox']);
+  assert.deepEqual((await blocks(a)).find(x=>x.id==='org.work'), undefined);
   // The shortcuts read nothing of their own: the block has no owner route.
   assert.deepEqual((await blocks(a)).find(x=>x.id==='quick.access'), { id:'quick.access', title:'Accesos rápidos' });
   assert.deepEqual((await blocks(b)).map(x=>x.id), ['work.notices','quick.access','work.today','plane.notifications','reception.inbox']);
-  const created = await store.create(a,{...payload,inicio:['org.work','work.today']},auth(a),[]);
+  const created = await store.create(a,{...payload,inicio:['ads.clients','work.today']},auth(a),[]);
   assert.equal(created.status,201);
   await store.choose(b,{view_id:created.body.view.id},auth(b),[]);
   assert.deepEqual((await store.active(b,[])).body.view.inicio,['work.today']);
   assert.equal((await store.create(b,{...payload,name:'Mine',shared:false,menu:['home'],inicio:['org.work']},auth(b),[])).status,400);
   // The built-in view of who sees it lists it between the day and the clients.
-  assert.deepEqual((await store.active(a,[])).body.view.inicio.slice(3,6), ['plane.notifications','org.work','ads.clients']);
+  assert.deepEqual((await store.active(a,[])).body.view.inicio.slice(3,5), ['plane.notifications','ads.clients']);
 });
 
 test('the view editor uses the same installed names as the menu', async t => {
@@ -299,10 +299,10 @@ test('the view editor uses the same installed names as the menu', async t => {
     return Object.fromEntries(entries.map(entry => [entry.id, entry.title]));
   };
   const agency = await names();
-  assert.deepEqual([agency.plan, agency.studio, agency.paid], ['Plan', 'Piezas', undefined]);
+  assert.deepEqual([agency.plan, agency.studio, agency.paid], [undefined, undefined, undefined]);
   store.matrix = structuredClone(matrix);
-  store.matrix.sections.find(s => s.id === 'plan').label = 'Agenda';
-  assert.equal((await names()).plan, 'Agenda');
+  store.matrix.sections.find(s => s.id === 'home').label = 'Agenda';
+  assert.equal((await names()).home, 'Agenda');
 });
 
 test('with Inicio closed a team member can create and edit views, without restoring any closed blocks', async t => {

@@ -32,7 +32,7 @@ Under way. A limit is when the work stops and what there is gets shown:
 
 There are three lines of work until 1 January, because the owner asked for more at once: block 1, the portal and the switchboard. After that, two at most, so that nobody has more than two things waiting to be tried. All of it is tried in one place, the invented agency.
 
-**`main` waits for two reviews to be good:** the one of [building each tool again](https://github.com/JorgeMP-3/oiksys/pull/288), which goes on since the owner answered how, and the one of [installing in a private network](https://github.com/JorgeMP-3/oiksys/pull/362), which found something to correct. Then it takes the last commit on which the whole suite passed.
+**`main` no longer waits for the two reviews it had pending.** The one of [building each tool again](https://github.com/JorgeMP-3/oiksys/pull/288) was good. What the one of [installing in a private network](https://github.com/JorgeMP-3/oiksys/pull/362) found is corrected in [the ports](https://github.com/JorgeMP-3/oiksys/pull/375) and in [the network and the restored copy](https://github.com/JorgeMP-3/oiksys/pull/384). `main` takes a commit when the whole suite passes on it and it holds no change of access still to be reviewed.
 
 ## Next
 

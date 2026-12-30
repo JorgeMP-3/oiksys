@@ -9,8 +9,8 @@
 //   notice    somebody said something; «Visto» takes it off this person's list and nobody else's
 import { displayDate } from "../../display-dates.js";
 import { programName } from "./agents-model.js";
-import { approvalsOf } from "../../format-candidates.js";
 import { CLIENT_ID, refsOf } from "./client-id.js";
+import { answersOf, recentOf, shownOf } from "./application-work.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
 import { placeOfProblem } from "./problems-model.js";
 import T from "./es-work.js";
@@ -46,9 +46,10 @@ const partOf = (part) => {
  * - `missing`, the parts that could not be read, and `partial`, the ones read by halves: names of `missingNames`;
  * - `lacking`, the clients of whom something will not come however many times it is asked for: only their page says it;
  * - `more`, what there is besides and where: `{ id, href }`;
- * - `total`, how many wait there in all, also the ones that have not come. Null when it does not say it.
+ * - `total`, how many wait there in all, also the ones that have not come. Null when it does not say it;
+ * - `recent`, what was done there since yesterday: it is not a row, because nobody has to do anything with it.
  */
-export const about = ({ next = null, all = null, missing = [], partial = [], lacking = [], more = [], total = null }) => ({ next, all, missing, partial, lacking, more, total });
+export const about = ({ next = null, all = null, missing = [], partial = [], lacking = [], more = [], total = null, recent = [] }) => ({ next, all, missing, partial, lacking, more, total, recent });
 const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
 /**
  * Whether a source says that it is not here, or not of this person: nothing is said about it. Without their account of
@@ -124,39 +125,6 @@ export function taskRows(value, { link, plane = null }) {
   const unsaid = value.state === "partial" && !Object.values(value.sources ?? {}).some((part) => ["partial", "unavailable"].includes(part?.state));
   return Object.assign(rows, about({ missing: named("unavailable"), partial: [...named("partial"), ...(unsaid ? ["tasks"] : [])], more: value.more === true ? [{ id: "tasks", href: plane }] : [] }));
 }
-
-/**
- * What tells a piece from another one with the same execution. The list of Inicio and the one of a client come from the
- * same place, so it is the same in both.
- */
-export const pieceOf = (item) => JSON.stringify([item?.what, item?.work_item?.id, item?.work_item?.href, item?.work_item?.name, item?.format].map((value) => value ?? null));
-
-/**
- * The pieces that wait for a review, from GET /api/sections/studio (`to_review`), for whoever approves
- * (`capabilities.format_approvals`): for the rest it is not a decision of theirs. Which ones can be decided here, the
- * same rule as in Piezas says it (format-candidates.js); any other piece opens where it lives.
- */
-export function pieceRows(value, { link, approves = false }) {
-  if (!["nexo-estudio.v1", "nexo-estudio.v2"].includes(value?.schema_version)) invalid("studio");
-  const items = partOf(value.to_review);
-  if (!items) invalid("studio");
-  const approvals = new Map(approvalsOf(items).map((approval, i) => [items[i], approval]));
-  // Its execution names a piece also when it cannot be decided here: the page of a client leads to it by that name. Of
-  // two with the same one, it is of the one that can be decided, or of the first.
-  const named = new Map();
-  for (const item of items) { const id = text(item?.approval?.execution_id); if (id && (!named.has(id) || approvals.get(item))) named.set(id, item); }
-  return (approves ? items : []).filter((item) => text(item?.work_item?.name)).map((item) => {
-    const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), approval = approvals.get(item);
-    const execution = text(item.approval?.execution_id), id = named.get(execution) === item ? execution : nameless(item.work_item.href, name);
-    return row("pieces", id, "decision", { title: name, piece: pieceOf(item), client, context: [client?.name, text(item.author?.display_name)].filter(Boolean).join(" · "), due: day(item.due_date), body: text(item.note), waits: true, name, format: text(item.format),
-      author: text(item.author?.display_name), since: item.since ?? null, approval, href: link(item.work_item.href), out: true,
-      actions: [...(approval ? ["review", "approve"] : []), "openPlane"] });
-  });
-}
-/** Looking at a piece to approve it and approving it are one permission. */
-export const DECIDES = new Set(["review", "approve"]);
-/** A piece that turned out to be of this person, once the server has said so: somebody else approves it, and nothing is decided here. */
-export const mineToo = (piece) => ({ ...piece, blocked: "author", actions: piece.actions.filter((one) => !DECIDES.has(one)) });
 
 // The address of a conversation in its application: any other one is not a link.
 const CONVERSATION = /^\/reception\/#rcp_[0-9a-hjkmnp-tv-z]{26}$/;
@@ -288,12 +256,14 @@ export function applicationRows(value, app) {
   const rows = value.items.map((item) => {
     if (!item || !right(item) || !finishes(item)) invalid(source);
     seen.add(item.id);
-    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item;
+    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item, answers = answersOf(item);
     return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, client, context: cut(item.context, LONG.context), due: day(item.due), body: cut(item.text, LONG.text),
-      href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
-      ...(completion ? { finish: { url: app.home, revision: item.revision, label: text(completion.label), past: text(completion.past), about: text(completion.about) } } : {}) });
+      // What the page of each day will draw of it (application-work.js). The list of today does not.
+      shows: shownOf(item, app.home ?? ""), href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
+      ...(completion ? { finish: { url: app.home, revision: item.revision, label: text(completion.label), past: text(completion.past), about: text(completion.about) } } : {}),
+      ...(answers.length ? { answering: { url: app.home, revision: item.revision, answers } } : {}) });
   });
-  return Object.assign(rows, about({ partial: value.incomplete === true ? [source] : [], lacking: some ?? [] }));
+  return Object.assign(rows, about({ partial: value.incomplete === true ? [source] : [], lacking: some ?? [], recent: recentOf(value, app) }));
 }
 
 const localDay = (now, timeZone) => inZone(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);

@@ -1,0 +1,104 @@
+// OikSys frame v1 · what an application of the installation shows of a piece of work, in Inicio and in the page of a client: its
+// picture, who asks for it, what is asked of whoever looks, since when and at what hour, what this person can answer, the version
+// before and what was done lately (docs/contracts/oiksys-work-v1.md, «What an item can show»). No DOM here. What is not right is left out and the rest stays: an application of before may have sent
+// something under one of these names, that nobody read.
+import { displayDate } from "../../display-dates.js";
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/, INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/, HOUR = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const PERSON = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const LONG = { title: 200, alt: 200, asks: 80, state: 40, text: 200, words: 2000 }, SIDE = 20_000, MOST = 60, LATE = 2_000, ANSWERS = 3, RECENT = 20;
+// What does not show, or changes how the rest is read, is not taken for words.
+const line = (value, most) => {
+  const said = typeof value === "string" ? value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").trim() : "";
+  return Array.from(said).length > most ? Array.from(said).slice(0, most - 1).join("").trimEnd() + "…" : said;
+};
+// After the folder, only names and a query: nothing that a server on the way could read as the way out of it, nor a place that
+// is not of the application itself (`_key`, `_shell`).
+const INSIDE = /^[a-z0-9][\w.-]*(?:\/[a-z0-9][\w.-]*)*(?:\?[\w.~%&=,:+-]*)?$/i;
+/**
+ * The address of a picture, or null. It is read with the session of the person, so it can only be one of the same folder as
+ * `from`, the address that the manifest gives and that the application answers there.
+ */
+export function pictureAt(address, from) {
+  const folder = from.slice(0, from.lastIndexOf("/") + 1);
+  return typeof address === "string" && address.length <= 500 && folder.startsWith("/api/") && address.startsWith(folder) && INSIDE.test(address.slice(folder.length)) ? address : null;
+}
+// What somebody wrote keeps its lines.
+const lines = (value, most) => (typeof value === "string" ? value.replace(/\r\n?/g, "\n").split("\n").map((one) => line(one, most)).join("\n").trim().slice(0, most) : "");
+const side = (value) => Number.isInteger(value) && value > 0 && value <= SIDE;
+function pictureOf(value, from) {
+  const src = pictureAt(value?.src, from), alt = line(value?.alt, LONG.alt);
+  return src && alt && side(value.width) && side(value.height) ? { src, small: pictureAt(value.small, from) ?? src, width: value.width, height: value.height, alt } : null;
+}
+
+const personOf = (value) => (PERSON.test(value?.id ?? "") ? { id: value.id, name: "" } : null), instant = (value) => (INSTANT.test(value ?? "") && displayDate(value) ? value : null);
+/** The version before of a piece that comes back: its picture, and the words of whoever asked for the change. Without words there is nothing to compare with. */
+function beforeOf(value, from) {
+  const text = lines(value?.text, LONG.words);
+  return text ? { picture: pictureOf(value.picture, from), person: personOf(value.person), text, at: instant(value.at) } : null;
+}
+const short = (value, most) => typeof value === "string" && line(value, most + 1) === value && value.length > 0 && Array.from(value).length <= most;
+/**
+ * What this person can answer to an item without leaving Inicio («Answering a row of an application»). One that is not right and
+ * none is offered: with a button missing, the ones that are left would say something else.
+ * @returns {{ id: string, label: string, past: string, about: string, words: { label: string, most: number } | null }[]}
+ */
+export function answersOf({ answers, revision }) {
+  const seen = new Set(), known = Number.isSafeInteger(revision) || (typeof revision === "string" && revision.trim() && Array.from(revision).length <= 200);
+  const right = (one) => typeof one?.id === "string" && /^[a-z0-9_-]{1,40}$/i.test(one.id) && !seen.has(one.id) && seen.add(one.id) && short(one.label, 40) && short(one.past, 60) && (one.about == null || short(one.about, 160))
+    && (one.words == null || (short(one.words.label, 60) && Number.isSafeInteger(one.words.most) && one.words.most > 0 && one.words.most <= LONG.words));
+  if (!known || !Array.isArray(answers) || !answers.length || answers.length > ANSWERS || !answers.every(right)) return [];
+  return answers.map(({ id, label, past, about, words }) => ({ id, label, past, about: about ?? "", words: words ? { label: words.label, most: words.most } : null }));
+}
+
+/**
+ * @param {object} item  as the application sends it
+ * @param {string} from  the address it was read from
+ * @returns {{ name: string, hour: string, picture: { src: string, small: string, width: number, height: number, alt: string } | null,
+ *   person: { id: string, name: string } | null, asks: string, since: string | null, before: { picture: object | null, person: object | null, text: string, at: string | null } | null }}
+ *   `name`, the title without its hour. `person.name` is empty until namePeople(), and stays so when nobody may know it
+ */
+export function shownOf(item, from) {
+  const title = line(item.title, LONG.title), hour = HOUR.test(item.time ?? "") ? item.time : "";
+  return { name: (hour && title.startsWith(hour + " · ") && title.slice(hour.length + 3).trim()) || title, hour, picture: pictureOf(item.picture, from),
+    person: personOf(item.person), asks: line(item.asks, LONG.asks), since: instant(item.since), before: beforeOf(item.before, from) };
+}
+
+/**
+ * What was done since yesterday, beside the rows of an application and never among them: nobody has to do anything with it. The
+ * last one goes first. One that is not right is left out: this list does not say that it is whole.
+ * @param {{ home: string, href: string, id: string, label: string }} app
+ */
+export function recentOf(body, { id: app, label, home, href }) {
+  const seen = new Set(), text = (value) => (typeof value === "string" ? value.trim() : "");
+  const right = (item) => typeof item?.id === "string" && item.id.trim() && !seen.has(item.id) && line(item.title, LONG.title) && line(item.state, LONG.state) && instant(item.at) && seen.add(item.id);
+  return (Array.isArray(body.recent) ? body.recent : []).filter(right).map((item) => ({ key: `app:${app}:${item.id}`, app: label, name: line(item.title, LONG.title), client: text(item.client?.id) ? { id: text(item.client.id), name: line(item.client.name, LONG.title) } : null,
+    picture: pictureOf(item.picture, home), person: personOf(item.person), state: line(item.state, LONG.state), at: item.at, href: `${href}?item=${encodeURIComponent(item.id)}` }))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, RECENT);
+}
+
+/**
+ * The pieces of a client, in the block of an application: what each one shows and how it is. Empty when one of them is not right,
+ * and then the lines of the block say it, as before.
+ * @param {{ endpoint: string, href: string }} block
+ */
+export function worksOf(body, { endpoint, href }) {
+  const all = Array.isArray(body.work) ? body.work : [], seen = new Set();
+  const right = (item) => typeof item?.id === "string" && item.id.trim() && !seen.has(item.id) && seen.add(item.id) && line(item.title, LONG.title) && line(item.state, LONG.state);
+  if (!all.every(right)) return { work: [], more: 0 };
+  return { more: Number.isSafeInteger(body.more) && body.more > 0 ? body.more : 0, work: all.map((item) => ({ id: item.id, ...shownOf(item, endpoint), state: line(item.state, LONG.state), done: item.done === true,
+    due: DAY.test(item.due ?? "") && displayDate(item.due) ? item.due : null, text: line(item.text, LONG.text), href: `${href}?item=${encodeURIComponent(item.id)}` })) };
+}
+
+/**
+ * Writes the name of each person in what is shown (docs/contracts/oiksys-bff-people-v1.md). What waits for it does not wait long:
+ * without the names it says what is asked, and not who.
+ * @param {(url: string, o?: object) => Promise<any>} read
+ * @param {{ person: { id: string, name: string } | null, before?: { person: { id: string, name: string } | null } | null }[]} shown
+ */
+export async function namePeople(read, shown) {
+  const people = shown.flatMap(({ person, before }) => [person ?? [], before?.person ?? []].flat()), ids = [...new Set(people.map(({ id }) => id))].sort(), asked = [];
+  for (let from = 0; from < ids.length; from += MOST) asked.push(read("/api/bff/v1/people?ids=" + ids.slice(from, from + MOST).join(), { timeout: LATE }).then((body) => (Array.isArray(body?.people) ? body.people : []), () => []));
+  const names = new Map((await Promise.all(asked)).flat().map((one) => [one?.id, line(one?.name, LONG.title)]));
+  for (const person of people) person.name = names.get(person.id) ?? "";
+}

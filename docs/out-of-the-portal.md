@@ -11,6 +11,8 @@ On 30 December 2026 the owner accepted [the removal](https://github.com/JorgeMP-
 
 Saved page addresses lead to their successors. Old names stay reserved, even where nobody has the corresponding permission. There is no data import or deletion. A company installed with the standalone installer never had these agency pages.
 
+**Shared previews.** The former preview address and the example’s `/__vista/` give a plain [withdrawal notice](contracts/nexo-webs-v2.md) with HTTP 410. The sender must share a new address elsewhere. Previously cached files can still open for up to a year. A rollback can serve the files again.
+
 ## Earlier proposal for Campañas (29 December)
 
 The following notes explain the dependencies of the old pages. They are historical. The new plan uses existing applications and does not ask for a new publishing application or for moving the monthly plan into Campañas.

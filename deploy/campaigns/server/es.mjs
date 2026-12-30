@@ -2,7 +2,7 @@
 // with a word of its own for its clients reads that one (docs/contracts/oiksys-shell-v1.md). What the server says has no such word.
 const { clientText = (text) => text, agree = (masculine) => masculine } = globalThis.oiksysWords ?? {};
 const refused = clientText("Ya no puedes subir piezas de ese cliente. Lo da quien administra, en Administración.");
-const by = (own) => (own ? "ti" : "otra persona");
+const by = (own, name) => (own ? "ti" : name || "otra persona");
 
 export default {
   title: "Campañas", loading: "Cargando las piezas…", retry: "Reintentar", back: "Volver a Campañas", close: "Cerrar", hidden: "Sin nombre",
@@ -15,7 +15,8 @@ export default {
 
   // One piece: which one is good, what was said and what can be done.
   good: (n) => `La buena es la versión ${n}`, still: (n, good) => `La versión ${n} espera el visto bueno. Mientras tanto, la buena es la ${good}`, stillChanges: (n, good) => `La versión ${n} no vale. La buena sigue siendo la ${good}`,
-  approvedBy: (own, when) => `Aprobada por ${by(own)}, ${when}.`, askedBy: (n, own, when) => `Cambios pedidos por ${by(own)} en la versión ${n}, ${when}`, sentBy: (own, when) => `Subida por ${by(own)}, ${when}`,
+  // `name`, the one of whoever did it, when the portal says it.
+  approvedBy: (own, name, when) => `Aprobada por ${by(own, name)}, ${when}.`, askedBy: (n, own, name, when) => `Cambios pedidos por ${by(own, name)} en la versión ${n}, ${when}`, sentBy: (own, name, when) => `Subida por ${by(own, name)}, ${when}`,
   notMine: "La has subido tú: la aprueba otra persona.", waits: "Espera a que alguien la apruebe.", original: "Archivo original",
   versions: "Versiones", see: (n) => `Ver la versión ${n}`, seeing: (n, last) => `Estás viendo la versión ${n}. La última es la ${last}.`, noDecision: "Sin decidir: llegó otra versión antes.",
   picture: (name, n) => `${name}, versión ${n}`, pictureLoading: "Cargando la imagen…", pictureFailed: "No se ha podido cargar la imagen. Sin verla no se puede aprobar.", pictureLost: "No se ha podido cargar la imagen.",
@@ -25,7 +26,7 @@ export default {
   sure: (n, name) => `¿Aprobar la versión ${n} de «${name}»?`, sureAbout: (file) => `Quedará como la buena: ${file}. No se puede deshacer. Si luego hay que cambiarla, se sube otra versión.`, sureYes: (n) => `Aprobar la versión ${n}`,
   sending: "Enviando…", approved: (n) => `Aprobada. La buena es la versión ${n}.`, asked: "Cambios pedidos. Quien subió esta versión lo ve en su Inicio.",
   // What happened to somebody who pressed when it was no longer the same.
-  late: { version: (n) => `No se ha guardado: ha llegado la versión ${n}. Mírala antes de decidir.`, approved: "Otra persona la ha aprobado antes.", changes: "Otra persona ha pedido cambios antes.", draft: "Lo que habías escrito sigue aquí." },
+  late: { version: (n) => `No se ha guardado: ha llegado la versión ${n}. Mírala antes de decidir.`, approved: (name) => `${name || "Otra persona"} la ha aprobado antes.`, changes: (name) => `${name || "Otra persona"} ha pedido cambios antes.`, draft: "Lo que habías escrito sigue aquí." },
   denied: "Ya no tienes permiso para eso. Lo da quien administra, en Administración.", failed: "No se ha podido guardar. Prueba otra vez.", unsure: "No ha llegado la respuesta y no se sabe si se ha guardado. Reintenta: no se hace dos veces.",
   unread: "No se han podido leer las piezas.", old: "No se ha podido poner al día lo que ves. Puede haber cambiado algo.", nameless: clientText("No se han podido leer los nombres de los clientes."), unreadOne: "No se ha podido leer esta pieza.", unknown: clientText("Esa pieza no está, o es de un cliente que no ves."),
 
@@ -43,7 +44,12 @@ export default {
   none: { title: "Aún no hay piezas", upload: "Sube la primera. Quien la aprueba la verá en su Inicio.", look: "Cuando alguien suba una, saldrá aquí.", filtered: clientText("No hay piezas de ese cliente") },
 
   // Inicio and the page of a client.
-  home: { review: (n) => `Por aprobar, versión ${n}`, look: "Ábrela para ver la imagen y aprobarla, o para pedir un cambio.", changes: (n) => `Cambios pedidos en la versión ${n}` },
+  home: { review: (n) => `Por aprobar, versión ${n}`, look: "Ábrela para ver la imagen y aprobarla, o para pedir un cambio.", changes: (n) => `Cambios pedidos en la versión ${n}`,
+    // What is asked of whoever looks. The portal writes before it the name of who asks: «Nora espera tu visto bueno».
+    asks: "espera tu visto bueno", asksChange: "pide cambios",
+    // What can be answered without leaving Inicio. `id`, the decision; `about`, what it does and for whom, that has room for 160.
+    answers: (n, file) => [{ id: "approve", label: "Aprobar", past: "Aprobada", about: `La versión ${n} queda como la buena${file.length > 110 ? "" : `: ${file}`}.` },
+      { id: "changes", label: "Pedir un cambio", past: "Cambio pedido", about: "Quien subió esta versión lo ve en su Inicio.", words: { label: "Qué hay que cambiar", most: 2000 } }] },
   several: (names) => (names.length > 3 ? `${names.slice(0, 2).join(", ")} y ${names.length - 2} más` : names.join(", ")), lastGood: "Última aprobada", goodOf: (name, file) => `${name}: ${file}`,
 
   // Who may see pieces and has no client yet: the company has none, or none of this person's is active.
