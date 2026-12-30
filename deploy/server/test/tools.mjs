@@ -89,7 +89,9 @@ export async function toolsWalk({ admin, employee, origin, step }) {
   assert.equal((await owner("/auth/session")).body.capabilities.herramientas, false);
   at("Enable tools without a token, for an owner to connect GitHub");
   await park();
-  assert.match(run(cli, "tools"), /Un propietario conecta GitHub en Administración/);
+  const enabled = spawnSync(cli, ["tools"], { encoding: "utf8" });
+  assert.equal(enabled.status, 0);
+  assert.match(enabled.stderr, /Un propietario conecta GitHub en Administración/);
   await home(admin);
   const nobody = (await owner(connection)).body;
   assert.deepEqual([nobody.by, nobody.organisation, nobody.state, nobody.can_connect], [null, null, "not_connected", true]);
