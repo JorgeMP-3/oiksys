@@ -7,6 +7,13 @@ const called = (name, other) => (name ? `«${name}»` : other);
 
 // What each change is called. One that is not here has the last ones: any program can declare its own.
 const KINDS = {
+  "appointments.move": {
+    app: "Citas", icon: "calendar", label: "Cambio de cita propuesto", title: (when) => when ? `Mover la cita ${when}` : "Mover una cita",
+    things: () => "Citas", made: (n) => n ? "Cita movida" : "Cambio de cita", yes: () => "Mover la cita",
+    will: () => "El cambio quedará a tu nombre. Puedes volver a mover la cita en Citas.",
+    doing: () => "Moviendo la cita…", done: () => "Cita movida.", part: (n) => n ? "Cita movida." : "No se ha podido mover la cita.", again: "",
+    outcomes: { done: "Movida", differs: "La cita ha cambiado", unknown: "Comprueba en Citas si se ha movido", none: "Sin mover" },
+  },
   "plane-tasks.copy": {
     label: "Copia preparada",
     title: (name, n) => phrase`Copiar ${called(name, "una pieza")} a ${n} ${n === 1 ? phrase`cliente` : phrase`clientes`}`,
@@ -57,6 +64,8 @@ export default catalogue({
   waits: { program_off: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes. Seguirá sin que hagas nada cuando lo active.`, no_key: (program) => `Falta tu cuenta${program ? ` de ${program}` : ""}. Conéctala en «Tareas» y seguirá sin que digas nada más.`, unavailable: (program) => `${program ?? "El programa"} no responde. Se vuelve a intentar sin que hagas nada.` },
   // Why it stopped.
   stops: {
+    appointment_moved: "Alguien ya ha cambiado el día o la hora de la cita.", appointment_cancelled: "Alguien ha anulado la cita.",
+    appointment_arrived: "Ya se ha apuntado la llegada.", past_slot: "La hora propuesta ya ha pasado.",
     client: phrase`Ya no tienes permiso para esto en ${agree("este", "esta")} cliente, así que no se ha seguido.`, access: "Ya no tienes el permiso, o el agente ya no está conectado, así que no se ha seguido.",
     program_off: (program) => `La empresa desactivó ${program ?? "este programa"} para los agentes y no se ha podido terminar en un día.`, late: "No se ha podido terminar en un día.", unavailable: (program) => `${program ?? "El programa"} no ha respondido en un día.`, no_key: (program) => `Tu cuenta${program ? ` de ${program}` : ""} ha estado un día sin conectar.`,
     changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,

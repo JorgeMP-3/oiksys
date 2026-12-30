@@ -8,6 +8,7 @@ import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { check, checkSecrets } from "../check/check.mjs";
+import { unresolved } from "./continue.mjs";
 import { DEVKIT } from "./prepare.mjs";
 import { run } from "./environment.mjs";
 import { ADMINISTRATOR, ORIGIN, PROPOSALS, REPOSITORIES } from "../installation.mjs";
@@ -44,7 +45,8 @@ export async function upload(dir, manifest, tree, point, forwarded) {
   }
 }
 
-export async function propose(dir, { dry = false, approved, fileOnly = false } = {}) {
+export async function propose(dir, { dry = false, approved, fileOnly = false, requested, by } = {}) {
+  if (unresolved(dir)) { console.error(es.unresolved); return 1; }
   // The folder as it is: what is wrong in it is said before anything is copied, also in what would stay out.
   const first = [];
   if (!(await check(dir, { quick: true, report: (line) => first.push(line) })).ok) { console.error(first.join("\n")); return 1; }
@@ -91,13 +93,17 @@ export async function propose(dir, { dry = false, approved, fileOnly = false } =
       const staging = fileOnly ? path.join(work, "staging.git") : undefined;
       tree = kept(manifest, keep(manifest, copy, [...files, ...page], staging), staging);
       point = startingPoint(dir, manifest.nombre, REPOSITORIES);
-      try { code = preview(dir, manifest, tree, REPOSITORIES, point, fileOnly, contents); }
+      try {
+        Object.assign(point, { requested: requested ?? point.requested, by: by ?? null });
+        code = preview(dir, manifest, tree, REPOSITORIES, point, fileOnly, contents);
+      }
       catch (error) {
         if (!Object.hasOwn(es.handInFailed, error.code)) throw error;
         console.error(es.handInFailed[error.code](error.detail));
         return 1;
       }
-      header = `<!-- oiksys-transfer-v2 ${point.reference} ${tree} ${point.base ?? "-"} ${point.seen ?? "-"} ${point.previous ?? "-"} -->\n`;
+      const details = Buffer.from(JSON.stringify([point.requested, point.restore])).toString("base64url");
+      header = `<!-- oiksys-transfer-v2 ${point.reference} ${tree} ${point.base ?? "-"} ${point.seen ?? "-"} ${point.previous ?? "-"} ${details} -->\n`;
       for (const file of page) contents.push([file, readFileSync(path.join(copy, file))]);
     }
   } finally { rmSync(work, { recursive: true, force: true }); }
@@ -124,6 +130,7 @@ export async function propose(dir, { dry = false, approved, fileOnly = false } =
   }
   if (toRepository) {
     goesUp();
+    console.log(es.people(point));
     console.log(es.fileInstead(file));
     if (!stdin.isTTY || !stdout.isTTY) { console.log(es.askFirst(path.relative(process.cwd(), path.join(DEVKIT, "devkit")), path.relative(process.cwd(), dir) || ".", code)); return 0; }
     if (!await yes(es.questionUpload)) { console.log(es.notUploaded); return 0; }

@@ -31,9 +31,24 @@ export async function readIndex(dir) {
   catch (error) { if (error.code === "ENOENT") return { looked: null, state: "never", repositories: [] }; throw error; }
 }
 
+// A commit describes the request. Treat even the Git account as a claim: an author can write a commit by hand.
+function delivery(message) {
+  const match = message.match(/^Delivery: (.{1,1500})$/m);
+  if (!match) return {};
+  let data;
+  try { data = JSON.parse(match[1]); } catch { return {}; }
+  const name = value => typeof value === "string" && value.trim() && value.length <= 100
+    && !/[<>@\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value) ? value.trim() : null;
+  return { requested: name(data?.requested), submitted: name(data?.by),
+    base: typeof data?.base === "string" && /^[a-f0-9]{40}$/.test(data.base) ? data.base : null,
+    restore: typeof data?.restore === "string" && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(data.restore) ? data.restore : null };
+}
+
 // One version, once: its files are looked at in a folder that is thrown away, and only the page and the manifest stay.
 async function bring(dir, source, repository, { version, commit }, store, previous, verify) {
-  const files = await source.files(repository, commit), work = await mkdtemp(join(tmpdir(), "oiksys-collected-"));
+  let details = {};
+  const files = await source.files(repository, commit, message => { details = delivery(message); });
+  const work = await mkdtemp(join(tmpdir(), "oiksys-collected-"));
   let staged;
   try {
     try { for (const [path, bytes] of files) { await mkdir(dirname(join(work, path)), { recursive: true }); await writeFile(join(work, path), bytes, { flag: "wx" }); } }
@@ -53,7 +68,8 @@ async function bring(dir, source, repository, { version, commit }, store, previo
     const bytes = await store.charge(staged.dist);
     if (verify) await verify(work, files);
     if (!await lstat(join(dir, digest)).catch(() => null)) await rename(staged.dist, join(dir, digest));
-    return { digest, bytes, ...(verify ? { rebuilt: true } : {}) };
+    const owner = JSON.parse(files.get("oiksys-modulo.json")).dueno.nombre;
+    return { digest, bytes, owner, ...details, ...(verify ? { rebuilt: true } : {}) };
   } finally { await staged?.cleanup(); await rm(work, { recursive: true, force: true }); }
 }
 

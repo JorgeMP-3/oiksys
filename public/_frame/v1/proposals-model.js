@@ -34,7 +34,7 @@ export function changeRows(body) {
     const over = one.state === "ended", good = over && parts.every((part) => part.state === "done" && part.outcome?.every((what) => what === "done")), running = one.state === "approved";
     const names = [...new Set(parts.map(({ client }) => client?.name).filter(Boolean))], ids = new Set(parts.map(({ client }) => client?.id ?? null));
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true;
-    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), ids.size), at: one.at, icon: "task", label: disabled ? T.off.label(leaves) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
+    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), ids.size), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
       context: [waits ? kind.things(all) : kind.made(made, all), T.list(names)].filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
@@ -52,7 +52,7 @@ const SOON = 1500, CALM = 10_000, FIRST = 60_000;
  */
 export function createChanges({ send, home, away = () => false, wait = setTimeout, now = Date.now }) {
   const listeners = new Set(), busy = new Set(), problems = new Map(), tell = () => { for (const one of listeners) one(); };
-  let timer = null, since = 0, before = false;
+  let timer = null, since = 0, pending = new Set();
   const load = () => home.load("changes"), stateOf = (key) => home.find(key)?.list.state;
   /** The yes is for what is on the screen (`seen`). Whatever is answered, or nothing, the list is read again, and that is what is shown. */
   async function decide({ key, id, list }, decision) {
@@ -69,12 +69,13 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
       else problems.set(key, "unsent");
     } finally { busy.delete(key); tell(); }
   }
-  /** While something is being done it is read again by itself, often at first. When it ends, so is the rest: there may be new tasks of theirs. */
+  /** A move can finish between reads, even while another change is running. Refresh the rest of Inicio when each one ends. */
   function follow() {
-    const running = home.state().sources.changes?.rows.some((row) => row.list.state === "approved") ?? false;
-    if (before && !running) home.fresh();
-    before = running;
-    if (!running || timer) return;
+    const rows = home.state().sources.changes?.rows ?? [];
+    const ended = rows.some(row => row.list.state === "ended" && pending.has(row.key));
+    pending = new Set(rows.filter(row => row.list.state !== "ended").map(row => row.key));
+    if (ended) home.fresh();
+    if (timer || !rows.some(row => row.list.state === "approved")) return;
     since ||= now();
     timer = wait(async () => { if (!away()) await Promise.resolve(load()).catch(() => {}); timer = null; follow(); }, now() - since < FIRST ? SOON : CALM);
   }
