@@ -12,9 +12,11 @@ address that was typed, of any length.
 
 The proxy cannot do it: Caddy 2.11 cancels too, with `flush_interval -1` as well. Authentik 2026.8 stays
 on asgiref 3.11.1, and 2026.11 brings 3.13.0, which should correct that wait. When OikSys goes to
-Authentik 2026.11, see whether test/cancel.py passes without this file, and take it out.
+Authentik 2026.11, try test/cancel.py without the wrapper. Before removing the worker too, try
+test/cold-login.py: the first full garbage collection can also stop the process.
 """
 import asyncio
+import gc
 
 from lifecycle.worker import DjangoUvicornWorker
 
@@ -59,4 +61,8 @@ def patient(application):
 class Worker(DjangoUvicornWorker):
     def load_wsgi(self):
         super().load_wsgi()
+        # Gunicorn preloads Authentik before forking. A full collection can page that whole heap
+        # back in while holding the interpreter lock, long enough for Gunicorn to kill the worker.
+        # Exclude it once, before the first request. Request objects are still collected normally.
+        gc.freeze()
         self.wsgi = patient(self.wsgi)
