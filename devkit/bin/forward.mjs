@@ -55,7 +55,7 @@ function unpack(file, copy) {
     writeFileSync(target, content, { flag: "wx", mode: 0o600 });
     files.push(relative);
   }
-  const header = note?.match(/^<!-- oiksys-transfer-v1 ([0-9a-f-]{36}) ([0-9a-f]{40}) -->\n/);
+  const header = note?.match(/^<!-- oiksys-transfer-v2 ([0-9a-f-]{36}) ([0-9a-f]{40}) (-|[0-9a-f]{40}) (-|[0-9a-f]{40}) (-|[0-9a-f]{40}) -->\n/);
   valid(header && files.includes("index.html") && files.includes("package.json") && files.includes("pnpm-lock.yaml"));
   const { errors, manifest } = checkManifest(copy);
   checkText(manifest?.titulo, "title");
@@ -66,7 +66,8 @@ function unpack(file, copy) {
   valid(manifest.capacidades.every((item) => capabilities.some((cap) => cap.id === item.id && cap.tipo === "lectura")));
   valid(!oiksysDifferences(copy).length && !checkSecrets(copy).errors.length && !checkBuild(copy, manifest).errors.length);
   valid(!withHome(copy, files).length && !withPeople(copy, files, [manifest.dueno.correo, ADMINISTRATOR?.mail]).length);
-  return { files, manifest, reference: header[1], expected: header[2] };
+  const [base, seen, previous] = header.slice(3).map(id => id === "-" ? null : id);
+  return { files, manifest, point: { reference: header[1], base, seen, previous }, expected: header[2] };
 }
 
 export async function forward(file, approved) {
@@ -77,15 +78,15 @@ export async function forward(file, approved) {
     let checked;
     try { checked = unpack(file, copy); }
     catch (error) { console.error(error instanceof InvalidText ? error.message : es.invalidArchive); return 1; }
-    const { files, manifest, reference, expected } = checked;
+    const { files, manifest, point, expected } = checked;
     const tree = kept(manifest, keep(manifest, copy, files, staging), staging);
     if (tree !== expected) { console.error(es.invalidArchive); return 1; }
-    const code = createHash("sha256").update([REPOSITORIES, reference, tree].join("/")).digest("hex").slice(0, 12);
+    const code = createHash("sha256").update(JSON.stringify([REPOSITORIES, point, tree])).digest("hex").slice(0, 12);
     if (!approved) {
       console.log(es.askSender(manifest, REPOSITORIES, files.filter((name) => !/^(oiksys|dist)\//.test(name)), code));
       return 0;
     }
     if (approved !== code) { console.error(es.archiveChanged); return 1; }
-    return await upload(copy, manifest, tree, { reference, staging });
+    return await upload(copy, manifest, tree, point, { staging });
   } finally { rmSync(temp, { recursive: true, force: true }); }
 }

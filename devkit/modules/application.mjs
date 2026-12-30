@@ -173,7 +173,9 @@ function actionInput(given, own, at, depth = 0) {
   let named = 0;
   for (const [name, spec] of Object.entries(given)) {
     check(field(name) && Object.hasOwn(INPUTS, spec?.type), at);
-    fields(spec, at, ["type", ...INPUTS[spec.type]], ["optional"]);
+    fields(spec, at, ["type", ...INPUTS[spec.type]], ["optional", "help"]);
+    // The agent reads it, and before it whoever installs.
+    check(!("help" in spec) || plain(spec.help, 200), at);
     check(!("optional" in spec) || spec.optional === true, at);
     if (spec.type === "string") check(whole(spec.maxLength, 2048), at);
     if ("action" in spec) check(["leer", own].includes(spec.action) && spec.optional === undefined, at);

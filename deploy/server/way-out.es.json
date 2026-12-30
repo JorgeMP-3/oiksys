@@ -43,6 +43,7 @@
   "change": "  Cambio que un agente puede dejar preparado: «{purpose}» ({key}).",
   "changeYes": "    Necesita el permiso «{label}» ({action}). Solo se hace si la persona dice que sí en Inicio.",
   "changeAsks": "    El agente dice: {inputs}. {data}",
+  "changeHelp": "      De «{name}» se le explica al agente: {help}.",
   "changeShows": "    Antes del sí, la persona ve: {shows}. Como máximo, {count:g} cada vez.",
   "shows": {"title": "título", "who": "de quién", "due": "para cuándo", "labels": "etiquetas", "text": "texto"},
   "changeStays": "    No sale de la empresa.",

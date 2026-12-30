@@ -313,6 +313,15 @@ def input_names(fields):
     return ", ".join(name + (f" ({input_names(spec['fields'])})" if spec["type"] == "list" else "") for name, spec in fields.items())
 
 
+def input_help(fields):
+    """What the package tells the agent of each name. It is read before installing, as anything that an agent reads."""
+    for name, spec in fields.items():
+        if "help" in spec:
+            yield name, spec["help"]
+        if spec["type"] == "list":
+            yield from input_help(spec["fields"])
+
+
 def describe_change(key, op, manifest):
     """A change that an agent only prepares (docs/contracts/oiksys-proposals-v1.md): what it needs, what leaves, and that it cannot be undone."""
     text = way_out.TEXT
@@ -320,6 +329,8 @@ def describe_change(key, op, manifest):
     way_out.package_line(text["change"].format(purpose=visible(op["purpose"]), key=key))
     way_out.package_line(text["changeYes"].format(label=visible(manifest["acceso"]["acciones"][action]), action=action))
     way_out.package_line(text["changeAsks"].format(inputs=input_names(op["input"]), data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
+    for name, said in input_help(op["input"]):
+        way_out.package_line(text["changeHelp"].format(name=name, help=visible(said)))
     way_out.package_line(text["changeShows"].format(shows=", ".join(text["shows"][what] for what in op["shows"]), count=op["maxItems"]))
     if op["leaves"]:
         way_out.package_line(text["changeLeaves"].format(program=visible(manifest["servidor"]["salida"]["programa"])))
