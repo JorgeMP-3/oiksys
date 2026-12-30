@@ -14,7 +14,9 @@ async function page(waiting = [fact(1), fact(2), fact(3)]) {
   const server = { waiting, answers: [], sent: [], stale: [], reads: 0, down: null }, store = new Map(), kept = [], timers = [], clock = { now: 10_000 };
   const proposed = createProposed({
     read: async (url) => { server.reads++; if (server.down) throw Object.assign(new Error("down"), { status: server.down }); return says(url.includes(OTHER) ? OTHER : CLIENT, url.includes(OTHER) ? [] : server.waiting); },
-    send: async (url, body, method) => {
+    send: async (url, body, method, { keepalive = false } = {}) => {
+      // The one that was decided last goes as the page is left, and only then does the browser end it.
+      if (!keepalive) throw new Error("cut");
       server.sent.push([method, url, body]);
       const answer = server.answers.shift() ?? { status: 200, body: { text: { title: body.title } } };
       if (answer.status === 200) server.waiting = server.waiting.filter(({ id }) => !url.includes(id));
