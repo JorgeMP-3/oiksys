@@ -31,21 +31,23 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     return visit;
   };
   const mayUndo = (visit, person) => !visit.arrived_by || visit.arrived_by === person;
-  const came = (visit) => visit.date < day() || Boolean(visit.arrived_by);
-  const coming = visits => visits.find(visit => !came(visit));
+  // The client page, its link and the agent use the same local minute. An unmarked slot is not proof of arrival.
+  function schedule(client) {
+    const current = new Date(now()), today = day(current), time = current.toTimeString().slice(0, 5);
+    const visits = ofClient.all(client), ahead = v => v.date > today || (v.date === today && v.time > time);
+    return { today, next: visits.find(v => !v.arrived_by && ahead(v)), last: visits.findLast(v => v.arrived_by),
+      unmarked: visits.findLast(v => !v.arrived_by && !ahead(v)), latest: visits.at(-1) };
+  }
   /** As the portal draws it (docs/contracts/oiksys-work-v1.md): its hour, and who noted it. The title says the hour too, for a portal of before. */
   const seen = (visit) => ({ id: visit.id, title: t.row(visit.time, visit.reason), due: visit.date, time: visit.time, person: { id: visit.made_by } });
   return {
     today: day,
     next(client) {
-      // Someone may still mark an earlier arrival on the page. The agent only sees future slots.
-      const current = new Date(now()), today = day(current), time = current.toTimeString().slice(0, 5);
-      const visit = ofClient.all(client).find(v => !v.arrived_by && (v.date > today || v.date === today && v.time > time));
+      const visit = schedule(client).next;
       return visit ? { date: visit.date, time: visit.time } : null;
     },
     find: (id) => one.get(String(id)) ?? null,
-    /** Which one is opened from the page of a client: the next one, or the last one they came to. */
-    ofClient(client) { const visits = ofClient.all(client); return coming(visits) ?? visits.at(-1) ?? null; },
+    ofClient(client) { const { next, latest } = schedule(client); return next ?? latest ?? null; },
     forget() {
       const last = addDays(day(), -retention);
       db.prepare("DELETE FROM cancelled WHERE date < ?").run(last);
@@ -103,11 +105,11 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     home: ({ reads, can }) => work(between.all(day(), day()).filter((visit) => reads.has(visit.client) && !visit.arrived_by).map((visit) => ({
       ...seen(visit), client: { id: visit.client },
       ...(can.arrive.has(visit.client) && { completion: { label: t.arrived, past: t.registered }, revision: visit.revision }) }))),
-    /** The block of a client's page: the last one they came to and the next one, in words and, in `work`, as they are drawn. The next one goes first there. */
+    /** The block of a client's page: the last one they came to, the last one that passed without a mark and the next one, in words and, in `work`, as they are drawn. The next one goes first there. An arrival is marked on its day: after it, nothing waits in one without a mark. */
     record(client) {
-      const visits = ofClient.all(client), last = visits.findLast(came), next = coming(visits);
-      const said = (label, visit) => (visit ? [{ label, text: t.visit(short(visit.date), visit.time, visit.reason) }] : []);
-      return { ...work([...said(t.last, last), ...said(t.coming, next)]), work: [...(next ? [{ ...seen(next), state: t.coming }] : []), ...(last ? [{ ...seen(last), state: t.last, done: true }] : [])], client_id: client };
+      const { today, last, unmarked, next } = schedule(client);
+      const said = (label, visit) => (visit ? [{ label, text: t.visit(short(visit.date), visit.time, visit.reason) }] : []), drawn = (state, visit, more) => (visit ? [{ ...seen(visit), state, ...more }] : []);
+      return { ...work([...said(t.last, last), ...said(t.unmarked, unmarked), ...said(t.coming, next)]), work: [...drawn(t.coming, next), ...drawn(t.unmarked, unmarked, unmarked?.date < today && { done: true }), ...drawn(t.last, last, { done: true })], client_id: client };
     },
   };
 }

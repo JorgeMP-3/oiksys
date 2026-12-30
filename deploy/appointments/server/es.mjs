@@ -7,7 +7,7 @@ export default {
   title: "Citas", make: "Nueva cita", loading: "Cargando las citas…", home: "Volver a Inicio",
   previous: "Semana anterior", next: "Semana siguiente", today: "Hoy", none: "No hay citas esta semana.", noneToday: "Hoy no hay citas.",
   row: (time, reason) => `${time} · ${reason}`, visit: (day, time, reason) => `${day} · ${time} · ${reason}`,
-  last: "Última cita", coming: "Próxima cita", hidden: "Sin nombre",
+  last: "Última cita", unmarked: "Última sin marcar", coming: "Próxima cita", hidden: "Sin nombre",
   arrived: "Ha llegado", registered: "Llegada apuntada", undo: "Deshacer", cancel: "Anular", move: "Mover", moving: (name) => `Mover la cita de ${name}`, keep: "No anular",
   sure: (time, name) => `¿Anular la cita de las ${time} con ${name}?`, sureAbout: "Deja de salir en la agenda y en Inicio.",
   form: { who: "Quién viene", pick: "Elige a alguien", day: "Día", time: "Hora", reason: "Para qué", save: "Guardar cita", move: "Guardar cambio", saving: "Guardando…", close: "Cancelar", leave: "Cerrar" },
