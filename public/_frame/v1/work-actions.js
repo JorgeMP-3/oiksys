@@ -90,9 +90,9 @@ export async function perform(send, action, row) {
 export const wayOut = (problem) => ({ down: "retry", notSaved: "retry", unknown: "check", notYet: "check" }[problem.kind] ?? null);
 export const problemText = (problem) => problem.text ?? T.problems[problem.kind] ?? T.problems.down;
 
-/** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. */
-export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST", { timeout: own = timeout } = {}) => {
-  const response = await ask(url, { method, signal: AbortSignal.timeout(own),
+/** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. `keepalive`: it goes on when the page is left. */
+export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST", { timeout: own = timeout, keepalive = false } = {}) => {
+  const response = await ask(url, { method, keepalive, signal: AbortSignal.timeout(own),
     headers: { "content-type": "application/json", "x-csrf-token": await csrf() }, body: JSON.stringify(body) });
   return { status: response.status, body: await response.json().catch(() => null) };
 };
