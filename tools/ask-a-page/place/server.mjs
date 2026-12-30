@@ -77,7 +77,8 @@ createServer(async (req, res) => {
   } catch (error) { reply(500, { error: String(error?.cause ?? error?.message ?? error) }); }
 }).listen(SOCKET);
 
-dress(sim);
+let ready;
+dress(sim, new Promise((resolve) => { ready = resolve; }));
 
 for (const name of pagesShown()) {
   // Whatever happened to one page, the others are there. A last version that does not start gives way to the one before.
@@ -86,4 +87,5 @@ for (const name of pagesShown()) {
   }
 }
 for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, async () => { closing = true; await last; await sim.close(); process.exit(0); });
+ready();
 console.log("ready");

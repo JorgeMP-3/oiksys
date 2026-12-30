@@ -1,5 +1,5 @@
 // Who has the things that the agency lends, since when and until when. Everybody writes and everybody sees the same.
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Avatar, AvatarFallback, Button, EmptyState, Input, Label, Skeleton, cn, focusRing } from "@oiksys/ui";
 import es from "./es";
 import { addDays, dayOf, inPlace, out, same, type Lent, type Loan } from "./logic";
@@ -87,7 +87,7 @@ function One({ loan, lead = false, today, change, remove }: { loan: Lent; lead?:
   );
 }
 
-/** Writing down that somebody takes something. What is written stays until it has been stored. */
+/** Writing down that somebody takes something. Not a <form>: the frame of OikSys does not let a page send one. What is written stays until it has been stored. */
 function Take({ first, loans, today, add }: { first: string; loans: Lent[]; today: string; add: (loan: Loan) => Promise<void> }) {
   const [what, setWhat] = useState(first);
   const [who, setWho] = useState("");
@@ -95,15 +95,14 @@ function Take({ first, loans, today, add }: { first: string; loans: Lent[]; toda
   const { failed, busy, keep } = useSaving();
   const taken = loans.find((loan) => same(loan.what, what));
   const ready = what.trim() !== "" && who !== "" && !taken && !busy;
-  async function save(event: FormEvent) {
-    event.preventDefault();
+  async function save() {
     if (!ready) return;
     if (await keep(add({ what: what.trim(), who, from: today, until: until || null, back: null }))) { setWhat(""); setWho(""); setUntil(addDays(today, 1)); }
   }
   return (
-    <form id="take" className="grid gap-5 bg-surface-2 p-6" onSubmit={save}>
+    <section className="grid gap-5 bg-surface-2 p-6">
       <h2 className="text-lead font-[650]">{es.form}</h2>
-      <Label className="text-b">{es.what}<Input ref={(input) => { if (first) input?.focus(); }} className="h-11 text-base" maxLength={60} placeholder={es.whatExample} value={what} onChange={(e) => setWhat(e.target.value)} /></Label>
+      <Label className="text-b">{es.what}<Input ref={(input) => { if (first) input?.focus(); }} className="h-11 text-base" maxLength={60} placeholder={es.whatExample} value={what} onChange={(e) => setWhat(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void save(); }} /></Label>
       {taken && <p role="status" className="-mt-2 text-b text-warn">{es.isOut(taken.what, taken.who)}</p>}
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-b font-medium text-fg-2">{es.who}</legend>
@@ -117,9 +116,9 @@ function Take({ first, loans, today, add }: { first: string; loans: Lent[]; toda
         </div>
       </fieldset>
       <Label className="text-b">{es.until}<Input type="date" className="h-11 text-base" min={today} value={until} onChange={(e) => setUntil(e.target.value)} /></Label>
-      <Button type="submit" className="h-11 text-base" disabled={!ready}>{es.save}</Button>
+      <Button className="h-11 text-base" disabled={!ready} onClick={save}>{es.save}</Button>
       {failed && <Failed />}
-    </form>
+    </section>
   );
 }
 

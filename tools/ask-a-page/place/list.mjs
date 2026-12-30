@@ -38,9 +38,9 @@ li .who { margin-top: 8px; font-size: 14px; }
 export function listPage() {
   const all = pagesShown().map((name) => {
     const { shown, when } = stateOf(name), version = shown.at(-1), folder = folderOf(name, version);
-    return { name, version, when: new Date(when), picture: existsSync(path.join(folder, "pictures", "list.png")), ...cardOf(JSON.parse(readFileSync(path.join(folder, "oiksys-modulo.json"), "utf8"))) };
+    return { name, version, when: new Date(when), /* the last one that there is */ picture: shown.toReversed().find((v) => existsSync(path.join(folderOf(name, v), "pictures", "list.png"))), ...cardOf(JSON.parse(readFileSync(path.join(folder, "oiksys-modulo.json"), "utf8"))) };
   }).sort((a, b) => b.when - a.when);
-  const items = all.map((one) => `<li><a href="/m/${one.name}/"><div class="picture">${one.picture ? `<img src="/_place/${one.name}/${one.version}.png" alt="">` : `<span>${esc(one.title)}</span>`}</div>
+  const items = all.map((one) => `<li><a href="/m/${one.name}/"><div class="picture">${one.picture ? `<img src="/_place/${one.name}/${one.picture}.png" alt="">` : `<span>${esc(one.title)}</span>`}</div>
 <h2>${esc(one.title)}</h2><p>${esc(one.purpose ?? es.list.noPurpose)}</p><p class="who">${one.owner ? `${esc(es.list.madeBy(one.owner))} · ` : ""}<time datetime="${one.when.toISOString()}">${es.list.changed(one.when)}</time></p></a></li>`).join("");
   return page(es.list.title, `<h1>${es.list.title}</h1><p>${es.list.lede}</p>${items ? `<ul>${items}</ul>` : `<p>${es.list.none}</p>`}`);
 }

@@ -7,16 +7,20 @@ import { FONTS, listPage, missingPage, troublePage } from "./list.mjs";
 const TYPES = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png" };
 const CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-export function dress(sim) {
+/** `ready` is a promise: until the pages are there after a start, whoever asks waits a moment instead of reading that they are not. */
+export function dress(sim, ready) {
+  let waiting = Boolean(ready);
+  ready?.then(() => { waiting = false; });
   const styles = readFileSync(path.join(KIT, "simulator/shell/base.css"), "utf8") + FONTS;
   const [simulator] = sim.server.listeners("request");
   sim.server.removeAllListeners("request");
-  sim.server.on("request", (req, res) => {
+  sim.server.on("request", async (req, res) => {
     const html = (status, text) => res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(text);
     const file = (from) => existsSync(from) ? res.writeHead(200, { "content-type": TYPES[path.extname(from)] ?? "application/octet-stream", "cache-control": "max-age=31536000, immutable" }).end(readFileSync(from)) : res.writeHead(404).end();
     try {
       const { pathname } = new URL(req.url, "http://place");
-      if (pathname === "/salud") return res.writeHead(200).end("ok");
+      if (pathname === "/salud") return res.writeHead(waiting ? 503 : 200).end();
+      if (waiting && !pathname.startsWith("/internal/")) await ready;
       if (pathname === "/") return html(200, listPage());
       // As in OikSys, the base of a page also brings the letters.
       if (pathname === "/styles.css") return res.writeHead(200, { "content-type": TYPES[".css"], "cache-control": "no-cache" }).end(styles);

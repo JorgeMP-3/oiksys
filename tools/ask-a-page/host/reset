@@ -19,4 +19,6 @@ if [ "${1:-}" != --first ]; then
 fi
 [ ! -e "$brief/lo-que-hay.md" ] || cp "$brief/lo-que-hay.md" "$here/lo-que-hay.md"
 box --user 1000 --group 1001 --env HOME=/home/ubuntu --cwd /srv/app -- node seed.mjs
+# Their pictures come when this machine has a turn for a browser: nobody waits for them.
+(cd "$here/herramientas"; for one in *; do "$here/show" --look "$one"; done) > /dev/null 2>&1 < /dev/null &
 echo "Como nuevo, con las dos páginas del principio."

@@ -25,7 +25,7 @@ export default {
   usage: "Uso: ./show <página> · ./show --back <página> (la versión de antes) · ./show --look <página> (solo las imágenes). Las páginas están en herramientas/.",
   noFolder: (name) => `No hay ninguna página herramientas/${name}. Se crea con ./devkit crear ${name} --titulo "…"`,
   steps: { install: "sus paquetes", types: "los tipos", tests: "sus pruebas", server: "las pruebas de su servidor", build: "montarla", start: "encenderla con lo que ya hay guardado", look: "abrirla" },
-  failed: (step, seconds) => `✘ Ha fallado ${step} (${seconds} s).`,
+  failed: (step, seconds) => `✘ Ha fallado: ${step} (${seconds} s).`,
   stays: (version) => (version ? "En la dirección sigue la versión de antes, sin cambios." : "Todavía no se ve en la dirección."),
   shown: (title, version, seconds) => `✔ «${title}», versión ${version}, ya se ve (${seconds} s). Si está abierta, cambia sola.`,
   backTo: (title, version) => `✔ «${title}» ha vuelto a la versión ${version}. Lo escrito en ella sigue. La carpeta conserva los últimos cambios: ./show la enseña otra vez.`,

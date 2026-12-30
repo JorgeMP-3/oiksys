@@ -1,14 +1,14 @@
 // ./show <page>: tries a copy of the page away from the address, and only if it works puts it there in one go.
 // ./show --back <page>: the version before.
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { ADDRESS, BUILDING, CACHE, KIT, NAME, SOCKET, TICKETS, WORK, folderOf, keepVersion, stateOf } from "./paths.mjs";
 import { dress } from "./routes.mjs";
+import { SERVER_TESTS, passedOf } from "./server-tests.mjs";
 import { cardOf } from "./list.mjs";
 import es from "./es.mjs";
 
@@ -64,24 +64,14 @@ function run(step, cwd, command, rest, more = {}) {
     child.once("close", (code) => { running.delete(child); code === 0 ? resolve(output) : reject(new Failed(step, output.replace(/\x1b\[[0-9;]*m/g, "").trim())); });
   }));
 }
-function serverOf(folder) {
-  const files = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name)).sort();
-  const hash = createHash("sha256");
-  for (const file of [...["server", "migrations", "oiksys/server"].flatMap((dir) => files(path.join(folder, dir))), ...files(path.join(KIT, "simulator")), path.join(KIT, "company.json"), path.join(KIT, "check/isolation-module.mjs"), path.join(folder, "pnpm-lock.yaml")])
-    hash.update(path.basename(file)).update(readFileSync(file, "utf8").replaceAll(name, "<page>"));
-  const { datos_propios, capacidades } = JSON.parse(readFileSync(path.join(folder, "oiksys-modulo.json"), "utf8"));
-  return hash.update(JSON.stringify([datos_propios.alcance, datos_propios.clientes_de, datos_propios.retencion_dias, capacidades])).digest("hex").slice(0, 16);
-}
 /** Every test of the page in one process each, all at once. The build is the one that is seen: it reads the company. */
 function tryAndBuild(folder, full) {
-  // The tests of its server take the longest, and what they look at hardly ever changes: with the same server, tables, scope
-  // and simulator as a time that they passed, they are not run again.
-  const passed = full && path.join(CACHE, `server-${serverOf(folder)}`);
+  const passed = full && passedOf(folder);
   const bin = (tool) => path.join(folder, "node_modules/.bin", tool);
   return [
     run("types", folder, bin("tsc"), ["-p", ".", "--incremental", "--tsBuildInfoFile", path.join(CACHE, `${name}.tsbuildinfo`)]),
     run("tests", folder, bin("vitest"), ["run", "--reporter=dot"]),
-    ...(full && !existsSync(passed) ? [run("server", folder, "sh", ["-c", "node --test --test-reporter=dot server/*.test.mjs"]).then(() => writeFileSync(passed, ""))] : []),
+    ...(full && !existsSync(passed) ? [run("server", folder, "sh", ["-c", SERVER_TESTS]).then(() => writeFileSync(passed, ""))] : []),
     run("build", folder, process.execPath, [path.join(import.meta.dirname, "build.mjs"), folder]),
   ];
 }

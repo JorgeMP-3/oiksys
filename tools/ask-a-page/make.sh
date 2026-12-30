@@ -23,7 +23,7 @@ as() { incus exec "$box" --user 1000 --group 1001 --env HOME=/home/ubuntu --cwd 
 
 say "the folder: $folder"
 mkdir -p "$folder"/{herramientas,pictures,.claude} "$state"
-rsync -a --delete --exclude=node_modules --exclude=dist --exclude=/CLAUDE.md --exclude=/lo-que-hay.md --exclude=/herramientas --exclude=/pictures \
+rsync -a --delete --exclude=node_modules --exclude=dist --filter='protect /*.md' --exclude=/CLAUDE.md --exclude=/lo-que-hay.md --exclude=/herramientas --exclude=/pictures \
   --exclude=/.claude --exclude=/devkit --exclude=/inside --exclude=/show --exclude=/reset --exclude=/company.json "$repo/devkit/" "$folder/"
 cp "$here/company.json" "$folder/"
 for command in devkit inside show reset; do
@@ -39,7 +39,7 @@ root sh -c 'command -v node > /dev/null' || {
 }
 root sh -c 'for one in app kit place; do [ -d /srv/$one ] || install -d -o ubuntu -g ubuntu /srv/$one; done'
 tar -C "$here" --exclude=node_modules -cf - place pages company.json -C "$repo/public/_frame/v1" fonts | incus exec "$box" -- sh -c '
-  rm -rf /srv/app/new && mkdir /srv/app/new && tar --no-same-owner -xf - -C /srv/app/new && cd /srv/app/new && cp -r place/. ../ && rm -rf ../pages ../fonts && mv pages fonts ../ && rm -rf /srv/app/new && chown -R ubuntu:ubuntu /srv/app'
+  rm -rf /srv/app/new && mkdir /srv/app/new && tar --no-same-owner -xf - -C /srv/app/new && cd /srv/app/new && for one in place/*.mjs; do node --check $one || exit 1; done && cp -r place/. ../ && rm -rf ../pages ../fonts && mv pages fonts ../ && rm -rf /srv/app/new && chown -R ubuntu:ubuntu /srv/app'
 as pnpm install --ignore-scripts --silent
 root sh -c 'ls /home/ubuntu/.cache/ms-playwright/chromium_headless_shell-* > /dev/null 2>&1' || {
   root node /srv/app/node_modules/playwright-core/cli.js install-deps chromium > /dev/null
@@ -66,6 +66,8 @@ warm light-tool & first=$!
 warm full-module & second=$!
 as sh -c 'mkdir -p /srv/place/cache && node empty-database.mjs'
 wait $first; wait $second
+say "the tests of the server of the template, for each kind of page that keeps data"
+as sh -c 'at=/srv/kit/herramientas/.warm-tests; rm -rf $at; cp -r /srv/kit/templates/full-module $at && cd $at && node --input-type=module -e "const { prepare } = await import(\"/srv/kit/bin/prepare.mjs\"); prepare(process.cwd());" && pnpm install --frozen-lockfile --offline --silent && node /srv/app/server-tests.mjs .; code=$?; rm -rf $at; exit $code'
 
 say "the address"
 root sh -c 'install -m 644 /srv/app/ask-a-page.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable -q ask-a-page && systemctl restart ask-a-page'
