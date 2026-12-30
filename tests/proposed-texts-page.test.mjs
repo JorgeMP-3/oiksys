@@ -43,7 +43,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await way.click();
     await sentence(page).waitFor();
     // One leads, with who said it and which day. The others are in sight, and where it would live, it has a dashed edge.
-    assert.match(await stage(page).innerText(), /^Tu agente propone cuatro datos de este cliente\s+Los dejó «Claude Code» .+\. Solo los ves tú\s+Seguir luego\s+Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+IS\s+Lo dijo Irene Salas, el 14 de diciembre\s+Sí, guardarlo\s*S?\s+Corregirlo\s*C?\s+Tirarlo\s*T?\s+Lo que guardes lo leerán \S+ personas, contigo, y sus agentes\.$/);
+    assert.match(await stage(page).innerText(), /^OE\s+Tu agente propone cuatro datos de este cliente\s+Los dejó «Claude Code» .+\. Solo los ves tú\s+Seguir luego\s+Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+IS\s+Lo dijo Irene Salas, el 14 de diciembre\s+Sí, guardarlo\s*S?\s+Corregirlo\s*C?\s+Tirarlo\s*T?\s+Lo que guardes lo leerán \S+ personas, contigo, y sus agentes\.$/);
     assert.match(await here(page).innerText(), /^Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+Propuesta\. Solo la ves tú$/);
     assert.deepEqual([await marks(page), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], [["open", "", "", ""], true], "nothing goes out at the side");
     // What nobody has written, of the things that are worth knowing of anybody. The others wait already.
