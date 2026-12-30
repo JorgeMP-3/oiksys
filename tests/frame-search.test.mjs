@@ -104,6 +104,7 @@ test("a page that is now in Ayuda or in Menú completo is found by the name it h
 test("what is asked: never with fewer than two letters, trimmed, and to all the sources the server knows", () => {
   assert.deepEqual([MIN, WAIT], [2, 200]);
   assert.deepEqual(["", " ", "a", " a ", "ab", "  Sur  ", "x".repeat(140)].map(queryOf), ["", "", "", "", "ab", "Sur", "x".repeat(100)]);
+  assert.equal(queryOf("\u202a677 123 987\u202c"), "677 123 987", "without what a list of contacts puts round a telephone");
   assert.equal(searchUrl("grupo sur & cía"), "/api/bff/v1/buscar?q=grupo%20sur%20%26%20c%C3%ADa");
 });
 

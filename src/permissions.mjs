@@ -653,6 +653,8 @@ export class PermissionsStore {
       const registry = await tx.query(REGISTRY), person = await this.person(userId, tx);
       if (person?.member_type !== "team") throw new Error("permisos_no_disponibles");
       const may = Object.entries(person.permisos).flatMap(([appId, actions]) => Object.entries(actions).map(([action, granted]) => {
+        // Of what is not by client, only that they have it: every active client would say that one they do not see has come or gone.
+        if (!app(appId)?.por_cliente) return [appId + ":" + action, granted];
         const { todos, clientes } = allowedClients(granted, registry);
         return [appId + ":" + action, todos, clientes];
       })).sort(([a], [b]) => (a < b ? -1 : 1));
