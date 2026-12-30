@@ -74,7 +74,8 @@ export default {
   // In «Te toca» of whoever administers.
   turn: {
     kinds: { new: "Herramienta nueva", update: "Cambio en una herramienta" },
-    context: (owner, whom) => `Según su archivo, la hizo ${owner}. Para ${whom}`,
+    // One line on a phone. Whom it is for is the first thing in the panel.
+    context: (owner) => `De ${owner}, según su archivo`,
     everybody: "todo el equipo", facts: { owner: "La hizo", version: "Versión", reads: "Lee", whom: "Es para" },
     version: (version, before) => (before ? `${version}. Ahora se usa la ${before}` : version),
     nothing: "Nada de OikSys", proves: "según su archivo. OikSys no puede comprobarlo",
