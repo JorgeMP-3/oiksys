@@ -119,6 +119,7 @@ def change_relay(args):
     config = json.loads(SETTINGS.read_text())
     if config["LAB"] == "1":
         sys.exit("The isolated lab uses only its private inbox.")
+    applications.check_private_routes(SITE)
     host, port, user, sender, password = relay(args)
     clean_relay()
     current = STATE / "mail"
@@ -588,6 +589,7 @@ def start():
 
 
 def enable_tools(name):
+    applications.check_private_routes(SITE)
     key = tools.read_key(STATE, RELEASE, name, json.loads(SETTINGS.read_text())["LAB"] == "1")
     detach()
     build_tools(RELEASE)
@@ -615,8 +617,9 @@ def change_door(name):
             sys.exit(agents.TEXT["closeFirst"].format(name=current))
     elif not current:
         sys.exit(agents.TEXT["closed"])
+    policies = applications.check_private_routes(SITE)
     if name and not current:
-        way_out.warn_door(STATE, applications.policy(SITE))
+        way_out.warn_door(STATE, policies)
     detach()
     if name:
         try:
@@ -735,6 +738,8 @@ def check_database():
 
 def closed(write):
     """Write a copy with the company closed and its data at rest. It opens again also when that fails."""
+    # Both manual and nightly copies stop here, before marking maintenance or touching a service.
+    applications.check_private_routes(SITE)
     clean_relay()
     # With no operation to recover, a change of the company still here was discarded or is already finished.
     if (STATE / COMPANY).exists():
