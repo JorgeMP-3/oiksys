@@ -546,8 +546,8 @@ An installation that already has Tareas gets the one of a new release in this or
 
 ### Buzón, what somebody has written to a person
 
-The release also brings **Buzón**, in `deploy/mail`: each person connects their own mailbox in `/buzon/`, and then asks their agent «¿Qué me ha escrito Luis?».
-IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Its identifier is `mail`. It needs [the door for agents](#the-door-for-agents) open.
+The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me ha escrito Luis?» and «Dile que sí».
+IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Buzón needs [the door for agents](#the-door-for-agents) open.
 **It has been tested with an invented mail server and never with a real account.**
 
 It reads through IMAP over TLS. Replies use the same host and login on SMTP port 465 with implicit TLS and AUTH PLAIN. This is separate from the invitation relay. Use a provider that allows both on that host for replies.
