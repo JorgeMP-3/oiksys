@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import { ClientRegistry, CLIENT_ID, newClientId, parseRegistryServices, registryService, RegistryError } from "../src/clients.mjs";
 import { createHash } from "node:crypto";
 import { auditLog } from "../src/audit-log.mjs";
+import { migrationsFrom } from "../test-support/migrations.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { readFile } from "node:fs/promises";
-import { available, migrate, schemaVersion, splitStatements } from "../src/db.mjs";
+import { available, migrate, REQUIRED_SCHEMA, schemaVersion, splitStatements } from "../src/db.mjs";
 
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222";
 const ADMIN = "00000000-0000-4000-8000-000000000001";
@@ -202,12 +203,11 @@ test("migration 9 is applied on a database at the previous version, with data, a
   const dump = async () => JSON.stringify([await db.query("SELECT * FROM settings"), await db.query("SELECT user_id, name, is_guest FROM identities")]);
   const rows = await dump();
 
-  assert.deepEqual(await migrate(db), [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59]);
+  assert.deepEqual(await migrate(db), await migrationsFrom(9));
   assert.deepEqual(await migrate(db), [], "repeating does nothing");
-  assert.equal(await schemaVersion(db), 59);
+  assert.equal(await schemaVersion(db), REQUIRED_SCHEMA);
   const after = (await db.query(tables)).map(row => row.table_name);
-  assert.deepEqual(after.filter(name => !before.includes(name)).sort(),
-    ["adopted_resend_audit", "adopted_resend_requests", "agent_audit", "agent_grants", "agent_subjects", "departure_checks", "departure_programs", "emergency_codes", "emergency_issuances", "eventos_avisos", "eventos_salida", "eventos_salida_poda", "invitation_audit", "invitations", "jev_estado", "legacy_tool_person_grants", "legacy_tool_role_grants", "local_membership", "local_membership_audit", "local_membership_mode", "local_membership_seed", "mcp_consent_bindings", "mcp_consent_receipts", "mfa_people_audit", "mfa_required_people", "mfa_sync_queue", "oiksys_app_read_grants", "oiksys_app_reads", "oiksys_client_audit", "oiksys_client_cards", "oiksys_client_contacts", "oiksys_client_contacts_removed", "oiksys_client_plane_links", "oiksys_client_registry", "oiksys_clients", "oiksys_clients_list", "oiksys_context", "oiksys_context_confirmations", "oiksys_context_deletions", "oiksys_context_reads", "oiksys_context_versions", "oiksys_handover_attempts", "oiksys_photos", "oiksys_plane_owners", "oiksys_proposal_log", "oiksys_proposal_parts", "oiksys_proposals", "oiksys_request_log", "oiksys_requests", "oiksys_task_proposal_log", "oiksys_task_proposals", "oiksys_tool_returns", "pending_recoveries", "permisos_cambios", "permisos_herramientas_persona", "permisos_herramientas_rol", "personal_token_audit", "personal_token_rates", "personal_tokens", "plane_confirmations", "problem_deletions", "problem_messages", "problem_pictures", "problem_receipts", "problems", "project_departures", "sonda_principales", "sonda_sesiones", "team_action_attempts", "team_action_confirmations", "team_action_rate", "tool_bundles", "tool_connection_audit", "tool_registry", "view_choices", "view_defaults", "view_defaults_audit", "views", "whatsapp_binding_audit", "whatsapp_bindings"]);
+  assert.deepEqual(after, (await (await testDb(t)).query(tables)).map(row => row.table_name), "an old company ends with the tables of a new one");
   assert.ok(before.every(name => after.includes(name)));
   assert.equal(await dump(), rows, "the data of 1…8 stays the same");
   const registry = new ClientRegistry(db, () => 1);
