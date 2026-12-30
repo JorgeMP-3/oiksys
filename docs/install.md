@@ -424,7 +424,7 @@ sudo deploy/server/oiksys status
    Paste only the fixture's invented word, 16–255 letters, digits, underscores or hyphens.
    Press **Leer ahora** or wait for the first hourly round from 02:00 in the company time zone.
    The page distinguishes the last successful read, last night and the manual attempt.
-3. In `/panel-de-anuncios/` find **El pan de la madrugada** or **Canta con nosotros los martes**
+3. In `/panel-de-anuncios/` find **«El pan de la madrugada»** or **«Canta con nosotros los martes»**
    and open its picture. Someone without access to the assigned client must see neither the card
    nor its figures. The panel and the 30-day block on the client's
    page check access again on every request. The panel refreshes on return and every five minutes.
@@ -907,6 +907,8 @@ sudo deploy/server/oiksys update
 
 - An unopened link with less than 15 minutes left can stop working in an update too. Resend it.
 - Whoever finishes during a rollback can read that the link no longer works when their account is already complete. They go in from the portal, with what they have just chosen.
+
+**How long it is closed.** Under two minutes for the portal, and then half a minute to a minute for each application that you update, because each one starts the portal again. Measured on 30 December 2026 in an invented company with three applications: 104 seconds, and then 36, 54 and 31. Whoever is inside reads «502» meanwhile, and nothing that was saved is lost.
 
 The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous portal image tags. Docker's shared build cache is left alone.
 
