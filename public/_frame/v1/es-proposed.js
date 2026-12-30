@@ -4,11 +4,12 @@ import { catalogue, phrase } from "./client-words.js";
 const many = (n) => (n === 1 ? "una cosa" : `${n} cosas`);
 
 export default catalogue({
-  title: (n) => `Tu agente propone ${many(n)}`,
+  title: (n) => (n ? `Tu agente propone ${many(n)}` : "Ya has decidido todo lo que proponía tu agente"),
   // `readers`: how many of the team read it now, this person among them.
   who: (readers) => (readers === null ? "Solo lo ves tú." : readers <= 1 ? phrase`Solo lo ves tú. Lo que guardes lo leerá quien lleve este cliente.` : `Solo lo ves tú. Lo que guardes lo leerán ${readers} personas y sus agentes.`),
   noKeep: "Ya no tienes permiso para escribir de este cliente. Puedes descartarlas, o pedir ese permiso a quien administra.",
-  said: (by, on) => (by && on ? `${by}, ${on}` : by ? `${by}. No se sabe qué día` : on ? `Se dijo ${on}. No se sabe quién` : "No se sabe quién lo dijo"),
+  // Around the day, which is drawn apart.
+  said: { both: (by) => `${by}, `, by: (by) => `${by}. No se sabe qué día`, on: ["Se dijo ", ". No se sabe quién"], none: "No se sabe quién lo dijo" },
   proposal: "Propuesta", now: "Ahora pone", would: "Pondría",
   doubt: { reach: "Lleva un teléfono o un correo. Su sitio es la ficha del cliente.", private: "Puede ser algo privado. Léelo dos veces." },
   acts: { keep: "Guardarlo", mine: "Guardar lo mío", correct: "Corregir", discard: "Descartar", leave: "Dejarlo como estaba", undo: "Deshacer" },

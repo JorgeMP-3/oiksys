@@ -1,12 +1,12 @@
 // What people write in the example company and has to be there after another start, and after another version: its clients,
-// what is known of them and what was asked about them, in one file of the folder in OIKSYS_EXAMPLE_DATA_DIR. The rest begins
+// what is known of them, what an agent proposed of them and what was asked about them, in one file of the folder in OIKSYS_EXAMPLE_DATA_DIR. The rest begins
 // again as new.
 import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { INVENTED_QUESTION } from "./agents.mjs";
 
 // In the order in which they can be written back.
-const TABLES = { oiksys_clients: "id", oiksys_context: "created_at, id", oiksys_context_versions: "context_id, version", oiksys_context_confirmations: "id", oiksys_context_deletions: "at, id",
+const TABLES = { oiksys_clients: "id", oiksys_context: "created_at, id", oiksys_context_versions: "context_id, version", oiksys_context_confirmations: "id", oiksys_context_deletions: "at, id", oiksys_proposed_texts: "at, place, id",
   oiksys_requests: "asked_at, id", oiksys_request_log: "id" };
 // What the example invents of them is there again at each start, and is not what somebody wrote.
 const INVENTED = { oiksys_requests: "id", oiksys_request_log: "request_id" };

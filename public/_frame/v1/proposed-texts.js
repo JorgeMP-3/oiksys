@@ -117,6 +117,7 @@ export function createProposed({ read, send, drafts, kept, ready, now = Date.now
 
   return {
     subscribe(one) { listeners.add(one); return () => listeners.delete(one); },
+    tell,
     /** To be called when a client is opened, and when what is known of it changes. */
     seen: (client) => { if (client && !all.has(client)) look(client); },
     again: (client) => (client ? look(client) : undefined),
