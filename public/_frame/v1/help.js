@@ -63,9 +63,9 @@ const view = mountHelp(place, { help, problems, about, news, data, guides: () =>
 const learn = (what) => { Object.assign(about, what); guides = named(who); view.draw(); };
 wide.addEventListener("change", () => learn({ wide: wide.matches }));
 // Only the session says whether they may put their menu in order (oiksys-views.v1), create a token for their tools, where
-// Mi perfil has a place for it, and invite somebody. Until then, or if it cannot be read, nobody is sent to do it.
+// Mi perfil has a place for it, invite somebody, and connect an agent. Until then, or if it cannot be read, nobody is sent to do it.
 // `asked`: whether it has said; `null`, that it could not be read.
-const ask = () => session().then((own) => learn({ views: own.views === true, keys: about.tokens && own.capabilities?.personal_tokens === true, invitations: own.capabilities?.invitations === true, noInvitations: own.capabilities?.invitations !== true, asked: true })).catch(() => learn({ asked: null }));
+const ask = () => session().then((own) => learn({ views: own.views === true, keys: about.tokens && own.capabilities?.personal_tokens === true, invitations: own.capabilities?.invitations === true, noInvitations: own.capabilities?.invitations !== true, agents: own.capabilities?.agents === true, asked: true })).catch(() => learn({ asked: null }));
 ask();
 // Loaded again while a problem was being written: the form is there with it, before anything is read.
 const reloaded = performance.getEntriesByType("navigation")[0]?.type === "reload";
