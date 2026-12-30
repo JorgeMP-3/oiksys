@@ -35,6 +35,8 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
         await page.locator(".ok-ask button[type=submit]").click();
         const panel = page.locator(".adm-exit");
         await panel.getByText(/Sigue en Plane/).waitFor();
+        assert.equal(await panel.getByText("Lo quita Marta Roble", { exact: true }).count(), 2);
+        await panel.getByText("Lo quita Luis Lino").waitFor();
         assert.match(await panel.innerText(), /Citas, Campañas y Panel de anuncios/);
         assert.equal(await panel.locator("a").first().getAttribute("href"), "https://plane.example.test/demo/settings/members");
         await panel.getByText("Marcar hecho").first().click();
@@ -45,6 +47,9 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
         await page.goto(company.address + "/equipo/");
         const queue = page.locator(".adm-exits .ok-todos.is-own");
         await queue.getByText(/Plane y Contraseñas/).waitFor();
+        const titleStart = selector => page.locator(selector).first().evaluate(node =>
+          node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft));
+        assert.equal(await titleStart(".adm-exits > .ok-group"), await titleStart(".ok-list-area > .ok-group"));
         await queue.getByText("Hugo Olmo").click();
         await panel.getByText("Marcar hecho").click();
         await panel.getByText("Confirmar a mano").click();

@@ -1,8 +1,9 @@
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { companyWithApplications, firstWeek, HUGO, hugoThere } from "../test-support/company-with-applications.mjs";
 import { bookshop, cafe, memberThere } from "../test-support/company-with-tasks.mjs";
 
+const startCompany = await companyWithApplications({ after });
 const path = "/api/admin/departures", permits = "/api/admin/permisos";
 async function as(company, who) {
   const cookie = (await fetch(company.address + "/__entrar?quien=" + who, { redirect: "manual" })).headers.getSetCookie().map(line => line.split(";")[0]).join("; ");
@@ -15,7 +16,7 @@ async function as(company, who) {
 }
 
 test("a check follows exactly the active client, project, person and current administrator", async t => {
-  const company = await (await companyWithApplications(t))();
+  const company = await startCompany();
   t.after(company.close);
   const { db, plane } = company, { ANA } = await import("../test-support/tools.mjs");
   await firstWeek(company);
@@ -129,9 +130,9 @@ test("a check follows exactly the active client, project, person and current adm
   // Simulate the automatic closures written between upgrades. Earlier human receipts survive.
   await db.run("UPDATE departure_checks SET finished_by='auto',failed_since=NULL WHERE program='plane'");
   await db.run("UPDATE project_departures SET checked_at=1,finished_at=1 WHERE person=$1", [ANA]);
-  await db.run("DELETE FROM schema_migrations WHERE version=57");
-  const { migrate } = await import("../src/db.mjs");
-  assert.deepEqual(await migrate(db), [57]);
+  const { readMigrations } = await import("../src/db.mjs");
+  const upgrade = (await readMigrations()).find(one => one.version === 57);
+  await db.tx(async tx => { for (const statement of upgrade.statements) await tx.run(statement); });
   assert.deepEqual(await account(), unknown);
   assert.ok((await owner()).projects.find(one => one.person === ANA).failed);
   const record = { action: "confirm", event: exit.event, checked: unknown.checked };
@@ -143,4 +144,90 @@ test("a check follows exactly the active client, project, person and current adm
   assert.equal(finished.name, "Marta Roble");
   assert.ok(finished.at >= record.checked);
   assert.equal((await db.query("SELECT withdrawal FROM plane_confirmations")).length, 2);
+});
+
+test("returning or changing a link never proves that an old project was left", async t => {
+  const company = await startCompany();
+  t.after(company.close);
+  const { db, plane } = company;
+  await firstWeek(company);
+  const owner = await as(company, "dueno");
+  const registry = "/api/admin/client-registry";
+  const clients = async () => (await owner(null, registry)).clients;
+  const all = await clients(), [book, other] = [bookshop, cafe].map(id => all.find(one => one.plane?.project_id === id));
+  const order = async command => {
+    const reply = await owner({ "orden": command, user_id: HUGO }, "/api/admin/identities");
+    assert.equal(reply.resultado, true);
+  };
+  const change = async grant => {
+    const { version } = await owner(null, permits);
+    assert.equal((await owner({ version, changes: [{ ...grant, action: "leer" }] }, permits, "PUT")).status, 200);
+  };
+  const give = clients => change({ kind: "persona", user_id: HUGO, app: "clientes", clients });
+  const tasks = clients => change({ kind: "rol", role: "admin", app: "plane-tasks", clients });
+  const project = async plane_project_id => {
+    const { version } = (await clients()).find(one => one.id === book.id);
+    assert.equal((await owner({ version, plane_project_id }, registry + "/" + book.id, "PATCH")).status, 200);
+  };
+  const line = async () => (await owner()).projects.find(one => one.person === HUGO);
+  await give("*");
+  await give([other.id]);
+  const first = await line(), check = { action: "project", id: first.id };
+  assert.ok(first.manage.includes(bookshop));
+  const replacement = "00000005-0000-4000-8000-000000000099";
+  plane.after = async request => {
+    if (request.project === bookshop) await project(replacement);
+  };
+  assert.equal((await owner(check)).status, 409);
+  plane.after = () => {};
+  assert.deepEqual(await line(), { ...first, previous: true });
+  const asked = plane.asked.length;
+  assert.equal((await owner(check)).status, 200);
+  assert.ok((await line()).failed);
+  assert.equal(plane.asked.length, asked, "neither the new project nor a detached project can be queried");
+  await project(bookshop);
+  await owner(check);
+  const linked = await line();
+  assert.equal(linked.id, first.id);
+  assert.equal(linked.failed, null);
+  assert.equal(linked.previous, undefined);
+  await tasks([other.id]);
+  const limited = await line();
+  assert.equal(limited.name, book.name);
+  assert.deepEqual([limited.manage, limited.checked, limited.failed], [null, null, null]);
+  assert.equal((await owner(check)).status, 409);
+  await tasks("*");
+  await order("desactivar");
+  assert.equal(await line(), undefined);
+  await order("activar");
+  assert.equal((await line()).id, first.id);
+  const before = plane.asked.length;
+  await owner(check);
+  assert.ok((await line()).failed);
+  assert.equal(plane.asked.length, before, "the current account cannot answer for a previous one");
+  await give("*");
+  assert.equal(await line(), undefined);
+  await project(null);
+  await order("desactivar");
+  await give([other.id]);
+  assert.equal(await line(), undefined);
+  await order("activar");
+  const next = await line();
+  assert.notEqual(next.id, first.id);
+  assert.equal(next.manage, first.manage);
+  assert.equal(next.previous, true);
+  assert.equal((await owner(check)).status, 409);
+  await db.run("DELETE FROM oiksys_identities WHERE user_id=$1", [HUGO]);
+  assert.equal((await line()).id, next.id);
+  assert.equal((await owner({ ...check, id: next.id })).status, 200);
+  const waiting = await line();
+  assert.ok(waiting.failed);
+  await tasks([other.id]);
+  const confirm = { action: "confirm", id: waiting.id, checked: waiting.checked };
+  assert.equal((await owner(confirm)).status, 409);
+  await tasks("*");
+  plane.projects[bookshop].left = [hugoThere];
+  assert.equal((await owner(confirm)).status, 200);
+  assert.equal(await line(), undefined);
+  assert.equal((await owner()).confirmedProjects[0].finished.name, "Marta Roble");
 });
