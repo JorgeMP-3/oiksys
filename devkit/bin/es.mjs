@@ -4,19 +4,27 @@ export default {
   help: `Uso: ./devkit <orden> …
 
   entorno                               Comprueba lo necesario para empezar
+  cuenta                                Explica cómo empezar en GitHub sin iniciar sesión
   crear <nombre> [--titulo "Título"] [--completo [--alcance persona|herramienta|cliente]]
                                         Saca una herramienta nueva de la plantilla, en herramientas/<nombre>/
   preparar <carpeta> [--no-publicadas]  (Re)escribe su carpeta oiksys/: ui, client y tipos del catálogo
   simular [carpeta …] [--puerto 4810]   Sirve el simulador y el build de cada carpeta; para probar lecturas, pnpm dev
   comprobar <carpeta> [--rapido] [--renombrar]
                                         Lo que se mira antes de proponerla (--rapido: sin instalar ni pruebas)
-  proponer <carpeta> [--seco] [--entregar <código>]
+  guardar <carpeta> [--confirmar <código>]
+                                        Guarda una copia privada, aunque esté a medias, sin entregarla
+  proponer <carpeta> [--seco | --archivo | --entregar <código>]
                                         La comprueba, enseña lo que subiría y, con un sí, la entrega
+                                        --archivo solo deja el archivo para enviar a un compañero
+  entregar <archivo.zip> [--confirmar <código>]
+                                        Entrega la herramienta de otra persona sin ejecutarla
   catalogo                              Lo que una herramienta puede leer de OikSys o proponerle
 
 Más en README.md y AGENTS.md.`,
   usageCreate: "Uso: ./devkit crear <nombre> [--completo [--alcance persona|herramienta|cliente]] [--titulo título]",
-  usagePropose: "Uso: ./devkit proponer <carpeta> [--seco | --entregar <código>]",
+  usagePropose: "Uso: ./devkit proponer <carpeta> [--seco | --archivo | --entregar <código>]",
+  usageForward: "Uso: ./devkit entregar <archivo.zip> [--confirmar <código>]",
+  usageSave: "Uso: ./devkit guardar <carpeta> [--confirmar <código>]",
   usagePrepare: "Uso: ./devkit preparar <carpeta> [--no-publicadas]",
   usageCheck: "Uso: ./devkit comprobar <carpeta> [--rapido] [--renombrar]",
   // `crear`
@@ -56,10 +64,32 @@ Rellena oiksys-modulo.json (descripción y dueño) antes de proponerla.`,
   installPnpm: (version) => `  Sin instalar nada global, usa npx -y pnpm@${version} en lugar de pnpm para cada comando.`,
   git: (ok, found) => `${ok} git: ${found}.`,
   installGit: "  Instala Git desde https://git-scm.com/downloads y abre otra terminal.",
-  gh: (ok, found) => `${ok} gh: ${found}; es opcional, solo sirve para entregar las herramientas por GitHub.`,
+  gh: (ok, found) => `${ok} gh: ${found}, es opcional para trabajar en tu ordenador o enviar un archivo a un compañero.`,
   installed: "instalado",
-  ghSession: "  Para comprobar si tienes sesión, ejecuta gh auth status (requiere conexión).",
-  installGh: "  Si quieres usarlo: instala GitHub CLI desde https://cli.github.com/ y ejecuta gh auth login.",
+  ghSession: "  Si necesitas una cuenta para guardar o entregar, consulta ./devkit cuenta.",
+  installGh: "  Para guardar o entregar en GitHub hace falta GitHub CLI. Tu agente puede ayudarte.",
+  account: (who, installed) => `Crea una cuenta en GitHub, verifica tu correo y acepta en siete días la invitación que puedes pedirle a ${who?.name ?? "quien administra vuestro OikSys"}. Con tu permiso ${installed ? "" : "instalaré la aplicación de GitHub que necesitas y "}abriré el navegador para que inicies sesión una sola vez.`,
+  // `guardar`
+  draftManifest: "Para guardar la copia, hace falta el nombre de la herramienta en oiksys-modulo.json.",
+  draftOnlyReads: "Solo se guardan así herramientas que leen, sin servidor propio ni cambios en otras aplicaciones.",
+  draftChanged: "La copia ha cambiado. Vuelve a pedir la lista con guardar antes de confirmar.",
+  draftList: (url, files, left, code) => `Se guardará una copia privada en ${url}, sin entregarla.
+Estos son los archivos que se guardarán, además de la carpeta oiksys/ del kit:
+${files.map((file) => "  " + file).join("\n")}
+${left.length ? "Se quedan en tu ordenador:\n" + left.map((file) => "  " + file).join("\n") + "\n" : ""}
+Comprueba que no haya nombres ni datos de clientes reales. ¿Guardo la copia?
+Todavía no se ha subido nada. Con tu sí, repite la orden con --confirmar ${code}`,
+  saved: "He guardado una copia privada en la empresa para que puedas seguir en otro ordenador, sin entregarla.",
+  notSaved: "No se ha guardado la copia.",
+  // `entregar`
+  invalidArchive: "No puedo entregar este archivo. Pide a quien hizo la herramienta que te envíe el ZIP original de la versión actual del kit, sin abrirlo ni modificarlo.",
+  archiveChanged: "El archivo o el destino ha cambiado. Vuelve a comprobar quién te lo envió antes de confirmar.",
+  askSender: (m, code) => `El archivo dice que ${m.dueno.nombre} (${m.dueno.correo}) hizo «${m.titulo}». El kit no puede comprobarlo.
+¿Te lo envió esa persona y quieres entregarlo en su nombre?
+Todavía no se ha subido nada. Solo con tu sí, repite la orden con --confirmar ${code}`,
+  unsafeBuild: "Al preparar la página cambiaron los archivos originales o aparecieron datos personales. Revisa la herramienta antes de entregarla.",
+  sendFile: (file, who) => `He dejado la herramienta en ${file} sin subirla. Envíasela a ${who ? `${who.name} (${who.mail}) o a ` : ""}un compañero que tenga cuenta en la organización de GitHub de la empresa y pídele que se la dé a su agente sin descomprimirla.`,
+  forColleague: "\nEntrega este archivo con el kit de tu empresa, sin descomprimirlo. Confirma quién te lo envió.\n",
   // `proponer`
   fillIn: "Completa la descripción y el dueño en oiksys-modulo.json; sustituye los textos de ejemplo.",
   personalOnly: "Una herramienta personal es solo para uso local. Para proponerla, elige grupo con roles o general.",
@@ -131,10 +161,15 @@ Está guardada en ${url}`,
   handedInAlready: (m, url, page) => `La versión ${m.version} ya estaba entregada, igual que esta. Quien administra la tiene en su Inicio, en «Te toca», y si ya la publicó o la devolvió, en Herramientas: ${page}
 Está guardada en ${url}`,
   notHandedIn: "No se ha entregado.",
+  forwardingFailed: {
+    nameTaken: () => "Ya hay otra herramienta con ese nombre. Pide a quien hizo la herramienta que le ponga otro nombre y te envíe el archivo nuevo.",
+    emptyRepository: (name) => `El espacio de «${name}» está vacío. Avisa a quien administra vuestro OikSys para que compruebe si puede borrarlo y así puedas volver a intentarlo.`,
+    git: () => "Se ha interrumpido la entrega. Vuelve a intentarlo en este ordenador con el mismo archivo.",
+  },
   handInFailed: {
     unreachable: (address) => `No responde ${address}.`,
-    noSession: (host) => `No hay sesión en ${host}. Quien ha hecho la herramienta entra una vez, en su navegador: gh auth login --hostname ${host} --web\nSi no tiene cuenta, puede enviar el archivo.`,
-    mayNotCreate: (organisation) => `Esta cuenta no puede crear repositorios en ${organisation}. Pide a quien administra que te invite, y acepta la invitación.`,
+    noSession: (host) => `No hay sesión en ${host}. Si aún no tienes cuenta, consulta ./devkit cuenta. También puedes enviar el archivo a un compañero.`,
+    mayNotCreate: (organisation) => `Esta cuenta no puede crear repositorios en ${organisation}. Pide a quien administra que compruebe tu invitación y tus permisos.`,
     nameTaken: (url) => `Ya hay un repositorio con ese nombre y no es el de esta carpeta: ${url}\nSi es otra herramienta, ponle otro nombre a la tuya. Si es la misma, sigue desde una copia de su repositorio.`,
     publicRepository: (url) => `Ese repositorio es público, y ahí no se sube nada: ${url}\nPide a quien administra que lo haga privado.`,
     versionTaken: (version) => `La versión ${version} ya se entregó con otros ficheros. Sube el número de version en oiksys-modulo.json y vuelve a proponerla.`,

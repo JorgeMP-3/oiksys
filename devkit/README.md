@@ -64,12 +64,15 @@ From the folder of the tool:
 
 | Command | What it does |
 |---|---|
+| `cuenta` | Explains [first sign-in](publishing.md#what-the-person-needs) in two sentences without connecting |
 | `entorno` | Checks Node, pnpm, Git and, optional, GitHub's `gh` |
 | `crear <name> [--titulo "…"] [--completo [--alcance persona\|herramienta\|cliente]]` | Makes a tool from a template, in `herramientas/<name>/` |
 | `preparar <folder> [--no-publicadas]` | Writes its `oiksys/` folder again: do it when the kit changes |
 | `simular [folder …] [--puerto 4810]` | Serves the simulator and the build of each tool. The reads of a build only work inside OikSys: to see data, `pnpm dev` |
 | `comprobar <folder> [--rapido] [--renombrar]` | What is checked before proposing it |
-| `proponer <folder> [--seco \| --entregar <code>]` | Checks it, leaves its file and shows what would go up. `--entregar`, with the code it gives, uploads it to its repository. `--seco` leaves nothing |
+| `guardar <folder> [--confirmar <code>]` | Saves work in progress privately without handing it in. Show the list and ask the first time and for new files. See [publishing.md](publishing.md#save-work-in-progress) |
+| `entregar <file.zip> [--confirmar <code>]` | [Hand in a colleague’s file](publishing.md#hand-in-through-a-colleague) without running it. Ask who sent it first |
+| `proponer <folder> [--seco \| --archivo \| --entregar <code>]` | Checks it, leaves its file and shows what would go up. `--entregar`, with the code it gives, uploads it to its repository. `--archivo` leaves just the file for a colleague. `--seco` leaves nothing |
 | `catalogo` | What a tool can read of OikSys or propose to it |
 
 ## What is here

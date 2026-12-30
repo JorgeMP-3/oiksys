@@ -2,12 +2,14 @@
 // ./devkit — create, try and check tools for OikSys. No dependencies: only Node 24.
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { installedModules } from "../installation.mjs";
+import { ADMINISTRATOR, installedModules } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { check } from "../check/check.mjs";
 import { start } from "../simulator/server.mjs";
-import { environment } from "./environment.mjs";
+import { environment, run } from "./environment.mjs";
 import { propose } from "./propose.mjs";
+import { save } from "./save.mjs";
+import { forward } from "./forward.mjs";
 import { DEVKIT, prepare } from "./prepare.mjs";
 import es from "./es.mjs";
 
@@ -99,11 +101,24 @@ const [command, ...args] = process.argv.slice(2);
 let code;
 switch (command) {
   case "entorno": code = environment() ? 0 : 1; break;
+  case "cuenta":
+    console.log(es.account(ADMINISTRATOR, run("gh", ["--version"]).status === 0));
+    code = 0;
+    break;
+  case "entregar":
+  case "guardar": {
+    const [input, flag, approved] = args, archive = command === "entregar";
+    if (![1, 3].includes(args.length) || (args.length === 3 && (flag !== "--confirmar" || !approved)) ||
+        (!archive && !statSync(input, { throwIfNoEntry: false })?.isDirectory())) { console.error(archive ? es.usageForward : es.usageSave); code = 2; break; }
+    code = await (archive ? forward : save)(path.resolve(input), approved);
+    break;
+  }
   case "proponer": {
     const asked = args.includes("--entregar"), shown = option(args, "--entregar");
-    const dirs = args.filter((arg) => !arg.startsWith("--"));
-    if (dirs.length !== 1 || args.some((arg) => arg.startsWith("--") && arg !== "--seco") || (asked && (!shown || args.includes("--seco"))) || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usagePropose); code = 2; break; }
-    code = await propose(path.resolve(dirs[0]), { dry: args.includes("--seco"), approved: shown });
+    const dirs = args.filter((arg) => !arg.startsWith("--")), fileOnly = args.includes("--archivo"), dry = args.includes("--seco");
+    if (dirs.length !== 1 || args.length !== 1 + Number(fileOnly || dry) || (asked && (!shown || fileOnly || dry))
+      || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usagePropose); code = 2; break; }
+    code = await propose(path.resolve(dirs[0]), { dry, fileOnly, approved: shown });
     break;
   }
   case "crear": code = create(args); break;
