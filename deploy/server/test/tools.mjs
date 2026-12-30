@@ -96,7 +96,7 @@ export async function toolsWalk({ admin, employee, origin, step }) {
   const nobody = (await owner(connection)).body;
   assert.deepEqual([nobody.by, nobody.organisation, nobody.state, nobody.can_connect], [null, null, "not_connected", true]);
   assert.equal((await owner(api)).body.state, "not_connected");
-  assert.match(run(cli, "tools"), /ya están activadas/);
+  assert.match(run(cli, "tools"), /ya están encendidas/);
   at("Read with a token, confirm isolation and hand in a private repository");
   await park();
   const scratch = mkdtempSync("/var/lib/oiksys-test-"), original = revision();

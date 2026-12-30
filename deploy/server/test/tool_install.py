@@ -1,10 +1,13 @@
-"""Configuration, rotation, an interrupted change, and acceptance of a release before downtime."""
-from contextlib import redirect_stdout
+"""Configuration, rotation, turning them off and on, an interrupted change, and acceptance of a release before downtime."""
+from contextlib import redirect_stderr, redirect_stdout
 from io import BytesIO, StringIO
+import json
 import os
 from pathlib import Path
+import re
 import runpy
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
@@ -33,14 +36,14 @@ class ToolInstallation(unittest.TestCase):
 
     def test_off_by_default_and_no_exit_in_a_lab(self):
         files, config = [], {}
-        tools.compose(self.state, config, files, False)
+        tools.compose(self.state, self.release, config, files, False)
         self.assertEqual((files, config, list(self.state.iterdir())), ([], {}, []))
         self.save()
-        tools.compose(self.state, config, files, True)
+        tools.compose(self.state, self.release, config, files, True)
         self.assertEqual(files, ["-f", "tools.yaml"])
         self.assertEqual(config, {"TOOLS_ADDRESS": "http://localhost/workshop"})
         files.clear()
-        tools.compose(self.state, config, files, False)
+        tools.compose(self.state, self.release, config, files, False)
         self.assertEqual(files, ["-f", "tools.yaml", "-f", "git-api.yaml"])
         self.assertEqual(config, {"TOOLS_ADDRESS": "https://github.com/workshop"})
 
@@ -52,7 +55,7 @@ class ToolInstallation(unittest.TestCase):
         tools.save(self.state, None, key)
         tools.check(self.state, self.release)
         root, config = self.state / "tools", {}
-        tools.compose(self.state, config, [], False)
+        tools.compose(self.state, self.release, config, [], False)
         # What a release that only knows tokens asks for: a name, and a key of the right size and shape.
         self.assertRegex(config["TOOLS_ADDRESS"], r"^https://github\.com/[a-z0-9-]+$")
         self.assertIn(f'const NOBODY = "{tools.NOBODY}"', (self.release / "deploy/herramientas/collector.mjs").read_text())
@@ -184,6 +187,189 @@ tools.save(Path(sys.argv[1]), "workshop", secrets.token_bytes(32))
         key.unlink()
         with self.assertRaises(FileNotFoundError):
             tools.check(self.state, self.release)
+
+
+class TurningThemOff(unittest.TestCase):
+    """The operator's orders with every service pretended: what is on the disk, in which order, and what a cut leaves."""
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.state = Path(temporary.name) / "installation"
+        self.release = SERVER.parents[1]
+        (self.state / "site").mkdir(parents=True)
+        (self.state / "settings.json").write_text(json.dumps({"LAB": "0"}))
+        (self.state / "site/roles.json").write_text("{}")
+        self.key = secrets.token_urlsafe(32).encode()
+        # Root gives the files to the service account. Anybody else is taken for it.
+        for name in ("os.chown", "os.fchown") if os.getuid() else ():
+            mocked = patch(name)
+            mocked.start()
+            self.addCleanup(mocked.stop)
+        tools.save(self.state, "workshop", self.key)
+        published = self.state / "tools/published"
+        (published / "summary/0.1.0").mkdir(parents=True)
+        (published / "summary/0.1.0/index.html").write_text("published")
+        (published / ".handed-in/index.json").write_text("waiting")
+        self.did, self.cut = [], None
+        self.globals = dict(STATE=self.state, SITE=self.state / "site", RELEASE=self.release, SETTINGS=self.state / "settings.json",
+                            compose=self.compose, start=self.start, detach=lambda: None, build_tools=lambda release: self.did.append("build"),
+                            clean_images=lambda: None)
+
+    def compose(self, *args):
+        self.step("compose " + " ".join(args))
+
+    def start(self):
+        self.step("start")
+
+    def step(self, name):
+        """Each one says which folder there was at that moment."""
+        self.did.append((name, tools.place(self.state)))
+        if self.cut == name:
+            self.cut = None
+            raise InterruptedError(name)
+
+    def order(self, *args):
+        self.did.clear()
+        name, *rest = args
+        with patch.dict(OPS[name].__globals__, self.globals), redirect_stdout(StringIO()) as output, redirect_stderr(output):
+            try:
+                OPS[name](*rest)
+            finally:
+                self.said = output.getvalue()
+                self.assertNotIn(self.key.decode(), self.said)
+        return self.said
+
+    def tree(self):
+        root = self.state / tools.place(self.state)
+        return {str(path.relative_to(root)): path.read_bytes() if path.is_file() else None for path in root.rglob("*")}
+
+    def test_off_and_on_again_moves_one_folder_and_deletes_nothing(self):
+        before = self.tree()
+        taken = "compose rm -sf portal collector publisher rebuilder git-api"
+        said = self.order("disable_tools", True)
+        # The containers go away first: Docker makes the folder of one that starts and does not find it.
+        self.assertEqual(self.did, [(taken, "tools"), ("start", "tools-kept")])
+        for text in ("off", "pagesKept", "team", "on"):
+            self.assertIn(tools.TEXT[text], said)
+        said = self.order("disable_tools", False)
+        self.assertEqual(self.did, [("compose rm -sf portal", "tools-kept"), ("start", "tools-closed")])
+        self.assertIn(tools.TEXT["pagesClosed"], said)
+        # The same order again changes nothing and closes nothing.
+        self.assertEqual((self.order("disable_tools", False), self.did), (said, []))
+        self.assertEqual(self.tree(), before)
+        said = self.order("enable_tools", None)
+        self.assertEqual(self.did, ["build", ("compose rm -sf portal", "tools-closed"), ("start", "tools")])
+        self.assertIn(tools.TEXT["again"], said)
+        self.assertIn("datos inventados", said)
+        self.assertEqual(self.tree(), before)
+        self.assertFalse((self.state / "maintenance").exists())
+        self.assertIn(tools.TEXT["already"], self.order("enable_tools", None))
+
+    def test_a_cut_anywhere_ends_as_it_was_ordered(self):
+        for keep, target in ((True, "tools-kept"), (False, "tools-closed")):
+            for cut in ("compose rm -sf portal collector publisher rebuilder git-api", "start"):
+                with self.subTest(target=target, cut=cut):
+                    before, self.cut = self.tree(), cut
+                    with self.assertRaises(InterruptedError):
+                        self.order("disable_tools", keep)
+                    self.assertEqual((self.state / "maintenance").read_text(), target)
+                    said = self.order("repair")
+                    self.assertEqual(tools.place(self.state), target)
+                    self.assertEqual(self.did[-1], ("start", target))
+                    self.assertIn(tools.TEXT["off"], said)
+                    self.assertFalse((self.state / "maintenance").exists())
+                    self.assertEqual(self.tree(), before)
+                    self.order("enable_tools", None)
+
+    def test_a_release_from_before_opens_neither_the_deliveries_nor_the_pages(self):
+        older = self.state / "older"
+        (older / "deploy/server").mkdir(parents=True)
+        for keep in (True, False):
+            self.order("disable_tools", keep)
+            # This is all that it asks (deploy/server/tools.py until December 2026), also in the timers that it leaves.
+            self.assertFalse((self.state / "tools").exists())
+            files, config = [], {}
+            tools.compose(self.state, older, config, files, False)
+            self.assertEqual((files, config), ([], {}))
+            tools.compose(self.state, self.release, config, files, False)
+            self.assertEqual((files, config), (["-f", "tools-kept.yaml"] if keep else [], {}))
+            self.order("enable_tools", None)
+        with patch.dict(self.globals, RELEASE=older), self.assertRaisesRegex(OPS["OperatorError"], "--close-pages"):
+            self.order("disable_tools", True)
+        self.assertEqual((tools.place(self.state), self.did), ("tools", []))
+        with patch.dict(self.globals, RELEASE=older):
+            self.order("disable_tools", False)
+        self.assertEqual(tools.place(self.state), "tools-closed")
+
+    def test_the_pages_go_on_without_anything_that_brings_or_publishes(self):
+        text = (SERVER / tools.KEEPING).read_text()
+        self.assertEqual(re.findall(r"^  (\w[\w-]*):$", text, re.M), ["portal"])
+        self.assertEqual(re.findall(r"^      - (.*)$", text, re.M), ["${STATE}/tools-kept/published:/tools:ro"])
+        self.assertNotIn("OIKSYS_TOOL_SERVICES", text)
+
+    def test_what_an_earlier_release_enabled_meanwhile_is_put_aside_whole(self):
+        self.order("disable_tools", True)
+        before = self.tree()
+        tools_now = self.state / "tools"
+        shutil.copytree(self.state / "tools-kept", tools_now)
+        (tools_now / "published/other").mkdir()
+        said = self.order("disable_tools", False)
+        self.assertEqual(tools.place(self.state), "tools-closed")
+        self.assertIn("published/other", self.tree())
+        [aside] = self.state.glob("tools-kept-*")
+        self.assertIn(str(aside), said)
+        self.assertEqual({str(path.relative_to(aside)): path.read_bytes() if path.is_file() else None for path in aside.rglob("*")}, before)
+
+    def test_never_enabled_and_incomplete_change_nothing(self):
+        self.order("disable_tools", True)
+        (self.state / "tools-kept/key").chmod(0o644)
+        with self.assertRaisesRegex(ValueError, tools.TEXT["incomplete"]):
+            self.order("enable_tools", None)
+        self.assertEqual((tools.place(self.state), self.did), ("tools-kept", []))
+        shutil.rmtree(self.state / "tools-kept")
+        with self.assertRaisesRegex(SystemExit, tools.TEXT["never"]):
+            self.order("disable_tools", True)
+        self.assertEqual(self.did, [])
+        self.assertFalse((self.state / "maintenance").exists())
+
+    def test_a_new_token_turns_them_on_with_that_one(self):
+        self.order("disable_tools", False)
+        self.key = secrets.token_urlsafe(32).encode()
+        with patch.object(tools, "read_key", return_value=self.key):
+            said = self.order("enable_tools", "workshop")
+        self.assertIn(tools.TEXT["again"], said)
+        self.assertEqual((tools.place(self.state), (self.state / "tools/key").read_bytes()), ("tools", self.key))
+        self.assertEqual((self.state / "tools/published/.handed-in/index.json").read_text(), "waiting")
+
+    def test_it_says_what_is_left_in_github_and_never_a_key(self):
+        said = self.order("disable_tools", False)
+        self.assertIn("leer workshop, que vale hasta que caduque", said)
+        app = self.state / "tools-closed/app"
+        used = {"state": "on", "organisation": "Taller-Azul", "slug": "oiksys-taller-azul-1a2b", "pem": self.key.decode()}
+        (app / "connection.json").write_text(json.dumps(used))
+        (app / "pending.json").write_text(json.dumps({**used, "slug": "oiksys-taller-azul-3c4d"}))
+        (self.state / "tools-closed/organization").write_text(tools.NOBODY)
+        said = self.order("disable_tools", False)
+        for slug in ("1a2b", "3c4d"):
+            self.assertIn(f"https://github.com/organizations/Taller-Azul/settings/apps/oiksys-taller-azul-{slug}", said)
+        self.assertNotIn("caduque", said)
+        # The collector writes in that folder: what is not a name is not repeated, and nothing there is followed nor waited for.
+        (app / "pending.json").unlink()
+        for bad in ('{"organisation": "\\u001b[2J", "slug": "a"}', '["organisation"]', "{", ""):
+            (app / "connection.json").write_text(bad)
+            said = self.order("disable_tools", False)
+            self.assertIn(tools.TEXT["leftUnknown"], said)
+            self.assertNotIn("\x1b", said)
+        (app / "connection.json").unlink()
+        (app / "connection.json").symlink_to(self.state / "settings.json")
+        self.assertIn(tools.TEXT["leftUnknown"], self.order("disable_tools", False))
+        (app / "connection.json").unlink()
+        os.mkfifo(app / "connection.json")
+        self.assertIn(tools.TEXT["leftUnknown"], self.order("disable_tools", False))
+        (app / "connection.json").unlink()
+        said = self.order("disable_tools", False)
+        self.assertIn(tools.TEXT["leftNothing"], said)
+        self.assertNotIn(tools.TEXT["left"], said)
 
 
 if __name__ == "__main__":
