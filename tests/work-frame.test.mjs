@@ -200,7 +200,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       const client = "Taller en " + name, loads = [], back = () => page.evaluate(() => dispatchEvent(new Event("focus"))), field = page.getByLabel("Nombre del cliente"), own = (url) => url.pathname === "/next/clientes/";
       const taken = async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace(/<li>(?:(?!<\/li>).)*Inicio(?:(?!<\/li>).)*<\/li>/gs, "").replace('"can":[', '"can":["x",') }); };
       const write = async (text) => { await page.locator(".ok-client").first().waitFor(); await page.getByRole("button", { name: "Nuevo cliente" }).click(); await field.fill(text); };
-      const gone = () => page.locator(".ok-side").getByRole("link", { name: "Inicio", includeHidden: true }).waitFor({ state: "detached" });
+      const gone = () => page.locator(".ok-side").getByRole("link", { name: "Inicio", exact: true, includeHidden: true }).waitFor({ state: "detached" });
       await page.locator(".ok-row-main", { hasText: "Panadería Calamiga" }).click();
       await page.locator("#ok-client-title").waitFor();
       await page.locator("[data-ok-search-input]").fill("nortelia");
