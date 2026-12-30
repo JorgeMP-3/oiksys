@@ -156,6 +156,7 @@ Quítalo, o cámbialo por uno inventado, que acabe en .example.`,
   goesUp: (m, address, own, left) => `
 Para entregarla se sube la versión ${m.version} a un repositorio privado: ${address}/${m.nombre}
 
+Es para ${m.publicacion.nivel === "general" ? "todo el equipo" : m.publicacion.roles.join(", ")}.
 Se suben estos ficheros, además de la página ya hecha (dist/) y de la carpeta oiksys/, que es del kit:
 ${own.map((name) => `  ${name}`).join("\n")}
 ${left.length ? `\nEsto se queda en tu ordenador, porque no es de la herramienta:\n${left.map((name) => `  ${name}`).join("\n")}\nSi la herramienta necesita algo de ahí, va en src/ o en public/.\n` : ""}
@@ -168,7 +169,7 @@ Todavía no se ha subido nada. Enseña la lista a quien ha hecho la herramienta 
   ${command} proponer ${folder} --entregar ${code}`,
   questionUpload: "\n¿Entregarla? Se sube con tu cuenta. [s/N] ",
   notUploaded: "No se ha subido nada.",
-  otherCode: "Ese código no es el de esta versión de la herramienta. Ejecuta otra vez ./devkit proponer <carpeta>, que enseña lo que se sube y da el código.",
+  otherCode: "Han cambiado los archivos, el destino o el código de la propuesta. Ejecuta otra vez ./devkit proponer <carpeta>, que enseña lo que se sube y da el código.",
   handedIn: (m, url, who, page, forwarded) => `${forwarded ? claims(m) + "\n\nHerramienta entregada." : `Entregada: ${m.titulo}, versión ${m.version}.`}
 Todavía no la usa nadie. ${who ? `${who.name}, que administra vuestro OikSys,` : "Quien administra vuestro OikSys"} la tendrá en unos minutos en su Inicio, en «Te toca», y desde ahí la prueba, la publica o la devuelve: ${page}
 Está guardada en ${url}`,
@@ -176,12 +177,14 @@ Está guardada en ${url}`,
 Está guardada en ${url}`,
   notHandedIn: "No se ha entregado.",
   forwardingFailed: {
+    anotherDelivery: () => "Ha llegado otra entrega. Pide a quien te envió el archivo que reúna los cambios y te mande una propuesta nueva.",
     draftMaker: () => "No puedo entregarla hasta que quien administra vuestro OikSys aclare quién hizo la copia guardada.",
     nameTaken: () => "Ya hay otra herramienta con ese nombre. Pide a quien hizo la herramienta que le ponga otro nombre y te envíe el archivo nuevo.",
     emptyRepository: (name) => `El espacio de «${name}» está vacío. Avisa a quien administra vuestro OikSys para que compruebe si puede borrarlo y así puedas volver a intentarlo.`,
     git: () => "Se ha interrumpido la entrega. Vuelve a intentarlo en este ordenador con el mismo archivo.",
   },
   handInFailed: {
+    anotherDelivery: () => "Hay otra entrega desde que empezaste. Conserva tu copia. Comprueba qué versión se usa en Herramientas, reúne los cambios y enseña el resultado antes de pedir otro sí.",
     unreachable: (address) => `No responde ${address}.`,
     noSession: (host) => `No hay sesión en ${host}. Si aún no tienes cuenta, consulta ./devkit cuenta. También puedes enviar el archivo a un compañero.`,
     mayNotCreate: (organisation) => `Esta cuenta no puede crear repositorios en ${organisation}. Pide a quien administra que compruebe tu invitación y tus permisos.`,
