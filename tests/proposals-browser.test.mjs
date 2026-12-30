@@ -41,6 +41,8 @@ for (const { name, launch, context } of browsers()) {
         assert.deepEqual([...new Set(marked)], ["Sin fecha", "39 €", "Para el lunes 1 de febrero de 2027", "45 €"], "what is not the same for both");
         const inSight = (what) => what.evaluate((one) => { const { top, bottom } = one.getBoundingClientRect(), at = document.elementFromPoint(one.getBoundingClientRect().x + 4, (top + bottom) / 2); return top >= 0 && bottom <= innerHeight && one.contains(at); });
         for (const label of ["Crear las 8 tareas", "Descartar"]) assert.equal(await inSight(panel.getByRole("button", { name: label, exact: true })), true, label + " is in sight without going down");
+        const foot = await panel.locator(".ok-change-foot").evaluate((one) => { const { bottom } = one.getBoundingClientRect(), { x } = one.closest(".ok-panel").getBoundingClientRect(); return innerWidth < 720 || document.elementFromPoint(x + 40, bottom + 2)?.closest(".ok-panel") == null; });
+        assert.equal(foot, true, "nothing of the list goes on under the buttons");
         await shot("2-read");
         if (shots) await page.screenshot({ path: `${shots}/2-sight-${name.replace(/\W+/g, "-")}.png` });
         // Taking a picture in WebKit puts a style in the page, and the browser says that its policy forbids it.
