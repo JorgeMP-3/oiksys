@@ -247,7 +247,7 @@ export function applicationRows(value, app) {
   return Object.assign(rows, about({ partial: value.incomplete === true ? [source] : [], lacking: some ?? [], recent: recentOf(value, app) }));
 }
 
-const localDay = (now, timeZone) => inZone(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+export const localDay = (now, timeZone) => inZone(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 const newest = (rows) => rows.sort((a, b) => time(b.at) - time(a.at));
 const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFinite(at) ? at : -Infinity; };
 

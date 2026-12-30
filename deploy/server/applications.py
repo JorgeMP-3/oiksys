@@ -419,6 +419,9 @@ def presentation_changes(previous, kept):
 
     ui = kept["interfaz"]
     places = [key for key in ("inicio", "cliente") if key in ui and key not in previous["interfaz"]]
+    # Only the read that the search asks for. Any other action there is still reserved.
+    if ui.get("busqueda") == ["leer"] and "busqueda" not in previous["interfaz"]:
+        places.append("busqueda")
     if places:
         if not ui["menu"] or "leer" not in kept["acceso"]["acciones"]:
             raise ValueError(text["needsPage"])
@@ -483,7 +486,7 @@ def confirm_update(manifest, address, actions, routes, reads, changes, previous,
         print(text["newSteps"])
         way_out.describe_steps(steps)
     for place in changes.places:
-        way_out.package_line(text[place].format(path=manifest["interfaz"][place]))
+        way_out.package_line(text[place].format(path=f"/api{manifest['ruta']}v1/buscar" if place == "busqueda" else manifest["interfaz"][place]))
     if "inicio" in changes.places:
         print(text["finish"])
         if manifest["nombre"] == "plane-tasks":
