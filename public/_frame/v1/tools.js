@@ -14,7 +14,9 @@ if (root) {
   // title and the list, and a third level there would skip one.
   const card = (tool) => el("li", { class: "ok-card ok-app-card" },
     el("h2", { class: "ok-item-title", text: tool.title }), tool.text && el("p", { text: tool.text }),
-    el("div", { class: "ok-app-actions" }, el("a", { class: "ok-btn is-primary is-sm", href: tool.href }, t.open, el("span", { class: "ok-sr", text: " " + tool.title }))));
+    tool.edit && el("p", { class: "ok-meta", text: t.changeHelp }),
+    el("div", { class: "ok-app-actions" }, el("a", { class: "ok-btn is-primary is-sm", href: tool.href }, t.open, el("span", { class: "ok-sr", text: " " + tool.title })),
+      tool.edit && el("a", { class: "ok-btn is-sm", href: tool.edit, download: true }, t.change, el("span", { class: "ok-sr", text: " " + tool.title }))));
   const show = (node, said) => { body.replaceChildren(node); body.removeAttribute("aria-busy"); status.textContent = said; };
 
   async function load() {
@@ -39,5 +41,8 @@ if (root) {
   load();
   // What the team has handed in, for whoever administers a company with a collector. Nobody else asks for it.
   const handed = root.querySelector("[data-ok-handed]");
-  if (handed && session.handed_in === true) import("./handed-in.js").then(({ mountHandedIn }) => mountHandedIn(handed, session.csrf_token, load));
+  if (handed && session.handed_in === true) {
+    body.before(handed);
+    import("./handed-in.js").then(({ mountHandedIn }) => mountHandedIn(handed, session.csrf_token, load));
+  }
 }
