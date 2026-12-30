@@ -34,8 +34,8 @@ One line for each day, agent, application and same clients, from [`oiksys_app_re
 
 ## The changes that it proposed
 
-One line for each change, from the two places where one waits for a yes: [one task](oiksys-task-proposals-v1.md) and
-[a list with one yes](oiksys-proposals-v1.md). **The yes, the doing and the result are three things,** and each one is said only if it is written down.
+One line for each change, that is [a list with one yes](oiksys-proposals-v1.md). The ones of one task at a time, of before
+31 December 2026, are read from their own log. **The yes, the doing and the result are three things,** and each one is said only if it is written down.
 
 `yes_at` is the last yes, always of its own person, or `null`: nobody has said it, or they took it back before anything began. `at` is when it came to its `state`:
 
@@ -55,7 +55,7 @@ One line for each change, from the two places where one waits for a yes: [one ta
 - `change` is the identifier with its version, and `purpose`, what the card of the program calls it, for a page without words of its own. `null` when it has no card any more.
 - **`href` leads to where it can be looked for in its program,** because no name is kept: the task, or, of a list of which nobody knows something, the tasks of
   the client where it is. A list where all is known has none, nor one with more than one client to look in.
-- `to`: to whom a task was going to be handed over. Only that change has it.
+- `to`: to whom a task was going to be handed over. Only that change has it and, of a list, when everything in sight is for the same person.
 - The reason of a refusal is in the logs, and not here.
 
 ## Who has what

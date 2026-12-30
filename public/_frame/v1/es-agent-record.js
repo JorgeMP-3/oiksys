@@ -5,8 +5,14 @@ const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -
 const nobody = "alguien sin nombre", first = (text) => text.replace(/^./, (letter) => letter.toUpperCase()), one = (n, single, many) => (n === 1 ? single : many);
 // What each change is, and how it is said that nobody knows whether it was done. One that is not here has the words of its program: any of them can declare its own.
 const CHANGES = {
-  "plane-tasks.finish": { what: () => "Dar una tarea por hecha", doubt: (clients) => `De una tarea de ${clients} no se sabe si se ha dado por hecha`, look: "Buscarla en Plane" },
-  "plane-tasks.handover": { what: (n, to) => `Pasar una tarea a ${to || "otra persona"}`, doubt: (clients, n, to) => `De una tarea de ${clients} no se sabe si ha pasado a ${to || "otra persona"}`, look: "Buscarla en Plane" },
+  "plane-tasks.finish": {
+    what: (n) => one(n, "Dar una tarea por hecha", `Dar ${n} tareas por hechas`), doubt: (clients, n) => one(n, `De una tarea de ${clients} no se sabe si se ha dado por hecha`, `De ${n} tareas de ${clients} no se sabe si se han dado por hechas`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
+    made: (n) => one(n, "1 hecha", `${n} hechas`), left: (n) => one(n, "1 sin terminar", `${n} sin terminar`),
+  },
+  "plane-tasks.handover": {
+    what: (n, to) => `Pasar ${one(n, "una tarea", `${n} tareas`)} a ${to || "otra persona"}`, doubt: (clients, n, to) => one(n, `De una tarea de ${clients} no se sabe si ha pasado a ${to || "otra persona"}`, `De ${n} tareas de ${clients} no se sabe si han pasado a ${to || "otra persona"}`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
+    made: (n) => one(n, "1 pasada", `${n} pasadas`), left: (n) => one(n, "1 sin pasar", `${n} sin pasar`),
+  },
   "plane-tasks.copy": {
     what: (n) => one(n, "Crear una tarea", `Crear ${n} tareas`), doubt: (clients, n) => one(n, `De una tarea de ${clients} no se sabe si está en Plane`, `De ${n} tareas de ${clients} no se sabe si están en Plane`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
     made: (n) => one(n, "1 está", `${n} están`), left: (n) => one(n, "1 no está", `${n} no están`),
