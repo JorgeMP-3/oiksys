@@ -73,6 +73,8 @@ face or an icon), its name, and a line with what it is and of whom. A telephone 
 - The order is: pages, clients, contacts, what waits, answers, tools, people and help. Six of each at most, and the line under them
   says where there are more.
 - The first one is in hand, and Enter opens it. ↓ and ↑ choose another. Nothing found offers the same words to Ayuda.
+- A piece of an application, one with its picture, opens in large over the same page, and is answered there if it waits for this person.
+  The document says where that comes from (`data-ok-piece`). Without it, or in another tab, its link opens it in its application.
 - Closing it empties it. Opening it again asks again.
 
 ## The work of the applications
