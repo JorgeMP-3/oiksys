@@ -4,13 +4,16 @@ The keys of the people and the company are outside the folder of the installatio
 """
 from contextlib import closing
 import datetime
+import hashlib
 import ipaddress
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import ssl
+import stat
 import subprocess
 import textwrap
 from urllib.parse import urlsplit
@@ -22,6 +25,7 @@ KEEP = "way-out"
 PROGRAM = "deploy/server/way-out/index.mjs"
 # The user of its container (application.yaml).
 USER = 1000
+CA_LABEL = "org.oiksys.private-ca"
 LEFT, LEFT_FOLDER = "keys-left.txt", "-keys"
 TEXT = json.loads(Path(__file__).with_name("way-out.es.json").read_text())
 
@@ -115,8 +119,29 @@ def accept(manifest, address, lab, release, *, private_outside, current):
         raise ValueError(TEXT["fixedPublic"].format(name=name))
     if not (private_outside or was_private):
         raise ValueError(TEXT["unexpectedPrivate"].format(name=name))
-    _, ip, _ = private_target(release.parent, name, address)
+    _, ip, _, _ = private_target(release.parent, name, address)
     return {"outside": address, "private_outside": True}, ip
+
+
+def certificate_digest(ca):
+    """OpenSSL can ignore other objects in a PEM file. Nothing but public certificates may enter a mount or copy."""
+    info = ca.stat()
+    # A bind mount checks the owner's or group's bits instead if the IDs match the container user.
+    read = stat.S_IRUSR if info.st_uid == USER else stat.S_IRGRP if info.st_gid == USER else stat.S_IROTH
+    if not info.st_mode & stat.S_IROTH or not info.st_mode & read:
+        raise ValueError()
+    content = ca.read_bytes()
+    end = b"-----END CERTIFICATE-----"
+    blocks = content.strip().split(end)
+    if len(blocks) < 2 or blocks[-1]:
+        raise ValueError()
+    trust = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    for block in blocks[:-1]:
+        pem = block.lstrip()
+        if not re.fullmatch(rb"-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+\n", pem):
+            raise ValueError()
+        trust.load_verify_locations(cadata=(pem + end + b"\n").decode("ascii"))
+    return hashlib.sha256(content).hexdigest()
 
 
 def private_target(state, name, address):
@@ -134,8 +159,7 @@ def private_target(state, name, address):
         networks = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
         if url.scheme != "https" or host != url.hostname or not any(target in ipaddress.ip_network(net) for net in networks):
             raise ValueError()
-        ssl.create_default_context(cafile=str(ca))
-        return host, str(target), ca
+        return host, str(target), ca, certificate_digest(ca)
     except (ValueError, OSError, TypeError) as error:
         raise ValueError(TEXT["privateHost"].format(name=name)) from error
 
@@ -169,11 +193,14 @@ def configure(state, name, address, network, keys, *, private_host=False):
                     f"{keys}/public.jwk:/run/identity.jwk:ro", f"{own}:/keys", f"{keep}:/keep"],
     }
     if private_host:
-        host, target, ca = private_target(state, name, address)
+        host, target, ca, digest = private_target(state, name, address)
         # Docker still resolves the internal proxy. Never forward an external lookup.
         config["dns"] = ["127.0.0.1"]
         config["extra_hosts"] = {host: target}
-        config["volumes"].append(f"{ca}:/run/outside.crt:ro")
+        # A replaced file leaves a running bind mount on the old inode. Recreate only this way out on renewal.
+        config["labels"] = {CA_LABEL: digest}
+        config["volumes"].append({"type": "bind", "source": str(ca), "target": "/run/outside.crt",
+                                  "read_only": True, "bind": {"create_host_path": False}})
         config["environment"]["NODE_EXTRA_CA_CERTS"] = "/run/outside.crt"
     return config
 
@@ -257,7 +284,23 @@ def show_left(state):
         print(TEXT["forget"].format(file=file))
 
 
-def status(name):
+def status(state, name, policy):
     container = "oiksys-" + service(name) + "-1"
-    result = subprocess.run(["docker", "inspect", "-f", "{{.State.Status}}", container], capture_output=True, text=True)
-    print(TEXT["status"].format(phase=result.stdout.strip() if not result.returncode else TEXT["missing"]))
+    fields = '{{.State.Status}}\n{{json .HostConfig.ExtraHosts}}\n{{index .Config.Labels "' + CA_LABEL + '"}}'
+    result = subprocess.run(["docker", "inspect", "-f", fields, container], capture_output=True, text=True)
+    phase, _, details = result.stdout.partition("\n")
+    print(TEXT["status"].format(phase=phase if not result.returncode else TEXT["missing"]))
+    if "private_outside" not in policy:
+        print(TEXT["publicRoute"])
+        return
+    try:
+        host, ip, _, digest = private_target(state, name, policy.get("outside"))
+    except ValueError as error:
+        print(error)
+        return
+    print(TEXT["privateRoute"].format(ip=ip))
+    if not result.returncode:
+        hosts, _, mounted = details.partition("\n")
+        mappings = [item.replace("=", ":", 1) for item in (json.loads(hosts) or [])]
+        if f"{host}:{ip}" not in mappings or mounted.strip() != digest:
+            print(TEXT["restartPrivate"].format(name=name))

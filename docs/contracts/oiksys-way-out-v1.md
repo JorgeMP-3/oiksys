@@ -321,8 +321,10 @@ that adds a way out. Both the installer and the catalogue reject private routing
 
 Prepare the root-owned directory `/var/lib/oiksys/private-outside/<application>/` first.
 `host` contains the exact accepted hostname and one RFC 1918 IPv4 address separated by a space.
-`root.crt` contains the public PEM certificate of the private authority. Use real directories and
-regular files throughout. A symlink can outlive its target in a backup.
+`root.crt` contains only public PEM certificates of the private authority, one or more complete
+blocks. Use mode 0644 so the container user can read the file. The installer parses each block
+and rejects any other content, including a private key. Use real directories and regular files
+throughout. A symlink can outlive its target in a backup.
 The option requires valid settings. Without the option, any entry at that path, including a broken
 link, stops the first installation or first way out. The installer checks this before changing
 the running installation. It prints the private IP or the choice of public DNS before installing
@@ -335,10 +337,19 @@ trusted for **every** TLS connection in that process. Protect its private key se
 The installer records `private_outside: true` next to `outside` in the application policy when first
 accepting the address. Later updates recheck the files and retain this choice without either option.
 An update to an application using public DNS refuses both the private option and a leftover folder.
-If the private folder or a required file disappears, configuration and backup fail. A switch to a release
+If the private folder or a required file is damaged, configuration, changes to the agent door and
+both manual and nightly backups fail before closing the portal. The error names the application.
+Removal checks every private route except the one being retired. A switch to a release
 without private routing is refused before shutdown, with the current private route unchanged. Older
 catalogues reject the new field. The new catalogue refuses a private route when an older installer calls
 it without declaring its support. Use the installer of the running release for maintenance.
+
+`status` reports public DNS or the configured private address. For a private destination it warns
+if the container has a different mapping or certificate digest. Compose mounts the file read-only
+without creating a missing source. The SHA-256 of the certificate file is a service label, so
+`start` recreates the affected way out when the authority changes, including after an atomic rename.
+The installer checks the file format and permissions offline. The HTTPS connection checks the
+server certificate and trust chain.
 
 The directory belongs to the installation. Portal backup and restore include the host mapping and
 public CA. Personal keys are still outside the copy. The directory survives app removal. Before reusing

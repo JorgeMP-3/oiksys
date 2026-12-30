@@ -2144,6 +2144,7 @@ class Installation(unittest.TestCase):
         folder.mkdir(parents=True)
         (folder / "host").write_text(host + " 10.10.30.12")
         shutil.copyfile("/etc/ssl/certs/ca-certificates.crt", folder / "root.crt")
+        (folder / "root.crt").chmod(0o644)
         return folder
 
     @patch("os.fchown")
@@ -2224,6 +2225,112 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_private_certificate_must_be_public_readable_and_replace_the_mount_on_renewal(self, *_):
+        module, args = self.going_out()
+        args.private_outside = True
+        folder = self.private_destination()
+        ca = folder / "root.crt"
+        end = b"-----END CERTIFICATE-----"
+        first, second = [part.strip() + b"\n" + end + b"\n" for part in ca.read_bytes().split(end)[:2]]
+        for data in (b"other text\n" + first, first + b"trailing text", first + b"-----BEGIN PRIVATE KEY-----\n",
+                     first + b"-----BEGIN CERTIFICATE-----\nAA==\n" + end, first + second + b"\x00"):
+            ca.write_bytes(data)
+            with self.assertRaisesRegex(ValueError, "certificados públicos"):
+                module.prepare(self.state, "test", args)
+        ca.write_bytes(first)
+        ca.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, "644"):
+            module.prepare(self.state, "test", args)
+        self.assertEqual(module.installed(self.state), [])
+        ca.chmod(0o644)
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        module.apply(self.state, MagicMock())
+
+        def service():
+            module.configure(self.state, "test")
+            return module.read(self.state / module.OVERLAY)["services"]["way-out-plane-tasks"]
+
+        original = service()
+        self.assertEqual(original["volumes"][-1], {"type": "bind", "source": str(ca), "target": "/run/outside.crt",
+                                                  "read_only": True, "bind": {"create_host_path": False}})
+        fingerprint = hashlib.sha256(first).hexdigest()
+        self.assertEqual(original["labels"][self.way_out.CA_LABEL], fingerprint)
+        response = 'running\n["plane.example.test:10.10.30.12"]\n' + fingerprint + "\n"
+
+        def status(policy):
+            with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, response)), redirect_stdout(StringIO()) as output:
+                self.way_out.status(self.state, "plane-tasks", policy)
+            return output.getvalue()
+
+        policy = module.policy(self.site)["plane-tasks"]
+        self.assertIn("Salida privada a 10.10.30.12", status(policy))
+        self.assertNotIn("oiksys start", status(policy))
+        self.assertIn("DNS público", status({"outside": args.outside}))
+        renewal = folder / "new.crt"
+        renewal.write_bytes(first + second)
+        renewal.chmod(0o644)
+        renewal.replace(ca)
+        self.assertIn("oiksys start", status(policy))
+        self.assertEqual(service(), {**original, "labels": {self.way_out.CA_LABEL: hashlib.sha256(first + second).hexdigest()}})
+        ca.unlink()
+        self.assertIn("salida privada de plane-tasks", status(policy))
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_broken_private_route_stops_the_door_and_both_backups_but_allows_retirement(self, *_):
+        module, args = self.going_out()
+        folder = self.private_destination()
+        args.private_outside = True
+        state = self.state
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, MagicMock())
+        module.configure(state, "test")
+        target = self.installation(existing=True)
+        before = (state / module.OVERLAY).read_bytes()
+        shutil.rmtree(folder)
+        self.setup.__globals__.update(compose=self.fail, detach=self.fail, build_connector=self.fail)
+        reason = "Tareas.*salida privada de plane-tasks"
+        with self.assertRaisesRegex(ValueError, reason):
+            self.ops["change_door"]("agents.workshop.test")
+        with self.assertRaisesRegex(ValueError, reason):
+            self.ops["enable_tools"]("workshop")
+        with patch.dict(self.setup.__globals__, relay=self.fail):
+            settings = state / "settings.json"
+            original = settings.read_bytes()
+            settings.write_text(json.dumps({**module.read(settings), "LAB": "0"}))
+            with self.assertRaisesRegex(ValueError, reason):
+                self.ops["change_relay"](self.args)
+            settings.write_bytes(original)
+        with self.assertRaisesRegex(ValueError, reason):
+            self.ops["backup"](target)
+        nightly = self.ops["nightly"]
+        destination = state.parent / "nightly"
+        destination.mkdir()
+        host = nightly.Host(state, state / "release", state.parent / "lock", self.ops["closed"], self.fail,
+                            lambda: "test", lambda step: None)
+        with patch.object(nightly, "FOLDER", destination), patch.object(nightly, "is_open", return_value=True), \
+                patch.object(nightly, "there", return_value=[]), patch.object(nightly, "encrypt", self.fail):
+            nightly.write("settings.json", {"on": True, "id": "test"})
+            with self.assertRaisesRegex(SystemExit, reason):
+                nightly.run(host)
+            self.assertRegex(nightly.read("last.json")["failed"], reason)
+        self.assertFalse(target.exists())
+        self.assertFalse((state / "maintenance").exists())
+        self.assertEqual((state / module.OVERLAY).read_bytes(), before)
+        self.assertNotIn("AGENTS", module.read(state / "settings.json"))
+        with self.assertRaisesRegex(ValueError, reason):
+            module.prepare(state, "test", SimpleNamespace(action="remove-app", id="another"))
+        module.prepare(state, "test", SimpleNamespace(action="remove-app", id="plane-tasks"))
+        with patch("subprocess.run"), redirect_stdout(StringIO()):
+            module.apply(state, MagicMock())
+        self.assertFalse(folder.exists())
+        self.assertEqual(module.installed(state), [])
+        self.assertNotIn("plane-tasks", module.policy(self.site))
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_private_way_out_never_falls_back_to_public_dns(self, *_):
         module, args = self.going_out()
         args.private_outside = True
@@ -2233,6 +2340,7 @@ class Installation(unittest.TestCase):
         host = "plane.example.test 10.10.30.12"
         ca = Path("/etc/ssl/certs/ca-certificates.crt").read_bytes()
         (folder / "root.crt").write_bytes(ca)
+        (folder / "root.crt").chmod(0o644)
         for wrong in ("another.test 10.1.1.1", "plane.example.test 127.0.0.1", "plane.example.test 198.51.100.1"):
             (folder / "host").write_text(wrong)
             with self.assertRaisesRegex(ValueError, "salida privada"):
