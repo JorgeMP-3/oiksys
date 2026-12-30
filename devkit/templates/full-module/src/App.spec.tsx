@@ -46,14 +46,15 @@ it("a client that cannot be read does not hide the others, and one the person st
     configureTransport(sim.as("ana"));
     for (const query of [first, second]) await callOwnApi("/notes", { method: "POST", query, body: { text: '{"what":"Milk"}' } });
     const all = await readBooks<{ what: string }>([first, second]);
-    expect(all.map((book) => book.records?.length)).toEqual([1, 1]);
+    // Whose each row is, server/index.test.mjs says. Here, only which clients have been read.
+    expect(all.map((book) => Boolean(book.records?.length))).toEqual([true, true]);
     configureTransport(sim.as("bruno"));
     const some = await readBooks([first, second], all);
-    expect(some.map((book) => book.records?.length ?? null)).toEqual([1, null]);
+    expect(some.map((book) => Boolean(book.records))).toEqual([true, false]);
     expect(some[1].error?.status).toBe(404);
     configureTransport(sim.as("bruno", { fault: "servidor" }));
     const kept = await readBooks([first, second], some);
-    expect(kept.map((book) => book.records?.length ?? null)).toEqual([1, null]);
+    expect(kept.map((book) => Boolean(book.records))).toEqual([true, false]);
     expect(kept.every((book) => book.error?.unavailable)).toBe(true);
   } finally {
     delete (globalThis as { OIKSYS_TOOL_NAME?: string }).OIKSYS_TOOL_NAME;

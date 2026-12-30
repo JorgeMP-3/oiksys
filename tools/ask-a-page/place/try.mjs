@@ -26,7 +26,7 @@ try {
   const waiting = await open("luis");
   await waiting.getByText("Esta página todavía no está").waitFor();
 
-  execFileSync("sh", [path.join(here, "devkit.sh"), "crear", NAME, "--titulo", "Ensayo", "--completo", "--alcance", "herramienta"]);
+  execFileSync("sh", [path.join(here, "devkit.sh"), "crear", NAME, "--titulo", "Ensayo", "--completo", "--alcance", "herramienta"], { encoding: "utf8" });
   step("created");
   let result = await show();
   assert.equal(result.code, 0, result.output);

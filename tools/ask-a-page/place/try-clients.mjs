@@ -38,7 +38,7 @@ const STEPS = `export default async function (page, as) {
 `;
 const browser = await chromium.connect(readFileSync(BROWSER, "utf8"));
 try {
-  execFileSync("sh", [path.join(here, "devkit.sh"), "crear", NAME, "--titulo", "Ensayo", "--completo", "--alcance", "cliente"]);
+  execFileSync("sh", [path.join(here, "devkit.sh"), "crear", NAME, "--titulo", "Ensayo", "--completo", "--alcance", "cliente"], { encoding: "utf8" });
   writeFileSync(path.join(folder, "src/App.tsx"), APP);
   writeFileSync(path.join(folder, "steps.mjs"), STEPS);
   const file = path.join(folder, "oiksys-modulo.json");
