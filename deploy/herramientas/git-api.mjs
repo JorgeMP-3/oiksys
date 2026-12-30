@@ -5,15 +5,15 @@ import { request as https } from "node:https";
 import { Readable } from "node:stream";
 
 export function gitApi(socketPath, lab) {
-  return (address, { headers, signal }) => new Promise((resolve, reject) => {
+  return (address, { method, headers, signal, body }) => new Promise((resolve, reject) => {
     const url = new URL(address);
     if (url.origin !== (lab ? "http://localhost" : "https://api.github.com")) throw new Error("invalid_origin");
-    const req = (lab ? http : https)(url, { method: "GET", socketPath, headers, signal, servername: url.hostname }, res => {
+    const req = (lab ? http : https)(url, { method, socketPath, headers, signal, servername: url.hostname }, res => {
       // No redirect. Strip every response header except the one used for rate limiting.
       const remaining = res.headers["x-ratelimit-remaining"];
-      resolve({ status: res.statusCode, ok: res.statusCode === 200,
+      resolve({ status: res.statusCode, ok: res.statusCode >= 200 && res.statusCode < 300,
         headers: new Headers(remaining ? { "x-ratelimit-remaining": remaining } : {}), body: Readable.toWeb(res) });
     });
-    req.on("error", reject).end();
+    req.on("error", reject).end(body);
   });
 }

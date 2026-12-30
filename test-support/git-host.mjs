@@ -1,5 +1,5 @@
 // A stand-in for GitHub on this computer: the few questions the kit and the collector ask it, and real Git behind them
-// (`git http-backend`). It lets the example company hand in, open and publish a tool with no organisation, no account
+// (`git http-backend`). Its applications are in git-apps.mjs. It lets the example company hand in, open and publish a tool with no organisation, no account
 // and no way out to the internet. Nothing of it is used with a real organisation.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -8,6 +8,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { once } from "node:events";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { gitApps } from "./git-apps.mjs";
 
 export const ORGANISATION = "empresa-ejemplo";
 const git = (dir, ...args) => {
@@ -21,8 +22,8 @@ const git = (dir, ...args) => {
  *   `readers`: the passes that only read, of the collector. `members`: the ones of the people who upload; with null,
  *   whoever uses this computer uploads without one.
  */
-export async function gitHost({ dir, port = 0, host = "127.0.0.1", socket, readers = [], members = null }) {
-  const repositories = new Map(), asked = [];
+export async function gitHost({ dir, port = 0, host = "127.0.0.1", socket, readers = [], members = null, now = Date.now }) {
+  const repositories = new Map(), asked = [], apps = gitApps({ organisation: ORGANISATION, repositories: () => [...repositories.values()], now });
   let last = randomInt(100_000_000, 900_000_000);
   const folder = (one) => join(dir, `${one.id}.git`);
   function create(name, { private: hidden = true } = {}) {
@@ -35,12 +36,12 @@ export async function gitHost({ dir, port = 0, host = "127.0.0.1", socket, reade
     return one;
   }
 
-  // Who asks: "reader", "member", "nobody" (no pass) or null (a pass that is not valid).
+  // Who asks: "reader", "member", "nobody" (no pass) or null (a pass that is not valid). An application reads what it has been given.
   function who(req) {
     const [kind, value = ""] = (req.headers.authorization ?? "").split(" ");
     if (!kind) return members ? "nobody" : "member";
     const pass = kind === "Basic" ? Buffer.from(value, "base64").toString().split(":").slice(1).join(":") : value;
-    return readers.includes(pass) ? "reader" : members?.includes(pass) ? "member" : null;
+    return readers.includes(pass) || apps.reads(pass) ? "reader" : members?.includes(pass) ? "member" : null;
   }
   async function transfer(req, res, url, one, rest) {
     const child = spawn("git", ["http-backend"], { env: { PATH: process.env.PATH, GIT_PROJECT_ROOT: folder(one), GIT_HTTP_EXPORT_ALL: "1", PATH_INFO: rest,
@@ -59,12 +60,18 @@ export async function gitHost({ dir, port = 0, host = "127.0.0.1", socket, reade
   }
 
   const server = createServer(async (req, res) => {
-    const url = new URL(req.url, "http://stand-in"), path = url.pathname, me = who(req);
+    // Behind the example company, its pages are under an address of the company, and say it.
+    const url = new URL(req.url, "http://stand-in"), path = url.pathname, me = who(req), given = apps.reads((req.headers.authorization ?? "").replace(/^Bearer /, ""));
     const json = (status, value) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
     asked.push(`${req.method} ${path}`);
     try {
+      if (await apps.answer(req, res, url, { base: req.headers["x-stand-in-base"] })) return;
       if (me === null) return json(401, { message: "Bad credentials" });
-      const sees = (one) => one && (!one.private || me !== "nobody");
+      const sees = (one) => one && (!one.private || (given ? given(one) : me !== "nobody"));
+      if (path === "/api/v3/installation/repositories" && given && req.method === "GET") {
+        const size = Number(url.searchParams.get("per_page") ?? 30), page = Number(url.searchParams.get("page") ?? 1), all = [...repositories.values()].filter(given);
+        return json(200, { total_count: all.length, repositories: all.slice((page - 1) * size, page * size) });
+      }
       const upload = path.match(/^\/([^/]+)\/([^/]+)\.git(\/(?:info\/refs|git-upload-pack|git-receive-pack))$/);
       if (upload) {
         const one = upload[1] === ORGANISATION ? repositories.get(upload[2]) : null, writes = upload[3] === "/git-receive-pack" || url.searchParams.get("service") === "git-receive-pack";
@@ -112,7 +119,7 @@ export async function gitHost({ dir, port = 0, host = "127.0.0.1", socket, reade
   else server.listen(port, host);
   await once(server, "listening");
   const origin = socket ? "http://localhost" : `http://localhost:${server.address().port}`;
-  return { address: `${origin}/${ORGANISATION}`, repositories, asked, create, folder: (name) => folder(repositories.get(name)),
+  return { address: `${origin}/${ORGANISATION}`, origin, repositories, apps, asked, create, folder: (name) => folder(repositories.get(name)),
     close: () => new Promise((done) => { server.close(done); server.closeAllConnections(); }) };
 }
 

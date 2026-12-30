@@ -3,6 +3,7 @@
 // so Back, a refresh and a copied link lead to the same place.
 import { LIST, addressOf, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
+import { createGithub, saidIn } from "./admin-github.js";
 
 // Without these there is no list. The others fill it in, and when one does not answer the page says what is missing: also of a
 // company with Plane that has no `departures`, because there nobody can take the access away, and no button would say why.
@@ -26,7 +27,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   const fromTab = () => { const old = placeOfTab(address.hash()); if (old) address.replace(addressOf(old)); return Boolean(old); };
   fromTab();
   let state = { ...placeOf(address.search()), kind: "loading", filter: "", people: [], inPlane: [], roles: [], clients: [], archived: new Map(), permits: null, access: null, config: null, missing: [], has: {}, plane: undefined, form: null, done: null, focus: null,
-    record: { kind: "loading", rows: [], next: null }, topics: [], tokens: null, jev: null, connected: null, stale: false, admins: null, agentsPage: false, adoption: null, adoptionBack: false };
+    record: { kind: "loading", rows: [], next: null }, topics: [], tokens: null, jev: null, github: null, connected: null, stale: false, admins: null, agentsPage: false, adoption: null, adoptionBack: false };
   let round = 0, bodies = {};
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
   const settled = (id) => read(URLS[id]).then((body) => ({ body }), (error) => ({ fail: error?.status === 404 ? "absent" : error?.code === "mfa_required" ? "secondFactor" : error?.status === 403 ? "denied" : "down" }));
@@ -38,7 +39,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     // The pages go with the name they have in the menu, whoever looks: the matrix keeps the ones they had before.
     const names = answers.matrix?.menuLabels ?? {}, named = (one) => ({ ...one, label: Object.hasOwn(names, one.label) ? names[one.label] : one.label });
     const access = body("access") && { ...body("access"), sections: (body("access").sections ?? []).map(named) };
-    return { kind: "ready", permits, people, inPlane: onlyInPlane(state.plane, people), roles: rolesOf(answers.matrix), clients: known, archived: archivedOf(body("clients")), access, config, sections: answers.matrix?.sections ?? [], admins: settingOf(config, "administran.roles")?.value ?? null, topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, connected: where.agents }) };
+    return { kind: "ready", permits, people, inPlane: onlyInPlane(state.plane, people), roles: rolesOf(answers.matrix), clients: known, archived: archivedOf(body("clients")), access, config, sections: answers.matrix?.sections ?? [], admins: settingOf(config, "administran.roles")?.value ?? null, topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, connected: where.agents, github: where.tools }) };
   }
   async function load() {
     const run = ++round, ids = [...NEEDED, ...REST, ...(local ? [] : WITH_PLANE)], answers = await Promise.all(ids.map(settled));
@@ -83,12 +84,20 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     set({ connected: agents ? { kind: "ready", agents } : { kind: fail === "denied" ? "denied" : "down", agents: [] }, has: { ...state.has, agents: agents ? "ready" : fail ?? "down" } });
     return Boolean(agents);
   }
+  /** GitHub, from where the tools arrive. Who comes back from there has in the address how it went, and it is said once. */
+  const github = createGithub({ read, send, leave: where.leave, get: () => state.github ?? {}, set: (change) => set({ github: { ...state.github, ...change } }) });
+  function readGithub() {
+    const back = saidIn(address.search());
+    if (back) address.replace(back.search);
+    return github.arrive(back?.said ?? null);
+  }
   /** What only one place needs is read when somebody goes there. */
   function readHere() {
     if (state.view === "record") readRecord();
     if (state.view === "settings" && state.open === "tokens") readTokens();
     if (state.view === "settings" && state.open === "jev") readJev();
     if (state.view === "settings" && state.open === "connected" && where.agents) readConnected();
+    if (state.view === "settings" && state.open === "github" && where.tools) readGithub();
   }
   async function start() {
     if (state.kind === "down") set({ kind: "loading" });
@@ -160,6 +169,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     if (waited && !state.form && form.action === "invite" && body?.user_id) go({ view: "people", open: body.user_id });
     if (form.action === "token") await readTokens();
     if (form.action === "disconnect") await readConnected();
+    if (form.action === "githubOff") { set({ github: { ...state.github, done: false, problem: null } }); await github.load(); }
     if (["cancelInvite", "off"].includes(form.action) && !state.form && state.open && !one()) go({ view: "people", open: null });
     if (state.view === "record") await readRecord();
   }
@@ -168,7 +178,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const before = new Set(state.people.map((person) => person.id)), read = await reread(ACTIONS[form.action].needs);
     return { read, there: Boolean(read && left?.(state)), sent: form.action === "invite" ? state.people.find((person) => !before.has(person.id) && person.invite?.email === form.email.trim().toLowerCase()) : null };
   }
-  const reread = async (needs) => (needs === "agents" ? readConnected() : (await load()) && (!needs || state.has[needs] === "ready"));
+  const reread = async (needs) => (needs === "agents" ? readConnected() : needs === "github" ? github.load() : (await load()) && (!needs || state.has[needs] === "ready"));
   /** It is not known whether it was saved: it reads again, and the person sees what there is. Nothing is sent. */
   async function check() {
     const { form } = state;
@@ -204,7 +214,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     readHere();
   }
   return {
-    start, go, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readTokens, readJev, me, local,
+    start, go, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readTokens, readJev, github, me, local,
     readConnected, state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
     /** The list of this view, by groups, with what was written in the filter. */
     groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits, !locked(me, row, state.admins)); of.set(id, [...(of.get(id) ?? []), row]); } return of; },
