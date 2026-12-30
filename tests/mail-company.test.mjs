@@ -60,6 +60,8 @@ test("the agent of nobody else reaches it, and taking anything away ends it at o
   // The company stops this program for the agents, and lets it go on.
   await db.query("UPDATE settings SET value='false' WHERE key='agent_program.mail'");
   assert.deepEqual((await ask(mine)).body, { operations: [], changes: [], disabled: ["Correo"] });
+  const { reads } = (await member.api("/api/bff/v1/agents")).body.agents.find(one => one.id === mine.id);
+  assert.deepEqual([reads[0].allowed, reads[0].disabled], [true, "Correo"]);
   assert.equal((await ask(mine, luis)).body.error.code, "program_off");
   await db.query("UPDATE settings SET value='true' WHERE key='agent_program.mail'");
   // The key is taken out.
@@ -84,7 +86,7 @@ test("only an application of the mail reads for a person without a client", () =
   for (const change of [(m) => m.agent_operations[0].por_cliente = true, (m) => m.acceso.por_cliente = true, (m) => m.agent_operations[0].input = { client: { type: "string", maxLength: 200 } }, (m) => m.agent_operations[0].input.who.maxLength = 201,
     (m) => delete m.servidor.correo, (m) => m.servidor.correo.servidor = "mail.example.test", (m) => m.servidor.correo.pasos = [], (m) => m.servidor.correo.programa = "OikSys", (m) => m.servidor.salida = {}, (m) => m.interfaz.menu = false, (m) => m.titulo = "Correo",
     (m) => m.agent_operations[0].output.fields.text.outside = "yes", (m) => m.agent_operations[0].output.fields.date.outside = true, (m) => m.agent_operations[0].output.fields.text.maxLength = 4097, (m) => m.agent_operations[0].output.fields.written_outside = { type: "date" },
-    (m) => m.agent_operations[1].input.to = { type: "string", maxLength: 200 }, (m) => m.agent_operations[1].maxItems = 2,
+    (m) => m.agent_operations[1].smtp = 587, (m) => m.agent_operations[1].input.to = { type: "string", maxLength: 200 }, (m) => m.agent_operations[1].maxItems = 2,
     (m) => m.agent_operations[1].id = "mail.send", (m) => m.agent_operations[1].leaves = false, (m) => m.agent_operations.shift(),
     (m) => m.agent_operations[0].output.fields.id = { type: "project-item" }, (m) => m.agent_operations[0].output.statuses.push("other"), (m) => m.agent_operations[0].tipo = "accion"]) {
     const m = structuredClone(manifest);

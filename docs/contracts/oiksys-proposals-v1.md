@@ -138,7 +138,11 @@ While the company has the program turned off for agents, the list is shown with 
 `{"id", "decision": "approve", "seen"}`, and `discard` or `read` without `seen`. Whoever administers is nobody here: the list of another
 person is 404 (T). In Inicio everything is above the button: a list has one yes, after its last line.
 
+Only for `mail.reply@1` the approval also requires `text`, the complete reviewed message. The server stores it in the displayed part and its seal in the approval transaction. A draft prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
+
 ## 4. Doing it
+
+**Exception for mail.** The portal asks for submission once. A stopped or interrupted attempt asks only for the [receipt](oiksys-mail-v1.md#submitting-once), even across a restart. The part outcome is `done` for SMTP acceptance, `none` if no message was submitted and `unknown` when acceptance cannot be established. There is no automatic resubmission.
 
 The portal posts `{"id", "do"}` to `do` of the program for each part, one after another for each person. `id` is the one of the part and never
 changes, so asking again is how it goes on after a cut. The program creates each thing once. It answers
@@ -200,3 +204,4 @@ only `{"items":["done"]}` or `{"items":[]}` (T, `tests/appointment-proposals.tes
 
 The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. After that, only who, with which connection, which change, in which
 clients, how many things and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T).
+Its person and whoever administers [read it](oiksys-agent-reads-v1.md#the-changes-that-it-proposed), of the clients that they see.
