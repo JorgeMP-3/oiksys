@@ -24,7 +24,10 @@ export default {
     failed: "No se ha podido mirar. Sigue lo que ya había.",
   },
   states: { new: ["Nueva", "is-accent"], update: ["Cambio", "is-info"], published: ["Publicada", "is-good"], refused: ["No se puede publicar", "is-bad"], withdrawn: ["Retirada", "is-warn"] },
-  by: (owner, version) => `La entrega ${owner}. Versión ${version}.`,
+  // Nobody proves who made it: that is what its file says, and it is said that way wherever the name is.
+  by: (owner, version) => `Según su archivo, la hizo ${owner}. Versión ${version}.`,
+  otherMaker: (owner, { name, same_name: same }) => (same ? `Según su archivo, la hizo ${owner}, pero con otro correo que la versión que se usa ahora. Pregúntale si es suya antes de publicar.`
+    : `Según su archivo, esta versión la hizo ${owner}. La que se usa ahora la hizo ${name}. Pregunta a ${name} antes de publicar.`),
   version: (version) => (version ? `Versión ${version}.` : ""),
   inUse: (version) => `Ahora se usa la ${version}.`,
   forWhom: (everybody, roles) => `Es para ${everybody ? "todo el equipo" : list(roles)}.`,
@@ -71,10 +74,10 @@ export default {
   // In «Te toca» of whoever administers.
   turn: {
     kinds: { new: "Herramienta nueva", update: "Cambio en una herramienta" },
-    context: (owner, whom) => `La entrega ${owner}, para ${whom}`,
-    everybody: "todo el equipo", facts: { owner: "La entrega", version: "Versión", reads: "Lee", whom: "Es para" },
+    context: (owner, whom) => `Según su archivo, la hizo ${owner}. Para ${whom}`,
+    everybody: "todo el equipo", facts: { owner: "La hizo", version: "Versión", reads: "Lee", whom: "Es para" },
     version: (version, before) => (before ? `${version}. Ahora se usa la ${before}` : version),
-    nothing: "Nada de OikSys", proves: "según la propia herramienta",
+    nothing: "Nada de OikSys", proves: "según su archivo. OikSys no puede comprobarlo",
     try: "Pruébala antes", tryAs: (name) => `Como ${name}`, tryMine: "Con tus permisos",
     invented: (names) => `${list(names)} son personas inventadas. Cada una tiene otros clientes, y sus datos también son inventados.`,
     returning: {

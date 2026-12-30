@@ -2890,6 +2890,26 @@
                           "owner": {
                             "type": "string"
                           },
+                          "owner_before": {
+                            "description": "Only in an update: who made the version in use, by its own file, when it is not who this one says. `same_name`: only the address is another.",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "additionalProperties": false,
+                            "required": [
+                              "name",
+                              "same_name"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "same_name": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
                           "digest": {
                             "type": "string",
                             "pattern": "^[0-9a-f]{64}$"
@@ -3423,6 +3443,26 @@
                           },
                           "owner": {
                             "type": "string"
+                          },
+                          "owner_before": {
+                            "description": "Only in an update: who made the version in use, by its own file, when it is not who this one says. `same_name`: only the address is another.",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "additionalProperties": false,
+                            "required": [
+                              "name",
+                              "same_name"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "same_name": {
+                                "type": "boolean"
+                              }
+                            }
                           },
                           "digest": {
                             "type": "string",

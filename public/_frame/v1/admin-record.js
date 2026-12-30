@@ -23,6 +23,7 @@ export function sentenceOf(entry, { config, access, permits, who, roleName, scop
   if (entry.action === "client_renamed" && entry.before && entry.after) return r.renamed(actor, r.clientVerbs.client_renamed, entry.before, entry.after);
   if (entry.kind === "cliente") return r.client(actor, r.clientVerbs[entry.action] ?? entry.action, entry.client?.name || r.someone);
   if (Object.hasOwn(r.agents, entry.action)) return r.agents[entry.action](actor, entry.program || r.someone, target);
+  if (entry.kind === "github" && Object.hasOwn(r.github, entry.action)) return r.github[entry.action](actor, entry.organisation);
   if (entry.kind === "permiso") {
     const thing = [...permits.apps, ...permits.tools].find((one) => one.id === entry.app) ?? { label: entry.app, byClient: true, names: {} };
     const value = (one) => (one == null ? (entry.scope === "persona" ? r.asRole : r.nothing) : one === true ? A.yes.toLowerCase() : one === false ? A.no.toLowerCase() : scope(thing, one) || A.yes.toLowerCase()).replace(/^de /, "");

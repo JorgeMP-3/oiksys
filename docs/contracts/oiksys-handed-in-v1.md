@@ -125,7 +125,9 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
   that change, and is `null` if there is none.
 - `has` and `holds`, only with something `published`: who has it now, and the name of that, for withdrawing it.
 - `withdrawn` is `{version, at, by}` while the tool is withdrawn, also in an `update`. There, `begins` is everybody who will have it.
-- `owner` is what the manifest says. It proves nothing and gives no permission.
+- `owner` is what the manifest says. It proves nothing and gives no permission, so the pages say it as «Según su archivo, la hizo…». `owner_before`, only in an
+  `update`: `{name, same_name}`, who made the version in use by its own file, if it is not the same name and address, and `null` if it is. Whoever administers reads both
+  names before publishing. `same_name` is true if only the address is another. Which account of GitHub uploaded it is not shown: only the real GitHub can tell.
 - `reader` and `returned`, only in a `new` or an `update`: who would read why it is returned, and what was said if it was
   (`{reason, at, by, reader}`, with names). `arrived` is when its copy came.
 
@@ -142,6 +144,7 @@ The box, its policies and its guard are the ones of a published tool. What chang
   answers them with the address of the trial in its place, and the policy lets it load nothing else. So a trial never
   mixes with the files of the version in use. The copy is not changed.
 - Code, styles and images answer without a session, as those of a published tool do, to whoever knows the digest.
+- **A trial shows how the tool behaves there.** A tool can tell from its address that it is being tried, and do something else once it is published, so whoever publishes it is also trusting its maker.
 
 ### As an invented person
 
@@ -216,7 +219,8 @@ open reads nothing more: [the box](oiksys-caja-v1.md) asks before each read, and
 
 - **`arrived`**, only for whoever administers and empty for the rest: the tools in `new` or `update` that have not been returned, as in the list. One that is withdrawn is not there, and its next version is.
   They are in «Te toca», where they are read, opened, published and returned.
-- **`returned`**, what was returned to whoever asks: `{id, version, title, reason, at, by}`, with the digest as `id`. Nobody gets what was returned to another
+- **`returned`**, what was returned to whoever asks: `{id, version, title, reason, at, by}`. The `id` is of the note and leads to nothing: whoever the file names may not be who made the tool,
+  and with the digest they could get its files. Nobody gets what was returned to another
   person. It is in their «Te toca», and leaves by itself when a later version arrives or that one is published.
 
 An installed company looks for new versions every five minutes, and the example, whose host is on the same computer, every five seconds. Inicio reads its sources again when somebody comes back to the page, and every two minutes.
@@ -250,7 +254,8 @@ and install it. Whoever administers and is not an owner sees whether it is conne
 - **The last decision counts.** Connecting takes the place of the token of `oiksys tools`. Disconnecting does not bring it back. Running `oiksys tools <organisation>` with a token takes the application away.
 - **Disconnecting touches nothing in GitHub** and nothing that is published. The application goes on existing there until somebody deletes it, and the page says where while it is so.
 - Another organisation can be connected. The tools in use of the one before stay, and can be withdrawn.
-- Connecting and disconnecting are in the record of Administración, as the setting `herramientas.github`: who, when, and the organisation before and after.
+- Connecting and disconnecting are in the record of Administración, as the setting `herramientas.github`: who, when, and the organisation before and after. **Who asks is written before the collector is told.** If its
+  answer is lost, or the database fails after it, the record says who asked for it and that nobody knows how it ended (`tool_connection_audit`). It is completed as soon as somebody looks at the connection and it is what was asked for.
 
 `GET …/connection` answers `{schema_version, by, organisation, all, looked, state, pending, left, can_connect}`. `by` is `app`, `server` (the token of `oiksys tools`) or `null`.
 `all` is false if only some repositories were chosen, and `null` while nobody knows. `looked` and `state` are of that organisation. `pending` is one that is not installed, and `left` one that was

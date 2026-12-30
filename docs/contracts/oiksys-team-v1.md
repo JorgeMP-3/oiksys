@@ -103,6 +103,7 @@ From the newest to the oldest, with `at` in milliseconds. `next` is opaque, and 
 | `membresia` | `membership_changed` | `before`, `after` |
 | `mfa` | `mfa_required`, `mfa_by_role` | |
 | `agente` | `agent_ended`, `agent_end_requested` if the connector has not confirmed it: [the agents of a person](oiksys-agent-connections-v1.md) | `program` |
+| `github` | `connect_requested`, `disconnect_requested`: an owner asked for it and nobody knows whether it was done. When it is known, it is an `ajuste`: [connecting GitHub](oiksys-handed-in-v1.md#connecting-github) | `organisation` |
 | `problema` | `problem_deleted`: who deleted it and whose it was, and nothing of [what it said](oiksys-problems-v1.md#when-somebody-leaves-and-what-is-deleted) | |
 | `identidad` | Below | |
 | `invitacion`, `adopted_resend` | The steps of an invitation, and sending an enrolment again | |
