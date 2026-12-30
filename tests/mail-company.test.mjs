@@ -60,6 +60,8 @@ test("the agent of nobody else reaches it, and taking anything away ends it at o
   // The company stops this program for the agents, and lets it go on.
   await db.query("UPDATE settings SET value='false' WHERE key='agent_program.mail'");
   assert.deepEqual((await ask(mine)).body, { operations: [], changes: [], disabled: ["Correo"] });
+  const { reads } = (await member.api("/api/bff/v1/agents")).body.agents.find(one => one.id === mine.id);
+  assert.deepEqual([reads[0].allowed, reads[0].disabled], [true, "Correo"]);
   assert.equal((await ask(mine, luis)).body.error.code, "program_off");
   await db.query("UPDATE settings SET value='true' WHERE key='agent_program.mail'");
   // The key is taken out.

@@ -20,6 +20,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-invitaciones-v1`](oiksys-invitaciones-v1.md) | Invitations, the second factor, and the gateway to the accounts service | Needs that gateway: `OIKSYS_BFF_IAM_ORIGIN` |
 | [`oiksys-token-personal-v1`](oiksys-token-personal-v1.md) | A personal key, read-only, to try a tool with real data | Off: `OIKSYS_BFF_TOKEN_PERSONAL` |
 | [`oiksys-directorio-v1`](oiksys-directorio-v1.md) | Who receives the mail of a module | In force |
+| [`oiksys-work-notices-v1`](oiksys-work-notices-v1.md) | One link when somebody is waiting for a person | In force |
 
 ## What decides who may do what
 
