@@ -47,10 +47,10 @@ for (const { name, launch, context } of browsers(["computer"])) {
     open("the search finds a page of the whole list, a client, and a page by its former name", "/next/", async ({ page }) => {
       await page.waitForSelector(".ok-row");
       await page.keyboard.press("/");
-      await page.keyboard.type("bandeja");
+      await page.keyboard.type("perfil");
       // Inicio has the names of its clients too, in the choice of one of them.
       const found = page.getByRole("listbox");
-      await found.getByRole("option", { name: /Bandeja/ }).waitFor();
+      await found.getByRole("option", { name: /Mi perfil/ }).waitFor();
       await page.locator("[data-ok-search-input]").fill("calamiga");
       await found.getByRole("option", { name: /Panadería Calamiga/ }).click();
       await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Panadería Calamiga");

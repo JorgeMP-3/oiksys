@@ -118,7 +118,7 @@ export function nativeIdentity(value, workspace) {
     projects: (Array.isArray(value.projects) ? value.projects : []).filter(p => UUID.test(p.id ?? "")).map(p => ({ id: p.id, name: String(p.name ?? ""), identifier: String(p.identifier ?? ""), role: p.role })) };
 }
 // Reads of Inicio: whoever sees Inicio sees them. The notices of a department, only if the role sees it.
-const HOME = ["today", "inbox", "notifications", "notices", "plan"];
+const HOME = ["inbox", "notifications", "notices", "plan"];
 // The refusals a person can solve by themselves keep their reason on the way out. Any other stays generic.
 const NAMED_REASONS = Object.freeze({ mfa_required: 403, reauthentication_required: 403, token_limit: 409 });
 const PLAN_SOURCE_AREA = {hoy:"hoy", "hoy-jev":"jev", paid:"ofertas", recepcion:"recepcion"};
@@ -2040,7 +2040,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "no-store");
           return json(res, 200, { schema_version: "oiksys-herramientas.acceso.v1", id: active.manifest.id, nombre: active.manifest.nombre, version: active.manifest.version });
         }
-        const section = path.match(/^\/api\/sections\/(results|studio|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];
+        if (path === "/api/sections/today" && req.method === "GET" && SERVICES.plane)
+          return json(res, 410, { error: { code: "section_retired", replacement: "/api/sections/plan" } });
+        const section = path.match(/^\/api\/sections\/(results|studio|paid|inbox|notifications|notices|plan|planner)$/)?.[1];
         if (section && req.method === "GET") {
           if (!SERVICES.plane) throw new OAuthError(404, "not_found");
           if (!see(HOME.includes(section) ? "home" : section === "planner" ? "plan" : section)) throw new OAuthError(403, "section_forbidden");

@@ -120,7 +120,7 @@ export default catalogue({
     did: { create: "Cliente creado", rename: "Nombre cambiado", archive: agree("Archivado", "Archivada"), recover: agree("Recuperado", "Recuperada"), notRecovered: agree("Sigue archivado", "Sigue archivada"), link: "Enlace copiado", reference: "Referencia copiada", notCopied: "No se ha podido copiar. El enlace es", notCopiedReference: "No se ha podido copiar. La referencia es", unsure: "Sin confirmar" },
   },
   actions: {
-    seen: "Visto", approve: "Aprobar", review: "Revisar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente", openSummary: "Ver en Resumen", openPlane: "Abrir en Plane", check: "Comprobar",
+    seen: "Visto", approve: "Aprobar", review: "Revisar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente", openPlane: "Abrir en Plane", check: "Comprobar",
     did: {
       proposalHanded: "Tarea traspasada en Plane", proposalShared: "La tarea está compartida y no se puede traspasar desde aquí",
       proposalCannotReceive: "Esa persona ya no puede recibir la tarea. Revisa la asignación en Plane",
