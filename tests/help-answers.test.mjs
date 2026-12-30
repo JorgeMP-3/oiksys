@@ -149,10 +149,21 @@ const FOLLOW = {
   baja: async (s) => {
     await (await s.own()).locator(`a[href$="${ADMIN}"]`).click();
     await s.see("Aplicaciones y responsables de las bajas", s.page.getByText("Aplicaciones y responsables de las bajas").first());
-    // Somebody else of the team, and the last of them: nobody takes themselves out, nor an owner (mayDo, admin-model.js), who is the first of some companies.
-    await s.page.locator(".ok-group", { hasText: "Equipo" }).locator("+ ul > li").filter({ hasNotText: /\bTú\b/ }).last().locator(".ok-row-main").click();
-    await s.see("Más acciones", s.page.locator(".ok-panel-do").getByRole("button", { name: "Más acciones" }), true);
-    await s.see("Quitar el acceso", s.page.getByText("Quitar el acceso", { exact: true }).last(), true);
+    // Somebody else of the team who can be taken out: nobody takes themselves out, nor an owner (mayDo, admin-model.js).
+    // Each one is opened at their own address, because on a phone the open one takes the whole page.
+    const others = await s.page.locator(".ok-group", { hasText: "Equipo" }).locator("+ ul > li").filter({ hasNotText: /\bTú\b/ }).locator(".ok-row-main").evaluateAll((all) => all.map((one) => new URL(one.href).search));
+    const sheet = s.page.locator(".ok-panel"), more = s.page.locator(".ok-panel-do").getByRole("button", { name: "Más acciones" }), off = s.page.getByText("Quitar el acceso", { exact: true }).last();
+    let offered = false;
+    for (const search of others) {
+      await s.go(ADMIN + search);
+      // What may be done with them is drawn at once: with the first of its buttons there, the rest are too.
+      if (!await sheet.getByRole("button", { name: "Dar un permiso" }).waitFor({ timeout: 5000 }).then(() => true, () => false) || !await more.count()) continue;
+      await more.click();
+      if (await off.waitFor({ timeout: 2500 }).then(() => true, () => false)) { offered = true; break; }
+    }
+    assert.ok(offered, "nobody of the team can be taken out here");
+    s.found.add("Más acciones");
+    await s.see("Quitar el acceso", off, true);
     const ask = s.page.locator(".ok-ask");
     await ask.getByText("Se cierran sus sesiones y no podrá volver a entrar. Sus permisos se guardan por si vuelve.", { exact: false }).waitFor();
     await ask.getByRole("button", { name: "Cancelar" }).click();
