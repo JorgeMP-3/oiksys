@@ -19,7 +19,7 @@ Decided by the owner on 2026-12-23.
 
 ## Skills
 
-In `.agents/skills/`; Claude Code reads the same ones through `.claude/skills`. Use `oiksys-build` before writing code and again before joining it, and `hard-bug` for a fault that a first correction did not end.
+In `.agents/skills/`; Claude Code reads the same ones through `.claude/skills`. Use `oiksys-build` before writing code and again before joining it, `hard-bug` for a fault that a first correction did not end, and `oiksys-design` before writing the HTML or CSS of a page and again to judge its picture.
 
 ## Run and test
 
