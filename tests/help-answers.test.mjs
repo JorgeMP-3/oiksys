@@ -101,6 +101,7 @@ const FOLLOW = {
     if (await s.page.locator(".ok-turn").count()) await s.see("Más tarde", s.page.locator(".ok-lead-do").getByRole("button", { name: /^Más tarde/ })); else s.found.add("Más tarde");
     // On a computer, the bell of the bar.
     await s.see("Avisos", s.page.locator('[data-ok-view="arrived"]:visible'), true);
+    if (/«Visto»/.test(s.said)) await s.page.locator('.ok-turn[data-key^="agents:"] .ok-row-main').first().click();
     if (/«Visto»/.test(s.said)) await s.see("Visto", s.page.getByRole("button", { name: /^Visto/ }).first());
   },
   herramienta: async (s) => {
