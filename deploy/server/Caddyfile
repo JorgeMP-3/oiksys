@@ -44,6 +44,56 @@
 	request_header -Authorization
 }
 
+# `oiksys` leaves this mark before an update closes the company, and takes it away once all of it is open (docs/install.md, "Update and return").
+(updating) {
+	@updating file {
+		root /data
+		try_files /updating
+	}
+}
+
+# Inside handle_errors, in a site that has the mark. Whoever opens a page reads that it comes back. A program is told when to ask again.
+(waiting) {
+	handle @updating {
+		header Cache-Control no-store
+		header Retry-After 30
+		@letters path_regexp letters ^/static(/fonts/[\w.-]+\.woff2)$
+		handle @letters {
+			rewrite * {re.letters.1}
+			root * /
+			file_server {
+				status 200
+			}
+		}
+		@page {
+			method GET HEAD
+			header Accept *text/html*
+			not path /api/*
+		}
+		handle @page {
+			header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-IkOMUeeS+XQbjH8R0WkWEdLhVMXpcks6TG/VMyWA3bs='; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			rewrite * /index.html
+			root * /waiting
+			file_server {
+				status 503
+			}
+		}
+		handle {
+			respond 503
+		}
+	}
+}
+
+# What that page asks, so that it does not ask for its own address again until the end.
+(is-it-over) {
+	import updating
+	handle /_updating {
+		header Cache-Control no-store
+		respond @updating 503
+		respond 204
+	}
+}
+
 # The key of a person, at the gateway of its application, with a pass of its own (docs/contracts/oiksys-way-out-v1.md).
 (key) {
 	@key-{args[0]} path_regexp ^/(?:api/)?{args[1]}/_key/
@@ -123,6 +173,7 @@
 
 {$PORTAL_SITE} {
 	import public
+	import is-it-over
 	# Caddy keeps the translated request when it runs the error handler.
 	@initial expression `{http.error.status_code} == null`
 	import /etc/caddy/portal/*.caddy
@@ -154,6 +205,7 @@
 	# Only an authenticated application page sets this variable. Preserve
 	# API errors and do not send the application's signed pass to the portal.
 	handle_errors 502 503 504 {
+		import waiting
 		@unavailable vars_regexp {http.vars.unavailable} ^[a-z][a-z0-9-]+$
 		handle @unavailable {
 			import /etc/caddy/portal/*.caddy
@@ -180,6 +232,12 @@
 
 (authentik) {
 	reverse_proxy login:9000 {
+		# It answers by itself, in English, while it starts.
+		@starting status 502 503 504
+		handle_response @starting {
+			error @updating 503
+			copy_response
+		}
 		header_up Host {$LOGIN}
 		header_up X-Forwarded-For {args[0]}
 		header_up X-Forwarded-Host {$LOGIN}
@@ -189,6 +247,13 @@
 
 {$LOGIN_SITE} {
 	import public
+	import is-it-over
+	handle_errors 502 503 504 {
+		import waiting
+		handle {
+			respond {err.status_code}
+		}
+	}
 	header Cache-Control "private, no-store"
 	# Caddy evaluates vars before request_header. Keep only the browser's
 	# CSRF proof across the public strip, never an identity header.
@@ -255,6 +320,7 @@ import /etc/caddy/agents/*.caddy
 
 # The code exchange must see the same issuer as the browser.
 :8081 {
+	import updating
 	@lookup {
 		method GET
 		path /internal/identity/v1/me /internal/identity/v1/people/*/mcp /internal/permisos/v1/*

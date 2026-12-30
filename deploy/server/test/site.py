@@ -1765,6 +1765,7 @@ class Installation(unittest.TestCase):
         state, release = self.state, self.state / "release"
         (release / "revision").write_text("before")
         (release / "deploy/server/compose.yaml").touch()
+        (release / "deploy/server/waiting").mkdir()
         for name in ("plane-tasks", "appointments"):
             package = state.parent / ("installed-" + name)
             shutil.copytree(REPO / "deploy" / name, package)
@@ -1809,7 +1810,7 @@ class Installation(unittest.TestCase):
                 if args[0] == "up" and "app-" + name in args:
                     record = state / "applications" / name / "data/record"
                     record.write_text(record.read_text() + ", " + self.version(name))
-            return SimpleNamespace(stdout="t", returncode=0)
+            return SimpleNamespace(stdout="login portal postgres proxy" if args[0] == "ps" else "t", returncode=0)
 
         nothing = MagicMock()
         self.setup.__globals__.update(stage=stage, compose=compose, detach=lambda: self.did.append(("detach",)), build=nothing, clean_relay=nothing, clean_images=nothing,
@@ -1846,7 +1847,7 @@ class Installation(unittest.TestCase):
             self.assertTrue(record.startswith("before"), record)
             self.assertEqual(module.read(REPO / "deploy" / name / module.MANIFEST)["version"] in record, new, record)
         self.assertEqual("read_instances" in module.policy(self.site)["plane-tasks"], new)
-        for left in ("maintenance", "recovery", module.TOGETHER):
+        for left in ("maintenance", "recovery", "caddy/updating", module.TOGETHER):
             self.assertFalse((state / left).exists(), left)
         self.assertEqual(list((state / self.way_out.KEEP).rglob(".trial")), [])
         return new
@@ -1860,7 +1861,8 @@ class Installation(unittest.TestCase):
         did = [" ".join(call) for call in self.did]
         self.assertEqual(did.count("down"), 1)
         self.assertFalse([call for call in did if call.startswith("rm") and ("proxy" in call or "portal" in call)])
-        order = [next(i for i, call in enumerate(did) if text in call) for text in ("detach", "down", "app-appointments", "invitations", "probe app-plane-tasks", "proxy", "check_site", "gateway-")]
+        # The door is the last to go and the first to come, and says meanwhile that it is being updated.
+        order = [next(i for i, call in enumerate(did) if text in call) for text in ("detach", "stop login portal postgres", "down", "up -d --no-deps proxy", "app-appointments", "invitations", "probe app-plane-tasks", "--wait-timeout 120 proxy", "check_site", "gateway-")]
         self.assertEqual(order, sorted(order), did)
 
     @patch("os.fchown")

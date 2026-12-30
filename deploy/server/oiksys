@@ -566,6 +566,10 @@ def start():
             # A replaced secret is a new inode. Do not reuse the previous container's mount.
             compose("rm", "-sf", "collector")
     routes = applications.configure(STATE, revision(), door())
+    if (STATE / "caddy/updating").exists() and says_so(RELEASE):
+        # The door comes first, to say so. If it cannot, the step that opens the portal tells why.
+        with suppress(subprocess.CalledProcessError):
+            compose("up", "-d", "--no-deps", "proxy")
     if config.get(agents.SETTING) and not door():
         print(agents.TEXT["waits"], file=sys.stderr)
     if tools.place(STATE) == tools.KEPT and not tools.keeps(RELEASE):
@@ -889,6 +893,28 @@ def went_back(newer):
         print(TEXT["listsAside"].format(clients=noun["plural"].capitalize(), everyone=everyone), flush=True)
 
 
+def says_so(release):
+    """Whether the door of that release has the page that says that OikSys is being updated."""
+    return (release / "deploy/server/waiting").is_dir()
+
+
+def close():
+    """All of it stops, and the door goes last: until then it tells whoever comes that OikSys is being updated."""
+    (STATE / "caddy/updating").touch()
+    if says_so(RELEASE):
+        running = compose("ps", "--services", stdout=subprocess.PIPE, text=True).stdout.split()
+        behind = [name for name in running if name != "proxy"]
+        if behind:
+            compose("stop", *behind)
+    compose("down")
+
+
+def opened(marker):
+    """The last step: whoever was waiting comes in by themselves."""
+    (STATE / "caddy/updating").unlink(missing_ok=True)
+    marker.unlink(missing_ok=True)
+
+
 def switch(rollback, with_applications=False):
     """`with_applications`: the ones that this release brings changed go in the same closing. All of it stays, or all goes back."""
     previous = STATE / "previous"
@@ -939,11 +965,11 @@ def switch(rollback, with_applications=False):
         marker = STATE / "maintenance"
         marker.write_text("rollback" if rollback else "update")
         try:
-            compose("down")
+            close()
         except subprocess.CalledProcessError:
             # Nothing has changed: whatever it had stopped opens again as it was.
             start()
-            marker.unlink()
+            opened(marker)
             raise
         RELEASE.rename(old)
         candidate.rename(RELEASE)
@@ -965,7 +991,7 @@ def switch(rollback, with_applications=False):
             went_back(candidate)
             applications.end_together(STATE)
             rebuild()
-            marker.unlink()
+            opened(marker)
             if coming:
                 print(TEXT["togetherBack"], file=sys.stderr)
             raise
@@ -979,7 +1005,7 @@ def switch(rollback, with_applications=False):
         open_applications(confirmed)
         for name in confirmed:
             print("Application updated:", name)
-        marker.unlink()
+        opened(marker)
         went_back(previous)
 
 
@@ -1043,7 +1069,7 @@ def repair():
         start()
     else:
         rebuild()
-    marker.unlink(missing_ok=True)
+    opened(marker)
     if order in tools.PLACES:
         tools.status(STATE)
     clean_images()
