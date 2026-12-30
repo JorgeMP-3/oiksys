@@ -12243,7 +12243,7 @@
                                   "string",
                                   "null"
                                 ],
-                                "description": "Where the task is, in the program outside"
+                                "description": "Where it can be looked for in the program outside: the task, or the tasks of the client of a list where nobody knows something"
                               },
                               "to": {
                                 "type": "object",
@@ -13291,7 +13291,7 @@
                                   "string",
                                   "null"
                                 ],
-                                "description": "Where the task is, in the program outside"
+                                "description": "Where it can be looked for in the program outside: the task, or the tasks of the client of a list where nobody knows something"
                               },
                               "to": {
                                 "type": "object",

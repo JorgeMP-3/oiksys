@@ -32,8 +32,8 @@ export async function changeRows(tx, { since, person }) {
     FROM oiksys_task_proposal_log WHERE ${of("oiksys_task_proposal_log")} ORDER BY id`, [since, person]);
   const lists = await tx.query(`SELECT proposal_id, person_id AS person, connection_id AS agent, program, operation AS action, event, at
     FROM oiksys_proposal_log WHERE part_id IS NULL AND event <> 'ended' AND ${of("oiksys_proposal_log")} ORDER BY id`, [since, person]);
-  const parts = Map.groupBy(await tx.query(`SELECT p.proposal_id, p.client_id, p.things, p.state IN ('done', 'stopped') AS over, p.outcome, (SELECT max(g.at) FROM oiksys_proposal_log g WHERE g.part_id = p.id) AS at
-    FROM oiksys_proposal_parts p WHERE p.proposal_id = ANY($1) ORDER BY p.proposal_id, p.n`, [[...new Set(lists.map(row => row.proposal_id))]]), row => row.proposal_id);
+  const parts = Map.groupBy(await tx.query(`SELECT p.proposal_id, p.client_id, p.things, p.state IN ('done', 'stopped') AS over, p.outcome, (SELECT max(g.at) FROM oiksys_proposal_log g WHERE g.part_id = p.id) AS at, l.project_id::text AS project
+    FROM oiksys_proposal_parts p LEFT JOIN oiksys_client_plane_links l ON l.client_id = p.client_id AND l.valid_to IS NULL WHERE p.proposal_id = ANY($1) ORDER BY p.proposal_id, p.n`, [[...new Set(lists.map(row => row.proposal_id))]]), row => row.proposal_id);
   return [...tasks, ...lists.map(row => ({ ...row, parts: (parts.get(row.proposal_id) ?? []).map(({ outcome, ...part }) => ({ ...part, ...counted(outcome ? JSON.parse(outcome) : []) })) }))];
 }
 const counted = outcome => ({ made: outcome.filter(one => one === "done" || one === "differs").length, unknown: outcome.filter(one => one === "unknown").length });
@@ -80,7 +80,8 @@ export function changeLines(changes, sees, client = null) {
       const own = clients.get(id) ?? { id, name: names.get(id), things: 0, made: 0, unknown: 0 };
       clients.set(id, Object.assign(own, { things: own.things + things, made: own.made + made, unknown: own.unknown + unknown }));
     }
-    return [{ ...one, app, clients: [...clients.values()], ...(one.parts && one.state === "doing" ? { state: endOf(parts), at: Math.max(one.at, ...parts.map(part => part.at ?? 0)) } : {}) }];
+    const projects = [...new Set(parts.filter(part => part.unknown).map(part => part.project ?? null))];
+    return [{ ...one, app, clients: [...clients.values()], projects, ...(one.parts && one.state === "doing" ? { state: endOf(parts), at: Math.max(one.at, ...parts.map(part => part.at ?? 0)) } : {}) }];
   }).sort((a, b) => b.at - a.at);
 }
 function endOf(parts) {
@@ -88,16 +89,16 @@ function endOf(parts) {
   return parts.some(part => !part.over) ? "doing" : made === sum("things") ? "done" : made ? "partly" : sum("unknown") ? "unknown" : "refused";
 }
 
-/** Where the task is, in the program outside. Its name is not kept, so this is how somebody knows which one it was. */
-function taskAt({ app, item }) {
-  if (!item) return null;
-  const [project, id] = item.split("."), { outside } = INSTALLED.get(app) ?? {};
-  return outside ? `${outside}/projects/${project}/issues/${id}` : null;
+/** Where to look in the program outside. Of one task, the task: its name is not kept, so this is how somebody knows which one it was. Of a list of which
+ * nobody knows something, the tasks of the client where it is, if it is only one. */
+function outsideOf({ app, item, projects = [] }) {
+  const { outside } = INSTALLED.get(app) ?? {}, [project, id] = item?.split(".") ?? (projects.length === 1 ? projects : []);
+  return outside && project ? `${outside}/projects/${project}/issues${id ? "/" + id : ""}` : null;
 }
 /** What the card of the program calls it, for a page that has no words of its own for that change. */
 const purposeOf = ({ app, action }) => INSTALLED.get(app)?.manifest.agent_operations?.find(op => op.id + "@" + op.version === action)?.purpose ?? null;
 const head = row => ({ agent: { id: row.agent, program: row.program ?? "" }, app: { id: row.app, name: NAMES.get(row.app) }, clients: row.clients });
 export const askedLine = row => ({ day: row.day, ...head(row), times: row.times, last_at: iso(row.at) });
-export const changeLine = (row, day, who) => ({ id: row.id, day: day(row.at), ...head(row), change: row.action, purpose: purposeOf(row), href: taskAt(row), ...(row.receiver_id ? { to: who(row.receiver_id) } : {}),
+export const changeLine = (row, day, who) => ({ id: row.id, day: day(row.at), ...head(row), change: row.action, purpose: purposeOf(row), href: outsideOf(row), ...(row.receiver_id ? { to: who(row.receiver_id) } : {}),
   prepared_at: iso(row.prepared), yes_at: row.yes === null ? null : iso(row.yes), state: row.state, at: iso(row.at) });
 export const appsIn = (asked, changes) => [...new Set([...asked.map(row => appOf(row.operation)), ...changes.map(row => appOf(row.action))])];

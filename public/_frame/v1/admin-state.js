@@ -1,7 +1,7 @@
 // OikSys frame v1 · what Administración remembers: what each source answered, what is open, the form being filled in and
 // what went wrong. No DOM: whoever draws it subscribes (tests/admin-state.test.mjs). What is open lives in the address,
 // so Back, a refresh and a copied link lead to the same place.
-import { LIST, READS, addressOf, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
+import { LIST, addressOf, agentIn, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
 import { createGithub, saidIn } from "./admin-github.js";
 import { everybodysAt, readsOf, twins } from "./agent-reads.js";
@@ -30,7 +30,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   const fromTab = () => { const old = placeOfTab(address.hash()); if (old) address.replace(addressOf(old)); return Boolean(old); };
   fromTab();
   let state = { ...placeOf(address.search()), kind: "loading", filter: "", people: [], inPlane: [], roles: [], clients: [], archived: new Map(), permits: null, access: null, config: null, missing: [], has: {}, plane: undefined, form: null, done: null, focus: null,
-    record: { kind: "loading", rows: [], next: null }, reads: { kind: "loading", lines: [], total: 0, asked: { lines: [], total: 0 }, changes: { lines: [], total: 0 }, agents: [], clients: [], agent: "", client: "" }, topics: [], tokens: null, jev: null, github: null, connected: null, stale: false, admins: null, agentsPage: false, adoption: null, adoptionBack: false };
+    record: { kind: "loading", rows: [], next: null }, reads: { kind: "loading", lines: [], total: 0, asked: { lines: [], total: 0 }, changes: { lines: [], total: 0 }, agents: [], clients: [], agent: "" }, topics: [], tokens: null, jev: null, github: null, connected: null, stale: false, admins: null, agentsPage: false, adoption: null, adoptionBack: false };
   let round = 0, readsRound = 0, bodies = {};
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
   const settled = (id) => read(URLS[id]).then((body) => ({ body }), (error) => ({ fail: error?.status === 404 ? "absent" : error?.code === "mfa_required" ? "secondFactor" : error?.status === 403 ? "denied" : "down" }));
@@ -72,16 +72,13 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     try { const body = await read(URLS.record + (more ? "?before=" + encodeURIComponent(next) : "")), good = body.entries.filter((entry) => Number.isInteger(entry?.at)); set({ record: { kind: "ready", rows: more ? [...rows, ...good] : good, next: body.next ?? null } }); }
     catch { set({ record: { ...state.record, kind: "down" } }); }
   }
-  /** What the agents read, of the agent and the client that are chosen. The lines there are stay until the others come. */
-  async function readReads(chosen = {}) {
-    const run = ++readsRound, only = { agent: state.reads.agent, client: state.reads.client, ...chosen };
-    set({ reads: { ...state.reads, ...only, kind: state.reads.agents.length ? "more" : "loading" } });
-    const now = readsOf(await read(everybodysAt(only)).then((body) => ({ status: 200, body }), (error) => ({ status: error?.status ?? 0 })));
+  /** What the agents have done, or only the one that is open: alone, more of its own fits. What there is stays until the other comes, if it has it. */
+  async function readReads() {
+    const run = ++readsRound, agent = agentIn(state.open) ?? "", has = state.reads.agents.length > 0 && ["", agent].includes(state.reads.agent);
+    set({ reads: { ...state.reads, kind: has ? "more" : "loading" } });
+    const now = readsOf(await read(everybodysAt({ agent })).then((body) => ({ status: 200, body }), (error) => ({ status: error?.status ?? 0 })));
     if (run !== readsRound) return;
-    // One that is not among those to choose any more would leave an empty list with «Todos» over it.
-    const gone = now.kind === "ready" && Object.fromEntries([["agent", now.agents], ["client", now.clients]].filter(([key, list]) => only[key] && !list.some((one) => one.id === only[key])).map(([key]) => [key, ""]));
-    if (gone && Object.keys(gone).length) return readReads(gone);
-    set({ reads: { ...now, ...only } });
+    set({ reads: { ...now, agent } });
     // Two of one person with the same name are told apart by since when each one is connected, and only the connector knows it.
     if (where.agents && [...twins(now.agents).keys()].some((id) => !agentSince(id))) await readConnected();
   }
@@ -112,8 +109,10 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   /** What only one place needs is read when somebody goes there. */
   function readHere() {
     // Without a door for the agents, what they read when there was one is still there: whether there is any is asked too.
-    if (state.view === "record" && (state.open === READS || !where.agents)) readReads();
-    if (state.view === "record" && state.open !== READS) readRecord();
+    if (state.view === "record" && (agentIn(state.open) !== null || !where.agents)) readReads();
+    if (state.view === "record" && agentIn(state.open) === null) readRecord();
+    // What an agent may do, and since when, is known by the connector.
+    if (state.view === "record" && agentIn(state.open) && where.agents) readConnected();
     if (state.view === "settings" && state.open === "tokens") readTokens();
     if (state.view === "settings" && state.open === "jev") readJev();
     if (state.view === "settings" && state.open === "connected" && where.agents) readConnected();

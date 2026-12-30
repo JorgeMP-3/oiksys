@@ -59,3 +59,14 @@ export function doubtOf(changes, now = Date.now()) {
   const [one] = changes.filter((change) => ["partly", "unknown"].includes(change.state) && sum(change, "unknown") > 0 && now - at(change) < NEWS).sort((a, b) => at(b) - at(a));
   return one ? { one, clients: one.clients.filter((client) => client.unknown), count: sum(one, "unknown") } : null;
 }
+/** The agents whose person has another one: only those need their own name to be told apart. */
+export function named(agents) {
+  const of = new Map();
+  for (const { id, person } of agents) of.set(person?.id ?? "", (of.get(person?.id ?? "") ?? new Set()).add(id));
+  return new Set([...of.values()].filter((own) => own.size > 1).flatMap((own) => [...own]));
+}
+/** What there is of one agent alone. */
+export function onlyOf({ lines, total, asked, changes, ...rest }, id) {
+  const own = (list) => list.filter((one) => one.agent.id === id), some = (all) => ({ ...all, lines: own(all.lines) });
+  return { ...rest, lines: own(lines), total, asked: some(asked), changes: some(changes) };
+}

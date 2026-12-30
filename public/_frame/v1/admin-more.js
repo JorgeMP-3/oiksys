@@ -4,11 +4,11 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
-import { READS, adoptionOf, nameOf, settingChanges } from "./admin-model.js";
+import { READS, adoptionOf, agentIn, nameOf, settingChanges } from "./admin-model.js";
 import { sentenceOf } from "./admin-record.js";
 import { quoted, twins } from "./agent-reads.js";
-import { daysOf } from "./agent-record.js";
-import { recordDays } from "./agent-record-view.js";
+import { named, onlyOf } from "./agent-record.js";
+import { agentCard, recordView } from "./agent-record-view.js";
 import D from "./es-agent-record.js";
 import { whyNot } from "./admin-actions.js";
 import { problemText } from "./work-actions.js";
@@ -22,7 +22,8 @@ const quiet = (text) => html`<p class="ok-quiet">${text}</p>`, moment = (at) => 
 export const problemWords = (problem) => { const own = A.problems[problem.kind]; return typeof own === "function" ? own(problem.max) : own ?? problemText(problem); };
 const usd = (value) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(value);
 
-export function moreOf({ admin, name, roleName, scope, verb, leads }) {
+export function moreOf({ admin, looks, redraw, name, roleName, scope, verb, leads }) {
+  const draw = recordView({ redraw, ...looks });
   // What is being changed in the open topic, until it is saved.
   let draft = {}, draftOf = null, plan = "", links = null, badPlan = false;
   const state = () => admin.state(), who = (one, nobody = r.someone) => (one ? nameOf(one.display_name) || state().people.find((person) => person.id === one.id)?.name || nobody : nobody);
@@ -32,22 +33,20 @@ export function moreOf({ admin, name, roleName, scope, verb, leads }) {
   const dayTitle = (day) => longDay(day).replace(/^el /, "").replace(/^./, (letter) => letter.toUpperCase());
   /** The record has two lists. What people change is what whoever administers comes for, so it is the first one. */
   function record() {
-    const { reads: own, open } = state(), mode = (id, text) => html`<button type="button" aria-pressed=${String((open === READS) === (id === READS))} @click=${() => admin.go({ view: "record", open: id })}>${text}</button>`;
-    return html`${admin.agentsDoor || own.agents.length || open === READS ? html`<div class="ok-modes adm-lists" role="group" aria-label=${r.which}>${mode(null, r.modes.changes)}${mode(READS, D.everybody.mode)}</div>` : nothing}${open === READS ? reads() : changes()}`;
+    const { reads: own, open } = state(), agent = agentIn(open), mode = (id, text) => html`<button type="button" aria-pressed=${String((agent !== null) === (id === READS))} @click=${() => admin.go({ view: "record", open: id })}>${text}</button>`;
+    return html`${admin.agentsDoor || own.agents.length || agent !== null ? html`<div class="ok-modes adm-lists" role="group" aria-label=${r.which}>${mode(null, r.modes.changes)}${mode(READS, D.everybody.mode)}</div>` : nothing}${agent === null ? changes() : reads(agent)}`;
   }
-  /** What the agents have done, by days, of the agent and the client that are chosen. */
-  function reads() {
-    const { kind, agents, clients, agent, client } = state().reads, k = D.everybody, again = () => admin.readReads();
+  /** What the agents have done, or only `alone`, with what the connector knows of it. */
+  function reads(alone) {
+    const { kind, agents } = state().reads, k = D.everybody, one = agents.find((agent) => agent.id === alone), every = () => admin.go({ view: "record", open: READS });
     if (kind === "loading") return loading();
-    if (["down", "hidden"].includes(kind)) return empty([k.down, ""], button({ label: T.retry, click: again }));
+    if (["down", "hidden"].includes(kind)) return empty([k.down, ""], button({ label: T.retry, click: () => admin.readReads() }));
     if (!agents.length) return empty(k.none);
-    const apart = twins(agents, admin.agentSince), called = (one) => T.agentName(quoted(one.program), apart.get(one.id));
-    const choose = (name, any, now, options, set) => html`<label><span>${name}</span><span class="ok-select"><select @change=${(event) => set(event.target.value)}><option value="" .selected=${!now}>${any}</option>${options.map(([id, text]) => html`<option value=${id} .selected=${id === now}>${text}</option>`)}</select></span></label>`;
-    const { days, cut } = daysOf(state().reads);
-    return html`<div class="ok-fill adm-only is-first">${choose(k.agent, k.anyAgent, agent, agents.map((one) => [one.id, k.option(one.person?.name, called(one))]), (id) => admin.readReads({ agent: id }))}
-        ${choose(k.client, k.anyClient, client, clients.map((one) => [one.id, one.name]), (id) => admin.readReads({ client: id }))}</div>
-      ${days.length ? recordDays(days, { called }) : html`<p class="ok-list-note" role="status">${k.noMatch}</p>`}
-      <p class="ok-list-note">${cut ? `${k.older} ` : ""}${k.note}</p>`;
+    if (alone && !one) return empty(k.gone, button({ label: D.card.back, click: every }));
+    const alike = twins(agents, admin.agentSince), called = (agent) => T.agentName(quoted(agent.program), alike.get(agent.id)), known = state().connected;
+    const now = one && (known?.agents.find((agent) => agent.id === alone) ?? null), own = now ?? { person: one?.person };
+    const card = one && agentCard({ agent: one, who: looks.person(one.person), one: now, waits: admin.agentsDoor && !known, may: now && A.connected.may(now.may), moment, close: every, end: () => admin.ask("disconnect", { agent: now, name: own.person.id === admin.me.id ? A.connected.you(own.person.name) : own.person.name || A.unnamed }) });
+    return draw(one ? onlyOf(state().reads, alone) : state().reads, { apart: named(agents), called, open: (id) => admin.go({ view: "record", open: `${READS}:${id}` }), card });
   }
   function changes() {
     const { kind, rows, next } = state().record, days = new Map();

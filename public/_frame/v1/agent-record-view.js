@@ -30,11 +30,11 @@ export function recordView({ redraw, client, person }) {
 
   /**
    * @param {ReturnType<typeof import("./agent-reads.js").readsOf>} reads
-   * @param {{ own?: { id?: string, name: string }, apart?: Map<string, any>, called: (agent: object) => string, open?: (id: string) => void, card?: unknown }} o
+   * @param {{ own?: { id?: string, name: string }, apart?: Set<string>, called: (agent: object) => string, open?: (id: string) => void, card?: unknown }} o
    *   own: whoever looks, when it is all of theirs. apart: the agents that need their name to be told from another one. open: to see one alone. card: that one
    */
-  return (reads, { own = null, apart = new Map(), called, open = null, card = null }) => {
-    const t = own ? D.own : D.everybody, alone = Boolean(card), title = (words) => (own ? html`<h4 class="ok-rec-h">${words}</h4>` : html`<h2 class="ok-rec-h">${words}</h2>`);
+  return (reads, { own = null, apart = new Set(), called, open = null, card = null }) => {
+    const t = own ? D.own : D.everybody, alone = Boolean(card), title = (words) => (own ? html`<h3 class="ok-rec-h">${words}</h3>` : html`<h2 class="ok-rec-h">${words}</h2>`);
     const whose = (one) => (own ? D.yours : D.whose(one.person?.name)), who = (one) => (own ? null : one.person?.name ?? ""), faceOf = (one) => person(own ?? one.person ?? { name: "" });
     const read = consulted(reads), changes = reads.changes.lines, doubt = alone ? null : doubtOf(changes);
 
@@ -42,7 +42,7 @@ export function recordView({ redraw, client, person }) {
       const { one, clients, count } = doubt, words = { change: one.change, clients: clients.map(({ name }) => name), count, to: one.to?.name };
       return html`<section class="ok-rec-lead"><div class="ok-rec-many" role="img" aria-label=${one.clients.map((each) => `${each.name}: ${D.marks(each)}`).join(". ")}>
           ${one.clients.filter((each) => each.unknown || one.clients.length <= 3).slice(0, 3).map((each) => html`<div>${logo(client(each), "l")}<span>${marks(marksOf(each).slice(0, MARKS))}</span></div>`)}</div>
-        <div>${own ? html`<h4 class="ok-rec-say">${D.doubt(words)}</h4>` : html`<h2 class="ok-rec-say">${D.doubt(words)}</h2>`}
+        <div>${own ? html`<h3 class="ok-rec-say">${D.doubt(words)}</h3>` : html`<h2 class="ok-rec-say">${D.doubt(words)}</h2>`}
           <p class="ok-rec-who">${agentFace(faceOf(one), "l")}<span>${D.proposed(who(one))}<small>${D.yes.yes(who(one))} ${longMoment(one.yes)}</small></span></p>
           ${one.href ? html`<p><a class="ok-btn is-primary" href=${one.href}>${D.look(one.change, count)}</a></p>` : nothing}</div></section>`;
     }
@@ -52,9 +52,9 @@ export function recordView({ redraw, client, person }) {
       const rows = wholeAgents ? read.rows : read.rows.slice(0, AGENTS), cells = rows.flatMap((row) => days.flatMap((day) => (row.days.get(day) ?? []).map((cell) => ({ row, day, cell, key: [row.agent.id, day, cell.client.id].join() }))));
       const now = cells.find(({ key }) => key === picked) ?? cells.toSorted((a, b) => Date.parse(b.cell.at) - Date.parse(a.cell.at))[0];
       const button = ({ cell, day, key }) => html`<button type="button" aria-pressed=${String(key === now.key)} aria-label=${D.cell(cell.client.name, said(day), hour(cell.at))} @click=${set(() => { picked = key; })}>${logo(client(cell.client))}<time datetime=${cell.at}>${hour(cell.at)}</time></button>`;
-      return html`<section class="ok-rec-read"><header>${title(t.read)}<p>${t.note}</p></header>
+      return html`<section class="ok-rec-read"><header>${title(t.read)}<p>${D.logos} ${t.note}</p></header>
         <table><thead><tr><td></td>${days.map((day) => html`<th scope="col" ?data-today=${day === today}>${day === today ? D.today : datedDay(day)}</th>`)}</tr></thead>
-          <tbody>${repeat(rows, (row) => row.agent.id, (row) => html`<tr><th scope="row"><span class="ok-rec-who">${agentFace(faceOf(row), "l")}<span>${open && !alone ? html`<button type="button" class="ok-rec-open" @click=${() => open(row.agent.id)}>${whose(row)}</button>` : whose(row)}${apart.has(row.agent.id) ? html`<small>${called(row.agent)}</small>` : nothing}</span></span></th>
+          <tbody>${repeat(rows, (row) => row.agent.id, (row) => html`<tr><th scope="row"><span class="ok-rec-who">${agentFace(faceOf(row), "l")}<span>${open && !alone ? html`<button type="button" class="ok-rec-open" data-agent=${row.agent.id} @click=${() => open(row.agent.id)}>${whose(row)}</button>` : whose(row)}${apart.has(row.agent.id) ? html`<small>${called(row.agent)}</small>` : nothing}</span></span></th>
             ${days.map((day) => { const own = cells.filter((one) => one.row === row && one.day === day); return html`<td data-day=${day === today ? D.today : datedDay(day)} ?data-today=${day === today} ?data-empty=${!own.length}>${own.map(button)}</td>`; })}</tr>`)}</tbody></table>
         ${read.rows.length > rows.length || before || after ? html`<p class="ok-rec-turn">${before ? html`<button type="button" class="ok-btn" @click=${set(() => { back += 1; picked = null; })}>${D.before}</button>` : nothing}${after ? html`<button type="button" class="ok-btn" @click=${set(() => { back -= 1; picked = null; })}>${D.after}</button>` : nothing}
           ${read.rows.length > rows.length ? html`<button type="button" class="ok-btn" @click=${set(() => { wholeAgents = true; })}>${D.every(read.rows.length)}</button>` : nothing}</p>` : nothing}
@@ -76,6 +76,7 @@ export function recordView({ redraw, client, person }) {
     function asked() {
       const found = chosenOf(changes, { tone, text }, words), shown = wholeChanges || text ? found : found.slice(0, CHANGES);
       return html`<section class="ok-rec-asked"><header>${title(t.asked)}<div class="ok-rec-tones" role="group" aria-label=${D.which}>${Object.entries(D.tones).map(([id, label]) => html`<button type="button" aria-pressed=${String(tone === id)} @click=${set(() => { tone = id; })}>${label}</button>`)}</div></header>
+        ${read.rows.length ? nothing : html`<p class="ok-rec-more">${t.note}</p>`}
         <label class="ok-rec-search">${icon("search")}<input type="search" autocomplete="off" aria-label=${D.searchName} placeholder=${D.search} .value=${text} @input=${(event) => { text = event.target.value; redraw(); }}></label>
         ${shown.length ? html`<ul>${repeat(shown, (one) => one.id, row)}</ul>` : html`<p class="ok-rec-more" role="status">${D.noMatch}</p>`}
         ${found.length > shown.length ? html`<p class="ok-rec-turn"><button type="button" class="ok-btn" @click=${set(() => { wholeChanges = true; })}>${D.all(found.length)}</button></p>` : nothing}
@@ -86,10 +87,11 @@ export function recordView({ redraw, client, person }) {
   };
 }
 
-/** One agent alone, for whoever administers: `one`, as the connector knows it, or null when it is not known. */
-export const agentCard = ({ agent, who, one, may, moment, close, end }) => html`<section class="ok-rec-lead is-one">${agentFace(who, "l")}<div><p><button type="button" class="ok-rec-open" @click=${close}>${D.card.back}</button></p>
-  <h2 class="ok-rec-say">${D.whose(who.name)}</h2>
-  <dl>${one?.connected ? html`<div><dt>${D.card.may}</dt><dd>${may}</dd></div>` : nothing}
-    <div><dt>${D.card.since}</dt><dd>${one && !one.connected ? D.card.ended : D.card.from(quoted(agent.program), one?.since ? moment(one.since) : "—")}</dd></div>
-    ${one?.connected ? html`<div><dt>${D.card.last}</dt><dd>${one.last ? first(moment(one.last)) : D.card.never}</dd></div>` : nothing}</dl>
-  ${one?.connected ? html`<p><button type="button" class="ok-btn" @click=${end}>${D.card.end}</button></p><p class="ok-rec-more">${D.card.after(who.name)}</p>` : one ? nothing : html`<p class="ok-rec-more">${D.card.unknown}</p>`}</div></section>`;
+/** One agent alone, for whoever administers. `one`: as the connector knows it, or null when it does not say. `waits`: it has not been asked yet. */
+export const agentCard = ({ agent, who, one, waits, may, moment, close, end }) => {
+  const k = D.card, line = (name, text) => html`<div><dt>${name}</dt><dd>${text}</dd></div>`, more = (text) => html`<p class="ok-rec-more">${text}</p>`;
+  return html`<section class="ok-rec-lead is-one" aria-busy=${waits ? "true" : nothing}>${agentFace(who, "l")}<div><p><button type="button" class="ok-rec-open" id="ok-rec-back" @click=${close}>${k.back}</button></p>
+    <h2 class="ok-rec-say">${D.whose(who.name)}</h2>
+    <dl>${line(k.program, quoted(agent.program))}${one?.connected ? html`${line(k.may, may)}${one.since ? line(k.since, k.from(moment(one.since))) : nothing}${line(k.last, one.last ? first(moment(one.last)) : k.never)}` : nothing}</dl>
+    ${one?.connected ? html`<p><button type="button" class="ok-btn" @click=${end}>${k.end}</button></p>${more(k.after(who.name))}` : waits ? nothing : more(one ? k.ended : k.unknown)}</div></section>`;
+};

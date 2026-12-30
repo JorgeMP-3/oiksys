@@ -7,8 +7,8 @@ import W from "./es-work.js";
 import T from "./es-profile.js";
 import { LINES, mayDo, serverName, when } from "./agents-model.js";
 import { quoted, twins } from "./agent-reads.js";
-import { daysOf, firstDays } from "./agent-record.js";
-import { recordDays } from "./agent-record-view.js";
+import { named } from "./agent-record.js";
+import { recordView } from "./agent-record-view.js";
 import D from "./es-agent-record.js";
 import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile-model.js";
 import { connectHref, planeProjectCount } from "./plane-link.js";
@@ -21,11 +21,13 @@ const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const labelOf = (options, id) => options.find(([key]) => key === id)?.[1] ?? id;
 
 /** @param {Element} place  @param {{ profile: object, about: object, data: object, who: () => string, inMenu: () => string[], role: string, source: Element | null }} o */
-export function mountProfile(place, { profile, about, data, who, inMenu, role, source }) {
+export function mountProfile(place, { profile, about, data, who, inMenu, role, source, looksOf }) {
   const seen = { open: null, focus: null }, ui = { post: null, role: null, copied: false, program: Object.keys(LINES)[0] }, { go } = profile;
   const at = (open) => addressOf(location.search, open) || location.pathname, asked = (text) => text.replace("{who}", who());
   const retry = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
   const user = () => profile.state().session?.user ?? null, roleName = (id) => about.roles.find((one) => one.id === id)?.label ?? labelOf(ROLE_OPTIONS, id);
+
+  const record = recordView({ redraw: () => draw(), ...looksOf(() => draw()) });
 
   // ── The list ──────────────────────────────────────────────────────────────
   /** One thing: its name, what it is now, and what can be done without opening it. */
@@ -197,10 +199,9 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     if (kind === "down") return block(l.title, problemLine(l.down, retry(() => profile.readAgentReads())));
     if (kind !== "ready" || !any && !(agents.connected?.length || agents.ended?.length)) return nothing;
     if (!any) return block(l.title, quiet(l.none));
-    const { days, cut } = daysOf(agentReads), known = [...(agents.connected ?? []), ...(agents.ended ?? [])], [first, rest] = firstDays(days, 5);
-    const apart = twins(days.flatMap((day) => day.agents.map((one) => one.agent)), (id) => { const own = known.find((one) => one.id === id); return own ? when(own.since) : ""; });
-    const drawn = (some) => recordDays(some, { called: (agent) => W.agentName(quoted(agent.program), apart.get(agent.id)), own: data.person?.name ?? "" });
-    return block(l.title, html`${drawn(first)}${rest.length ? html`<details class="ok-more-of"><summary>${D.days(rest.length)}</summary>${drawn(rest)}</details>` : nothing}${quiet(`${cut ? `${l.older} ` : ""}${l.note}`)}`);
+    const known = [...(agents.connected ?? []), ...(agents.ended ?? [])], all = [agentReads.lines, agentReads.asked.lines, agentReads.changes.lines].flat().map((one) => one.agent);
+    const alike = twins(all, (id) => { const own = known.find((one) => one.id === id); return own ? when(own.since) : ""; });
+    return record(agentReads, { own: { id: user()?.id, name: data.person?.name ?? "" }, apart: named(all), called: (agent) => W.agentName(quoted(agent.program), alike.get(agent.id)) });
   }
 
   /** Connecting an agent, the ones there are and how each one is disconnected. It is said that one has ended only when the server has. */

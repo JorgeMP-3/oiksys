@@ -41,22 +41,23 @@ export default catalogue({
     both: (known, questions, hour) => `Lo que sabemos${known > 1 ? `, ${known} veces,` : ""} y ${questions > 1 ? `preguntas, ${questions} veces` : "una pregunta"}, la última vez a las ${hour}.` },
   asked: (app) => ASKED[app] ?? phrase`Se sabe que preguntó por este cliente, no qué encontró.`,
   cell: (client, day, hour) => `${client}, ${day}, la última vez a las ${hour}`,
-  today: "Hoy", before: "Días anteriores", after: "Días siguientes", every: (n) => `Ver los ${n} agentes`, all: (n) => `Ver los ${n} cambios`,
+  logos: "Cada logo es un cliente.", today: "Hoy", before: "Días anteriores", after: "Días siguientes", every: (n) => `Ver los ${n} agentes`, all: (n) => `Ver los ${n} cambios`,
   tones: { all: "Todo", open: "Sin terminar", done: "Hecho", no: "No se hizo" }, which: "Cuáles se ven", search: "Un cliente, una persona, una tarea…", searchName: "Buscar en lo que han pedido cambiar", noMatch: "Nada con eso.",
   own: {
-    title: "Lo que ha hecho", read: "Lo que ha consultado", asked: "Lo que ha pedido cambiar", note: "Cada logo es un cliente. Quien administra ve esto mismo.",
+    title: "Lo que ha hecho", read: "Lo que ha consultado", asked: "Lo que ha pedido cambiar", note: "Quien administra ve esto mismo.",
     closed: "Ahora no se pueden conectar agentes desde aquí. Lo que hizo el tuyo sigue a la vista.",
     none: "Nada en los últimos 30 días, de los clientes que ves ahora. Lo que haga saldrá aquí, y quien administra también lo verá.",
     older: "Hay más de estos 30 días que no cabe aquí.", down: "No se ha podido leer qué ha hecho tu agente.",
   },
   everybody: {
-    mode: "Lo que hacen los agentes", read: "Lo que han consultado", asked: "Lo que han pedido cambiar", note: "Cada logo es un cliente. Solo salen los que tú puedes ver.",
+    mode: "Lo que hacen los agentes", read: "Lo que han consultado", asked: "Lo que han pedido cambiar", note: "Solo salen los clientes que tú puedes ver.",
     none: ["Ningún agente ha hecho nada", "En los últimos 30 días, de los clientes que tú puedes ver en cada aplicación."],
     older: "Hay más de estos 30 días que no cabe aquí. Abre un agente para verlo.", down: "No se ha podido leer qué han hecho los agentes.",
+    gone: ["Nada de este agente", "En los últimos 30 días, de los clientes que tú puedes ver."],
   },
   /** One agent alone. */
   card: {
-    back: "Todos los agentes", may: "Puede", since: "Conectado", from: (program, when) => `Con ${program}, desde ${when}`, last: "Entró", never: "Todavía no ha entrado", ended: "Ya no está conectado", unknown: "No se ha podido leer si sigue conectado.",
+    back: "Todos los agentes", program: "Programa", may: "Puede", since: "Conectado", from: (when) => `Desde ${when}`, last: "Entró", never: "Todavía no ha entrado", ended: "Ya no está conectado. Lo que hizo sigue aquí.", unknown: "Ahora no se puede saber si sigue conectado.",
     end: "Desconectarlo", after: (name) => `Deja de leer y de proponer, y lo que hizo sigue aquí. Para que vuelva, ${name || "su persona"} tiene que conectarlo otra vez.`,
   },
 });
