@@ -236,7 +236,11 @@ test("a client that is only a name has it too, and all of it is there after anot
   await look("admin", async ({ page, api }) => {
     assert.equal((await api("/api/admin/client-registry", "POST", { name: "La oficina" })).status, 201);
     await page.reload();
+    const proposed = page.waitForResponse((one) => /\/clients\/[^/]+\/proposed-texts$/.test(one.url()));
     await client(page, "La oficina");
+    // It is the company itself: nobody approves, pays or is called there.
+    await block(page).getByText("Aún no hay nada escrito").waitFor();
+    assert.deepEqual([(await (await proposed).json()).missing, await page.getByText("Aún no sabemos").count(), await page.getByText("Nadie ha apuntado aún con quién hablar").count()], [[], 0, 0]);
     await noted(page, "A Marta, antes del día 5.", "Quién pide el papel");
     await keep(page);
   });
