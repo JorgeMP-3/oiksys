@@ -68,6 +68,7 @@
 .ok-work .ok-lead-paper .ok-talk-one > .ok-face { --s: 3.25rem; }
 .ok-lead-paper .ok-talk-paper { --ok-around: var(--ok-raised); padding: 1.25rem 1.5rem 1.375rem; background: var(--ok-raised); box-shadow: 0 22px 60px rgb(0 0 0 / 0.34); }
 .ok-lead-paper .ok-talk-paper .ok-talk-answer { font-size: 1.6875rem; }
+.ok-work .ok-lead-paper .ok-talk-paper .ok-face { background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); }
 .ok-lead-paper .ok-talk-line { background: var(--ok-surface-2); }
 .ok-lead-paper > .ok-panel[data-talk] > .ok-changed { padding: 1rem 1.25rem; background: var(--ok-raised); color: var(--ok-fg); }
 
@@ -95,7 +96,13 @@
 .ok-talk-recalled > .ok-talk { margin-block: 0.75rem; }
 .ok-work .ok-talk-recalled .ok-face { --s: 1.75rem; }
 
+/* The one that leads grows with what was said: cut, on a low screen nobody would reach what can be done. */
+@media (min-width: 60rem) {
+  .ok-home-lead:has(.ok-panel[data-talk]), .ok-home-lead:has(.ok-panel[data-talk]) .ok-lead:not(.is-whole) { height: auto; min-height: var(--stage, 0); }
+}
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-home-lead:has(.ok-panel[data-talk]) { min-height: 0; overflow: auto; }
+  .ok-home-lead:has(.ok-panel[data-talk]) .ok-lead:not(.is-whole) { min-height: 100%; }
   .ok-work .ok-lead-paper:has(> .ok-panel[data-talk]) { width: min(52.5rem, 49cqi); }
   .ok-lead-paper > .ok-panel[data-talk] { gap: 2.25rem; }
   .ok-lead-paper .ok-talk { gap: 2rem; }
