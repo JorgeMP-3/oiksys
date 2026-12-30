@@ -252,6 +252,7 @@ export function mountAdmin(place, { admin, company, data }) {
     if (!own) return nothing;
     const { yes, grave } = wordsOf(own);
     return html`<form class="ok-fill" novalidate @submit=${(event) => { event.preventDefault(); admin.save(); }}>${BODIES[own.action]?.(own) ?? nothing}
+      ${own.action === "permit" ? exits.warningBefore() : nothing}
       ${own.problem ? trouble(own.problem) : nothing}
       ${askEnd(shut, html`<button class="ok-btn ${grave ? "is-grave" : "is-primary"}" type="submit" ?disabled=${own.saving || own.problem?.kind === "unknown"}>${yes}</button>`)}</form>`;
   }
