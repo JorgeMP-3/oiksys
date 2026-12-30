@@ -10,7 +10,7 @@
 .ok-work .is-clients[data-side] > .ok-panel { min-height: calc(100dvh - var(--ok-topbar-h, var(--ok-head)) - var(--ok-strip, 0px)); border-left: 0; background: none; box-shadow: none; }
 
 .ok-cl { --c1: var(--cl-1); --c3: var(--cl-3); --pad: 2.25rem; --top: var(--ok-topbar-h, var(--ok-head)); --full: calc(100dvh - var(--top) - var(--ok-strip, 0px));
-  display: grid; grid-template-columns: var(--c1) minmax(0, 1fr); align-items: start; min-width: 0; color: var(--ok-fg); font: 400 1.0625rem / 1.42 var(--ok-font); word-spacing: 0; }
+  display: grid; grid-template-columns: var(--c1) minmax(0, 1fr); align-items: start; min-width: 0; color: var(--ok-fg); font: 400 1.0625rem / 1.42 var(--ok-font); }
 .ok-cl[data-known] { grid-template-columns: var(--c1) minmax(0, 1fr) var(--c3); }
 .ok-work .ok-cl-h { font: var(--ok-head-weight) 1.5625rem / 1.1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); outline: none; }
 .ok-cl .ok-quiet { color: var(--ok-fg-2); font-size: 0.9375rem; }
@@ -74,7 +74,7 @@
 .ok-cl-who [data-found], .ok-cl-person[data-found] { box-shadow: 0 0 0 0.625rem color-mix(in srgb, currentColor 16%, transparent), -0.875rem 0 0 0 currentColor; }
 
 /* ── What waits: the largest thing of the page ──────────────────────────── */
-.ok-cl-main { container: ok-cl / inline-size; min-width: 0; min-height: var(--full); background: var(--cl-ground); }
+.ok-cl-main { container: ok-cl ok-client / inline-size; min-width: 0; min-height: var(--full); background: var(--cl-ground); }
 .ok-cl-lead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2.5rem; align-items: center; padding: 1.75rem var(--pad); background: var(--cl-lead); }
 .ok-cl-lead.is-words { grid-template-columns: minmax(0, 1fr); padding-block: 2.5rem; }
 /* As high as there is, and whole: a wide one is as wide as its column lets it, and its height follows. */

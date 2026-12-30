@@ -35,7 +35,11 @@ const noted = async (page, text, title) => { await said(page).fill(text); await 
 const keep = async (page) => { await button(fresh(page), "Guardar").click(); await named(page).waitFor({ state: "detached" }); };
 /** What can be done with a text, besides confirming it, is in its menu. */
 async function act(page, title, name) {
-  await button(block(page), `Más acciones: ${title}`).click();
+  const opener = button(block(page), `Más acciones: ${title}`);
+  // A menu closes when what is under it moves: nobody scrolls and presses in the same instant, and a test does.
+  await opener.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(100);
+  await opener.click();
   await page.getByRole("menuitem", { name, exact: true }).or(page.locator(".ok-choices-list").getByRole("button", { name, exact: true })).filter({ visible: true }).click();
 }
 async function change(page, title, text) { await act(page, title, "Cambiar"); await words(page).fill(text); }
