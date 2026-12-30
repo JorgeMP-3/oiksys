@@ -62,6 +62,30 @@ for (const { name, wide, launch, context } of browsers()) {
     }
     const stateOf = (company, id) => { const { n, what, text } = company.pieces.find(id); return [n, what, text]; };
 
+    open("with nobody else to approve it says so, and whoever administers has the way to give that permission", async (tools) => {
+      const { page, enter, put, client } = tools, own = (action, app) => ({ ...all(action, app), role: "admin" }), way = page.getByRole("link", { name: "Dar ese permiso en Administración" });
+      await client(BAKERY);
+      await put([own("leer"), own("editar"), own("aprobar"), own("leer", "clientes"), all("leer"), all("editar"), all("leer", "clientes")]);
+      await page.goto(tools.origin + "/campanas/");
+      await page.getByText("Sube la primera. La tiene que aprobar otra persona, y todavía no hay nadie más con ese permiso.").waitFor();
+      assert.equal(new URL(await way.getAttribute("href"), page.url()).pathname, "/equipo/");
+      await upload(page);
+      await page.getByText("Versión 1 subida.", { exact: true }).waitFor();
+      await page.getByText("La has subido tú, y la tiene que aprobar otra persona. Todavía no hay nadie más con ese permiso.").waitFor();
+      assert.equal(await way.count(), 1);
+      // Marta does not administer. The one of Nora can be approved by nobody else than Nora, and Marta's by Nora.
+      await enter("marta", "/campanas/");
+      await upload(page, { name: "Tarjeta" });
+      await page.getByText("La has subido tú: la aprueba otra persona.").waitFor();
+      assert.equal(await way.count(), 0);
+      await enter("nora", "/campanas/");
+      await put([all("aprobar")]);
+      await page.goto(tools.origin + "/campanas/");
+      await page.getByRole("link", { name: /Cartel de Reyes/ }).click();
+      await page.getByText("La has subido tú: la aprueba otra persona.").waitFor();
+      assert.equal(await way.count(), 0);
+    });
+
     open("the story: she uploads it, the other one asks for a change from Inicio, a second version is approved, and both read which is the good one", async (tools) => {
       const { page, enter, ready, company } = tools;
       await ready();
