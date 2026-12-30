@@ -30,7 +30,7 @@
 .ok-pt-said { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.875rem; align-items: center; font-size: 1.125rem; line-height: 1.35; }
 .ok-pt-said > span:only-child { grid-column: 1 / -1; }
 .ok-pt-doubt { width: fit-content; margin-top: 1.625rem !important; padding: 0.875rem 1.25rem; border-left: 4px solid var(--mark); background: color-mix(in srgb, var(--on-night) 9%, transparent); font-size: 1.1875rem; font-weight: 620; line-height: 1.35; }
-.ok-work .ok-pt .ok-problem { width: fit-content; margin-top: 1.25rem; padding: 0.75rem 1rem; }
+.ok-work .ok-pt .ok-problem { width: fit-content; margin-top: 1.25rem; padding: 0.75rem 1rem; color: var(--ok-fg); font-size: 1.0625rem; }
 .ok-pt-do { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .ok-work .ok-pt-do .ok-btn { gap: 0.75rem; min-height: 3.125rem; padding-inline: 1.25rem; font-size: 1.0625rem; font-weight: 650; }
 .ok-pt-do kbd { display: inline-grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 0.3125rem; border: 1.5px solid currentColor; border-radius: var(--ok-r-ctl); font: 600 0.8125rem / 1 var(--ok-font-num); }
