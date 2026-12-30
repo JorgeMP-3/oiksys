@@ -169,7 +169,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
     await enter();
     const { clients } = await (await context.request.get(base + "/api/bff/v1/my-clients")).json(), client = `/next/clientes/?cliente=${clients.find(({ name }) => name === "Hotel Cala Surna").id}`;
     // A page is there when its menu is and nothing in sight is still being read.
-    const waiting = () => (document.querySelector("[data-ok-menu] a, .ok-work .ok-menu a") ? [...document.querySelectorAll("[aria-busy=true]")].find((node) => node.getClientRects().length)?.outerHTML.slice(0, 200) ?? "" : "no menu");
+    const waiting = () => (document.querySelector("[data-ok-menu] a, .ok-work :is(.ok-menu, .ok-topnav) a") ? [...document.querySelectorAll("[aria-busy=true]")].find((node) => node.getClientRects().length)?.outerHTML.slice(0, 200) ?? "" : "no menu");
     const open = async (path, missing = waiting) => {
       const until = Date.now() + 30_000;
       let lacks;
@@ -256,7 +256,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
     now.fails = [/^\/api\/anuncios\//, 401];
     await open(client);
     assert.equal(await page.getByText(F.noSession).count(), 0);
-    assert.ok(await page.locator(".ok-side .ok-menu a").count() > 3);
+    assert.ok(await page.locator(":is(.ok-side .ok-menu, .ok-topnav) a").count() > 3);
     await page.getByText(WORK.clients.blockDown("Anuncios")).first().waitFor();
   });
 

@@ -134,10 +134,8 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     if (path === "imagen" || path === "miniatura") {
       const picture = ask.get("v");
       theirs(pieces.clientOf(picture));
-      if (path === "miniatura") return pieces.small(picture);
-      const bytes = pieces.picture(picture);
-      pieces.opened(picture, person);
-      return bytes;
+      // Neither of them says that the person has opened it: Inicio draws both by itself.
+      return path === "miniatura" ? pieces.small(picture) : pieces.picture(picture);
     }
     if (path === "miniaturas") {
       const asked = [...new Set((ask.get("v") ?? "").split(","))];

@@ -9,7 +9,7 @@ A plan of 29 December 2026. **All six parts are built, against a stand-in for Gi
 ## The story
 
 1. Nora tells her agent: «Entrégala». The kit checks the tool, creates its repository the first time, and uploads it as version 0.1.0.
-2. Within five minutes Olga, who administers, has it in «Te toca»: what it does, what it reads, and who it is for.
+2. Within five minutes Olga, who administers, has it in Inicio: what it does, what it reads, and who it is for.
 3. Olga opens it three times, from there: as two invented people with different clients, and as herself, with what the portal really answers. The invented people, Vera and Leo, only get invented data, also in a company with real clients. In the trial of 29 December only that last one would have shown the blank page.
 4. She presses «Publicar para Paid Media», which publishes and gives the permission. Or «Devolver», and Nora reads why in Inicio.
 5. Ana, of Paid Media, opens it from her menu, and sees her clients only.

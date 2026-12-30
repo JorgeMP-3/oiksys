@@ -367,7 +367,7 @@ Appointments of more than 730 days ago are deleted. To take the application away
 **What Citas does not do**, to know it before a company counts on it:
 
 - **It does not say that two appointments clash.** It knows the client, the day and the time, and not who attends, where or for
-  how long. Two at the same time are saved without a warning.
+  how long. Two at the same time are saved without a warning. Only [a move that an agent prepares](contracts/oiksys-proposals-v1.md#moving-an-appointment) warns its person.
 - **It does not repeat an appointment.** A weekly class is noted once for each week.
 - **It does not divide a client.** Whoever sees the appointments of a client sees all of them, with what each one is for, and
   «Ha llegado» is also for all. For a part that not everybody may see, register another client.
@@ -424,7 +424,7 @@ sudo deploy/server/oiksys status
    Paste only the fixture's invented word, 16–255 letters, digits, underscores or hyphens.
    Press **Leer ahora** or wait for the first hourly round from 02:00 in the company time zone.
    The page distinguishes the last successful read, last night and the manual attempt.
-3. In `/panel-de-anuncios/` find **El pan de la madrugada** or **Canta con nosotros los martes**
+3. In `/panel-de-anuncios/` find **«El pan de la madrugada»** or **«Canta con nosotros los martes»**
    and open its picture. Someone without access to the assigned client must see neither the card
    nor its figures. The panel and the 30-day block on the client's
    page check access again on every request. The panel refreshes on return and every five minutes.
@@ -601,12 +601,12 @@ Then, in **Administración**, give each one what they need, for the same clients
 | Approve a version, or ask for changes | Also **Campañas → Aprobar o pedir cambios** |
 
 **Whoever uploaded a version does not decide on it**, even with that permission: there have to be two people. A version that waits is in the Inicio of
-everybody who may approve it, and a change that was asked for, in the one of whoever uploaded it. They open Campañas and are not finished from
-Inicio: «Aprobar» waits until the picture of that version has loaded.
+everybody who may approve it, and a change that was asked for, in the one of whoever uploaded it. A version is approved, or sent back
+with what has to change, in Campañas or in Inicio: in both, «Aprobar» waits until the picture of that version has loaded.
 
 Starting with Campañas 1.3, the portal includes unopened versions awaiting approval in the same
 [work email](contracts/oiksys-work-notices-v1.md) as questions. Each person can turn it off in «Mi perfil».
-Opening the picture or its detail stops the notice for that version. A thumbnail leaves it waiting.
+Opening it in Campañas stops the notice for that version. Its picture in a list or in Inicio leaves it waiting.
 
 **What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
 taken. The server takes it apart and writes it again with only what draws it. The browser also draws the small one of the list. Somebody who may upload and does it by hand
@@ -628,7 +628,6 @@ sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs IDENTIFIER
 
 **What Campañas does not do**, to know it before a company counts on it:
 
-- **It does not say who.** An application does not receive the names of people yet: it says «tú» or «otra persona», and keeps the identifier.
 - **An approval is not taken back**, and nobody deletes a piece from the page nor gives it another name. If something is wrong, another version is uploaded.
 - **It takes pictures only.** Of a PDF or a video, a picture of it is uploaded.
 - **It is for the team.** A client who signs in as a guest does not open it.
@@ -908,6 +907,8 @@ sudo deploy/server/oiksys update
 
 - An unopened link with less than 15 minutes left can stop working in an update too. Resend it.
 - Whoever finishes during a rollback can read that the link no longer works when their account is already complete. They go in from the portal, with what they have just chosen.
+
+**How long it is closed.** Under two minutes for the portal, and then half a minute to a minute for each application that you update, because each one starts the portal again. Measured on 30 December 2026 in an invented company with three applications: 104 seconds, and then 36, 54 and 31. Whoever is inside reads «502» meanwhile, and nothing that was saved is lost.
 
 The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous portal image tags. Docker's shared build cache is left alone.
 
