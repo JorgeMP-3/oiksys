@@ -3,7 +3,7 @@
 // is public or of another tool.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -23,6 +23,10 @@ async function trial(t) {
   const dir = await tempDir(t, "devkit-hand-in-"), bin = path.join(dir, "bin"), log = path.join(dir, "gh-log");
   mkdirSync(bin);
   const stub = (command, body) => { writeFileSync(path.join(bin, command), `#!/bin/sh\n${body}\n`); chmodSync(path.join(bin, command), 0o755); };
+  const interruptPush = () => {
+    stub("git", 'for arg in "$@"; do if [ "$arg" = push ]; then exit 1; fi; done\nPATH="${PATH#*:}" exec git "$@"');
+    return () => rmSync(path.join(bin, "git"));
+  };
   // The build says what the source says, so that another source gives another page.
   stub("pnpm", 'if [ "$1" = run ] && [ "$2" = build ]; then mkdir -p dist/assets dist/.vite; echo "<!doctype html>" > dist/index.html; cat src/es.ts > dist/assets/app.js; echo "{}" > dist/.vite/manifest.json; fi\nexit 0');
   // The machine that runs this may be signed in to GitHub. Nothing here may ask for that login.
@@ -59,7 +63,7 @@ async function trial(t) {
   manifest({ descripcion: "Una herramienta de prueba.", dueno: { nombre: "Persona de prueba", correo: "persona@empresa.example" }, publicacion: { nivel: "grupo", roles: ["paid"] } });
   const inside = (...args) => { const r = spawnSync("git", ["--git-dir", host.folder(name), ...args], { encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   const show = async () => { const r = await devkit("proponer", tool); assert.equal(r.status, 0, r.said); return { ...r, code: r.said.match(/--entregar ([0-9a-f]{12})/)?.[1] }; };
-  return { host, point, devkit, manifest, inside, show, dir, stub, colleague, asksForLogin: () => existsSync(log) };
+  return { host, point, devkit, manifest, inside, show, dir, stub, interruptPush, colleague, asksForLogin: () => existsSync(log) };
 }
 
 test("a tool is shown, handed in with a yes, and handed in again as another version", async (t) => {
@@ -251,17 +255,72 @@ test("even automatic saves check the folder, the organisation and the private re
 });
 
 test("a failed first push can be retried but gives no consent for the next save", async (t) => {
-  const { host, devkit, inside, stub, dir } = await trial(t);
+  const { host, devkit, inside, interruptPush } = await trial(t);
   const code = confirmation(await devkit("guardar", tool));
-  stub("git", 'for arg in "$@"; do if [ "$arg" = push ]; then exit 1; fi; done\nPATH="${PATH#*:}" exec git "$@"');
+  const reconnect = interruptPush();
   const failed = await devkit("guardar", tool, "--confirmar", code);
   assert.equal(failed.status, 1, failed.said);
   assert.equal(inside("for-each-ref"), "");
-  rmSync(path.join(dir, "bin/git"));
+  reconnect();
   assert.equal(confirmation(await devkit("guardar", tool)), code);
   assert.equal((await devkit("guardar", tool, "--confirmar", code)).status, 0);
   assert.equal(host.repositories.size, 1);
   assert.equal(inside("rev-list", "--count", "draft"), "1");
+});
+
+test("after a cut before the first forwarded push only the creating computer can retry that tool", async (t) => {
+  const { host, inside, interruptPush, dir, colleague, show } = await trial(t);
+  const creator = colleague("creator"), other = colleague("other");
+  const pending = path.join(dir, "creator", ".config/oiksys/pending");
+  const file = path.join(dir, "received.zip"), proposal = path.join(kit, "propuestas", name + "-0.1.0.zip");
+  await show();
+  cpSync(proposal, file);
+  const code = confirmation(await creator("entregar", file));
+  assert.equal(existsSync(pending), false, "reading a file leaves nothing behind");
+  const reconnect = interruptPush();
+  const cut = await creator("entregar", file, "--confirmar", code);
+  assert.equal(cut.status, 1, cut.said);
+  assert.match(cut.said, /en este ordenador con el mismo archivo/);
+  assert.equal(inside("for-each-ref"), "");
+  const id = host.repositories.get(name).id;
+  assert.equal(readdirSync(pending).length, 1);
+  reconnect();
+
+  const refuse = async (send, archive) => {
+    const r = await send("entregar", archive, "--confirmar", confirmation(await send("entregar", archive)));
+    assert.equal(r.status, 1, r.said);
+    assert.match(r.said, /vacío[^]*Avisa a quien administra[^]*borrarlo/);
+    assert.doesNotMatch(r.said, /repositorio|Git|otro nombre/);
+    assert.equal(inside("for-each-ref"), "");
+  };
+  await refuse(other, file);
+  // Same name and author, but another reference.
+  rmSync(path.join(tool, ".oiksys-repository.json"));
+  await show();
+  await refuse(creator, proposal);
+
+  const retried = await creator("entregar", file, "--confirmar", confirmation(await creator("entregar", file)));
+  assert.equal(retried.status, 0, retried.said);
+  assert.equal(host.repositories.get(name).id, id);
+  assert.equal(inside("rev-parse", "v0.1.0"), inside("rev-parse", "main"));
+  assert.deepEqual(readdirSync(pending), []);
+  assert.equal(existsSync(path.join(dir, "ran-tool")), false);
+});
+
+test("a replacement empty repository is not the one created before the cut", async (t) => {
+  const { host, interruptPush, colleague, show, inside } = await trial(t);
+  const creator = colleague("creator"), file = path.join(kit, "propuestas", name + "-0.1.0.zip");
+  await show();
+  const code = confirmation(await creator("entregar", file));
+  const reconnect = interruptPush();
+  assert.equal((await creator("entregar", file, "--confirmar", code)).status, 1);
+  reconnect();
+  const original = host.repositories.get(name).id;
+  assert.notEqual(host.create(name).id, original);
+  const refused = await creator("entregar", file, "--confirmar", code);
+  assert.equal(refused.status, 1);
+  assert.match(refused.said, /vacío[^]*Avisa a quien administra/);
+  assert.equal(inside("for-each-ref"), "");
 });
 
 test("two colleagues and then the maker continue the same tool without running the received code", async (t) => {
@@ -315,7 +374,8 @@ test("two colleagues and then the maker continue the same tool without running t
   rmSync(path.join(tool, ".oiksys-repository.json"));
   await make("0.5.0");
   const refused = await first("entregar", file, "--confirmar", confirmation(await first("entregar", file)));
-  assert.equal(refused.status, 1); assert.match(refused.said, /no es el de esta carpeta/);
+  assert.equal(refused.status, 1); assert.match(refused.said, /Pide a quien hizo la herramienta[^]*otro nombre[^]*archivo nuevo/);
+  assert.doesNotMatch(refused.said, /repositorio|Git|borra/);
   assert.equal(inside("rev-list", "--count", "main"), "4");
   assert.equal(existsSync(path.join(dir, "ran-tool")), false);
   for (const person of ["first", "second"]) {
