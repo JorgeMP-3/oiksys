@@ -11,7 +11,7 @@ const start = await companyWithTasks({ after: (fn) => test.after(fn) });
 test("eight tasks are read whole, one yes creates each of them once, and nobody else learns of it", { timeout: 90_000 }, async (t) => {
   const { company, member, owner, a, b, c, agent, lists, decide, made, until } = await agency(t, start);
   assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id, app, input }) => [id, app, Object.keys(input)]), [[COPY, "Tareas", ["item", "copies"]]]);
-  const asked = await company.prepare(agent, { item: PIECE, copies: [{ client: "cubiertas benimar" }, { client: "Canalones Cierzo", due: "2027-02-01", replace: [{ text: "39 €", with: "45 €" }] }] });
+  const asked = await company.prepare(agent, { item: PIECE, copies: [{ client: "BENÍMAR" }, { client: "Canalones Cierzo", due: "2027-02-01", replace: [{ text: "39 €", with: "45 €" }] }] });
   assert.equal(asked.status, 200, JSON.stringify(asked.body));
   assert.deepEqual({ ...asked.body, until: null }, { result: "prepared", operation: COPY, subject: "Cartel de otoño", things: 8, until: null, clients: [{ name: "Cubiertas Benimar", things: 4, without: true }, { name: "Canalones Cierzo", things: 4, without: true }] });
   assert.equal(company.plane.asked.some(({ method }) => method !== "GET"), false, "preparing changes nothing");
@@ -205,8 +205,8 @@ test("a client that they do not have, one that is not there and a name of two ar
   await set([grant(member.id, [a, b]), grant(member.id, [a, b], "leer", "clientes")]);
   const twin = (await owner.api("/api/admin/client-registry", "POST", { name: "Cubiertas Benimar" })).body.id;
   await set([grant(member.id, [a, b, twin]), grant(member.id, [a, b, twin], "leer", "clientes")]);
-  const asked = plane.asked.length, hidden = [await ask([{ client: "Canalones Cierzo" }]), await ask([{ client: c }]), await ask([{ client: "Nadie" }]), await ask([{ client: "Cubiertas Benimar" }]), await ask([{ client: b }], `${workshop}.${uuid(7, 50)}`), await ask([{ client: b }], `${uuid(3, 9)}.${uuid(7, 50)}`)];
-  assert.deepEqual(hidden, Array(6).fill({ status: 404, body: { error: { code: "not_found" } } }));
+  const asked = plane.asked.length, hidden = [await ask([{ client: "Canalones Cierzo" }]), await ask([{ client: c }]), await ask([{ client: "Nadie" }]), await ask([{ client: "Cubiertas Benimar" }]), await ask([{ client: "benimar" }]), await ask([{ client: "Cierzo" }]), await ask([{ client: "Benim" }]), await ask([{ client: b }], `${workshop}.${uuid(7, 50)}`), await ask([{ client: b }], `${uuid(3, 9)}.${uuid(7, 50)}`)];
+  assert.deepEqual(hidden, Array(9).fill({ status: 404, body: { error: { code: "not_found" } } }));
   assert.equal(plane.asked.length, asked, "and Plane is not asked either");
   assert.equal((await ask([{ client: b }])).status, 200);
   const [one] = await lists(), pass = wire.pass, internal = "/internal/proposals/v1/prepare";

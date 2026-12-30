@@ -213,7 +213,7 @@ def register(server, bridge):
             if body['result'] != 'prepared' or body['operation'] != operation:
                 raise ToolError(LOOK)
             clients = [{key: one[key] for key in ('name', 'things', 'without')} for one in body['clients']]
-            message = 'Waiting for the person to read and approve it in «Te toca», all of it with one yes. It waits there for 24 hours. NOTHING has been created yet.'
+            message = 'Waiting for the person to read and approve it in «Te toca», all of it with one yes. It waits there for 24 hours. NOTHING has been created yet. Say the whole name of each client.'
             if any(one['without'] for one in clients):
                 message += ' Where `without` is true something does not go to that client: the person sees what in «Te toca».'
             return {'result': 'prepared', 'subject': body['subject'], 'things': body['things'], 'clients': clients,

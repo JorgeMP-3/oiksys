@@ -87,7 +87,8 @@ that is named, `leer` and the action that the card asks for there.
 The agent finds it in the `changes` of [`list_app_reads`](oiksys-app-reads-v1.md), with its `purpose`, the name of the program and
 its `input`, and calls `prepare_change(operation, input)` once with everything its person asked for. The connector posts to
 `/internal/proposals/v1/prepare`, with `apps:propose`, the four fields of the connection, `operation` and `input`. The portal looks
-for each client among the ones that this person has there now. A client that does not exist, one that they do not have and a name
+for each client among the ones that this person has there now. Whole words of its name are enough when they are of only one of them, because
+the person reads the whole name before the yes: «Benimar». A client that does not exist, one that they do not have and a name
 that fits two give the same 404, and so does a task of a project that they do not have (T).
 
 Then it posts `{"input"}` to `prepare` of the program, with the [pass of an agent](oiksys-identity-v1.md#the-pass) that says the
