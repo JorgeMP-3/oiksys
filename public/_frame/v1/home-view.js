@@ -50,7 +50,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
 
   // Where nothing sends rows yet: this company has none of the applications that would.
   // Their agents only bring notices, and what people ask or tell each other comes from no application.
-  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "proposals", "changes", "requests", "context", "unconfirmed", "proposed", "problems", "handed"].includes(id) || kind === "absent");
+  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "changes", "requests", "context", "unconfirmed", "proposed", "problems", "handed"].includes(id) || kind === "absent");
   const whom = asking({ names: administrators, anyone: T.clients.another, tell: () => draw() });
   let reading = 0;
   /**
@@ -252,6 +252,10 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   }
   const mainButton = (label, click, does = false, disabled = false, about = "") => html`<button type="button" class="ok-btn is-primary" data-ok-main=${does ? "does" : ""} title=${about || nothing} ?disabled=${disabled} @click=${(event) => { if (!resting(event)) click(event); }}>${label}${key(I.enter)}</button>`;
   const mainLink = (label, href, out = false) => html`<a class="ok-btn is-primary" data-ok-main href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}>${label}${key(I.enter)}</a>`;
+  /** What puts it off until another moment, or brings back what was put off. */
+  const whenLater = (row) => (later.until(row.key) && home.later().some((one) => one.key === row.key) ? button({ label: I.bring, click: () => bring(row) })
+    : home.lists().coming.some((one) => one.key === row.key) ? nothing
+    : html`<span class="ok-lead-later">${menu({ title: I.when, trigger: { label: html`${I.later}${key("M")}` }, items: momentsOf(row).map(({ id, until }) => ({ id, label: I.moments[id][0], hint: I.moments[id][1], run: () => putOff(row, until) })) })}</span>`);
   function does(row) {
     const state = home.state(), busy = state.busy.has(row.key), has = (id) => row.actions.includes(id), page = pageOfClient(row.client), picture = row.shows?.picture, out = [];
     if (picture) out.push(mainButton(I.big, () => openPieces(series(), row.key)));
@@ -265,14 +269,14 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       if (has("open") && row.href && !picture) out.push(out.length ? linkButton({ label: a.open, href: row.href }) : mainLink(a.open, row.href));
     }
     if (row.kind !== "notice") {
-      if (later.until(row.key) && home.later().some((one) => one.key === row.key)) out.push(button({ label: I.bring, click: () => bring(row) }));
-      else if (!home.lists().coming.some((one) => one.key === row.key)) out.push(html`<span class="ok-lead-later">${menu({ title: I.when, trigger: { label: html`${I.later}${key("M")}` }, items: momentsOf(row).map(({ id, until }) => ({ id, label: I.moments[id][0], hint: I.moments[id][1], run: () => putOff(row, until) })) })}</span>`);
+      const one = whenLater(row);
+      if (one !== nothing) out.push(one);
     }
     return html`<div class="ok-lead-do">${out}</div>`;
   }
   function lead(row) {
-    // One that has the whole place draws it up to its edges, with its own name and its own buttons.
-    if (panels[row.source]?.whole) return html`<div class="ok-lead is-whole">${panels[row.source].panel(row, home.state().view)}</div>`;
+    // One that has the whole place draws it up to its edges, with its own name and its own buttons, and is given what only is known here.
+    if (panels[row.source]?.whole) return html`<div class="ok-lead is-whole">${panels[row.source].panel(row, home.state().view, { logoOf, later: row.kind === "notice" ? nothing : whenLater(row) })}</div>`;
     const state = home.state(), problem = state.problems.get(row.key), page = pageOfClient(row.client), { hour } = row.shows ?? {}, day_ = row.due ? (hour ? I.at(namedDay(row.due, row.today) || dayOf(row), hour).replace(/^, /, "") : dayOf(row)) : "", name = nameOf(row), said = I.lead(name, row.kind === "notice" ? "" : day_);
     const kicker = row.client?.name && !row.proposed ? html`${mark(row.client)}${page ? html`<a href=${page}>${row.client.name}</a>` : html`<span>${row.client.name}</span>`}${refOf(row.client)}` : html`<span class="ok-lead-kind">${iconOf(row)}${labelOf(row)}</span>`;
     return html`<article class="ok-lead" data-long=${said.length > 90 ? "very" : said.length > 42 ? "" : nothing} data-kind=${row.shows?.picture ? "picture" : panels[row.source] ? "panel" : "day"} aria-labelledby="ok-lead-title">

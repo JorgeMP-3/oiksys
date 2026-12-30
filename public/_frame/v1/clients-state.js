@@ -36,7 +36,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   const query = (changes) => {
     const params = new URLSearchParams(address.search());
     // A link to another client, or a copy of the client's address, leaves the match behind.
-    if ("cliente" in changes) for (const name of ["texto", "version", "desde", "hasta", "corregir"]) params.delete(name);
+    if ("cliente" in changes) for (const name of ["texto", "version", "desde", "hasta", "corregir", "propuestas"]) params.delete(name);
     for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name);
     const text = params.toString();
     return text ? "?" + text : "";

@@ -82,7 +82,7 @@ def register(server, bridge):
             one, answer = await named(bridge, connection, client)
             if answer:
                 return answer
-            page = f'{PORTAL_ORIGIN}/next/clientes/?cliente={one}'
+            page = f'{PORTAL_ORIGIN}/next/clientes/?cliente={one}&propuestas=1'
             if facts is None:
                 found = await bridge._proposed.call(connection, 'look', client_id=one)
                 missing = found['missing']

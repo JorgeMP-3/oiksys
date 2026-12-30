@@ -72,9 +72,11 @@ export function changeRows(body, timeZone) {
     const parts = one.parts.map((part, n) => ({ n, ...partOf(part, waits, one.operation === "mail.reply@1", timeZone) })), kind = kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
     const over = one.state === "ended", good = over && parts.every((part) => part.state === "done" && part.outcome?.every((what) => what === "done")), running = one.state === "approved";
     const names = [...new Set(parts.map(({ client }) => client?.name).filter(Boolean))], ids = new Set(parts.map(({ client }) => client?.id ?? null));
+    // One for each client, also when two have the same name, and an empty one for whoever is not in sight.
+    const clients = [...new Map(parts.map(({ client }) => [client?.id, client?.name ?? ""])).values()], people = [...new Set(parts.flatMap(({ items }) => (items ?? []).flatMap(({ who }) => who.map(({ name }) => name))))];
     if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject))) invalid();
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply;
-    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), ids.size, all), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
+    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
       context: (reply ? [arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
@@ -129,5 +131,5 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
     since ||= now();
     timer = wait(async () => { if (!away()) await Promise.resolve(load()).catch(() => {}); timer = null; follow(); }, now() - since < FIRST ? SOON : CALM);
   }
-  return { draft, edit, decide, follow, holds, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
+  return { draft, edit, decide, follow, holds, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, again: tell, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
 }
