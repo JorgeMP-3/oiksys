@@ -149,8 +149,8 @@ const FOLLOW = {
   baja: async (s) => {
     await (await s.own()).locator(`a[href$="${ADMIN}"]`).click();
     await s.see("Aplicaciones y responsables de las bajas", s.page.getByText("Aplicaciones y responsables de las bajas").first());
-    // Somebody else of the team: nobody takes themselves out.
-    await s.page.locator(".ok-group", { hasText: "Equipo" }).locator("+ ul > li").filter({ hasNotText: /\bTú\b/ }).first().locator(".ok-row-main").click();
+    // Somebody else of the team, and the last of them: nobody takes themselves out, nor an owner (mayDo, admin-model.js), who is the first of some companies.
+    await s.page.locator(".ok-group", { hasText: "Equipo" }).locator("+ ul > li").filter({ hasNotText: /\bTú\b/ }).last().locator(".ok-row-main").click();
     await s.see("Más acciones", s.page.locator(".ok-panel-do").getByRole("button", { name: "Más acciones" }), true);
     await s.see("Quitar el acceso", s.page.getByText("Quitar el acceso", { exact: true }).last(), true);
     const ask = s.page.locator(".ok-ask");
