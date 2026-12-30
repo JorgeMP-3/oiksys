@@ -100,7 +100,7 @@ export function createProposed({ read, send, drafts, kept, ready, now = Date.now
     const made = make(one);
     if (!made) return false;
     chosen = null;
-    decisions.hold({ key: id, client, ...made });
+    decisions.hold({ key: id, client, over: Boolean(one.over), ...made });
     face(client);
     eyes = front.id;
     tell();
@@ -132,7 +132,13 @@ export function createProposed({ read, send, drafts, kept, ready, now = Date.now
     of: ofClient, open: openOf, edit: editOf, doing: (id) => decisions.of(id),
     choose(client, id) { chosen = id; eyes = id; face(client); tell(); },
     correct(client, id) { const one = find(client, id); if (!one || going(id)) return; chosen = eyes = id; face(client); if (editOf(client)?.id !== id) setEdit(client, shownOf(one)); tell(); },
-    type(client, change) { const own = editOf(client); if (!own) return; const had = own.problem; setEdit(client, { ...own, ...change, problem: null }); if (had) tell(); },
+    type(client, change) {
+      const own = editOf(client);
+      if (!own) return;
+      setEdit(client, { ...own, ...change, problem: null });
+      // What is said of the words goes with them. Nothing else is drawn while somebody writes.
+      if (own.problem || doubtOf(own) !== doubtOf(editOf(client))) tell();
+    },
     leave(client) { const id = editOf(client)?.id; setEdit(client, null); eyes = id ?? null; tell(); },
     keep: (client, id) => decide(client, id, (one) => {
       const { problem, body } = wordsOf(client, one);

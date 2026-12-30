@@ -16,7 +16,7 @@ export default catalogue({
   doubt: { reach: "Lleva un teléfono o un correo. Su sitio es la ficha del cliente.", private: "Puede ser algo privado. Léelo dos veces." },
   acts: { keep: "Sí, guardarlo", change: "Sí, cambiarlo", mine: "Guardar lo mío", correct: "Corregirlo", discard: "Tirarlo", stay: "Dejar lo de ahora", leave: "Dejarlo como estaba", undo: "Deshacer" },
   form: { title: "Título", text: "Qué hay que saber", by: "Quién lo dijo", on: "Qué día" },
-  going: { keep: (title) => `Se guarda «${title}»`, discard: (title) => `Se tira «${title}»` },
+  going: { keep: (title) => `Se guarda «${title}»`, change: (title) => `Se cambia «${title}»`, discard: (title) => `Se tira «${title}»`, stay: (title) => `«${title}» se queda como está` },
   problems: {
     noTitle: "Escribe un título.", longTitle: "El título pasa de 80 letras.", noText: "Escribe algo antes de guardar.", longText: "El texto pasa de 2.000 letras.", longBy: "El nombre pasa de 80 letras.",
     invalid: "Así no se puede guardar. Mira el día, y que no haya letras que no se ven.", changed: "Lo que hay escrito ha cambiado. Mira cómo queda ahora y decide otra vez.",

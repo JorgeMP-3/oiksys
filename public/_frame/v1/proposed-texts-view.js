@@ -71,7 +71,7 @@ export function proposedView({ proposed, me, nameOf, textOf, timeZone, write }) 
   }
   function line(client, one) {
     const state = proposed.doing(one.id);
-    if (["held", "sending"].includes(state?.kind)) return html`<li class="ok-pt-one is-going" role="status"><span>${P.going[state.act](state.title)}</span>${state.kind === "held" ? button({ label: P.acts.undo, about: state.title, variant: "quiet", click: () => proposed.undo() }) : nothing}</li>`;
+    if (["held", "sending"].includes(state?.kind)) return html`<li class="ok-pt-one is-going" role="status"><span>${P.going[state.over ? { keep: "change", discard: "stay" }[state.act] : state.act](state.title)}</span>${state.kind === "held" ? button({ label: P.acts.undo, about: state.title, variant: "quiet", click: () => proposed.undo() }) : nothing}</li>`;
     return html`<li class="ok-pt-one"><button type="button" @click=${() => proposed.choose(client, one.id)}><b>${one.title}</b><span>${one.text}</span></button>${state?.kind === "refused" ? problemLine(P.problems[state.problem.kind] ?? P.problems.down) : nothing}</li>`;
   }
   function block(client) {

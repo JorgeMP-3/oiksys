@@ -118,6 +118,14 @@ test("what contradicts something that is known goes first", async () => {
   assert.deepEqual(ids(), ["f2", "f1", "f3"]);
 });
 
+test("while somebody writes the page is only drawn when what it says of the words changes", async () => {
+  const { proposed } = await page([fact(1, { text: "No se le llama porque tiene médico." })]);
+  let drawn = 0;
+  proposed.correct(CLIENT, "f1"); proposed.subscribe(() => drawn++);
+  proposed.type(CLIENT, { text: "No se le llama porque tiene médico, creo." }); assert.equal(drawn, 0);
+  proposed.type(CLIENT, { text: "No se le llama." }); assert.equal(drawn, 1);
+});
+
 test("what somebody looks at twice: how to reach a person, and words about their own life", () => {
   const doubt = (text) => doubtOf({ title: "", text });
   for (const text of ["Su móvil es 600 000 000", "Llamar al +34 600-00-00-00", "Escribir a irene@example.test"]) assert.equal(doubt(text), "reach", text);

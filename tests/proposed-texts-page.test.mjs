@@ -44,6 +44,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     assert.deepEqual([(await api(`/api/bff/v1/clients/${HOTEL}/context`)).body.texts, writes], [[], []], "nothing is known yet");
 
     // The first one is taken back in time, and nothing has gone.
+    await calm(page);
     await button(page, "Sí, guardarlo: Quién aprueba").click();
     await block(page).getByText("Se guarda «Quién aprueba»").waitFor();
     assert.deepEqual([await open(page).locator("h5").innerText(), await page.evaluate(() => document.activeElement.textContent)], ["Cómo hablarle", "Cómo hablarle"], "the next one opens, and the focus is on its name and not on its yes");
