@@ -64,7 +64,7 @@ file and put changes in a new migration. `node src/db.mjs version` still reports
 | To add | Go to |
 |---|---|
 | A tool for the team | [The kit](devkit/README.md). It does not touch this repository |
-| An action for agents | [«Add a tool»](mcp/README.md#add-a-tool), in the connector |
+| An action for agents | [«Add an application read»](mcp/README.md#add-an-application-read), in the connector |
 | A text of the interface | `public/_frame/v1/es.js`, or `content/` if it is of the catalogue |
 | Something the portal answers | `src/`, in a file of its own that `src/server.mjs` calls; its contract, and `openapi/bff.v1.json` |
 | A module | [One file per module](docs/one-file-per-module.md) and the installation policy |
