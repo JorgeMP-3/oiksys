@@ -100,6 +100,20 @@ for (const { name, wide, launch, context } of browsers()) {
       await back(page, wide);
       assert.equal(await page.getByLabel("Filtrar clientes").inputValue(), "cal", "and the filter");
       assert.equal(await focused(), await client(page, "Panadería Calamiga").getAttribute("data-key"));
+      // From the end of the list it opens at its beginning, and the list comes back where it was.
+      await page.getByLabel("Filtrar clientes").fill("");
+      await page.setViewportSize({ width: page.viewportSize().width, height: 480 });
+      const last = page.locator(".ok-client").last(), at = () => page.evaluate(() => scrollY);
+      await last.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(200);
+      const before = await at();
+      assert.ok(before > 0, "the list is longer than the window");
+      await last.getByRole("link").click();
+      await page.locator(".ok-cl-top").waitFor();
+      assert.equal(await at(), 0);
+      await page.goBack();
+      await last.waitFor();
+      assert.ok(Math.abs(await at() - before) < 60, `${before} and ${await at()}`);
     });
 
     open("after a change, a list that cannot be read says that it is the one of before, with a client open and without", "/next/clientes/", async ({ page }) => {

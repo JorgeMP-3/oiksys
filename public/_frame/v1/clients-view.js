@@ -78,7 +78,7 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
  */
 export function mountClients(place, { clients, context, proposed, card, people, notes, decisions, decided = () => false, asks, open, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
   // What is only of this screen: whether the blocks of the open client are out, and the question that is open.
-  const ui = { whole: false, filter: false, connect: undefined }, seen = { open: null, focus: null, problem: null, waits: "" }, at = heights(), left = settling(place, ".is-own");
+  const ui = { whole: false, filter: false, connect: undefined }, seen = { open: null, focus: null, problem: null, waits: "" }, at = heights(() => true), left = settling(place, ".is-own");
   let question = null;
   const has = (...ids) => blocks.some((block) => ids.includes(block.id));
 
