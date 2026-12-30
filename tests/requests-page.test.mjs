@@ -386,7 +386,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await closed(desk);
     await says("Todos.", "Tu agente");
     await goesOn();
-    // Bea takes the question back while Olga writes: the form stays, with her words and what happened, until she closes it.
+    // Bea takes the question back while Olga writes: the form stays, with her words alone and what happened, until she closes it.
     await button(panel(desk), "Cambiar").click();
     await form(desk).locator("textarea").fill("Los dos, y siempre juntos.");
     await button(block(page), `Retirar: ${QUESTION}`).click();
@@ -395,7 +395,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await page.locator(".ok-done", { hasText: "Pregunta retirada" }).waitFor();
     await back();
     await form(desk).getByText("Esta pregunta ya no está, o ya no la ves. Lo que has escrito sigue aquí: cópialo antes de cerrar.").waitFor();
-    assert.deepEqual([await form(desk).locator("textarea").inputValue(), await row(desk, QUESTION).count(), sent], ["Los dos, y siempre juntos.", 1, []]);
+    assert.deepEqual([await form(desk).locator("textarea").inputValue(), await row(desk, QUESTION).count(), await row(desk, "Lo que estabas escribiendo").count(), sent], ["Los dos, y siempre juntos.", 0, 1, []]);
     await calm(desk);
     await leaves(desk);
     await closed(desk);

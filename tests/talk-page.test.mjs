@@ -166,7 +166,7 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
   // What the server answers without the client is in tests/requests-talk.test.mjs: here it answers that, and then as before.
   test("the client is taken away while they write: only their words stay, and it goes on when it is given back", { timeout: LIMIT }, async (t) => {
     const [asker, answerer] = await Promise.all([as(t, [0, "accounts"]), as(t, [1, "admin"])]), mine = "¿Con la foto del escaparate?", { page } = answerer, last = "¿Y el cartel de enero?";
-    assert.equal((await asker.api(`/api/bff/v1/requests/${id(3)}`, "PUT", { client_id: HOTEL, area: "admin", question: last, about: null })).status, 201);
+    assert.equal((await asker.api(`/api/bff/v1/requests/${id(3)}`, "PUT", { client_id: HOTEL, area: "admin", question: last, about: null })).status, 200);
     await answerer.home();
     await answerer.opens(last);
     await button(panel(page), "Preguntar a Lucía").click();
@@ -182,8 +182,8 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     await panel(page).getByText(mine).waitFor();
     const seen = await panel(page).innerText() + await row(page, "Lo que estabas escribiendo").innerText();
     assert.deepEqual([last, "Hotel Cala Surna", "Lucía"].filter((one) => seen.includes(one)), [], "nothing of what was read");
-    await page.unroute(away);
-    await page.unroute(list, without);
+    // One that is on its way has its answer already.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     await back();
     await panel(page).getByText(last).first().waitFor();
     assert.equal(await box(panel(page)).inputValue(), mine);
