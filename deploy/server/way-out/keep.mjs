@@ -24,6 +24,7 @@ export function openKeep({ folder, db, credential, application, address, now = D
     CREATE TABLE IF NOT EXISTS prepared (id TEXT PRIMARY KEY, item TEXT NOT NULL, state TEXT NOT NULL,
       account TEXT NOT NULL, receiver TEXT, destination TEXT, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS approvals (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS created (part TEXT NOT NULL, n INTEGER NOT NULL, task TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY (part, n));
     CREATE TABLE IF NOT EXISTS rounds (one INTEGER PRIMARY KEY CHECK (one = 1), at INTEGER NOT NULL);`);
   const run = (sql, ...values) => db.prepare(sql).run(...values), all = (sql, ...values) => db.prepare(sql).all(...values);
   const row = (person) => db.prepare("SELECT * FROM people WHERE person = ?").get(person) ?? null;
@@ -48,6 +49,9 @@ export function openKeep({ folder, db, credential, application, address, now = D
       run("DELETE FROM approvals WHERE expires <= ?", now());
       return expires > now() && run("INSERT OR IGNORE INTO approvals VALUES (?, ?)", id, expires).changes === 1;
     },
+    // Which task is each thing of a part that was approved, in its order. It goes on for a day after the yes, and it is kept a little longer.
+    creates: (part, n, task) => run("INSERT OR IGNORE INTO created VALUES (?, ?, ?, ?)", part, n, task, now() + 3 * DAY),
+    created: (part) => all("SELECT n, task FROM created WHERE part = ?", part).reduce((these, { n, task }) => { these[n] = task; return these; }, []),
     rows: () => all("SELECT * FROM people ORDER BY email"),
     /** Whether somebody else has it: by the e-mail that was named or, once it is known, by the account. */
     taken: ({ person, email = null, account = null }) => all("SELECT 1 FROM people WHERE state <> 'ended' AND person <> ? AND (email = ? OR account = ?)", person, email, account).length > 0,
@@ -98,6 +102,7 @@ export function openKeep({ folder, db, credential, application, address, now = D
     rounded() {
       run("INSERT INTO rounds VALUES (1, ?) ON CONFLICT (one) DO UPDATE SET at = excluded.at", now());
       run("DELETE FROM prepared WHERE expires <= ?", now());
+      run("DELETE FROM created WHERE expires <= ?", now());
       run("DELETE FROM record WHERE at < ?", now() - RECORD);
       run("DELETE FROM outside WHERE at < ?", now() - RECORD);
       run("DELETE FROM people WHERE state = 'ended' AND changed < ?", now() - RECORD);

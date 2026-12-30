@@ -6,8 +6,8 @@ was cut without asking again. An agent never says yes, by any way.
 
 Finishing a task and handing one over still follow [their own contract](oiksys-task-proposals-v1.md). They move here later.
 
-**State:** the card of section 1 is checked by the kit and shown by the installer. Nothing offers one yet. The rest of
-this page is what the next changes build.
+**State:** Tareas 1.8.0 offers the first change, copying a piece with its steps. (T) marks what a test proves, in
+`tests/proposals-company.test.mjs` unless another one is named.
 
 ## 1. The card
 
@@ -82,13 +82,15 @@ In «Mi perfil» each change has its own switch on each connection, and starts o
 connection to be able to write, and its person `mcp · leer`, `mcp · editar`, `clientes · leer`, and in each client
 that is named, `leer` and the action that the card asks for there.
 
-The connector posts to `/internal/proposals/v1/prepare`, with `apps:propose`, the four fields of the connection,
-`operation` and `input`. The portal looks for each client among the ones that this person has there now. A client
-that does not exist, one that they do not have and a name that fits two give the same 404.
+The agent finds it in the `changes` of [`list_app_reads`](oiksys-app-reads-v1.md), with its `purpose`, the name of the program and
+its `input`, and calls `prepare_change(operation, input)` once with everything its person asked for. The connector posts to
+`/internal/proposals/v1/prepare`, with `apps:propose`, the four fields of the connection, `operation` and `input`. The portal looks
+for each client among the ones that this person has there now. A client that does not exist, one that they do not have and a name
+that fits two give the same 404, and so does a task of a project that they do not have (T).
 
-Then it asks the program, with the [pass of an agent](oiksys-identity-v1.md#the-pass) that says the operation. `/me` gives for that pass
-only the clients that were named. The program reads what there is **now** and answers what would be done. What the
-agent says of a task is never shown as if it was so.
+Then it posts `{"input"}` to `prepare` of the program, with the [pass of an agent](oiksys-identity-v1.md#the-pass) that says the
+operation. In that input each client is already its identifier. `/me` gives for that pass only the clients that were named. The
+program reads what there is **now** and answers what would be done. What the agent says of a task is never shown as if it was so.
 
 ```json
 { "operation": "plane-tasks.copy@1", "subject": "Cartel de otoño", "parts": [ {
@@ -103,9 +105,18 @@ A **part** is what is done in one go, in one client. `do` and `seal` are of the 
 gives them back as they were. `seal` says what each thing has to be, so that the program and its way out can tell
 whether it is still what was seen. `without` says what does not go: `person`, `label`, `pictures`, `mentions` and `links`.
 
-A list waits for 24 hours. There are five waiting for each person, three for each connection, and twenty and ten
-prepared in a day, counted together with [the ones of a task](oiksys-task-proposals-v1.md#preparation).
-The same change asked for again while it waits is 409 `already_proposed`.
+The agent gets `{"result": "prepared", "operation", "subject", "things", "until", "clients": [{"name", "things", "without"}]}`. There
+`without` is only yes or no: who does not go, by name, is for its person.
+
+| It answers | When |
+|---|---|
+| 400 `invalid_request`, with `field` | The input is not the one of the card. `field` says where: `copies.0.due` |
+| 404 `not_found` | The permission, the consent, a client or a task is not there for this person. It never says which |
+| 409 `refused`, with `reason` | It cannot be done like that. `no_project`, with the `client`, and `too_many` are of the portal. Tareas has `same_client`, `repeated`, `is_a_step`, `outside`, `text_missing`, `text_split`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
+| 409 `already_proposed` | The same change waits for a yes, or is being done |
+| 409 `program_off` | The company has the program [turned off for agents](oiksys-app-reads-v1.md#company-switches). Only for whoever could do it: the permission, the client and the consent are looked at first (T) |
+| 429 `proposal_limit` | A list waits for 24 hours. There are five waiting for each person, three for each connection, and twenty and ten prepared in a day, counted together with [the ones of a task](oiksys-task-proposals-v1.md#preparation) |
+| 429 `try_later` | The program outside, or its way out, admits no more from an agent in this minute |
 
 ## 3. The yes
 
@@ -114,25 +125,47 @@ Only in the browser, with the session, the origin and the CSRF check: `GET` and 
 that is no longer so, it is 409 `changed`, nothing is done and it is shown again. Two devices cannot say yes twice.
 
 If the person loses a client of the list, the permission or the agent, the list is not shown and cannot be approved.
+While the company has the program turned off for agents, the list is shown with `disabled: true`, a yes is 409 `program_off` and it can be discarded (T).
+
+`GET` gives the lists that wait, the ones that are being done and the ones whose result has not been read. `POST` takes
+`{"id", "decision": "approve", "seen"}`, and `discard` or `read` without `seen`. Whoever administers is nobody here: the list of another
+person is 404 (T). In Inicio everything is above the button: a list has one yes, after its last line.
 
 ## 4. Doing it
 
-The portal asks for each part with an identifier that never changes, so asking again is how it goes on after a cut.
-The program creates each thing once. A part ends as `done`, or as `stopped` with a reason:
+The portal posts `{"id", "do"}` to `do` of the program for each part, one after another for each person. `id` is the one of the part and never
+changes, so asking again is how it goes on after a cut. The program creates each thing once. It answers
+`{"done", "wait", "items"}`: with `done: false`, ask again after `wait` seconds. `items` says what became of each thing, in order:
 
-- What does not depend on the change, such as Plane or the portal being down, a lost answer or a key that has to be connected again, is asked
-  again, further and further apart, until 24 hours after the yes.
-- If what would be done is no longer what was seen, that part stops with `changed` and nothing of it is created. The others go on.
-- If the person loses the client, that part stops. If they lose the permission or the agent, all that is left stops.
+| | |
+|---|---|
+| `done` | It is there, as it was seen |
+| `differs` | It is there, and not with those people: somebody gave it to another person meanwhile, or the program outside gave it to somebody |
+| `unknown` | It was asked for, and nobody knows whether it is there |
+| `none` | It is not there. An empty `items` says that nothing of the part was begun |
+
+A part ends as `done`, or as `stopped` with a reason:
+
+- What does not depend on the change is asked again, further and further apart up to a minute, until 24 hours after the yes: Plane or the portal are
+  down, an answer was lost, or a key has to be connected again. Meanwhile the part says `unavailable` or `no_key` (T).
+- If the company turns the program off for agents, nothing more leaves, not even in the middle of a part. It says `program_off`, and it goes on by itself when
+  the program is on again, within the same 24 hours. The yes was for what was seen, and that has not changed (T).
+- If what would be done is no longer what was seen, that part stops with `changed` and nothing of it is created: another title, another text, a new step, somebody
+  who left the project. The others go on (T).
+- If the person loses a client that a part needs, that part stops with `client`. If they lose the permission, the consent or the agent, all that is left stops with
+  `access` (T).
 
 The pass has `canal: "approved"`, the operation, the list and the part. It only exists while that part is being
-done, and every request asks `/me` again. The way out lets through what the card says and nothing else, and before
-each change it compares it with the `seal`.
+asked for, and every request asks `/me` again. There the portal gives `approval`: `id`, `part`, `operation`, `client`, `project` and `seal`, what
+each thing was when it was seen. The program works it out again from what there is now, and **the
+[way out](oiksys-way-out-v1.md#who-asks-and-for-what) compares each change with it just before it leaves,** whatever the program asks for.
 
-When a part stops half way the portal asks the program, in `check`, what is there. Inicio says which things
-are done, which are not, and which nobody knows about. It stays until the person has read it, or for a week.
+When a part stops the portal asks the program, with `GET` and `?id=` in `check`, what is there. The program answers `items` from what it wrote
+down: nothing leaves, and it needs no permission that may be gone. If after 48 hours nobody has answered, everything of that part is `unknown`.
+Inicio says which things are done, which are not, and which nobody knows about. It stays until the person has read it, or for a week.
+Of a client that they no longer have it only says how many things there were and what became of them (T).
 
 ## 5. What is kept
 
-The list with its words, until it is discarded, expires or its result is read. After that, only who, with which connection, which change, in which
-clients, how many things and what became of them, without any word of theirs.
+The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. After that, only who, with which connection, which change, in which
+clients, how many things and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T).
