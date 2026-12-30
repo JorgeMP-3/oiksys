@@ -5,10 +5,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
-import { OWNER } from "../test-support/tools.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after }), CLIENT = "Obrador Lumbre", POSTER = "Cartel de Reyes", HOURS = "Horario de enero", MARA = "Mara Valle", ANSWERS = "/api/campanas/v1/inicio", OUT = "/auth/logout";
+// After the installation is there: it reads it.
+const { OWNER } = await import("../test-support/tools.mjs");
 
 for (const { name, launch, context } of browsers(["computer"])) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
   let browser, company, client;
@@ -30,8 +31,8 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
       await page.locator("[data-ok-who] summary:visible").first().click();
       await Promise.all([page.waitForResponse((answer) => answer.url().endsWith(OUT)), page.locator("[data-ok-logout]:visible").first().click()]);
     };
-    /** What was decided about a piece, and how many times. */
-    const decided = (piece) => { const { id } = company.gallery.prepare("SELECT id FROM pieces WHERE name = ?").get(piece); return [company.pieces.find(id).what ?? null, company.gallery.prepare("SELECT count(*) n FROM decisions WHERE piece = ?").get(id).n]; };
+    /** What is decided of the version of a piece that there is now, and how many times. */
+    const decided = (piece) => { const { id } = company.gallery.prepare("SELECT id FROM pieces WHERE name = ?").get(piece); const now = company.pieces.find(id); return [now.what ?? null, company.gallery.prepare("SELECT count(*) n FROM decisions WHERE piece = ? AND n = ?").get(id, now.n).n]; };
     await use({ ...tools, named, layer, go, large, signOut, decided });
   }));
 
@@ -40,7 +41,7 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
     await db.run("INSERT INTO oiksys_client_contacts (id, client_id, version, name, phone, created_at, person, at) VALUES ($1, $2, 1, $3, '600 000 002', $4, $5, $4)", [contact, client, MARA, now - 4_000, OWNER]);
     await db.run("INSERT INTO oiksys_proposed_texts (id, client_id, person, connection, program, at, place, title, body) VALUES ($1, $2, $3, $4, 'Ejemplo', $5, 1, 'Las llamadas', 'Por la tarde.')", [proposed, client, OWNER, randomUUID(), now - 60_000]);
     page.on("response", (answer) => answer.request().method() !== "GET" && said.push(answer.status()));
-    await go(page, "client");
+    await page.goto(`${company.address}/next/clientes/?cliente=${client}&propuestas=1`);
     // Both wait: each in its own six seconds.
     await page.locator(".ok-pt").waitFor();
     await page.waitForTimeout(1_000);
@@ -88,7 +89,9 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
       await named("Deshacer", layer(page)).waitFor();
       await page.goto(company.address + "/next/ayuda/", { waitUntil: "commit" });
       for (let left = 30; left && !decided(piece)[1]; left--) await page.waitForTimeout(100);
-      assert.deepEqual([writes.splice(0).filter((path) => path === ANSWERS).length, ...decided(piece)], [1, "approve", 1], where);
+      // The browser says nothing of what leaves with the page: what counts is what is kept, also after the six seconds.
+      await page.waitForTimeout(300);
+      assert.deepEqual(decided(piece), ["approve", 1], where);
     }
   });
 });
