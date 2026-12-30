@@ -55,7 +55,8 @@ export class ToolRegistry {
       await this.lock(tx);
       const toolId = id ?? randomUUID();
       if (id) {
-        const [tool] = await tx.query("SELECT id FROM tool_registry WHERE id=$1 AND name=$2 AND state='active'", [toolId, name]);
+        // A withdrawn one gets its next version while nobody has it, and is only active again at the end (bringBack).
+        const [tool] = await tx.query("SELECT id FROM tool_registry WHERE id=$1 AND name=$2 AND (state='active' OR withdrawn_at IS NOT NULL)", [toolId, name]);
         if (!tool) throw new Error("tool_identity_mismatch");
       } else await tx.run("INSERT INTO tool_registry (id,name,title,state) VALUES ($1,$2,$3,'active')", [toolId,name,title]);
       await tx.run("INSERT INTO tool_bundles (tool_id,name,version,digest) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING", [toolId,name,version,digest]);
@@ -72,6 +73,22 @@ export class ToolRegistry {
   }
   async retire(id) {
     return this.db.tx(async tx => { await this.lock(tx); return tx.run("UPDATE tool_registry SET state='retired' WHERE id=$1 AND state='active'", [id]); });
+  }
+  /**
+   * The tool of each repository that is in use or withdrawn, with that name or of that repository, or all of them. One that
+   * was withdrawn does not count if a previous version of the program published another in its place.
+   */
+  async standing(tx, { name = null, repository = null } = {}) {
+    const rows = await tx.query(`SELECT id, name, repository::text AS repository, withdrawn_at::text AS withdrawn_at, withdrawn_by FROM tool_registry
+      WHERE (state='active' OR withdrawn_at IS NOT NULL) AND ($1::text IS NULL OR name=$1 OR repository=$2) ORDER BY withdrawn_at DESC NULLS FIRST`, [name, repository]);
+    return rows.filter((row, i) => row.withdrawn_at === null || !rows.slice(0, i).some((other) => other.name === row.name || other.repository === row.repository));
+  }
+  /** Takes it away from everybody. `retired` is what every version of the program reads as not published. Nothing is deleted. */
+  async withdraw(tx, id, actor, at) {
+    return tx.run("UPDATE tool_registry SET state='retired', withdrawn_at=$2, withdrawn_by=$3 WHERE id=$1 AND state='active'", [id, at, actor]);
+  }
+  async bringBack(tx, id) {
+    return tx.run("UPDATE tool_registry SET state='active', withdrawn_at=NULL, withdrawn_by=NULL WHERE id=$1 AND state='retired' AND withdrawn_at IS NOT NULL", [id]);
   }
   async rename(id, oldName, newName) {
     if (!/^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(newName ?? "") || RESERVED_NAMES.has(newName)) throw new Error("invalid_tool_name");

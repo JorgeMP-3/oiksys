@@ -18,14 +18,17 @@ function change(tool) {
 export const forWhom = (tool) => (tool.everybody ? T.turn.everybody : T.list((tool.roles ?? []).map((role) => role.label)));
 export const readsOf = (tool) => (tool.reads ?? []).map((id) => T.what[id] ?? id);
 /** What has to be read before publishing: another tool that looks the same, and who stops having it or begins. */
-export const alerts = (tool) => [tool.twins?.length && T.twins(tool.twins), tool.state === "update" && (tool.who ? change(tool) : T.sameUse)].filter(Boolean);
+export const alerts = (tool) => [tool.twins?.length && T.twins(tool.twins), tool.withdrawn && away(tool), tool.state === "update" && (tool.withdrawn ? T.willHave(names(tool.begins)) : tool.who ? change(tool) : T.sameUse)].filter(Boolean);
+const away = ({ withdrawn }) => T.withdrawn({ when: when(withdrawn.at), by: withdrawn.by });
 /** What a row says. No DOM: the words, and what can be done with it. `alert`: what has to be read before the button. */
 export function rowOf(tool) {
   const refused = tool.state === "refused" || !Object.hasOwn(T.states, tool.state), roles = (tool.roles ?? []).map((role) => role.label), state = refused ? "refused" : tool.state;
   const lines = refused ? [T.version(tool.version), T.reasons[tool.reason] ?? T.reasons.invalid] : [tool.text, T.by(tool.owner, tool.version),
     `${T.reads(readsOf(tool))}${state === "update" ? "" : " " + T.forWhom(tool.everybody, roles)}`];
-  const alert = [!refused && tool.twins?.length && T.twins(tool.twins), !refused && state === "update" && tool.who && change(tool)].filter(Boolean);
-  if (state === "update" && !tool.who) lines.push(T.sameUse);
+  const alert = [!refused && tool.twins?.length && T.twins(tool.twins), !refused && state === "update" && !tool.withdrawn && tool.who && change(tool),
+    !refused && tool.withdrawn && (state === "withdrawn" ? T.comesBack : T.willHave)(names(tool.begins))].filter(Boolean);
+  if (tool.withdrawn) lines.push(away(tool));
+  if (state === "update" && !tool.who && !tool.withdrawn) lines.push(T.sameUse);
   if (tool.published && state !== "published") lines.push(T.inUse(tool.published.version));
   const back = !refused && tool.returned;
   if (back) lines.push(T.returned({ reader: back.reader, when: when(back.at) }), T.why(back.reason));
@@ -35,12 +38,24 @@ export function rowOf(tool) {
   return { alert, title: tool.title || tool.name, badge: back ? T.returnedBadge : T.states[state], lines: lines.filter(Boolean),
     // Also once it is published: whoever administers may not have the permission to use it.
     open: !refused && TRIAL.test(tool.open ?? "") ? tool.open : null,
-    publish: state === "new" ? T.publish(tool.everybody, roles) : state === "update" ? T.update(tool.version) : null };
+    publish: state === "new" ? T.publish(tool.everybody, roles) : state === "update" ? T.update(tool.version) : state === "withdrawn" ? T.again : null,
+    // Whatever arrived later, what is in use can be taken away.
+    withdraw: tool.published ? { version: tool.published.version, holds: tool.holds ?? null, who: names(tool.has) } : null };
 }
 export const when = (at, now = new Date()) => {
   const date = new Date(at), time = date.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
   return date.toDateString() === now.toDateString() ? `hoy a las ${time}` : `el ${date.toLocaleDateString("es-ES", { day: "numeric", month: "long" })} a las ${time}`;
 };
+
+/** Asks before taking it away. Resolves with whether the answer was yes. */
+async function sure(title, who) {
+  const [{ ask, askEnd, button }, { html }] = await Promise.all([import("./work-controls.js"), import("./lib/lit-html.js")]);
+  return new Promise((resolve) => {
+    let yes = false;
+    ask({ title: T.withdrawal.title(title), text: T.withdrawal.text(who), closed: () => resolve(yes), giveBack: () => false,
+      body: (shut) => html`<p class="ok-ask-text">${T.withdrawal.kept}</p>${askEnd(shut, button({ label: T.withdraw, variant: "primary", click: () => { yes = true; shut(); } }))}` });
+  });
+}
 
 export async function mountHandedIn(host, csrf, onPublished) {
   const send = sender(async () => csrf, { timeout: 90_000 });
@@ -69,9 +84,21 @@ export async function mountHandedIn(host, csrf, onPublished) {
         look.focus();
         if (ok) onPublished?.();
       }));
+      const withdraw = row.withdraw && el("button", { class: "ok-btn is-sm", type: "button" }, T.withdraw, name.cloneNode(true));
+      withdraw?.addEventListener("click", async () => {
+        if (busy) return;
+        if (!await sure(row.title, row.withdraw.who)) return withdraw.focus();
+        await during(withdraw, T.withdrawing, async () => {
+          const { version, holds } = row.withdraw, answer = await send(API + "/withdraw", { repository: tool.repository, version, ...(holds ? { holds } : {}) }).catch(() => ({ status: 0 }));
+          const code = answer.body?.error?.code ?? answer.body?.error, ok = answer.status === 200;
+          show(await read(API).catch(() => value), ok ? T.withdrew(row.title) : ["who_changed", "another_version"].includes(code) ? T.failed.holds_changed : T.failed[code] ?? T.failed.notWithdrawn);
+          look.focus();
+          if (ok) onPublished?.();
+        });
+      });
       return el("li", { class: "ok-card ok-app-card" },
         el("h3", { class: "ok-item-title" }, row.title + " ", el("span", { class: `ok-badge ${row.badge[1]}`, text: row.badge[0] })), ...row.lines.map((text) => el("p", { text })), ...row.alert.map((text) => el("p", {}, el("b", { text }))),
-        (row.open || publish) && el("div", { class: "ok-app-actions" }, row.open && el("a", { class: "ok-btn is-sm", href: row.open }, T.open, name), publish));
+        (row.open || publish || withdraw) && el("div", { class: "ok-app-actions" }, row.open && el("a", { class: "ok-btn is-sm", href: row.open }, T.open, name), publish, withdraw));
     })));
   }
   async function load() {

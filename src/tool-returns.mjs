@@ -8,7 +8,7 @@ export const later = (a, b) => { const [x, y] = [a, b].map((v) => v.split(".").m
 /** The last version of a repository, as the collector left it. */
 export const currentVersion = ({ versions }) => Object.keys(versions).sort((a, b) => (later(a, b) ? -1 : 1))[0] ?? null;
 // A name with @ is an address, and does not come out.
-const named = (name) => (typeof name === "string" && name.trim() && !name.includes("@") ? name.trim() : null);
+export const named = (name) => (typeof name === "string" && name.trim() && !name.includes("@") ? name.trim() : null);
 
 export class ToolReturns {
   constructor({ db, permissions, now }) { Object.assign(this, { db, permissions, now }); }

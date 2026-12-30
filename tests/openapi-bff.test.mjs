@@ -89,7 +89,7 @@ const ROUTER_LINES = {
     'const ROUTE = /^\\/api\\/bff\\/v1\\/(?:clients\\/([^/]+)\\/request-areas|requests(?:\\/([^/]+)(?:\\/(draft|approve))?)?)$/;': "One request: extracted by bffRoutes."
   },
   "handedIn": {
-    'const ROUTE = /^\\/api\\/admin\\/handed-in(?:\\/(look|publish|return|[0-9a-f]{64}))?$/, METHODS = { list: "GET", look: "POST", publish: "POST", return: "POST", trial: "GET" };': "The tools handed in: checked by bffRoutes.",
+    'const ROUTE = /^\\/api\\/admin\\/handed-in(?:\\/(look|publish|return|withdraw|[0-9a-f]{64}))?$/, METHODS = { list: "GET", look: "POST", publish: "POST", return: "POST", withdraw: "POST", trial: "GET" };': "The tools handed in: checked by bffRoutes.",
     'export const TURN = "/api/bff/v1/handed-in";': "What waits in Inicio of each person: extracted by bffRoutes.",
     'export const accessOf = (digest) => `/api/admin/handed-in/${digest}`;': "One of them, for the page that asks it."
   },
@@ -167,8 +167,8 @@ function bffRoutes(routers) {
   for (const base of ['/api/bff/v1/agents', '/api/admin/agents']) { add('GET', base); add('DELETE', base + '/{id}'); }
   // The tools the team has handed in: five addresses, with one method each, and what waits in Inicio.
   assert.match(server, /if \(handedInRoute\(path\)\) \{/);
-  const handed = routers.handedIn.match(/METHODS = \{ list: "([A-Z]+)", look: "([A-Z]+)", publish: "([A-Z]+)", return: "([A-Z]+)", trial: "([A-Z]+)" \}/); assert.ok(handed);
-  ['', '/look', '/publish', '/return', '/{digest}'].forEach((part, i) => add(handed[i + 1], '/api/admin/handed-in' + part));
+  const handed = routers.handedIn.match(/METHODS = \{ list: "([A-Z]+)", look: "([A-Z]+)", publish: "([A-Z]+)", return: "([A-Z]+)", withdraw: "([A-Z]+)", trial: "([A-Z]+)" \}/); assert.ok(handed);
+  ['', '/look', '/publish', '/return', '/withdraw', '/{digest}'].forEach((part, i) => add(handed[i + 1], '/api/admin/handed-in' + part));
   assert.match(server, /if \(path === TURN\) \{[\s\S]{0,260}req\.method !== "GET"/);
   add('GET', capture(routers.handedIn, /TURN = "([^"]+)"/, 'handed-in tools in Inicio'));
   assert.match(server, /const invented = inventedRoute\(path\);[\s\S]{0,360}req\.method !== "GET"/);

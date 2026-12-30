@@ -20,7 +20,7 @@ export default {
     disk_low: "Queda poco espacio en el servidor. Pide a quien lo administra que libere espacio y pulsa «Mirar ahora». Las herramientas publicadas siguen disponibles.",
     failed: "No se ha podido mirar. Sigue lo que ya había.",
   },
-  states: { new: ["Nueva", "is-accent"], update: ["Cambio", "is-info"], published: ["Publicada", "is-good"], refused: ["No se puede publicar", "is-bad"] },
+  states: { new: ["Nueva", "is-accent"], update: ["Cambio", "is-info"], published: ["Publicada", "is-good"], refused: ["No se puede publicar", "is-bad"], withdrawn: ["Retirada", "is-warn"] },
   by: (owner, version) => `La entrega ${owner}. Versión ${version}.`,
   version: (version) => (version ? `Versión ${version}.` : ""),
   inUse: (version) => `Ahora se usa la ${version}.`,
@@ -48,6 +48,17 @@ export default {
     "bff.clientes": "la lista de clientes", "bff.my-clients": "los clientes de cada persona", "bff.my-tools": "sus herramientas", "bff.my-permissions": "sus permisos", "bff.my-pieces": "sus piezas",
   },
   open: "Abrir",
+  // One that was taken away, and taking it.
+  withdrawn: ({ when, by }) => `${by ? `La retiró ${by}` : "Se retiró"} ${when}. Ahora no la tiene nadie.`,
+  comesBack: (who) => (who.length ? `Al publicarla ${who.length > 1 ? "volverán" : "volverá"} a tenerla ${list(who)}.` : "Aunque la publiques, nadie tiene permiso para usarla."),
+  willHave: (who) => (who.length ? `Al publicarla ${who.length > 1 ? "la tendrán" : "la tendrá"} ${list(who)}.` : "Aunque la publiques, nadie tiene permiso para usarla."),
+  again: "Publicar otra vez",
+  withdraw: "Retirar", withdrawing: "Retirando…", withdrew: (title) => `${title}: retirada. Ya no la tiene nadie.`,
+  withdrawal: {
+    title: (title) => `¿Retirar «${title}»?`,
+    text: (who) => `${who.length ? `${who.length > 1 ? "Dejarán" : "Dejará"} de tenerla ${list(who)}: no saldrá en su menú` : "No saldrá en ningún menú"}, no se podrá abrir, y quien la tenga abierta no podrá leer nada más.`,
+    kept: "No se borra nada. Puedes publicarla otra vez, y volverá con los mismos permisos.",
+  },
   // The two invented people a version is tried as (src/invented.mjs), by alias.
   invented: { vera: "Vera", leo: "Leo" },
   back: "Devolver",
@@ -95,6 +106,7 @@ export default {
     build_mismatch: "La página entregada no es la que sale de su código. Puede que alguien la cambiara después, o que se hiciera con otro kit. Pide a quien la hizo que su agente la prepare de nuevo y entregue otra versión.",
     copy_evicted: "Se ha retirado la copia de prueba para dejar espacio a otras entregas. Se intentará traerla de nuevo en la próxima revisión.",
     damaged: "Su copia no es la que llegó. Hay que entregar otra versión.",
+    gone: "Su repositorio ya no está en GitHub, así que no pueden llegar más versiones.",
     name_in_use: "Ya hay otra herramienta con ese nombre, y esta no puede ocupar su sitio. Quien la hizo tiene que ponerle otro.",
     renamed: "Ha cambiado de nombre, y con él perdería sus permisos. Tiene que volver al de antes.",
   },
@@ -113,6 +125,10 @@ export default {
     already_returned: "Otra persona la ha devuelto antes.",
     reader_changed: "No se ha enviado: mientras escribías ha cambiado quién lo leerá. Léelo otra vez aquí.",
     invalid_reason: "Escribe el motivo, con un máximo de 1000 letras.",
+    // What «Retirar» can be told.
+    not_published: "Ya no está publicada.",
+    notWithdrawn: "No se ha podido retirar. Prueba otra vez.",
+    holds_changed: "No se ha retirado: mientras mirabas ha cambiado quién la tiene o qué versión se usa. Prueba otra vez.",
     unknown: "No se sabe si se ha guardado. Mira si sigue en «Te toca» antes de repetirlo.",
   },
 };

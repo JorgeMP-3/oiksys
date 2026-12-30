@@ -41,7 +41,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 
 | Operation | What it adds | Proved in |
 |---|---|---|
-| `GET /api/admin/handed-in`, `POST /api/admin/handed-in/look`, `POST /api/admin/handed-in/publish`, `POST /api/admin/handed-in/return`, `GET /api/admin/handed-in/{digest}` | Only whoever administers; publishing for administrator roles, only an owner | `handed-in` |
+| `GET /api/admin/handed-in`, `POST /api/admin/handed-in/look`, `POST /api/admin/handed-in/publish`, `POST /api/admin/handed-in/return`, `POST /api/admin/handed-in/withdraw`, `GET /api/admin/handed-in/{digest}` | Only whoever administers; publishing for administrator roles, and withdrawing what one of them has, only an owner | `handed-in` |
 | `GET /api/admin/access`, `PUT /api/admin/access` | Only owners change section access for roles that administer | scope, `access` |
 | `GET /api/admin/config`, `PUT /api/admin/config` | Only owners change `administran.roles` | scope, `bff-oauth` |
 | `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Only owners change administrator templates or exceptions, including tools and removing an exception. Other administrators can add to a company agent only what they can read in that application | scope, `permissions`, `permissions-tools`, `permissions-bridge` |
