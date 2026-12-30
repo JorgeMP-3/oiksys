@@ -60,7 +60,7 @@ export function moreOf({ admin, name, roleName, scope, verb, leads }) {
   // ── The settings ──
   const value = (setting) => (Array.isArray(setting.value) ? A.first(setting.value.map(roleName), 3) || A.noneRoles : setting.value ? A.yes : A.no);
   // How it is now, in a sentence. Each setting of Jev needs the one before, so counting them is enough.
-  const summary = (topic) => (topic.settings.length && A.settingNow[topic.id] ? A.settingNow[topic.id][topic.id === "jev" ? topic.settings.filter((one) => one.value).length : Number(topic.settings[0].value)] : topic.settings.length ? value(topic.settings[0]) : s[topic.id][2] ?? s[topic.id][1].replace(/^([^.]*)\.$/, "$1"));
+  const summary = (topic) => topic.id === "programs" ? A.programsOff(topic.settings.filter(one => !one.value).map(one => one.label)) : (topic.settings.length && A.settingNow[topic.id] ? A.settingNow[topic.id][topic.id === "jev" ? topic.settings.filter((one) => one.value).length : Number(topic.settings[0].value)] : topic.settings.length ? value(topic.settings[0]) : s[topic.id][2] ?? s[topic.id][1].replace(/^([^.]*)\.$/, "$1"));
   const topics = (row) => html`<ul class="ok-rows">${repeat(state().topics, (one) => one.id, (one) => row(one, html`<b>${s[one.id][0]}</b><span class="ok-client-next">${summary(one)}</span>`))}</ul>`;
 
   function settingForm(topic) {

@@ -1,5 +1,6 @@
 // A connected agent can leave one of its person's tasks for approval. Only the person's session
 // can take it further. The gateway, operation, change and permissions are fixed here.
+import { programState, requireProgram } from "./agent-programs.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
 import { UUID } from "./roles.mjs";
@@ -148,7 +149,9 @@ export class TaskProposals {
     if (!one || row.result !== "prepared" || this.now() - row.made >= DAY) return null;
     try {
       const { client } = await this.access(tx, given, row.item, row);
-      return visible(row, client, one);
+      const proposal = visible(row, client, one);
+      if (!(await programState(tx, APP)).enabled) proposal.disabled = true;
+      return proposal;
     } catch (error) {
       if (error instanceof ContextError && error.status === 404) return null;
       throw error;
@@ -208,6 +211,7 @@ export class TaskProposals {
       const initial = await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         const access = await this.access(tx, given, item);
+        access.programVersion = await requireProgram(tx, APP);
         await this.clean(tx, person);
         await this.withinLimit(tx, given, active);
         // A task already waiting must give the same answer for every proposed name.
@@ -230,7 +234,7 @@ export class TaskProposals {
       // A name that did not match must not skip the cost of the task read and reveal the directory
       // by its timing. An ordinary list cannot bind an approval. Never store text supplied by an agent.
       const binding = initial ? { id, item, receiver: initial.receiver_id } : undefined;
-      const result = await this.reads.read({ ...given, operation: MINE }, binding);
+      const result = await this.reads.read({ ...given, operation: MINE }, binding, initial?.programVersion);
       if (result.status !== "complete") fail(409, result.status);
       if (!initial) hidden();
       const matches = result.items.filter(one => words(one.title).includes(phrase));
@@ -240,6 +244,7 @@ export class TaskProposals {
       return await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         const { client } = await this.access(tx, given, item, initial);
+        await requireProgram(tx, APP, initial.programVersion);
         await this.withinLimit(tx, given, current, true);
         const [row] = await tx.query(`INSERT INTO oiksys_task_proposals
           (id, person_id, connection_id, generation, program, read_grant, action_grant, action, client_id, item, revision, title, state, made, result, receiver_id, receiver_name)
@@ -283,7 +288,12 @@ export class TaskProposals {
         || (claims.approved_receiver ?? null) !== row.receiver_id) hidden();
     const given = identity(row);
     await this.connection(given);
-    await this.permissions.snapshot(tx => this.access(tx, given, row.item, row));
+    if (!Number.isSafeInteger(claims.program_version)) hidden();
+    await this.db.tx(async tx => {
+      await this.permissions.lock(tx);
+      await this.access(tx, given, row.item, row);
+      await requireProgram(tx, APP, claims.program_version);
+    });
     return { id: row.id, item: row.item, revision: row.revision, action: row.action, generation: row.generation,
       ...(row.receiver_id ? { receiver: row.receiver_id } : {}) };
   }
@@ -298,18 +308,20 @@ export class TaskProposals {
       await this.permissions.lock(tx);
       const current = await this.pending(tx, person, id);
       if (approve) await this.access(tx, identity(current), current.item, current);
+      const version = approve && await requireProgram(tx, APP);
       // Commit the decision before issuing any pass. A second device cannot claim the same row.
       const [taken] = await tx.query(`UPDATE oiksys_task_proposals SET decided=$2, result=$3, title=NULL, state=NULL,
         receiver_name=CASE WHEN $3='approved' THEN receiver_name ELSE NULL END
         WHERE id=$1 AND result='prepared' RETURNING *`, [id, this.now(), approve ? "approved" : "discarded"]);
       if (!taken) hidden();
       await this.record(tx, taken, taken.result);
-      return taken;
+      return { ...taken, program_version: version, title: current.title, state: current.state };
     });
     if (!approve) return { result: "discarded" };
     let result = "refused", reason = "unavailable";
     try {
       const token = await issue(row);
+      await requireProgram(this.db, APP, row.program_version);
       const { fetchImpl } = this.reads;
       result = "unknown";
       const hand = row.action === HANDOVER;
@@ -328,10 +340,28 @@ export class TaskProposals {
         reason = ["changed", "only_inside", "no_key", "shared", "cannot_receive"].includes(value?.error?.code) ? value.error.code : "unavailable";
       }
     } catch { /* No retry. Tareas already reads back a lost reply from Plane. */ }
-    await this.db.tx(async tx => {
+    const paused = await this.db.tx(async tx => {
+      await this.permissions.lock(tx);
+      // Restore only a guaranteed non-write. A lost response must never produce a second attempt.
+      if (result === "refused") {
+        const { enabled, version } = await programState(tx, APP);
+        if (!enabled || version !== row.program_version) {
+          const [waiting] = await tx.query(`UPDATE oiksys_task_proposals SET result='prepared', decided=NULL, title=$2, state=$3
+            WHERE id=$1 AND result='approved' RETURNING id`, [id, row.title, row.state]);
+          if (waiting) {
+            await this.record(tx, row, "paused");
+            return true;
+          }
+        }
+      }
       const [updated] = await tx.query("UPDATE oiksys_task_proposals SET result=$2, receiver_name=NULL WHERE id=$1 AND result='approved' RETURNING id", [id, result]);
       if (updated) await this.record(tx, row, result);
     });
+    if (paused) {
+      await this.connection(identity(row));
+      await this.permissions.snapshot(tx => this.access(tx, identity(row), row.item, row));
+      fail(409, "program_off");
+    }
     return result === "refused" ? { result, reason } : { result };
   }
 }

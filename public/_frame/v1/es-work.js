@@ -14,6 +14,8 @@ export default catalogue({
   titles: { home: "Inicio", clients: "Clientes", all: "Menú completo", help: "Ayuda" },
   retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", leave: { lost: "Si cierras, pierdes lo que has escrito.", yes: "Cerrar de todos modos" }, loading: "Cargando…", more: "Más acciones",
   proposal: {
+    paused: "Plane desactivado para agentes",
+    disabled: "La empresa ha desactivado Plane para los agentes. La propuesta queda pendiente hasta que caduque.",
     handover: "Traspaso preparado", to: (person) => `De tu cuenta a la de ${person}`,
     handoverNote: "Si apruebas, la tarea pasará a esa persona en Plane y saldrá de tu lista. Seguirá abierta. El agente solo ha preparado el cambio.",
     agent: (name, verified) => `Agente · ${verified ? "" : "Nombre sin comprobar · "}«${name}»`,
@@ -126,6 +128,7 @@ export default catalogue({
       proposalDone: "Tarea terminada en Plane", proposalDiscarded: "Propuesta descartada",
       proposalChanged: "La tarea cambió. Comprueba cómo está en Plane", proposalRefused: "No hemos cambiado la tarea. Puedes pedir al agente que vuelva a prepararla",
       proposalUnknown: "Sin confirmar. Comprueba en Plane cómo está la tarea antes de hacer nada más",
+      proposalOff: "La empresa ha desactivado Plane para los agentes. La propuesta sigue pendiente",
       proposalGone: "Esta propuesta ya no está disponible", discardUnknown: "No se pudo confirmar el descarte",
       seen: "Visto", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", decided: "Ya estaba decidido antes de tu respuesta", sent: "Pregunta enviada", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado",
       toolPublished: "Publicada", toolReturned: "Devuelta", toolAlready: "Ya estaba publicada" },

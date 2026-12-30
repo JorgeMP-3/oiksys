@@ -1,0 +1,42 @@
+// The company can stop an installed program without changing a single personal grant.
+// A call holds the version for its whole lifetime, including the program's identity checks.
+import { INSTALLED } from "./modules.mjs";
+import { fail } from "./context.mjs";
+
+export const programs = new Map([...INSTALLED.values()]
+  .filter(app => app.manifest.agent_operations?.some(op => app.readInstances[op.id + "@" + op.version]))
+  .map(app => [app.id, { key: "agent_program." + app.id, label: app.wayOut?.programa ?? app.label }]));
+
+// Keep existing installations working on their first start. Never silently recreate a lost decision.
+export async function preparePrograms(db, now) {
+  if (!programs.size) return;
+  await db.tx(async tx => {
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
+    for (const { key } of programs.values()) {
+      await tx.run(`INSERT INTO settings (key, value, updated_by, updated_at)
+        SELECT $1, 'true', 'host', $2 WHERE NOT EXISTS (SELECT 1 FROM settings_audit WHERE key=$1)
+        ON CONFLICT DO NOTHING`, [key, now()]);
+    }
+  });
+}
+
+const off = Object.freeze({ enabled: false, version: 0 });
+
+// Read only. Call after checking the person and their grant, inside the caller's snapshot or locked transaction.
+export async function programState(tx, appId) {
+  const program = programs.get(appId);
+  if (!program) return off;
+  const [row] = await tx.query(`SELECT s.value, s.updated_by, a.id, a.new_value FROM settings s LEFT JOIN LATERAL
+    (SELECT id, new_value FROM settings_audit WHERE key=s.key ORDER BY id DESC LIMIT 1) a ON true
+    WHERE s.key=$1`, [program.key]).catch(() => []);
+  if (!row) return off;
+  const version = Number(row.id ?? 0);
+  const known = row.id === null ? row.updated_by === "host" : row.new_value === "true";
+  return { enabled: Number.isSafeInteger(version) && row.value === "true" && known, version };
+}
+
+export async function requireProgram(tx, appId, previousVersion) {
+  const { enabled, version } = await programState(tx, appId);
+  if (!enabled || previousVersion !== undefined && version !== previousVersion) fail(409, "program_off");
+  return version;
+}

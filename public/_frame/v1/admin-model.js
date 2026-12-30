@@ -249,6 +249,7 @@ export const settingOf = (config, key) => list(config?.settings).find((one) => o
 /** The topics of Ajustes this company has, each with the settings it changes. */
 export function topicsOf({ config, tokens, local, agents, connected = false, github = false }) {
   const topics = [["admins", ["administran.roles"]], ["factor", ["mfa.roles"]], ["guests", ["clientes.pueden_entrar", "personas.incluir_clientes"]], ["entry", ["entrada.un_boton"]], ["jev", ["jev.imagenes", "jev.fotogramas"]]];
+  topics.push(["programs", list(config?.settings).filter(one => one.group === "agent_programs").map(one => one.key)]);
   return [...topics.map(([id, keys]) => ({ id, settings: keys.map((key) => settingOf(config, key)).filter(Boolean) })).filter((topic) => topic.settings.length),
     ...(github ? [{ id: "github", settings: [] }] : []), ...(connected ? [{ id: "connected", settings: [] }] : []), ...(tokens ? [{ id: "tokens", settings: [] }] : []), ...(agents ? [{ id: "agents", settings: [], href: "/agentes/" }] : []), ...(local ? [] : [{ id: "adoption", settings: [] }])];
 }

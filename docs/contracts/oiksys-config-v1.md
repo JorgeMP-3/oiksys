@@ -12,6 +12,17 @@ no setting can leave the company with nobody to administer it.
 | The portal's server | `GET` and `PUT /api/admin/config` |
 | A module | `GET` and `PUT /api/<module>/v1/config`, if it has settings |
 
+## Company switches for agents
+
+An installed program with a configured agent operation has a boolean `agent_program.<application ID>` in
+group `agent_programs`. Its name is the outside program when there is one. The portal initializes it on for
+existing connections. A missing decision after a change, malformed value or unknown program is off. The
+setting and its audit entry commit under the same administration lock as permissions and approval decisions.
+Only an administrator's session can change it. The administration record shows actor, time, program and both values.
+
+This affects [agents](oiksys-app-reads-v1.md#company-switches) and their pending changes only. It never writes
+personal permissions, grants or connections. On reactivation every authority is checked again.
+
 ## `GET`
 
 403 `{"error": "forbidden"}` if whoever asks does not administer. Otherwise 200:
@@ -59,6 +70,7 @@ Each change is written in the log of the panel with who, when, the previous valu
 | Key | At first | What it does |
 |---|---|---|
 | `administran.roles` | `administrators` of the installation's `roles.json`, or nobody | Only a configured owner can change which roles manage people, roles and settings (`can_manage_roles`). Owners always administer and guests never do. Changes count from the next request |
+| `agent_program.<application ID>` | `true` at first start | Whether agents may use this program. Group `agent_programs` |
 | `mfa.roles` | `[]` | The roles that must use a second factor, besides those who administer |
 | `personas.incluir_clientes` | `false` | Whether guests appear in the list of people. Group `clientes` |
 | `clientes.pueden_entrar` | `true` | Whether guests see their data. With `false`, their `/auth/session` gives `client_access: false` and no projects, and the rest of `/api/` gives 403, from their next request. Their account does not change. Group `clientes` |

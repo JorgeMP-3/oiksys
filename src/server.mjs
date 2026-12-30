@@ -21,6 +21,7 @@ import { aroundModule, writeFrame } from "./frame-person.mjs";
 import { personMenu, preferences } from "./person-menu.mjs";
 import { FRAME_ROOT, frameRoute, usualLocation } from "./frame-entry.mjs";
 import { RoleStore, UUID } from "./roles.mjs";
+import { preparePrograms } from "./agent-programs.mjs";
 import { SettingsStore } from "./admin-settings.mjs";
 import { CompanyError, companyService, roleMenus } from "./company.mjs";
 import { Invitations, InvitationError } from "./invitations.mjs";
@@ -240,7 +241,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     isProxy: config.identity?.isInternalRequest ?? null });
   // Finish the upgrades to membership, client lists and read consent before answering anyone.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open())
-    .then(() => appReads?.prepare()).then(() => true, () => false);
+    .then(() => preparePrograms(db, now)).then(() => appReads?.prepare()).then(() => true, () => false);
   const appReadService = createAppReadService({ store: appReads, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const planeIdentityService = createPlaneIdentityService({ db, services: config.permissions?.services ?? null,

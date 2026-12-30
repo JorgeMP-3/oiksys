@@ -1,6 +1,7 @@
 // Reads by the agent of a person. Neither end of the call takes an address from the agent.
 import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
+import { programs, programState, requireProgram } from "./agent-programs.mjs";
 import { INSTALLED } from "./modules.mjs";
 import { inputOf, resultOf } from "./app-read-schema.mjs";
 import { proposalsFor, mayPropose } from "./task-proposals.mjs";
@@ -166,6 +167,7 @@ export class AppReads {
     const clients = await this.access(tx, call);
     this.check(call);
     if (version(clients) !== call.claims.authorization_version) hidden();
+    await requireProgram(tx, call.op.dueno, call.programVersion);
     return clients;
   }
 
@@ -175,7 +177,10 @@ export class AppReads {
     if (!call || claims.aud !== call.op.dueno || claims.operation !== call.op.id || claims.sub !== call.given.person_id
         || claims.connection_id !== call.given.connection_id || claims.authorization_version !== call.claims.authorization_version) hidden();
     await this.active(call);
-    const clients = await this.context.permissions.snapshot(tx => this.current(tx, call));
+    const clients = await this.context.db.tx(async tx => {
+      await this.context.permissions.lock(tx);
+      return this.current(tx, call);
+    });
     if (this.#calls.get(claims.jti) !== call) hidden();
     return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" },
       authorization_version: claims.authorization_version, valid_until: new Date(claims.exp * 1000).toISOString(),
@@ -187,27 +192,43 @@ export class AppReads {
   async list(given) {
     try {
       await this.active({ given });
-      const operations = await this.context.permissions.snapshot(async tx => {
+      const disabled = new Set();
+      const operations = await this.context.db.tx(async tx => {
+        await this.context.permissions.lock(tx);
         const who = await this.holder(tx, given);
         const grants = await tx.query(`SELECT operation, stamp FROM oiksys_app_read_grants
           WHERE person_id=$1 AND connection_id=$2 AND generation=$3`, [given.person_id, given.connection_id, given.agents_generation]);
-        return [...this.reads.values()].filter(op => permitted(who, op)
-          && grants.some(g => g.operation === op.id && g.stamp === op.stamp)).map(op => op.listed);
+        const available = [];
+        for (const op of this.reads.values()) {
+          if (!permitted(who, op) || !grants.some(g => g.operation === op.id && g.stamp === op.stamp)) continue;
+          if ((await programState(tx, op.dueno)).enabled) available.push(op.listed);
+          else {
+            const [clients, app] = await this.context.permissions.reaches(given.person_id, [["clientes", "leer"], [op.dueno, "leer"]], tx);
+            if (!clients.isDisjointFrom(app)) disabled.add(programs.get(op.dueno).label);
+          }
+        }
+        return available;
       });
       this.check({ given });
-      return { operations };
+      return disabled.size ? { operations, disabled: [...disabled] } : { operations };
     } catch (error) {
       if (error instanceof ContextError && error.status === 404) return { operations: [] };
       throw error;
     }
   }
 
-  async read(given, preparing) {
+  async read(given, preparing, previousVersion) {
     await this.active({ given });
     const op = this.reads.get(given.operation);
     // Only the portal's proposal path supplies preparation details, never an agent input.
     const call = { given, op, preparing };
-    const clients = await this.context.permissions.snapshot(tx => this.access(tx, call));
+    const clients = await this.context.db.tx(async tx => {
+      await this.context.permissions.lock(tx);
+      const allowed = await this.access(tx, call);
+      if (!allowed.length) hidden();
+      call.programVersion = await requireProgram(tx, op.dueno, previousVersion);
+      return allowed;
+    });
     this.check(call);
     const now = this.context.now();
     const { token, claims } = this.signer.issue({ user: { id: given.person_id, member_type: "team", email: null, email_verified: false, language: "es" },
@@ -223,6 +244,11 @@ export class AppReads {
         hidden();
       }
       result = await resultOf(response, op, clients);
+    } catch (error) {
+      // The application may have refused its own identity check after a cut.
+      await this.active(call);
+      await this.context.permissions.snapshot(tx => this.current(tx, call));
+      throw error;
     } finally { this.#calls.delete(claims.jti); }
     await this.active(call);
     await this.context.db.tx(async tx => {

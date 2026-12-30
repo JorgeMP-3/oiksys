@@ -106,6 +106,23 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         await go("/next/");
         const row = page.locator('[data-key="proposals:' + body.id + '"]');
         await row.waitFor();
+        if (!height) {
+          const toggle = async enabled => {
+            const { version } = (await api("/api/admin/config")).body;
+            assert.equal((await api("/api/admin/config", "PUT", { version, values: { "agent_program.plane-tasks": enabled } })).status, 200);
+            await go("/next/");
+            await row.waitFor();
+          };
+          await toggle(false);
+          await row.getByText(/Plane desactivado para agentes/).first().waitFor();
+          await row.locator(".ok-row-main").click();
+          const paused = page.locator(".ok-panel");
+          await paused.getByText(/La empresa ha desactivado Plane/).waitFor();
+          assert.ok(await paused.getByRole("button", { name: "Terminar la tarea" }).isDisabled());
+          assert.ok(await paused.getByRole("button", { name: "Descartar" }).isEnabled());
+          assert.equal(await wide(page), 0);
+          await toggle(true);
+        }
         const mark = "Agente · Nombre sin comprobar · «" + agent + "»";
         assert.ok((await said(row)).includes(mark));
         height ??= (await row.boundingBox()).height;
