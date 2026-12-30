@@ -121,8 +121,8 @@ function operation(m, op, keys) {
   const key = op.id + "@" + op.version;
   check(!keys.has(key), at + ".id");
   keys.add(key);
-  // What is of a person and of no client is only read, and only in an application whose permissions are not by client either.
-  check(plain(op.purpose, 160) && op.por_cliente === m.acceso.por_cliente && (op.por_cliente || op.tipo === "lectura") && typeof op.datos_personales === "boolean", at);
+  // The only personal change is a reply to one letter in a personal mailbox.
+  check(plain(op.purpose, 160) && op.por_cliente === m.acceso.por_cliente && (op.por_cliente || op.tipo === "lectura" || key === "mail.reply@1" && m.servidor.correo) && typeof op.datos_personales === "boolean", at);
   check(Object.hasOwn(m.acceso.acciones, "leer") && Array.isArray(op.permisos) && op.permisos.length === 1, at + ".permisos");
   return key;
 }
@@ -190,16 +190,24 @@ function agentAction(m, op, keys, endpoint) {
   const at = "agent_operations";
   fields(op, at, ["id", "version", "dueno", "tipo", "purpose", "permisos", "por_cliente", "datos_personales",
     "input", "prepare", "do", "check", "leaves", "undo", "shows", "maxItems"], ["salida"]);
-  operation(m, op, keys);
+  const key = operation(m, op, keys);
   const own = Object.keys(m.acceso.acciones).find(action => action !== "leer" && op.permisos[0] === m.nombre + ":" + action);
   check(own, at + ".permisos");
-  check(actionInput(op.input, own, at + ".input") >= 1, at + ".input");
+  const named = actionInput(op.input, own, at + ".input");
   const paths = [op.prepare, op.do, op.check];
   check(paths.every(path => endpoint(path) && path !== m.servidor.salud) && new Set(paths).size === 3, at + ".prepare");
   // Undoing is not offered yet. It has its place, so that saying yes to it later is only one more value.
   check(op.undo === false, at + ".undo");
   check(unique(op.shows, what => ["title", "who", "due", "labels", "text"].includes(what)) && op.shows.includes("title"), at + ".shows");
   check(whole(op.maxItems, 40), at + ".maxItems");
+  if (key === "mail.reply@1") {
+    const field = (name, length) => op.input[name]?.type === "string" && op.input[name].maxLength === length && !op.input[name].optional;
+    check(!op.por_cliente && m.servidor.correo && own === "responder" && op.datos_personales && op.leaves === true && !("salida" in op)
+      && op.maxItems === 1 && op.shows.includes("text") && Object.keys(op.input).length === 2 && field("ref", 1000) && field("text", 2048)
+      && m.agent_operations.some(one => one.id === "mail.written-by" && one.version === "1" && one.tipo === "lectura"), at);
+    return;
+  }
+  check(named >= 1, at + ".input");
   check(typeof op.leaves === "boolean" && op.leaves === ("salida" in op)
     && (!op.leaves || m.servidor.salida?.clave.de === "persona"), at + ".leaves");
   if (!op.leaves) return;

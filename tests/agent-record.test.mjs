@@ -10,7 +10,7 @@ import { validate } from "../devkit/tests/schema.mjs";
 import { companyWithTasks } from "../test-support/company-with-tasks.mjs";
 
 const start = await companyWithTasks({ after }, { beside: "appointments" }), office = t => agentsOffice(t, start);
-const { folded } = await import("../src/agent-record.mjs");
+const { askedLines, changeLines, folded } = await import("../src/agent-record.mjs");
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const askedOf = body => body.asked.lines.map(one => [one.app.name, one.clients.map(client => client.name), one.times]);
 const { paths } = JSON.parse(await readFile(new URL("../openapi/bff.v1.json", import.meta.url), "utf8"));
@@ -81,6 +81,13 @@ test("nobody said yes in its day, it stopped being valid before, or the company 
 test("the yes of now is being done until a minute has gone by", () => {
   const rows = [{ proposal_id: "a", event: "prepared", at: 0 }, { proposal_id: "a", event: "approved", at: 1000 }];
   assert.deepEqual([30_000, 62_000].map(now => folded(rows, now)[0].state), ["doing", "unknown"]);
+});
+
+test("the letters that an agent read and the reply that it prepared have no client, and nobody finds them here", () => {
+  const sees = () => new Map([["cl_a", "Librería Faro"]]), row = { person: "p", agent: "a", at: 0 };
+  assert.deepEqual(askedLines([{ ...row, day: "2026-12-30", operation: "mail.written-by@1", clients: "[]", times: 1 }], sees), []);
+  const [reply] = folded([{ ...row, proposal_id: "r", event: "prepared", action: "mail.reply@1", parts: [{ client_id: null, things: 1, over: false, made: 0, unknown: 0, at: null }] }], 0);
+  assert.deepEqual(changeLines([reply], sees), []);
 });
 
 test("a client taken away goes from what was asked and from the changes, for its person and for whoever administers, and nothing says that there was one", async t => {

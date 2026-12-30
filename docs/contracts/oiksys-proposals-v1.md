@@ -78,6 +78,10 @@ Whoever installs reads it too.
 `review-app`, `add-app` and `update-app` show all of it before asking. Each change gets its random identifier in
 `read_instances`, as the reads do, so a package that alters the card starts again without anybody's consent.
 
+### A personal reply
+
+The only action with `por_cliente: false` is [mail.reply@1](oiksys-mail-v1.md#preparing-a-reply). It requires `servidor.correo`, leaves through the mail service, has no `salida` or project, and takes exactly two strings, `ref` and `text`. It needs no client permission. It needs both mail permissions (`leer` and `responder`), a writing agent and both original grants. A fresh grant cannot revive a draft. It has one part, with `client: null`, `reply: {from, to, check, ready}` and the complete text. The agent gets the name of the operation as subject and an empty client list.
+
 ## 2. Consent and preparation
 
 In «Mi perfil» each change has its own switch on each connection, and starts off. The agent needs the

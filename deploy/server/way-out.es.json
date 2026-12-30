@@ -62,6 +62,7 @@
   "oldKeys": "Ya hay datos de una salida anterior. Revísalos antes de conectar esta aplicación.",
   "conflict": "Hay permisos guardados para una acción nueva. Revisa esos permisos antes de actualizar.",
   "goes": "Esta aplicación sale a {program}, en {address}. Solo pide esto, con el permiso que va entre paréntesis:",
+  "mailReply": "La persona revisa el texto y la dirección en Inicio. Solo puede responder a quien le escribió, desde su propio buzón.",
   "mailGoes": "Esta aplicación entra en los buzones de {program}, en {address}. Solo lee la bandeja de entrada: no envía, no borra y no marca nada como leído.",
   "mailKey": "Cada persona pone la clave de su buzón, y quien administra la de los buzones de la empresa. Esa clave lo abre todo: que solo se lea lo cumple OikSys. La guarda OikSys, y ni la aplicación ni los agentes la ven nunca.",
   "onlyImaps": "La dirección de --outside para el correo empieza por imaps://, con el nombre del servidor de correo y sin nada detrás.",

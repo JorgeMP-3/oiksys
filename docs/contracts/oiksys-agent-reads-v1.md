@@ -73,6 +73,8 @@ One line for each change, from the two places where one waits for a yes: [one ta
 - **Whether somebody administers is asked again in that same transaction.** Whoever stops while the answer is prepared gets 403.
 - **What is left out is not counted or named.** Whoever administers reads on the page that only the clients they can see are there.
   An owner has no permission to read until somebody gives it, and until then has no lines.
+- **What has no client is not here:** the letters that an agent read in the mailbox of its person, and [the reply](oiksys-proposals-v1.md#a-personal-reply)
+  that it prepared. They belong to that person alone, who has the reply in Inicio.
 - **An agent that was disconnected, or whose person left, stays,** with its name.
 
 ## The answer

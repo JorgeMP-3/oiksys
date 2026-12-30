@@ -50,15 +50,25 @@ export function imap({ address, tls, now = Date.now, look = {} }) {
           return { refs: found.slice(0, most).map((uid) => ({ folder: FOLDER, validity, uid })), complete: found.length <= most && all.length === uids.length };
         },
         /** One letter, whole but for what is attached. It is `gone` if somebody moved or deleted it, or if the server counts again. */
-        async read({ folder, validity: then, uid }) {
+        async read({ folder, validity: then, uid }, reply = false) {
           const one = folder === FOLDER && then === validity && box.exists
-            && await client.fetchOne(String(uid), { uid: true, envelope: true, internalDate: true, bodyStructure: true, headers: ["authentication-results"] }, { uid: true });
+            && await client.fetchOne(String(uid), { uid: true, envelope: true, internalDate: true, bodyStructure: true, headers: ["authentication-results", ...reply ? ["from", "message-id", "references"] : []] }, { uid: true });
           if (!one) throw new Failure("gone");
           const { envelope, internalDate } = one, { text, attachments } = partsOf(one.bodyStructure ?? { type: "text/plain" }), [from = {}, ...more] = envelope?.from ?? [];
           const got = text && (await client.fetchOne(String(uid), { bodyParts: [{ key: text.part, start: 0, maxLength: bytes }] }, { uid: true }))?.bodyParts?.get(text.part);
           const body = got && unpacked(got, text.encoding), letter = { ref: { folder, validity, uid }, conversation: null, at: new Date(internalDate).toISOString() };
           // A letter with the key of this mailbox inside, such as the one that welcomes its owner, is not given to anybody.
           if (has?.(JSON.stringify([envelope, attachments]) + "\n") || body && has?.(Buffer.concat([body, Buffer.from("\n")]))) return { ...letter, secret: true };
+          if (reply && !more.length && from.address === lineOf(from.address, 254)) {
+            // An envelope may have been shortened or repaired. Only accept one unambiguous original From.
+            const headers = one.headers.toString().replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/);
+            const values = name => headers.filter(line => line.toLowerCase().startsWith(name + ":")).map(line => line.slice(name.length + 1).trim());
+            const [author, ...others] = values("from"), [id, ...ids] = values("message-id");
+            if (author && !others.length && (author === from.address || /^[^<>@,]*<[^<>]+>$/.test(author) && author.endsWith("<" + from.address + ">"))
+              && !ids.length && id && id.length <= 254 && /^<[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+>$/.test(id)) {
+              letter.thread = { id, references: values("references").join(" ").split(/\s+/).filter(value => /^<[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+>$/.test(value) && value.length <= 254).slice(-20) };
+            }
+          }
           return { ...letter, from: { name: lineOf(from.name, 200), address: lineOf(from.address, 254) }, ...senderCheck(more.length ? null : from.address, one.headers, receiver),
             subject: lineOf(envelope?.subject, 300), text: body ? readable(body, { ...text, truncated: got.length >= bytes }) : null, attachments };
         },

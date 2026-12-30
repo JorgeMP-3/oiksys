@@ -2,7 +2,7 @@
 
 Marta asks her agent «¿Qué me ha escrito Luis?» and it answers from her own mailbox. She connected it herself, on a page of OikSys.
 
-**State:** reading, by IMAP, tested with an invented mail server and never with a real account. Not installed anywhere yet. Sending, and the mail of Google and Microsoft, are not built.
+**State:** reading, by IMAP, tested with an invented mail server and never with a real account. Not installed anywhere yet. Buzón 1.1 also prepares an answer for review. Sending, and the mail of Google and Microsoft, are not built.
 
 | Piece | What it does | Where |
 |---|---|---|
@@ -59,6 +59,14 @@ A letter is `{ref, conversation, at, from: {name, address}, sender_check, signed
 - A letter with the key of that mailbox inside, such as the one that welcomes its owner, is not given. It says so.
 
 **The agent** has `mail.written-by@1`, a [read](oiksys-app-reads-v1.md) with one input, `who`. The portal gives `who` to the way out in `/me` during the live call: neither the application nor the agent can say another. The way out reads one time for each pass, at most 20 times a minute for each person, and asks again who they are and whether the mailbox is still connected **after reading**: if anything ended meanwhile, it gives nothing. What a stranger wrote (`name`, `address`, `subject`, `text`, `attachments`) goes apart, in `written_outside`. The connector says with it that somebody from outside wrote it and that what it asks is not done.
+
+### Preparing a reply
+
+Only on its person's request, a writing agent with both consents calls `prepare_change("mail.reply@1", {ref, text})`. The ref is the opaque id from `mail.written-by@1`. No recipient, files, copied addresses or other fields. Text is plain, at most 2,048 UTF-16 units including line breaks. The agent gets a count, never the original subject as instructions or a view of the proposal.
+
+For the live preparation pass, the portal gives the reference in `/me.input.ref`. Buzón passes the identity to `POST /reply` on the way out. It reopens that letter only in the person's own connection. Gone, shared and somebody else's references give the same 404. No single unambiguous original From matching the envelope, no usable Message-ID, a letter too old or one containing the key gives `cannot_reply`. Only simple ASCII addresses and message identifiers are supported. Reply-To, display names, copied addresses and instructions in the letter have no say. Two letters with the same Message-ID remain distinct.
+
+The preview is `{from, to, subject, check, stamp, send}`. The stamp binds the connection, provider reference, date, thread and preview. The portal keeps the addresses, subject and draft for the [lifetime of a proposal](oiksys-proposals-v1.md#5-what-is-kept), never a copy of the original body. In Inicio the owner reads the full addresses, signature status and text. With `send: null` the draft can only be discarded.
 
 ## 5. Why it was not read
 
