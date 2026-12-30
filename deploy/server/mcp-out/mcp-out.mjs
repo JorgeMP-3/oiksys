@@ -1,0 +1,477 @@
+// The way out of a program that has an MCP of its own (docs/contracts/oiksys-outside-mcp-v1.md). It is the only one with the keys of the people, and it is also
+// the application: it answers what the portal asks for, and serves the page where a person connects their account. What it does is in the card of the
+// program, and only the actions that whoever administers accepted go through. Nothing of a message, a key or an error of the outside goes to the output.
+import { createCipheriv, createDecipheriv, createHash, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { repeated } from "../way-out/way-out.mjs";
+import { conversation, textOf } from "./client.mjs";
+import { Failure } from "./failure.mjs";
+import t from "./es.mjs";
+
+class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
+const no = (status, code) => { throw new Refused(status, code); };
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, B64 = /^[A-Za-z0-9_-]{43}$/, KEY = /^[\x21-\x7e]{1,4096}$/;
+const DAY = 86400_000, MINUTE = 60_000, PER_MINUTE = 20, SIGNING_IN = 10 * MINUTE, BEGUN = 5;
+const TIMES = { portal: 3000, sign: 8000, work: 9000 };
+const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
+const FILES = ["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name, TYPES[name.split(".").at(-1)], readFileSync(new URL(name, import.meta.url), "utf8")]);
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const part = (text) => JSON.parse(Buffer.from(text, "base64url")), sha = (text) => createHash("sha256").update(text).digest("base64url"), day = (at) => (at ? new Date(at).toISOString() : null);
+
+// ---- What the program wrote, for whoever reads it
+
+const start = (text, most) => (text.length <= most ? text : text.slice(0, most).replace(/[\uD800-\uDBFF]$/, ""));
+/** Without what is not seen or changes the order of what is read. `lines`: with its lines. */
+function cleaned(value, most, lines = false) {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const text = String(value).toWellFormed().replace(/\r\n?/g, "\n").replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (one) => (lines && one === "\n" ? one : " ")).replace(/[\p{Cf}\p{Co}\p{Cn}\u{e0000}-\u{e0fff}]/gu, "");
+  const clean = (lines ? text : text.replace(/\s+/gu, " ")).trim();
+  return clean ? { text: clean.length > most ? start(clean, most - 1) + "…" : clean, cut: clean.length > most } : null;
+}
+/** The field of an answer that the card names, with dots if it is inside another one. */
+const pick = (from, path) => path.split(".").reduce((at, name) => (at !== null && typeof at === "object" && Object.hasOwn(at, name) ? at[name] : undefined), from);
+/** The words of a name, without accents, capitals or the signs that a place has in its name. */
+const plain = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
+const momentOf = (value) => { const at = /^\d{10}(?:\.\d{1,9})?$/.test(String(value)) ? Number(value) * 1000 : typeof value === "string" && /(?:Z|[+-]\d\d:?\d\d)$/.test(value) ? Date.parse(value) : NaN; return Number.isFinite(at) ? at : null; };
+/** The day and the hour in the zone of the company, which the installer gives to each container. */
+const when = (ms) => { const at = new Date(ms), two = (n) => String(n).padStart(2, "0"); return { date: `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`, time: `${two(at.getHours())}:${two(at.getMinutes())}` }; };
+const filled = (say, values) => Object.fromEntries(Object.entries(say).map(([name, value]) => [name, typeof value === "string" && /^\{(?:where|id|text)\}$/.test(value) ? values[value.slice(1, -1)] : value]));
+
+/**
+ * @param {{ manifest: object, issuer: string, jwk: object, credential: string, outside: string, signIn: string[], keep: object, base?: string, times?: object, fetchImpl?: Function }} o
+ *   `outside` and `signIn`, the accepted addresses; `credential`, the one of the application, to ask the portal
+ * @returns the function that answers each request, with `round()`, which looks at every connection
+ */
+export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, keep, base = "http://proxy:8081/internal/", times = {}, fetchImpl = fetch }) {
+  const application = manifest.nombre, path = manifest.ruta.slice(1, -1), card = manifest.servidor.mcp, names = Object.keys(card.actions);
+  const operations = new Map(manifest.agent_operations.map((one) => [one.id + "@" + one.version, one]));
+  const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), authorization = "Bearer " + credential, wait = { ...TIMES, ...times };
+  const authorize = signIn[0] + card.sign_in.authorize, exchange = signIn.at(-1) + card.sign_in.token, back = `${issuer}/${path}/_key/return`;
+  const files = new Map(FILES.map(([name, type, body]) => [name === "page.html" ? "" : name, { type, body: body.replaceAll("{{application}}", application).replaceAll("{{path}}", path) }]));
+  const used = new Map(), spent = new Map(), last = new Map(), signing = new Map(), hide = Buffer.from(hkdfSync("sha256", credential, Buffer.alloc(0), "oiksys.outside-mcp.v1 target", 32));
+  /** What is done with one thing goes one after another. */
+  function inTurn(what, work) {
+    const mine = (last.get(what) ?? Promise.resolve()).then(work, work), done = mine.catch(() => {});
+    last.set(what, done);
+    done.then(() => { if (last.get(what) === done) last.delete(what); });
+    return mine;
+  }
+
+  // ---- Who asks
+
+  function passOf(req, audience) {
+    const token = req.headers["x-oiksys-identity"], [header, claims, signature, ...rest] = String(token ?? "").split(".");
+    let pass;
+    try {
+      const { alg, kid, typ } = part(header), at = Math.floor(now() / 1000), one = part(claims);
+      if (!rest.length && alg === "RS256" && kid === jwk.kid && typ === "oiksys.identity.v1+jwt" && verify("RSA-SHA256", Buffer.from(header + "." + claims), publicKey, Buffer.from(signature, "base64url"))
+        && one.iss === issuer && one.aud === audience && UUID.test(one.sub) && [one.iat, one.exp].every(Number.isSafeInteger) && one.iat === one.nbf && one.nbf <= at && one.exp > one.iat && one.exp - one.iat <= 15) pass = one;
+    } catch { /* not a pass */ }
+    if (!pass) no(401, "authentication_required");
+    if (pass.member_type !== "team") no(403, "forbidden");
+    if (pass.exp * 1000 <= now()) no(401, "expired");
+    return { ...pass, token };
+  }
+  async function portal(route, headers) {
+    const response = await fetch(base + route, { headers, signal: AbortSignal.timeout(wait.portal) }).catch(() => no(503, "unavailable"));
+    if (!response.ok) {
+      await response.body?.cancel();
+      no(...(headers["X-Oiksys-Identity"] && [401, 403, 404, 409].includes(response.status) ? [403, "forbidden"] : [503, "unavailable"]));
+    }
+    return response.json().catch(() => no(503, "unavailable"));
+  }
+  /** What the portal knows of a person now. An answer that is not whole is none. */
+  async function person(id) {
+    const said = await portal("permisos/v1/personas/" + id, { authorization });
+    if (said?.user_id !== id || !["team", "client", null].includes(said.member_type) || !said.permisos || !(said.agents_generation === null || UUID.test(said.agents_generation))) no(503, "unavailable");
+    return { generation: said.agents_generation, may: said.member_type === "team" && said.permisos[application]?.leer === "*" };
+  }
+  /** Who asks and what, from the portal and while the call goes on: the agent cannot say another thing. */
+  async function live(pass) {
+    const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
+    if (me?.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version || !UUID.test(me.agents_generation) || pass.exp * 1000 <= now()) no(403, "forbidden");
+    return me;
+  }
+  /** One pass is good for one call. */
+  function once(pass) {
+    for (const [one, until] of used) if (until <= now()) used.delete(one);
+    if (!UUID.test(pass.jti) || used.has(pass.jti)) no(403, "forbidden");
+    used.set(pass.jti, pass.exp * 1000);
+  }
+  function charge(id) {
+    const at = now(), recent = (spent.get(id) ?? []).filter((one) => at - one < MINUTE);
+    for (const [one, those] of spent) if (at - those.at(-1) >= MINUTE) spent.delete(one);
+    if (recent.length >= PER_MINUTE) throw new Failure("try_later");
+    spent.set(id, [...recent, at]);
+  }
+
+  // ---- How a connection ends
+
+  function end(one, reason, by = null) {
+    // The program goes on letting OikSys in until its owner takes that away there.
+    if (one.state === "connected") keep.leave(one, reason);
+    keep.remove(one);
+    keep.note(by, "disconnected", reason);
+  }
+  /** The account of a person, once it is known that nothing has ended since they connected it. */
+  function alive(id, generation) {
+    const one = keep.own(id);
+    if (one && one.generation !== generation) { end(one, "access_ended"); return null; }
+    return one;
+  }
+  const stateOf = (one) => (!keep.registration() ? "not_ready" : !one ? "not_connected" : one.state === "refused" || one.until <= now() || !keep.keysOf(one) ? "reconnect" : "connected");
+  /** Looks at everybody. If the portal does not answer whole, nothing is erased. */
+  async function round() {
+    for (const { person: who } of keep.connections()) await inTurn(who, async () => {
+      const said = await person(who).catch(() => null), one = keep.own(who);
+      if (!one || !said) return;
+      if (one.generation !== said.generation) end(one, "access_ended");
+      else if (!said.may) end(one, "no_permission");
+      else if (one.until <= now()) end(one, "a_year");
+    });
+    keep.tidy();
+    keep.rounded();
+  }
+
+  // ---- The keys
+
+  /** Asks for keys where they are given. `refused`: the program said no, and asking again is of no use. */
+  async function keysFrom(form, signal) {
+    const registered = keep.registration(), secret = registered && keep.secretOf(registered);
+    if (!secret) throw new Failure("not_ready");
+    let said;
+    try {
+      const response = await fetchImpl(exchange, { method: "POST", redirect: "manual", signal, headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ ...form, client_id: registered.client, client_secret: secret, resource: outside }).toString() });
+      if (response.status === 429 || response.status >= 500 || response.status >= 300 && response.status < 400 || response.status < 200) { await response.body?.cancel(); throw Error(); }
+      said = JSON.parse(await textOf(response));
+      if (!response.ok) return { refused: true };
+    } catch { throw new Failure("unreachable"); }
+    const { access, refresh, expires, account, name } = card.sign_in.answer, key = pick(said, access), again = refresh && pick(said, refresh), seconds = Number(expires && pick(said, expires));
+    if (typeof key !== "string" || !KEY.test(key)) return { refused: true };
+    return { keys: { access: key, refresh: typeof again === "string" && KEY.test(again) ? again : null, ends: seconds > 0 ? now() + seconds * 1000 : null },
+      account: cleaned(account && pick(said, account), 200)?.text ?? null, name: cleaned(name && pick(said, name), 200)?.text ?? null };
+  }
+  /** The key of a person, renewed if it has ended or if the program has just refused `old`. One request at a time: the one before is good once. */
+  const accessOf = (one, signal, old = null) => inTurn(one.person, async () => {
+    if (keep.own(one.person)?.id !== one.id || keep.own(one.person).state !== "connected") throw new Failure("reconnect");
+    const keys = keep.keysOf(one);
+    if (!keys) throw new Failure("reconnect");
+    if (keys.access !== old && (!keys.ends || keys.ends - MINUTE > now())) return keys;
+    const said = keys.refresh ? await keysFrom({ grant_type: "refresh_token", refresh_token: keys.refresh }, signal) : { refused: true };
+    if (said.refused) { keep.refused(one); keep.note(null, "refused", one.id); throw new Failure("reconnect"); }
+    const fresh = { ...said.keys, refresh: said.keys.refresh ?? keys.refresh };
+    // On the disk before it is used: the one before is no longer good.
+    keep.renewed(one, fresh);
+    return fresh;
+  });
+
+  // ---- One operation in the program
+
+  /** Enters with the account of a person, and gives `work` the conversation once every action of the operation is the one that was accepted. */
+  async function inside(one, actions, signal, work) {
+    if (stateOf(one) !== "connected") throw new Failure(stateOf(one));
+    const secret = keep.secretOf(keep.registration());
+    const enter = async (keys) => {
+      const ours = [keys.access, keys.refresh, secret].filter(Boolean).map((key) => (text) => repeated(key)(text));
+      const talk = conversation({ address: outside, access: keys.access, signal, fetchImpl, has: (text) => ours.some((has) => has(text)) });
+      await talk.open();
+      return talk;
+    };
+    let keys = await accessOf(one, signal), talk;
+    // The program refuses a key at the door, before anything is asked: only there is it renewed and tried again, once.
+    try { talk = await enter(keys); } catch (error) {
+      if (error.code !== "reconnect") throw error;
+      keys = await accessOf(one, signal, keys.access);
+      talk = await enter(keys).catch((again) => { if (again.code === "reconnect") { keep.refused(one); keep.note(null, "refused", one.id); } throw again; });
+    }
+    const found = await talk.actions();
+    look(found);
+    const known = keep.actions();
+    if (!actions.every((name) => found.has(name) && known.get(name)?.state === "on" && known.get(name).accepted.print === found.get(name).print)) throw new Failure("action_closed", { undone: true });
+    return work(talk);
+  }
+  /** Keeps what the program says of its actions. What changed closes for everybody. */
+  function look(found) { for (const name of keep.saw(found, names)) keep.note(null, "action_changed", name); }
+  const rowsOf = (said, list) => { const rows = pick(said, list); if (!Array.isArray(rows) || !rows.every((row) => row && typeof row === "object")) throw new Failure("unreachable"); return rows; };
+  /** The places of this person, as the program calls them, among which `find` looks. */
+  async function placesOf(talk, { action, say, list, id, name }, where) {
+    return rowsOf(await talk.call(action, filled(say, { where })), list).flatMap((row) => {
+      const key = pick(row, id), called = cleaned(pick(row, name), 200)?.text;
+      return ["string", "number"].includes(typeof key) && String(key).length <= 200 && called ? [{ id: key, name: called }] : [];
+    });
+  }
+  /** The place that a person means: the one with that whole name, or the only one that has those words. */
+  async function placeOf(talk, find, where) {
+    const all = await placesOf(talk, find, where), asked = plain(where), whole = all.filter((one) => plain(one.name) === asked);
+    const fit = !asked ? [] : whole.length ? whole : all.filter((one) => ` ${plain(one.name)} `.includes(` ${asked} `));
+    if (fit.length !== 1) throw new Failure(fit.length ? "several" : "no_match");
+    return fit[0];
+  }
+  const actionsOf = (op) => [op.mcp.find, op.mcp.read ?? op.mcp.send].map(({ action }) => action);
+  const within = (closed, most) => AbortSignal.any([closed, AbortSignal.timeout(most)]);
+  const failureOf = (error) => { if (error instanceof Refused) throw error; return error instanceof Failure ? error : new Failure("unreachable"); };
+  /** Whether it is still the same connection at the end. */
+  const same = (one) => { const current = keep.own(one.person); return current?.id === one.id && stateOf(current) === "connected"; };
+
+  // ---- What an agent reads
+
+  async function read(pass, op, closed) {
+    const operation = pass.operation, none = (status) => ({ operation, status, items: [] });
+    if (pass.canal !== "agent") no(403, "forbidden");
+    once(pass);
+    const me = await live(pass), where = me.input?.where, one = alive(pass.sub, me.agents_generation);
+    if (typeof where !== "string" || !where.trim()) no(403, "forbidden");
+    if (stateOf(one) !== "connected") return none(stateOf(one));
+    const { read: how, find } = op.mcp, { fields, maxItems } = op.output;
+    let place, rows, more;
+    try {
+      charge(pass.sub);
+      ({ place, rows, more } = await inside(one, actionsOf(op), within(closed, wait.work), async (talk) => {
+        const place = await placeOf(talk, find, where), said = await talk.call(how.action, filled(how.say, { where, id: place.id }));
+        return { place, rows: rowsOf(said, how.list), more: how.more ? Boolean(pick(said, how.more)) : false };
+      }));
+      if (rows.some((row) => momentOf(pick(row, how.at)) === null)) throw new Failure("unreachable");
+    } catch (error) { return none(failureOf(error).code); }
+    // Between what was read and whoever asked for it, everything is asked again.
+    const after = await live(pass);
+    if (alive(pass.sub, after.agents_generation)?.id !== one.id || !same(one)) return none("reconnect");
+    const since = now() - how.days * DAY, all = rows.map((row) => ({ row, at: momentOf(pick(row, how.at)) })).filter(({ at }) => at >= since).sort((a, b) => a.at - b.at);
+    const items = all.slice(-maxItems).map(({ row, at }) => {
+      const texts = Object.entries(how.fields).map(([name, from]) => [name, cleaned(pick(row, from), fields[name].maxLength, true)]);
+      return { ...when(at), note: texts.some(([, one_]) => one_?.cut) ? t.cut : null, where: place.name, ...Object.fromEntries(texts.map(([name, one_]) => [name, one_?.text ?? null])) };
+    });
+    return { operation, status: more || all.length > maxItems ? "incomplete" : "complete", items };
+  }
+
+  // ---- What its person says yes to
+
+  /** A place, for the portal to keep without reading it, and of no use to anybody else. */
+  function targetOf(who, one, place) {
+    const nonce = randomBytes(12), cipher = createCipheriv("aes-256-gcm", hide, nonce).setAAD(Buffer.from(who)), body = Buffer.concat([cipher.update(JSON.stringify([one.id, place.id, place.name])), cipher.final()]);
+    return Buffer.concat([nonce, cipher.getAuthTag(), body]).toString("base64url");
+  }
+  function placeIn(who, target) {
+    try {
+      const bytes = Buffer.from(target, "base64url"), decipher = createDecipheriv("aes-256-gcm", hide, bytes.subarray(0, 12)).setAAD(Buffer.from(who)).setAuthTag(bytes.subarray(12, 28));
+      const [connection, id, name] = JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]));
+      return { connection, id, name };
+    } catch { return no(403, "forbidden"); }
+  }
+  async function prepare(pass, op, closed) {
+    once(pass);
+    const me = await live(pass), where = me.input?.where, one = alive(pass.sub, me.agents_generation);
+    if (typeof where !== "string" || !where.trim()) no(403, "forbidden");
+    if (stateOf(one) !== "connected") no(409, stateOf(one));
+    let place;
+    try {
+      charge(pass.sub);
+      place = await inside(one, actionsOf(op), within(closed, wait.work), (talk) => placeOf(talk, op.mcp.find, where));
+    } catch (error) { no(409, failureOf(error).code); }
+    const after = await live(pass);
+    if (alive(pass.sub, after.agents_generation)?.id !== one.id || !same(one)) no(409, "reconnect");
+    return { account: one.name, where: place.name, target: targetOf(pass.sub, one, place) };
+  }
+  const receipt = (pass) => { const result = keep.outcome(pass.approved_part, pass.sub); return { done: true, items: [result === "sent" ? "done" : result ?? "none"] }; };
+  async function send(pass, op, closed) {
+    once(pass);
+    const me = await live(pass), { approval, agents_generation: generation } = me, id = pass.approved_part, seal = approval?.seal?.[0];
+    if (approval?.id !== pass.approval || approval.part !== id || approval.operation !== pass.operation || approval.client !== null || approval.seal?.length !== 1
+      || typeof seal?.target !== "string" || typeof seal.text !== "string" || !seal.text.trim() || seal.text.length > op.input.text.maxLength) no(403, "forbidden");
+    // It was asked for before: only what was written down then can be said.
+    if (keep.outcome(id, pass.sub)) return receipt(pass);
+    const place = placeIn(pass.sub, seal.target), one = alive(pass.sub, generation);
+    if (stateOf(one) !== "connected") no(409, stateOf(one));
+    if (one.id !== place.connection || place.name !== seal.where || one.name !== seal.account) no(409, "changed");
+    try {
+      await inside(one, actionsOf(op), within(closed, wait.work), async (talk) => {
+        // Their yes was for a place with that name. If it is called another way or is not theirs any more, it is not what they read.
+        if (!(await placesOf(talk, op.mcp.find, place.name)).some((now_) => now_.id === place.id && now_.name === place.name)) no(409, "changed");
+        const fresh = await live(pass);
+        if (fresh.agents_generation !== generation || JSON.stringify(fresh.approval) !== JSON.stringify(approval) || closed.aborted) no(403, "forbidden");
+        if (!same(one)) no(409, "changed");
+        // From here on nobody knows, until the program says that it is there.
+        if (!keep.claim(id, pass.sub)) no(409, "already_asked");
+        await talk.call(op.mcp.send.action, filled(op.mcp.send.say, { where: place.name, id: place.id, text: seal.text }));
+        keep.settled(id, "sent");
+      });
+    } catch (error) {
+      const known = keep.outcome(id, pass.sub);
+      // The program refused the request itself, so it did nothing with it.
+      if (known === "unknown" && error instanceof Failure && error.undone) keep.settled(id, "none");
+      else if (known) return receipt(pass);
+      if (error instanceof Refused) throw error;
+      const { code } = failureOf(error);
+      no(409, code === "unreachable" ? "unavailable" : code);
+    }
+    return receipt(pass);
+  }
+  async function operate(req, closed) {
+    const pass = passOf(req, application), op = operations.get(pass.operation), [route] = req.url.split("?");
+    if (!op || !UUID.test(pass.connection_id) || pass.herramienta !== undefined || pass.intento !== undefined) no(403, "forbidden");
+    if (op.tipo === "lectura") return req.method === "GET" && route === op.path ? read(pass, op, closed) : no(403, "forbidden");
+    if (pass.canal === "agent" && req.method === "POST" && route === op.prepare) return prepare(pass, op, closed);
+    if (pass.canal !== "approved" || !UUID.test(pass.approval) || !UUID.test(pass.approved_part)) no(403, "forbidden");
+    if (req.method === "GET" && req.url === op.check + "?id=" + pass.approved_part) return receipt(pass);
+    return req.method === "POST" && route === op.do ? send(pass, op, closed) : no(403, "forbidden");
+  }
+
+  // ---- The page of the key
+
+  async function bodyOf(req, ...fields) {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) { if ((size += chunk.length) > 16384) no(413, "too_large"); chunks.push(chunk); }
+    try {
+      const body = JSON.parse(Buffer.concat(chunks));
+      if (body && typeof body === "object" && Object.keys(body).length === fields.length && fields.every((name) => Object.hasOwn(body, name))) return body;
+    } catch { /* the same as a body of another shape */ }
+    return no(422, "invalid_request");
+  }
+  const about = (id, generation, administers) => { const one = alive(id, generation); return { schema_version: "oiksys.outside-mcp.v1", program: card.programa, state: stateOf(one), account: one?.name ?? null, since: day(one?.since), until: day(one?.until), administers }; };
+
+  /** The address to open. Only the tab that has the secret of this mark can end what begins here. */
+  function begin(who, generation, { mark }) {
+    const registered = keep.registration();
+    if (!registered) no(409, "not_ready");
+    if (typeof mark !== "string" || !B64.test(mark)) no(422, "invalid_request");
+    for (const [one, { until }] of signing) if (until <= now()) signing.delete(one);
+    const own = [...signing].filter(([, one]) => one.who === who);
+    if (own.length >= BEGUN) signing.delete(own[0][0]);
+    const state = randomBytes(32).toString("base64url"), verifier = randomBytes(32).toString("base64url");
+    signing.set(state, { who, generation, mark, verifier, client: registered.id, until: now() + SIGNING_IN });
+    return { go: authorize + "?" + new URLSearchParams({ response_type: "code", client_id: registered.client, redirect_uri: back, scope: card.sign_in.scope, state, code_challenge: sha(verifier), code_challenge_method: "S256", resource: outside }) };
+  }
+  async function finish(who, generation, { code, state, secret }) {
+    const begun = typeof state === "string" ? signing.get(state) : null;
+    if (!begun || begun.who !== who || typeof secret !== "string" || begun.mark !== sha(secret)) no(409, "sign_in_over");
+    // Once, whatever comes out of it.
+    signing.delete(state);
+    if (begun.until <= now() || begun.generation !== generation || keep.registration()?.id !== begun.client) no(409, "sign_in_over");
+    if (typeof code !== "string" || !KEY.test(code)) no(422, "refused");
+    await inTurn(who, async () => {
+      const said = await keysFrom({ grant_type: "authorization_code", code, redirect_uri: back, code_verifier: begun.verifier }, AbortSignal.timeout(wait.sign)).catch(() => no(503, "outside_unavailable"));
+      if (said.refused) no(422, "refused");
+      // It has taken a while outside: whoever left meanwhile is not connected.
+      const current = await person(who);
+      if (!current.may || current.generation !== generation) no(403, "forbidden");
+      const holder = said.account && keep.holder(said.account);
+      if (holder && holder.person !== who) { keep.note(who, "account_taken"); no(409, "account_taken"); }
+      const before = keep.own(who);
+      if (before && before.account !== said.account && before.state === "connected") keep.leave(before, "replaced");
+      keep.connect({ person: who, generation, account: said.account, name: said.name, keys: said.keys });
+      keep.note(who, "connected");
+    });
+    // So that whoever administers has them to read. If it fails, the first question asks again.
+    await lookAs(who).catch(() => {});
+  }
+  /** Asks for the list of actions with the account of this person, or gives null: they have none. */
+  async function lookAs(who) {
+    const one = keep.own(who);
+    if (stateOf(one) !== "connected") return null;
+    let found = null;
+    await inside(one, [], AbortSignal.timeout(wait.sign), async (talk) => { found = await talk.actions(); });
+    return found;
+  }
+  const shown = (one) => {
+    if (!one) return null;
+    let schema = null;
+    try { schema = JSON.parse(one.schema); } catch { /* it is shown as it is */ }
+    const fields = schema && typeof schema.properties === "object" && schema.properties ? Object.entries(schema.properties).slice(0, 40) : [], needed = Array.isArray(schema?.required) ? schema.required : [];
+    return { description: cleaned(one.description, 4000, true)?.text ?? "", asks: fields.map(([name, spec]) => ({ name: cleaned(name, 200)?.text ?? "", type: cleaned(Array.isArray(spec?.type) ? spec.type.join(", ") : spec?.type ?? "", 60)?.text ?? null, required: needed.includes(name), description: cleaned(spec?.description, 1000)?.text ?? null })), schema: cleaned(one.schema, 16000)?.text ?? "" };
+  };
+  async function actions(who) {
+    // `found`: what there is at this moment. Without an account of whoever administers, what was seen last.
+    const found = await lookAs(who).catch(() => null), known = keep.actions(), listed = keep.listed();
+    return { schema_version: "oiksys.outside-mcp.v1", program: card.programa, seen_at: day(listed?.at), others: listed?.others ?? null, actions: names.map((name) => {
+      const one = known.get(name), missing = Boolean(one && found && !found.has(name)), state = !one ? "unseen" : missing ? "missing" : one.state;
+      return { name, words: card.actions[name].words, writes: card.actions[name].writes, state, print: !one || missing ? null : one.seen.print, accepted_at: day(one?.accepted_at),
+        now: !one || missing ? null : shown(one.seen), before: ["changed", "missing"].includes(state) ? shown(one.accepted) : null };
+    }) };
+  }
+  function turn(who, name, { on, print }) {
+    const one = keep.actions().get(name);
+    if (!Object.hasOwn(card.actions, name) || !one) no(404, "not_found");
+    if (on === false) { keep.close(name); keep.note(who, "action_off", name); return; }
+    if (on !== true) no(422, "invalid_request");
+    // Their yes is for what they read.
+    if (print !== one.seen.print) no(409, "changed");
+    keep.accept(name);
+    keep.note(who, "action_on", `${name} ${print}`);
+  }
+  async function keyPage(req, route) {
+    const pass = passOf(req, "clave:" + application), by = pass.sub, api = `/api/${path}/_key/`, page = `/${path}/_key/`, { method } = req;
+    if (["canal", "herramienta", "intento", "approval", "membership_check"].some((claim) => Object.hasOwn(pass, claim))) no(403, "forbidden");
+    if (route.startsWith(page)) {
+      // Whoever comes back from the program finds the same page, that ends what it began.
+      const name = route.slice(page.length), file = files.get(name === "return" ? "" : name) ?? no(404, "not_found");
+      if (!["GET", "HEAD"].includes(method)) no(405, "method_not_allowed");
+      return { status: 200, type: file.type, body: file.body, headers: { "content-security-policy": CSP, "x-content-type-options": "nosniff" } };
+    }
+    const [me, { may, generation }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), person(by)]);
+    if (me?.user?.id !== by || me.user.member_type !== "team" || !may || !generation) no(403, "forbidden");
+    const administers = me.capabilities?.manage_people === true, [what, name, ...rest] = route.slice(api.length).split("/");
+    if (rest.length) no(404, "not_found");
+    if (what === "me" && name === undefined) {
+      if (method === "POST") return json(200, begin(by, generation, await bodyOf(req, "mark")));
+      if (method === "PUT") await finish(by, generation, await bodyOf(req, "code", "state", "secret"));
+      else if (method === "DELETE") await inTurn(by, async () => { const one = keep.own(by); if (one) end(one, "disconnected", by); });
+      else if (method !== "GET") no(405, "method_not_allowed");
+      return json(200, about(by, generation, administers));
+    }
+    if (!["registration", "actions"].includes(what)) no(404, "not_found");
+    if (!administers) no(403, "forbidden");
+    if (what === "actions") {
+      if (name !== undefined) {
+        if (method !== "PUT") no(405, "method_not_allowed");
+        turn(by, decodeURIComponent(name), await bodyOf(req, "on", "print"));
+      } else if (method !== "GET") no(405, "method_not_allowed");
+      return json(200, await actions(by));
+    }
+    if (name !== undefined) no(404, "not_found");
+    if (method === "PUT") {
+      const { client_id: client, client_secret: secret } = await bodyOf(req, "client_id", "client_secret");
+      if (![client, secret].every((one) => typeof one === "string" && /^[\x21-\x7e]{1,512}$/.test(one.trim()))) no(422, "invalid_request");
+      // The keys of the people are of the registration of before.
+      if (keep.registration() && keep.registration().client !== client.trim()) for (const one of keep.connections()) end(one, "registration", by);
+      keep.register(client.trim(), secret.trim());
+      keep.note(by, "registered");
+    } else if (method !== "GET") no(405, "method_not_allowed");
+    const registered = keep.registration();
+    return json(200, { schema_version: "oiksys.outside-mcp.v1", client_id: registered?.client ?? null, since: day(registered?.since), return_address: back, steps: card.steps });
+  }
+  const json = (status, body, headers = {}) => ({ status, type: "application/json", body: JSON.stringify(body), headers });
+
+  async function health(req) {
+    // The installer tries it from the network of the application, by the name of its container and with the gateway away: there it only says that it is up.
+    if (req.headers.host === `app-${application}:8080`) return json(200, { ok: true });
+    const ok = await fetch(base + "permisos/v1/personas/00000000-0000-4000-8000-000000000000", { headers: { authorization }, signal: AbortSignal.timeout(wait.portal) }).then(async (one) => { await one.body?.cancel(); return one.ok; }, () => false);
+    return json(ok ? 200 : 503, { ok });
+  }
+  async function answer(req, res) {
+    const [route] = req.url.split("?"), closed = new AbortController(), key = route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`);
+    let out;
+    res.on("close", () => closed.abort());
+    try {
+      if (route === manifest.servidor.salud && req.method === "GET") out = await health(req);
+      else if (key) out = await keyPage(req, route);
+      else {
+        const pass = passOf(req, application);
+        if (pass.canal !== undefined) out = json(200, await operate(req, closed.signal));
+        else if (pass.herramienta !== undefined) no(403, "forbidden");
+        else if (!["GET", "HEAD"].includes(req.method)) no(405, "method_not_allowed");
+        else if (route === manifest.ruta) out = { status: 302, headers: { location: `/${path}/_key/` } };
+        else if (route === manifest.servidor.protegida) out = json(200, { page: `/${path}/_key/` });
+        else no(404, "not_found");
+      }
+    } catch (error) {
+      const { status, code } = error instanceof Refused ? error : { status: 503, code: "unavailable" };
+      // The page of whoever took a while to open it asks for a new pass by itself.
+      if (code === "expired" && ["GET", "HEAD"].includes(req.method) && route.startsWith(`/${path}/_key/`)) out = { status: 302, headers: { location: req.url } };
+      else out = json(status, { error: { code } });
+    }
+    res.writeHead(out.status, { ...(out.type ? { "content-type": out.type } : {}), "cache-control": "private, no-store", ...out.headers }).end(req.method === "HEAD" ? undefined : out.body);
+  }
+  return Object.assign(answer, { round });
+}
