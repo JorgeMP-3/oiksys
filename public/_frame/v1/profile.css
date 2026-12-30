@@ -48,7 +48,7 @@
 .is-agents small { line-height: 1.35; }
 .ok-program-off { display: grid; gap: 0.375rem; margin-block: 0.75rem; font-size: var(--ok-t-small); overflow-wrap: anywhere; }
 .ok-program-off small { padding-left: 0.75rem; border-left: 2px solid var(--ok-line-strong); }
-.is-agents li:has(.ok-program-off) small:has(button) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.is-agents li:has(.ok-program-off) small:has(button) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; max-width: 38rem; }
 @media (max-width: 44.99rem) {
   .is-agents li:has(.ok-program-off) { grid-template-columns: minmax(0, 1fr); }
   .is-agents li:has(.ok-program-off) > button { justify-self: start; }
