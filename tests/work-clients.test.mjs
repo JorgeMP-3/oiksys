@@ -378,7 +378,8 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.ok(!waits.includes("/api/sections/studio") && waits.includes("/api/sections/plan"), waits.join(" "));
       assert.equal(new Set(waits).size, waits.length, waits.join(" "));
       assert.deepEqual(waits.filter((one) => figures.test(one)), [], "the figures of the list are not on screen");
-      assert.ok(asked.length <= 21, `an open client asks ${asked.length} times: ${asked.join(" ")}`);
+      // One of them is what the agents of this person propose of all their clients, that the tiles of the list say too.
+      assert.ok(asked.length <= 22, `an open client asks ${asked.length} times: ${asked.join(" ")}`);
       asked.length = 0;
       await back(page, wide);
       await page.waitForSelector(".ok-client-n");
