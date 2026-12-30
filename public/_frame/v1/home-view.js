@@ -188,8 +188,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
 
   // ── The one that leads ────────────────────────────────────────────────────
   /**
-   * The one that led by itself, once somebody has done something with it, is as if they had opened it: when it is refused it comes back to the
-   * front with its reason, and when it goes by itself, it is said.
+   * The one that led by itself, once somebody has done something with it, is as if they had opened it: when it goes by itself, it is said.
    */
   function keep(row) { const { view, open } = home.state(); if (!isStacked() && open !== row.key) home.go({ view, open: row.key }, { replace: true }); }
   /** What is answered here can be taken back for six seconds (decisions.js). It leaves the list at once, and the next one comes. */

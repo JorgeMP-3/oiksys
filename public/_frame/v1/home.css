@@ -323,9 +323,9 @@
   .ok-work .ok-turn > .ok-row-main { grid-area: 2 / 1 / 3 / -1; }
 }
 /* What has just been done stays at the foot until it is closed: the end of each part can be brought out from under it. */
-@media (min-width: 45rem) and (max-width: 59.99rem), (min-width: 137.5rem) and (min-height: 56.25rem) { .ok-home:has(.ok-done) .ok-lead.is-whole .ok-change-foot { bottom: 3.5rem; } }
+@media (min-width: 45rem) and (max-width: 59.99rem) { .ok-home:has(.ok-done) .ok-lead.is-whole .ok-change-foot { bottom: 3.5rem; } }
 .ok-home:has(.ok-done) > .ok-home-under, .ok-work[data-ok-open] .ok-home:has(.ok-done) > .ok-home-lead > .is-whole { padding-bottom: 11rem; }
-@media (min-width: 60rem) { .ok-home:has(.ok-done) > .ok-turns { padding-bottom: 11rem; scroll-padding-bottom: 5rem; } }
+@media (min-width: 60rem) { .ok-home:has(.ok-done) > .ok-turns { padding-bottom: 11rem; scroll-padding-bottom: 11rem; } }
 @media (max-width: 59.99rem) { .ok-work[data-ok-open] .ok-home:has(.ok-done) > .ok-home-lead { padding-bottom: 11rem; } }
 @media (prefers-reduced-motion: no-preference) {
   .ok-lead { animation: ok-lead-in 0.18s ease-out; }
