@@ -42,7 +42,7 @@ In the example company, [`deploy/example/server.mjs`](../deploy/example/server.m
 | Skills | Not started |
 | Agents | `mcp/`, the door. In the portal, `src/agents.mjs` and `src/agent-cuts.mjs` |
 | Requests | `src/requests.mjs` and, for the agent of a person, `src/requests-agent.mjs` |
-| Record | `src/audit-log.mjs` and, for what the agents read, `src/agent-reads.mjs` |
+| Record | `src/audit-log.mjs` and, for what the agents did, `src/agent-reads.mjs` and `src/agent-record.mjs` |
 
 ## What happens when someone asks for something
 

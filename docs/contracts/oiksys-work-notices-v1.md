@@ -1,0 +1,42 @@
+# Work mail · oiksys.work-notices.v1
+
+An installed portal with its own sign-in and `OIKSYS_BFF_IAM_NOTICES=1` checks every 30 seconds.
+The work itself gives the arrival time. Restarting changes neither that time nor what was already
+opened or sent. There is no copy of an address, question or permission in the queue.
+
+## What waits
+
+- A [question](oiksys-requests-v1.md) for the area that can take it further, a message back to
+  the asker, or a draft answer waiting for somebody else to approve it. A new message or draft is
+  a new turn. Unsent questions and messages, one's own drafts and finished answers do not count.
+- A successful detail read by a person marks only the turn it returned, only for that person.
+  Listing it or reading it through the connector marks nothing.
+- When the first unopened turn has waited ten minutes, all current turns for that person go together.
+  The portal checks membership, role, the active client, current permissions, the linked active
+  account, its [verified address](oiksys-directorio-v1.md) and the preference again on each attempt.
+  Nothing predating verification or re-enabling is sent.
+
+## Mi perfil
+
+`capabilities.work_notices: true` in the session offers `GET /api/bff/v1/work-notices` and
+`PUT` to the same address. Both answer `{"enabled":true}` or `{"enabled":false}`. The former is
+the default. The PUT takes exactly that object, with the usual Origin and CSRF checks. Team members
+with their own login only. No person identifier, query, address or message is accepted.
+
+## Delivery
+
+The [accounts gateway](oiksys-invitaciones-v1.md#the-accounts-gateway) alone has access to SMTP.
+`POST /notice` takes exactly the linked subject UUID and the verified email. It checks the account and
+address again and supplies both the fixed Spanish subject and the HTTPS link to `/pendiente/`.
+No redirect is followed. The link carries no identifier or credential. After sign-in it opens one of
+that person's still actionable notified rows from the last week in Inicio or falls back to Inicio. A forwarded link does
+the same for whoever opened it.
+
+The portal commits a mark per person, item and turn before calling the gateway. No network call
+holds a portal transaction. Only `{"retry":true}` (busy, a connection failure before sending, or a
+temporary SMTP refusal) allows another attempt, after 2, 5 and 15 minutes. After an hour the work
+expires for mail, even across a day offline. A lost reply, an interruption after marking or an
+ambiguous SMTP result can cost one notice. It cannot cause a second one. The gateway has 90 seconds
+for this call and handles account commands separately.
+
+Checked by `tests/work-notices.test.mjs` and `python3 deploy/server/test/work_mail_test.py`.
