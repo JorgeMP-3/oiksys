@@ -10,8 +10,8 @@ export const CLIENTS = [
   { name: "Cocinas Brizal", line: "Cocinas a medida", colour: "#c23a26", logo: "cocinas-brizal", contacts: [contact("03", "Julia Brizal", "Gerencia", "600 000 002", "julia@cocinasbrizal.example")] },
   { name: "Autoescuela Timón", line: "Autoescuela con dos centros", colour: "#0b6e52", logo: "autoescuela-timon", contacts: [contact("04", "Sergio Calvo", "Lleva los horarios", "600 000 003", null)] },
   { name: "Librería Papel de Río", line: "Librería de barrio", colour: "#1c4a86", logo: "libreria-papel-de-rio", contacts: [] },
-  // No logo, and a colour on which white letters cannot be read.
-  { name: "Café de la Plazuela", line: "Café con terraza", colour: "#f2b705", logo: null, contacts: [contact("05", "Pilar Soler", "La encargada", null, "pilar@cafedelaplazuela.example")] },
+  // Without a logo: the page writes its initials.
+  { name: "Café de la Plazuela", line: "Café con terraza", colour: "#5a4636", logo: null, contacts: [contact("05", "Pilar Soler", "La encargada", null, "pilar@cafedelaplazuela.example")] },
 ];
 export const FACES = { "Marta Roble": "marta-gil", "Luis Pardo": "luis-pardo", "Luis Lino": "luis-pardo", "Nora Vidal": "nora-vidal", "Bea Soto": "bea-soto" };
 const WRITER = "Marta Roble";
