@@ -9,7 +9,6 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import timers from "node:timers";
 import timersPromises from "node:timers/promises";
-import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
@@ -20,7 +19,6 @@ import { PlaneLinkError } from "../src/plane-oidc-link.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { IDENTITY_MODULES, createIdentitySigner } from "../src/identity/jwt.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { tar } from "../test-support/tar.mjs";
 import { available, migrate } from "../src/db.mjs";
 import { PermissionsStore, parseServices, tokenHash } from "../src/permissions.mjs";
 import { RoleStore } from "../src/roles.mjs";
@@ -294,8 +292,8 @@ test('Connected sections retain their responses and a lost link cannot serve cac
   }
   const plan = snapshot.find(({ path }) => path === '/api/sections/plan');
   assert.deepEqual(plan.body.areas, ['hoy', 'ofertas', 'recepcion']);
-  // The snapshot includes every section response and excludes variable durations and transport dates. The CSP in it names the example installation's Vista.
-  assert.equal(createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'), '662a22411418368565f9f85b0df0c809f4a4dbf16a4f33d2dc9f6bf7d4250e40');
+  // The snapshot includes every section response and excludes variable durations and transport dates. The portal CSP disables frames.
+  assert.equal(createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'), 'e1b09bae09f65c13030fbdb1c3bfc5e4b657bd3abe9d3d832d5e571ca997def8');
   await store.update(original.id, original.tokens);
   const before = f.plane.length;
   for (const path of paths) {
@@ -721,7 +719,7 @@ test("links through /api/admin/identities: only admin, the actor is the session 
   assert.equal((await (await instance({ oidc: null }))("/api/admin/identities", { headers: { cookie: admin.cookie } })).status, 401);
 });
 
-test("a key of Webs from before the update waits for whoever made it to connect Plane, and says so", async t => {
+test("Webs keys and decisions survive the migration but no longer allow publication", async t => {
   const PROJECT = "00000000-0000-4000-8000-0000000000aa", keys = Object.fromEntries(["workspace", "project", "owner"].map(slug => [slug, randomBytes(32).toString("base64url")]));
   // The database of the previous version, with three keys: of whoever administers in Plane, of the same person for a web
   // of a project that somebody else created, and of an owner. Then the update.
@@ -737,42 +735,20 @@ test("a key of Webs from before the update waits for whoever made it to connect 
     const [, query] = /```sql\n([\s\S]*?)```/.exec(await readFile(new URL("../docs/install.md", import.meta.url), "utf8"));
     assert.deepEqual(await db.query(query), [{ web: "owner", made_by: "Propietaria", in_a_project: false },
       { web: "project", made_by: "Publica", in_a_project: true }, { web: "workspace", made_by: "Publica", in_a_project: false }]);
-    assert.deepEqual(await migrate(db), [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]);
+    assert.deepEqual(await migrate(db), [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58]);
     return db;
   } });
-  let n = 0;
-  const upload = async (slug, key = keys[slug]) => {
-    const response = await f.request(`/api/webs/${slug}/ingest?label=v${++n}&source_type=upload`, { method: "POST", body: gzipSync(tar([{ name: "index.html", data: "<h1>Web</h1>" }])),
-      headers: { authorization: "Bearer " + key, "content-type": "application/gzip" } }), { error } = await response.json();
-    return error ? [response.status, error.code, /Conectar con Plane|generar otra/.exec(error.message)?.[0]] : response.status;
-  };
-  const visit = async cookie => (await (await f.request("/auth/session", { headers: { cookie } })).json());
-  const waits = [401, "token_waits_for_plane", "Conectar con Plane"];
-  assert.deepEqual([await upload("workspace"), await upload("project"), await upload("owner")], [waits, waits, 201]);
-  assert.deepEqual(await upload("workspace", keys.project), [401, "authentication_required", undefined], "whoever does not have the key learns nothing");
-
-  // They sign in to OikSys, without Plane, and again: nobody has asked Plane yet.
-  await f.map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
-  for (let i = 0; i < 2; i++) {
-    const { user, plane_connected } = await visit(f.sessionCookie(await (await f.login()).callback()));
-    assert.deepEqual([user.id, plane_connected], [PLANE, false]);
+  await f.db.run("INSERT INTO webs_versions VALUES ('version','project','v1','{}','2026-01-01','aprobada',10,'digest')");
+  await f.db.run("INSERT INTO webs_decisions(actor_id,created_at,version_id,from_state,to_state,comment) VALUES ($1,'2026-01-01','version','propuesta','aprobada','OK')", [PLANE]);
+  const history = () => Promise.all(["webs","webs_versions","webs_decisions","webs_settings","webs_admin_audit"].map(table => f.db.query("SELECT * FROM " + table + " ORDER BY id")));
+  const before = await history();
+  for (const request of [f.request, await f.instance()]) {
+    const response = await request("/api/webs/project/ingest?label=v2", { method: "POST", body: "old upload",
+      headers: { authorization: "Bearer " + keys.project, "content-type": "application/gzip" } });
+    assert.equal(response.status, 410);
+    assert.deepEqual(await response.json(), { error: { code: "webs_retired" } });
+    assert.deepEqual(await history(), before);
   }
-  assert.deepEqual([await upload("workspace"), await upload("project")], [waits, waits]);
-
-  // Now they connect it, and the same keys publish again. If one day Plane says no, it is no, and connecting is not what is missing.
-  const cookie = f.sessionCookie(await (await f.login()).callback());
-  Object.assign(f.planeAs, { role: 20, projects: [{ id: PROJECT }] });
-  assert.equal((await f.connect(cookie)).status, 303);
-  assert.deepEqual([await upload("workspace"), await upload("project")], [201, 201]);
-  Object.assign(f.planeAs, { role: 15, projects: [] });
-  assert.equal((await visit(cookie)).plane_connected, true);
-  assert.deepEqual(await upload("workspace"), [401, "token_without_permission", "generar otra"]);
-
-  // If that person cannot, an owner makes another key without connecting anything.
-  await f.map.linkPlaneUser(ISSUER, "propietaria", OWNER, ADMIN); f.claims.sub = "propietaria";
-  const owner = f.sessionCookie(await (await f.login()).callback()), { csrf_token } = await visit(owner);
-  const made = await f.request("/api/webs/project/publish-token", { method: "POST", headers: { cookie: owner, origin: "https://oiksys.example", "x-csrf-token": csrf_token, "content-type": "application/json" }, body: "{}" });
-  assert.equal(await upload("project", (await made.json()).publish_token), 201);
 });
 
 test("with Plane, only an owner decides which account is an owner's", async t => {

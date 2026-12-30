@@ -22,7 +22,7 @@ const unique = (values, valid, max = 50) => Array.isArray(values) && values.leng
 const reserved = new Set([...RESERVED, ...BUILT_INS.flatMap(m => [m.id, m.path]),
   "bff", "proxy", "oiksys", "oiksys-sonda", "oiksys-mcp-connect", "oiksys-plane-mcp-credential", "herramienta",
   "capacidades", "whatsapp-binding", "kit", "inicio", "movil", "bienvenida", "art", "ads", "boards",
-  "next", "apps", "clients", "clientes", "sections", "views", "company", "conectar", "conexiones", "brand", "vendor", "webs",
+  "next", "apps", "clients", "clientes", "sections", "views", "company", "conectar", "conexiones", "brand", "vendor", "webs", "app-webs", "guia-webs",
   "login", "logout", "healthz", "herramientas", "shell", "aplicaciones", "guias", "noticias", "incidencias", "tu-proyecto",
   "problems", "profile", "roles", "tools", "tray", "bandeja", "paid-media", "estudio", "piezas", "planificador", "resultados", "home", "plan", "administration", "permisos", "identity", "auth", "admin", "administracion", "studio", "results", "paid"]);
 

@@ -60,13 +60,13 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
   // A video recorded with the interface of before (content/guides.json, old_interface) says so, and so do the two whose
   // steps are told again (es-help.js, `retold`). The two that only showed that interface are not here: an answer took the
   // place of each (NOW, help-model.js).
-  assert.deepEqual(written.filter((one) => one.old).map((one) => one.id), ["plane-recepcion", "plane-notificaciones", "webs-publicar", "webs-comparar", "webs-aprobar"]);
+  assert.deepEqual(written.filter((one) => one.old).map((one) => one.id), ["plane-recepcion", "plane-notificaciones"]);
 });
 
 test("the table «Antes → Ahora» has every entry of the menu of the frame, with its name and its address", () => {
   const html = mainOf(interfaceGuidePage({ site, lockup: "", matrix }));
   const entries = menuEntries(), help = [["aplicaciones", "Aplicaciones", "/next/guias/?tipo=aplicaciones"], ["guias", "Guías", "/next/guias/"], ["noticias", "Novedades", "/next/guias/?ver=novedades"], ["incidencias", "Problemas", "/next/guias/?ver=problemas"], ["conexiones", "Cómo se conecta", "/next/guias/?abrir=conexiones"]];
-  assert.deepEqual(entries.map((item) => item.id).sort(), ["administration", "ads", "boards", "clients", "correo", "crm", "home", "plane", "vault", "webs"]);
+  assert.deepEqual(entries.map((item) => item.id).sort(), ["administration", "ads", "boards", "clients", "correo", "crm", "home", "plane", "vault"]);
   // A row that opens outside (Plane, the mail, the passwords) opens beside, as the menu opens it, and says so.
   for (const item of entries) assert.ok(html.includes(`<a class="ok-link" href="${item.href}"${item.out ? ' target="_blank" rel="noopener"' : ""}>${item.label}</a>${item.out ? " (se abre en otra pestaña)" : ""}</td></tr>`), `missing in the guide: ${item.id} (${item.label})`);
   assert.deepEqual(entries.filter((item) => item.out).map((item) => item.id), ["plane", "correo", "vault"]);

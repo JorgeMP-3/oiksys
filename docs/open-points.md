@@ -40,7 +40,7 @@ A [full application's page](one-file-per-module.md) runs on the portal's origin 
 
 After approval, a human operator checks both public HTTPS addresses and delivers a real invitation. Leave optional services disconnected. Verify access as an owner, a restricted user and a guest, then verify removal. At two weeks, record which tasks people finished, what forced them outside the portal and whether to continue. Seek an independent external security review before using client data.
 
-Before enabling optional features, check the [access rules](capability-authorization.md) for personal tokens, tools and Webs. **Anyone with a published Webs address can open it.** Client membership limits discovery in the portal. A session write checks the person at the start, so signing out in flight can still allow that write to finish. Keep private material out of public previews.
+Before enabling optional features, check the [access rules](capability-authorization.md) for personal tokens and tools. Cached copies of [former Webs previews](contracts/nexo-webs-v2.md) may still open.
 
 ## Applications and integrations
 

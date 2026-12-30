@@ -39,7 +39,6 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
   assert.deepEqual(paid.find((page) => page.url === "/m/cuotas/"), { title: "Motor de cuotas", url: "/m/cuotas/", context: "Herramientas" });
   assert.deepEqual(paid.find((page) => page.url === PAGES.guias), { title: "Guías", url: "/next/guias/", context: "Ayuda" });
   assert.deepEqual(paid.find((page) => page.url === PAGES["app-crm"]), { title: "CRM", url: "/next/apps/crm/", context: T.sheet });
-  assert.deepEqual(paid.find((page) => page.url === PAGES["guia-webs"]), { title: "Administrar Webs", url: "/next/guias/webs/", context: T.guide });
   assert.ok(paid.findIndex((page) => page.url === PAGES.conexiones) < paid.findIndex((page) => page.context === T.sheet), "the menu goes before the sheets");
   // Plane opens outside the portal: the box only leads to addresses of this origin. No address twice.
   assert.ok(paid.every((page) => page.url.startsWith("/") && !page.url.startsWith("//")));
@@ -142,7 +141,7 @@ test("the line of state: no results, the search could not be made and what is mi
   assert.deepEqual(line([client("a", "A")], []), { text: "1 resultado", quiet: true });
   assert.deepEqual(line([client("a", "A")], [tool("b", "B")]), { text: "2 resultados", quiet: true });
   // An empty list beside a source that failed does not read as «nothing exists».
-  assert.deepEqual(line([], [], ["ok", "error"]), { text: "Sin resultados. No se pudo buscar en Herramientas.", quiet: false });
+  assert.deepEqual(line([], [], ["ok", "error"]), { text: "No se pudo buscar en Herramientas. En lo demás no hay nada.", quiet: false });
   assert.deepEqual(line([client("a", "A")], [], ["parcial", "error"]), { text: "1 resultado. No se pudo buscar en Herramientas. Afina la búsqueda: hay más en Clientes.", quiet: false });
 });
 
@@ -339,7 +338,7 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.deepEqual(await ask("sur", (request) => request.fail()), [0, T.failed, false, false]);
     assert.deepEqual(await ask("surm", (request) => request.answer(404, { error: { code: "not_found" } })), [0, T.failed, false, false]);
     assert.deepEqual(await ask("surmo", (request) => request.answer(200, { nada: true })), [0, T.failed, false, false]);
-    assert.deepEqual(await ask("sur", (request) => request.answer(200, answer([], [], ["ok", "error"]))), [0, "Sin resultados. No se pudo buscar en Herramientas.", false, false]);
+    assert.deepEqual(await ask("sur", (request) => request.answer(200, answer([], [], ["ok", "error"]))), [0, "No se pudo buscar en Herramientas. En lo demás no hay nada.", false, false]);
     assert.deepEqual(await ask("su", (request) => request.answer(200, answer([client("a", "Sur")], [], ["parcial", "error"]))), [1, "1 resultado. No se pudo buscar en Herramientas. Afina la búsqueda: hay más en Clientes.", false, false]);
     // A request nobody answers is given up after ten seconds.
     page.type("lento");
@@ -401,19 +400,24 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.deepEqual([escape.prevented, page.panel.hidden, page.input.getAttribute("aria-expanded"), page.open.getAttribute("aria-expanded"), page.box.hasAttribute("data-open"), page.input.hasAttribute("aria-activedescendant"), page.active === page.outside, page.input.value],
       [true, true, "false", "false", false, false, true, "mot"]);
     assert.equal(press("Escape").prevented, false);
-    // Coming back shows the same list without asking again; ↓ opens a closed list.
+    // Nothing of what was found stays in the closed box: a client may not be theirs any more when they come back, so it is asked again.
+    assert.deepEqual([page.options().length, page.note.textContent], [0, ""]);
     page.input.focus();
-    assert.deepEqual([page.panel.hidden, page.options().length, page.asked.length], [false, 1, 2]);
+    assert.deepEqual([page.panel.hidden, page.options().length, page.asked.length], [false, 0, 2]);
+    t.mock.timers.tick(200);
+    page.asked[2].answer(200, answer([client("cl_levante", "Panadería Calamiga")], []));
+    await settled();
+    assert.deepEqual([page.options().length, page.asked.length], [1, 3]);
     // The mouse on the list does not take the focus; leaving the box closes it, and takes back what was being asked.
     assert.equal(page.panel.fire("mousedown").prevented, true);
     page.type("moto");
     t.mock.timers.tick(200);
     page.outside.focus();
-    assert.deepEqual([page.panel.hidden, page.asked[2].signal.aborted, page.box.hasAttribute("data-open")], [true, true, false]);
+    assert.deepEqual([page.panel.hidden, page.asked[3].signal.aborted, page.box.hasAttribute("data-open")], [true, true, false]);
     // What was left half-way is asked again on the way back.
     page.input.focus();
     t.mock.timers.tick(200);
-    assert.deepEqual([page.panel.hidden, page.asked.length, page.asked[3].url], [false, 4, "/api/bff/v1/buscar?q=moto"]);
+    assert.deepEqual([page.panel.hidden, page.asked.length, page.asked[4].url], [false, 5, "/api/bff/v1/buscar?q=moto"]);
     // The button of narrow screens closes it too, and the focus goes back to where it came from.
     page.close.fire("click");
     assert.deepEqual([page.panel.hidden, page.active === page.outside], [true, true]);
@@ -662,11 +666,11 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.deepEqual([shown(), page.note.textContent, page.note.classList.contains("ok-sr")], [[], T.searching, false]);
     press("Enter");
     assert.equal(page.went.length, 4);
-    // Only what this person's menu has: Paid Media finds the sheet of Administración (and the guide «Administrar Webs»); who has the entry, that too, first.
+    // Only what this person's menu has: Paid Media finds the sheet of Administración; who has the entry, that too, first.
     page.type("adm");
-    assert.deepEqual(shown(), [["Ir a", "/next/apps/administracion/", "/next/guias/webs/"]]);
+    assert.deepEqual(shown(), [["Ir a", "/next/apps/administracion/"]]);
     const admin = await started({ search: true, user: { id: "2", role: "admin", display_name: "Eva Admin", is_guest: false, can_manage_roles: true } }, { use: true, matrix });
     admin.type("adm");
-    assert.deepEqual(admin.list.children.map((group) => group.children.slice(1).map((option) => option.getAttribute("href"))), [["/equipo/", "/next/apps/administracion/", "/next/guias/webs/"]]);
+    assert.deepEqual(admin.list.children.map((group) => group.children.slice(1).map((option) => option.getAttribute("href"))), [["/equipo/", "/next/apps/administracion/"]]);
   });
 });

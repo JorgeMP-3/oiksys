@@ -78,8 +78,11 @@ test("Accesos rápidos: the first entries of the menu of the view, without Inici
   const [crm, tool] = quickAccess(menu, view(["crm", "tool:t2"]), paths);
   assert.deepEqual([crm.label, crm.href, Boolean(crm.icon)], [ES.frame.entries.crm ?? "CRM", menu.areas.flatMap((area) => area.items).find((item) => item.id === "crm").href, true]);
   assert.deepEqual(tool, { id: "m:otra", label: "Otra", href: "/m/otra/", icon: "apps" });
-  // Six at most: the seventh does not come out.
-  assert.deepEqual(ids(["home", "plan", "studio", "webs", "ads", "boards", "crm", "results", "tool:t1", "tool:t2"]), ["webs", "ads", "boards", "crm", "m:ejemplo", "m:otra"]);
+  // Retired pages take no place, and the seventh available shortcut stays out.
+  const more = { ...menu, tools: [...menu.tools, { id: "m:third", href: "/m/third/", label: "Third" }, { id: "m:last", href: "/m/last/", label: "Last" }] };
+  assert.deepEqual(ids(["ads", "boards", "crm", "tool:t1", "tool:t2", "tool:t3", "tool:t4"], more,
+    { ...paths, "tool:t3": "/m/third/", "tool:t4": "/m/last/" }), ["ads", "boards", "crm", "m:ejemplo", "m:otra", "m:third"]);
+  assert.deepEqual(ids(["home", "plan", "studio", "webs", "ads", "boards", "crm", "results", "tool:t1", "tool:t2"]), ["ads", "boards", "crm", "m:ejemplo", "m:otra"]);
   // What the person cannot see, what is unknown, what is repeated and a withdrawn tool take no place: the next one
   // comes in.
   const narrow = menuFor({ matrix, user: { role: "agile" }, labels: ES.frame.entries, tools: [tools[0]] });

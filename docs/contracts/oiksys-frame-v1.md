@@ -166,7 +166,7 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 |---|---|
 | The menu and the bar | `.ok-app`, `.ok-main`, `.ok-sheet` (`.is-bare`), `.ok-top`, `.ok-top-grow`, `.ok-top-brand`, `.ok-top-me`, `.ok-rail`, `.ok-rail-foot`, `.ok-nav`, `.ok-nav-group`, `.ok-nav-more`, `.ok-me`, `.ok-menu-btn`, `.ok-scrim`, `.ok-skip` |
 | The mark and the company | `.ok-brand`, `.ok-brandset` (`.is-beside`, `.is-above`), `.ok-brand-mark`, `.ok-brand-name`, `.ok-brand-company`, `.ok-company-logo`, `.ok-inst`, `.ok-inst-mark`, `.ok-lockup`, `.ok-wordmark`, `.ok-piece-people`, `.ok-piece-agents`, `.ok-piece-apps` |
-| The search | `.ok-search-box`, `.ok-search`, `.ok-search-input`, `.ok-search-open`, `.ok-search-close`, `.ok-search-panel`, `.ok-search-note`, `.ok-search-list`, `.ok-search-group`, `.ok-search-option` On a touch screen, closing the keyboard leaves the results where they are; a press outside the box closes them |
+| The search | `.ok-search-box`, `.ok-search`, `.ok-search-input`, `.ok-search-open`, `.ok-search-close`, `.ok-search-panel`, `.ok-search-note`, `.ok-search-list`, `.ok-search-group`, `.ok-search-lines` (each result has whose it is under it), `.ok-search-option`. On a touch screen, closing the keyboard leaves the results where they are; a press outside the box closes them |
 | One page | `.ok-org`, `.ok-area`, `.ok-new`, `.ok-approval`, `.ok-approval-actions`, `.ok-player`, `.ok-plan-heading`, `.ok-plan-chain`, `.ok-plan-area`, `.ok-tray-mine`, `.ok-tray-body`, `.ok-tray-row`, `.ok-tray-mark`, `.ok-tray-what`, `.ok-tray-line`, `.ok-tray-when`, `.ok-tray-actions` |
 | The map of connections | `.ok-map`, `.ok-dg`, `.ok-dg-wide`, `.ok-dg-tall`, `.ok-dg-node`, `.ok-dg-center`, `.ok-dg-core`, `.ok-dg-core-label`, `.ok-dg-label`, `.ok-dg-sub`, `.ok-dg-start`, `.ok-dg-edge`, `.ok-dg-dashed`, `.ok-dg-head`, `.ok-dg-flow-number`, `.ok-dg-legend`, `.ok-dg-n` |
 | Pages without a menu | `.ok-outside`, `.ok-outside-title`, `.ok-standin-actions` |
@@ -187,7 +187,7 @@ The pages of the portal live under `/next/`.
 | Address | Without a session | With a session |
 |---|---|---|
 | `/next/` | The entry page | Inicio |
-| `/next/<page>/` | 302 to the entry page, which comes back here after signing in, without what followed the address. | The page, or 404 if this installation does not have it. Webs answers 403 to who does not have the section. The news and the issues answer 302 to their part of Ayuda |
+| `/next/<page>/` | 302 to the entry page, which comes back here after signing in, without what followed the address. | The page, or 404 if this installation does not have it. The news and the issues answer 302 to their part of Ayuda |
 | Saved links to /next/bandeja/ or /next/paid-media/ | 302 to /next/ | 302 to Inicio, including the former ?ver=todo view. The #paid fragment stays in Inicio |
 | Any other under `/next/` | 404 | 404 |
 
@@ -197,7 +197,8 @@ The usual addresses, those people know and keep (`/`, `/noticias/`, `/apps/crm/`
 
 - `/api/`, `/auth/`, `/m/<tool>/` and the addresses of the modules are not in that list. The page of a tool or of a module, without a session, does go to the sign-in, by `/?next=<path>`, and comes back.
 - Piezas (including its team view), Plan and Resultados retired on 30 December 2026. Their saved paths under /next/ and their old fragments open Inicio. The query no longer selects a project, month or person.
-- The remaining fragments of the home that came before still lead to their page: `/#webs`, `/#perfil`, `/#tus-incidencias`, and `/movil/#cliente`. `/#por-clasificar` stays in Inicio, on the first conversation without a client. They also survive the sign-in, unless the address says another `next`.
+- Webs, its sheet and its old fragment open Inicio. Its written guide opens Ayuda. [Previously shared previews](nexo-webs-v2.md) show a withdrawal notice on their own host.
+- The remaining fragments of the home that came before still lead to their page: `/#perfil`, `/#tus-incidencias`, and `/movil/#cliente`. `/#por-clasificar` stays in Inicio, on the first conversation without a client. They also survive the sign-in, unless the address says another `next`.
 - `/#emergencia=<code>` is the [emergency sign-in](../without-plane.md#emergency-sign-in). The page takes the code out of the address and the history, and sends it once, in the body of `POST /auth/callback`.
 - Every page of the portal links `/manifest.webmanifest`, so it can be installed. A phone that has it opens `/movil/`, or `/next/` in an installation without Plane. Once installed, `/sw.js` keeps only files with `?v=` that the portal marks as public and unchanging, and is emptied on signing out.
 
@@ -208,7 +209,6 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 | `/next/clientes/?cliente=<cl_…>` | The page of a client. The same answer if it does not exist and if the person may not see it. `periodo`: `last_7_days`, `last_30_days`, `month`, `last_month` or `last_90_days` |
 | `/next/clientes/?cliente=<cl_…>&texto=<uuid>&version=<n>` | The same page focused on a text it can still show. [Search](oiksys-busqueda-v1.md) may add `desde` and `hasta` to mark a passage |
 | `/next/clientes/?buscar=<text>` | The list, filtered, 80 characters at most |
-| `/next/webs/?web=<slug>` | The last version of a web, asked for each time it is opened: until it is known, nothing is decided or uploaded there. Also `version=<label>` and, to compare it, `con=<label>`. `?webs=admin`: its administration |
 | `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue. `#crear`: the form. `#admin`: its administration |
 | `/next/noticias/?tipo=<application>` | The news of that application |
 | `/next/guias/?tipo=<application>` | The guides of that application |

@@ -204,7 +204,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.locator(".ok-row-main", { hasText: "Panadería Calamiga" }).click();
       await page.locator("#ok-client-title").waitFor();
       await page.locator("[data-ok-search-input]").fill("nortelia");
-      await page.getByRole("option", { name: /Óptica Nortelia/ }).waitFor();
+      await page.getByRole("option", { name: "Óptica Nortelia", exact: true }).waitFor();
       await write("Taller");
       page.on("load", () => loads.push(page.url()));
       await page.route(own, taken);

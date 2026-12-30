@@ -33,7 +33,7 @@ test("the story: Luis writes and confirms, Marta and her agent read the same, an
   const seen = await f.page(READER, bakery), told = await f.agent(READER, bakery);
   assert.deepEqual([seen.status, told.status, seen.stored, told.stored], [200, 200, "private, no-store", "private, no-store"]);
   assert.deepEqual(seen.body.texts, [{ ...confirmed.body.text, may: { edit: false, confirm: false, delete: false } }]);
-  assert.deepEqual(told.body, { schema_version: "oiksys.context.v1", client: seen.body.client, texts: seen.body.texts.map(without) });
+  assert.deepEqual(told.body, { schema_version: "oiksys.context.v1", client: seen.body.client, card: { line: null, contacts: [] }, texts: seen.body.texts.map(without) });
   assert.deepEqual((await f.agent(READER, null)).body, { schema_version: "oiksys.context.v1", clients: [{ id: bakery, name: "Panadería Calamiga", texts: 1 }] });
 
   // One change takes the client away. What she may do with the texts stays given, and opens nothing by itself.

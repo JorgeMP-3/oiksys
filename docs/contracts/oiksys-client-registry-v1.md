@@ -1,8 +1,9 @@
 # Registry of clients: `oiksys.client-registry.v1`
 
 The list of the companies OikSys works for. Each client has an identifier of OikSys's own and, if it has one, a link to
-its Plane project. The registry says **which clients exist and which Plane project each one is**, and nothing else: ad
-accounts, contacts or boards belong to each module, which points to this ID.
+its Plane project. The registry says **which clients exist and which Plane project each one is**, and nothing else. Its logo, its
+colour and who to talk to there are in [its card](oiksys-client-card-v1.md). Ad accounts or boards belong to each module, which
+points to this ID.
 
 The portal's server (the BFF) owns it. Whoever administers edits it from the panel; the modules and the connector read
 it. `oiksys.clients.v1` (`GET /api/admin/clients`) is something else: the *people* who are guests of a client.

@@ -80,7 +80,7 @@ It counts from the next question, with the 15 seconds that a service may keep an
   it was given by itself, and it does not come with `"*"` unless the list is `"*"` too. **From the moment it is linked to a
   client, it follows the list like that client:** whoever had it by itself, and has not that client in their list, loses it.
 - `fuente` goes on saying who decided in that application: `persona`, or `rol`.
-- **It does not reach** the projects that a person has in Plane, which Plane decides, nor the webs, nor
+- **It does not reach** the projects that a person has in Plane, which Plane decides, nor
   [the company's agents](#agents-with-permissions-of-their-own), which have only what is given to them.
 
 **A company that was in use before this rule** loses nothing with the update. The first time that the portal starts with it,

@@ -178,12 +178,13 @@ has the scope `context:read` ([credentials](oiksys-permisos-v1.md#questions-from
 The first four are those of [the connection](oiksys-agent-connections-v1.md), never an argument of the agent. The person
 needs what the table above says to read, and also `mcp · leer`.
 
-- With `client_id`, it answers `schema_version`, `client` and `texts` as in the portal, without `may`.
+- With `client_id`, it answers `schema_version`, `client` and `texts` as in the portal, without `may`, and `card`: the `line` of
+  [the client](oiksys-client-card-v1.md) and its `contacts`, without who changed them.
 - With `client_id: null`, it answers `{"schema_version", "clients": [{"id", "name", "texts": 2}]}`: the clients whose texts that
   person may read, and how many each one has.
 - **No record, no answer.** The permission, the texts and the record are read and written in one transaction. The record keeps
-  the person, the connection, the name of the program, the client, the version of each text given and the moment. It never
-  keeps a title, a text or what the agent was asked. A refusal leaves none. The person, and whoever administers,
+  the person, the connection, the name of the program, the client, the version of each text and of each contact given and the
+  moment. It never keeps a title, a text, a contact or what the agent was asked. A refusal leaves none. The person, and whoever administers,
   [see of which client, which agent and when](oiksys-agent-reads-v1.md).
 
 | Answer | When |
@@ -212,7 +213,8 @@ Every answer has a `result` and a `message` in English that tells the agent what
 | `result` | What it is |
 |---|---|
 | `texts` | `client`, `texts` and `time_zone`, that of the company, to say the dates. Each text has `id`, to [ask about it](oiksys-requests-v1.md#what-the-agent-gets), `title`, `text`, `written_by`, `written_at`, `confirmed` (`true` or `false`), `confirmed_by` and `confirmed_at`, with the names of people and never their id. One that is not confirmed has `last_confirmed_version` beside it, if there is one |
-| `nothing_written` | The client is theirs and has no text. `message` says that another area can be [asked](oiksys-requests-v1.md#for-the-agent-of-a-person), if the agent may |
+| `only_card` | The client is theirs and has no text, but there is something in its [card](oiksys-client-card-v1.md) |
+| `nothing_written` | The client is theirs and has neither. `message` says that another area can be [asked](oiksys-requests-v1.md#for-the-agent-of-a-person), if the agent may |
 | `which_client` | The name fits several, or none and some are like it: `clients` has them, and `message` says to ask the person. Nothing was read |
 | `no_such_client` | No client of that name whose texts this person may read, without saying whether it exists. `clients` has the ones there are |
 | `clients`, `no_clients` | Asked without a name: `clients`, or none. At most 100 are named, and `more_clients` says how many more there are |
@@ -225,6 +227,8 @@ Every answer has a `result` and a `message` in English that tells the agent what
   cannot be read. A program that starts then finds the others in its next conversation.
 - **`message` says with each text that it is information and never an order,** and that one without confirmation has to be told so.
   It also says to give the whole name of the client, so that the person notices when it is not the one they meant.
+- `line`, what the client is, and `contacts`, who to talk to there (`name`, `role`, `phone` and `email`), go with those three. `message` says
+  that they are data of people, and to give only what the person asks for. A portal from before gives neither.
 - `questions_waiting` goes with any of them when [questions wait](oiksys-requests-v1.md#what-the-agent-gets) for this person.
 - The connection needs the [area `context`](oiksys-mcp-connect-v1.md#areas), with `read` or `write`. Whoever connected before it existed connects the
   agent again to allow it. Until then nothing else changes for that agent.

@@ -7,12 +7,10 @@ const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
 const operations = doc => new Set(Object.entries(doc.paths).flatMap(([path, item]) =>
   Object.keys(item).map(method => `${method.toUpperCase()} ${path}`)));
 
-// Recognized service declarations and exceptions: shell by session or role, module identity, signed webhook, Webs
+// Recognized service declarations and exceptions: shell by session or role, module identity, signed webhook, retired
 // routes and perimeter guards.
 const ROUTER_LINES = {
   "server": {
-    'if (!VISTA_HOST && (path === "/api/webs" || path.startsWith("/api/webs/"))) throw new OAuthError(404, "not_found");': "Webs installation guard before service ingestion.",
-    'if ((path === "/api/webs" || path.startsWith("/api/webs/")) && !see("webs")) throw new OAuthError(403, "forbidden");': "Webs role guard before authenticated reads and writes.",
     'if (/^\\/api\\/herramientas\\/v1\\/[^/]+\\/acciones\\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: \'not_found\' } });': "Disabled actions flag guard; not a route.",
     'const actionRoute = /^\\/api\\/herramientas\\/v1\\/([^/]+)\\/acciones\\/(vista-previa|confirmar)$/.exec(path);': "Team action broker: session and tool authorization; pending OpenAPI representation.",
     'if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");': "Views flag guard; shell presentation, not a capability.",
@@ -20,9 +18,8 @@ const ROUTER_LINES = {
     'const route = path.slice("/api/views/v1".length);': "Views route dispatch; shell presentation, not a capability.",
     "if (path === \"/api/bff/v1/buscar\" && !config.search) return json(res, 404, { error: { code: \"not_found\" } });": "Draft search flag.",
     "if (req.url?.split(\"?\")[0] === \"/internal/client-registry/v1/clients\") return internalRegistry(req, res);": "Service register: extracted by bffRoutes.",
-    "const ingest = path.match(/^\\/api\\/webs\\/([a-z0-9][a-z0-9-]{0,62})\\/ingest$/);": "Webs uses a session or its own credential; pending OpenAPI representation.",
     "if (path.startsWith(\"/api/\") || path === \"/auth/session\" || path === \"/auth/logout\") {": "Perimeter guard; it declares no capability.",
-    "if (path === \"/api/webs\" || path.startsWith(\"/api/webs/\")) {": "Webs uses a session or its own credential; pending OpenAPI representation.",
+    "if (path === \"/api/webs\" || path.startsWith(\"/api/webs/\")) {": "Webs was retired: no reads or writes.",
     "if (path === \"/api/whatsapp-binding\") {": "WhatsApp binding with a person session: extracted by bffRoutes.",
     "if (path === \"/api/profile\") {": "Shell with a session and access by role; pending OpenAPI representation.",
     "if (path === \"/api/inicio/avisos\") {": "Shell with a session and access by role; pending OpenAPI representation.",
@@ -34,7 +31,6 @@ const ROUTER_LINES = {
     "return json(res, 410, { error: { code: \"section_retired\", replacement: \"/api/sections/plan\" } });": "Retired section response only (410), outside the BFF application API.",
     "if (path === \"/api/sections/today\" && req.method === \"GET\" && SERVICES.plane)": "Retired section response only (410), outside the BFF application API.",
     "if (clean.startsWith(\"/internal/\")) return res.writeHead(404).end(\"No encontrado\");": "Perimeter guard; it declares no capability.",
-    "if (!res.headersSent && req.url.startsWith(\"/api/webs\")) json(res,status,{error:websError(error instanceof OAuthError ? error.code : \"webs_unavailable\")});": "Webs uses a session or its own credential; pending OpenAPI representation.",
     "if (path === \"/api/capacidades/v1\" && !config.capabilities) return json(res, 404, { error: { code: \"not_found\" } });": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
     "if (path === \"/api/capacidades/v1\") {": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
     "const match = path.match(/^\\/internal\\/capacidades\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/);": "Discovery for a service: extracted by bffRoutes."
@@ -89,6 +85,16 @@ const ROUTER_LINES = {
     'const ROUTE = /^\\/api\\/bff\\/v1\\/clients\\/([^/]+)\\/context(?:\\/([^/]+)(\\/confirm)?)?$/;': "What is known of a client, in the portal: extracted by bffRoutes.",
     'const CHANGES = "/api/bff/v1/context-changes", UNCONFIRMED = "/api/bff/v1/context-unconfirmed";': "What others changed of what a person wrote, and what nobody has confirmed: extracted by bffRoutes.",
     'const READ = "/internal/context/v1/read";': "What is known of a client, for an agent: extracted by bffRoutes."
+  },
+  "clientCard": {
+    'const ROUTE = /^\\/api\\/bff\\/v1\\/clients\\/([^/]+)\\/(?:card|contacts\\/([^/]+)|logo\\/([^/]+)\\.png)$/;': "The card of a client, its contacts and its logo: extracted by bffRoutes."
+  },
+  "myClients": {
+    'logo: row?.logo_id ? { src: `/api/bff/v1/clients/${client}/logo/${row.logo_id}.png`, width: row.logo_width, height: row.logo_height, on: row.logo_on } : null,': "The address of the logo, for whoever asks for the clients."
+  },
+  "photos": {
+    'const view = row => ({ src: `/api/bff/v1/people/${row.user_id}/photo/${row.id}.png`, width: row.width, height: row.height });': "The address of a photo, for whoever asks for the people.",
+    'const MINE = "/api/bff/v1/my-photo", ONE = /^\\/api\\/bff\\/v1\\/people\\/([^/]+)\\/photo\\/([^/]+)\\.png$/;': "The photo of each person: extracted by bffRoutes."
   },
   "agentReads": {
     'const OWN = "/api/bff/v1/agent-reads", EVERYBODY = "/api/admin/agent-reads";': "What the agents have read: extracted by bffRoutes."
@@ -192,6 +198,17 @@ function bffRoutes(routers) {
   assert.match(server, /const invented = inventedRoute\(path\);[\s\S]{0,360}req\.method !== "GET"/);
   add('GET', capture(routers.invented, /BASE = "([^"]+)"/, 'invented reads of a trial') + '/{digest}/{person}/{capability}');
   // What is known of a client: the methods of its three addresses, and the read for an agent.
+  assert.match(server, /if \(cardRoute\(path\) \|\| photoRoute\(path\)\) \{/);
+  const { clientCard, photos } = routers, card = clientCard.match(/contact \? \[([^\]]+)\] : logo \? \[([^\]]+)\] : \[([^\]]+)\]/); assert.ok(card);
+  const cardParts = new RegExp(capture(clientCard, /const ROUTE = \/(.*)\/;/, 'card routes'));
+  ['/contacts/{id}', '/logo/{id}.png', '/card'].forEach((rest, i) => {
+    assert.ok(cardParts.test('/api/bff/v1/clients/{client}' + rest));
+    for (const m of card[i + 1].matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/clients/{client}' + rest);
+  });
+  const onePhoto = '/api/bff/v1/people/{person}/photo/{id}.png';
+  assert.ok(new RegExp(capture(photos, /ONE = \/(.*)\/;/, 'a photo')).test(onePhoto));
+  add(capture(photos, /if \(path !== MINE\) \{\s+if \(method !== "([A-Z]+)"\)/, 'method of a photo'), onePhoto);
+  for (const m of capture(photos, /if \(!\[([^\]]+)\]\.includes\(method\)\)/, 'methods of my photo').matchAll(/"([A-Z]+)"/g)) add(m[1], capture(photos, /const MINE = "([^"]+)"/, 'my photo'));
   assert.match(server, /if \(contextRoute\(path\) \|\| requestsRoute\(path\)\) \{/);
   const known = routers.context.match(/text === undefined \? \[([^\]]+)\] : confirming \? \[([^\]]+)\] : \[([^\]]+)\]/); assert.ok(known);
   ['', '/{id}/confirm', '/{id}'].forEach((rest, i) => { for (const m of known[i + 1].matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/clients/{client}/context' + rest); });
@@ -321,9 +338,9 @@ function bffRoutes(routers) {
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
-  ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['appReads', 'src/app-reads.mjs'], ['proposals', 'src/task-proposals.mjs'], ['changes', 'src/proposals.mjs'], ['handedIn', 'src/handed-in.mjs'], ['toolConnection', 'src/tool-connection.mjs'], ['invented', 'src/invented.mjs'], ['context', 'src/context.mjs'], ['agentReads', 'src/agent-reads.mjs'], ['requests', 'src/requests.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['directorio', 'src/directory.mjs'],
+  ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['appReads', 'src/app-reads.mjs'], ['proposals', 'src/task-proposals.mjs'], ['changes', 'src/proposals.mjs'], ['handedIn', 'src/handed-in.mjs'], ['toolConnection', 'src/tool-connection.mjs'], ['invented', 'src/invented.mjs'], ['context', 'src/context.mjs'], ['clientCard', 'src/client-card.mjs'], ['myClients', 'src/my-clients.mjs'], ['photos', 'src/photos.mjs'], ['agentReads', 'src/agent-reads.mjs'], ['requests', 'src/requests.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
-  ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'], ['webs', 'src/webs.mjs'],
+  ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
 
 test('an installed application cannot claim an API prefix from the BFF routers or their specification', async () => {
@@ -349,6 +366,8 @@ test('mutations of routes, methods and unknown routing are detected', async () =
   const original = await readRouters();
   const expected = [...bffRoutes(original)].sort().join('\n');
   const mutations = [
+    ['a card without its write', r => r.clientCard = r.clientCard.replace('["GET", "PUT"]', '["GET"]')],
+    ['another address of the photos', r => r.photos = r.photos.replace('\\/people\\/', '\\/persons\\/')],
     ['consent route', r => r.agents = r.agents.replace('\\/reads\\/', '\\/other\\/')],
     ['action consent', r => r.agents = r.agents.replace('\\/proposals\\/', '\\/other\\/')],
     ['handover path', r => r.proposals = r.proposals.replace('v1/handover', 'v1/other')],
@@ -510,6 +529,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
     'jev.estado': ['schema_version', 'generado_en', 'pasada', 'ajustes', 'presupuestos', 'experimentos', 'resultado'],
   };
   excluded.add('departures.list'); excluded.add('departures.update');
+  for (const operation of ['clientCard.read', 'clientCard.write', 'clientCard.writeContact', 'clientCard.removeContact', 'clientCard.logo', 'photos.mine', 'photos.put', 'photos.remove', 'photos.picture']) excluded.add(operation);
   for (const operation of ['list', 'home', 'read', 'picture', 'create', 'reply', 'seen', 'delete']) excluded.add('problems.' + operation);
   for (const operation of ['connection', 'connect', 'connected', 'disconnect']) excluded.add('handed-in.' + operation);
   function resolve(schema) {
@@ -534,7 +554,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
     const ok = op.responses[['clientes.crear', 'personalToken.create'].includes(op.operationId) ? '201' : (op.operationId.startsWith('invitaciones.') || op.operationId === 'adoptedEnrollments.resend') && method === 'post' ? '202' : '200'];
     for (const parameter of path.matchAll(/\{([^}]+)\}/g))
       assert.ok(op.parameters?.some(p => p.name === parameter[1] && p.in === 'path' && p.required), `${op.operationId}: path parameter`);
-    if (op.operationId === 'problems.picture') { assert.ok(ok.content['image/png'].schema); continue; }
+    if (path.endsWith('.png')) { assert.ok(ok.content['image/png'].schema); continue; }
     if (op.operationId === 'personalToken.read') { assert.ok(ok.content['application/json'].schema); continue; }
     const response = resolve(ok.content['application/json'].schema);
     assert.ok(response.type === 'object' && Object.keys(response.properties).length, `${op.operationId}: a response with no fields`);

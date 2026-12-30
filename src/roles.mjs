@@ -34,7 +34,7 @@ export class RoleStore {
     return this.effectiveRole(identity, row?.role, await this.adminRoles(handle));
   }
   async seen(identity, localGuest = undefined) {
-    // Plane's last answer: what arrives later without the person's session (a Webs token) has nobody to ask it.
+    // Plane's last answer: kept for earlier versions of the portal.
     const row = [identity.id, identity.display_name ?? "", Boolean(identity.is_guest), identity.plane_role ?? null,
       JSON.stringify((identity.projects ?? []).map(project => project.id))];
     const upsert = `INSERT INTO identities (user_id, name, is_guest, plane_role, plane_projects) VALUES ($1, $2, $3, $4, $5)

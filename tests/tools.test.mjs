@@ -372,7 +372,7 @@ test("CSP: the document of the tool, isolated and with no network; the page of t
   assert.equal(d["frame-ancestors"], APP_ORIGIN);
   assert.doesNotMatch(csp, /unsafe-(eval|inline)|\*|https:\/\/(?!oiksys\.example)/);
   const page = toolPageCsp(CSP, APP_ORIGIN, "resumen");
-  assert.equal(page, CSP.replace("frame-src https://vista.oiksys.example", `frame-src ${APP_ORIGIN}/m/resumen/`), "the rest, the same as the shell");
+  assert.equal(page, CSP.replace("frame-src 'none'", `frame-src ${APP_ORIGIN}/m/resumen/`), "the rest, the same as the shell");
   const html = toolPage(validateManifest(toolManifest("resumen", { titulo: "<b>x</b>" })), { v: 1, x: "</script><script>alert(1)</script>" });
   assert.match(html, /<iframe data-caja data-src="\/m\/resumen\/index.html" sandbox="allow-scripts" /);
   assert.doesNotMatch(html, /<b>x<\/b>|<\/script><script>alert/);

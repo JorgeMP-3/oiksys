@@ -27,7 +27,9 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
         assert.equal(await project.locator("a").getAttribute("href"), href);
         company.plane.projects[bookshop].left = [hugoThere];
         await project.getByText("Comprobar").click();
-        await project.waitFor({ state: "detached" });
+        await project.getByText("Confirmar a mano").click();
+        await project.getByText("Ya no tiene acceso").click();
+        await project.getByText("Proyectos revisados a mano").waitFor();
         await page.locator(".ok-panel-do").getByRole("button", { name: "Más" }).click();
         await page.getByText("Quitar el acceso", { exact: true }).last().click();
         await page.locator(".ok-ask button[type=submit]").click();
@@ -42,9 +44,11 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
         company.plane.people.find(person => person.id === hugoThere).active = false;
         await page.goto(company.address + "/equipo/");
         const queue = page.locator(".adm-exits .ok-todos.is-own");
-        await queue.getByText("Contraseñas", { exact: true }).waitFor();
+        await queue.getByText(/Plane y Contraseñas/).waitFor();
         await queue.getByText("Hugo Olmo").click();
         await panel.getByText("Marcar hecho").click();
+        await panel.getByText("Confirmar a mano").click();
+        await panel.getByText("Ya no tiene acceso").click();
         await panel.getByText("Todos los accesos revisados").waitFor();
         await page.goto(company.address + "/equipo/");
         await page.locator(".adm-exits summary").first().click();
@@ -84,6 +88,10 @@ for (const { name, launch, context } of browsers()) test(name + " · an unverifi
     await firstWeek(company);
     const hugo = company.plane.people.find(person => person.id === hugoThere);
     hugo.email = "hugo.olmo@example.test";
+    const previous = "00000002-0000-4000-8000-000000000044";
+    company.plane.people.push({ id: previous, name: "Hugo", email: "hugo@example.test", active: false });
+    company.plane.projects[bookshop].members[previous] = 15;
+    company.plane.projects[bookshop].left = [previous];
     const browser = await launch();
     try {
       await openOn(t, { browser, context, origin: company.address, path: "/equipo/", ready: ".adm-row" }, async ({ page }) => {
@@ -102,7 +110,7 @@ for (const { name, launch, context } of browsers()) test(name + " · an unverifi
           await panel.getByText(/Hecho por Marta/).waitFor();
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         };
-        company.plane.projects[bookshop].left = [hugoThere];
+        company.plane.projects[bookshop].left = [previous, hugoThere];
         await confirm("Proyectos revisados a mano");
         await page.locator(".ok-panel-do").getByRole("button", { name: "Más" }).click();
         await page.getByText("Quitar el acceso", { exact: true }).last().click();

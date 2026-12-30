@@ -373,9 +373,10 @@ including if the key has already been erased. It never uses the other person's k
 key it makes a fixed GET to `/api/v1/workspaces/{espacio}/members-lite/?per_page=1000` on the accepted origin.
 For a signed project, the way out also verifies the administrator's current `leer` project list before and after the
 key owner check and reads only `/api/v1/workspaces/{espacio}/projects/{project}/project-members-lite/?per_page=1000`
-instead. Plane enforces its workspace and project permissions. Only `{member: boolean}` returns. Only an inactive match or the absence of a verified account ID
-from a complete, valid list means out. An account ID, when known, and the named email must agree. With only a named
-email and no match, the answer is unknown. A mistyped email cannot close a reminder. A separate
+instead. Plane enforces its workspace and project permissions. Only `{member: boolean}` returns. Only a verified account ID
+that is absent or inactive in a complete, valid list means out. An account ID, when known, and the named email must agree.
+With only a named email, an active match means still in. An inactive match or no match is inconclusive because the address
+may have changed hands. A separate
 [human confirmation](oiksys-team-v1.md#confirming-an-inconclusive-plane-check) is a portal record only. The checking account must be present
 and active. Truncation (including more than 1000 entries), duplicate IDs, reassignment, missing mapping, wrong generation,
 a refused key, timeout or other failure means unknown. The portal keeps the line with the first failure time.

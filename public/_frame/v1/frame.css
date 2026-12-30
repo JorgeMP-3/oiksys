@@ -243,8 +243,8 @@
 .ok .ok-search-option { display: flex; align-items: baseline; gap: var(--ok-sp-2); min-height: var(--ok-h); padding: var(--ok-sp-2); border-radius: var(--ok-r-ctl); color: var(--ok-fg); text-decoration: none; }
 .ok .ok-search-option > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .ok .ok-search-option > .ok-meta { margin-left: auto; white-space: nowrap; }
-.ok [aria-labelledby="ok-search-g-respuestas"] .ok-search-option { display: grid; gap: 0.25rem; overflow-wrap: anywhere; }
-.ok [aria-labelledby="ok-search-g-respuestas"] .ok-meta { margin-left: 0; white-space: normal; }
+.ok .ok-search-lines .ok-search-option { display: grid; gap: 0.25rem; overflow-wrap: anywhere; }
+.ok .ok-search-lines .ok-meta { margin-left: 0; white-space: normal; }
 .ok .ok-search-option:hover { background: var(--ok-surface-2); }
 .ok .ok-search-option[aria-selected="true"] { background: var(--ok-surface-2); outline: 2px solid var(--ok-focus); outline-offset: -2px; }
 

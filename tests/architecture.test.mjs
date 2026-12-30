@@ -15,7 +15,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 // The content is read as the build reads it: with the name of the product and the addresses of the installation.
 const readJson = async name => JSON.parse(installationText(withNames(await readFile(new URL(`../content/${name}`, import.meta.url), "utf8"))));
 const apps = await readJson("apps.json"), map = await readJson(apps[0].architecture), site = JSON.parse(await readFile(new URL("../deploy/example/site.json", import.meta.url), "utf8"));
-const catalog = [...apps, await readJson("incidencias.json"), await readJson("webs.json")];
+const catalog = [...apps, await readJson("incidencias.json")];
 
 test("Architecture: each application has a node in the drawing and in the words, and a card with the link to its sheet", async t => {
   const out = await tempDir(t, "architecture-"); await build(out);
