@@ -55,6 +55,23 @@ test("when somebody leaves, or stops being of the team, their photo is no longer
   assert.deepEqual([await f.look(OWNER, ana.src), await f.kept(), (await f.put(ANA)).status], [404, [], 403]);
 });
 
+test("who enters in two ways and put a photo in each takes away both, and neither stays when they stop being of the team", async t => {
+  const f = await start(t);
+  // Ana's account is linked to her user of Plane, which has another identifier here.
+  const [account, plane] = [ANA, OTHER], both = async () => [(await f.put(account)).body.photo.src, (await f.put(plane, face(200))).body.photo.src], seen = async all => Promise.all(all.map(src => f.look(OWNER, src)));
+  await f.db.run("UPDATE oiksys_users SET plane_user_id=NULL, plane_link_generation=NULL WHERE id=$1", [plane]);
+  await f.db.run("UPDATE oiksys_users SET plane_user_id=$2, plane_link_generation=1 WHERE id=$1", [account, plane]);
+  for (const from of [account, plane]) {
+    const all = await both();
+    assert.deepEqual(await seen(all), [200, 200]);
+    assert.equal((await f.as(from, "DELETE", MINE)).body.photo, null);
+    assert.deepEqual([await seen(all), await f.kept()], [[404, 404], []], from === account ? "with their account" : "with Plane");
+  }
+  const all = await both(), owner = (await f.put(OWNER)).body.photo.src;
+  assert.equal((await f.as(OWNER, "PUT", "/api/admin/membership", { user_id: account, member_type: "client" })).status, 200);
+  assert.deepEqual([await seen(all), await f.kept(), await f.look(OWNER, owner)], [[404, 404], [OWNER], 200], "and nobody else's goes");
+});
+
 test("only a picture that a browser drew, and of its size", async t => {
   const f = await start(t);
   for (const body of [{ png: "no" }, { png: 3 }, face(1, 300), { png: Buffer.from("<svg/>").toString("base64") }]) assert.deepEqual((await f.put(ANA, body)).body, { error: { code: "picture_invalid" } });

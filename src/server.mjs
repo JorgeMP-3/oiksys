@@ -1811,7 +1811,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             }
           };
           const afterChange = async (tx, userId, before, after) => {
-            if (before === 'team' && after === 'client') await forgetPerson(tx, [userId]);
+            if (before !== 'team' || after !== 'client') return;
+            const [user] = await tx.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1", [userId]);
+            await forgetPerson(tx, [userId, user?.plane_user_id]);
           };
           const result = await membership.change(identity, body?.user_id, body?.member_type, authorized, now, beforeChange, afterChange);
           return json(res, result.status, result.body);

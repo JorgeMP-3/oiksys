@@ -43,3 +43,11 @@ export function pixelPng(png, limits) {
     return { bytes: PNG.sync.write({ width, height, data }), width, height, pixels: data };
   } catch { return null; }
 }
+
+const drawing = new Map();
+/** Draws for one person one picture at a time, and between two of them the portal answers whoever is waiting: drawing one stops everything else. */
+export async function drawInTurn(person, draw) {
+  const mine = (drawing.get(person) ?? Promise.resolve()).then(() => new Promise(setImmediate)).then(draw), ended = mine.then(() => {}, () => {});
+  drawing.set(person, ended);
+  try { return await mine; } finally { if (drawing.get(person) === ended) drawing.delete(person); }
+}
