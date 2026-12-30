@@ -64,6 +64,14 @@ test("the yes is for what was on the screen, and whatever is answered, what is s
   assert.deepEqual([down.left, down.changes.problem(key)], [[], "unsent"]);
 });
 
+test("a change can finish before the first read after the yes and still refresh today's appointments", async () => {
+  const one = page({ status: 200 }, over(done, done));
+  one.changes.follow();
+  await one.changes.decide(one.row(), "approve");
+  one.changes.follow(); one.changes.follow();
+  assert.deepEqual([one.fresh(), one.waits.length], [1, 0]);
+});
+
 test("two presses send one, and what is being done is read again until it ends", async () => {
   const one = page({ status: 200, body: {} }, over(done, { state: "waiting", made: 0, outcome: null, reason: null }, "approved")), row = one.row();
   await Promise.all([one.changes.decide(row, "approve"), one.changes.decide(row, "approve")]);

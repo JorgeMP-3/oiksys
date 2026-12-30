@@ -137,7 +137,7 @@ export function mountHelp(place, { help, problems, about, news, data, guides, wh
       ${!list.length ? nothing : guide.points ? html`<ul class="ok-steps is-points">${list}</ul>` : html`<ol class="ok-steps">${list}</ol>`}
       ${video ? html`<figure class="ok-film"><video controls playsinline preload="none" @error=${() => { film.down = true; draw(); }} @timeupdate=${playing} poster="${video.src}.webp" src="${video.src}.mp4" aria-label=${guide.title}><track kind="captions" srclang="es" label=${T.captions} src="${video.src}.vtt" ?default=${!video.burned}></video>
         ${film.down ? problemLine(T.videoDown, again((event) => { const own = event.target.closest(".ok-film").querySelector("video"); film.down = false; draw(); own.load(); own.play().catch(() => {}); })) : nothing}
-        ${guide.old ? html`<figcaption>${T.old} ${inPage("interfaz", T.oldNow)}</figcaption>` : nothing}
+        ${guide.old ? html`<figcaption>${T.old} ${inPage("sitios", T.oldNow)}</figcaption>` : nothing}
         ${video.chapters.length ? html`<ol class="ok-parts" aria-label=${T.chapters}>${video.chapters.map((part) => html`<li><button type="button" aria-current=${part === film.part ? "true" : nothing} @click=${(event) => seek(event, part.at)}><span>${clock(Math.round(part.at))}</span>${part.title}</button></li>`)}</ol>` : nothing}</figure>` : nothing}`);
   }
   function newsPage(id) {
