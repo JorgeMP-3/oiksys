@@ -144,7 +144,7 @@ fields shown.
 | `GET /api/bff/v1/requests` | | `mine`, the ones they asked, the newest first; and `to_answer`, the ones that others asked their area and have no answer, the oldest first. And `to_send`, [what their agents prepared](#a-question-that-waits-for-its-person). [100 of each](#the-lists). With `?client=<client>`, only those about that client |
 | `GET /api/bff/v1/requests/<id>` | | One of them |
 | `PUT /api/bff/v1/requests/<id>` | `{"client_id", "area", "question", "about"}` | Asks. With the `<id>` of a question that their agent prepared, sends that one, with these words |
-| `PUT /api/bff/v1/requests/<id>/draft` | `{"draft_id", "title", "text"}` | Writes the draft, or replaces the one with that `draft_id`. `null` if there is none |
+| `PUT /api/bff/v1/requests/<id>/draft` | `{"draft_id", "title", "text"}`, optionally [`source`](#the-source-of-a-draft) | Writes the draft, or replaces the one with that `draft_id`. `null` if there is none |
 | `DELETE /api/bff/v1/requests/<id>/draft` | `{"draft_id"}` | Throws that draft away. The request is `waiting` again |
 | `POST /api/bff/v1/requests/<id>/approve` | `{"draft_id", "known", "choice", "text_id"}` | Approves |
 | `PUT /api/bff/v1/requests/<id>/messages/<message>` | `{"text", "last"}` | Says something. `last` is the `id` of the last message that they had in front, or `null`. With the `<message>` of `prepared_message`, sends that one, with these words |
@@ -182,6 +182,7 @@ answering it.
 | `state` | `waiting`, `drafted` or `answered`. `prepared`, only for its person: [it has not been sent](#a-question-that-waits-for-its-person) |
 | `to_send` | Only with `prepared`: `people`, who of that area would see it now, as in `request-areas`, and `about_title`, the title of the text it is about, or `null` |
 | `draft` | `null` for whoever may not see its words, who still gets `drafted_by`. It is gone once the request is answered |
+| `draft.source` | Only when the draft cites a text that this person may read now. [The current text and whether it changed](#the-source-of-a-draft) |
 | `answer` | `null` until it is approved. Then `{"by", "at", "choice", "version", "text", "deleted"}`: who approved and when, and `text` as the [context](oiksys-context-v1.md#in-the-portal) gives it now, without `may`. If it was deleted, `text` is `null` and `deleted` is `{"by", "at"}` |
 | `turn` | [Whom it waits for](#the-conversation): `asker`, `area` or `null` |
 | `messages` | What was said after the question, in order: who, when, the words, and in `program` the agent that wrote them for that person, or `null`. Whoever sees the request gets all of them |
@@ -194,6 +195,25 @@ answering it.
 | `review` | Only for whoever has one of the three choices now. What they need to have in front: every `text` of the client as it is now, how many people may read them today (`readers`), and `known`, which stands for those texts and for the conversation |
 
 A write answers 200 with the request as it is now, and deleting with `{"schema_version", "deleted": true}`.
+
+### The source of a draft
+
+A draft can cite one text of this client. Give `"source": {"id": "<uuid>", "version": 2}` with the version actually used.
+The source is independent of `about` (what the question concerns) and of `text_id` (what the person chooses when approving).
+
+- **In the portal**, omit `source` to keep the reference and the original version on a manual edit. Send `null` to remove it.
+  A new draft without a source has none. **An agent** cites the text it used for each draft, including a replacement.
+  Omission or `null` there means it used none.
+- The server checks the request, the person's access and the text and version on that same client in the transaction that writes.
+  A missing, foreign, unreadable or deleted source gives the same 404 `source_not_found`. Loss of the request itself still gives 404 `not_found`.
+- **On every read**, only whoever gets the words of the draft can get `draft.source`. Its `text` is the current
+  [context text](oiksys-context-v1.md#in-the-portal) without `may`. Use `text.id` and `text.title` to open it and
+  `text.confirmed.by` and `text.confirmed.at` for who confirmed this version and when. If `confirmed` is `null`, an earlier
+  confirmation in `last_confirmed` applies only to those earlier words.
+- `draft.source.changed` is true when the current version differs from the one cited, even if the change came between
+  the agent reading the text and saving the draft. The answer may be out of date. Confirming the same version again only updates its confirmation.
+- Without a readable text there is **no** `source` field, as for drafts from before. Deleting the text leaves the draft and its words.
+  The lists never include a reference. Approval, discard and deletion of the request remove the reference with the draft.
 
 ### The lists
 
@@ -264,7 +284,8 @@ The other writes can be sent twice too, and the permission is asked first:
 
 - **The same question** by the same person answers 200, also when it is answered, `about` was deleted or the area cannot answer now. The same when one that their agent
   prepared is sent twice. Once it is sent, other words are 409 `different_request`.
-- **A draft** with the same words by the same person answers 200, whatever `draft_id` comes, and keeps its own. If somebody else
+- **A draft** with the same words and source (including the version) by the same person answers 200, whatever `draft_id` comes, and keeps its own.
+  Changing just the source needs the current `draft_id` and gives a new one, so an earlier approval stops. If somebody else
   wrote one meanwhile, 409 `draft_changed`, also to whoever may not see it. Once the request is answered, 409 `already_answered`.
 - **Throwing a draft away** answers 200 also if the request is waiting and has none. If there is another one, 409 `draft_changed`. Once
   the request is answered, 409 `already_answered`.
@@ -279,6 +300,7 @@ The other writes can be sent twice too, and the permission is asked first:
 | 401 | No session |
 | 403 `forbidden` | A guest, or a write without its origin or its CSRF. Whoever sees the request and may not do that. Asking about a client that they may see without reading what is known of it |
 | 404 `not_found` | The request does not exist, was deleted or is not for this person, without saying which. The same for the client when asking, and for `about` and `text_id`, which have to be texts of that client |
+| 404 `source_not_found` | The cited text and version are unavailable for this request |
 | 405, 413, 415 | Another method, a body of more than 16 KiB, a body that is not JSON |
 | 409 `cannot_be_answered` | That area cannot answer about that client, or is not one |
 | 409 `different_request` | That `<id>` is already another question of the same person. Or it is one that their agent prepared, and `client_id` or `about` is another: those are not changed, but `about` may be `null` |
@@ -301,6 +323,9 @@ Three tables: two that migration 41 adds, and the messages, of migration 60. A q
 draft there is now, with its `draft_id`, author and moment; who approved, when, with which `choice` and which `draft_id`, and
 the text and version that answered. Beside whoever asks and drafts are the connection and the program of their
 agent, empty when it was done by hand. The page reads the program and never the connection. It never keeps a copy of the answer: the words are in the context.
+
+Migration 59 adds the optional `source_id` and `source_version` and the `source_draft` they belong to. No title or words are copied.
+Deleting the context text clears its id and version. If a previous release replaces a draft, its new `draft_id` cannot inherit the old reference.
 
 **`oiksys_request_messages`,** one row for each message: of which request and which person, its words, its place in the conversation, when, whether it was sent, and the connection and
 the program of the agent that wrote it. One that was thrown away stays without its words, so that it cannot be sent later by an old page. In the row of the question, `seen_message` and `seen_at` are the «Visto».
@@ -411,7 +436,7 @@ Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-
 | `ask` | `client_id`, `area`, `question`, `about`, `another` | `request`: the one that is `prepared` now, or the one that there was with the same words. It never sends |
 | `list` | | `mine`, `more_mine`, `to_answer`, `more_to_answer`, `to_send`, `more_to_send`, `to_reply` and `more_to_reply`, as in the portal, without `question`, `about`, `your_turn`, `answered`, the words of `last` or the two programs |
 | `read` | `id` | `request` |
-| `draft` | `id`, `draft_id`, `title`, `text` | `request`, and `replaced`, the `title` and `text` that these words took the place of, or `null` |
+| `draft` | `id`, `draft_id`, `title`, `text`, optionally [`source`](#the-source-of-a-draft) | `request`, and `replaced`, the `title` and `text` that these words took the place of, or `null` |
 | `message` | `id`, `message_id`, `text` | `request`, with the message in `prepared_message`, and `replaced`, the `text` that these words took the place of, or `null`. `message_id` is that of the prepared one that it replaces, or `null`. It never sends |
 | `waiting` | | `waiting`: how many questions wait for this person: for a draft that they may write, or for what they were asked back. Only the number |
 
@@ -431,7 +456,7 @@ Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-
   with `limit` beside `error`. The day is that of the company, and it starts again at its midnight. What is repeated, refused or done by hand does not count, one person does not use up the
   share of another, and deleting a question gives nothing back. In the portal the person goes on without a limit.
 - **The order.** In every action, `connection_over`, `mcp · leer` and, to write, `agent_only_reads`. Then `ask` looks at the client, the same words, `already_waiting`, `about`,
-  `cannot_be_answered` and `daily_limit`; `message`, at the request, `not_sent`, `already_answered`, the same words, `message_waiting`, `conversation_full` and `daily_limit`; and `draft`, at the request, the permission, the same words, `drafted_by_another`, `already_answered`, `draft_changed` and `daily_limit`. The words are compared after [cleaning them](#in-the-portal).
+  `cannot_be_answered` and `daily_limit`; `message`, at the request, `not_sent`, `already_answered`, the same words, `message_waiting`, `conversation_full` and `daily_limit`; and `draft`, at the request, the permission, `drafted_by_another`, `already_answered`, the same words and source, `draft_changed`, `source_not_found` and `daily_limit`. The words are compared after [cleaning them](#in-the-portal).
 - **An agent that is cut off leaves what it had written.** A question waits for its person to send it or, once sent, for its answer, and a draft goes on waiting for somebody to approve it.
   Both keep the name of the program.
 - **Asking never says that somebody else asked the same,** because that request is not for this person. Each of the two is answered, and the
@@ -445,6 +470,7 @@ Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-
 | 403 `agent_only_reads` | `ask`, `message` or `draft` without `mcp · editar`, before looking at the request |
 | 403 `forbidden` | Without `mcp · leer`. Whoever sees the request and may not do that. The client can be seen, and not what is known of it |
 | 404 `not_found` | As in the portal, byte by byte the same for a request that is not for this person as for one that does not exist |
+| 404 `source_not_found` | As in the portal, the same for every unavailable source |
 | 409 `drafted_by_another` | The draft that waits is not of this person |
 | 409 | `already_waiting`, `message_waiting`, `cannot_be_answered`, `not_sent`, `conversation_full`, `draft_changed`, `already_answered` and `daily_limit` |
 
@@ -455,7 +481,7 @@ Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-
 - `ask`, `message` and `draft`, when they write, `prepared`, `prepared_message` and `drafted`. The connection and the program stay beside the person, also in the request.
 - `read`, the word `read`. The same when `ask`, `message` or `draft` find that it was done already, for each request of `already_waiting` and for the one of `message_waiting`.
 - `list`, one `listed` without a request, whatever it had, because it gives no words. It does not say which ones.
-- **A text of the context that goes with a request is recorded [there too](oiksys-context-v1.md#for-the-agent-of-a-person),** with its version, each time.
+- **A text of the context that goes with a request is recorded [there too](oiksys-context-v1.md#for-the-agent-of-a-person),** with each version given, including a source and its last confirmed version.
 
 `areas` and `waiting` leave none, and neither do the other refusals: they have no words. No record has words either.
 
@@ -470,7 +496,7 @@ Four tools of the connector. Each answer has a `result` and a `message` in Engli
 | `ask_area` | `client`, as in [`get_client_context`](oiksys-context-v1.md#what-the-agent-gets); `question`; `area`; `about`, the `id` of a text; `another_matter` | Prepares the question, and sends nothing. Without `area` it prepares nothing and gives the ones that can answer |
 | `my_requests` | `id` | Without it, the lists, without the words of any question. With it, that request and what was said |
 | `prepare_message` | `id`, `text`; `message_id`, that of the prepared one it replaces | Prepares what its person will say in that conversation, and sends nothing |
-| `draft_answer` | `id`, `title`, `text`; `draft_id`, that of the draft it replaces | Drafts |
+| `draft_answer` | `id`, `title`, `text`, optionally `draft_id` of the draft it replaces and `source` with `id` and `version` from `get_client_context` | Cite the source when a text supports the answer. Omit it otherwise. Never invent one |
 
 | `result` | What the agent hears |
 |---|---|
@@ -491,7 +517,7 @@ Four tools of the connector. Each answer has a `result` and a `message` in Engli
 | `daily_limit` | Nothing was written: the agents of this person have written 20 times today. The person can go on by hand in the portal, with the words that the agent gives them, and the agent tomorrow |
 | `may_not_draft` | They see the request and may not answer it, because they asked it or may not write about that client |
 | `no_such_request` | No request with that `id` for this person, without saying whether it exists |
-| `no_such_text` | `about` is not a text of that client now |
+| `no_such_text` | The text in `about` or `source` is unavailable. Read this client again with `get_client_context` |
 | `which_client`, `no_such_client`, `no_clients` | As in `get_client_context`, word for word. Nothing was prepared |
 | `not_allowed` | The person has not allowed this agent to do it, and where they do. Or it needs `mcp · editar`, and who gives it |
 
@@ -500,6 +526,8 @@ Four tools of the connector. Each answer has a `result` and a `message` in Engli
 - **No message is prepared only to say thanks or that it was read.** The tools say it: for that the person has «Visto», which costs nobody anything.
 - **The draft says only what the person said or what is known of that client.** The tool says so: with something that nobody knows, the agent asks its person.
   Nothing stops it from writing something else, and that is why a person approves the exact words.
+- `draft_answer` and `my_requests` give the source text as `get_client_context` does, with names only. If it changed,
+  the message tells the agent to warn the person that the draft may be out of date.
 - **When OikSys cannot be read, the tool fails** and says that this does not mean that there are no requests.
 - **When a write does not get an answer, nobody knows whether it was kept,** and the tool says that. Before that the connector sends the same once more
   by itself. To know it, the agent looks at `my_requests`, or calls again with the same words, which never makes a second one while the first has no answer.
@@ -559,6 +587,7 @@ What an agent may do, in `tests/requests-agent.test.mjs`, the same way, and the 
 | A permission that is on its way out while the area is read counts, also if somebody signed in for the first time meanwhile | `a permission that is being taken away` |
 | The same question twice is one. Another one waiting there stops it, until it says that it is another matter | `one question at a time` |
 | A draft of somebody else is never replaced, and a lost answer writes nothing twice | `the draft of an agent` |
+| Source visibility, changed and deleted texts, loss of a client, refusal across clients and an interrupted write | `the source follows the draft`, `a missing or foreign source`, `a source read that cannot be recorded` |
 | Each answer leaves its record, without words, and what cannot be recorded is not given | `what is recorded` |
 | 20 writes a day for all the agents of a person, also with two at once for the last one; the person goes on by hand, what is repeated does not count, and nobody uses up the share of another | `the limit of a day` |
 | The agent of a person does not make that person wait, and whoever may not write is refused before the area is read | `the agent of a person does not make` |

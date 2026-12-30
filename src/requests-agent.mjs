@@ -41,7 +41,8 @@ export class AgentRequests {
   /** A request as its agent gets it, with the text it is about. `one` says what the person may do in the portal, and it is not what their agent may.
    * What it gives is written down here: the texts of the client and, unless it was asked, said or drafted just now, that it was read. */
   async given(tx, me, { may, review, to_send, ...request }, { writes = true, wrote = false } = {}) {
-    const [about] = request.about ? await this.context.texts(tx, request.client.id, request.about) : [], texts = [about?.view, request.answer?.text].filter(Boolean);
+    const [about] = request.about ? await this.context.texts(tx, request.client.id, request.about) : [];
+    const texts = [about?.view, request.draft?.source?.text, request.answer?.text].filter(Boolean);
     if (!wrote) await this.requests.log(tx, me, request.id, "read");
     if (texts.length) await this.context.record(tx, me.id, me.agent, request.client.id, texts);
     return { ...request, about_text: about?.view ?? null, may_message: writes && may.write, may_draft: writes && may.draft && (request.drafted_by === null || request.drafted_by.id === me.id) };
@@ -82,10 +83,11 @@ export class AgentRequests {
   }
   async draft(given, id, change) {
     return this.write(given, me => this.requests.aheadOfDraft(me, id), async (tx, me) => {
-      const { row, may } = await this.requests.open(tx, me, id), own = row.drafted_by === me.id, same = own && sameWords(row, change);
+      const { row, may } = await this.requests.open(tx, me, id), own = row.drafted_by === me.id;
       if (may.drafts && row.draft_id !== null && !own) fail(409, "drafted_by_another");
-      const request = await this.given(tx, me, await this.requests.draft(tx, me, id, change), { wrote: !same });
-      return { request, replaced: own && !same ? { title: row.draft_title, text: row.draft_text } : null };
+      const saved = await this.requests.draft(tx, me, id, change);
+      const request = await this.given(tx, me, saved, { wrote: saved.draft.id !== row.draft_id });
+      return { request, replaced: own && !sameWords(row, change) ? { title: row.draft_title, text: row.draft_text } : null };
     });
   }
 
@@ -148,7 +150,7 @@ const ACTIONS = {
     typeof another === "boolean" ? store.ask(given, { ...READS.ask({ client_id, area, question, about }), another }) : invalid()],
   list: [[], (store, given) => store.list(given)],
   read: [["id"], (store, given) => store.read(given, uuid(given.id))],
-  draft: [["id", "draft_id", "title", "text"], (store, given, { id, draft_id, title, text }) => store.draft(given, uuid(id), READS.draft({ draft_id, title, text }))],
+  draft: [["id", "draft_id", "title", "text"], (store, given, { id, draft_id, title, text, source = null }) => store.draft(given, uuid(id), READS.draft({ draft_id, title, text, source }))],
   message: [["id", "message_id", "text"], (store, given, { id, message_id, text }) => store.message(given, uuid(id), { message_id: orNull(message_id), text: plain(text, MAX_MESSAGE, LINES) })],
   waiting: [[], (store, given) => store.waiting(given)],
 };
@@ -158,5 +160,9 @@ export const createRequestsService = ({ store, ...door }) => agentDoor({ ...door
   const name = ROUTE.exec(path)?.[1];
   if (!name || !Object.hasOwn(ACTIONS, name)) return null;
   const [fields, does] = ACTIONS[name];
-  return body => { const given = connected(body, ...fields); return does(store, given, given); };
+  return body => {
+    const optional = name === "draft" && body?.source !== undefined ? ["source"] : [];
+    const given = connected(body, ...fields, ...optional);
+    return does(store, given, given);
+  };
 } });

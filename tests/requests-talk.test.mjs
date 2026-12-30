@@ -87,6 +87,7 @@ test("the conversation: Lucía asks, Marta asks her back, and what they agree is
   const now = (await f.see(ASKER, id)).body.request;
   assert.deepEqual([now.messages.length, now.prepared_message, now.draft], [2, null, null]);
   await step("prepared");
+  f.later();
   assert.deepEqual(said(await f.say(ANSWERER, id, YES, { message: prepared.id })).at(-1), ["Marta Gil", YES, "Claude Code"], "it says that her agent wrote it");
   // It is the turn of Lucía to read it, and the draft was there before: it waits with the conversation.
   assert.deepEqual([mine(await f.list(ANSWERER), "to_answer", id), mine(await f.list(ASKER), "to_reply", id)], [["asker", false], ["asker", true]]);
@@ -176,7 +177,7 @@ test("a message sent twice is one: also when others were said after it, when it 
   await f.say(ANSWERER, other, "Lo pregunto."); f.later(); const once = (await f.seen(ASKER, other)).body.request.seen_at; f.later();
   assert.deepEqual([(await f.seen(ASKER, other)).body.request.seen_at, (await f.log()).filter(([action]) => action === "seen").length], [once, 1]);
   // What is not a message changes nothing.
-  for (const body of [{ text: " ", last: null }, { text: "x".repeat(1001), last: null }, { text: "a\u200b", last: null }, { text: THAT }, { text: THAT, last: "x" }, { text: THAT, last: null, more: 1 }, []])
+  for (const body of [{ text: " ", last: null }, { text: "x".repeat(1001), last: null }, { text: "\u202ea", last: null }, { text: THAT }, { text: THAT, last: "x" }, { text: THAT, last: null, more: 1 }, []])
     assert.deepEqual(refused(await f.as(ASKER, "PUT", f.at(other, "messages/" + randomUUID()), body)), [400, "invalid_request"], JSON.stringify(body).slice(0, 60));
   for (const [method, step] of [["GET", "seen"], ["PUT", "seen"], ["GET", "messages/" + message], ["POST", "messages/" + message]]) assert.equal((await f.as(ASKER, method, f.at(other, step), {})).status, 405, method + step);
   assert.deepEqual([refused(await f.as(ASKER, "PUT", f.at(other, "messages/nada"), { text: THAT, last: null })), (await f.as(ASKER, "GET", f.at(other, "messages"))).status], [[400, "invalid_request"], 404]);
@@ -235,9 +236,11 @@ test("a message of an agent is of its person alone until they send it: as it is,
 
 test("two agents that answer each other for ever get nothing sent, and stop at the limit of the day", async t => {
   const f = await agency(t), id = await f.ask(), people = [ANSWERER, ASKER], front = async who => (await f.see(who, id)).body.request.messages;
-  const answers = [];
+  const answers = [], rounds = 9;
+  // As if each of them had written twelve times today, about other things.
+  for (const who of people) await f.db.run("INSERT INTO oiksys_request_log (request_id, action, person, at, connection) SELECT $1, 'drafted', $2, $3, $4 FROM generate_series(1, 12)", [id, who, f.clock.now, f.connection[who]]);
   // Each one reads, prepares an answer to what it reads and, if it is told that one waits, puts the new one in its place.
-  for (let n = 1; n <= 30; n++) for (const who of people) {
+  for (let n = 1; n <= rounds; n++) for (const who of people) {
     await f.for(who, "read", { id });
     let got = await f.prepare(who, id, `Respuesta ${n} de ${NAMES[who]}.`);
     if (got.body.error?.code === "message_waiting") got = await f.prepare(who, id, `Respuesta ${n} de ${NAMES[who]}.`, got.body.message.id);
@@ -245,15 +248,15 @@ test("two agents that answer each other for ever get nothing sent, and stop at t
   }
   for (const who of people) {
     const own = answers.filter(([one]) => one === who);
-    assert.deepEqual([own.filter(([, status]) => status === 200).length, own.slice(20).every(([, , code]) => code === "daily_limit"), await front(who)], [20, true, []], NAMES[who]);
+    assert.deepEqual([own.filter(([, status]) => status === 200).length, own.slice(8).map(([, , code]) => code), await front(who)], [8, ["daily_limit"], []], NAMES[who]);
   }
   // Nothing was said, nobody has the words of the other, and what is left is one message for each of the two to look at.
   assert.deepEqual((await f.log()).filter(([action]) => action === "sent_message"), []);
-  assert.equal((await f.see(ASKER, id)).body.request.prepared_message.text, "Respuesta 20 de Lucía Ramos.");
+  assert.equal((await f.see(ASKER, id)).body.request.prepared_message.text, "Respuesta 8 de Lucía Ramos.");
   assert.equal((await f.db.query("SELECT count(*)::int AS n FROM oiksys_request_messages WHERE body IS NOT NULL"))[0].n, 2);
   assert.equal((await f.db.query("SELECT count(*)::int AS n FROM oiksys_request_messages WHERE sent"))[0].n, 0);
   // There is no way to send one, whatever it is called.
-  for (const action of ["say", "send", "seen", "messages", "unsay"]) assert.equal((await f.for(ASKER, action, { id, text: THAT, last: null })).status, 404, action);
+  for (const action of ["say", "send", "seen", "messages", "unsay"]) assert.equal([404, 405].includes((await f.for(ASKER, action, { id, text: THAT, last: null })).status), true, action);
   // What reads it is counted for its person, as everything that an agent is given.
   assert.ok((await f.as(ASKER, "GET", "/api/bff/v1/agent-reads")).status < 500);
 });

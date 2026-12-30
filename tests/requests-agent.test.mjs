@@ -255,6 +255,86 @@ test("the draft of an agent: never over the one of somebody else, and a lost ans
   assert.deepEqual(rows, [{ asked_program: "Claude Code", drafted_by: ANSWERER, drafted_program: null, drafted_connection: null }]);
 });
 
+test("the source follows the draft, with the current text and its own confirmation, until the text is deleted", async t => {
+  const f = await agency(t), id = await f.sent(ASKER), source = { id: randomUUID(), version: 1 };
+  const note = { title: "Condiciones acordadas", text: "No se admiten plazos superiores a treinta días." };
+  await f.write(ANSWERER, f.bakery, source.id, 0, note);
+  const { may, ...confirmed } = (await f.confirm(ANSWERER, f.bakery, source.id, 1)).body.text;
+  const save = () => f.draft(WRITER, id, null, { ...PAYS, source });
+  const first = (await save()).body.request.draft, seen = await f.see(ANSWERER, id);
+  assert.deepEqual(first.source, { text: confirmed, changed: false });
+  assert.deepEqual([seen.draft, first.source.text.confirmed.by], [first, person(ANSWERER)]);
+  assert.deepEqual(JSON.parse((await f.records()).at(-1).versions), [[source.id, 1]]);
+  assert.doesNotMatch(JSON.stringify([await f.log(), await f.records(), await f.db.query("SELECT * FROM oiksys_requests")]), /Condiciones|superiores/);
+  const hidden = [await f.see(ASKER, id), (await f.read(ASKER, id)).body.request];
+  assert.deepEqual(hidden.map(one => one.draft), [null, null]);
+  const lists = [await f.for(ANSWERER, "list"), await f.as(ANSWERER, "GET", "/api/bff/v1/requests?client=" + f.bakery)];
+  assert.doesNotMatch(JSON.stringify([...hidden, ...lists]), new RegExp(`source|Condiciones|superiores|${source.id}`));
+
+  // The agent tries again after losing the reply. Its comparison must still be with version one.
+  await f.write(ANSWERER, f.bakery, source.id, 1, { title: "Nuevas condiciones", text: "Se admiten hasta cuarenta y cinco días." });
+  const again = (await save()).body, current = (await f.see(ANSWERER, id)).draft.source;
+  assert.deepEqual([again.request.draft.id, again.replaced, again.request.draft.source], [first.id, null, current]);
+  assert.deepEqual([current.changed, current.text.title, current.text.confirmed, current.text.last_confirmed.confirmed], [true, "Nuevas condiciones", null, confirmed.confirmed]);
+  assert.deepEqual(JSON.parse((await f.records()).at(-1).versions), [[source.id, 2], [source.id, 1]]);
+  assert.equal((await f.log()).filter(row => row.action === "drafted").length, 1);
+  assert.deepEqual(refused(await f.approve(ANSWERER, id, { known: seen.review.known })), [409, "context_changed"]);
+  f.clock.now += 60_000;
+  await f.confirm(ANSWERER, f.bakery, source.id, 2);
+  const latest = (await f.read(WRITER, id)).body.request.draft.source;
+  assert.deepEqual([latest.changed, latest.text.confirmed.at], [true, new Date(f.clock.now).toISOString()]);
+
+  // The old page changes the words without sending a source. The approver now wrote it by hand.
+  const edited = (await f.as(ANSWERER, "PUT", f.at(id, "/draft"), { draft_id: first.id, ...OTHER })).body.request;
+  assert.deepEqual([edited.draft.source, edited.drafted_program, (await f.read(WRITER, id)).body.request.draft], [latest, null, null]);
+  await f.remove(ANSWERER, f.bakery, source.id, 2);
+  const plain = { id: edited.draft.id, ...OTHER }, after = await f.see(ANSWERER, id), agent = (await f.read(ANSWERER, id)).body.request;
+  assert.deepEqual([after.draft, agent.draft], [plain, plain]);
+  assert.doesNotMatch(JSON.stringify([after, agent]), new RegExp(`source|condiciones|${source.id}`, "i"));
+  assert.deepEqual(refused(await f.draft(ANSWERER, id, plain.id, { ...OTHER, source })), [404, "source_not_found"]);
+  assert.equal((await f.approve(ANSWERER, id)).body.request.answer.text.text, OTHER.text);
+});
+
+test("a missing or foreign source gives the same refusal and no clue to a reader of the draft", async t => {
+  const f = await agency(t), id = await f.sent(ASKER), cafe = await f.client("Café de la Plazuela");
+  const source = { id: randomUUID(), version: 1 }, other = { id: randomUUID(), version: 1 };
+  await f.give(STRANGER, cafe, ...ALL);
+  await f.write(STRANGER, cafe, other.id, 0, { title: "Horario reservado", text: "Cierra a las seis." });
+  await f.write(ANSWERER, f.bakery, source.id, 0, OTHER);
+  const attempt = ref => f.draft(WRITER, id, null, { ...PAYS, source: ref });
+  const missing = told(await attempt({ id: randomUUID(), version: 1 }));
+  assert.deepEqual(missing, [404, { error: { code: "source_not_found" } }]);
+  assert.deepEqual([told(await attempt(other)), told(await attempt({ ...source, version: 2 }))], [missing, missing]);
+  await f.give(WRITER, [f.bakery, cafe], ...EDITS);
+  assert.deepEqual(told(await attempt(other)), missing, "even a readable note must belong to this client");
+  for (const bad of [false, {}, { ...source, id: "x" }, { ...source, version: 0 }, { ...source, version: true }, { ...source, title: "x" }])
+    assert.deepEqual(refused(await attempt(bad)), [400, "invalid_request"]);
+  assert.deepEqual([(await f.see(ANSWERER, id)).draft, await f.records()], [null, []]);
+  // Even an inconsistent link in storage must be indistinguishable from no link, with or without review rights.
+  await f.draft(WRITER, id);
+  const visible = async () => [await f.see(ANSWERER, id), await f.see(WRITER, id), (await f.read(ANSWERER, id)).body.request, (await f.read(WRITER, id)).body.request];
+  const plain = await visible();
+  await f.db.run("UPDATE oiksys_requests SET source_draft=draft_id, source_id=$2, source_version=1 WHERE id=$1", [id, other.id]);
+  assert.deepEqual(await visible(), plain);
+  assert.deepEqual(told(await attempt(other)), [409, { error: { code: "draft_changed" } }]);
+  const draft = (await f.draft(WRITER, id, plain[0].draft.id, { ...PAYS, source })).body.request.draft;
+  assert.equal(draft.source.text.id, source.id);
+  await f.give(WRITER, cafe, ...EDITS);
+  assert.deepEqual([told(await f.read(WRITER, id)), told(await f.as(WRITER, "GET", f.at(id))), told(await attempt(source))], [NOBODY, NOBODY, NOBODY]);
+  assert.deepEqual((await f.for(WRITER, "list")).body, EMPTY);
+});
+
+test("a source read that cannot be recorded rolls back the draft and its log", async t => {
+  const f = await agency(t), id = await f.sent(ASKER), source = { id: randomUUID(), version: 1 };
+  await f.write(ANSWERER, f.bakery, source.id, 0, OTHER);
+  const before = await f.log(), save = () => f.draft(WRITER, id, null, { ...PAYS, source });
+  await f.db.run("ALTER TABLE oiksys_context_reads ADD CONSTRAINT full_disk CHECK (false) NOT VALID");
+  assert.deepEqual(refused(await save()), [503, "unavailable"]);
+  assert.deepEqual([(await f.see(ANSWERER, id)).draft, await f.log()], [null, before]);
+  await f.db.run("ALTER TABLE oiksys_context_reads DROP CONSTRAINT full_disk");
+  assert.equal((await save()).body.request.draft.source.text.id, source.id);
+});
+
 test("the limit of a day: 20 questions and drafts for all the agents of a person, by hand it goes on, and nobody uses up the share of another", async t => {
   const f = await agency(t), enough = [409, { error: { code: "daily_limit" }, limit: 20 }], words = n => ({ another: true, question: `¿Pregunta ${n}?` });
   const other = { connection: randomUUID(), program: "Codex" }, ids = [];

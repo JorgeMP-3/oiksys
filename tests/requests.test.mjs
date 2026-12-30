@@ -186,6 +186,45 @@ test("the answer is the text as it is now: changed, and deleted", async t => {
   assert.doesNotMatch(JSON.stringify((await f.see(ASKER, id)).body), /contado|30 días/);
 });
 
+test("the source alone changes the draft and can be removed without changing the words", async t => {
+  const f = await agency(t), source = { id: randomUUID(), version: 1 }, other = { id: randomUUID(), version: 1 };
+  await f.write(WRITER, f.bakery, source.id, 0, OTHER);
+  await f.write(WRITER, f.bakery, other.id, 0, OTHER);
+  await f.write(WRITER, f.bakery, source.id, 1, { ...OTHER, text: "A diez días." });
+  const id = await f.drafted(), original = await f.seen(ANSWERER, id);
+  const cite = (draft, ref) => f.draft(ANSWERER, id, draft, { ...PAYS, source: ref });
+  const first = (await cite(original.draft_id, source)).body.request.draft;
+  assert.notEqual(first.id, original.draft_id);
+  assert.deepEqual([first.source.text.id, first.source.changed], [source.id, true], "changed between reading the text and drafting");
+  assert.deepEqual(refused(await f.approve(ANSWERER, id, original)), [409, "draft_changed"]);
+  const next = (await cite(first.id, other)).body.request.draft;
+  assert.deepEqual([next.source.text.id, next.source.changed], [other.id, false]);
+  assert.deepEqual(refused(await cite(first.id, null)), [409, "draft_changed"]);
+  const gone = (await cite(next.id, null)).body.request.draft;
+  assert.notEqual(gone.id, next.id);
+  assert.deepEqual(gone, { id: gone.id, ...PAYS });
+  assert.deepEqual((await cite(next.id, null)).body.request.draft, gone, "a lost reply");
+  assert.deepEqual(refused(await cite(gone.id, { id: randomUUID(), version: 1 })), [404, "source_not_found"]);
+  assert.deepEqual(refused(await cite(gone.id, { ...source, text: "Injected" })), [400, "invalid_request"]);
+
+  const linked = { ...PAYS, source }, more = await f.drafted(linked), last = await f.drafted(linked);
+  await f.discard(ANSWERER, id, (await cite(gone.id, source)).body.request.draft.id);
+  await f.drop(ASKER, more);
+  await f.approve(ANSWERER, last, await f.seen(ANSWERER, last));
+  assert.deepEqual(await f.db.query("SELECT id FROM oiksys_requests WHERE num_nonnulls(source_draft, source_id, source_version) > 0"), []);
+});
+
+test("a previous release can replace a draft without passing its source on to the next one", async t => {
+  const f = await agency(t), source = { id: randomUUID(), version: 1 };
+  await f.write(WRITER, f.bakery, source.id, 0, OTHER);
+  const id = await f.drafted({ ...PAYS, source }), next = randomUUID();
+  const [before] = await f.db.query("SELECT * FROM oiksys_requests WHERE id=$1", [id]);
+  assert.equal(before.draft_text, PAYS.text);
+  await f.db.run("UPDATE oiksys_requests SET draft_id=$2, draft_title=$3, draft_text=$4 WHERE id=$1", [id, next, OTHER.title, OTHER.text]);
+  assert.deepEqual((await f.see(ANSWERER, id)).body.request.draft, { id: next, ...OTHER });
+  assert.equal("source" in (await f.draft(ANSWERER, id, next, PAYS)).body.request.draft, false);
+});
+
 test("approving what was seen: another draft or any change in what is known stops it, and nothing is written", async t => {
   const f = await agency(t), id = await f.drafted(), text = randomUUID(), first = await f.seen(ANSWERER, id);
   const nothing = async (given, code) => {
