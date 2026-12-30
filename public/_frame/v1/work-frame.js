@@ -104,7 +104,8 @@ async function leave(button) {
 }
 
 function person() {
-  const menus = $$("[data-ok-who], [data-ok-drop]");
+  // Asked each time: on the page of a module the server's menus take the place of the ones that were there (mount.js).
+  const menus = () => $$("[data-ok-who], [data-ok-drop]");
   // The one of Mi perfil comes off from the server: here it already works.
   for (const button of $$("[data-ok-logout]")) button.disabled = false;
   const look = document.documentElement.dataset, LOOK = "[data-ok-mode-set], [data-ok-theme-set]", chosen = ({ dataset: { okModeSet: mode, okThemeSet: theme } }) => (theme ? { theme } : { mode });
@@ -113,10 +114,10 @@ function person() {
     const set = event.target.closest(LOOK), out = event.target.closest("[data-ok-logout]");
     if (set) globalThis.oiksysTheme?.set(chosen(set));
     if (out) leave(out);
-    for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false;
+    for (const menu of menus()) if (menu.open && !menu.contains(event.target)) menu.open = false;
   });
   document.addEventListener("keydown", (event) => {
-    const open = event.key === "Escape" && menus.find((menu) => menu.open);
+    const open = event.key === "Escape" && menus().find((menu) => menu.open);
     if (open) { open.open = false; $("summary", open).focus(); }
   });
   document.addEventListener("oiksys:theme", mark);
@@ -379,8 +380,7 @@ function health() {
 
 /** The day that the bar at the top says, in a page that stays open until the next one. */
 function day() {
-  const place = $("[data-ok-day]");
-  if (place) setInterval(() => { const { date, name, day: of } = todayParts(new Date(), data.time_zone); if (place.dateTime !== date) { place.dateTime = date; $("b", place).textContent = name; $("span", place).textContent = of; } }, 60_000);
+  if ($("[data-ok-day]")) setInterval(() => { const place = $("[data-ok-day]"), { date, name, day: of } = todayParts(new Date(), data.time_zone); if (place && place.dateTime !== date) { place.dateTime = date; $("b", place).textContent = name; $("span", place).textContent = of; } }, 60_000);
 }
 
 /**

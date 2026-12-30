@@ -75,6 +75,11 @@ async function mount() {
   const [page] = await Promise.all([first(), sheet("work.css")]), frame = page.querySelector(".ok-frame"), title = frame.querySelector(".ok-band-title");
   // An entry that is not in the menu of this person has no name there: the page says its own.
   title.textContent ||= document.title.split(" · ")[0];
+  const named = frame.querySelector(".ok-topnav-here > a");
+  if (named) named.textContent ||= title.textContent;
+  // One that is laid out up to the edges of the window has no sheet, and says what goes under the bar (oiksys-frame-v1.md, «The bar around it»).
+  if (host.hasAttribute("data-ok-wide")) frame.classList.remove("is-sheet");
+  if (host.dataset.okGround === "hero") frame.querySelector(".ok-topbar").dataset.okGround = "hero";
   makeRoom();
   Object.assign(document.body.dataset, page.body.dataset);
   document.body.classList.add("ok-work");
@@ -94,7 +99,7 @@ async function mount() {
 }
 
 // What the server writes in the menu of somebody, wherever it is, without the content, which is of the module.
-const WRITTEN = [".ok-side > .ok-menu:not(.is-foot)", ".ok-side > .ok-menu.is-foot", ".ok-bar", ".ok-who.is-side > summary", ".ok-who.is-top > summary"];
+const WRITTEN = [".ok-topnav", ".ok-topbar-now", ".ok-bar", ".ok-who.is-bar > summary", ".ok-who.is-bar .ok-who-menu > ul", ".ok-who.is-top > summary"];
 const mine = () => (data.catalogue ?? []).some((group) => group.items.some((item) => item.id === document.body.dataset.okCurrent));
 /**
  * Somebody comes back, and it is still theirs: the menu they have now, in its place. What they were writing in the module stays.
@@ -104,7 +109,7 @@ async function back() {
   const page = await ask().catch((error) => { if (error.status === 403) location.reload(); return null; });
   if (!page || !changed(page)) return;
   const had = mine();
-  for (const place of WRITTEN) document.querySelector(place).replaceChildren(...page.querySelector(place).childNodes);
+  for (const place of WRITTEN) document.querySelector(place)?.replaceChildren(...page.querySelector(place)?.childNodes ?? []);
   adopt(page);
   if (had && !mine()) location.reload();
 }
