@@ -6,6 +6,7 @@ services:
     image: ghcr.io/docker-mailserver/docker-mailserver:17.0.0@sha256:38b84af8852c578a9a1cc8a5fbd5f2c9b6caddfac7048d0c2b46b4d2f5b122b7
     hostname: correo.tejado.test
     restart: unless-stopped
+    labels: { agency-mail.files: "${FILES:-}" }
     stop_grace_period: 30s
     environment: { TZ: Europe/Madrid, OVERRIDE_HOSTNAME: correo.tejado.test, SSL_TYPE: manual, SSL_CERT_PATH: /cert/server.crt, SSL_KEY_PATH: /cert/server.key, SPOOF_PROTECTION: "1", POSTFIX_INET_PROTOCOLS: ipv4, DOVECOT_INET_PROTOCOLS: ipv4,
       ENABLE_UPDATE_CHECK: "0", ENABLE_AMAVIS: "0", ENABLE_OPENDKIM: "0", ENABLE_OPENDMARC: "0", ENABLE_POLICYD_SPF: "0", ENABLE_QUOTAS: "0" }
@@ -15,6 +16,7 @@ services:
   web:
     image: docker.io/roundcube/roundcubemail:1.7.6-apache-nonroot@sha256:667ad186e000b37156cc7f7f78f8ac5e172109ded2fdc998a587c0514790173e
     restart: unless-stopped
+    labels: { agency-mail.files: "${FILES:-}" }
     environment: { TZ: Europe/Madrid, ROUNDCUBEMAIL_DEFAULT_HOST: "ssl://correo.tejado.test", ROUNDCUBEMAIL_DEFAULT_PORT: "993", ROUNDCUBEMAIL_SMTP_SERVER: "ssl://correo.tejado.test", ROUNDCUBEMAIL_SMTP_PORT: "465",
       ROUNDCUBEMAIL_PLUGINS: "agency", ROUNDCUBEMAIL_SKIN: elastic }
     ports: ["127.0.0.1:18485:8000"]
