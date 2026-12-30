@@ -50,6 +50,14 @@ function connecting({ url, id, address, fixed, label, more }) {
   } }, el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("div", { class: "ok-field" }, el("label", { for: key.id }, t.key), key), el("div", { class: "mail-do" }, button(t.connect, null, "is-primary"), more));
 }
 
+function sending(state) {
+  const s = t.sending, active = state === "connected", available = ["not_connected", "reconnect"].includes(state);
+  return el("div", { class: "mail-send" }, el("h2", { class: "ok-h2" }, active ? s.connected : s.waiting),
+    el("p", {}, active ? s.connectedNote : s[state] ?? s.unavailable),
+    active ? button(s.disconnect, () => press("send", "DELETE", null, s.gone), "is-quiet")
+      : available && button(s.connect, () => press("send", "PUT", null, s.ready)));
+}
+
 function mine(me) {
   const steps = [el("h2", { class: "ok-h2" }, t.steps), el("ol", {}, me.steps.map((step) => el("li", {}, step)))];
   const form = (more) => connecting({ url: "me", id: "mine", address: me.address ?? me.suggested ?? "", label: t.address, more });
@@ -57,7 +65,7 @@ function mine(me) {
   if (me.state !== "connected") return el("section", {}, me.state === "reconnect" ? alert(t.lost) : el("p", { class: "mail-state" }, el("b", {}, t.none)), el("p", {}, t.why), steps, form(me.state === "reconnect" && cut()), el("p", { class: "ok-meta" }, me.limit === "oiksys" && t.limit));
   const other = button(t.change, () => { part.replaceChildren(...steps, form(button(t.cancel, () => load(), "is-quiet"))); part.querySelector(".mail-key").focus(); });
   const part = el("section", {}, el("p", { class: "mail-state" }, el("b", {}, t.connected(me.address))), el("p", { class: "ok-meta" }, t.until(me.until)),
-    el("p", { class: "mail-ask" }, t.ask, el("b", {}, t.example)), el("p", {}, t.allow), el("div", { class: "mail-do" }, el("a", { class: "ok-btn is-primary", href: AGENT }, t.agent), other, cut()));
+    el("p", { class: "mail-ask" }, t.ask, el("b", {}, t.example)), el("p", {}, t.allow), el("div", { class: "mail-do" }, el("a", { class: "ok-btn is-primary", href: AGENT }, t.agent), other, cut()), sending(me.send));
   return part;
 }
 const side = (me) => el("aside", { class: "mail-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, t.reads.lines(me.days).map((line) => el("li", {}, line))),
