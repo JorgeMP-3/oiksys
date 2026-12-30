@@ -54,7 +54,7 @@ const LIMITED = APPS.filter(a => a.por_cliente && a.id !== "clientes");
 /** Only an installed application with an accepted address has a key owner. */
 const keyOwner = appId => {
   const installed = INSTALLED.get(appId);
-  return installed?.outside && installed.wayOut?.clave.de;
+  return installed?.outside && installed.keyOf;
 };
 // An application of the installation only counts for the roles it admits.
 const admits = (appId, role) => !INSTALLED.has(appId) || INSTALLED.get(appId).roles.includes(role);

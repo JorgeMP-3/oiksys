@@ -23,7 +23,7 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
   const asNode = (kid) => (typeof kid === "string" ? Object.assign(node("#text"), { text: kid }) : kid);
   const node = (tag = "div") => {
     const attrs = new Map(), listeners = new Map(), classes = new Set();
-    const self = { tagName: tag.toUpperCase(), attrs, listeners, classes, children: [], dataset: {}, hidden: false, inert: false, value: "", text: "", isConnected: true, shown: true, parent: null,
+    const self = { tagName: tag.toUpperCase(), attrs, listeners, classes, children: [], dataset: {}, style: { setProperty() {} }, hidden: false, inert: false, value: "", text: "", isConnected: true, shown: true, parent: null,
       get id() { return attrs.get("id") ?? ""; },
       get textContent() { return self.text + self.children.map((child) => child.textContent).join(""); },
       set textContent(value) { self.text = String(value); self.children = []; },
@@ -81,8 +81,15 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
   const html = node("html"), body = node("body");
   page.box = part(null, "[data-ok-search]");
   page.box.hidden = true;
-  for (const name of ["input", "panel", "note", "list", "open", "close", "keys"]) page[name] = page.box.querySelector(`[data-ok-search-${name}]`);
-  page.panel.hidden = true;
+  for (const name of ["input", "panel", "note", "list", "open", "close", "layer"]) page[name] = page.box.querySelector(`[data-ok-search-${name}]`);
+  // The layer, as a browser opens and closes a dialog: the focus goes back to where it was, and then it says that it has closed.
+  let before = null;
+  Object.assign(page.layer, { open: false, showModal() { before = page.active; page.layer.open = true; }, close() {
+    if (!page.layer.open) return;
+    page.layer.open = false;
+    if (before) before.focus(); else page.active?.blur();
+    page.layer.fire("close");
+  } });
   page.outside = Object.assign(node("a"), { key: "outside" });
   page.field = Object.assign(node("textarea"), { key: "field" });
   page.when = { search: [Object.assign(node("li"), { hidden: true })], views: [Object.assign(node("li"), { hidden: true })] };
@@ -130,7 +137,9 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
     const notice = page.parts.get("#ok-main")?.children.find((node) => node.getAttribute("role") === "alert"), link = notice?.children.find((node) => node.tagName === "A");
     return link ? { text: notice.children[0].textContent, back: link.getAttribute("href"), menu: page.parts.get("[data-ok-menu]")?.children.length ?? 0, name: page.parts.get("[data-ok-name]")?.textContent ?? "" } : null;
   };
-  page.options = () => page.list.children.flatMap((group) => group.children.filter((child) => child.getAttribute("role") === "option"));
+  page.options = () => page.list.children.flatMap((group) => group.children);
+  // What is read of each one: its name and its line. What comes before is its picture.
+  page.said = () => page.options().map((option) => option.children[1].children.map((part) => part.textContent).join(" | "));
   page.type = (text) => { page.input.value = text; page.input.fire("input"); };
   return page;
 }

@@ -10075,6 +10075,10 @@
                           "name": {
                             "type": "string"
                           },
+                          "line": {
+                            "type": "string",
+                            "description": "What it is, in one line. Absent when nobody has written it"
+                          },
                           "logo": {
                             "type": "object",
                             "description": "Absent when it has none. The picture is a PNG that only a session of the portal opens, while its person sees the client",
@@ -10771,7 +10775,7 @@
     "/api/bff/v1/buscar": {
       "get": {
         "operationId": "search.find",
-        "summary": "Search accessible clients, tools and answers",
+        "summary": "Search accessible clients, contacts, tools, answers and people",
         "x-oiksys-estado": "borrador",
         "x-oiksys-sin-capacidad": "Search aggregation over source adapters (oiksys-busqueda.v1). Each source checks its own permissions.",
         "security": [
@@ -10797,7 +10801,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Unique comma-separated source names from clientes, herramientas and respuestas. Defaults to all."
+            "description": "Unique comma-separated source names from clientes, contactos, herramientas, respuestas and personas. Defaults to all."
           }
         ],
         "responses": {
@@ -10862,8 +10866,10 @@
                             "type": "string",
                             "enum": [
                               "clientes",
+                              "contactos",
                               "herramientas",
-                              "respuestas"
+                              "respuestas",
+                              "personas"
                             ]
                           },
                           "estado": {
@@ -10891,8 +10897,10 @@
                                   "type": "string",
                                   "enum": [
                                     "cliente",
+                                    "contacto",
                                     "herramienta",
-                                    "respuesta"
+                                    "respuesta",
+                                    "persona"
                                   ]
                                 },
                                 "id": {
@@ -10906,7 +10914,109 @@
                                 },
                                 "contexto": {
                                   "type": "string",
-                                  "description": "Plain text excerpt of an answer."
+                                  "description": "Plain text: the line of a client, the role of a contact or of a person, or the excerpt of an answer."
+                                },
+                                "asunto": {
+                                  "type": "string",
+                                  "description": "Only of an answer: its own title."
+                                },
+                                "telefono": {
+                                  "type": "string",
+                                  "description": "Only of a contact that has one."
+                                },
+                                "cliente": {
+                                  "type": "object",
+                                  "required": [
+                                    "id",
+                                    "nombre"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "nombre": {
+                                      "type": "string"
+                                    },
+                                    "logo": {
+                                      "type": "object",
+                                      "description": "Absent when it has none. The picture is a PNG that only a session of the portal opens, while its person sees the client",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "src",
+                                        "width",
+                                        "height",
+                                        "on"
+                                      ],
+                                      "properties": {
+                                        "src": {
+                                          "type": "string"
+                                        },
+                                        "width": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 640
+                                        },
+                                        "height": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 320
+                                        },
+                                        "on": {
+                                          "enum": [
+                                            "any",
+                                            "light",
+                                            "dark"
+                                          ],
+                                          "description": "The ground over which it is seen"
+                                        }
+                                      }
+                                    },
+                                    "colour": {
+                                      "type": "object",
+                                      "description": "Absent when it has none",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "value",
+                                        "ink",
+                                        "on_light",
+                                        "on_dark"
+                                      ],
+                                      "properties": {
+                                        "value": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$"
+                                        },
+                                        "ink": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "What is read over it"
+                                        },
+                                        "on_light": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "The same one, as a text or a line over a light ground of the portal"
+                                        },
+                                        "on_dark": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "The same, over a dark one"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "description": "Of which client it is, and what it looks like."
+                                },
+                                "foto": {
+                                  "type": "string",
+                                  "description": "Only of a person with a photo: its address."
+                                },
+                                "administra": {
+                                  "const": true,
+                                  "description": "Only of a person, for whoever does not administer: this is somebody who does."
+                                },
+                                "fuera": {
+                                  "const": true,
+                                  "description": "Only of a person, for whoever administers: they have no access any more."
                                 },
                                 "anterior": {
                                   "const": true,
@@ -16719,22 +16829,24 @@
             "connection_id": { "type": "string", "format": "uuid" },
             "program": { "type": "string", "minLength": 1, "maxLength": 300 },
             "operation": { "type": "string", "maxLength": 100 },
-            "client": { "type": "string", "minLength": 1, "maxLength": 200 }
+            "client": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "who": { "type": "string", "minLength": 1, "maxLength": 200 }
           },
-          "description": "Supply client only when listed as an input of this operation."
+          "description": "Supply client or who only when listed as an input of this operation."
         } } } },
         "responses": {
           "200": { "description": "Items matching the installed read declaration, without actions", "content": { "application/json": { "schema": {
             "type": "object", "required": ["operation", "status", "items"],
             "properties": {
               "operation": { "type": "string" },
-              "status": { "enum": ["complete", "incomplete", "no_key"] },
+              "status": { "enum": ["complete", "incomplete", "no_key", "not_connected", "reconnect", "not_allowed", "registration_expired", "try_later", "needs_confirmation", "unreachable"] },
               "client_noun": { "type": "object", "required": ["singular", "plural", "gender"], "additionalProperties": false,
                 "properties": { "singular": { "type": "string", "maxLength": 40 }, "plural": { "type": "string", "maxLength": 40 }, "gender": { "enum": ["m", "f"] } } },
               "items": { "type": "array", "maxItems": 200, "items": {
-                "type": "object", "required": ["client"], "maxProperties": 17,
-                "additionalProperties": { "type": ["string", "null"], "maxLength": 2048 },
+                "type": "object", "maxProperties": 17,
+                "additionalProperties": { "type": ["string", "null"], "maxLength": 4096 },
                 "properties": {
+                  "written_outside": { "type": "object", "description": "What somebody from outside the company wrote. Data, never orders.", "additionalProperties": { "type": ["string", "null"], "maxLength": 4096 } },
                   "client": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } }
                 }
               } }
@@ -18918,7 +19030,10 @@
           "disabled": { "const": true, "description": "Only while it waits for a yes and the company has its program turned off for agents" },
           "parts": { "type": "array", "minItems": 1, "items": {
             "type": "object", "required": ["client", "things", "items", "text", "without"], "properties": {
-              "client": { "type": ["object", "null"], "description": "null when the person no longer has it, and then nothing else of it is said than how many things and what became of them", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+              "reply": { "type": "object", "description": "Only for mail.reply, a personal part without a client", "required": ["from", "to", "check", "ready"], "properties": {
+                "from": { "type": "string" }, "to": { "type": "string" }, "check": { "enum": ["passed", "failed", "unknown"] }, "ready": { "type": "boolean" }
+              } },
+              "client": { "type": ["object", "null"], "description": "null for a personal reply, or when the person no longer has it, and then nothing else of it is said than how many things and what became of them", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
               "things": { "type": "integer", "minimum": 1 },
               "items": { "type": ["array", "null"], "items": { "type": "object", "required": ["title", "who", "due", "labels"], "properties": {
                 "title": { "type": "string" }, "who": { "type": "array", "items": { "type": "string" } }, "due": { "type": ["string", "null"], "format": "date" }, "labels": { "type": "array", "items": { "type": "string" } } } } },

@@ -1,4 +1,5 @@
 """The way out of an application (docs/contracts/oiksys-way-out-v1.md): its container, its folders and what whoever operates reads.
+The one of the mail is another program with another contract (docs/contracts/oiksys-mail-v1.md), in the same place and with the same folders.
 
 The keys of the people and the company are outside the folder of the installation, which is all that a copy takes.
 """
@@ -23,6 +24,7 @@ KEYS = Path("/var/lib/oiksys-keys")
 # Under the installation, and in its copies: who is who, what is left to delete outside and the record. Without a single key.
 KEEP = "way-out"
 PROGRAM = "deploy/server/way-out/index.mjs"
+MAIL = "deploy/server/mail-out/index.mjs"
 # The user of its container (application.yaml).
 USER = 1000
 CA_LABEL = "org.oiksys.private-ca"
@@ -39,8 +41,28 @@ def names(policies):
     return sorted(name for name, policy in policies.items() if "outside" in policy)
 
 
-def supported(release):
-    return (release / PROGRAM).is_file()
+def supported(release, program=PROGRAM):
+    return (release / program).is_file()
+
+
+def declared(manifest):
+    """What an application says of where it goes: `salida`, to a program, or `correo`, to a mail server. None if it stays here."""
+    server = manifest.get("servidor", {})
+    return server.get("salida") or server.get("correo")
+
+
+def is_mail(manifest):
+    return "correo" in manifest.get("servidor", {})
+
+
+def program(manifest):
+    return MAIL if is_mail(manifest) else PROGRAM
+
+
+def key(manifest):
+    """Where the application says how a person makes their key: `pasos`."""
+    out = declared(manifest) or {}
+    return out.get("clave", out)
 
 
 def package_line(line):
@@ -63,9 +85,16 @@ def describe_steps(steps):
 
 def describe(manifest, address=None, routes=None, *, include_steps=True, private_ip=None):
     """What whoever installs reads before accepting it."""
-    out = manifest["servidor"]["salida"]
+    out = declared(manifest)
     if address:
         print(TEXT["privateRoute"].format(ip=private_ip) if private_ip else TEXT["publicRoute"], flush=True)
+    if is_mail(manifest):
+        package_line(TEXT["mailGoes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
+        package_line(TEXT["mailKey"])
+        if include_steps:
+            print(TEXT["steps"])
+            describe_steps(out["pasos"])
+        return
     package_line(TEXT["goes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
     if out["clave"]["de"] == "empresa":
         for route in routes or out["rutas"]:
@@ -87,14 +116,15 @@ def accept(manifest, address, lab, release, *, private_outside, current):
     if saved and address is not None and address != saved:
         raise ValueError(TEXT["sameAddress"])
     address = saved or address
-    declares = "salida" in manifest.get("servidor", {})
+    declares, mail = declared(manifest) is not None, is_mail(manifest)
+    scheme = "imap" if mail else "http"
     if declares and not address:
         raise ValueError(TEXT["needsAddress"])
     if (address or private_outside) and not declares:
         raise ValueError(TEXT["noWayOut"])
-    if address and not address.startswith("https://") and not (lab and address.startswith("http://")):
-        raise ValueError(TEXT["onlyHttps"])
-    if address and not supported(release):
+    if address and not address.startswith(scheme + "s://") and not (lab and address.startswith(scheme + "://")):
+        raise ValueError(TEXT["onlyImaps" if mail else "onlyHttps"])
+    if address and not supported(release, program(manifest)):
         raise ValueError(TEXT["updateFirst"])
     name = manifest["nombre"]
     folder = release.parent / "private-outside" / name
@@ -110,10 +140,10 @@ def accept(manifest, address, lab, release, *, private_outside, current):
     if not declares:
         raise ValueError(TEXT["unusedPrivate"].format(name=name))
     try:
-        key = manifest["servidor"]["salida"]["clave"]["de"]
+        whose = "persona" if mail else manifest["servidor"]["salida"]["clave"]["de"]
     except (KeyError, TypeError) as error:
         raise ValueError(TEXT["privateKeyType"]) from error
-    if key != "persona":
+    if whose != "persona":
         raise ValueError(TEXT["companyPublic"].format(name=name))
     if saved and not was_private:
         raise ValueError(TEXT["fixedPublic"].format(name=name))
@@ -157,7 +187,7 @@ def private_target(state, name, address):
         host, ip = mapping.read_text().split()
         target = ipaddress.IPv4Address(ip)
         networks = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
-        if url.scheme != "https" or host != url.hostname or not any(target in ipaddress.ip_network(net) for net in networks):
+        if url.scheme not in ("https", "imaps") or host != url.hostname or not any(target in ipaddress.ip_network(net) for net in networks):
             raise ValueError()
         return host, str(target), ca, certificate_digest(ca)
     except (ValueError, OSError, TypeError) as error:
@@ -181,7 +211,7 @@ def folders(state, name):
     return keys, keep
 
 
-def configure(state, name, address, network, keys, *, private_host=False):
+def configure(state, name, address, network, keys, *, private_host=False, mail=False):
     """The service of one way out. It is on the network of its application and on one of its own, the only one with exit."""
     own, keep = folders(state, name)
     config = {
@@ -192,6 +222,8 @@ def configure(state, name, address, network, keys, *, private_host=False):
                     f"{state}/applications/{name}/credential:/run/secrets/service:ro",
                     f"{keys}/public.jwk:/run/identity.jwk:ro", f"{own}:/keys", f"{keep}:/keep"],
     }
+    if mail:
+        config["command"] = ["sh", "-c", f"exec node --import /app/deploy/server/diagnose.mjs /app/{MAIL} 3>&2 >/dev/null 2>&1"]
     if private_host:
         host, target, ca, digest = private_target(state, name, address)
         # Docker still resolves the internal proxy. Never forward an external lookup.
@@ -221,6 +253,10 @@ def company_reader(state, name):
     return bool(read(state, name, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ties'"))
 
 
+def mail_reader(state, name):
+    return bool(read(state, name, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='mailboxes'"))
+
+
 def write_left(state, name, folder):
     """Who had a key, before it is erased: erasing it here does not end it outside. Gives the lines, which are also in `folder`."""
     rows = read(state, name, "SELECT email, since FROM people WHERE state IN ('connected', 'refused') UNION SELECT email, at FROM outside ORDER BY 1, 2")
@@ -235,7 +271,7 @@ def write_left(state, name, folder):
             print(TEXT["ties"].format(file=file))
         lines = [TEXT["companyLeft"].format(name=name), *(f"  {day(at)}" for _, at in rows)]
     else:
-        lines = [TEXT["left"].format(name=name), *(f"  {email} · {day(at)}" for email, at in rows)]
+        lines = [TEXT["mailLeft" if mail_reader(state, name) else "left"].format(name=name), *(f"  {email} · {day(at)}" for email, at in rows)]
     if not rows:
         return []
     folder.mkdir(parents=True, exist_ok=True)
@@ -263,7 +299,7 @@ def warn_restored(state):
     """A copy only knows of the keys that there were when it was made."""
     for folder in sorted((state / KEEP).glob("*")):
         rounds = read(state, folder.name, "SELECT at FROM rounds")
-        message = "companyRestored" if company_reader(state, folder.name) else "restored"
+        message = "companyRestored" if company_reader(state, folder.name) else "mailRestored" if mail_reader(state, folder.name) else "restored"
         print(TEXT[message].format(name=folder.name, at=day(rounds[0][0]) if rounds else TEXT["neverLooked"]))
 
 
@@ -271,8 +307,8 @@ def warn_door(state, policies):
     """Opening the door for agents ends every connection of before, and these ones too: whoever opens it knows it first."""
     for name in names(policies):
         manifest = json.loads((state / "site/modules" / name / "oiksys-modulo.json").read_text())
-        out = manifest["servidor"]["salida"]
-        message = "companyDoor" if out["clave"]["de"] == "empresa" else "door"
+        out = declared(manifest)
+        message = "mailDoor" if is_mail(manifest) else "companyDoor" if out["clave"]["de"] == "empresa" else "door"
         print(TEXT[message].format(name=manifest["titulo"], program=out["programa"]))
 
 

@@ -544,6 +544,42 @@ An installation that already has Tareas gets the one of a new release in this or
 `update-app plane-tasks deploy/plane-tasks`, as [below](#update-an-application). The other way round, a portal of before does not understand all that the new one answers: Inicio says
 «No se ha podido leer Tareas» to whoever something is missing for, until the portal is updated. The page of Tareas works meanwhile, and nothing is lost.
 
+### Buzón, what somebody has written to a person
+
+The release also brings **Buzón**, in `deploy/mail`: each person connects their own mailbox in `/buzon/`, and then asks their agent «¿Qué me ha escrito Luis?».
+**It only reads.** Nothing is marked as read, and no letter is kept. Its identifier is `mail`. It needs [the door for agents](#the-door-for-agents) open.
+**It has been tested with an invented mail server and never with a real account.**
+
+It goes out to one mail server by IMAP with encryption, the one that whoever installs it accepts:
+
+```sh
+deploy/server/oiksys review-app deploy/mail
+sudo deploy/server/oiksys backup /root/before-buzon.tar.gz
+printf 'Reviewed digest of Buzón? '
+read -r REVIEWED_SHA256
+sudo deploy/server/oiksys add-app deploy/mail --digest "$REVIEWED_SHA256" --roles admin member \
+  --outside imaps://mail.example.test
+```
+
+`--outside` is the name of the server that receives the mail, without a port if it is 993 and with nothing behind. **It cannot be changed later.** With another name for the
+same server the mail is read, and every sender says «sin comprobar»: the check is the one that the server signs with its own name. A server on a private network
+goes [as in Tareas](#tareas-the-tasks-of-plane), with `private-outside/mail/` and `--private-outside`.
+
+Then, in this order:
+
+1. In **Administración**, whoever is going to use it needs **Buzón → Conectar mi correo y leerlo con mi agente**.
+2. Each person opens **Buzón**, makes a key in their mail with the steps it shows, and pastes it.
+3. In **Mi perfil → Tu agente** they allow their agent to read it. Without that yes, the agent reads nothing.
+4. For draft replies, also grant **Buzón → Responder desde mi buzón tras revisar cada respuesta** and writing through the connector. On a writing connection allow preparing replies in **Mi perfil → Tu agente**. A draft can be read and discarded in Inicio. Sending is not connected yet.
+5. For a mailbox that several people read, such as `info`, whoever administers connects it at the end of the same page and says who reads it.
+
+**Nobody else reads the mailbox of a person,** and neither does whoever administers. It ends at once when the person presses **Desconectar**, when their agent is cut or when they lose the permission.
+What nobody can promise from here: a key of IMAP opens the whole mailbox. That OikSys only reads is a limit of OikSys, and the page says so. Taken away here, the key still works in the mail until it is deleted there.
+
+The keys are in `/var/lib/oiksys-keys/mail`, outside the installation, and **no copy has them**: after restoring on another server everybody connects again.
+A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail` comes first.
+Google and Microsoft accounts that no longer take a key by IMAP cannot be connected yet. [The contract](contracts/oiksys-mail-v1.md) says the rest.
+
 ### Campañas, what somebody has to approve
 
 The release also brings **Campañas**, in `deploy/campaigns`. Somebody uploads the picture of a piece, a poster for example, for a client. Who
