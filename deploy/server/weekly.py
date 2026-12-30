@@ -28,12 +28,15 @@ DAY, HOUR = 4, 18
 WEEK = timedelta(days=7)
 TEXT = json.loads(Path(__file__).with_name("weekly.es.json").read_text())
 # Only a new text is an answer written: a correction is another version of one. The one that comes from a question counts
-# when it was approved, because its version keeps the hour of the draft. A reading without texts was only a list.
+# when it was approved, because its version keeps the hour of the draft. A reading without texts was only a list,
+# or whom to call: a contact is no answer, also when it is not there any more.
 USED = """SELECT json_build_object(
  'written', (SELECT count(*) FROM oiksys_context_versions v LEFT JOIN oiksys_requests r
    ON r.text_id = v.context_id AND r.text_version = 1 AND r.choice = 'new'
    WHERE v.version = 1 AND coalesce(r.answered_at, v.at) >= {since} AND coalesce(r.answered_at, v.at) < {until}),
- 'read', (SELECT count(*) FROM oiksys_context_reads WHERE versions <> '[]' AND at >= {since} AND at < {until}),
+ 'read', (SELECT count(*) FROM oiksys_context_reads r WHERE at >= {since} AND at < {until} AND EXISTS (
+   SELECT 1 FROM jsonb_array_elements(r.versions::jsonb) AS given WHERE given->>0 NOT IN (
+     SELECT id::text FROM oiksys_client_contacts UNION ALL SELECT id::text FROM oiksys_client_contacts_removed))),
  'asked', (SELECT count(*) FROM oiksys_request_log WHERE action = 'asked' AND at >= {since} AND at < {until}),
  'answered', (SELECT count(*) FROM oiksys_request_log WHERE action = 'approved' AND at >= {since} AND at < {until}))"""
 # A session lasts eight hours, here and in the portal, so each day of use has a sign-in of its own.
