@@ -29,7 +29,7 @@ export function dayOf(on, now = new Date()) {
 /**
  * @param {{ proposed: ReturnType<typeof import("./proposed-texts.js").createProposed>, me: object, people?: { of: (person: object) => object }, nameOf: (client: string) => string, textOf: (client: string, id: string) => any, timeZone?: string, draw: () => void,
  *   note: { of: (client: string) => any, type: (client: string, change: object) => void, save: (client: string) => void, write: (client: string, title: string) => void, asks: (client: string) => boolean, ask: (client: string, title: string) => void } }} o
- *   textOf: one of the texts that are known of that client (oiksys.context.v1), as the page has it. note: what this person writes by hand of a client, in the page itself; `write` opens a window for it, with that title, and `ask`, the one of a question to somebody else, if there is anybody
+ *   textOf: one of the texts that are known of that client (oiksys.context.v1), as the page has it. note: what this person writes by hand of a client, in the page itself; `write` goes to where that is written, with that title, and `ask` opens a question to somebody else, if there is anybody
  */
 export function proposedView({ proposed, me, people = { of: (one) => one }, nameOf, textOf, timeZone, draw, note }) {
   const dayIn = (iso) => new Intl.DateTimeFormat("sv-SE", { timeZone }).format(new Date(iso));
@@ -158,7 +158,7 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
     if (kind !== "ready" || !names.length) return nothing;
     return html`<section class="ok-pt-lacks" aria-labelledby="ok-pt-lacks">
       <h4 id="ok-pt-lacks">${P.missing.title}</h4>
-      <ul>${names.map((name) => html`<li>${keeps ? html`<button type="button" @click=${() => note.write(client, name)}><b>${name}</b><span>${icon("plus")}${P.missing.write}</span></button>` : name}</li>`)}</ul>
+      <ul>${names.map((name) => html`<li>${keeps ? html`<button type="button" aria-label=${`${P.missing.write}: ${name}`} @click=${() => note.write(client, name)}><b>${name}</b><span>${icon("plus")}${P.missing.write}</span></button>` : name}</li>`)}</ul>
       ${keeps && !waiting.length && !deciding(client) ? html`<p>${P.missing.ask} <q>${P.missing.sentence(nameOf(client))}</q> ${button({ label: copied === client ? P.missing.copied : P.missing.copy, variant: "quiet", click: () => copy(client) })}</p>` : nothing}
     </section>`;
   }

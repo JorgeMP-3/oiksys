@@ -49,6 +49,11 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     // What nobody has written, of the things that are worth knowing of anybody. The others wait already.
     assert.deepEqual(await lacks(page).locator("li b").allInnerTexts(), ["Cómo paga"]);
     assert.deepEqual([(await api(`/api/bff/v1/clients/${HOTEL}/context`)).body.texts, writes], [[], []], "nothing is known yet");
+    // It is the way to write it, at the foot of what is known. Half written, it waits for the end.
+    await button(lacks(page), "Escribirlo: Cómo paga").click();
+    const foot = page.locator(".ok-known-new");
+    assert.deepEqual([await foot.locator("input").inputValue(), await page.evaluate(() => document.activeElement.matches(".ok-known-new textarea"))], ["Cómo paga", true]);
+    await foot.locator("textarea").fill("A 30 días.");
 
     // The first one is taken back in time, and nothing has gone.
     await calm(page);
@@ -99,7 +104,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     // At the end, what nobody has written, with the place to write it.
     await stage(page).getByText("Has tirado uno").waitFor();
     assert.match(await stage(page).innerText(), /Tirado: Las fotos son siempre suyas\./);
-    await page.getByLabel("Nadie lo ha escrito aún.").fill("A 30 días."); await page.keyboard.press("Enter");
+    assert.equal(await page.getByLabel("Nadie lo ha escrito aún.").inputValue(), "A 30 días.");
+    await page.getByLabel("Nadie lo ha escrito aún.").press("Enter");
     // She threw away how to speak to them, so that is missing too.
     await stage(page).getByText("Falta saber cómo hablarle").waitFor();
     await page.getByLabel("Nadie lo ha escrito aún.").fill("De tú."); await page.keyboard.press("Enter");

@@ -88,8 +88,13 @@ export function mountClients(place, { clients, context, proposed, card, people, 
   const owns = Boolean(data.can?.includes("own_permissions")), admin = pageOf(data, "administration"), nameOf = (id) => clients.state().list.clients.find((one) => one.id === id)?.name ?? "", asked = askingView({ asking: asks, people, me: data.person?.id ?? "", name: data.person?.name, timeZone: data.time_zone, nameOf,
     // It is given to somebody else: `permissions` is about one's own.
     alone: () => named(owns ? Q.alone.own : Q.alone.other), administration: owns ? admin : null });
+  /** What nobody has written is written at the foot of the column, with its name already there. What was half written goes before it. */
+  function write(client, title) {
+    if (!context.noted(client)) context.note(client, { title });
+    document.querySelector(".ok-known-new textarea")?.focus();
+  }
   const offered = proposedView({ proposed, me: data.person ?? {}, people, nameOf, timeZone: data.time_zone, draw: () => draw(), textOf: (client, id) => clients.said(client, "context")?.texts?.find((one) => one.id === id),
-    note: { of: context.noted, type: context.note, save: context.noteSave, write: (client, title) => context.write(client, null, title),
+    note: { of: context.noted, type: context.note, save: context.noteSave, write,
       asks: (client) => !asks.alone(client), ask: (client, title) => { asks.ask(client); if (!asks.form().question) asks.type({ question: P.end.question(title) }); } } });
   const under = noteAnswersView({ me: data.person ?? { id: "" }, people, notes, decisions, rowsOf: clients.rowsOf, homeOf: (id) => PAGES.home + addressOf("", { view: "mine", open: "requests:" + id }), dayOf: (iso) => dayIn(iso, Date.now(), data.time_zone) });
   const known = contextView({ offered, answersUnder: under.under, me: data.person?.id ?? "", people, draw: () => draw(), context, asked, timeZone: data.time_zone, textsOf: (id) => clients.said(id, "context")?.texts ?? [], nameOf, readsOf: (id) => clients.said(id, "reads")?.of, again: () => clients.retry("reads"), reads: PAGES.perfil + "?ver=registro",
