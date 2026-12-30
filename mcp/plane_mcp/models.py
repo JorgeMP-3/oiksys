@@ -132,17 +132,6 @@ class ToolAudit(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now, index=True)
 
 
-class MonthOfferClaim(SQLModel, table=True):
-    """One reviewed plan and bounded per-piece outcomes per connection/request."""
-    id: str = Field(primary_key=True)
-    user_id: str
-    payload_hash: str
-    token_hash: str
-    plan: str
-    results: str = '[]'
-    status: str = 'preview'
-
-
 class AnalysisLinkAttempt(SQLModel, table=True):
     """Outcomes of attempts sharing the same ad link request.
 

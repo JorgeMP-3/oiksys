@@ -32,8 +32,9 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
   const paid = pagesOf(menuOf({ role: "paid" }, [{ nombre: "cuotas", ruta: "/m/cuotas/", titulo: "Motor de cuotas" }]), PAGES, T, groups);
   const titles = (pages) => pages.map((page) => page.title);
   // The menu in its order, each entry under the title of its group; then the sheets, then the guides.
-  // Clientes is the frame's own entry, after Plan: the box finds it under «Ir a» like any entry of the menu.
-  assert.deepEqual(paid.slice(0, 4), [{ title: "Inicio", url: "/next/", context: "" }, { title: "Plan", url: "/next/planificador/", context: "" }, { title: "Clientes", url: "/next/clientes/", context: "" }, { title: "Piezas", url: "/next/estudio/", context: "Estudio" }]);
+  // Clientes is the frame's own entry, after Inicio: the box finds it under «Ir a» like any entry of the menu.
+  assert.deepEqual(paid.slice(0, 2), [{ title: "Inicio", url: "/next/", context: "" }, { title: "Clientes", url: "/next/clientes/", context: "" }]);
+  for (const id of ["estudio", "planificador", "resultados"]) assert.ok(!paid.some(item => item.url === "/next/" + id + "/"));
   assert.deepEqual(pagesFor(paid, "client").map((page) => page.url), ["/next/clientes/"]);
   assert.deepEqual(paid.find((page) => page.url === "/m/cuotas/"), { title: "Motor de cuotas", url: "/m/cuotas/", context: "Herramientas" });
   assert.deepEqual(paid.find((page) => page.url === PAGES.guias), { title: "Guías", url: "/next/guias/", context: "Ayuda" });
@@ -62,7 +63,7 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
   const found = (text) => titles(pagesFor(paid, text));
   assert.deepEqual([found("GUÍAS"), found("guias"), found("  guí ")], [["Guías"], ["Guías"], ["Guías"]]);
   // The start of any word of the title, never its middle; every word of the query has to find one.
-  assert.deepEqual([found("plan"), found("Plan"), found("mes"), found("lan"), found("plan xx")], [["Plan", "Plane"], ["Plan", "Plane"], [], [], []]);
+  assert.deepEqual([found("plan"), found("Plan"), found("mes"), found("lan"), found("plan xx")], [["Plane"], ["Plane"], [], [], []]);
   assert.deepEqual(found("co"), ["Cómo se conecta", "Conectar el MCP de {marca}", "Conectar Correo para agentes", "Consultar datos de ClickUp", "Correo para agentes"]);
   assert.deepEqual([found("movil"), found("cuo")], [["{marca} en el móvil"], ["Motor de cuotas"]]);
   // The guides of Guías, by their title and after everything else, each at its place in the page, with a recording or
@@ -600,7 +601,7 @@ test("the search box in a page: hidden without the signal, nothing asked until i
   });
 
   await t.test("pages: they come out on typing under «Ir a», without waiting for the network; what the BFF answers goes below and its failures do not remove them", async () => {
-    const matrix = { sections: [{ id: "home", label: "Inicio", icon: "home" }, { id: "plan", label: "Plan", icon: "plan" }, { id: "administration", label: "Administración", status: "module", href: "/equipo/", icon: "team" }],
+    const matrix = { sections: [{ id: "home", label: "Plaza", icon: "home" }, { id: "administration", label: "Administración", status: "module", href: "/equipo/", icon: "team" }],
       roles: [{ id: "paid", label: "Paid Media", access: { home: "full", plan: "full", administration: "none" } }, { id: "admin", label: "Administración", access: { home: "full", plan: "full", administration: "full" } }] };
     const page = await started({ search: true }, { use: true, matrix });
     const press = (key) => page.input.fire("keydown", { key });
@@ -611,23 +612,23 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.deepEqual([shown(), page.note.textContent], [[], T.short]);
     // Two letters: the pages are there before any wait, and nothing has been asked.
     page.type("PL");
-    assert.deepEqual([shown(), page.asked.length, page.list.getAttribute("aria-busy")], [[["Ir a", "/next/planificador/", "/next/apps/plane/"]], 0, "true"]);
+    assert.deepEqual([shown(), page.asked.length, page.list.getAttribute("aria-busy")], [[["Ir a", "/next/", "/next/apps/plane/"]], 0, "true"]);
     assert.deepEqual(page.options().map((option) => [option.id, option.getAttribute("role"), ...option.children.map((child) => child.textContent)]),
-      [["ok-search-o-0", "option", "Plan"], ["ok-search-o-1", "option", "Plane", T.sheet]]);
+      [["ok-search-o-0", "option", "Plaza"], ["ok-search-o-1", "option", "Plane", T.sheet]]);
     assert.deepEqual([page.list.children[0].getAttribute("role"), page.list.children[0].getAttribute("aria-labelledby"), page.list.children[0].children[0].id], ["group", "ok-search-g-pages", "ok-search-g-pages"]);
     // They answer what the box holds: Enter goes to the first one while the BFF is still being asked, and ↓ chooses.
     press("Enter");
     press("ArrowDown"); press("ArrowDown");
     assert.equal(page.input.getAttribute("aria-activedescendant"), "ok-search-o-1");
     press("Enter");
-    assert.deepEqual(page.went, ["/next/planificador/", "/next/apps/plane/"]);
+    assert.deepEqual(page.went, ["/next/", "/next/apps/plane/"]);
     // The BFF answers: its groups go under the pages, which keep their place. A result the pages already show
     // (here a tool with the address of a menu entry) is not shown twice, and the line counts what is on screen.
     t.mock.timers.tick(200);
     assert.equal(page.asked.length, 1);
-    page.asked[0].answer(200, answer([client("cl_pl", "Plaza Textil")], [{ tipo: "herramienta", id: "plan", titulo: "Plan", url: "/next/planificador/" }]));
+    page.asked[0].answer(200, answer([client("cl_pl", "Plaza Textil")], [{ tipo: "herramienta", id: "home", titulo: "Plaza", url: "/next/" }]));
     await settled();
-    assert.deepEqual(shown(), [["Ir a", "/next/planificador/", "/next/apps/plane/"], ["Clientes", "/next/clientes/?cliente=cl_pl"]]);
+    assert.deepEqual(shown(), [["Ir a", "/next/", "/next/apps/plane/"], ["Clientes", "/next/clientes/?cliente=cl_pl"]]);
     assert.deepEqual([page.options()[0].id, page.note.textContent, page.note.classList.contains("ok-sr")], ["ok-search-o-0", `3 ${T.many}`, true]);
     // A new key: the pages for the new text at once, over what the BFF had answered, and the old line gives way.
     page.type("plane");

@@ -34,7 +34,7 @@ writeFrame(html, { person, menu, foot, search, data })
 | `search` | Whether the installation has the search box |
 | `data` | What the scripts read, below |
 
-An **entry** is `{ id, label, href, icon, out, about, health }`. `id` is that of the section (`home`, `clients`, `studio`…) or
+An **entry** is `{ id, label, href, icon, out, about, health }`. `id` is that of the section (`home`, `clients`, `ads`…) or
 `tool:<name>`. `label` follows the installation (`menuLabels`). `out` is `true` only if it leaves the portal. `about` is the line Menú completo has
 under it, or `""`. `health`, only where the installation gives it, is the address that says whether the module answers.
 
@@ -69,8 +69,8 @@ and `data.partial` names what is missing. A page with something missing is not a
   "plane": "https://plane.example.test",
   "workspace": "demo",
   "time_zone": "Europe/Madrid",
-  "sources": ["tasks", "pieces", "reception", "requests", "context", "unconfirmed", "signals", "notifications", "agents"],
-  "can": ["approve", "clients"],
+  "sources": ["tasks", "reception", "requests", "context", "unconfirmed", "signals", "notifications", "agents"],
+  "can": ["clients"],
   "blocks": [{ "id": "ads", "label": "Anuncios", "href": "/anuncios/" }],
   "notes": ["connect_plane"],
   "catalogue": [{ "id": "pages", "items": [{ "id": "clients", "label": "Clientes", "href": "/next/clientes/", "icon": "clients", "about": "…" }] }]
@@ -82,8 +82,8 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
 | `time_zone` | The one of the company, `installation.timeZone` of its [site.json](../../deploy/example/README.md#sitejson). **Today is the day it is there**, and not where the browser is: by it a row of Inicio with a day goes in its group and says «hoy» or «mañana», also beside its client in the list of Clientes. A source that says its own day, as the plan of Plane does, keeps it. The hour at which something arrived is the one of the browser | Inicio, Clientes |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
-| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `clients` (the registry: create, rename, archive), `tools` (creating a tool), `own_permissions` (changing the exceptions of their own: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
-| `blocks` | The blocks of a client's page: `context`, `ads`, `crm`, `studio`, `plan`, `webs`, in this order, and one `app:<nombre>` for each [installed application](#installed-applications) that gives one. `href` is where it is opened whole. `endpoint`, only in those of an application, is where it is read. `context` has no `href`: it is there for everybody of the team, and [its own read](oiksys-context-v1.md) says for each client whether this person may see it. Without the permission the page has no such part, and whoever registers clients is told where it is given | Clientes, Ayuda |
+| `can` | What this person may do that does not depend on a row: `clients` (the registry: create, rename, archive), `tools` (creating a tool), `own_permissions` (changing the exceptions of their own: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
+| `blocks` | The blocks of a client's page: `context`, `ads`, `crm`, `webs`, in this order, and one `app:<nombre>` for each [installed application](#installed-applications) that gives one. `href` is where it is opened whole. `endpoint`, only in those of an application, is where it is read. `context` has no `href`: it is there for everybody of the team, and [its own read](oiksys-context-v1.md) says for each client whether this person may see it. Without the permission the page has no such part, and whoever registers clients is told where it is given | Clientes, Ayuda |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
@@ -127,7 +127,8 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   the day says in which group it goes, by [the day of the company](#data), and without one it is «Sin fecha». The row opens the page of the application with `?item=<id>`. An answer with
   something else, such as a `due` that is not a day or a `client` without `id` and `name`, is not believed by halves: Inicio says that
   the application could not be read. A text that is too long is cut with «…»: 200 characters in
-  `title` and in the name, 120 in `context` and 2,000 in `text`.
+  `title` and in the name, 120 in `context` and 2,000 in `text`. It can also bring [its picture, who asks for it, what is asked and
+  its hour](#what-an-item-can-show).
 - **An answer that is not whole says so, and of which clients.** The rows that come are good, and others of this person may be missing.
   `incomplete`, beside `items`, says it. The difference is whether asking again may bring them:
 
@@ -149,7 +150,8 @@ again.** Nothing it sends is taken for HTML, nor for a link.
 - **`interfaz.cliente`** becomes `endpoint` on a block `app:<nombre>`. A GET with `?client=<cl_…>` returns
   `{ "schema_version": "oiksys-work.v1", "client_id": "cl_…", "items": [{ "label": "Próxima cita", "text": "28 dic · 17:30 · Clase de piano" }] }`.
   With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
-  application with the same `?client=`, and there the application shows what the block says of that client.
+  application with the same `?client=`, and there the application shows what the block says of that client. Beside `items` it can
+  bring [the pieces themselves](#the-pieces-of-a-client).
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without
   `leer`. It sends whoever may not read to [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other
   request gets the 403 in JSON.
@@ -169,6 +171,71 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   told that it does not exist, unless the application asks [which clients they have now](oiksys-permisos-v1.md#questions-from-a-service).
 
 [Citas](../../deploy/appointments) does all of it, also finishing: «Ha llegado».
+
+#### What an item can show
+
+`title`, `context` and `text` are words. An item of Inicio can also bring the work itself, with these fields. **None is asked for,
+and one that is not right is left out, with the row in its place:** an application of before may have sent something under one of
+these names, that nobody read. A portal of before does not know them, so the application goes on saying the same in words.
+
+```json
+{ "id": "…", "title": "Cartel de Reyes", "due": "2026-12-31", "client": { "id": "cl_…" }, "context": "Por aprobar, versión 2", "text": "",
+  "picture": { "src": "/api/campanas/v1/imagen?v=…", "small": "/api/campanas/v1/miniatura?v=…", "width": 1080, "height": 1350, "alt": "Cartel de Reyes, versión 2" },
+  "person": { "id": "<uuid>" }, "asks": "espera tu visto bueno", "since": "2026-12-30T08:12:00.000Z", "time": "17:30" }
+```
+
+| Field | What it is | Rule |
+|---|---|---|
+| `picture.src` | The address of the picture, for where it is decided | [Below](#the-address-of-a-picture) |
+| `picture.small` | The same one, light, for a list | The same rule. Without it, `src` |
+| `picture.width`, `picture.height` | The size of the whole one, in points: its place is kept, and nothing moves when it arrives. The small one has the same proportion | Whole numbers from 1 to 20,000, both |
+| `picture.alt` | What it is, for whoever cannot see it | 1 to 200 characters. Without it there is no picture |
+| `person` | `{ id }`: who asks for it, or who made it. The identifier of [the pass](oiksys-identity-v1.md#the-pass), and never a name | An OikSys identifier, in lower case. [The portal writes the name](oiksys-bff-people-v1.md), to somebody of the team |
+| `asks` | What that person asks of whoever looks, as it is said **after their name**: «Nora **espera tu visto bueno**». Only when somebody waits for this person | 1 to 80 characters, on one line. Without a name, the page begins with it: «Espera tu visto bueno» |
+| `since` | Since when it waits | An instant with its zone |
+| `time` | Its hour on the day of `due`, where the company is | `HH:MM`, of 24 hours. A title that begins with it and « · », as «17:30 · Clase de piano», is for a portal of before: this one takes it off |
+
+A `person` without `asks` is who made it or noted it, and nobody waits. What the application may not say of this person it does not
+send: an item is only of a client that they read, and `asks` is only for who can do it now.
+
+##### The address of a picture
+
+The browser asks for it with the session of the person, as `<img>` does. So it can only be **an address of the application itself,
+on this portal**: it begins with the folder of the address that the rows were read from (`interfaz.inicio` or `interfaz.cliente`),
+as `/api/campanas/v1/`. After it come only names, separated by `/`, that begin with a letter or a number, and a query. Another site, another
+application, a page, `data:`, or a way out of the folder, written in any form, is not an address of a picture, and the row is there without it.
+
+**The application promises of that address:**
+
+- **It checks the client of the picture on every request,** as with everything else. Whoever does not see that client gets a 404,
+  also if they had the address from before.
+- It only reads. A `GET` of an application changes nothing.
+- It answers `image/jpeg`, `image/png` or `image/webp`, with `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: default-src 'none'; sandbox` for
+  whoever opens it alone.
+- Another version is another address. What was approved is what was seen.
+
+**The portal keeps no copy.** The gateway puts `Cache-Control: private, no-store` on the answer. The rows do not wait for the pictures: they
+arrive after them. A row that leaves takes its picture with it.
+
+##### The pieces of a client
+
+The block of `interfaz.cliente` can bring, beside `items`, the pieces of that client:
+
+```json
+{ "schema_version": "oiksys-work.v1", "client_id": "cl_…", "items": [{ "label": "Por aprobar", "text": "Cartel de Reyes" }],
+  "work": [{ "id": "…", "title": "Cartel de Reyes", "state": "Por aprobar", "due": "2026-12-31", "picture": { "…": "…" }, "person": { "id": "<uuid>" }, "since": "2026-12-30T08:12:00.000Z" }],
+  "more": 3 }
+```
+
+- Each one has an `id`, a `title` and a `state`: how it is, in 1 to 40 characters. `picture`, `person`, `since` and `time` are the ones above, `due` is a day,
+  and `text` one line of up to 200 characters. It opens with `?item=<id>`, as a row.
+- **`done: true`**: nothing waits in it, and its day is never late.
+- They come in the order in which they are shown. `more` is how many there are besides.
+- **`items` says the same in words,** for a portal of before, and never comes empty when there is `work`. A page that draws `work` does not draw `items` too.
+- With one that has no `id`, `title` or `state`, or two with the same `id`, none of `work` counts, and the block is `items`.
+- What waits for this person in one of them is in its row of Inicio, with the same `id`.
+
+[Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour and who noted it.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
@@ -241,7 +308,6 @@ about it. Any other failure is named above the list.
 | Source | Read | Who has it | What a row can do |
 |---|---|---|---|
 | `tasks` | `GET /api/sections/plan` (`nexo-plan.v1`): [every item](#the-plan-and-what-is-not-whole), under the name of its section | Who has Inicio and a link with Plane | Open in Plane |
-| `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Who has Piezas and may approve | «Aprobar», with the rule of Piezas (`format-candidates.js`): only a `format` whose `approval` is whole, and once per `execution_id`; and open in Plane |
 | `reception` | `GET /api/reception/v1/summary`, with an optional `client` (`{ id, name }`): without it, `client_name` is a proposal, the row says «Propuesta» and somebody still has to say yes in Recepción; the name counts only when one client alone is called so. `forwarded`: who sent it on. `pending_total`: how many wait, with those that did not come. When its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes | Who has Inicio, in a company with Plane, also without the link | Open where it is: in Recepción, only at `/reception/#<rcp_…>` |
 | `requests` | `GET /api/bff/v1/requests` ([`oiksys.requests.v1`](oiksys-requests-v1.md)): the ones that their agent prepared and they have not sent (`to_send`) and the questions of `to_answer` with `your_turn`, in «Te toca», and the answers to one's own of the last seven days, in «Avisos» | Who has Inicio | Its panel is its own: send, correct or throw away what their agent prepared; read what is written, answer, approve. It has no other button in the list |
 | `context` | `GET /api/bff/v1/context-changes` ([`oiksys.context.v1`](oiksys-context-v1.md#telling-whoever-wrote-it)): what somebody else changed of what this person wrote in «Lo que sabemos», in «Avisos» | Who has Inicio | Its panel is its own, and only reads: what the text says now, who changed it and the last thing confirmed. Opening it is having seen it |
@@ -295,28 +361,20 @@ place says «Leyendo el resto…».
   because the list is of this person. Both go with the row also when `signals` or `reception` says it.
 - **A date may have its hour.** `date` is a day or an instant. The instant is read in `timezone`, and what is late is counted
   from `day`: the zone and the day of the plan, not of the browser. In `recepcion` it is when it arrived, and nothing is late.
-- **A list comes alone or as `{ items }`,** in `signals` and in `pieces`. One with `state: "unavailable"`, or that is not there,
+- **A list comes alone or as `{ items }`,** in `signals`. One with `state: "unavailable"`, or that is not there,
   could not be read.
 - **What could not be read has its name above the list, with «Reintentar»:** a whole source, a list of `signals` or an area of the
   plan in `unavailable`. In `partial`, «Solo se ha podido leer una parte de…»; of an [application](#installed-applications) that says
   it of itself, «Puede faltar algo de…». An answer in `state: "partial"` that does not say of
   what is of the tasks. What Plane has off or this person may not see (`reason`: `flag_disabled`, `forbidden` or `not_found`) says
   nothing, as a 403 or a 404 of the whole source, and neither does `jev`, which Plane retired.
-- **What has more than this page says so.** With `more` in the plan or `next_cursor` in the offers or in the pieces, a line above the
-  list and the way there. With `next_cursor` in the adverts or in what is ready, the row says «Al menos N». When the older
+- **What has more than this page says so.** With `more` in the plan or `next_cursor` in the offers, a line above the
+  list says so. With `next_cursor` in the adverts or in what is ready, the row says «Al menos N». When the older
   conversations do not come, the ones that were there stay, with «Reintentar».
 - **While something is missing nothing is said to be finished:** neither «No tienes nada pendiente» nor «No queda nada», and a
   link to a row that is not here does not say that it was solved. **An account without its link with Plane** (`connect_plane` in
   `notes`) is one of those cases: nothing asks Plane and nothing fails, and its things are missing all the same. Inicio says it
   in its line, with an empty list also in «Avisos».
-- **«Aprobar» is not offered again after `author_cannot_approve`.** The piece says why, also when it is read again.
-- **A yes to «¿Aprobar…?» never ends in silence.** When the page has lost the piece since it asked, because it could not be read
-  on coming back, it reads it again before anything is sent. While it cannot, the question stays, says that nothing has been approved
-  and lets them try again. What is sent is the approval they saw. A piece that is not there any more is said at the foot of the page,
-  where what has just been done is said: in sight, however far the list is. The same goes for what closes by itself while it is read.
-- **A piece has the name of its execution** (`approval.execution_id`) in the address of Inicio, also when it can only be opened. The
-  page of a client leads to it there when it is in what Inicio reads, and to Plane when it is not: in another page of the
-  list, or not for this person.
 - **A source that answers late moves nothing.** The rows it brings wait behind a line, «Hay 3 pendientes más», with «Ver». When some
   of them are late or urgent the line says how many, in red the late ones: «Hay 3 pendientes más, 1 con retraso y 1 urgente». While nobody has touched the page, what
   cannot wait does not stay behind that line: it goes to its place by itself, with the rest of what came with it.
@@ -329,7 +387,6 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 
 | Button | Address | Body |
 |---|---|---|
-| «Aprobar» | `/api/sections/studio/format-approvals` | `{ request_id, items: [<approval>] }`, with one item. A `200` can still be a no: it is said item by item |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}`. It cannot be taken back |
 | The one of an application, with the name that it gives | The address of its `interfaz.inicio` | `{ id, revision, done: true }`. [Finishing a row of an application](#finishing-a-row-of-an-application) |
 
@@ -343,8 +400,6 @@ The permission is checked **again** on each request, whatever the page had:
 | `409` | «Alguien lo ha cambiado antes», and the row as it is now |
 | `5xx` | With `result_unknown`, or without a code, «No se sabe si se ha guardado»: nobody signed that failure, a proxy for one, and what was sent may have been saved. With any other code, «No se ha guardado» |
 
-An approval is the exception, because its route is the one of today: `approval_unavailable` is also what the portal answers when
-Plane has approved and its answer was lost. With it too the page says «No se sabe si se ha guardado» and offers to read again.
 It is never sent twice by itself.
 
 ### Finishing a row of an application
@@ -414,7 +469,7 @@ answer, and somebody without the permission, who has no button and gets a `403` 
 | What waits for this person, beside each client | The same `sources` as Inicio |
 | The version of a client, and how many there are when the list comes empty, only with `clients` in `can` | `GET /api/admin/client-registry` |
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` |
-| The figures and each block | Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs`, and the `endpoint` of each installed application, also of a client that is only in the registry. A client opened without the list also reads the `pieces` of Inicio: a piece opens there only when Inicio has it, and in Plane when it does not |
+| The figures and each block | Anuncios, CRM, `/api/webs`, and the `endpoint` of each installed application, also of a client that is only in the registry. |
 
 **Invented figures say so.** Anuncios marks each group of its figures with `data_origin`, and the answer of the CRM may carry the
 same field. With `synthetic`, the list and the block say «Datos de ejemplo». Without the field nothing is said.
@@ -443,8 +498,7 @@ that what is there is missing, with «Conectar con Plane», or whom to ask, inst
 **What the list leaves out is said above it:** that Anuncios did not answer, with «Reintentar»; that, because the account
 has no link with Plane, what waits there is not beside the names and some client may be missing, with «Conectar con Plane» for whoever can do it (`plane_connectable` in the session);
 and which clients also have figures in another currency or counted in another way, which are on their page. The filter is there
-with more than four clients, and with any number while the address has `buscar`. On the page of a client, a list of Piezas with
-another page ends in «Y más en Piezas», and one that could not be read says it in its place.
+with more than four clients, and with any number while the address has `buscar`.
 
 **Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, and when they see no client.
 The names are the ones of [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), without the person who is looking;

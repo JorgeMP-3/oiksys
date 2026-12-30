@@ -62,12 +62,6 @@ test("the pages of the build: what each one promises is in the file that is serv
     assert.doesNotMatch(await page(PAGES.perfil, workshop), /https:|Plane/);
   });
 
-  await t.test("what the Inicio of before had, and is now in another page, is there", async () => {
-    const studio = await page(PAGES.studio);
-    assert.match(studio, /<a class="ok-btn is-sm" href="\?vista=equipo" data-ok-view="team">Mi organización<\/a>/);
-    assert.match(studio, /data-ok-org-section hidden>/);
-  });
-
   await t.test("every script and style that a page asks for is there, and there is none that nobody asks for", async () => {
     const reached = new Set();
     for (const [from, list] of served) for (const path of await loaded(from, list)) reached.add(path);

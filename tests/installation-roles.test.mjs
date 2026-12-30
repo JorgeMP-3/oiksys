@@ -97,7 +97,7 @@ test("Webs requires a current grant in the page, API, menu and views. A future s
     assert.equal(entryVisible(rolesMatrix, user, row.access, id), false);
     assert.equal(sectionVisible(rolesMatrix, user, user.role, id), false);
   }
-  for (const path of ["/next/webs/", "/api/webs", "/api/sections/studio"])
+  for (const path of ["/next/webs/", "/api/webs"])
     assert.equal((await f.request(path, denied)).status, 403, path);
   for (const path of ["/webs/", "/next/webs/", "/next/webs/index.html"]) {
     const response = await f.request(path, denied, { headers: { accept: "text/html" } });
@@ -107,7 +107,7 @@ test("Webs requires a current grant in the page, API, menu and views. A future s
   }
   assert.equal((await f.request("/webs/", member)).headers.get("location"), "/next/webs/");
   assert.equal((await f.request("/api/webs", member)).status, 200);
-  assert.equal((await f.request("/api/sections/studio", member)).status, 403);
+  assert.equal((await f.request("/api/sections/studio", member)).status, 410);
 });
 
 test("old profile proposals can be read and replaced without losing preferences or accepting retired options", async t => {
@@ -141,13 +141,13 @@ test("custom names, a new area and a module without a description are consistent
   validateMatrix(custom);
   const menu = menuFor({ matrix: custom, user: { role: "admin" }, plane: SITE.installation.plane,
     labels: { plan: "old", paid: "old" } });
-  assert.equal(menu.top[1].label, "Agenda");
-  assert.deepEqual(menu.areas[0].items.map(item => item.label), ["Publicidad", "Recambios", "Plane"]);
+  assert.deepEqual(menu.top.map(item => item.label), ["Inicio"]);
+  assert.deepEqual(menu.areas[0].items.map(item => item.label), ["Recambios", "Plane"]);
   for (const render of [firstDayGuidePage, interfaceGuidePage]) {
     const html = render({ site: SITE, matrix: custom, lockup: "" });
     // The guide of the first day names the applications; the one that says where each thing was, every page. The menu a
     // person has now has no areas, and none of them names one.
-    for (const name of ["Agenda", "Publicidad"]) assert.equal(html.includes(name), render === interfaceGuidePage, name);
+    for (const name of ["Agenda", "Publicidad"]) assert.ok(!html.includes(name), "renaming a retired section cannot reopen it");
     assert.doesNotMatch(html, /Ventas/);
     assert.match(html, /Recambios/);
     assert.doesNotMatch(html, /Estudio y Paid Media|undefined|\{(?:ads|boards|crm|administration|plan|paid|studio)\}/);

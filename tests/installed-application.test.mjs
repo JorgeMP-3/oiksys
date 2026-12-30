@@ -89,6 +89,35 @@ test("an application only goes out by what it declares, to an address that someb
   assert.deepEqual(whole.map(text => text.split(" field ")[1]), ["roles.json applications.plane-tasks.outside", "roles.json applications.cita.outside"]);
 });
 
+test("a change that an agent prepares is declared whole, as the contract prints it, or the application is not admitted", async () => {
+  const tasks = JSON.parse(await readFile("deploy/plane-tasks/oiksys-modulo.json"));
+  const card = JSON.parse(/```json\n(\{\n {2}"id"[\s\S]*?)\n```/.exec(await readFile("docs/contracts/oiksys-proposals-v1.md", "utf8"))[1]);
+  const [mine] = tasks.agent_operations, read = (change, app = tasks) => {
+    const op = structuredClone(card);
+    return application({ ...app, agent_operations: [...app === tasks ? [mine] : [], change(op) ?? op] });
+  };
+  assert.equal(read(() => {}).manifest.agent_operations.length, 2);
+  const list = op => op.input.copies, out = op => op.salida;
+  const refused = {
+    "an unknown field": op => { op.confirmed = true; }, "without saying whether it is undone": op => { delete op.undo; }, "undoing, that nobody can do yet": op => { op.undo = "/api/tareas/v1/deshacer"; },
+    "a read by the name of a change": op => { op.permisos = ["plane-tasks:leer"]; }, "the permission of another program": op => { op.permisos = ["crm:crear"]; }, "an action that it does not have": op => { op.permisos = ["plane-tasks:borrar"]; },
+    "two permissions": op => { op.permisos.push("plane-tasks:pasar"); }, "the address of another": op => { op.do = "/api/citas/v1/hecha"; }, "the same address to prepare and to do": op => { op.do = op.prepare; }, "its health": op => { op.check = "/api/tareas/salud"; },
+    "that it stays, with a way out": op => { op.leaves = false; }, "that it leaves, without saying where": op => { delete op.salida; }, "nothing about the title": op => { op.shows = ["who"]; }, "what nobody knows how to show": op => { op.shows.push("price"); },
+    "more than one yes can cover": op => { op.maxItems = 41; }, "without any client": op => { op.input = { name: { type: "string", maxLength: 20 } }; }, "a client that may be missing": op => { list(op).fields.client.optional = true; },
+    "clients only in a list that may be missing": op => { delete op.input.item; list(op).optional = true; }, "a client without its permission": op => { delete list(op).fields.client.action; }, "a client with the permission of something else": op => { list(op).fields.client.action = "pasar"; },
+    "a list without an end": op => { delete list(op).maxItems; }, "a list too deep": op => { list(op).fields.replace.fields.more = structuredClone(list(op)); }, "a text without an end": op => { list(op).fields.title.maxLength = 1e6; }, "an unknown type": op => { op.input.route = { type: "url" }; },
+    "a change while it is prepared": op => { out(op).prepare.push(out(op).do.at(-1)); }, "a route that the program does not declare": op => { out(op).do[0].ruta = "/api/v1/users/me/"; }, "a route with the permission of another": op => { out(op).prepare[0].accion = "terminar"; },
+    "a field that the program does not declare": op => { out(op).do.at(-1).campos.push("priority"); }, "a query with something to fill in that nobody knows": op => { out(op).prepare[1].query += "&x={all}"; }, "a query that opens another one": op => { out(op).prepare[2].query += "#x"; },
+    "the same route twice": op => { out(op).prepare.push(structuredClone(out(op).prepare[0])); }, "no route at all": op => { out(op).prepare = []; }, "deleting": op => { out(op).do.push({ metodo: "DELETE", ruta: out(op).do[0].ruta, campos: ["name"] }); },
+    "the name of a read": op => { op.id = "plane-tasks.mine"; }, "somebody else's name": op => { op.id = "crm.copy"; } };
+  for (const [why, change] of Object.entries(refused)) assert.throws(() => read(op => { change(op); }), /agent_operations/, why);
+  // One that changes something of its own does not leave.
+  const own = { ...card, id: "cita.move", dueno: "cita", permisos: ["cita:confirmar"], prepare: "/api/citas/v1/propuesta", do: "/api/citas/v1/mover", check: "/api/citas/v1/movida", leaves: false, input: { client: { type: "client", action: "confirmar" } } };
+  delete own.salida;
+  assert.equal(read(() => own, manifest).manifest.agent_operations[0].leaves, false);
+  assert.throws(() => read(() => ({ ...own, leaves: true, salida: card.salida }), manifest), /leaves/);
+});
+
 test("the company reader refuses a private route even in a hand-written installation policy", async t => {
   const dir = await tempDir(t, "company-policy-"), messages = [];
   await put(dir, "adverts", JSON.parse(await readFile("deploy/adverts/oiksys-modulo.json")));

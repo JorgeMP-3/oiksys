@@ -196,7 +196,8 @@ A session that turns out to have ended while the page is asked for counts as non
 The usual addresses, those people know and keep (`/`, `/noticias/`, `/apps/crm/`…), answer 302 to their page with the same query, and are the ones to link: **`/` for Inicio, not `/next/`.** `src/frame-pages.mjs` has the list. A guest gets their own page at any of them.
 
 - `/api/`, `/auth/`, `/m/<tool>/` and the addresses of the modules are not in that list. The page of a tool or of a module, without a session, does go to the sign-in, by `/?next=<path>`, and comes back.
-- The fragments of the home that came before still lead to their page: `/#plan`, `/#results`, `/#studio`, `/#webs`, `/#perfil`, `/#tus-incidencias`, and `/movil/#cliente`. `/#por-clasificar` stays in Inicio, on the first conversation without a client. They also survive the sign-in, unless the address says another `next`.
+- Piezas (including its team view), Plan and Resultados retired on 30 December 2026. Their saved paths under /next/ and their old fragments open Inicio. The query no longer selects a project, month or person.
+- The remaining fragments of the home that came before still lead to their page: `/#webs`, `/#perfil`, `/#tus-incidencias`, and `/movil/#cliente`. `/#por-clasificar` stays in Inicio, on the first conversation without a client. They also survive the sign-in, unless the address says another `next`.
 - `/#emergencia=<code>` is the [emergency sign-in](../without-plane.md#emergency-sign-in). The page takes the code out of the address and the history, and sends it once, in the body of `POST /auth/callback`.
 - Every page of the portal links `/manifest.webmanifest`, so it can be installed. A phone that has it opens `/movil/`, or `/next/` in an installation without Plane. Once installed, `/sw.js` keeps only files with `?v=` that the portal marks as public and unchanging, and is emptied on signing out.
 
@@ -207,8 +208,6 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 | `/next/clientes/?cliente=<cl_…>` | The page of a client. The same answer if it does not exist and if the person may not see it. `periodo`: `last_7_days`, `last_30_days`, `month`, `last_month` or `last_90_days` |
 | `/next/clientes/?cliente=<cl_…>&texto=<uuid>&version=<n>` | The same page focused on a text it can still show. [Search](oiksys-busqueda-v1.md) may add `desde` and `hasta` to mark a passage |
 | `/next/clientes/?buscar=<text>` | The list, filtered, 80 characters at most |
-| `/next/estudio/?persona=<uuid>` | The pieces of a person, by their identifier in Plane. `mias=1`: those of who opens it. Also `proyecto=<uuid>`, `tipo=design` or `video`, `desde` and `hasta` (`YYYY-MM-DD`), `vista=rendimiento` and `vista=equipo` («Mi organización», the open pieces of each person) |
-| `/next/planificador/?vista=areas` | The plan by areas instead of by month. Also `month=YYYY-MM`, `brand`, `model`, `dealer`, `type=vn` or `vo`, `show=alerts`, `live`, `pending` or `undecided`, and `#campaign-<uuid>`. A `dealer` who is not in the person's list is left out: every client is shown |
 | `/next/webs/?web=<slug>` | The last version of a web, asked for each time it is opened: until it is known, nothing is decided or uploaded there. Also `version=<label>` and, to compare it, `con=<label>`. `?webs=admin`: its administration |
 | `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue. `#crear`: the form. `#admin`: its administration |
 | `/next/noticias/?tipo=<application>` | The news of that application |

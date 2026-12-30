@@ -3,7 +3,7 @@ import { lstat, open } from "node:fs/promises";
 import { constants, existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { INTERNAL_ORIGIN, ISSUER, PUBLIC_ORIGIN, RESOURCE, loginScope } from "./oauth-client.mjs";
+import { INTERNAL_ORIGIN, ISSUER, PUBLIC_ORIGIN, RESOURCE, SCOPE } from "./oauth-client.mjs";
 import { UUID } from "./roles.mjs";
 import { loadIdentityConfig } from './identity/config.mjs';
 import { parseRegistryServices } from "./clients.mjs";
@@ -210,21 +210,20 @@ export async function loadConfig(env = process.env) {
   if (![undefined, "0", "sombra", "1"].includes(env.OIKSYS_BFF_CLIENTES_PANEL)) throw new Error("Invalid OIKSYS_BFF_CLIENTES_PANEL");
   const clientsPanel = SERVICES.plane ? env.OIKSYS_BFF_CLIENTES_PANEL ?? "0" : "1";
   if (![undefined, "0", "1"].includes(env.OIKSYS_FORMAT_APPROVALS_ENABLED)) throw new Error("Invalid OIKSYS_FORMAT_APPROVALS_ENABLED");
-  const formatApprovalsEnabled = env.OIKSYS_FORMAT_APPROVALS_ENABLED === "1";
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_CAPACIDADES)) throw new Error("Invalid OIKSYS_BFF_CAPACIDADES");
   const capabilities = env.OIKSYS_BFF_CAPACIDADES === "1";
   if (![undefined, "", "0", "1"].includes(env.OIKSYS_BFF_PLANE_AUTOLINK)) throw new Error("Invalid OIKSYS_BFF_PLANE_AUTOLINK");
   const planeAutolink = env.OIKSYS_BFF_PLANE_AUTOLINK === "1";
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_BUSCADOR)) throw new Error("Invalid OIKSYS_BFF_BUSCADOR");
   const search = env.OIKSYS_BFF_BUSCADOR !== "0";
-  if (!SERVICES.plane && (planeAutolink || formatApprovalsEnabled || env.OIKSYS_BFF_PLANE_LINK_URL || env.OIKSYS_BFF_PLANE_LINK_TOKEN_FILE))
+  if (!SERVICES.plane && (planeAutolink || env.OIKSYS_BFF_PLANE_LINK_URL || env.OIKSYS_BFF_PLANE_LINK_TOKEN_FILE))
     throw new Error("Plane integrations require installation.plane");
   // Person-defined views (oiksys-views.v1). Off: /api/views/v1 does not exist and the frame uses its built-in view.
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_VIEWS)) throw new Error("Invalid OIKSYS_BFF_VIEWS");
   const views = env.OIKSYS_BFF_VIEWS !== "0";
   for (const [name, expected] of Object.entries({ OIKSYS_PUBLIC_ORIGIN: PUBLIC_ORIGIN, OIKSYS_OAUTH_PUBLIC_ORIGIN: ISSUER,
     OIKSYS_OAUTH_ISSUER: ISSUER, OIKSYS_OAUTH_INTERNAL_ORIGIN: INTERNAL_ORIGIN, OIKSYS_OAUTH_CLIENT_ID: "nexo",
-    OIKSYS_OAUTH_SCOPE: loginScope(formatApprovalsEnabled), OIKSYS_OAUTH_RESOURCE: RESOURCE })) {
+    OIKSYS_OAUTH_SCOPE: SCOPE, OIKSYS_OAUTH_RESOURCE: RESOURCE })) {
     if (env[name] !== undefined && env[name] !== expected) throw new Error("A fixed setting has another value: " + name);
   }
   const files = [env.OIKSYS_TOKEN_KEY_FILE, env.OIKSYS_OWNER_IDS_FILE];
@@ -277,7 +276,7 @@ export async function loadConfig(env = process.env) {
   const tools = loadToolsConfig(env);
   if (![undefined, '0', '1'].includes(env.OIKSYS_BFF_TOKEN_PERSONAL)) throw new Error('Invalid OIKSYS_BFF_TOKEN_PERSONAL');
   const personalTokens = env.OIKSYS_BFF_TOKEN_PERSONAL === '1';
-  return { agents, personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, adoptedResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, accountsGateway, permissions, clientRegistry, clientsPanel, planeLink, planeAutolink, events, eventsOutbox, capabilities, search, views, tools, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.OIKSYS_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
+  return { agents, personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, adoptedResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, accountsGateway, permissions, clientRegistry, clientsPanel, planeLink, planeAutolink, events, eventsOutbox, capabilities, search, views, tools, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.OIKSYS_WEBS_DIR ?? "/srv/nexo/webs", key, secret, ownerIds, host, port, workspace,
     database: await loadDatabaseConfig(env), slot: env.OIKSYS_SLOT ?? null, version: env.OIKSYS_VERSION ?? null,
     dist: builtPortal(env.OIKSYS_DIST_DIR),
     matrix: MATRIX };

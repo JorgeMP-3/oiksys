@@ -94,14 +94,6 @@ const FOLLOW = {
     await s.see("Avisos", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Avisos/ }), true);
     if (/«Visto»/.test(s.said)) await s.see("Visto", s.page.getByRole("button", { name: /^Visto/ }).first());
   },
-  aprobar: async (s) => {
-    await s.go(HOME);
-    // By its name, as the answer says: on a phone the row has no button.
-    await s.page.locator('.ok-row[data-key^="pieces:"] .ok-row-main').first().click();
-    await s.see("Aprobar", s.page.locator(".ok-panel").getByRole("button", { name: /^Aprobar/ }), true);
-    await s.page.locator("dialog[open]").getByText("Se guarda tu nombre").waitFor();
-    await s.page.locator("dialog[open]").getByRole("button", { name: "Aprobar" }).waitFor();
-  },
   cliente: async (s) => { await s.go(CLIENTS); await s.page.locator(".ok-row-main").first().click(); await s.see("Abrir", s.page.locator("[data-block] header a").first()); },
   herramienta: async (s) => {
     await s.also("falta");

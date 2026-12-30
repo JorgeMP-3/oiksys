@@ -2,7 +2,7 @@
 // with each row. No DOM and no React: whoever draws it subscribes (tests/home-state.test.mjs).
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place.
 import T from "./es-work.js";
-import { about, cannotWait, DECIDES, isAbsent, listsOf, flat, mineToo, nextTo, onlyOf, placeOf, addressOf } from "./home-model.js";
+import { about, cannotWait, isAbsent, listsOf, flat, nextTo, onlyOf, placeOf, addressOf } from "./home-model.js";
 import { onTheWay, perform, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
@@ -26,11 +26,9 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   const ofOne = (all) => (state.only ? { ...all, mine: onlyOf(all.mine, state.only, state.clients) } : all);
   /** Whether a source has not answered yet: the list is not whole. */
   const waits = () => Object.values(state.sources).some((source) => source.kind === "loading");
-  // The approval of the row that is open, as it was when they opened it. The lists are read again by themselves, and a
-  // piece that changes meanwhile is not approved unseen: the server compares it and says no.
   // `last`: the row that is open, or the last one that was, as it was seen: once it has gone, only here is its title.
-  let front = null, last = null;
-  const inFront = () => { last = (state.open && find(state.open)) || last; if (front?.key !== state.open) front = null; const approval = !front && state.open && find(state.open)?.approval; if (approval) front = { key: state.open, approval }; };
+  let last = null;
+  const inFront = () => { last = (state.open && find(state.open)) || last; };
   const set = (change) => {
     const { only, clients } = state;
     state = { ...state, ...change };
@@ -73,11 +71,9 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   // `isAbsent`: this person or this company does not have that source, and nothing is said about it. A 401 that
   // arrives here is of that module alone (`read` in work-frame.js has seen that the session is open): it is missing.
   const failed = (error, rows) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows });
-  // What a source answered: its rows, and what there is to say of them. Whoever made a piece may not approve it: what the
-  // server said once is not offered again by an answer that comes later.
   // An application that cannot finish a row from here says it once too.
-  const refused = new Set(), inside = new Set(), without = (row, action) => ({ ...row, actions: row.actions.filter((one) => one !== action) });
-  const known = (rows) => rows.map((row) => (refused.has(row.key) ? mineToo(row) : inside.has(row.key) ? without(row, "finish") : row));
+  const inside = new Set(), without = (row, action) => ({ ...row, actions: row.actions.filter((one) => one !== action) });
+  const known = (rows) => rows.map((row) => (inside.has(row.key) ? without(row, "finish") : row));
   // `beyond`: how many wait there and have not come, when the source says how many there are in all.
   const answered = (found, before = []) => {
     const { total, ...rest } = about(found), rows = [...before, ...known(found.filter((row) => !before.some((one) => one.key === row.key)))];
@@ -166,8 +162,6 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     set({ ...next, ...said, ...(next.view === state.view ? {} : letIn()), ...(state.open && !next.open ? { focus: { key: state.open, at: Date.now() } } : {}) });
   }
 
-  /** The approval that somebody has in front: the one of when they opened the row, or the one of the list. */
-  const approvalOf = (key) => (front?.key === key ? front.approval : find(key)?.approval);
   /**
    * The row of a question that has been answered with yes. The page may have lost it since it was asked: what could not be
    * read when they came back does not stay. It is read again before anything is sent. "unread": that failed too, and they
@@ -183,15 +177,15 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   }
   /**
    * Does an action on a row. The row stays, waiting, until the server says yes; if it says no, it stays with the reason.
-   * `seen`: what they said yes to, when the row may have been read again since: its approval, or how it is finished.
+   * `seen`: what they said yes to, when the row may have been read again since: how it is finished.
    */
-  async function act(action, key, seen = approvalOf(key)) {
+  async function act(action, key, seen) {
     const row = find(key);
     if (!row || state.busy.has(key)) return false;
     // Nobody knows whether the last one was saved: it is looked at before anything else is sent.
     if (state.problems.get(key)?.kind === "unknown") { await check(key); return false; }
     set({ busy: new Set([...state.busy, key]), problems: with_(state.problems, key, null), done: null, gone: null });
-    const result = await perform(send, action, seen ? { ...row, [action === "finish" ? "finish" : "approval"]: seen } : row), busy = new Set(state.busy);
+    const result = await perform(send, action, seen ? { ...row, finish: seen } : row), busy = new Set(state.busy);
     busy.delete(key);
     if (!result.ok) {
       const { problem } = result;
@@ -199,17 +193,13 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
       // Somebody was first: it is read again.
       if (["changed", "gone"].includes(problem.kind)) {
         await load(sourceOf(key));
-        // What is said beside it is that it has changed: from here on, what is in front is what there is now.
-        front = null;
-        inFront();
         if (!find(key)) set({ problems: with_(state.problems, key, null), gone: {}, done: null });
         if (action === "finish") leftBy(row);
       }
       if (problem.kind === "inside" && find(key)) { inside.add(key); put(key, without(row, "finish")); }
-      if (problem.kind === "author" && find(key)) { refused.add(key); put(key, mineToo(row)); }
       // What the server refuses is not offered again, and whether they may still see the row is asked again.
       if (problem.kind === "denied") {
-        const refuse = () => find(key) && put(key, { actions: row.actions.filter((one) => one !== action && !(DECIDES.has(action) && DECIDES.has(one))) });
+        const refuse = () => find(key) && put(key, { actions: row.actions.filter((one) => one !== action) });
         refuse();
         const source = sourceOf(key);
         await load(source);
@@ -267,7 +257,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
 
   return {
     finished: track(finished),
-    start: track(start), load: track(load), fresh, go, act: track(act), check: track(check), reach: track(reach), approvalOf, find,
+    start: track(start), load: track(load), fresh, go, act: track(act), check: track(check), reach: track(reach), find,
     state: () => state, waits,
     /** The two lists, with what is of one client when somebody has asked for it, or `whole`. */
     lists: (whole = false) => (whole ? whole_ : lists),

@@ -6,7 +6,7 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 import { startExample } from "../deploy/example/server.mjs";
 import { OWNER } from "../test-support/tools.mjs";
 
-const PAGES = ["/next/", "/next/clientes/", "/next/todo/", "/next/planificador/", "/next/perfil/", "/next/guias/"], WIDTHS = [1440, 1024, 768, 390];
+const PAGES = ["/next/", "/next/clientes/", "/next/todo/", "/next/perfil/", "/next/guias/"], WIDTHS = [1440, 1024, 768, 390];
 let demo;
 before(async () => { demo = await startExample({ port: 0, signIn: true, person: OWNER, news: "vacio" }); });
 after(() => demo?.close());
@@ -95,11 +95,11 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.deepEqual([writes.filter((path) => path === "/auth/logout").length, await out.isEnabled()], [1, true]);
     });
 
-    open("an older page of the frame keeps nothing when the session has ended", "/next/planificador/", async ({ page }) => {
+    open("an older page of the frame keeps nothing when the session has ended", "/next/conexiones/", async ({ page }) => {
       await page.route("**/auth/session", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
       // The page as it was once more, and then what the server answers to who has no session.
       let asked = 0;
-      await page.route(/\/next\/planificador\//, (route) => (asked++ ? route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }) : route.fallback()));
+      await page.route(/\/next\/conexiones\//, (route) => (asked++ ? route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }) : route.fallback()));
       await page.reload();
       await page.getByRole("heading", { name: "Entrar" }).waitFor();
       assert.equal(await page.locator(".ok-who-name").count(), 0);
@@ -121,7 +121,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
 
     // The server does not answer who is signed in: nothing of the one before may be waiting for it.
     for (const told of [true, false]) open(`when another person signs in, the pages that were open are emptied before the server answers${told ? "" : ", also in one that was not told"}`, "/next/", async ({ page, origin }) => {
-      const mine = [page, await page.context().newPage(), await page.context().newPage(), await page.context().newPage()], paths = ["/next/", "/next/clientes/", "/next/todo/", "/next/planificador/"], other = await page.context().newPage();
+      const mine = [page, await page.context().newPage(), await page.context().newPage(), await page.context().newPage()], paths = ["/next/", "/next/clientes/", "/next/todo/", "/next/conexiones/"], other = await page.context().newPage();
       for (const [i, one] of mine.entries()) {
         if (!told) await one.addInitScript(() => addEventListener("storage", (event) => event.stopImmediatePropagation(), true));
         await one.goto(origin + paths[i]);
@@ -198,9 +198,9 @@ for (const { name, launch, context } of browsers(["computer"])) {
     // Somebody takes something from them while they write: with the menu, what the page and the search had read goes too.
     open("what is being written stays when the menu changes, and nothing else of before does", "/next/clientes/", async ({ page, api }) => {
       const client = "Taller en " + name, loads = [], back = () => page.evaluate(() => dispatchEvent(new Event("focus"))), field = page.getByLabel("Nombre del cliente"), own = (url) => url.pathname === "/next/clientes/";
-      const taken = async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace(/<li>(?:(?!<\/li>).)*Piezas(?:(?!<\/li>).)*<\/li>/gs, "").replace('"can":[', '"can":["x",') }); };
+      const taken = async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace(/<li>(?:(?!<\/li>).)*Inicio(?:(?!<\/li>).)*<\/li>/gs, "").replace('"can":[', '"can":["x",') }); };
       const write = async (text) => { await page.locator(".ok-client").first().waitFor(); await page.getByRole("button", { name: "Nuevo cliente" }).click(); await field.fill(text); };
-      const gone = () => page.locator(".ok-side").getByRole("link", { name: "Piezas", includeHidden: true }).waitFor({ state: "detached" });
+      const gone = () => page.locator(".ok-side").getByRole("link", { name: "Inicio", exact: true, includeHidden: true }).waitFor({ state: "detached" });
       await page.locator(".ok-row-main", { hasText: "Panadería Calamiga" }).click();
       await page.locator("#ok-client-title").waitFor();
       await page.locator("[data-ok-search-input]").fill("nortelia");
@@ -209,7 +209,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       page.on("load", () => loads.push(page.url()));
       await page.route(own, taken);
       const before = await page.evaluate(() => document.body.textContent);
-      for (const word of ["Calamiga", "Nortelia", "Piezas"]) assert.match(before, new RegExp(word));
+      for (const word of ["Calamiga", "Nortelia", "Inicio"]) assert.match(before, new RegExp(word));
       await back();
       await gone();
       assert.deepEqual([loads.length, await field.count()], [0, 1], "the page is not loaded again under what is being written");

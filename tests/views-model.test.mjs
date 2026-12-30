@@ -47,8 +47,8 @@ test("a view never makes appear what menuFor did not give, and what it leaves ou
 test("the entries of the view go at the top in its order, Inicio first; the rest, in its area in the usual order", () => {
   const today = menuOf("admin");
   const shown = menuWithView(today, active(["crm", "tool:bbb", "studio", "home"]), PATHS);
-  assert.deepEqual(shown.top.map((item) => item.id), ["home", "crm", "m:resumen", "studio", "plan", "clients"], "Plan, not listed, stays in the top group after the view's entries");
-  assert.deepEqual(shown.areas.map((area) => [area.id, area.items.map((item) => item.id)]), [["studio", ["webs", "plane"]], ["paid", ["ads", "boards", "results"]]]);
+  assert.deepEqual(shown.top.map((item) => item.id), ["home", "crm", "m:resumen", "clients"], "retired choices are ignored");
+  assert.deepEqual(shown.areas.map((area) => [area.id, area.items.map((item) => item.id)]), [["studio", ["webs", "plane"]], ["paid", ["ads", "boards"]]]);
   assert.deepEqual(shown.tools.map((item) => item.id), ["m:ejemplo"]);
   // Estudio keeps Plane's link even when all its entries went to the top.
   const bare = menuWithView(today, active(["home", "studio", "webs"]), PATHS);
@@ -87,8 +87,8 @@ test("Inicio: the blocks of the view in its order, wide and narrow together, wha
   assert.equal(rows(["work.today"], "builtin"), null, "the built-in view is today's panel, untouched");
   assert.equal(homeRows(null), null);
   const table = [
-    [["work.notices", "work.today", "plane.notifications", "org.work", "ads.clients", "reception.inbox"], [["work.notices"], ["work.today", "plane.notifications"], ["org.work"], ["ads.clients", "reception.inbox"]]],
-    [["work.today", "org.work", "plane.notifications"], [["work.today"], ["org.work"], ["plane.notifications"]]],
+    [["work.notices", "work.today", "plane.notifications", "ads.clients", "reception.inbox"], [["work.notices"], ["work.today", "plane.notifications"], ["ads.clients", "reception.inbox"]]],
+    [["work.today", "org.work", "plane.notifications"], [["work.today", "plane.notifications"]]],
     [["reception.inbox", "work.today", "plane.notifications"], [["reception.inbox"], ["work.today", "plane.notifications"]]],
     [["plane.notifications", "work.today"], [["plane.notifications"], ["work.today"]]],
     [["work.today", "work.notices", "plane.notifications"], [["work.today"], ["work.notices"], ["plane.notifications"]]],
@@ -97,7 +97,7 @@ test("Inicio: the blocks of the view in its order, wide and narrow together, wha
     [[], []],
   ];
   for (const [blocks, expected] of table) assert.deepEqual(rows(blocks), expected, blocks.join(","));
-  assert.deepEqual(Object.keys(BLOCKS), ["work.notices", "quick.access", "work.today", "plane.notifications", "org.work", "ads.clients", "reception.inbox"]);
+  assert.deepEqual(Object.keys(BLOCKS), ["work.notices", "quick.access", "work.today", "plane.notifications", "ads.clients", "reception.inbox"]);
 });
 
 test("the editor: Inicio fixed and first, tick, move up and down, and what is sent", () => {

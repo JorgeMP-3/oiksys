@@ -20,4 +20,4 @@ a session of the team. It is not a capability of the catalogue, because it gives
 
 The page of an application asks for it with the session of the person, as it asks for [their clients](oiksys-bff-my-clients-v1.md).
 A portal of before answers 404: the page works without the names. In Inicio and in the page of a client the portal writes them
-itself, of [what an application shows](oiksys-work-v1.md#installed-applications).
+itself, from the `person` of [what an item can show](oiksys-work-v1.md#what-an-item-can-show).

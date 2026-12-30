@@ -12,7 +12,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { campaigns, MOST } from "../deploy/campaigns/server/application.mjs";
 import { cleanJpeg } from "../deploy/campaigns/server/jpeg.mjs";
-import { addDays, HALF_WAY, localDay, pieces, Refused, WAITING } from "../deploy/campaigns/server/pieces.mjs";
+import { addDays, HALF_WAY, localDay, pieces, Refused, SHOWN, WAITING } from "../deploy/campaigns/server/pieces.mjs";
 import { applicationRows } from "../public/_frame/v1/home-model.js";
 import { tempDir } from "../test-support/tmp.mjs";
 
@@ -79,9 +79,10 @@ test("the story: a version is uploaded, a change is asked for, another one comes
   let now = 1000;
   const app = store({ now: () => ++now }), rows = (person, reads = all, can = both) => app.home({ reads, can, person }).items;
   assert.deepEqual(first(app), { id: id(1), n: 1 });
-  assert.deepEqual([rows(uploader), rows(approver)], [[], [{ id: id(1), title: "Cartel de Reyes", due: "2027-01-03", client: { id: "cl_bakery" }, context: "Por aprobar, versión 1", text: "Ábrela para ver la imagen y aprobarla, o para pedir un cambio." }]]);
+  const seen = { id: id(1), title: "Cartel de Reyes", due: "2027-01-03", client: { id: "cl_bakery" }, picture: { src: "/api/campanas/v1/imagen?v=" + id(101), small: "/api/campanas/v1/miniatura?v=" + id(101), width: 30, height: 40, alt: "Cartel de Reyes, versión 1" } };
+  assert.deepEqual([rows(uploader), rows(approver)], [[], [{ ...seen, context: "Por aprobar, versión 1", text: "Ábrela para ver la imagen y aprobarla, o para pedir un cambio.", person: { id: uploader }, asks: "espera tu visto bueno", since: "1970-01-01T00:00:01.003Z" }]]);
   assert.deepEqual(say(app, 1, 201, "changes", " El precio es 12 €, no 21 €\r\nGracias "), { id: id(1), n: 1 });
-  assert.deepEqual([rows(approver), rows(uploader)], [[], [{ id: id(1), title: "Cartel de Reyes", due: "2027-01-03", client: { id: "cl_bakery" }, context: "Cambios pedidos en la versión 1", text: "El precio es 12 €, no 21 €\nGracias" }]]);
+  assert.deepEqual([rows(approver), rows(uploader)], [[], [{ ...seen, context: "Cambios pedidos en la versión 1", text: "El precio es 12 €, no 21 €\nGracias", person: { id: approver }, asks: "pide cambios", since: "1970-01-01T00:00:01.004Z" }]]);
   assert.deepEqual(app.record("cl_bakery").items, [{ label: "Cambios pedidos", text: "Cartel de Reyes" }]);
 
   waiting(app, 102);
@@ -93,9 +94,11 @@ test("the story: a version is uploaded, a change is asked for, another one comes
     const piece = app.detail(id(1), person, both);
     assert.deepEqual([piece.state, piece.good, piece.versions.map(({ n, file, decision, own }) => [n, file, decision?.what, decision?.own, own])],
       ["approved", { n: 2, file: "cartel-reyes-v2.psd" }, [[2, "cartel-reyes-v2.psd", "approve", person === approver, person === uploader], [1, "cartel-reyes-v1.psd", "changes", person === approver, person === uploader]]]);
-    assert.equal(JSON.stringify(piece).includes(person === uploader ? approver : uploader), false, "who the other one is stays in the server");
+    assert.deepEqual(piece.versions.map(({ by, decision }) => [by, decision.by]), [[uploader, approver], [uploader, approver]], "by the identifier, and the portal says the name");
   }
-  assert.deepEqual(app.record("cl_bakery"), { schema_version: "oiksys-work.v1", client_id: "cl_bakery", items: [{ label: "Última aprobada", text: "Cartel de Reyes: cartel-reyes-v2.psd" }] });
+  const { work, more, ...words } = app.record("cl_bakery");
+  assert.deepEqual(words, { schema_version: "oiksys-work.v1", client_id: "cl_bakery", items: [{ label: "Última aprobada", text: "Cartel de Reyes: cartel-reyes-v2.psd" }] });
+  assert.deepEqual([more, work.map(({ picture, ...one }) => [picture.src.slice(-36), one])], [0, [[id(102), { id: id(1), title: "Cartel de Reyes", due: "2027-01-03", person: { id: uploader }, state: "Aprobada", since: "1970-01-01T00:00:01.007Z", done: true, text: "cartel-reyes-v2.psd" }]]]);
   // Another one waits: the good one is still the one that was approved, also if what is asked of the new one is a change.
   waiting(app, 103);
   app.add({ id: id(1), after: 2, picture: id(103), file: "cartel-reyes-v3.psd" }, uploader);
@@ -107,8 +110,9 @@ test("the story: a version is uploaded, a change is asked for, another one comes
 test("the rows of Inicio are read by the portal, and none can be done from there", () => {
   const app = store();
   first(app);
-  const answer = app.home({ reads: all, can: both, person: approver }), rows = applicationRows(answer, { id: "campaigns", label: "Campañas", href: "/campanas/" });
+  const answer = app.home({ reads: all, can: both, person: approver }), rows = applicationRows(answer, { id: "campaigns", label: "Campañas", href: "/campanas/", home: "/api/campanas/v1/inicio" });
   assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0].shows, { name: "Cartel de Reyes", hour: "", picture: answer.items[0].picture, person: { id: uploader, name: "" }, asks: "espera tu visto bueno", since: answer.items[0].since }, "all that it sends is believed");
   assert.equal(JSON.stringify([answer, rows]).includes("completion"), false);
 });
 
@@ -250,9 +254,12 @@ test("the story by its addresses, and whoever does not have that client finds no
   const image = await call(approver, "imagen?v=" + id(101));
   assert.deepEqual([image.status, ...["content-type", "x-content-type-options", "content-security-policy", "cross-origin-resource-policy"].map((name) => image.headers.get(name)), image.bytes.equals(picture.bytes)], [200, "image/jpeg", "nosniff", "default-src 'none'; sandbox", "same-origin", true]);
 
+  const light = await call(approver, "miniatura?v=" + id(101));
+  assert.deepEqual([light.status, light.headers.get("content-type"), light.headers.get("content-security-policy"), light.bytes.equals(small.bytes)], [200, "image/jpeg", "default-src 'none'; sandbox", true]);
+
   const list = await call(outsider, "lista");
   assert.deepEqual([list.status, list.body.items, list.body.uploads], [200, [], ["cl_choir"]]);
-  for (const path of ["pieza?item=" + id(1), "imagen?v=" + id(101), "cliente?client=cl_bakery", "pieza?item=" + id(9), "imagen?v=" + id(109), "imagen", "pieza"]) assert.equal(await statusOf(outsider, path), 404, path);
+  for (const path of ["pieza?item=" + id(1), "imagen?v=" + id(101), "miniatura?v=" + id(101), "cliente?client=cl_bakery", "pieza?item=" + id(9), "imagen?v=" + id(109), "miniatura?v=" + id(109), "imagen", "miniatura", "pieza"]) assert.equal(await statusOf(outsider, path), 404, path);
   assert.deepEqual([(await call(outsider, "miniaturas?v=" + id(101))).body, (await call(outsider, "inicio")).body.items, (await call(outsider, "lista?client=cl_bakery")).body.items], [{}, [], []]);
   assert.deepEqual(Object.keys((await call(approver, `miniaturas?v=${id(101)},${id(109)}`)).body), [id(101)]);
   assert.equal((await up(outsider, 102)).status, 404);
@@ -364,6 +371,33 @@ test("whoever begins uploads and stops keeps out nobody but themselves", { timeo
   assert.deepEqual([(await up(approver, 101)).status, (await up(uploader, 102)).status], [201, 503]);
   assert.deepEqual((await Promise.all(held)).sort(), [408, 408, 408, ...Array(9).fill(503)]);
   assert.equal((await up(uploader, 102)).status, 201, "and their places come back");
+});
+
+test("whoever loses the client loses the picture too, with the address from before", async (t) => {
+  const may = story(), { call, up } = await serverWith(t, may);
+  await up(uploader, 101);
+  await call(uploader, "pieza", poster);
+  const [{ picture }] = (await call(approver, "inicio")).body.items, block = (await call(approver, "cliente?client=cl_bakery")).body;
+  assert.deepEqual(block.work.map(({ picture: { src }, person, state }) => [src, person.id, state]), [[picture.src, uploader, "Por aprobar"]]);
+  const read = async () => Promise.all([picture.src, picture.small].map(async (address) => (await call(approver, address.replace("/api/campanas/v1/", ""))).status));
+  assert.deepEqual(await read(), [200, 200]);
+  may[approver] = { leer: ["cl_choir"], aprobar: ["cl_choir"] };
+  assert.deepEqual(await read(), [404, 404]);
+  const after = [await call(approver, "inicio"), await call(approver, "cliente?client=cl_bakery")];
+  assert.deepEqual([after[0].body.items, after[1].status], [[], 404]);
+  assert.equal(after.some(({ bytes }) => bytes.includes(picture.src.slice(-36))), false, "nor is its address in any answer");
+});
+
+test("a client with many pieces shows the ones that wait and the last ones approved, and says how many more there are", () => {
+  let now = Date.UTC(2026, 11, 1);
+  const app = store({ now: () => (now += 60_000) });
+  for (let n = 1; n <= SHOWN + 3; n++) {
+    waiting(app, 300 + n);
+    app.make({ ...poster, id: id(n), picture: id(300 + n), name: `Pieza ${n}` }, uploader);
+    if (n > 1) app.decide({ id: id(n), n: 1, key: id(400 + n), decision: "approve" }, approver);
+  }
+  const { work, more } = app.record("cl_bakery");
+  assert.deepEqual([work.length, more, work[0].title, work[1].title, work[0].done, work[1].done], [SHOWN, 3, "Pieza 1", `Pieza ${SHOWN + 3}`, undefined, true]);
 });
 
 test("nothing is written of a client that is archived while the request arrives", async (t) => {

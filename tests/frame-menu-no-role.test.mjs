@@ -19,7 +19,7 @@ const grant = (all, clients = []) => ({ all, clients }), none = grant(false);
 const answer = (apps) => ({ schema_version: "oiksys.bff-my-permissions.v1", apps });
 const app = (id, read, per_client = true) => ({ id, per_client, actions: { leer: read, editar: none, borrar: none } });
 const ALL_THREE = answer([app("plane", none), app("anuncios", grant(false, ["cl_a"])), app("crm", grant(true)), app("tableros", grant(true), false), app("mcp", none, false)]);
-const TODAY = ["home", "results", "studio", "paid", "webs"];
+const TODAY = ["home", "webs"];
 const ids = (menu) => [...menu.top, ...menu.areas.flatMap((area) => area.items), ...menu.foot].map((item) => item.id).filter((id) => id !== "clients");
 
 test("readableApps: only reading, for every client or for at least one; anything else is nothing", () => {
@@ -44,7 +44,7 @@ test("without a role: the entries everybody has, plus each app the person may re
   }
   // In the area of their department, in the menu's order.
   const paid = menuFor({ matrix, user, readable: readableApps(ALL_THREE) }).areas.find((area) => area.id === "paid");
-  assert.deepEqual(paid.items.map((item) => [item.id, item.href]), [["paid", "/#paid"], ["ads", "/anuncios/"], ["boards", "/tableros/"], ["results", "/#results"], ["crm", "/crm/"]]);
+  assert.deepEqual(paid.items.map((item) => [item.id, item.href]), [["ads", "/anuncios/"], ["boards", "/tableros/"], ["crm", "/crm/"]]);
   // A grant does not open what is not an app of the menu, nor what the matrix says is coming.
   assert.equal(sectionVisible(matrix, user, null, "plan", new Set(["anuncios", "crm", "tableros", "plane"])), false);
   const soon = { ...matrix, sections: matrix.sections.map((s) => (s.id === "crm" ? { ...s, status: "soon" } : s)) };
@@ -92,7 +92,7 @@ test("the frame without a role asks for the person's grants once, with a short l
     const links = await drawn(page);
     for (const href of ["/anuncios/", "/crm/", "/tableros/"]) assert.ok(links.includes(href), `${href} in ${links}`);
     const menu = await page.menuReady;
-    assert.deepEqual(menu.areas.find((area) => area.id === "paid").items.map((item) => item.id), ["paid", "ads", "boards", "results", "crm"]);
+    assert.deepEqual(menu.areas.find((area) => area.id === "paid").items.map((item) => item.id), ["ads", "boards", "crm"]);
   });
 
   await t.test("with only one app readable: only that entry", async () => {

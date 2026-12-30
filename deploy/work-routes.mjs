@@ -4,7 +4,7 @@ import { myClients } from "../src/my-clients.mjs";
 import { workDemo } from "./work-demo.mjs";
 import { demoOrigin } from "./demo.mjs";
 
-const isWork = path => /^\/api\/(sections\/(?:plan|paid|studio(?:\/format-approvals)?|notifications|notices)$|reception\/v1\/summary$|agentes\/v2\/notices(?:\/[^/]+\/read)?$)/.test(path);
+const isWork = path => /^\/api\/(sections\/(?:plan|paid|notifications|notices)$|reception\/v1\/summary$|agentes\/v2\/notices(?:\/[^/]+\/read)?$)/.test(path);
 
 /**
  * The reads of a page arrive together, and each one has to know who asks and what they see. They ask it once. Whoever
@@ -59,12 +59,11 @@ export function workRoutes({ company, server, base, transport, clients, ids, ext
     const entries = new Set(data.catalogue.flatMap(group => group.items.map(item => item.id)));
     if (extra?.handles(path)) return extra.answer({ path, url, req, json, error, visible, entries, user: session.user });
     const allowed = [...data.sources];
-    if (data.blocks.some(block => block.id === "studio")) allowed.push("pieces");
     const state = mode(path);
     if (state === "403") return error(403, "forbidden");
     if (state === "503") return error(503, "unavailable");
     if (state === "401") return error(401, "authentication_required");
-    const answer = demo.answer(req.method, url, body, { allowed, me: session.user.id, visible, projects: company === "agency" && new Set(session.user.projects?.map(project => project.id)), approve: data.can.includes("approve"), results: entries.has("results") });
+    const answer = demo.answer(req.method, url, body, { allowed, me: session.user.id, visible, projects: company === "agency" && new Set(session.user.projects?.map(project => project.id)) });
     if (!answer) return error(404, "not_found");
     if (state === "vacio" && !write && answer[0] === 200) {
       for (const [key, value] of Object.entries(answer[1])) {

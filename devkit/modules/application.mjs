@@ -24,7 +24,7 @@ const reserved = new Set([...RESERVED, ...BUILT_INS.flatMap(m => [m.id, m.path])
   "capacidades", "whatsapp-binding", "kit", "inicio", "movil", "bienvenida", "art", "ads", "boards",
   "next", "apps", "clients", "clientes", "sections", "views", "company", "conectar", "conexiones", "brand", "vendor", "webs",
   "login", "logout", "healthz", "herramientas", "shell", "aplicaciones", "guias", "noticias", "incidencias", "tu-proyecto",
-  "problems", "profile", "roles", "tools", "tray", "bandeja", "paid-media", "home", "plan", "administration", "permisos", "identity", "auth", "admin", "administracion", "studio", "results", "paid"]);
+  "problems", "profile", "roles", "tools", "tray", "bandeja", "paid-media", "estudio", "piezas", "planificador", "resultados", "home", "plan", "administration", "permisos", "identity", "auth", "admin", "administracion", "studio", "results", "paid"]);
 
 const titleKey = title => title.trim().normalize("NFKC").toLowerCase();
 const builtInTitles = new Set([...BUILT_INS.flatMap(m => [m.id, m.label].filter(Boolean)), "Administración", "Incidencias", "Correo", "Clientes"].map(titleKey));
@@ -93,50 +93,116 @@ export function outsideAddress(value, out) {
   return Boolean(found[3]) === out.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
 }
 
-// oiksys.app-reads.v1. Closed, flat records. The portal supplies the client name.
-function agentReads(m, endpoint) {
-  const at = "agent_operations", reads = m.agent_operations;
-  check(Array.isArray(reads) && reads.length <= 16, at);
+// What the agent of a person may ask an application for: reads (oiksys.app-reads.v1) and changes it only prepares (oiksys.proposals.v1).
+function agentOperations(m, endpoint) {
+  const at = "agent_operations", operations = m.agent_operations;
+  check(Array.isArray(operations) && operations.length <= 16, at);
   const keys = new Set();
-  for (const op of reads) {
-    fields(op, at, ["id", "version", "dueno", "tipo", "purpose", "permisos", "por_cliente", "datos_personales",
-      "method", "path", "input", "output"], ["salida"]);
-    check(op.dueno === m.nombre && plain(op.id, 90) && op.id.startsWith(m.nombre + ".")
-      && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(op.id) && typeof op.version === "string" && /^[1-9]\d{0,3}$/.test(op.version), at + ".id");
-    const key = op.id + "@" + op.version;
-    check(!keys.has(key), at + ".id");
-    keys.add(key);
-    check(op.tipo === "lectura" && plain(op.purpose, 160) && op.por_cliente === true && m.acceso.por_cliente
-      && typeof op.datos_personales === "boolean", at);
-    check(Object.hasOwn(m.acceso.acciones, "leer") && Array.isArray(op.permisos) && op.permisos.length === 1
-      && op.permisos[0] === m.nombre + ":leer", at + ".permisos");
-    check(op.method === "GET" && endpoint(op.path) && op.path !== m.servidor.salud, at + ".path");
-    fields(op.input, at + ".input", [], ["client"]);
-    if ("client" in op.input) {
-      fields(op.input.client, at + ".input.client", ["type", "maxLength"]);
-      check(op.input.client.type === "string" && op.input.client.maxLength === 200, at + ".input.client");
+  for (const op of operations) (op?.tipo === "accion" ? agentAction : agentRead)(m, op, keys, endpoint);
+}
+// The identity of an operation, and the permission of the application that it uses.
+function operation(m, op, keys) {
+  const at = "agent_operations";
+  check(op.dueno === m.nombre && plain(op.id, 90) && op.id.startsWith(m.nombre + ".")
+    && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(op.id) && typeof op.version === "string" && /^[1-9]\d{0,3}$/.test(op.version), at + ".id");
+  const key = op.id + "@" + op.version;
+  check(!keys.has(key), at + ".id");
+  keys.add(key);
+  check(plain(op.purpose, 160) && op.por_cliente === true && m.acceso.por_cliente && typeof op.datos_personales === "boolean", at);
+  check(Object.hasOwn(m.acceso.acciones, "leer") && Array.isArray(op.permisos) && op.permisos.length === 1, at + ".permisos");
+  return key;
+}
+// Closed, flat records. The portal supplies the client name.
+function agentRead(m, op, keys, endpoint) {
+  const at = "agent_operations";
+  fields(op, at, ["id", "version", "dueno", "tipo", "purpose", "permisos", "por_cliente", "datos_personales",
+    "method", "path", "input", "output"], ["salida"]);
+  const key = operation(m, op, keys);
+  check(op.tipo === "lectura", at);
+  check(op.permisos[0] === m.nombre + ":leer", at + ".permisos");
+  check(op.method === "GET" && endpoint(op.path) && op.path !== m.servidor.salud, at + ".path");
+  fields(op.input, at + ".input", [], ["client"]);
+  if ("client" in op.input) {
+    fields(op.input.client, at + ".input.client", ["type", "maxLength"]);
+    check(op.input.client.type === "string" && op.input.client.maxLength === 200, at + ".input.client");
+  }
+  fields(op.output, at + ".output", ["maxItems", "statuses", "fields"]);
+  const { maxItems, statuses, fields: row } = op.output;
+  check(Number.isInteger(maxItems) && maxItems >= 1 && maxItems <= 200
+    && unique(statuses, s => ["complete", "incomplete", "no_key"].includes(s)) && statuses.includes("complete")
+    && object(row) && Object.keys(row).length >= 1 && Object.keys(row).length <= 16, at + ".output");
+  for (const [name, spec] of Object.entries(row)) {
+    check(field(name) && name !== "client", at + ".output.fields");
+    fields(spec, at + ".output.fields", spec?.type === "string" ? ["type", "maxLength"] : ["type"], ["nullable"]);
+    check(["string", "date", "time", "project-item"].includes(spec.type) && (!("nullable" in spec) || spec.nullable === true)
+      && (spec.type !== "string" || Number.isInteger(spec.maxLength) && spec.maxLength >= 1 && spec.maxLength <= 2048), at + ".output.fields");
+  }
+  if ("salida" in op) {
+    const out = op.salida;
+    fields(out, at + ".salida", ["metodo", "ruta", "accion", "query", "maxPages"]);
+    check(key === "plane-tasks.mine@1" && out.metodo === "GET" && out.accion === "leer"
+      && out.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/"
+      && out.query === "per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at"
+      && out.maxPages === 40 && m.servidor.salida?.rutas.some(r => r.metodo === out.metodo && r.ruta === out.ruta && r.accion === out.accion), at + ".salida");
+  } else check(key !== "plane-tasks.mine@1", at + ".salida");
+}
+
+// oiksys.proposals.v1, section 1. What an agent may leave prepared, and what its person reads before the yes.
+const INPUTS = { string: ["maxLength"], date: [], client: ["action"], "project-item": ["action"], list: ["maxItems", "fields"] };
+const whole = (value, most) => Number.isInteger(value) && value >= 1 && value <= most;
+/** Checks what an agent has to say, and gives how many clients or tasks it always names: each one is looked at with the action it says. */
+function actionInput(given, own, at, depth = 0) {
+  check(object(given) && Object.keys(given).length >= 1 && Object.keys(given).length <= 12 && depth < 3, at);
+  let named = 0;
+  for (const [name, spec] of Object.entries(given)) {
+    check(field(name) && Object.hasOwn(INPUTS, spec?.type), at);
+    fields(spec, at, ["type", ...INPUTS[spec.type]], ["optional"]);
+    check(!("optional" in spec) || spec.optional === true, at);
+    if (spec.type === "string") check(whole(spec.maxLength, 2048), at);
+    if ("action" in spec) check(["leer", own].includes(spec.action) && spec.optional === undefined, at);
+    if (spec.type === "list") check(whole(spec.maxItems, 40), at);
+    // What may be missing is no answer to «in which client».
+    const inside = spec.type === "list" ? actionInput(spec.fields, own, at, depth + 1) : "action" in spec ? 1 : 0;
+    named += spec.optional ? 0 : inside;
+  }
+  return named;
+}
+function agentAction(m, op, keys, endpoint) {
+  const at = "agent_operations";
+  fields(op, at, ["id", "version", "dueno", "tipo", "purpose", "permisos", "por_cliente", "datos_personales",
+    "input", "prepare", "do", "check", "leaves", "undo", "shows", "maxItems"], ["salida"]);
+  operation(m, op, keys);
+  const own = Object.keys(m.acceso.acciones).find(action => action !== "leer" && op.permisos[0] === m.nombre + ":" + action);
+  check(own, at + ".permisos");
+  check(actionInput(op.input, own, at + ".input") >= 1, at + ".input");
+  const paths = [op.prepare, op.do, op.check];
+  check(paths.every(path => endpoint(path) && path !== m.servidor.salud) && new Set(paths).size === 3, at + ".prepare");
+  // Undoing is not offered yet. It has its place, so that saying yes to it later is only one more value.
+  check(op.undo === false, at + ".undo");
+  check(unique(op.shows, what => ["title", "who", "due", "labels", "text"].includes(what)) && op.shows.includes("title"), at + ".shows");
+  check(whole(op.maxItems, 40), at + ".maxItems");
+  check(typeof op.leaves === "boolean" && op.leaves === ("salida" in op)
+    && (!op.leaves || m.servidor.salida?.clave.de === "persona"), at + ".leaves");
+  if (!op.leaves) return;
+  fields(op.salida, at + ".salida", ["prepare", "do"]);
+  const declared = m.servidor.salida.rutas;
+  for (const [when, routes] of Object.entries(op.salida)) {
+    check(Array.isArray(routes) && routes.length >= 1 && routes.length <= 12, at + ".salida." + when);
+    for (const route of routes) {
+      const reads = route?.metodo === "GET";
+      // Preparing changes nothing outside.
+      check(reads || when === "do", at + ".salida." + when);
+      fields(route, at + ".salida." + when, ["metodo", "ruta", ...(reads ? ["accion", "query"] : ["campos"])]);
+      check(reads ? route.query === "" || outQuery(route.query) : unique(route.campos, field) && route.campos.length, at + ".salida." + when);
+      check(declared.some(one => one.metodo === route.metodo && one.ruta === route.ruta
+        && (reads ? one.accion === route.accion : route.campos.every(name => Object.hasOwn(one.campos, name)))), at + ".salida." + when);
     }
-    fields(op.output, at + ".output", ["maxItems", "statuses", "fields"]);
-    const { maxItems, statuses, fields: row } = op.output;
-    check(Number.isInteger(maxItems) && maxItems >= 1 && maxItems <= 200
-      && unique(statuses, s => ["complete", "incomplete", "no_key"].includes(s)) && statuses.includes("complete")
-      && object(row) && Object.keys(row).length >= 1 && Object.keys(row).length <= 16, at + ".output");
-    for (const [name, spec] of Object.entries(row)) {
-      check(field(name) && name !== "client", at + ".output.fields");
-      fields(spec, at + ".output.fields", spec?.type === "string" ? ["type", "maxLength"] : ["type"], ["nullable"]);
-      check(["string", "date", "time", "project-item"].includes(spec.type) && (!("nullable" in spec) || spec.nullable === true)
-        && (spec.type !== "string" || Number.isInteger(spec.maxLength) && spec.maxLength >= 1 && spec.maxLength <= 2048), at + ".output.fields");
-    }
-    if ("salida" in op) {
-      const out = op.salida;
-      fields(out, at + ".salida", ["metodo", "ruta", "accion", "query", "maxPages"]);
-      check(key === "plane-tasks.mine@1" && out.metodo === "GET" && out.accion === "leer"
-        && out.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/"
-        && out.query === "per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at"
-        && out.maxPages === 40 && m.servidor.salida?.rutas.some(r => r.metodo === out.metodo && r.ruta === out.ruta && r.accion === out.accion), at + ".salida");
-    } else check(key !== "plane-tasks.mine@1", at + ".salida");
+    check(new Set(routes.map(({ metodo, ruta, query }) => [metodo, ruta, query].join(" "))).size === routes.length, at + ".salida." + when);
   }
 }
+// The whole query, as it leaves. Only a page, `{n}`, and the identifier of something OikSys created, `{id}`, are filled in.
+const outQuery = value => typeof value === "string" && value.length <= 400
+  && /^[a-z_]+=(?:[A-Za-z0-9_,:.-]|\{n\}|\{id\})+(?:&[a-z_]+=(?:[A-Za-z0-9_,:.-]|\{n\}|\{id\})+)*$/.test(value);
 
 export function application(m) {
   fields(m, "", ["schema", "nombre", "titulo", "descripcion", "tipo", "ruta", "version", "dueno",
@@ -193,7 +259,7 @@ export function application(m) {
     wayOut(server.salida, actions, m.nombre);
     check(m.acceso.por_cliente, "acceso.por_cliente");
   }
-  if ("agent_operations" in m) agentReads(m, endpoint);
+  if ("agent_operations" in m) agentOperations(m, endpoint);
   const ui = m.interfaz;
   fields(ui, "interfaz", ["menu"], ["inicio", "cliente", "busqueda"]);
   check(typeof ui.menu === "boolean", "interfaz.menu");
