@@ -70,6 +70,9 @@ test("Citas prepares only the current slot, the reason is for the person, and tw
   visits.make({ id: second, client: a, date: TODAY, time: "10:00", reason: "Otra cita" }, OWNER);
   assert.equal((await prepare()).body.reason, "ambiguous_slot");
   visits.cancel({ id: second, revision: 0 });
+  // An internal move never depends on the client's project in another program.
+  const link = (version, plane_project_id) => owner("/api/admin/client-registry/" + a, "PATCH", { version, plane_project_id });
+  assert.equal((await link(1, randomUUID())).status, 200);
   const result = await prepare();
   assert.equal(result.body.result, "prepared");
   assert.doesNotMatch(JSON.stringify(result), /Fotos|Privada/);
@@ -85,6 +88,7 @@ test("Citas prepares only the current slot, the reason is for the person, and tw
   assert.equal((await yes(one, member, "wrong")).status, 403);
   assert.equal((await yes({ ...one, seen: "different" })).status, 409);
   assert.equal(visits.find(id).revision, 0);
+  assert.equal((await link(2, null)).status, 200);
   assert.deepEqual((await Promise.all([yes(one), yes(one)])).map(r => r.status).sort(), [200, 404]);
   const final = await ended();
   assert.deepEqual([final.state, final.outcome, final.made], ["done", ["done"], 1]);
@@ -221,6 +225,7 @@ for (const { name, launch, context, wide } of browsers()) test(name + " · the a
       await shot("review");
       await press(panel.getByRole("button", { name: "Mover la cita", exact: true }));
       await panel.getByText("Cita movida.", { exact: true }).waitFor();
+      await page.locator('[data-key^="app:appointments:"]').filter({ hasText: REASON }).waitFor({ state: "detached" });
       assert.equal(writes.filter(path => path === LIST).length, 1);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
       await shot("moved");
