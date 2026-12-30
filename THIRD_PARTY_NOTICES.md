@@ -8,6 +8,7 @@ Work by other people that is copied into this repository. Keep these notices whe
 | JetBrains Mono, by the JetBrains Mono Project Authors | `public/_frame/v1/fonts/` | SIL Open Font License 1.1: [text](public/_frame/v1/fonts/jetbrains-mono-LICENSE.txt) |
 | Helpers of the connector adapted from four projects | `mcp/plane_mcp/tools/` | MIT: [authors, versions and text](mcp/THIRD_PARTY_NOTICES.md) |
 | Three pictures of Orca's interface, by Lovecast Inc. | `docs/images/interface-research/orca-*.png` | MIT: [text](docs/images/interface-research/orca-LICENSE.txt) |
+| The skill `hard-bug`, adapted from `diagnosing-bugs` by Matt Pocock (`558baad`) | `.agents/skills/hard-bug/` | MIT: [text](.agents/skills/hard-bug/LICENSE.txt) |
 
 ## Packages that are installed, not copied
 
