@@ -1504,7 +1504,7 @@ class Installation(unittest.TestCase):
         outside = candidate["servidor"]["salida"]
         for n, step in enumerate(outside["clave"]["pasos"], 1):
             self.assertEqual(said.count(f"{n}. {step}"), 1)
-        self.assertIn(f"Pasos: 6  Lecturas: 1  Cambios de agentes: 0  Rutas: {len(outside['rutas'])}", said)
+        self.assertIn(f"Pasos: 6  Lecturas: 1  Cambios de agentes: 1  Rutas: {len(outside['rutas'])}", said)
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1819,9 +1819,9 @@ class Installation(unittest.TestCase):
         directory = self.state.parent / "tareas"
         shutil.copytree(args.directory, directory)
         file = directory / module.MANIFEST
-        previous = module.read(file)
-        manifest = module.read(file)
-        manifest["agent_operations"].append(card)
+        previous, manifest = module.read(file), module.read(file)
+        self.assertEqual(manifest["agent_operations"][1:], [card], "the contract shows the card of Tareas")
+        del previous["agent_operations"][1:]
         file.write_text(json.dumps(manifest))
         with redirect_stdout(StringIO()) as review:
             module.review(directory)
@@ -1864,7 +1864,7 @@ class Installation(unittest.TestCase):
             manifest = module.read(file)
             change(manifest["agent_operations"][0]["output"])
             with redirect_stdout(StringIO()) as shown:
-                module.describe_operations(module.read_keys(manifest), manifest, previous, manifest)
+                module.describe_operations({"plane-tasks.mine@1": manifest["agent_operations"][0]}, manifest, previous, manifest)
             before, after = unwrapped(shown.getvalue()).split("Ahora:")
             self.assertIn("sin valor: due, revision.", before)
             self.assertIn("posibles: completa, incompleta, sin clave válida.", before)

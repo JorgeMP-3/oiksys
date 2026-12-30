@@ -15,8 +15,10 @@ const APP = "plane-tasks", MINE = "plane-tasks.mine@1", FINISH = "plane-tasks.fi
 const HOME = "/api/tareas/v1/inicio";
 const HANDOVER = "plane-tasks.handover@1";
 const PASS = "/api/tareas/v1/pasar";
-const DAY = 86_400_000, MAX_WAITING = 5, MAX_DAY = 20;
-const CONNECTION_WAITING = 3, CONNECTION_DAY = 10, HANDOVER_WINDOW = 10 * 60_000, HANDOVER_LIMIT = 5;
+const DAY = 86_400_000;
+// Counted together with the lists of changes (proposals.mjs): it is one person who has to read all of them.
+export const LIMITS = { waiting: 5, day: 20, connectionWaiting: 3, connectionDay: 10 };
+const HANDOVER_WINDOW = 10 * 60_000, HANDOVER_LIMIT = 5;
 const hidden = () => fail(404, "not_found");
 const words = text => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().replace(/\s+/gu, " ").toLowerCase();
 // An exact spelling selects a person. A looser comparison can only veto that choice.
@@ -35,18 +37,20 @@ const nameKey = value => sameLook(tidy(value));
 const finish = { id: FINISH, tipo: "accion", dueno: APP, permission: "terminar", method: "POST", path: HOME,
   purpose: P.agent.door.finishProposal };
 const handover = { ...finish, id: HANDOVER, permission: "pasar", path: PASS, purpose: P.agent.door.handoverProposal };
+// These two still have an order of their own in the connector.
+const TOOLS = { [FINISH]: "prepare_task_finish", [HANDOVER]: "prepare_task_handover" };
 
 // An installed declaration cannot introduce a write. This approval depends on the exact read installation.
 export function proposalsFor(reads) {
   const read = reads.get(MINE);
   if (!read?.salida || read.dueno !== APP || read.path !== HOME) return [];
-  return [finish, handover].map(action => ({ ...action,
+  return [finish, handover].map(action => ({ ...action, listed: { id: action.id, purpose: action.purpose, app: "Tareas", tool: TOOLS[action.id] },
     stamp: createHash("sha256").update(JSON.stringify([read.stamp, action])).digest("hex") }));
 }
 
 export function mayPropose(who, op, one) {
   if (op.tipo !== "accion") return true;
-  const grant = who?.permisos[APP]?.[op.permission];
+  const grant = who?.permisos[op.dueno]?.[op.permission];
   return one.areas.mcp === "write" && who?.permisos.mcp?.editar === "*" && (grant === "*" || Array.isArray(grant) && grant.length > 0);
 }
 
@@ -158,6 +162,18 @@ export class TaskProposals {
     }
   }
 
+  /** Of the ones that wait, those that this person can see now, and how many there have been today. For the limits of the lists. */
+  async waiting(tx, person, active) {
+    const rows = await tx.query("SELECT * FROM oiksys_task_proposals WHERE person_id=$1 AND result='prepared'", [person]), seen = [];
+    for (const row of rows) if (await this.shown(tx, active, row)) seen.push(row);
+    return seen;
+  }
+  async today(tx, person) {
+    const rows = await tx.query("SELECT connection_id, made FROM oiksys_task_proposals WHERE person_id=$1 AND made>$2", [person, this.now() - 26 * 3_600_000]);
+    const today = this.context.day(this.now());
+    return rows.filter(r => this.context.day(r.made) === today);
+  }
+
   async withinLimit(tx, given, active, inserting = false) {
     const { person_id: person, connection_id: connection, item, revision } = given;
     const rows = await tx.query(`SELECT * FROM oiksys_task_proposals WHERE person_id=$1
@@ -171,8 +187,9 @@ export class TaskProposals {
       replace.add(same);
     }
     const mine = r => r.connection_id === connection, today = this.context.day(this.now());
-    const daily = rows.filter(r => this.context.day(r.made) === today);
-    if (daily.length >= MAX_DAY || daily.filter(mine).length >= CONNECTION_DAY) fail(429, "proposal_limit");
+    const daily = [...rows.filter(r => this.context.day(r.made) === today), ...await this.lists?.today(tx, person) ?? []];
+    const lists = await this.lists?.waiting(tx, person, active) ?? [];
+    if (daily.length >= LIMITS.day || daily.filter(mine).length >= LIMITS.connectionDay) fail(429, "proposal_limit");
     // Make room for this connection first. A hidden row of another agent may free the
     // task or a shared place, but cannot lift this agent's own cap.
     const room = async (group, maximum) => {
@@ -187,8 +204,8 @@ export class TaskProposals {
       }
       fail(429, "proposal_limit");
     };
-    await room(waiting.filter(mine), CONNECTION_WAITING);
-    await room(waiting, MAX_WAITING);
+    await room(waiting.filter(mine), LIMITS.connectionWaiting - lists.filter(mine).length);
+    await room(waiting, LIMITS.waiting - lists.length);
     // Expire only as part of a successful insertion. Restoring access cannot overfill either limit.
     if (inserting) for (const row of replace) {
       const [expired] = await tx.query(`UPDATE oiksys_task_proposals SET result='expired', title=NULL, state=NULL, receiver_name=NULL

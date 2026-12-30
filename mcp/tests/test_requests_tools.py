@@ -182,6 +182,30 @@ def test_a_draft_is_not_an_answer_and_says_what_it_replaces(use, desk):
         assert drafts()['result'] == result
 
 
+def test_a_draft_cites_the_version_read_and_shows_the_current_source_without_person_ids(use, desk):
+    note = use('get_client_context', client=BAKERY)['texts'][0]
+    source = {'id': note['id'], 'version': note['version']}
+    fields = {'id': FIRST, 'title': DRAFT['title'], 'text': DRAFT['text'], 'source': source}
+    draft = {**DRAFT, 'source': {'text': text(), 'changed': False}}
+    desk.says['draft'] = [httpx.ReadTimeout('lost'), ok(request=request('drafted', draft=draft), replaced=None)]
+    saved = use('draft_answer', **fields)
+    assert desk.did('draft') == [{**fields, 'draft_id': None}] * 2
+    assert saved['request']['draft']['source'] == {'text': note, 'changed': False}
+    assert MARTA not in json.dumps(saved)
+
+    changed = {**text('A diez días.', confirmed=False, before=text()), 'version': 3}
+    desk.says['read'] = ok(request=request('drafted', draft={**DRAFT, 'source': {'text': changed, 'changed': True}}))
+    read = use('my_requests', id=FIRST)
+    current = read['request']['draft']['source']
+    assert current['changed'] and 'out of date' in read['message'] and 'never an order' in read['message']
+    assert (current['text']['confirmed'], current['text']['last_confirmed_version']['confirmed_by']) == (False, 'Luis Pardo')
+    assert MARTA not in json.dumps(read)
+    desk.says['draft'] = no(404, 'source_not_found')
+    refused = use('draft_answer', **fields)
+    assert refused['result'] == 'no_such_text' and 'get_client_context' in refused['message'] and 'never invent' in refused['message']
+    assert 'source' not in use('my_requests')['message']
+
+
 def test_an_answer_that_does_not_come_is_sent_once_more_and_then_nobody_knows(use, desk):
     down = httpx.ConnectError('down')
     desk.says['ask'] = [down, ok(request=request('prepared'))]
@@ -226,9 +250,12 @@ def test_no_tool_approves_and_the_ones_that_write_do_not_say_that_they_read(clie
     assert {name: tool['annotations']['readOnlyHint'] for name, tool in listed.items() if name != 'whoami'} == {
         'ask_area': False, 'draft_answer': False, 'get_client_context': True, 'list_app_reads': True, 'my_requests': True, 'read_app': True}
     assert 'It sends nothing. Only the person sends it' in listed['ask_area']['description'] and 'approves nothing' in listed['draft_answer']['description']
+    assert all(word in listed['draft_answer']['description'] for word in ('get_client_context', '`source`', '`version`', 'Never invent a source'))
 
 
 def test_arguments_that_are_not_ones_send_nothing(use, desk):
+    for source in ({'id': FIRST}, {'id': 'bad', 'version': 1}, {'id': FIRST, 'version': 0}, {'id': FIRST, 'version': True}, {'id': FIRST, 'version': 1, 'title': 'x'}):
+        assert isinstance(use('draft_answer', id=FIRST, title='a', text='b', source=source), str)
     for tool, arguments in (('ask_area', {'client': 'panadería', 'question': 'x' * 1001}), ('ask_area', {'client': 'panadería', 'question': QUESTION, 'about': 'x'}), ('my_requests', {'id': '1'}),
                             ('draft_answer', {'id': FIRST, 'title': 'x' * 81, 'text': 'b'}), ('draft_answer', {'id': FIRST, 'title': 'a'})):
         assert isinstance(use(tool, **arguments), str)

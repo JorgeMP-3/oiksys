@@ -26,7 +26,8 @@ export const sameWords = (row, { title, text }) => row.draft_title === title && 
  * brings back the same version with others. */
 const known = (clientId, texts) => createHash("sha256").update(JSON.stringify([clientId, texts.map(({ view }) => [view.id, view.version, view.title, view.text]).sort()])).digest("base64url");
 const writes = (crowd, person) => crowd.some(one => one.id === person && one.may("context", "editar"));
-const NO_DRAFT = "draft_id=NULL, draft_title=NULL, draft_text=NULL, drafted_by=NULL, drafted_connection=NULL, drafted_program=NULL, drafted_at=NULL";
+const NO_DRAFT = "draft_id=NULL, draft_title=NULL, draft_text=NULL, drafted_by=NULL, drafted_connection=NULL, drafted_program=NULL, drafted_at=NULL, source_draft=NULL, source_id=NULL, source_version=NULL";
+const sourceOf = row => row.source_id && row.source_draft === row.draft_id ? { id: row.source_id, version: row.source_version } : null;
 /** The turns of whoever asks who is in an area, which is what takes longest here. One at a time for each person, so that many questions of
  * one of them, or of their agent, do not hold back the rest; and `most` in all, so that the others keep connections of the database. */
 function turns(most) {
@@ -138,8 +139,14 @@ export class RequestStore {
     if (!answered) crowd ??= approves ? await this.crowd(tx, row.client_id, null, null, me.ahead) : await this.crowd(tx, row.client_id, row.area, row.drafted_by, me.ahead);
     const [about] = row.kind === PREPARED && row.about ? await this.context.texts(tx, row.client_id, row.about) : [];
     const approve = this.choices(me, found, texts, approves && writes(crowd, row.drafted_by));
-    return { ...this.base(row, access.client, who, await this.existing(tx, [row.about])),
-      draft: row.draft_id && may.words ? { id: row.draft_id, title: row.draft_title, text: row.draft_text } : null,
+    const draft = row.draft_id && may.words ? { id: row.draft_id, title: row.draft_title, text: row.draft_text } : null;
+    const source = draft && sourceOf(row);
+    if (source) {
+      // Only the current texts of this client. Whoever approves already has them in the same snapshot.
+      const current = approves ? texts.find(one => one.view.id === source.id) : (await this.context.texts(tx, row.client_id, source.id))[0];
+      if (current) draft.source = { text: current.view, changed: current.view.version !== source.version };
+    }
+    return { ...this.base(row, access.client, who, await this.existing(tx, [row.about])), draft,
       answer: answered ? { by: who(row.answered_by), at: iso(row.answered_at), choice: row.choice, version: row.text_version,
         text: text?.view ?? null, deleted: gone ? { by: who(gone.person), at: iso(gone.at) } : null } : null,
       can_be_answered: answered ? null : this.answers(crowd, row.area, row.asked_by, row.drafted_by),
@@ -228,16 +235,25 @@ export class RequestStore {
     await this.log(tx, me, id, me.agent ? "prepared" : "asked");
     return this.one(tx, me, id, crowd);
   }
-  async draft(tx, me, id, { draft_id: seen, title, text }) {
+  async draft(tx, me, id, { draft_id: seen, title, text, source }) {
     const { row, may } = await this.open(tx, me, id);
     if (!may.drafts) fail(403, "forbidden");
     if (row.answered_by) fail(409, "already_answered");
-    if (row.drafted_by !== me.id || !sameWords(row, { title, text })) {
+    // Editing by hand keeps the original version, even if the note changed meanwhile. An explicit null removes it.
+    const available = async ref => (await tx.query(`SELECT 1 FROM oiksys_context c JOIN oiksys_context_versions v ON v.context_id=c.id
+      WHERE c.client_id=$1 AND c.id=$2 AND v.version=$3`, [row.client_id, ref.id, ref.version])).length > 0;
+    const linked = may.words && sourceOf(row), previous = linked && await available(linked) ? linked : null;
+    if (source === undefined) source = previous;
+    const sameSource = previous?.id === source?.id && previous?.version === source?.version;
+    if (row.drafted_by !== me.id || !sameWords(row, { title, text }) || !sameSource) {
       if (row.draft_id !== seen) fail(409, "draft_changed");
       if (!may.draft) fail(403, "forbidden");
+      if (source && !sameSource && !await available(source)) fail(404, "source_not_found");
       await this.withinDay(tx, me);
-      await tx.run(`UPDATE oiksys_requests SET draft_id=$2, draft_title=$3, draft_text=$4, drafted_by=$5, drafted_at=$6, drafted_connection=$7, drafted_program=$8 WHERE id=$1`,
-        [id, randomUUID(), title, text, me.id, this.now(), me.agent?.connection_id ?? null, me.agent?.program ?? null]);
+      const draft = randomUUID();
+      await tx.run(`UPDATE oiksys_requests SET draft_id=$2, draft_title=$3, draft_text=$4, drafted_by=$5, drafted_at=$6, drafted_connection=$7, drafted_program=$8,
+        source_draft=$9, source_id=$10, source_version=$11 WHERE id=$1`,
+        [id, draft, title, text, me.id, this.now(), me.agent?.connection_id ?? null, me.agent?.program ?? null, source ? draft : null, source?.id ?? null, source?.version ?? null]);
       await this.log(tx, me, id, "drafted");
     }
     return this.one(tx, me, id);
@@ -301,8 +317,14 @@ export const READS = {
     return { client_id: body.client_id, area: body.area, question: plain(body.question, MAX_QUESTION, LINES), about: orNull(body.about) };
   },
   draft(body) {
-    exactly(body, ["draft_id", "title", "text"]);
-    return { draft_id: orNull(body.draft_id), title: plain(body.title, MAX_TITLE, ""), text: plain(body.text, MAX_TEXT, LINES) };
+    const source = body?.source;
+    exactly(body, ["draft_id", "title", "text", ...(source === undefined ? [] : ["source"])]);
+    if (source !== undefined && source !== null) {
+      exactly(source, ["id", "version"]);
+      if (!Number.isInteger(source.version) || source.version < 1 || source.version >= 2 ** 31) invalid();
+    }
+    return { draft_id: orNull(body.draft_id), title: plain(body.title, MAX_TITLE, ""), text: plain(body.text, MAX_TEXT, LINES),
+      source: source && { id: uuid(source.id), version: source.version } };
   },
   discard(body) {
     exactly(body, ["draft_id"]);

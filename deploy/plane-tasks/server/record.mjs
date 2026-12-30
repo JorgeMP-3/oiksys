@@ -33,8 +33,8 @@ export function openRecord(db, { retention, now = Date.now }) {
   grow(db);
   const add = db.prepare("INSERT INTO changes (at, person, action, client, project, task, receiver) VALUES (?, ?, ?, ?, ?, ?, ?)"), end = db.prepare("UPDATE changes SET result = ?, ended = ? WHERE n = ?"), old = db.prepare("DELETE FROM changes WHERE at < ?"),
     last = db.prepare("SELECT action FROM changes WHERE person = ? AND project = ? AND task = ? AND result <> 'refused' ORDER BY n DESC LIMIT 1");
-  const begin = db.prepare("INSERT INTO creations (person, id, at, client, project, source, digest, asked, kind, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"), part = db.prepare("INSERT INTO parts (person, id, part, step) VALUES (?, ?, ?, ?)"),
-    one = db.prepare("SELECT * FROM creations WHERE person = ? AND id = ?"), its = db.prepare("SELECT sent, task, step, people FROM parts WHERE person = ? AND id = ? ORDER BY part"), half = db.prepare("SELECT id FROM creations WHERE person = ? AND over IS NULL ORDER BY at"),
+  const begin = db.prepare("INSERT INTO creations (person, id, at, client, project, source, digest, asked, kind, origin, list) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"), part = db.prepare("INSERT INTO parts (person, id, part, step) VALUES (?, ?, ?, ?)"),
+    one = db.prepare("SELECT * FROM creations WHERE person = ? AND id = ?"), its = db.prepare("SELECT sent, task, step, people FROM parts WHERE person = ? AND id = ? ORDER BY part"), half = db.prepare("SELECT id FROM creations WHERE person = ? AND over IS NULL AND list IS NULL ORDER BY at"),
     leaves = db.prepare("UPDATE parts SET sent = ?, result = 'sent', people = ? WHERE person = ? AND id = ? AND part = ?"), came = db.prepare("UPDATE parts SET result = ?, sent = CASE WHEN ? = 'refused' THEN NULL ELSE sent END WHERE person = ? AND id = ? AND part = ?"),
     made = db.prepare("UPDATE parts SET task = ?, result = 'done' WHERE person = ? AND id = ? AND part = ?"), over = db.prepare("UPDATE creations SET over = ?, asked = NULL WHERE person = ? AND id = ?"),
     late = db.prepare("UPDATE creations SET over = ?, asked = NULL WHERE over IS NULL AND at < ?"), gone = ["creations WHERE at < ?", "parts WHERE NOT EXISTS (SELECT 1 FROM creations c WHERE c.person = parts.person AND c.id = parts.id)"].map((what) => db.prepare("DELETE FROM " + what)),
@@ -62,8 +62,8 @@ export function openRecord(db, { retention, now = Date.now }) {
     /** Whether the last thing this person did to a task from here was to hand it over, also when nobody knows if it was saved. */
     handedOver: ({ person, project, id }) => last.get(person, project, id)?.action === "pasar",
     creation,
-    /** `steps`, the name of each one; `kind`, if it is known; `origin`, the task it is a copy of. */
-    begin: ({ person, id, client, project, source, asked, digest, steps, kind = null, origin = null }) => together(() => { begin.run(person, id, now(), client, project, source, digest, JSON.stringify(asked), kind, origin); for (const [n, step] of [null, ...steps].entries()) part.run(person, id, n, step); }),
+    /** `steps`, the name of each one; `kind`, if it is known; `origin`, the task it is a copy of; `list`, the one that its person approved in Inicio, and then the portal is who goes on with it. */
+    begin: ({ person, id, client, project, source, asked, digest, steps, kind = null, origin = null, list = null }) => together(() => { begin.run(person, id, now(), client, project, source, digest, JSON.stringify(asked), kind, origin, list); for (const [n, step] of [null, ...steps].entries()) part.run(person, id, n, step); }),
     /** As `sent`, for one part of a piece. `people`: `due`, when its people go afterwards. */
     sending({ person, id, part: n, people = null }) { leaves.run(now(), people, person, id, n); return (result) => { try { came.run(result, result, person, id, n); } catch { /* it stays as sent */ } }; },
     made({ person, id, part: n, task }) { together(() => { made.run(task, person, id, n); keep.run(person, id, n); }); },
@@ -86,8 +86,12 @@ export function openRecord(db, { retention, now = Date.now }) {
 const KEEP = `INSERT OR IGNORE INTO pieces (project, task, client, piece, part, step, kind, origin)
   SELECT c.project, p.task, c.client, first.task, p.part, p.step, c.kind, c.origin FROM parts p JOIN creations c ON c.person = p.person AND c.id = p.id JOIN parts first ON first.person = p.person AND first.id = p.id AND first.part = 0
   WHERE p.task IS NOT NULL AND first.task IS NOT NULL`;
-/** A record of 1.3.0 had no kind, step nor origin: what it still says of them is taken. */
+/** A record of 1.3.0 had no kind, step nor origin: what it still says of them is taken. One of 1.7.3 had no list. */
 function grow(db) {
+  kindsAndSteps(db);
+  if (!db.prepare("PRAGMA table_info(creations)").all().some(({ name }) => name === "list")) db.exec("ALTER TABLE creations ADD COLUMN list TEXT");
+}
+function kindsAndSteps(db) {
   if (db.prepare("PRAGMA table_info(parts)").all().some(({ name }) => name === "people")) return;
   db.exec(`BEGIN;
     ALTER TABLE creations ADD COLUMN kind TEXT; ALTER TABLE creations ADD COLUMN origin TEXT;

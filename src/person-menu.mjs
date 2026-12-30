@@ -23,7 +23,7 @@ export async function preferences(tools, order, links = () => [], ms = 1000) {
 }
 
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, events, gallery, proposals, handedIn, tools, order, links = [], partial = [], noun = CLIENT_NOUN }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, events, gallery, proposals, changes, handedIn, tools, order, links = [], partial = [], noun = CLIENT_NOUN }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map(), about = words(noun);
@@ -88,7 +88,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
 
   // Their agents and Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is
   // said about it. Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
-  const sources = [["tasks", linked && home], ["handed", handedIn && home], ["reception", plane && home], ["requests", home], ["context", home], ["unconfirmed", home], ["signals", linked && see("paid")],
+  const sources = [["tasks", linked && home], ["handed", handedIn && home], ["reception", plane && home], ["changes", changes && home], ["requests", home], ["context", home], ["unconfirmed", home], ["signals", linked && see("paid")],
     ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["problems", problems && home]].filter(([, on]) => on).map(([id]) => id);
   const can = [], notes = [], blocks = [];
   if (problems) can.push("problems");

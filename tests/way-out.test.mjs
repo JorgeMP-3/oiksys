@@ -2,7 +2,7 @@
 // application: the real program, with an invented portal and an invented Plane.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as createSecureServer } from "node:https";
@@ -1096,4 +1096,52 @@ test("a session approval for handover can only send a sole assignment to the cho
   assert.equal((await patch(body)).status, 200);
   assert.equal((await patch(body)).status, 403);
   assert.equal(changes(world).length, 1);
+});
+
+// docs/contracts/oiksys-proposals-v1.md, section 4. The program is ours, but it is the way out that has the key: whatever the program asks for,
+// what leaves is what its person saw.
+test("of a part that its person approved nothing leaves that they did not see", async (t) => {
+  const world = await installed(t, JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))).servidor);
+  world.plane.projects[bakery].labels = { "Sale en: web": uuid(42, 2), Urgente: uuid(42, 9) };
+  world.may.crear = world.may.pasar = { cl_bakery: bakery };
+  await world.ready();
+  const [approval, part, connection_id] = [randomUUID(), randomUUID(), randomUUID()], claims = { canal: "approved", operation: "plane-tasks.copy@1", approval, approved_part: part, connection_id };
+  const digest = (...what) => createHash("sha256").update(JSON.stringify(what)).digest("hex"), external = createHash("sha256").update(`${olga} ${part}`).digest("hex").slice(0, 32);
+  const seal = [{ digest: digest("Cartel", "<p>39 €</p>", "2027-02-01", [uuid(42, 2)]), people: [olgaThere] }, { digest: digest("Guion · Cartel", null, "2027-02-01", []), people: [hugoThere] }];
+  const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1), clientes: [{ id: "cl_mill" }, { id: "cl_bakery" }], proyectos: { cl_mill: mill, cl_bakery: bakery },
+    approval: { id: approval, part, operation: "plane-tasks.copy@1", client: "cl_bakery", project: bakery, seal } };
+  world.portal = (url) => (url.pathname === "/identity/v1/me" ? me : null);
+  const enter = async (more = {}) => { const pass = passFor(olga, world.clock, { ...claims, ...more }); return { pass, said: await world.ask("/_account", { pass }) }; };
+  const { pass, said: account } = await enter();
+  assert.equal(account.body.account, olgaThere);
+  const send = (body, { project = bakery, method = "POST", at = "", pass: own = pass } = {}) => world.ask("/out" + LIST(project) + at, { pass: own, method, body }).then(({ status }) => status);
+  const piece = { name: "Cartel", description_html: "<p>39 €</p>", target_date: "2027-02-01", labels: [uuid(42, 2)], assignees: [olgaThere], external_source: "oiksys", external_id: external + ":0" };
+  const step = (parent, more = {}) => ({ name: "Guion · Cartel", target_date: "2027-02-01", assignees: [hugoThere], parent, external_source: "oiksys", external_id: external + ":1", ...more });
+  const { target_date, labels, ...undated } = piece;
+  for (const [what, body, more] of [["another title", { ...piece, name: "Cartel." }], ["another price", { ...piece, description_html: "<p>29 €</p>" }], ["no day", { ...undated, labels }], ["one more label", { ...piece, labels: [uuid(42, 2), uuid(42, 9)] }], ["no label", { ...undated, target_date }],
+    ["somebody else", { ...piece, assignees: [hugoThere] }], ["one more person", { ...piece, assignees: [olgaThere, hugoThere] }], ["nobody, in the piece", { ...piece, assignees: [] }], ["the identifier of another thing", { ...piece, external_id: external + ":1" }], ["a thing that was not seen", { ...piece, external_id: external + ":2" }],
+    ["the identifier of another part", { ...piece, external_id: "0".repeat(32) + ":0" }], ["none", { ...piece, external_id: undefined }], ["another mark", { ...piece, external_source: "other" }], ["inside another task", { ...piece, parent: uuid(7, 2) }], ["a step without its piece", step(undefined)], ["a step in a piece that is not of this part", step(uuid(7, 2))],
+    ["another client", piece, { project: mill }], ["a task that was already there", { assignees: [hugoThere] }, { method: "PATCH", at: uuid(7, 2) + "/" }], ["its state", { state: stateId("Hecha") }, { method: "PATCH", at: uuid(7, 2) + "/" }], ["erasing", undefined, { method: "DELETE", at: uuid(7, 2) + "/" }], ["a field that no card has", { ...piece, priority: "urgent" }]])
+    assert.ok([400, 403, 404].includes(await send(body, more)), what);
+  assert.deepEqual(went(world), [], "nothing has left");
+  // A pass of another list, of another part or of a change that is not that one, and one of a portal that no longer knows it.
+  for (const [what, more] of [["another list", { approval: randomUUID() }], ["another part", { approved_part: randomUUID() }], ["an agent", { canal: "agent", approval: undefined, approved_part: undefined }]]) assert.equal(await send(piece, { pass: (await enter(more)).pass }), 403, what);
+  assert.equal((await enter({ operation: "plane-tasks.other@1" })).said.status, 403);
+  const { approval: known_, ...unknown } = me;
+  world.portal = (url) => (url.pathname === "/identity/v1/me" ? unknown : null);
+  assert.equal(await send(piece), 403);
+  world.portal = (url) => (url.pathname === "/identity/v1/me" ? 403 : null);
+  assert.ok([401, 403].includes(await send(piece)));
+  world.portal = (url) => (url.pathname === "/identity/v1/me" ? me : null);
+  assert.equal(went(world).filter(({ method }) => method !== "GET").length, 0);
+  // What was seen leaves, the step without anybody at first, and then for whoever was seen.
+  assert.equal(await send(piece), 201);
+  const [, made] = world.plane.projects[bakery].tasks;
+  assert.equal(await send(step(made.id, { assignees: [] })), 201);
+  const { id } = world.plane.projects[bakery].tasks[2];
+  for (const [at, people] of [[id, [olgaThere]], [id, [hugoThere, olgaThere]], [id, []], [made.id, [hugoThere]]]) assert.equal(await send({ assignees: people }, { method: "PATCH", at: at + "/" }), 403);
+  assert.equal(await send({ assignees: [hugoThere] }, { method: "PATCH", at: id + "/" }), 200);
+  // It reads what the card says, with its whole query, and nothing else.
+  const read = (path) => world.ask("/out" + LIST(bakery) + path, { pass }).then(({ status }) => status);
+  assert.deepEqual([await read(`?external_source=oiksys&external_id=${external}:0&fields=id`), await read(`?external_source=oiksys&external_id=${"0".repeat(32)}:0&fields=id`), await read("?per_page=1000"), await read(id + "/"), await read(id + "/?fields=id,assignees")], [200, 403, 403, 403, 200]);
 });
