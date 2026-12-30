@@ -3,7 +3,7 @@
 import { ask } from "/_frame/v1/session.js";
 import t from "./es.mjs";
 
-const host = document.querySelector(".mail"), [, path] = location.pathname.split("/"), API = `/api/${path}/_key/`, AGENT = "/next/perfil/#agente";
+const host = document.querySelector(".mail"), [, path] = location.pathname.split("/"), API = `/api/${path}/_key/`, AGENT = "/next/perfil/?ver=agente";
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
