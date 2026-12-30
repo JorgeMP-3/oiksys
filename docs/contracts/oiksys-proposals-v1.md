@@ -79,7 +79,7 @@ Whoever installs reads it too.
 
 ### A personal reply
 
-The only action with `por_cliente: false` is [mail.reply@1](oiksys-mail-v1.md#preparing-a-reply). It requires `servidor.correo`, leaves through the mail service, has no `salida` or project, and takes exactly two strings, `ref` and `text`. It needs no client permission. It needs both mail permissions (`leer` and `responder`), a writing agent and both original grants. A fresh grant cannot revive a draft. It has one part, with `client: null`, `reply: {from, to, check, received_at, ready}` and the complete text. The agent gets the name of the operation as subject and an empty client list.
+The only action with `por_cliente: false` is [mail.reply@1](oiksys-mail-v1.md#preparing-a-reply). It requires `servidor.correo`, leaves through the mail service, has no `salida` or project, and takes exactly two strings, `ref` and `text`. It needs no client permission. It needs both mail permissions (`leer` and `responder`), a writing agent and both original grants. A fresh grant cannot revive a draft. It has one part, with `client: null`, `reply: {from, to, check, received_at, answered, answered_at, ready}` and the complete text. The agent gets the name of the operation as subject, an empty client list and `answered: true` if [that letter was already answered](oiksys-mail-v1.md#preparing-a-reply).
 
 `reply.received_at` is the original message's arrival in UTC. It is included in `seen` and the seal. The proposal's own `at` is when the agent prepared the answer. Older proposals without an arrival time have `received_at: null` and `ready: false`. Their drafts can be discarded but cannot be approved.
 
@@ -187,6 +187,7 @@ A part ends as `done`, or as `stopped` with a reason:
   the program is on again, within the same 24 hours. The yes was for what was seen, and that has not changed (T).
 - If what would be done is no longer what was seen, that part stops with `changed` and nothing of it is created: another title, another text, a new step, somebody
   who left the project. The others go on (T).
+- If the letter of a reply was answered after that reply was prepared, it stops with `answered` and nothing leaves (T, `tests/mail-replies.test.mjs`).
 - If whoever was going to receive something no longer reaches that client or is called another way, that part stops with `cannot_receive` and the others go on (T,
   `tests/proposals-tasks.test.mjs`).
 - If the person loses a client that a part needs, that part stops with `client`. If they lose the permission, the consent or the agent, all that is left stops with

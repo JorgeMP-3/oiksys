@@ -12,7 +12,7 @@ test("only the holder of both consents prepares one personal reply, and only its
   const key = mail.keys[mail.mail.marta];
   mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: new Date(), raw: `From: Avisos <avisos@correo.example>\r\nMessage-ID: <w1@correo.example>\r\nSubject: Bienvenida\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Tu clave es ${key.slice(0, 5)}<wbr>${key.slice(5)}</p>` });
   const before = mail.look();
-  for (const extra of [{ to: "other@example.test" }, { received_at: new Date().toISOString() }, { cc: [] }, { files: [] }, { text: "OK\u202e" }, { text: "\u2067" }, { text: " " }, { text: "a".repeat(2049) }])
+  for (const extra of [{ to: "other@example.test" }, { received_at: new Date().toISOString() }, { cc: [] }, { files: [] }, { text: "OK\u202e" }, { text: "\u2067" }, { text: "Ho\u200dla" }, { text: "👩\u200d" }, { text: " " }, { text: "\t" }, { text: "a".repeat(2049) }])
     assert.equal((await prepare(extra)).status, 400);
   assert.deepEqual(await list(), []);
   const answer = await prepare();
@@ -23,7 +23,7 @@ test("only the holder of both consents prepares one personal reply, and only its
   assert.equal(one.subject, "Re: Reunión del martes");
   const { received_at, ...reply } = part.reply;
   assert.equal(new Date(received_at).toISOString(), received_at);
-  assert.deepEqual(reply, { from: mail.mail.marta, to: "luis@panaderia-sol.example", check: "unknown", ready: false });
+  assert.deepEqual(reply, { from: mail.mail.marta, to: "luis@panaderia-sol.example", check: "unknown", answered: null, answered_at: null, ready: false });
   assert.equal(part.text, ANSWER);
   assert.equal(part.client, null);
   assert.deepEqual(mail.look(), before);
@@ -95,6 +95,64 @@ test("one approval sends the corrected message to the author alone, in the same 
   assert.equal(keep.claim(id, member.id, "again"), false);
   assert.equal((await member.api(LIST, "POST", { id: one.id, decision: "read" })).status, 200);
   assert.deepEqual((await db.query("SELECT body, shown, seals FROM oiksys_proposal_parts WHERE id=$1", [id]))[0], { body: null, shown: null, seals: null });
+});
+
+test("an emoji made of several is sent whole, and a tab as a space", async t => {
+  const { prepare, smtp, send, list, approve, result } = await mailAgency(t, start);
+  await send();
+  const family = "👩‍👩‍👧 👩🏽‍💻 🏳️‍🌈";
+  assert.equal((await prepare({ text: "Venimos\ttodas " + family })).status, 200);
+  const [one] = await list();
+  assert.equal(one.parts[0].text, "Venimos todas " + family);
+  assert.equal((await approve(one, "Lunes\t10:00\n" + family)).status, 200);
+  const part = await result(one.id);
+  assert.deepEqual([part.outcome, part.text], [["done"], "Lunes 10:00\n" + family]);
+  assert.equal(smtp.received[0].text, "Lunes 10:00\n" + family);
+});
+
+test("a letter that was already answered says so to the agent and to the person before the yes", async t => {
+  const { member, prepare, read, mail, smtp, send, list, approve, result, keep } = await mailAgency(t, start);
+  await send();
+  const note = async who => (await read(who))[0].note, waiting = async () => (await list()).find(one => one.state === "prepared");
+  assert.equal(await note(), null);
+  // Two agents, or the same one twice, prepare before anybody has answered.
+  assert.equal((await prepare({ text: "First" })).body.answered, undefined);
+  assert.equal((await prepare({ text: "Second" })).status, 200);
+  const [first, second] = await list();
+  assert.deepEqual([first, second].map(one => one.parts[0].reply.answered), [null, null]);
+  assert.equal((await approve(first, "First")).status, 200);
+  assert.deepEqual((await result(first.id)).outcome, ["done"]);
+  // Their yes to the second one is for what they read, and it did not say that there was another.
+  assert.equal((await approve(second, "Second")).status, 200);
+  const stopped = await result(second.id);
+  assert.deepEqual([stopped.outcome, stopped.reason], [["none"], "answered"]);
+  assert.equal(smtp.received.length, 1);
+  assert.match(await note(), /^Ya se respondió desde OikSys el \d{4}-\d\d-\d\d a las \d\d:\d\d\.$/);
+  // Asked for again, it says it, and the person may still send it.
+  assert.equal((await prepare({ text: "Third" })).body.answered, true);
+  const third = await waiting(), { answered, answered_at } = third.parts[0].reply;
+  assert.deepEqual([answered, new Date(answered_at).toISOString()], ["sent", answered_at]);
+  assert.equal((await approve(third, "Third")).status, 200);
+  assert.deepEqual((await result(third.id)).outcome, ["done"]);
+  assert.equal(smtp.received.length, 2);
+  // One that nobody knows whether it left, and one answered with another program.
+  const [{ letter: mark }] = keep.db.prepare("SELECT letter FROM answers").all();
+  keep.db.exec("DELETE FROM submissions");
+  assert.equal(await note(), null);
+  assert.equal((await prepare({ text: "Fourth" })).status, 200);
+  const fourth = await waiting();
+  // Another answer to the same letter goes out while this one is already talking to the server.
+  smtp.beforeData = () => { keep.claim("another", member.id, "<x@tejado.test>", mark); };
+  assert.equal((await approve(fourth, "Fourth")).status, 200);
+  assert.deepEqual([(await result(fourth.id)).reason, smtp.received.length], ["answered", 2]);
+  smtp.beforeData = null;
+  assert.match(await note(), /^Puede que ya se respondiera desde OikSys/);
+  keep.db.exec("DELETE FROM submissions");
+  const box = mail.box(mail.mail.marta);
+  box.setFlags("INBOX", box.listMessages("INBOX").map(({ uid }) => uid), ["\\Answered"], "add");
+  assert.equal(await note(), "Ya se respondió desde el correo.");
+  assert.equal((await prepare({ text: "Fifth" })).body.answered, true);
+  assert.equal((await waiting()).parts[0].reply.answered, "outside");
 });
 
 test("a lost acceptance is unknown forever and repeated approvals never submit again", async t => {

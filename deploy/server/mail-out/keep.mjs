@@ -23,6 +23,8 @@ export function openKeep({ folder, db, credential, address, now = Date.now }) {
     CREATE TABLE IF NOT EXISTS readers (mailbox TEXT NOT NULL REFERENCES mailboxes ON DELETE CASCADE, person TEXT NOT NULL, generation TEXT NOT NULL, PRIMARY KEY (mailbox, person));
     CREATE TABLE IF NOT EXISTS submissions (part TEXT PRIMARY KEY, person TEXT NOT NULL, message TEXT NOT NULL, at INTEGER NOT NULL,
       result TEXT NOT NULL CHECK (result IN ('unknown','accepted')));
+    CREATE TABLE IF NOT EXISTS answers (part TEXT PRIMARY KEY REFERENCES submissions ON DELETE CASCADE, letter TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS answers_of_a_letter ON answers (letter);
     CREATE TABLE IF NOT EXISTS outside (n INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT, email TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS record (at INTEGER NOT NULL, actor TEXT, mailbox TEXT NOT NULL, what TEXT NOT NULL, detail TEXT);
     CREATE TABLE IF NOT EXISTS rounds (one INTEGER PRIMARY KEY CHECK (one = 1), at INTEGER NOT NULL);
@@ -55,7 +57,14 @@ export function openKeep({ folder, db, credential, address, now = Date.now }) {
     own: (person) => all(CONNECTED + " WHERE c.person = ? AND c.does = 'read' AND m.shared = 0", person)[0] ?? null,
     sending: person => all(CONNECTED + " WHERE c.person = ? AND c.does = 'send' AND m.shared = 0", person)[0] ?? null,
     /** Only the receipt is retained. The unique insert commits before SMTP sees the body, even if the process dies. */
-    claim: (part, person, message) => run("INSERT INTO submissions VALUES (?,?,?,?,'unknown') ON CONFLICT DO NOTHING", part, person, message, now()).changes === 1,
+    claim: (part, person, message, letter) => together(() => {
+      const mine = run("INSERT INTO submissions VALUES (?,?,?,?,'unknown') ON CONFLICT DO NOTHING", part, person, message, now()).changes === 1;
+      // Apart, so that the version before this one goes on writing its receipts.
+      if (mine && letter) run("INSERT INTO answers VALUES (?,?)", part, letter);
+      return mine;
+    }),
+    /** What this person sent from here in answer to a letter: `{ at, result }`, the one that is known to have left before any other, or null. */
+    answered: (person, letter) => all("SELECT s.at, s.result FROM answers a JOIN submissions s ON s.part = a.part WHERE a.letter = ? AND s.person = ? ORDER BY s.result = 'accepted' DESC, s.at DESC LIMIT 1", letter, person)[0] ?? null,
     accepted: part => run("UPDATE submissions SET result='accepted' WHERE part=?", part),
     outcome: (part, person) => all("SELECT result FROM submissions WHERE part=? AND person=?", part, person)[0]?.result ?? null,
     /** The shared mailboxes that a person may read, each with the generation they had when it was given to them. */
