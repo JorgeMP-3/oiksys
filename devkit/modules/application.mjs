@@ -85,6 +85,19 @@ function wayOut(out, actions, application) {
   return out;
 }
 /** Whether whoever installs may accept this address for what is declared. The installer only takes `http:` in a rehearsal. */
+// The mail of a person, or of the company (oiksys.mail.v1, section 1). What is read of it is written in that contract, and not here.
+const MAIL_STATUSES = ["not_connected", "reconnect", "not_allowed", "registration_expired", "try_later", "needs_confirmation", "unreachable"];
+function mailbox(out) {
+  const at = "servidor.correo";
+  fields(out, at, ["programa", "pasos"]);
+  check(plain(out.programa, 60) && !/oiksys|nexo/i.test(out.programa), at + ".programa");
+  check(unique(out.pasos, step => plain(step, 280), 6) && out.pasos.length, at + ".pasos");
+}
+/** The server of the mail: its name and its port, with nothing behind. `imap:` has no encryption, and the installer only takes it in a rehearsal. */
+const mailAddress = value => {
+  const found = typeof value === "string" && value.length <= 200 && /^imaps?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::([1-9]\d{0,4}))?$/.exec(value);
+  return Boolean(found) && !/(?:^|\.)\d+$/.test(found[1]) && Number(found[2] ?? 993) < 65536;
+};
 export function outsideAddress(value, out) {
   const found = typeof value === "string" && value.length <= 200 && /^(https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::[1-9]\d{0,4})?)(\/[A-Za-z0-9_-]{1,64})?$/.exec(value);
   // A name and not a number: with a number there is no certificate that says whose it is.
@@ -108,7 +121,8 @@ function operation(m, op, keys) {
   const key = op.id + "@" + op.version;
   check(!keys.has(key), at + ".id");
   keys.add(key);
-  check(plain(op.purpose, 160) && op.por_cliente === true && m.acceso.por_cliente && typeof op.datos_personales === "boolean", at);
+  // What is of a person and of no client is only read, and only in an application whose permissions are not by client either.
+  check(plain(op.purpose, 160) && op.por_cliente === m.acceso.por_cliente && (op.por_cliente || op.tipo === "lectura") && typeof op.datos_personales === "boolean", at);
   check(Object.hasOwn(m.acceso.acciones, "leer") && Array.isArray(op.permisos) && op.permisos.length === 1, at + ".permisos");
   return key;
 }
@@ -121,21 +135,24 @@ function agentRead(m, op, keys, endpoint) {
   check(op.tipo === "lectura", at);
   check(op.permisos[0] === m.nombre + ":leer", at + ".permisos");
   check(op.method === "GET" && endpoint(op.path) && op.path !== m.servidor.salud, at + ".path");
-  fields(op.input, at + ".input", [], ["client"]);
-  if ("client" in op.input) {
-    fields(op.input.client, at + ".input.client", ["type", "maxLength"]);
-    check(op.input.client.type === "string" && op.input.client.maxLength === 200, at + ".input.client");
+  const says = op.por_cliente ? "client" : "who";
+  fields(op.input, at + ".input", [], [says]);
+  if (says in op.input) {
+    fields(op.input[says], at + ".input." + says, ["type", "maxLength"]);
+    check(op.input[says].type === "string" && op.input[says].maxLength === 200, at + ".input." + says);
   }
   fields(op.output, at + ".output", ["maxItems", "statuses", "fields"]);
   const { maxItems, statuses, fields: row } = op.output;
   check(Number.isInteger(maxItems) && maxItems >= 1 && maxItems <= 200
-    && unique(statuses, s => ["complete", "incomplete", "no_key"].includes(s)) && statuses.includes("complete")
+    && unique(statuses, s => ["complete", "incomplete", "no_key", ..."correo" in m.servidor ? MAIL_STATUSES : []].includes(s)) && statuses.includes("complete")
     && object(row) && Object.keys(row).length >= 1 && Object.keys(row).length <= 16, at + ".output");
   for (const [name, spec] of Object.entries(row)) {
     check(field(name) && name !== "client", at + ".output.fields");
-    fields(spec, at + ".output.fields", spec?.type === "string" ? ["type", "maxLength"] : ["type"], ["nullable"]);
-    check(["string", "date", "time", "project-item"].includes(spec.type) && (!("nullable" in spec) || spec.nullable === true)
-      && (spec.type !== "string" || Number.isInteger(spec.maxLength) && spec.maxLength >= 1 && spec.maxLength <= 2048), at + ".output.fields");
+    // `outside`: whoever wrote it is not of the company. The agent gets it apart, and with that said.
+    fields(spec, at + ".output.fields", spec?.type === "string" ? ["type", "maxLength"] : ["type"], spec?.type === "string" ? ["nullable", "outside"] : ["nullable"]);
+    check(["string", "date", "time", "project-item"].includes(spec.type) && (!("nullable" in spec) || spec.nullable === true) && (!("outside" in spec) || spec.outside === true)
+      && name !== "written_outside" && (spec.type !== "project-item" || op.por_cliente)
+      && (spec.type !== "string" || Number.isInteger(spec.maxLength) && spec.maxLength >= 1 && spec.maxLength <= 4096), at + ".output.fields");
   }
   if ("salida" in op) {
     const out = op.salida;
@@ -248,7 +265,7 @@ export function application(m) {
     // That one is never of the application, but of the page of the key (oiksys.way-out.v1, section 5).
     && url.split("/")[3] !== "_key";
   const server = m.servidor;
-  fields(server, "servidor", ["salud", "protegida", "timeout_s"], ["salida"]);
+  fields(server, "servidor", ["salud", "protegida", "timeout_s"], ["salida", "correo"]);
   check(endpoint(server.salud), "servidor.salud");
   check(endpoint(server.protegida) && server.protegida !== server.salud, "servidor.protegida");
   check(Number.isInteger(server.timeout_s) && server.timeout_s >= 1 && server.timeout_s <= 60, "servidor.timeout_s");
@@ -263,6 +280,11 @@ export function application(m) {
     wayOut(server.salida, actions, m.nombre);
     check(m.acceso.por_cliente, "acceso.por_cliente");
   }
+  if ("correo" in server) {
+    mailbox(server.correo);
+    // Nobody reads a mailbox because of a client: it is of whoever connected it, or of whom it was given to.
+    check(!("salida" in server) && !m.acceso.por_cliente && actions.includes("leer") && m.interfaz?.menu === true, "servidor.correo");
+  }
   if ("agent_operations" in m) agentOperations(m, endpoint);
   const ui = m.interfaz;
   fields(ui, "interfaz", ["menu"], ["inicio", "cliente", "busqueda"]);
@@ -271,7 +293,8 @@ export function application(m) {
   if ("cliente" in ui) check(m.acceso.por_cliente && endpoint(ui.cliente), "interfaz.cliente");
   if ("busqueda" in ui) check(unique(ui.busqueda, a => actions.includes(a)), "interfaz.busqueda");
   return { id: m.nombre, label: m.titulo, path, page: ui.menu, perClient: m.acceso.por_cliente,
-    actions, labels, health: server.salud, protected: server.protegida, timeout: server.timeout_s, wayOut: server.salida ?? null, manifest: m };
+    actions, labels, health: server.salud, protected: server.protegida, timeout: server.timeout_s, wayOut: server.salida ?? null, mail: server.correo ?? null,
+    program: (server.salida ?? server.correo)?.programa ?? null, keyOf: server.correo ? "persona" : server.salida?.clave.de ?? null, manifest: m };
 }
 
 function readApplication(dir, name, policy, matrix) {
@@ -292,10 +315,10 @@ function readApplication(dir, name, policy, matrix) {
   check(!matrix.sections.some(s => s.status === "module" && titleKey(s.label) === titleKey(app.label)), "titulo");
   check(!policy.agents || (app.perClient && app.actions.includes("leer")), field + ".agents");
   // It goes out with an address that somebody accepted, or it is not installed. Without anything declared, there is no address to accept.
-  check(app.wayOut ? outsideAddress(policy.outside, app.wayOut) : !("outside" in policy), field + ".outside");
+  check(app.mail ? mailAddress(policy.outside) : app.wayOut ? outsideAddress(policy.outside, app.wayOut) : !("outside" in policy), field + ".outside");
   if ("private_outside" in policy) {
-    check(policy.private_outside === true && app.wayOut?.clave.de === "persona"
-      && policy.outside?.startsWith("https://"), field + ".private_outside");
+    check(policy.private_outside === true && app.keyOf === "persona"
+      && policy.outside?.startsWith(app.mail ? "imaps://" : "https://"), field + ".private_outside");
   }
   const instances = policy.read_instances ?? {};
   check(object(instances) && Object.entries(instances).every(([key, value]) =>

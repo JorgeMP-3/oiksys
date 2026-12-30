@@ -17,7 +17,8 @@ export function ordered(value) {
   return Object.fromEntries(Object.keys(value).sort().map(key => [key, ordered(value[key])]));
 }
 
-const permitted = (who, op) => who?.role && who.permisos[op.dueno]?.leer && who.permisos.clientes?.leer;
+// What is of a person and of no client, such as their mailbox, does not depend on the clients that they have.
+const permitted = (who, op) => who?.role && who.permisos[op.dueno]?.leer && (op.por_cliente === false || who.permisos.clientes?.leer);
 /** Whether this person may leave this change prepared with this connection: the permission for it, and a connection that can write. A read needs neither. */
 export function mayPropose(who, op, one) {
   if (op.tipo !== "accion") return true;
@@ -35,7 +36,7 @@ function catalogue(signer) {
       if (!instance) continue;
       const stamp = version([instance, ordered(op), app.outside]), gateway = "http://gateway-" + app.id + ":8080";
       if (op.tipo === "accion") {
-        actions.set(id, { ...op, id, stamp, gateway, program: app.wayOut?.programa ?? null, permission: op.permisos[0].split(":")[1],
+        actions.set(id, { ...op, id, stamp, gateway, program: app.program, permission: op.permisos[0].split(":")[1],
           listed: { id, purpose: op.purpose, app: app.label, input: op.input } });
         continue;
       }
@@ -108,6 +109,7 @@ export class AppReads {
     if (!grant || !op || !permitted(who, op) || call.grant && call.grant !== grant.id) hidden();
     call.grant = grant.id;
     inputOf(op, given);
+    if (op.por_cliente === false) return [];
     const permissions = this.context.permissions;
     const listed = await permissions.clients(person, "clientes", "leer", tx);
     const { clientes, proyectos } = await permissions.clients(person, op.dueno, "leer", tx, Boolean(op.salida));
@@ -189,6 +191,8 @@ export class AppReads {
     if (this.#calls.get(claims.jti) !== call) hidden();
     return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" },
       authorization_version: claims.authorization_version, valid_until: new Date(claims.exp * 1000).toISOString(),
+      // Of whom the person asks. The program hears it from here, and neither from the agent nor in an address.
+      ...(call.given.who === undefined ? {} : { input: { who: call.given.who } }),
       agents_generation: call.given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
   }
@@ -207,6 +211,7 @@ export class AppReads {
           for (const op of all) {
             if (!permitted(who, op) || !mayPropose(who, op, one) || !grants.some(g => g.operation === op.id && g.stamp === op.stamp)) continue;
             if ((await programState(tx, op.dueno)).enabled) listed.push(op.listed);
+            else if (op.por_cliente === false) disabled.add(programs.get(op.dueno).label);
             else {
               const [clients, app] = await this.context.permissions.reaches(given.person_id, [["clientes", "leer"], [op.dueno, "leer"]], tx);
               if (!clients.isDisjointFrom(app)) disabled.add(programs.get(op.dueno).label);
@@ -249,7 +254,7 @@ export class AppReads {
     const clients = await this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
       const allowed = await this.access(tx, call);
-      if (!allowed.length) hidden();
+      if (op.por_cliente !== false && !allowed.length) hidden();
       call.programVersion = await requireProgram(tx, op.dueno);
       return allowed;
     });
@@ -270,4 +275,4 @@ export class AppReads {
 
 export const createAppReadService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 4096,
   routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [], changes: [] }
-    : path === READ && (body => store ? store.read(connected(body, "operation", ...Object.hasOwn(body ?? {}, "client") ? ["client"] : [])) : hidden()) });
+    : path === READ && (body => store ? store.read(connected(body, "operation", ...["client", "who"].filter(name => Object.hasOwn(body ?? {}, name)))) : hidden()) });
