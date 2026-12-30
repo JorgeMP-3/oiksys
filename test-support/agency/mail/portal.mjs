@@ -2,7 +2,9 @@
 // and the full menu gets «Correo», where the key is. All of it or nothing. What somebody gave, took away or changed by hand stays as they left it.
 //   … | docker exec -i oiksys-portal-1 node --input-type=module - 'https://the.page:8485/'
 import { pathToFileURL } from "node:url";
-const PEOPLE = ["Marta Roble", "Jorge", "Luis Pardo", "Nora Vidal", "Bea Soto"], ACTIONS = ["leer"], NAME = "Correo", page = process.argv.at(-1);
+const PEOPLE = ["Marta Roble", "Jorge", "Luis Pardo", "Nora Vidal", "Bea Soto"], NAME = "Correo", page = process.argv.at(-1);
+// To read their mail with their agent, and to answer. The last one is of the connector: their agent prepares, and they decide in Inicio.
+const GIVE = [["mail", "leer", "Buzón, leer"], ["mail", "responder", "Buzón, responder"], ["mcp", "editar", "Agentes, preparar cambios"]];
 const portal = pathToFileURL(process.cwd() + "/src/"), from = async (...files) => Object.assign({}, ...await Promise.all(files.map((file) => import(new URL(file, portal).href))));
 const { loadConfig, connect, ready, SettingsStore, RoleStore, Membership, PermissionsStore, COMPANY, handleDepartures } =
   await from("config.mjs", "db.mjs", "admin-settings.mjs", "roles.mjs", "membership.mjs", "permissions.mjs", "installation.mjs", "departures.mjs");
@@ -22,11 +24,12 @@ try {
     const actor = { id: ids[PEOPLE[0]], ...await roles.effective({ id: ids[PEOPLE[0]], is_guest: false }, tx) };
     if (!actor.is_owner) throw Error("Marta does not own the agency");
     for (const [name, id] of Object.entries(ids)) {
-      const has = (await permissions.checkCatalogue(id, tx)).permisos.mail ?? {};
-      for (const action of ACTIONS) {
-        const past = has[action] !== "*" && (await tx.query("SELECT 1 FROM permisos_audit WHERE scope='persona' AND target_id=$1 AND app='mail' AND action=$2 LIMIT 1", [id, action])).length;
-        if (has[action] !== "*" && !past) changes.push({ kind: "persona", user_id: id, app: "mail", action, clients: "*" });
-        lines.push(`${name} · Buzón · ${action}: ${has[action] === "*" ? "has it" : past ? "taken away by hand, left so" : "given"}`);
+      const { permisos } = await permissions.checkCatalogue(id, tx);
+      for (const [app, action, label] of GIVE) {
+        const has = permisos[app]?.[action] === "*";
+        const past = !has && (await tx.query("SELECT 1 FROM permisos_audit WHERE scope='persona' AND target_id=$1 AND app=$2 AND action=$3 LIMIT 1", [id, app, action])).length;
+        if (!has && !past) changes.push({ kind: "persona", user_id: id, app, action, clients: "*" });
+        lines.push(`${name} · ${label}: ${has ? "has it" : past ? "decided by hand, left so" : "given"}`);
       }
     }
     if (changes.length) {

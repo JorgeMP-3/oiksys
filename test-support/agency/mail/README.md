@@ -12,7 +12,7 @@ On the host, from a checkout of `integration`:
 test-support/agency-mail.sh <incus-container> <free port of the tailnet>
 ```
 
-The first time it downloads two images, some minutes. It starts the mail, opens its page in that port, installs Buzón, gives its permission to the five people and puts **Correo** in the full menu. Installing restarts the portal, so that part waits in `box turn`. It stops before touching anything if the port is of another program, if the agency is being updated or if it is another company. **Run it again whenever this folder changes:** no letter is lost, and what somebody changed by hand stays.
+The first time it downloads two images, some minutes. It starts the mail, opens its page in that port, installs Buzón, lets the five people read and answer with their agent, and puts **Correo** in the full menu. Installing restarts the portal, so that part waits in `box turn`. It stops before touching anything if the port is of another program, if the agency is being updated or if it is another company. **Run it again whenever this folder changes:** no letter is lost, and what somebody changed by hand stays.
 
 It is outside OikSys, in `/srv/agency-mail`, with what it keeps in `data/`. It starts by itself with the machine, and an update of the portal does not touch it. Buzón itself is updated as any other application: `deploy/server/oiksys update-app mail deploy/mail`.
 
@@ -23,6 +23,8 @@ It is outside OikSys, in `/srv/agency-mail`, with what it keeps in `data/`. It s
 3. In OikSys, **Buzón**: their address, such as `jorge@tejado.test`, the key, and **Conectar**.
 4. **Ir a Tu agente**, and **Permitir** in «Leer en tu correo lo que te ha escrito alguien en los últimos 90 días».
 5. They ask their agent: «¿Qué me ha escrito Luis?».
+
+To answer, once: in **Buzón**, **Conectar el envío**, and in **Tu agente**, **Permitir** in «Preparar una respuesta para que la revises antes de enviarla al remitente». The agent has to be connected to prepare changes, and not only to read. Then they say «Dile que sí», read the answer in **Inicio** and press **Enviar respuesta**. To see it arrive: **Correo**, and **Abrir su correo** beside Luis.
 
 | Who asks | What Luis has written to them |
 |---|---|
