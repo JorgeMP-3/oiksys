@@ -204,3 +204,28 @@ test("Luis reads Marta's answer in his inbox under the original message id", asy
   assert.equal(letter.written_outside.text, text);
   assert.deepEqual(await list(owner), [], "receiving a reply gives no access to the proposal");
 });
+
+test("a yes that was on its way when another one was taken back sends nothing, and the list that is read again can be approved", async t => {
+  const { Proposals } = await import("../src/proposals.mjs"), { member, smtp, send, prepare, list, approve, result } = await mailAgency(t, start);
+  await send();
+  assert.equal((await prepare()).status, 200);
+  const [one] = await list(), arrived = Promise.withResolvers(), gate = Promise.withResolvers(), connection = Proposals.prototype.connection;
+  // The first of two devices is slow inside the portal, before anything is decided.
+  let slow = true;
+  const held = t.mock.method(Proposals.prototype, "connection", async function (...args) {
+    const found = await connection.apply(this, args);
+    if (slow) { slow = false; arrived.resolve(); await gate.promise; }
+    return found;
+  });
+  const late = approve(one);
+  await arrived.promise;
+  assert.equal((await approve(one)).status, 200);
+  assert.equal((await member.api(LIST, "POST", { id: one.id, decision: "undo" })).body.result, "undone");
+  gate.resolve();
+  const { status, body } = await late, [again] = await list();
+  held.mock.restore();
+  assert.deepEqual([status, body.error.code, again.state, again.parts[0].text], [409, "changed", "prepared", ANSWER]);
+  assert.equal((await approve(again)).status, 200);
+  assert.deepEqual((await result(one.id)).outcome, ["done"]);
+  assert.equal(smtp.received.length, 1);
+});
