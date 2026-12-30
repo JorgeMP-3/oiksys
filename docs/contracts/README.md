@@ -44,7 +44,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-client-card-v1`](oiksys-client-card-v1.md) | What a client looks like, what it is and who to talk to there | In force: its routes, and the agent of a person. The page is being built |
 | [`oiksys-photos-v1`](oiksys-photos-v1.md) | The photo that each person puts, for the team | In force: its routes. The page is being built |
 | [`oiksys-agent-reads-v1`](oiksys-agent-reads-v1.md) | Of which client, which agent read what is known or a question, and when | In force |
-| [`oiksys-requests-v1`](oiksys-requests-v1.md) | Asking another area something about a client, and approving the answer, which becomes one more text of the context | In force: its routes, and the three tools of the agent of a person. The page is being built |
+| [`oiksys-requests-v1`](oiksys-requests-v1.md) | Asking another area something about a client, going back and forth about it, and approving the answer, which becomes one more text of the context | In force: its routes, its pages and the four tools of the agent of a person |
 | [`oiksys-problems-v1`](oiksys-problems-v1.md) | Telling a problem to whoever administers, with a picture, and reading the answer | In force without Incidencias |
 | [`oiksys-bff-my-permissions-v1`](oiksys-bff-my-permissions-v1.md) | What I may do | In force |
 | [`oiksys-bff-my-pieces-v1`](oiksys-bff-my-pieces-v1.md) | My pieces of design work | Needs Plane |
