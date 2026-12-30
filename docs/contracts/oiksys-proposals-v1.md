@@ -191,7 +191,10 @@ after the portal has checked the input and the client. This operation never make
 
 Only the agent's live pass may post to `/api/citas/v1/propuesta`. Citas supplies both slots in `subject`.
 The reason is the single item's title, for the person alone. The approval binds the client, appointment, revision,
-original slot, reason and destination. Only its approved pass may post to `/api/citas/v1/aprobada`. A move, a cancellation
+original slot, reason and destination. Only its approved pass may post to `/api/citas/v1/aprobada`. As of 1.4.1,
+Citas reads both client lists first and asks `/me` last, immediately before writing. Losing consent, the agent's
+write access, edit permission or the client while those lists arrive stops the move. Turning Citas off for agents
+leaves the move waiting with `program_off` (T, `tests/appointment-proposals.test.mjs`). A move, a cancellation
 or a recorded arrival since preparation stops the part with `appointment_moved`, `appointment_cancelled` or
 `appointment_arrived`. Even a move to the proposed destination by someone else is a conflict.
 

@@ -12,6 +12,8 @@ export default catalogue({
   acts: { first: "Escribir", more: "Escribir otra cosa", edit: "Cambiar", confirm: "Confirmar", remove: "Borrar", go: "Seguir escribiendo", drop: "Descartar" },
   state: { confirmed: "Confirmado", not: "Sin confirmar" },
   someone: "alguien del equipo",
+  // Who said it and which day, when it is known: each one or both.
+  said: (who, day) => `Lo dijo ${[who ?? "alguien", day].filter(Boolean).join(", ")}.`,
   wrote: (who, when) => `Lo escribió ${who}, ${when}.`, confirmed: (who, when) => `Lo confirmó ${who}, ${when}.`,
   // `over`: with an earlier one confirmed under it, for whoever may confirm, also what they have written themselves.
   waits: { you: "Falta confirmarlo.", other: "Falta que alguien lo confirme.", over: "Puedes hacerlo tú, y sustituirá a lo de abajo." },
