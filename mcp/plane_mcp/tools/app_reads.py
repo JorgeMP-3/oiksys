@@ -35,7 +35,7 @@ CHANGE_REFUSALS = {
     'only_inside': 'Plane has several ways to finish that task and only the person can choose. They finish it in Plane.',
     'shared': 'More people have that task, so whoever has it is changed in Plane.',
     'cannot_receive': 'That person cannot receive that task: they are not in its project in Plane, or have not connected their account in «Tareas». The person can look in «Tareas».',
-    'too_many': 'That is too much for one approval. Prepare fewer clients at a time.',
+    'too_many': 'That is too much for one approval. Prepare fewer clients or tasks at a time.',
     'no_key': 'The person needs to connect their Plane account in «Tareas».',
 }
 MESSAGES = {

@@ -167,12 +167,6 @@ function bffRoutes(routers) {
   const prepareRoute = new RegExp(capture(routers.agents, /const proposal = \/(.*)\/\.exec\(path\)/, 'proposal consent'));
   assert.ok(prepareRoute.test('/api/bff/v1/agents/{id}/proposals/{stamp}'));
   for (const method of ['PUT', 'DELETE']) add(method, '/api/bff/v1/agents/{id}/proposals/{stamp}');
-  assert.ok(server.includes('if (proposalRoute(path) || listRoute(path))'));
-  assert.ok(routers.proposals.includes('path === OWN') && routers.proposals.includes('path === PREPARE ?') && routers.proposals.includes('path === PREPARE_HANDOVER &&'));
-  add('POST', capture(routers.proposals, /const PREPARE = "([^"]+)"/, 'prepare a task'));
-  add('POST', capture(routers.proposals, /const PREPARE_HANDOVER = "([^"]+)"/, 'prepare a handover'));
-  const proposalPath = capture(routers.proposals, /const OWN = "([^"]+)"/, 'task proposal');
-  for (const [,method] of routers.proposals.matchAll(/if \(method === "([A-Z]+)"\)/g)) add(method, proposalPath);
   assert.ok(server.includes('if (listRoute(path))') && routers.changes.includes('path === PREPARE &&'));
   add('POST', capture(routers.changes, /const PREPARE = "([^"]+)"/, 'prepare a list of changes'));
   for (const [,method] of routers.changes.matchAll(/if \(method === "([A-Z]+)"\)/g)) add(method, capture(routers.changes, /, OWN = "([^"]+)"/, 'lists of changes'));
