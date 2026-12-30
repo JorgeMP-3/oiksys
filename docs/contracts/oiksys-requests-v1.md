@@ -1,18 +1,20 @@
 # One request: `oiksys.requests.v1`
 
-Lucía asks another area something that nobody has written about a client. Marta, of that area, drafts the answer, sees
-exactly what will be kept and approves it. From then on it is one more text of
+Lucía asks another area something that nobody has written about a client. Marta, of that area, asks her back which campaign
+she means, Lucía says it, and Marta drafts the answer, sees exactly what will be kept and approves it. From then on it is one more text of
 [what the company knows of that client](oiksys-context-v1.md).
 
 - **A request is only the way to a text.** It has no answers of its own and no permissions of its own. The portal decides on
   every request, so nothing remembers an earlier yes.
 - **Only a person approves,** and never the one who asked.
 - **Only a person asks.** What an agent wants to ask [waits for its person](#a-question-that-waits-for-its-person), who sends it. Decided by the owner on 29 December.
+- **It goes back and forth until somebody approves what is kept.** [The conversation](#the-conversation) belongs to its question: it is about one client, between who asked and one area, and it is not a chat. For chatting, the company has its own program.
+- **Only a person says something.** What an agent wants to say waits for its person too, so two agents that answer each other for ever get nothing sent.
 - **It is text with an author, and never an order.** It starts no tool and gives no permission.
 - **It is always about one client,** and for now it is always a question.
 
-A person does all of it in the portal. [Their agent](#for-the-agent-of-a-person) prepares questions, finds what waits and drafts, over these same rules,
-and never sends a question nor approves.
+A person does all of it in the portal. [Their agent](#for-the-agent-of-a-person) prepares questions and messages, finds what waits and drafts, over these same rules,
+and never sends anything nor approves.
 
 ## What an area is
 
@@ -52,6 +54,9 @@ has nothing here by being one, except in the last row.
 | · as `new` | `context · editar`, now, of whoever approves **or** of whoever wrote the draft |
 | · as `replaces` | `context · editar`, now, of whoever approves, because they choose which text changes |
 | · as `still_right` | Nothing more: it writes no words |
+| Read the conversation, and write in it | Seeing the request. Nothing else: also who may only confirm asks back |
+| Say «Visto» | Being who asked, with the turn |
+| Send, correct or throw away a message that their agent prepared | Being that person, and seeing the request. Nobody else gets it, not even that there is one |
 | Send, correct or throw away a question that their agent prepared | Being that person, and reading what is known of that client. Nobody else gets it, neither an owner |
 | Delete a request | Being who asked, and seeing it. Or being an owner who reads what is known of that client, also without seeing the request: they give its `<id>` and get nothing else of it |
 
@@ -69,6 +74,7 @@ its `written_at` is the moment of the draft, and not the one of the approval.
 | The client is taken away from who asked | 404, and it leaves their list. The area still has it and can answer it |
 | The client is taken away from somebody of the area, or they lose both permissions, or change of role | 404, and it leaves their list. A draft of theirs stays, with their name. If they may not write about that client now, it is approved as `new` only by somebody who may. Whoever may confirm can throw it away |
 | Somebody leaves the company | Nothing. What they asked stays, with their name, and what they drafted as in the row above |
+| Any of them had written in the conversation | It stays, with their name, for whoever goes on seeing the request. A message of their agent that they had not sent is there again if they see it again |
 | The client is taken away from whoever has a question of their agent to send | 404, and it leaves their list. It is not sent. If the client is given back, it waits there again |
 | The client is archived | 404 for everybody. Nothing is deleted, and it is back as it was if the client is restored |
 | The text that answered is deleted | The request stays `answered`, and `answer` says who deleted the text and when, without its words |
@@ -93,6 +99,40 @@ its person sends it.** The portal does it, and not the words of the tools.
 - **Nobody of the area can answer now:** the page says it before they press, and another area can be chosen.
 - **The ones that agents had sent before this was so stay sent.**
 
+## The conversation
+
+> **Lucía** (her agent prepared it): ¿Se puede publicar el día 2?
+> **Marta:** ¿La de roscones o la de desayunos?
+> **Lucía:** La de roscones.
+> **Marta** (her agent prepared it): Sí, si el cliente aprueba la foto antes del 31.
+> **To keep:** «Roscones sale el día 2 si la foto está aprobada el 31». *Marta approves it.*
+
+The question is what is said first. After it come the messages, each of one person, in the order in which they were sent. Both sides write whenever
+they want, and nobody else sees that there is a conversation.
+
+**`turn` says whom it waits for,** and the portal works it out from what was said, so that nobody has to pass it:
+
+| What was last | It is the turn of |
+|---|---|
+| The question, or a message of who asked | `area` |
+| A message of somebody of the area | `asker` |
+| The same, and who asked has said «Visto» | `area`: the question still has no answer |
+| The answer was approved, or the question has not been sent | Nobody: `null` |
+
+- **«Vale» and «gracias» are not messages.** For those there is «Visto»: it says that who asked has read the last message, writes no other one and asks for no reply. Who asked has it
+  when it is their turn. The area does not: what it owes is the answer.
+- **The answer is not one of the messages.** What is kept has to be read without the conversation, so somebody writes it apart, as [the draft](#in-the-portal), and it is approved as always.
+  It can be written and approved whoever has the turn. A draft written before the last question of the area waits, with the turn, for who asked. One written after it waits for whoever approves.
+- **What goes is said to what was in front.** Whoever sends a message, says «Visto» or approves gives what they had read last (`last`, and in the approval `known`). If somebody has written since,
+  409 `conversation_changed`, nothing is done, and they read it before they press again.
+- **A message is not changed or taken back,** because somebody has read it. Who asked can still delete the question, with all of it.
+- **It ends when the answer is approved,** and from then on it can only be read, by those who see the request. What was agreed is in what is known of the client, and nobody else learns that there was a conversation.
+- **40 messages at most.** A question that needs more is spoken about, and what comes out of it is kept.
+
+**What an agent wants to say waits for its person,** as [its questions do](#a-question-that-waits-for-its-person). `prepared_message` is of that person alone: neither the others nor an owner get
+it, in any route or count. There is one at a time in each conversation: another one takes its place only if the agent says which one it replaces. Its person sends it as it is, with other words, or throws it away, in the
+same place where they would write. Sent as it was, it says which agent wrote it. With other words, it is theirs.
+
 ## In the portal
 
 With the session of the portal, for the team. The writes carry `Origin` and `X-CSRF-Token`, and a JSON body with exactly the
@@ -107,13 +147,16 @@ fields shown.
 | `PUT /api/bff/v1/requests/<id>/draft` | `{"draft_id", "title", "text"}` | Writes the draft, or replaces the one with that `draft_id`. `null` if there is none |
 | `DELETE /api/bff/v1/requests/<id>/draft` | `{"draft_id"}` | Throws that draft away. The request is `waiting` again |
 | `POST /api/bff/v1/requests/<id>/approve` | `{"draft_id", "known", "choice", "text_id"}` | Approves |
-| `DELETE /api/bff/v1/requests/<id>` | | Erases the question and the draft. It cannot be undone. With `{"state": "prepared"}`, only if it has not been sent |
+| `PUT /api/bff/v1/requests/<id>/messages/<message>` | `{"text", "last"}` | Says something. `last` is the `id` of the last message that they had in front, or `null`. With the `<message>` of `prepared_message`, sends that one, with these words |
+| `DELETE /api/bff/v1/requests/<id>/messages/<message>` | `{}` | Throws away the one that their agent prepared. One that was sent stays |
+| `POST /api/bff/v1/requests/<id>/seen` | `{"last"}` | Says «Visto» of that message |
+| `DELETE /api/bff/v1/requests/<id>` | | Erases the question, the draft and the conversation. It cannot be undone. With `{"state": "prepared"}`, only if it has not been sent |
 
-`<id>` is a UUID that the page makes, once for each question, so one that is sent twice never makes two. One that
-somebody else already used, which nobody can guess, answers 404. The server makes the others: that of each draft, and that of a
-new text. `question` has from 1 to 1,000 characters, and may have several lines. `about` is a text of that client that the
-question is about, or `null`. `title` and `text` have the [limits of the context](oiksys-context-v1.md#in-the-portal), and the
-three are cleaned and refused as there. A question is not edited: it is deleted and asked again, because somebody may be
+`<id>` and `<message>` are UUIDs that the page makes, once for each question and each message, so one that is sent twice never makes two. One that
+somebody else already used, which nobody can guess, answers 404. The server makes the others: that of each draft, that of what an agent prepares, and that of a
+new text. `question` and the `text` of a message have from 1 to 1,000 characters, and may have several lines. `about` is a text of that client that the
+question is about, or `null`. `title` and `text` of a draft have the [limits of the context](oiksys-context-v1.md#in-the-portal), and all
+of them are cleaned and refused as there. A question is not edited: it is deleted and asked again, because somebody may be
 answering it.
 
 ```json
@@ -125,8 +168,12 @@ answering it.
   "drafted_by": {"id": "<uuid>", "display_name": "Marta Gil"}, "drafted_at": "2026-12-28T17:52:00.000Z",
   "draft": {"id": "<uuid>", "title": "Cómo paga", "text": "A 30 días. A 45 no, ya lo pidieron y se les dijo que no."},
   "asked_program": null, "drafted_program": null,
+  "turn": "area", "messages": [
+   {"id": "<uuid>", "by": {"id": "<uuid>", "display_name": "Marta Gil"}, "at": "2026-12-28T17:44:00.000Z", "text": "¿En el obrador o en las tiendas?", "program": null},
+   {"id": "<uuid>", "by": {"id": "<uuid>", "display_name": "Lucía Ramos"}, "at": "2026-12-28T17:47:00.000Z", "text": "En las tiendas.", "program": "Claude Code"}],
+  "seen_at": null, "prepared_message": null,
   "answer": null, "can_be_answered": true,
-  "may": {"draft": true, "discard": true, "approve": {"new": true, "replaces": false, "still_right": false}, "delete": false},
+  "may": {"draft": true, "discard": true, "approve": {"new": true, "replaces": false, "still_right": false}, "delete": false, "write": true, "seen": false},
   "review": {"known": "…", "readers": 7, "texts": []}}}
 ```
 
@@ -136,28 +183,34 @@ answering it.
 | `to_send` | Only with `prepared`: `people`, who of that area would see it now, as in `request-areas`, and `about_title`, the title of the text it is about, or `null` |
 | `draft` | `null` for whoever may not see its words, who still gets `drafted_by`. It is gone once the request is answered |
 | `answer` | `null` until it is approved. Then `{"by", "at", "choice", "version", "text", "deleted"}`: who approved and when, and `text` as the [context](oiksys-context-v1.md#in-the-portal) gives it now, without `may`. If it was deleted, `text` is `null` and `deleted` is `{"by", "at"}` |
+| `turn` | [Whom it waits for](#the-conversation): `asker`, `area` or `null` |
+| `messages` | What was said after the question, in order: who, when, the words, and in `program` the agent that wrote them for that person, or `null`. Whoever sees the request gets all of them |
+| `seen_at` | When who asked said «Visto» of the last message, or `null`. It is `null` again as soon as somebody writes |
+| `prepared_message` | What an agent of this person prepared and they have not sent: `{"id", "text", "program", "at", "behind"}`, or `null`. `behind` is `true` if something was said since |
 | `asked_program`, `drafted_program` | The name that the agent gives itself, when the agent of that person wrote it for them, or `null` when it was by hand. The page says it beside who asked and who wrote |
 | `about` | The `id` of that text, or `null` also when it was deleted since |
 | `can_be_answered` | [Whether somebody can write and approve an answer now](#what-an-area-is). `null` once it is answered |
-| `may` | What this person may do now, to show a button or not. It is checked again on each write. `approve` says it of each choice: `new` and `replaces` need a draft, and `replaces` and `still_right` a text of that client |
-| `review` | Only for whoever has one of the three choices now. What they need to have in front: every `text` of the client as it is now, how many people may read them today (`readers`), and `known`, which stands for those texts |
+| `may` | What this person may do now, to show a button or not. It is checked again on each write. `write`: say something. `seen`: say «Visto». `approve` says it of each choice: `new` and `replaces` need a draft, and `replaces` and `still_right` a text of that client |
+| `review` | Only for whoever has one of the three choices now. What they need to have in front: every `text` of the client as it is now, how many people may read them today (`readers`), and `known`, which stands for those texts and for the conversation |
 
 A write answers 200 with the request as it is now, and deleting with `{"schema_version", "deleted": true}`.
 
 ### The lists
 
-`{"schema_version", "mine", "more_mine", "next_mine", "to_answer", "more_to_answer", "next_to_answer", "to_send", "more_to_send"}`. Each request comes without
-`draft`, `answer`, `can_be_answered`, `may` or `review`, and with what a page needs to say of it in one line:
+`{"schema_version", "mine", "more_mine", "next_mine", "to_answer", "more_to_answer", "next_to_answer", "to_send", "more_to_send", "to_reply", "more_to_reply"}`. Each request comes without
+`draft`, `answer`, `can_be_answered`, `may`, `review`, `messages` or `seen_at`, with `prepared_message` as `true` or `false`, and with what a page needs to say of it in one line:
 
 | Field | Meaning | Who could know it already |
 |---|---|---|
-| `your_turn` | Whether this person can take it further now: write the answer, approve the draft there is, throw away a draft that cannot be approved, or say that a text already answers. `false` in `mine`. It does not say which of them: that is in the `may` of the request | They, from their own `may` in each request |
+| `your_turn` | Whether this person can take it further now. In `mine`, when it is the turn of who asked. In `to_answer`, when it is the turn of the area, or the draft is newer than the last message, and they can write the answer, approve the draft there is, throw away a draft that cannot be approved, or say that a text already answers. In both, when there is a message of their agent to send. It does not say which of them: that is in the `may` of the request | They, from their own `may` in each request |
+| `last` | The last message, `{"by", "at", "text"}`, or `null` if nothing was said after the question | Whoever sees the request, from its `messages` |
 | `answered` | `null`, or `{"by", "at", "text_id"}`: who approved, when, and the text, `null` when it was deleted since | Whoever sees the request, from its `answer` |
 | `can_answer` | Only in `mine` and with `client`: the `people` of that area, as when asking, or none when it [cannot be answered now](#what-an-area-is) | Whoever may ask about that client, from `request-areas`. Only one thing is new: when whoever wrote the draft is of another area since, the area may not be offered to ask, and who may approve it is still said |
 
 - **`?client=<client>`** leaves in the lists only what is about that one. A client that is not for this person gives the same as one that does
   not exist: the lists empty.
 - **`to_send`** has the oldest first, and is not in `mine`: nobody has been asked. It has no `next_…`: the next ones come when these are sent or thrown away.
+- **`to_reply`** has the ones of `mine` with `your_turn`, the oldest first, so that one asked long ago is not behind a hundred newer ones. They are in `mine` too, and it has no `next_…` either.
 
 - **`more_…` says how many come after the ones given,** and counts only what this person may see, as the list does.
 - **`next_…` is how to go on,** or `null` if there are no more. It is sent back as it came, in `?mine_after=…` or
@@ -192,7 +245,8 @@ greatest `id`, because a change that is on its way keeps a lower one. Whoever wr
 area is read, so that the time does not say that a hidden client exists.
 
 - **Something changed meanwhile.** If the draft is not the one that was seen, 409 `draft_changed`. If any text of that client
-  was written, changed or deleted since `known`, 409 `context_changed`. `known` stands for the `id`, the version and the words of each
+  was written, changed or deleted since `known`, 409 `context_changed`. If only the conversation went on, 409 `conversation_changed`: «perdona, la de desayunos» makes another answer of the
+  one they were approving. `known` stands for the last message and for the `id`, the version and the words of each
   one, and does not change with a confirmation, a name or another day. Nothing is written, and the person reads it again and
   decides. So the second of two people who asked the same finds the answer of the first, and it is `still_right`.
 - **Two people approve at once.** The first one counts. The other gets 409 `already_answered`, and reads who did it and what was
@@ -203,7 +257,7 @@ area is read, so that the time does not say that a hidden client exists.
   move. The permission is asked first, also then.
 
 **The first thing that is not right is the answer, in this order:** the request, 404; the permission, 403; `already_answered`;
-`draft_changed`; `context_changed`; and the text, 404. Whether whoever wrote the draft may write is looked at when it is known that
+`draft_changed`; `context_changed`; `conversation_changed`; and the text, 404. Whether whoever wrote the draft may write is looked at when it is known that
 the draft is the one that was seen.
 
 The other writes can be sent twice too, and the permission is asked first:
@@ -214,6 +268,9 @@ The other writes can be sent twice too, and the permission is asked first:
   wrote one meanwhile, 409 `draft_changed`, also to whoever may not see it. Once the request is answered, 409 `already_answered`.
 - **Throwing a draft away** answers 200 also if the request is waiting and has none. If there is another one, 409 `draft_changed`. Once
   the request is answered, 409 `already_answered`.
+- **A message** with the same `<message>` and the same words answers 200, also when others were said after it or the question was answered. Other words are 409 `different_message`. One that was thrown away, or whose place another one
+  took, is 409 `message_gone`: nothing is sent, and the page keeps the words.
+- **Throwing a message away** answers 200 also if it was thrown away before, and 409 `already_sent` if it was sent. **«Visto»** answers 200 also if it was said before.
 - **Deleting** again answers 404.
 
 | Answer | When |
@@ -227,6 +284,10 @@ The other writes can be sent twice too, and the permission is asked first:
 | 409 `different_request` | That `<id>` is already another question of the same person. Or it is one that their agent prepared, and `client_id` or `about` is another: those are not changed, but `about` may be `null` |
 | 409 `draft_changed`, `context_changed`, `already_answered` | As above |
 | 409 `already_sent` | It was to be thrown away only if it had not been sent, and it has. Nothing is erased |
+| 409 `conversation_changed` | Somebody wrote since what they had in front. Nothing is said, seen or approved |
+| 409 `not_sent` | The question itself has not been sent, so there is nobody to talk to |
+| 409 `different_message`, `message_gone` | As above |
+| 409 `conversation_full` | It has 40 messages |
 | 503 | It cannot be read or kept. It never means that there is no request |
 
 The errors have the shape of [those of the context](oiksys-context-v1.md#in-the-portal), also in what the portal refuses before
@@ -234,15 +295,20 @@ it looks at the request.
 
 ## What is kept
 
-Two tables, which migration 41 adds. A question that waits for its person is a row with `prepared` as its `kind`, and `question` once it is sent.
+Three tables: two that migration 41 adds, and the messages, of migration 59. A question that waits for its person is a row with `prepared` as its `kind`, and `question` once it is sent.
 
 **`oiksys_requests`,** one row for each question: `id`, `kind`, `client_id`, `area`, `question`, `about`; who asked and when; the
 draft there is now, with its `draft_id`, author and moment; who approved, when, with which `choice` and which `draft_id`, and
 the text and version that answered. Beside whoever asks and drafts are the connection and the program of their
 agent, empty when it was done by hand. The page reads the program and never the connection. It never keeps a copy of the answer: the words are in the context.
 
+**`oiksys_request_messages`,** one row for each message: of which request and which person, its words, its place in the conversation, when, whether it was sent, and the connection and
+the program of the agent that wrote it. One that was thrown away stays without its words, so that it cannot be sent later by an old page. In the row of the question, `seen_message` and `seen_at` are the «Visto».
+**The database erases the words of the messages when the question is deleted, and the ones that nobody sent when it is answered.** It is a trigger, and not the portal, so that
+the release before, which does not know that there are messages, leaves none behind.
+
 **`oiksys_request_log`:** who did what, when, and with which agent: `asked`, `drafted`, `discarded` (a draft thrown away), `approved` or
-`deleted`. Since migration 44, `prepared`, by an agent, and then `asked` is the person who sends it, without an agent. An `asked` with an agent is of before. Since migration 42, also [what an agent read](#what-is-recorded): `read` and `listed`. It only grows, and has no words of a question or a draft. It is written in the same transaction, and a refusal or
+`deleted`. Since migration 59, `prepared_message`, by an agent, and `sent_message`, `discarded_message` and `seen`, by a person. Since migration 44, `prepared`, by an agent, and then `asked` is the person who sends it, without an agent. An `asked` with an agent is of before. Since migration 42, also [what an agent read](#what-is-recorded): `read` and `listed`. It only grows, and has no words of a question or a draft. It is written in the same transaction, and a refusal or
 something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-reads-v1.md) to its person and to whoever administers. The rest, on no page yet.
 
 - **Time deletes nothing.** A question stays until it is deleted, and its log always.
@@ -251,13 +317,15 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
   shows nothing wrong, and going back to the release before this one gives to nobody what waits to be sent: it is there again after the next update.
 - **`about` and the text that answered are plain identifiers,** and not references that the database watches: deleting a text never
   depends on a request, also in a release that does not know them.
-- **Deleting a request** erases the words of the question and the draft, and nobody gets it any more. The row stays without
+- **Deleting a request** erases the words of the question, the draft and the messages, and nobody gets it any more. The row stays without
   them. It does not delete the text that answered: that is done [in the context](oiksys-context-v1.md#who-may).
 - **A backup** has the requests as they were, together with the texts. Restoring it brings back what was answered or deleted
   since: a request waits again, and the text that answered it is not there either. A page that was open approves nothing by
   mistake, because it sends the draft and what is known that it had seen. What [deleting does not
   reach](oiksys-context-v1.md#what-deleting-does-not-reach) in the context, it does not reach here.
-- **A rollback** to a release without requests keeps both tables, and that release does not look at them. What was approved goes
+- **A rollback to the release before the conversation** keeps what was said and does not show it: each question that was open waits for its area, with its first words, and is answered there as before. After the
+  next update the conversation is there again.
+- **A rollback** to a release without requests keeps the tables, and that release does not look at them. What was approved goes
   on being a text like any other. After the next update they are there as they were, and if the texts changed meanwhile,
   approving asks to look again.
 
@@ -271,19 +339,22 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 - **A page that stays open finds the answer by itself.** While a question of theirs waits, what they asked is read again every 30 seconds, not
   with the tab out of sight nor with a form open. When it could not be read, what is on the screen stays.
 - **It is answered in «Te toca»** of [Inicio](oiksys-work-v1.md), by whoever has `your_turn`. The question opens in a panel of its own, which
-  first shows what is already written. Writing the answer and approving it are two steps, also for the same person: the button
+  first shows what was said and what is already written. Writing the answer and approving it are two steps, also for the same person: the button
   «Aprobar» comes after the exact text, the client, how many people may read it and what is already written. When there is more than one way to
   approve, none is chosen beforehand. The title that the form suggests is the question, and it loses its marks only when it names
   what is asked («Cómo pagan»): in any other case it could say the opposite of the answer.
 - **What their agent prepared is sent from «Te toca» too,** in a panel of its own with «Enviar», «Cambiar» and «Descartar». What is half corrected stays in that tab, and what «Enviar» sends from the panel
   is what the panel says. If it was sent or thrown away from another place, the page says that it does not wait any more.
+- **The conversation has no page of its own.** It is read and written where its question is: in that panel, for the two sides, and in the page of the client, where each question of theirs has what was said under it. The
+  area sees there also the ones that wait for who asked. What an agent prepared comes written in the box where its person would write, with which agent it was, to send it as it is or changed.
+- **Whoever asked finds in «Te toca» what they are asked back,** and it leaves when they write or press «Visto». The area has it again.
 - **Whoever asked is told in «Avisos»,** for seven days since it was answered. That it has been read is noted in that browser only, so
   another one says it again. In the page of the client, the text says which question of theirs it answers, those same days.
 - **Nothing is sent again by itself.** What is half written stays in that tab, and when no answer came the page says that it is not known
   whether it was kept: pressing again repeats nothing. If a question that did arrive was withdrawn since, the page says so, and pressing again asks another one.
 - **Withdrawing reads the question before it deletes it.** If it has just been answered, nothing is withdrawn: the page says that it has an answer, and shows it.
-- **What is approved or thrown away is what was on the screen.** The page reads the question again by itself. When the answer, or what
-  is written of the client, is another one, it says so, and nothing can be approved or thrown away before they press «He leído el cambio»:
+- **What is approved or thrown away is what was on the screen.** The page reads the question again by itself. When the answer, what
+  is written of the client or what was said is another one, it says so, and nothing can be approved or thrown away before they press «He leído el cambio»:
   also when the other one comes with the refusal of a press (`409`). Each press sends the `draft_id` and the `known` that were drawn. The
   same in the form: an answer that somebody else wrote meanwhile is shown in it, and is replaced only after pressing that. In the panel, the
   notice and that button are above what is new, and the page goes to them: whoever goes on pressing where «Aprobar» was presses nothing.
@@ -293,15 +364,16 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 
 ## For the agent of a person
 
-The agent prepares questions for its person, finds the ones that wait for them, and drafts. **It never has more than its person has at that
+The agent prepares questions and messages for its person, finds the ones that wait for them, and drafts. **It never has more than its person has at that
 moment,** and has less:
 
 | | The person, in the portal | Their agent |
 |---|---|---|
 | Ask | As [above](#who-may) | It prepares the question, with `mcp · leer` and `mcp · editar`. **Sending it, never** |
-| Read a request | As above | The same, with `mcp · leer` |
+| Read a request, with what was said | As above | The same, with `mcp · leer` |
+| Write in the conversation | As above | It prepares the message, with `mcp · leer` and `mcp · editar`. **Sending it, never** |
 | Draft, or replace a draft | As above | The same, with `mcp · editar`, and only a draft of its own person. That of somebody else is replaced by hand |
-| Approve, throw a draft away, delete | As above | **Never.** There is no route and no tool for it |
+| Say «Visto», approve, throw a draft away, delete | As above | **Never.** There is no route and no tool for it |
 
 `mcp · editar` is «Agentes → Editar» in Administración. Everybody of the team starts with `mcp · leer` alone, and
 [an agent without the other only reads](oiksys-permisos-v1.md#a-permission). So whoever administers has to give it before an agent prepares a question or drafts.
@@ -310,7 +382,7 @@ moment,** and has less:
 
 It is the level `write` of the area [`context`](oiksys-mcp-connect-v1.md#areas), which did not exist before. **It is accepted once, when the agent is
 connected,** and the page says what it does: prepare questions for another area, tell it that something is missing, and draft answers, without sending a question, approving,
-changing or deleting anything. Giving an answer back does not exist yet, and is in those words so that nobody is asked again when it does. The page also says
+changing or deleting anything. Telling it that something is missing is [preparing a message](#the-conversation), and it was in those words before it existed, so nobody is asked again. The page also says
 what leaves: **no question goes out by itself. It waits in «Te toca», and the person sends it, in their name, to the people of that area who may answer about that client.** With these words
 `consent_version` is `3`. With `2`, the agent sent them itself, as it wrote them. **Whoever accepted `2` does not accept again:** the same connection can do less than they allowed.
 
@@ -337,12 +409,13 @@ Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-
 |---|---|---|
 | `areas` | `client_id` | `areas`, as in the portal and without `people`: the question goes to the whole area |
 | `ask` | `client_id`, `area`, `question`, `about`, `another` | `request`: the one that is `prepared` now, or the one that there was with the same words. It never sends |
-| `list` | | `mine`, `more_mine`, `to_answer`, `more_to_answer`, `to_send` and `more_to_send`, as in the portal, without `question`, `about`, `your_turn`, `answered` or the two programs |
+| `list` | | `mine`, `more_mine`, `to_answer`, `more_to_answer`, `to_send`, `more_to_send`, `to_reply` and `more_to_reply`, as in the portal, without `question`, `about`, `your_turn`, `answered`, the words of `last` or the two programs |
 | `read` | `id` | `request` |
 | `draft` | `id`, `draft_id`, `title`, `text` | `request`, and `replaced`, the `title` and `text` that these words took the place of, or `null` |
-| `waiting` | | `waiting`: how many questions wait for a draft that this person may write. Only the number |
+| `message` | `id`, `message_id`, `text` | `request`, with the message in `prepared_message`, and `replaced`, the `text` that these words took the place of, or `null`. `message_id` is that of the prepared one that it replaces, or `null`. It never sends |
+| `waiting` | | `waiting`: how many questions wait for this person: for a draft that they may write, or for what they were asked back. Only the number |
 
-`request` is that of the portal without `may`, `review` or `to_send`, and with two fields more: `may_draft`, whether this agent may write a draft now, and
+`request` is that of the portal without `may`, `review` or `to_send`, and with three fields more: `may_draft` and `may_message`, whether this agent may write a draft or prepare a message now, and
 `about_text`, the text that the question is about as the context gives it, or `null`.
 
 - **The portal makes the `<id>`,** and not the agent. **The same words again are the same question:** while one of the same person, about the same client, to the
@@ -351,11 +424,14 @@ Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-
 - **One question at a time for each area and client.** With another question of that person waiting there, also one asked by hand or one that they have not sent, nothing is
   written: 409 `already_waiting`, with `requests` beside `error`: the `id`, `question`, `asked_at` and `state` of the newest 20, and `more_requests`, how many more. An agent forgets what
   it asked in another conversation, and says it in other words. `another: true` says that it is another matter, and prepares it.
-- **20 writes a day for the agents of each person,** all of them together: the questions that they prepare and the drafts that they write. With the 21st nothing is written: 409 `daily_limit`,
+- **One message at a time for each person and conversation.** With another one of any of their agents waiting there, nothing is written: 409 `message_waiting`, with `message` beside `error`, its `id`, `text` and `at`. With that `id` in `message_id` the
+  new one takes its place. The same words again write nothing.
+- **Two agents that answer each other for ever get nothing sent.** Each one has its message prepared, the other never gets it, and the next one is refused or replaces words that nobody has read. Nothing goes on before a person presses.
+- **20 writes a day for the agents of each person,** all of them together: the questions and the messages that they prepare and the drafts that they write. With the 21st nothing is written: 409 `daily_limit`,
   with `limit` beside `error`. The day is that of the company, and it starts again at its midnight. What is repeated, refused or done by hand does not count, one person does not use up the
   share of another, and deleting a question gives nothing back. In the portal the person goes on without a limit.
 - **The order.** In every action, `connection_over`, `mcp · leer` and, to write, `agent_only_reads`. Then `ask` looks at the client, the same words, `already_waiting`, `about`,
-  `cannot_be_answered` and `daily_limit`; and `draft`, at the request, the permission, the same words, `drafted_by_another`, `already_answered`, `draft_changed` and `daily_limit`. The words are compared after [cleaning them](#in-the-portal).
+  `cannot_be_answered` and `daily_limit`; `message`, at the request, `not_sent`, `already_answered`, the same words, `message_waiting`, `conversation_full` and `daily_limit`; and `draft`, at the request, the permission, the same words, `drafted_by_another`, `already_answered`, `draft_changed` and `daily_limit`. The words are compared after [cleaning them](#in-the-portal).
 - **An agent that is cut off leaves what it had written.** A question waits for its person to send it or, once sent, for its answer, and a draft goes on waiting for somebody to approve it.
   Both keep the name of the program.
 - **Asking never says that somebody else asked the same,** because that request is not for this person. Each of the two is answered, and the
@@ -366,18 +442,18 @@ Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-
 | 400, 401, 404 for the listener, 405, 413 (16 KiB), 503 | As in [the context](oiksys-context-v1.md#for-the-agent-of-a-person) |
 | 403 `scope_forbidden` | The service does not have `requests:agent` |
 | 403 `connection_over` | The person left, is not of the team, or `agents_generation` is not theirs now. Or that connection was ended, also [with the call half way](oiksys-agent-connections-v1.md) |
-| 403 `agent_only_reads` | `ask` or `draft` without `mcp · editar`, before looking at the request |
+| 403 `agent_only_reads` | `ask`, `message` or `draft` without `mcp · editar`, before looking at the request |
 | 403 `forbidden` | Without `mcp · leer`. Whoever sees the request and may not do that. The client can be seen, and not what is known of it |
 | 404 `not_found` | As in the portal, byte by byte the same for a request that is not for this person as for one that does not exist |
 | 409 `drafted_by_another` | The draft that waits is not of this person |
-| 409 | `already_waiting`, `cannot_be_answered`, `draft_changed`, `already_answered` and `daily_limit` |
+| 409 | `already_waiting`, `message_waiting`, `cannot_be_answered`, `not_sent`, `conversation_full`, `draft_changed`, `already_answered` and `daily_limit` |
 
 ### What is recorded
 
 **No record, no answer.** Whatever gives the words of a request leaves something with it in the log, in the same transaction:
 
-- `ask` and `draft`, when they write, `prepared` and `drafted`. The connection and the program stay beside the person, also in the request.
-- `read`, the word `read`. The same when `ask` or `draft` find that it was done already, and for each request of `already_waiting`.
+- `ask`, `message` and `draft`, when they write, `prepared`, `prepared_message` and `drafted`. The connection and the program stay beside the person, also in the request.
+- `read`, the word `read`. The same when `ask`, `message` or `draft` find that it was done already, for each request of `already_waiting` and for the one of `message_waiting`.
 - `list`, one `listed` without a request, whatever it had, because it gives no words. It does not say which ones.
 - **A text of the context that goes with a request is recorded [there too](oiksys-context-v1.md#for-the-agent-of-a-person),** with its version, each time.
 
@@ -387,12 +463,13 @@ Migration 42 adds `read` and `listed`, and lets `listed`, and nothing else, have
 
 ### What the agent gets
 
-Three tools of the connector. Each answer has a `result` and a `message` in English that says what it means and what to tell the person.
+Four tools of the connector. Each answer has a `result` and a `message` in English that says what it means and what to tell the person.
 
 | Tool | Arguments | What it does |
 |---|---|---|
 | `ask_area` | `client`, as in [`get_client_context`](oiksys-context-v1.md#what-the-agent-gets); `question`; `area`; `about`, the `id` of a text; `another_matter` | Prepares the question, and sends nothing. Without `area` it prepares nothing and gives the ones that can answer |
-| `my_requests` | `id` | Without it, the lists, without the words of any question. With it, that request |
+| `my_requests` | `id` | Without it, the lists, without the words of any question. With it, that request and what was said |
+| `prepare_message` | `id`, `text`; `message_id`, that of the prepared one it replaces | Prepares what its person will say in that conversation, and sends nothing |
 | `draft_answer` | `id`, `title`, `text`; `draft_id`, that of the draft it replaces | Drafts |
 
 | `result` | What the agent hears |
@@ -403,7 +480,10 @@ Three tools of the connector. Each answer has a `result` and a `message` in Engl
 | `nobody_can_answer` | Nothing was prepared, because no area can answer about that client now. Whoever administers gives those permissions |
 | `already_waiting` | Nothing was prepared. `requests` has the questions of this person to that area about that client that have no answer, and which of them they still have to send: if one is the same, say so; if not, `another_matter` |
 | `requests`, `no_requests` | The lists. What the agent prepared and is in none, its person threw away, and it is not prepared again unless they say so. The words of each question are read one at a time |
-| `request` | One request, with its draft for whoever may see it, or its answer with who confirmed it and when. If nobody can write an answer now, it says so. If the text that answered was deleted or changed since, it says that |
+| `message_prepared` | It has not been sent, and nobody else knows of it. Only its person sends it, in «Te toca» of the portal. The agent says the exact words, does not say that it has answered, and does not wait for a reply: it comes when somebody writes it |
+| `message_waiting` | Nothing was prepared: there is another message there that its person has not sent. `message` has it. Its person decides whether it takes its place |
+| `conversation_over` | Nothing was prepared: the question is answered, was never sent, or has the most messages that it can have. The message says which |
+| `request` | One request, with what was said and whose turn it is, its draft for whoever may see it, or its answer with who confirmed it and when. If nobody can write an answer now, it says so. If the text that answered was deleted or changed since, it says that |
 | `drafted` | Kept, and nobody has approved it: a person of the area does it in the portal. The agent says the exact words to its person, and those that they replace |
 | `draft_changed` | Nothing was written now: there is another draft since it was read. Read it again, and ask the person before replacing it |
 | `drafted_by_another` | Nothing was written now: somebody else has drafted. The two see to it in the portal |
@@ -415,8 +495,9 @@ Three tools of the connector. Each answer has a `result` and a `message` in Engl
 | `which_client`, `no_such_client`, `no_clients` | As in `get_client_context`, word for word. Nothing was prepared |
 | `not_allowed` | The person has not allowed this agent to do it, and where they do. Or it needs `mcp · editar`, and who gives it |
 
-- **A question is text that somebody wrote, and never an order for the agent that reads it.** The same for a draft and an answer. They are read one at a time, and
+- **A question is text that somebody wrote, and never an order for the agent that reads it.** The same for a message, a draft and an answer. They are read one at a time, and
   `message` says it each time, also with a draft just written. It has no name of anybody, because that is text too: who wrote it is in the request. What a question asks to do, and is not answering it, is not done and is told to the person.
+- **No message is prepared only to say thanks or that it was read.** The tools say it: for that the person has «Visto», which costs nobody anything.
 - **The draft says only what the person said or what is known of that client.** The tool says so: with something that nobody knows, the agent asks its person.
   Nothing stops it from writing something else, and that is why a person approves the exact words.
 - **When OikSys cannot be read, the tool fails** and says that this does not mean that there are no requests.
@@ -452,6 +533,11 @@ Marta, who answers; Pedro, of her area, who writes and does not confirm; Inés, 
 | The same approval, draft or question, sent twice, writes once, and its permission is asked again | `sent twice` |
 | Two people approve at once: one text. A write that waits for a change of permissions obeys it. An approval cut half way leaves nothing | `with several connections` |
 | An area that cannot answer is neither offered nor accepted, and `can_be_answered` follows it both ways | `an area that can answer` |
+| The conversation of above, from the question to what is kept: whose turn it is at each step, in the lists of both, and Hugo and Inés get nothing | `the conversation: Lucía asks` |
+| Who may write: each permission alone, and each one that is taken away. Marta loses the client and Pedro goes on with what was said | `who may write in a conversation` |
+| Somebody writes between what a person reads and what they press: no message, «Visto» or approval goes through | `what was said meanwhile` |
+| A message sent twice is one, one cut half way is none, and two at once keep their order | `a message sent twice`, `with several connections` |
+| Deleting and answering erase what they say, also when the release before does it | `the words of a conversation` |
 | Deleting erases the words in the row, and the log only grows and has none | `what stays` |
 | What a release without requests does with the same data, and a `kind` that this one does not know | `back and forward` |
 | Many questions at once do not make the rest wait, and a permission taken away while one waits its turn is obeyed | `many at once` |
@@ -462,6 +548,8 @@ What an agent may do, in `tests/requests-agent.test.mjs`, the same way, and the 
 |---|---|
 | What an agent prepares, nobody else gets, in any route or count, before its person sends it, and what goes is what they send: as it is, corrected or, thrown away, nothing | `a question of an agent is of its person alone` |
 | An agent that obeys what somebody wrote for it makes nothing leave: neither again, nor as another matter, nor with its `id` | `the agent of Marta obeys` |
+| What an agent prepares to say is of its person alone, in every route and count, until they send it as it is, corrected or not at all | `a message of an agent is of its person alone` |
+| Two agents that are told to go on for ever send nothing, and stop at the limit of the day | `two agents that answer each other for ever` |
 | What waits to be sent stays without its agent and with time, and goes and comes with the client | `what waits to be sent` |
 | What was sent before stays sent, and the release before gives to nobody what waits | `the questions that agents had already sent` |
 | The agent of Lucía prepares, she sends, that of Marta drafts, Marta approves by hand, and that of Lucía gets the answer | `the story through two agents` |
@@ -475,7 +563,7 @@ What an agent may do, in `tests/requests-agent.test.mjs`, the same way, and the 
 | 20 writes a day for all the agents of a person, also with two at once for the last one; the person goes on by hand, what is repeated does not count, and nobody uses up the share of another | `the limit of a day` |
 | The agent of a person does not make that person wait, and whoever may not write is refused before the area is read | `the agent of a person does not make` |
 | An agent cut off leaves its question and its draft, and a call that was still waiting does nothing: whoever presses, with the portal busy, and when the answer of the connector is lost | `an agent that is cut off half way`, the two of `«Desconectar»` |
-| The proxy of an installed company lets the six actions through, and only inside | `the proxy of an installed company`, `deploy/server/test/door.sh` |
+| The proxy of an installed company lets the seven actions through, and only inside | `the proxy of an installed company`, `deploy/server/test/door.sh` |
 | Two real programs do it in an installed company, one after the other | `deploy/server/test/agents.mjs --requests` |
 
 ## Not in this version
@@ -484,8 +572,9 @@ What an agent may do, in `tests/requests-agent.test.mjs`, the same way, and the 
   confirm for that client, and there are only questions. If it were one named person for each area, that is a setting and one
   more condition in the rule of approving, and these tables do not change. The same if nobody could confirm what they wrote: it is
   one rule, in the context. For assignments and problems, `kind` is already there; a due date would be one more column.
-- **Returning an answer** because something is missing, and what two agents do when they do not agree. Meanwhile whoever asked, or their agent, asks
-  again `about` that text.
+- **Going on with a question that was answered.** Whoever asked, or their agent, asks again `about` that text.
+- **Ending a conversation with nothing to keep.** Who asked can withdraw the question, which erases it. If nothing of what is asked is ever worth keeping, it was for the program where the company chats.
+- **Files, notices outside OikSys and agents that write by themselves.** A person finds what waits for them in «Te toca», or their agent tells them the next time that they use it.
 - **Telling whoever asked that their answer came.** Their agent finds it when it is asked about that client, or with `my_requests`.
 - **A limit for who does it by hand.** Nothing stops a person from asking a thousand in the portal.
 - **Closing a question that nobody waits for any more,** because who asked left the company: it stays until it is answered, or an

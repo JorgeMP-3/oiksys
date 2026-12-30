@@ -1,13 +1,15 @@
-// One request (oiksys.requests.v1): somebody asks an area something about a client, somebody of that area drafts the answer and
-// approves it, and it is one more text of what is known of that client (oiksys.context.v1). It has no answers and no permissions
-// of its own: who may do what is asked to the context, on every request, in the same transaction that reads or writes.
+// One request (oiksys.requests.v1): somebody asks an area something about a client, they go back and forth until it is clear, somebody
+// of that area drafts the answer and approves it, and it is one more text of what is known of that client (oiksys.context.v1). It has no
+// answers and no permissions of its own: who may do what is asked to the context, on every request, in the same transaction that reads or writes.
 import { createHash, randomUUID } from "node:crypto";
 import { ContextError, LINES, MAX_TEXT, MAX_TITLE, exactly, fail, invalid, iso, mayConfirm, plain } from "./context.mjs";
 import { CLIENT_ID } from "./clients.mjs";
 import { UUID } from "./roles.mjs";
 
-// What the agents of one person may write in a day, all of them together: questions and drafts. By hand there is no limit.
+// What the agents of one person may write in a day, all of them together: questions, messages and drafts. By hand there is no limit.
 export const REQUESTS_SCHEMA = "oiksys.requests.v1", MAX_QUESTION = 1000, LISTED = 100, AGENT_WRITES = 20;
+// How long a message is, and how many a conversation has: one that needs more is for speaking, and what comes out of it is kept.
+export const MAX_MESSAGE = 1000, MESSAGES = 40;
 const CHOICES = ["new", "replaces", "still_right"];
 // What this release knows how to answer. Another one is as if it did not exist, so that going back from a later release is safe.
 export const KIND = "question";
@@ -21,10 +23,13 @@ const rules = ({ area, asked, access, drafted, wrote, owner, open }) => {
   const approves = answers && access.confirm, drafts = answers && access.edit;
   return { sees: asked || reaches, words, approves, drafts, draft: open && drafts && (!drafted || words), discard: open && approves && drafted, delete: asked || owner };
 };
+/** Whom a question waits for: `last`, the last thing said after it. Who asked, when somebody of the area wrote it and they have neither
+ * answered nor said «Visto». Nobody, once it is answered and before it is sent. */
+const turnOf = (row, last) => row.kind !== KIND || row.answered_by !== null ? null : last && last.person !== row.asked_by && last.position > row.seen_message ? "asker" : "area";
 export const sameWords = (row, { title, text }) => row.draft_title === title && row.draft_text === text;
-/** Stands for every text of a client, with its words: it changes when one is written, changed or deleted, and also when a backup
- * brings back the same version with others. */
-const known = (clientId, texts) => createHash("sha256").update(JSON.stringify([clientId, texts.map(({ view }) => [view.id, view.version, view.title, view.text]).sort()])).digest("base64url");
+/** Stands for what somebody has in front when they approve. Before the point, every text of the client, with its words: it changes when one is
+ * written, changed or deleted, and also when a backup brings back the same version with others. After it, the last thing that was said. */
+const known = (clientId, texts, last) => `${createHash("sha256").update(JSON.stringify([clientId, texts.map(({ view }) => [view.id, view.version, view.title, view.text]).sort()])).digest("base64url")}.${last ? last.id.slice(0, 18) : ""}`;
 const writes = (crowd, person) => crowd.some(one => one.id === person && one.may("context", "editar"));
 const NO_DRAFT = "draft_id=NULL, draft_title=NULL, draft_text=NULL, drafted_by=NULL, drafted_connection=NULL, drafted_program=NULL, drafted_at=NULL";
 /** The turns of whoever asks who is in an area, which is what takes longest here. One at a time for each person, so that many questions of
@@ -44,6 +49,10 @@ function turns(most) {
     },
   };
 }
+// The last thing said about each question of a list, `l`. Whether it waits for who asked, as `turnOf` says it. And whether an agent of a person has prepared something to say.
+export const LAST = "LEFT JOIN LATERAL (SELECT position, person, body, at FROM oiksys_request_messages m WHERE m.request_id = r.id AND m.sent ORDER BY m.position DESC LIMIT 1) l ON true";
+export const ASKED_BACK = "l.person <> r.asked_by AND l.position > r.seen_message";
+const OWN = person => `EXISTS (SELECT 1 FROM oiksys_request_messages o WHERE o.request_id = r.id AND o.person = ${person} AND NOT o.sent AND o.body IS NOT NULL)`;
 const refusedAsUnknown = error => { if (error instanceof ContextError) fail(404, "not_found"); throw error; };
 
 export class RequestStore {
@@ -128,12 +137,18 @@ export class RequestStore {
     const wanted = ids.filter(Boolean);
     return new Set(wanted.length ? (await tx.query("SELECT id FROM oiksys_context WHERE id = ANY($1)", [wanted])).map(row => row.id) : []);
   }
+  /** What was said after the question, in order, and what an agent of this person prepared to say. That one is of nobody else. */
+  async said(tx, me, id) {
+    const rows = await tx.query("SELECT * FROM oiksys_request_messages WHERE request_id=$1 AND body IS NOT NULL AND (sent OR person=$2) ORDER BY position", [id, me.id]);
+    const messages = rows.filter(row => row.sent);
+    return { messages, last: messages.at(-1) ?? null, prepared: rows.find(row => !row.sent) ?? null };
+  }
   /** `crowd`: the people of the area, when whoever calls has them already. */
   async one(tx, me, id, crowd = null) {
-    const found = await this.open(tx, me, id), { row, may, access } = found, answered = row.answered_by !== null;
+    const found = await this.open(tx, me, id), { row, may, access } = found, answered = row.answered_by !== null, { messages, last, prepared } = await this.said(tx, me, id), turn = turnOf(row, last);
     const [text] = answered ? await this.context.texts(tx, row.client_id, row.text_id) : [];
     const [gone] = answered && !text ? await tx.query("SELECT person, at FROM oiksys_context_deletions WHERE id=$1", [row.text_id]) : [];
-    const who = await this.context.people(tx, [row.asked_by, row.drafted_by, row.answered_by, gone?.person]);
+    const who = await this.context.people(tx, [row.asked_by, row.drafted_by, row.answered_by, gone?.person, ...messages.map(one => one.person)]);
     const approves = may.approves && !answered, texts = approves ? await this.context.texts(tx, row.client_id) : [];
     if (!answered) crowd ??= approves ? await this.crowd(tx, row.client_id, null, null, me.ahead) : await this.crowd(tx, row.client_id, row.area, row.drafted_by, me.ahead);
     const [about] = row.kind === PREPARED && row.about ? await this.context.texts(tx, row.client_id, row.about) : [];
@@ -143,10 +158,13 @@ export class RequestStore {
       answer: answered ? { by: who(row.answered_by), at: iso(row.answered_at), choice: row.choice, version: row.text_version,
         text: text?.view ?? null, deleted: gone ? { by: who(gone.person), at: iso(gone.at) } : null } : null,
       can_be_answered: answered ? null : this.answers(crowd, row.area, row.asked_by, row.drafted_by),
-      may: { draft: may.draft, discard: may.discard, approve, delete: may.delete },
+      turn, messages: messages.map(one => ({ id: one.id, by: who(one.person), at: iso(one.at), text: one.body, program: one.program })),
+      seen_at: last && row.seen_message === last.position ? iso(row.seen_at) : null,
+      prepared_message: prepared && { id: prepared.id, text: prepared.body, program: prepared.program, at: iso(prepared.at), behind: (last?.position ?? 0) >= prepared.position },
+      may: { draft: may.draft, discard: may.discard, approve, delete: may.delete, write: turn !== null && messages.length < MESSAGES, seen: turn === "asker" && row.asked_by === me.id },
       // What its person needs in front to send it: who is going to read it now, and the title of the text it is about.
       ...(row.kind === PREPARED ? { to_send: { people: (await this.inside(tx, crowd, [row.area], me.id))(row.area), about_title: about?.view.title ?? null } } : {}),
-      ...(Object.values(approve).includes(true) ? { review: { known: known(row.client_id, texts), readers: crowd.length, texts: texts.map(one => one.view) } } : {}) };
+      ...(Object.values(approve).includes(true) ? { review: { known: known(row.client_id, texts, last), readers: crowd.length, texts: texts.map(one => one.view) } } : {}) };
   }
 
   /** `after`: where each list goes on, `[asked_at, id]` of the last one that was given, or null to start. `client`: only what is of that one. */
@@ -158,18 +176,24 @@ export class RequestStore {
       // Only what this person may see leaves the database, so neither a count nor the time it takes says that there is something else.
       const select = (where, [asked, id], [than, order], clients, ...values) => pick(KIND, where, [asked, id], [than, order], clients, ...values);
       const pick = (kind, where, [asked, id], [than, order], clients, ...values) => tx.query(`SELECT r.*, c.name AS client_name, count(*) OVER ()::int AS total,
-        EXISTS (SELECT 1 FROM oiksys_context k WHERE k.client_id = r.client_id) AS has_texts FROM oiksys_requests r
-        JOIN oiksys_clients c ON c.id = r.client_id WHERE r.kind='${kind}' AND r.deleted_at IS NULL AND r.client_id = ANY($1) AND ($2::bigint IS NULL OR (r.asked_at, r.id) ${than} ($2::bigint, $3::uuid))
-        AND ${where} ORDER BY r.asked_at ${order}, r.id ${order} LIMIT ${LISTED}`, [clients, asked, id, ...values]);
+        EXISTS (SELECT 1 FROM oiksys_context k WHERE k.client_id = r.client_id) AS has_texts, l.position, l.person, l.body, l.at AS said_at, ${OWN("$" + (4 + values.length))} AS to_say
+        FROM oiksys_requests r JOIN oiksys_clients c ON c.id = r.client_id ${LAST} WHERE r.kind='${kind}' AND r.deleted_at IS NULL AND r.client_id = ANY($1) AND ($2::bigint IS NULL OR (r.asked_at, r.id) ${than} ($2::bigint, $3::uuid))
+        AND ${where} ORDER BY r.asked_at ${order}, r.id ${order} LIMIT ${LISTED}`, [clients, asked, id, ...values, me.id]);
       const mine = await select("r.asked_by=$4", after.mine ?? [null, null], ["<", "DESC"], reads, me.id);
       const theirs = role === null ? [] : await select("r.area=$4 AND r.asked_by<>$5 AND r.answered_by IS NULL", after.to_answer ?? [null, null], [">", "ASC"],
         reads.filter(id => edits.has(id) || confirms.has(id)), role, me.id);
       // What their agents wrote and they have not sent. It is apart: nobody has been asked.
       const prepared = await pick(PREPARED, "r.asked_by=$4", [null, null], [">", "ASC"], reads, me.id);
-      const who = await this.context.people(tx, [...mine, ...theirs, ...prepared].flatMap(row => [row.asked_by, row.drafted_by, row.answered_by])), about = await this.existing(tx, [...mine, ...theirs, ...prepared].flatMap(row => [row.about, row.text_id]));
-      // Whether this person can take it further now: write the answer, approve the draft there is, or say that a text already answers.
-      const turn = row => confirms.has(row.client_id) && (row.draft_id !== null ? mayConfirm({ confirm: true }, me.id, row.drafted_by) : row.has_texts) || edits.has(row.client_id) && row.draft_id === null;
-      const view = row => ({ ...this.base(row, { id: row.client_id, name: row.client_name }, who, about), your_turn: row.asked_by !== me.id && turn(row),
+      // Of what this person asked, what waits for them. It is among theirs too, which may have a hundred newer ones.
+      const back = await select(`r.asked_by=$4 AND r.answered_by IS NULL AND (${ASKED_BACK} OR ${OWN("$4")})`, [null, null], [">", "ASC"], reads, me.id), every = [...mine, ...theirs, ...prepared, ...back];
+      const who = await this.context.people(tx, every.flatMap(row => [row.asked_by, row.drafted_by, row.answered_by, row.person])), about = await this.existing(tx, every.flatMap(row => [row.about, row.text_id]));
+      // Whether somebody of the area can take it further now: write the answer, approve the draft there is, or say that a text already answers.
+      const can = row => confirms.has(row.client_id) && (row.draft_id !== null ? mayConfirm({ confirm: true }, me.id, row.drafted_by) : row.has_texts) || edits.has(row.client_id) && row.draft_id === null;
+      // After asking back there is nothing to do, but with an answer that was written since: that one is for whoever approves.
+      const theirTurn = row => (turnOf(row, row.person && row) === "area" || row.draft_id !== null && row.drafted_at >= row.said_at) && can(row);
+      const view = row => ({ ...this.base(row, { id: row.client_id, name: row.client_name }, who, about), turn: turnOf(row, row.person && row), prepared_message: row.to_say,
+        last: row.person && { by: who(row.person), at: iso(row.said_at), text: row.body },
+        your_turn: row.answered_by === null && (row.to_say || (row.asked_by === me.id ? turnOf(row, row.person && row) === "asker" : theirTurn(row))),
         answered: row.answered_by && { by: who(row.answered_by), at: iso(row.answered_at), text_id: about.has(row.text_id) ? row.text_id : null } }), more = rows => (rows[0]?.total ?? 0) - rows.length;
       // In the page of a client, whoever asked reads who can answer now: of one client, its people are looked at once.
       const waiting = client === null ? [] : mine.filter(row => row.answered_by === null), crowd = waiting.length ? await this.crowd(tx, client) : [];
@@ -177,7 +201,8 @@ export class RequestStore {
       const own = client === null ? view : row => ({ ...view(row), can_answer: waiting.includes(row) && this.answers(crowd, row.area, row.asked_by, row.drafted_by) ? inside(row.area) : [] });
       const next = rows => more(rows) ? `${rows.at(-1).asked_at}_${rows.at(-1).id}` : null;
       return { schema_version: REQUESTS_SCHEMA, mine: mine.map(own), more_mine: more(mine), next_mine: next(mine),
-        to_answer: theirs.map(view), more_to_answer: more(theirs), next_to_answer: next(theirs), to_send: prepared.map(view), more_to_send: more(prepared) };
+        to_answer: theirs.map(view), more_to_answer: more(theirs), next_to_answer: next(theirs), to_send: prepared.map(view), more_to_send: more(prepared),
+        to_reply: back.map(view), more_to_reply: more(back) };
     });
   }
   async areasFor(me, clientId) {
@@ -194,12 +219,12 @@ export class RequestStore {
   // `me.agent`: the connection and the program of the agent that does it for this person. By hand, there is none.
   log(tx, me, id, action) { return tx.run("INSERT INTO oiksys_request_log (request_id, action, person, at, connection, program) VALUES ($1, $2, $3, $4, $5, $6)", [id, action, me.id, this.now(), me.agent?.connection_id ?? null, me.agent?.program ?? null]); }
 
-  /** Refuses an agent whose person has had that many questions and drafts written by agents today, the day of the company. It is counted in the log, which
+  /** Refuses an agent whose person has had that many questions, messages and drafts written by agents today, the day of the company. It is counted in the log, which
    * only grows: deleting a question gives nothing back. Under the lock, so two at once do not both pass. */
   async withinDay(tx, me) {
     if (!me.agent) return;
     const now = this.now(), today = this.context.day(now);
-    const wrote = await tx.query("SELECT at FROM oiksys_request_log WHERE person=$1 AND connection IS NOT NULL AND action IN ('prepared', 'asked', 'drafted') AND at > $2", [me.id, now - 26 * 3_600_000]);
+    const wrote = await tx.query("SELECT at FROM oiksys_request_log WHERE person=$1 AND connection IS NOT NULL AND action IN ('prepared', 'prepared_message', 'asked', 'drafted') AND at > $2", [me.id, now - 26 * 3_600_000]);
     if (wrote.filter(one => this.context.day(one.at) === today).length >= AGENT_WRITES) fail(409, "daily_limit", { limit: AGENT_WRITES });
   }
 
@@ -227,6 +252,53 @@ export class RequestStore {
     }
     await this.log(tx, me, id, me.agent ? "prepared" : "asked");
     return this.one(tx, me, id, crowd);
+  }
+  /** Somebody says something after the question. `message`: its identifier, which may be the one that their agent prepared. `last`: the last message
+   * that they had in front, which has to be the last one now. */
+  async say(tx, me, id, { message, text, last: seen }) {
+    const { row } = await this.open(tx, me, id), [own] = await tx.query("SELECT * FROM oiksys_request_messages WHERE id=$1", [message]);
+    if (row.kind === PREPARED) fail(409, "not_sent");
+    if (own) {
+      if (own.person !== me.id || own.request_id !== id) fail(404, "not_found");
+      if (own.body === null) fail(409, "message_gone");
+      if (own.sent) return own.body === text ? this.one(tx, me, id) : fail(409, "different_message");
+    }
+    const { last } = await this.said(tx, me, id), position = (last?.position ?? 0) + 1;
+    if (row.answered_by) fail(409, "already_answered");
+    if ((last?.id ?? null) !== seen) fail(409, "conversation_changed");
+    if (position > MESSAGES) fail(409, "conversation_full");
+    // Words that the person changed are theirs, and no longer of the agent.
+    if (own) await tx.run(`UPDATE oiksys_request_messages SET sent=true, position=$2, at=$3, body=$4, connection=CASE WHEN body=$4 THEN connection END, program=CASE WHEN body=$4 THEN program END WHERE id=$1`, [message, position, this.now(), text]);
+    else await tx.run("INSERT INTO oiksys_request_messages (id, request_id, person, body, position, sent, at) VALUES ($1, $2, $3, $4, $5, true, $6)", [message, id, me.id, text, position, this.now()]);
+    await this.log(tx, me, id, "sent_message");
+    return this.one(tx, me, id);
+  }
+  /** Throws away what their agent prepared to say. What was sent stays: somebody has read it. */
+  async unsay(tx, me, id, { message }) {
+    await this.open(tx, me, id);
+    const [own] = await tx.query("SELECT * FROM oiksys_request_messages WHERE id=$1 AND request_id=$2 AND person=$3", [message, id, me.id]);
+    if (!own) fail(404, "not_found");
+    if (own.sent) fail(409, "already_sent");
+    if (own.body !== null) {
+      await tx.run("UPDATE oiksys_request_messages SET body=NULL WHERE id=$1", [message]);
+      await this.log(tx, me, id, "discarded_message");
+    }
+    return this.one(tx, me, id);
+  }
+  /** «Visto»: who asked has read the last thing that was said, and it is the turn of the area again. It writes no message. */
+  async seen(tx, me, id, { last: seen }) {
+    const { row } = await this.open(tx, me, id);
+    if (row.asked_by !== me.id) fail(403, "forbidden");
+    if (row.kind === PREPARED) fail(409, "not_sent");
+    if (row.answered_by) fail(409, "already_answered");
+    const { last } = await this.said(tx, me, id);
+    if (last?.id !== seen) fail(409, "conversation_changed");
+    if (last.person === me.id) fail(403, "forbidden");
+    if (row.seen_message !== last.position) {
+      await tx.run("UPDATE oiksys_requests SET seen_message=$2, seen_at=$3 WHERE id=$1", [id, last.position, this.now()]);
+      await this.log(tx, me, id, "seen");
+    }
+    return this.one(tx, me, id);
   }
   async draft(tx, me, id, { draft_id: seen, title, text }) {
     const { row, may } = await this.open(tx, me, id);
@@ -266,7 +338,9 @@ export class RequestStore {
     if (row.draft_id !== seen) fail(409, "draft_changed");
     if (choice === "new" && !access.edit && !writes(await this.readers(tx, row.client_id, [row.drafted_by]), row.drafted_by)) fail(403, "forbidden");
     const texts = await this.context.texts(tx, row.client_id), target = texts.find(one => one.view.id === textId)?.view;
-    if (known(row.client_id, texts) !== saw) fail(409, "context_changed");
+    // «Perdona, la de desayunos», while they were reading it: the same answer is of another question now.
+    const now = known(row.client_id, texts, (await this.said(tx, me, id)).last);
+    if (now !== saw) fail(409, now.split(".")[0] === saw.split(".")[0] ? "conversation_changed" : "context_changed");
     if (choice !== "new" && !target) fail(404, "not_found");
     // The words that the text has already are not another version of it.
     const done = choice === "replaces" && sameWords(row, target) ? "still_right" : choice, kept = done === "new" ? randomUUID() : textId;
@@ -288,7 +362,7 @@ export class RequestStore {
   }
 }
 
-const ROUTE = /^\/api\/bff\/v1\/(?:clients\/([^/]+)\/request-areas|requests(?:\/([^/]+)(?:\/(draft|approve))?)?)$/;
+const ROUTE = /^\/api\/bff\/v1\/(?:clients\/([^/]+)\/request-areas|requests(?:\/([^/]+)(?:\/(draft|approve|seen)|\/(messages)\/([^/]+))?)?)$/;
 export const requestsRoute = path => ROUTE.test(path);
 export const uuid = value => typeof value === "string" && UUID.test(value) ? value.toLowerCase() : invalid();
 export const orNull = value => value === null ? null : uuid(value);
@@ -307,6 +381,18 @@ export const READS = {
   discard(body) {
     exactly(body, ["draft_id"]);
     return { draft_id: uuid(body.draft_id) };
+  },
+  say(body) {
+    exactly(body, ["text", "last"]);
+    return { text: plain(body.text, MAX_MESSAGE, LINES), last: orNull(body.last) };
+  },
+  unsay(body) {
+    exactly(body, []);
+    return {};
+  },
+  seen(body) {
+    exactly(body, ["last"]);
+    return { last: uuid(body.last) };
   },
   // Without a body, it erases it whatever its state is.
   remove(body) {
@@ -331,11 +417,11 @@ function goesOn(search) {
 }
 
 // What each route does with each method.
-const DOES = { draft: { PUT: "draft", DELETE: "discard" }, approve: { POST: "approve" }, request: { GET: "one", PUT: "ask", DELETE: "remove" }, list: { GET: "list" } };
+const DOES = { draft: { PUT: "draft", DELETE: "discard" }, messages: { PUT: "say", DELETE: "unsay" }, seen: { POST: "seen" }, approve: { POST: "approve" }, request: { GET: "one", PUT: "ask", DELETE: "remove" }, list: { GET: "list" } };
 
 /** As `handleContext`: `authorized(tx)` says who the person is now, inside the transaction that writes. The caller has checked the session, and `Origin` and CSRF in a write. */
 export async function handleRequests(store, { path, search, method, body, identity, authorized }) {
-  const [, clientId, given, step] = ROUTE.exec(path), reading = { id: identity.id, owner: identity.is_owner === true };
+  const [, clientId, given, own_, messages, message] = ROUTE.exec(path), step = own_ ?? messages, reading = { id: identity.id, owner: identity.is_owner === true };
   if (identity.is_guest !== false) fail(403, "forbidden");
   const listing = clientId === undefined && given === undefined;
   if (search && !listing) invalid();
@@ -349,9 +435,9 @@ export async function handleRequests(store, { path, search, method, body, identi
   }
   const id = uuid(given), answer = request => ({ schema_version: REQUESTS_SCHEMA, request });
   if (method === "GET") return answer(await own(identity.id, () => few(() => store.permissions.snapshot(tx => store.one(tx, reading, id)))));
-  const change = READS[write](await body());
+  const change = { ...READS[write](await body()), ...(messages ? { message: uuid(message) } : {}) };
   return own(identity.id, async () => {
-    const ahead = write === "ask" ? await store.aheadOfAsking(reading, change) : ["draft", "discard"].includes(write) ? await store.aheadOfDraft(reading, id) : null;
+    const ahead = write === "ask" ? await store.aheadOfAsking(reading, change) : ["draft", "discard", "say", "unsay", "seen"].includes(write) ? await store.aheadOfDraft(reading, id) : null;
     return store.db.tx(async tx => {
       await store.permissions.lock(tx);
       const me = await authorized(tx) ?? fail(403, "forbidden"), done = await store[write](tx, { id: identity.id, owner: me.is_owner === true, ahead }, id, change);
