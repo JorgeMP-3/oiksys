@@ -298,6 +298,24 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
 /** What goes first: a row past its day, or that somebody marked as urgent. */
 export const cannotWait = (one) => one.urgency === "late" || one.urgent;
 
+const DAY_MS = 86_400_000, daysTo = ({ due, today }) => (due ? Math.round((Date.parse(due + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / DAY_MS) : null);
+/**
+ * **The order of what waits, and the only place where it is.** First, what somebody cannot go on with until this person answers:
+ * what is late, for today or for tomorrow, by its day, and then what has no day. After it, their own work: what cannot wait, what
+ * is for today or goes wrong, and the rest by its day. Between two that are equal, the one that has waited longer.
+ */
+function turnOf(row) {
+  const days = daysTo(row), asked = row.kind === "decision" && row.source !== "unconfirmed";
+  if (asked && days !== null && days <= 1) return days < 0 ? 0 : 1 + days;
+  if (asked && days === null) return 3;
+  if (cannotWait(row)) return 4;
+  if (days === 0 || row.kind === "signal") return 5;
+  return days !== null ? 6 : row.source === "unconfirmed" ? 7 : 8;
+}
+const waitsSince = (row) => { const at = Date.parse(row.shows?.since ?? row.since ?? row.at ?? ""); return Number.isFinite(at) ? at : Infinity; };
+export const inOrder = (rows) => rows.map((row, i) => ({ row, i, turn: turnOf(row), due: row.due ?? "9", urgent: row.urgent ? 0 : 1, since: waitsSince(row) }))
+  .sort((a, b) => a.turn - b.turn || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) || a.urgent - b.urgent || (a.since === b.since ? 0 : a.since - b.since) || a.i - b.i).map(({ row }) => row);
+
 // Whose a row is: its client, or the ones of everything it brings together.
 const ownersOf = (row) => (row.client ? [row.client] : (row.ads ?? []).map((ad) => ad.client)).filter((one) => one?.id || one?.name);
 /**
@@ -348,7 +366,7 @@ export function byClient(lists, clients) {
     const each = row.client ? [idOf(row.client)] : (row.ads ?? []).map((ad) => idOf(ad.client));
     for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), label: row.label ?? t.sources[row.source], due: row.due, today: row.today, late: row.urgency === "late", urgent: row.urgent, place, href: row.inClient ?? null }]);
   };
-  for (const { rows } of lists.mine) for (const row of rows) say(row, "mine");
+  for (const row of flat(lists, "mine")) say(row, "mine");
   for (const row of lists.arrived) say(row, "arrived");
   return out;
 }
@@ -367,8 +385,8 @@ export const pageOf = ({ catalogue = [], person, can }, id) => {
   if (!mine || !href) return href;
   return can?.includes("own_permissions") ? href + (person?.id ? `?abre=${person.id}` : "") : null;
 };
-/** The rows of a view one after the other, as the arrows walk them. */
-export const flat = (lists, view) => (view === "mine" ? lists.mine.flatMap((group) => group.rows) : lists[view]);
+/** The rows of a view one after the other, as they are read and as the arrows walk them. */
+export const flat = (lists, view) => (view === "mine" ? inOrder(lists.mine.flatMap((group) => group.rows)) : lists[view]);
 
 /** The row the focus goes to when `key` leaves: the next one, the one before if it was the last, or null. */
 export function nextTo(rows, key) {

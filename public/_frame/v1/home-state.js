@@ -13,30 +13,42 @@ import { onTheWay, perform, pressOf, LEAVES, TOGETHER } from "./work-actions.js"
  * @param {string} [o.timeZone]  the company's: today is its day
  * @param {(key: string) => boolean} [o.writing]  whether somebody is writing in that row: it stays until they close it
  * @param {() => boolean} [o.calm]  whether nobody has touched the page since it opened: there is no finger to surprise
+ * @param {(row: object) => boolean} [o.later]  whether this person has left that row for later (later.js): it waits apart
  */
-export function createHome({ sources, send, address, timeZone, writing = () => false, calm = () => false, now = () => new Date() }) {
+export function createHome({ sources, send, address, timeZone, writing = () => false, calm = () => false, later = () => false, now = () => new Date() }) {
   const { track, ended } = onTheWay();
   const listeners = new Set(), place = () => placeOf(address.search());
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), together: false,
     busy: new Set(), problems: new Map(), done: null, gone: null, focus: null, read: null,
     // `only`: the client whose things are seen in «Te toca», by its key in `clientsIn`. `came`: it changes when the list has changed by itself.
     // `clients`: the ones of this person, or null while the page does not know them.
-    came: 0, clients: null };
+    // `lead`: the row that is in front while nobody has chosen another one. `aside`: the ones that have been answered and are about to be sent.
+    came: 0, clients: null, lead: null, aside: new Set() };
   let whole_ = listsOf([], { now: now(), timeZone }), lists = whole_;
   const ofOne = (all) => (state.only ? { ...all, mine: onlyOf(all.mine, state.only, state.clients) } : all);
   /** Whether a source has not answered yet: the list is not whole. */
   const waits = () => Object.values(state.sources).some((source) => source.kind === "loading");
   // `last`: the row that is open, or the last one that was, as it was seen: once it has gone, only here is its title.
   let last = null;
-  const inFront = () => { last = (state.open && find(state.open)) || last; };
+  const inFront = () => { last = (front() && find(front())) || last; };
+  /** The row in front: the one that is open or, in «Te toca», the first one. In «Avisos» somebody has to open it: having it in front is having read it. */
+  const front = () => (state.open && find(state.open) ? state.open : state.view === "mine" ? state.lead : null);
+  /** It does not change by itself in front of somebody. When it goes, the next one takes its place. */
+  const leading = (before) => {
+    const keys = state.view === "mine" ? flat(lists, "mine").map((row) => row.key) : [], at = before.indexOf(state.lead);
+    if (!state.together || calm() || at < 0) return keys.includes(state.lead) && state.together && !calm() ? state.lead : keys[0] ?? null;
+    return [state.lead, ...before.slice(at + 1), ...before.slice(0, at).reverse()].find((key) => keys.includes(key)) ?? keys[0] ?? null;
+  };
+  const waitsHere = (row) => !state.aside.has(row.key) && !(row.kind !== "notice" && later(row));
   const set = (change) => {
-    const { only, clients } = state;
+    const { only, clients } = state, before = flat(lists, "mine").map((row) => row.key);
     state = { ...state, ...change };
-    if (change.sources) whole_ = listsOf(rows(), { now: now(), timeZone });
+    if (change.sources || change.aside) whole_ = listsOf(rows().filter(waitsHere), { now: now(), timeZone });
     // With nothing left of that client, everything is seen again: an empty list would say that there is nothing to do. What
     // could not be read may be of that one: the list stays of it, says what is missing, and has its things when they are back.
     if (state.only && !waits() && !held().length && !lacks().missing.length && !flat(ofOne(whole_), "mine").length) state = { ...state, only: kept(""), came: state.came + 1 };
-    if (change.sources || state.only !== only || state.clients !== clients) lists = ofOne(whole_);
+    if (change.sources || change.aside || state.only !== only || state.clients !== clients) lists = ofOne(whole_);
+    state = { ...state, lead: leading(before) };
     inFront();
     for (const tell of listeners) tell();
   };
@@ -82,7 +94,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   // As many pages as there are on screen: a row of the second one is not gone because the first one is read again.
   const whole = async (id, pages = state.sources[id].pages ?? 1) => { let all = { rows: [], next: null, pages: 0 }; do all = { ...answered(await sources[id](all.next ?? undefined), all.rows), pages: all.pages + 1 }; while (all.next && all.pages < pages); return all; };
   /** The row where somebody is writing stays as it was, also when its source no longer sends it: closing it is theirs. `kept`: it goes with the next read, whatever it says. */
-  const holding = (id, answer) => { const row = state.open && writing(state.open) && readOf(state.open) === id && find(state.open); return row && !answer.rows.some(({ key }) => key === row.key) ? { ...answer, rows: [...answer.rows, { ...row, kept: true }] } : answer; };
+  const holding = (id, answer) => { const key = front(), row = key && writing(key) && readOf(key) === id && find(key); return row && !answer.rows.some(({ key }) => key === row.key) ? { ...answer, rows: [...answer.rows, { ...row, kept: true }] } : answer; };
   const unkept = (rows) => rows.filter((row) => !row.kept);
   // How many rows of each source have been finished from here.
   const finishedOf = new Map();
@@ -229,7 +241,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   function leftBy({ key, title }, action = "left") { if (!find(key)) set({ problems: with_(state.problems, key, null), gone: null, done: { key, action, title } }); }
   // The last answer that was sent about each row: the same one again is not another.
   const pressed = new Map();
-  /** An answer about a row as it is in front of them now, or what it lacks (pressOf). `seen`: the address of the picture that has loaded there. */
+  /** An answer about a row as it is in front of them now, or what it lacks (pressOf): also that it is not here any more. `seen`: the address of the picture that has loaded there. */
   const press = (key, answer, { words, seen } = {}) => pressOf(find(key), answer, { words, seen, last: pressed.get(key) });
   /** After an answer that never came: it reads again, and says whether it was saved. */
   async function check(key) {
@@ -263,7 +275,12 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   }
 
   return {
-    finished: track(finished), press,
+    finished: track(finished), press, front,
+    /** The rows that this person has left for later: they are not counted, and they can be brought back. */
+    later: () => rows().filter((row) => row.kind !== "notice" && !state.aside.has(row.key) && later(row)),
+    /** What has been answered is not in the list while it can still be undone; `again`, what was left for later has changed. */
+    aside: (key, on) => { const aside = new Set(state.aside); on ? aside.add(key) : aside.delete(key); set({ aside, ...(on ? { gone: null, done: null } : {}) }); },
+    again: () => set({ aside: state.aside }),
     start: track(start), load: track(load), fresh, go, act: track(act), check: track(check), reach: track(reach), find,
     state: () => state, waits,
     /** The two lists, with what is of one client when somebody has asked for it, or `whole`. */
