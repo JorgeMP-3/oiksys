@@ -52,20 +52,20 @@ test('search isolates adapter failures, timeouts and limits', async () => {
   assert.deepEqual(result.fuentes.map(x=>x.estado), ['error','error','parcial']);
   assert.equal(result.fuentes[2].resultados.length,10);
   assert.doesNotMatch(JSON.stringify(result),/private detail/);
-  assert.deepEqual(searchAdapters({}).map(a=>[a.fuente,a.capability]),SEARCH_SOURCES.map((id,i)=>[id,i ? null : 'bff.clientes@1']));
+  assert.deepEqual(searchAdapters({}).map(a=>[a.fuente,a.capability]),SEARCH_SOURCES.map((id,i)=>[id,i ? null : 'bff.my-clients@1']));
 });
 
 test('inaccessible clients and tools cannot affect results, ordering or partial status', async () => {
-  const allowedClient = {id:'cl_allowed', name:'Match visible · Río'};
-  const hiddenClients = Array.from({length:12}, (_, i) => ({id:`cl_hidden_${i}`, name:`Match hidden ${i} · Río`}));
+  const allowedClient = {id:'cl_' + '1'.repeat(26), name:'Match visible · Río'};
+  const hiddenClients = Array.from({length:12}, (_, i) => ({id:'cl_' + String(i + 20).padStart(26, '0'), name:`Match hidden ${i} · Río`}));
   const tool = (id, title) => ({id, titulo:title, ruta:`/m/${id}/`, publicacion:{nivel:'general'}});
   const allowedTool = tool('00000000-0000-4000-8000-000000000010', 'Match visible · Río');
   const hiddenTools = Array.from({length:12}, (_, i) => tool(`00000000-0000-4000-8000-${String(i + 20).padStart(12, '0')}`, `Match hidden ${i} · Río`));
   const run = async includeHidden => {
     const permissions = {
-      snapshot: fn => fn({query: async () => includeHidden ? [...hiddenClients, allowedClient] : [allowedClient]}),
+      snapshot: fn => fn({query: async sql => !/FROM oiksys_clients\b/.test(sql) ? [] : includeHidden ? [...hiddenClients, allowedClient] : [allowedClient]}),
       checkCatalogue: async () => {},
-      clients: async person => ({clientes: person === ANA ? [allowedClient.id] : []})
+      clients: async person => ({todos: false, clientes: person === ANA ? [allowedClient.id] : []})
     };
     const tools = {published: async () => includeHidden ? [...hiddenTools, allowedTool] : [allowedTool]};
     const toolPermission = async (person, id) => person === ANA && id === allowedTool.id;
@@ -210,7 +210,9 @@ test('of the team, whoever administers finds everybody; the rest, only who admin
   assert.deepEqual((await found(OWNER, 'vidal')).map(({titulo, contexto, url}) => [titulo, contexto, url]), [['Ana Vidal', label('paid'), `/equipo/?abre=${ANA}`], ['Bea Vidal', label('paid'), `/equipo/?abre=${BEA}`]]);
   assert.deepEqual((await found(OWNER, label('paid'))).map(one => one.titulo), ['Ana Vidal', 'Bea Vidal'], 'also by what they do');
   assert.deepEqual(await found(ANA, 'vidal'), []);
-  assert.deepEqual(await found(ANA, 'roble'), [{tipo:'persona', id:OWNER, titulo:'Marta Roble', administra:true, url:'/next/guias/?abrir=falta'}]);
+  // Whoever does not administer gets the name that they already read wherever a permission is missing: no identifier, and no photo, whose address has it.
+  await f.server.db.run("INSERT INTO oiksys_photos (user_id, id, png, width, height, at) VALUES ($1, 'b0000000-0000-4000-8000-000000000002', $2, 1, 1, 0)", [OWNER, Buffer.from('png')]);
+  assert.deepEqual(await found(ANA, 'roble'), [{tipo:'persona', titulo:'Marta Roble', administra:true, url:'/next/guias/?abrir=falta'}]);
   // The address of a photo, for whoever has one.
   await f.server.db.run("INSERT INTO oiksys_photos (user_id, id, png, width, height, at) VALUES ($1, 'b0000000-0000-4000-8000-000000000001', $2, 1, 1, 0)", [ANA, Buffer.from('png')]);
   assert.deepEqual((await found(OWNER, 'vidal')).map(one => one.foto), [`/api/bff/v1/people/${ANA}/photo/b0000000-0000-4000-8000-000000000001.png`, undefined]);
@@ -221,4 +223,13 @@ test('of the team, whoever administers finds everybody; the rest, only who admin
   assert.deepEqual((await found(OWNER, label('paid'))).map(one => one.titulo), ['Ana Vidal'], 'without access there is no role');
   await f.server.db.run("UPDATE role_assignments SET role='admin' WHERE user_id=$1", [BEA]);
   assert.deepEqual([await found(ANA, 'vidal'), (await found(OWNER, 'bea'))[0].fuera], [[], true], 'one who administered neither');
+  // With sixteen who administer, the ten of that list and no other: letter by letter nobody gets the eleventh.
+  for (let i = 10; i < 25; i++) { const id = `00000000-0000-4000-8000-0000000000${i}`;
+    await f.server.db.run("INSERT INTO oiksys_users (id, status, created) VALUES ($1, 'active', 0)", [id]);
+    await f.server.db.run("INSERT INTO identities (user_id, name, is_guest, last_login_at) VALUES ($1, $2, FALSE, 0)", [id, `Dora ${String.fromCharCode(55 + i)}`]);
+    await f.server.db.run("INSERT INTO role_assignments VALUES ($1, 'admin', $2, 0)", [id, OWNER]); }
+  const listed = (await (await f.request('/api/bff/v1/administrators', await f.signIn(ANA))).json()).administrators.map(({name}) => name);
+  assert.equal(listed.length, 10);
+  assert.deepEqual((await found(ANA, 'dora')).map(one => one.titulo), listed.filter(name => name.startsWith('Dora')));
+  assert.equal((await found(OWNER, 'dora')).length, 10, 'whoever administers has them all, ten at a time');
 });

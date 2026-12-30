@@ -2,7 +2,7 @@
 // and what it says of a source that is slow, that fails or that has too much.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { askedOf, createWaiting, FRESH } from "../public/_frame/v1/search-waiting.js";
+import { askedOf, createWaiting, FRESH, KEPT } from "../public/_frame/v1/search-waiting.js";
 import { MOST, inPlace, noteOf, resultsOf, together, withoutPages } from "../public/_frame/v1/search-model.js";
 import ES from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -90,6 +90,35 @@ test("what is old is read again when the person comes back to the box, and meanw
   assert.deepEqual(titles(own.find("factura", "m1")), [["tasks", ["Factura de diciembre"]]]);
 });
 
+test("what was read minutes ago is not found until it is read again, and it says that it is still looking", async () => {
+  const own = page();
+  own.find("factura", "m1");
+  await settled();
+  let arrive;
+  own.all["/api/tasks/v1/inicio"] = new Promise((done) => { arrive = done; });
+  // A slow application: what it said counts while it answers, and only so long.
+  own.later(FRESH);
+  own.waiting.refresh();
+  own.later(KEPT - FRESH - 1);
+  await settled();
+  assert.deepEqual([titles(own.find("factura", "m1")), own.find("factura", "m1").pending], [[["tasks", ["Factura de noviembre"]]], []]);
+  own.later(1);
+  assert.deepEqual([titles(own.find("factura", "m1")), own.find("factura", "m1").pending], [[], ["Tareas"]]);
+  arrive(work([]));
+  await settled();
+  assert.deepEqual([titles(own.find("factura", "m1")), own.find("factura", "m1").pending], [[], []]);
+  // The page left open for hours, with the box closed and also with it open.
+  for (const comes of [true, false]) {
+    const left = page();
+    left.find("factura", "m1");
+    await settled();
+    left.all["/api/tasks/v1/inicio"] = new Promise(() => {});
+    left.later(3 * 3600_000);
+    if (comes) left.waiting.refresh();
+    assert.deepEqual([titles(left.find("factura", "m1")), left.find("factura", "m1").pending.includes("Tareas")], [[], true]);
+  }
+});
+
 test("a slow source holds nobody back, and one that fails is not one that has nothing", async () => {
   let arrive;
   const own = page({ "/api/tasks/v1/inicio": new Promise((done) => { arrive = done; }), "/api/visits/v1/inicio": work([{ id: "9", title: "10:00 · Factura y firma", due: TODAY, client: { id: "cl_b" } }]) });
@@ -111,6 +140,12 @@ test("a slow source holds nobody back, and one that fails is not one that has no
   half.find("zzz", "m1");
   await settled();
   assert.deepEqual(half.find("zzz", "m1").partial, ["Tareas"]);
+  // An application that says of which clients something will not come: it is not «there is nothing».
+  const lacking = page({ "/api/tasks/v1/inicio": work([], { incomplete: ["cl_a"] }) });
+  lacking.find("zzz", "m1");
+  await settled();
+  const none = lacking.find("zzz", "m1");
+  assert.deepEqual([none.partial, noteOf({ total: 0, ...none }, S).text], [["Tareas"], `${S.empty}. ${S.partial} Tareas.`]);
 });
 
 test("each one says what it is, of whom and for when, and shows its picture", async () => {

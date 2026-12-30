@@ -18,7 +18,8 @@ import { visible } from "./typed.js";
 import W from "./es-work.js";
 import ES from "./es.js";
 
-export const FRESH = 30_000;
+// What was read more than KEPT ago says nothing any more: it is waited for, as the first time.
+export const FRESH = 30_000, KEPT = 5 * 60_000;
 // The rows of the portal itself are one group, and those of each application, another.
 const OWN = "inicio", t = W.home, s = ES.search;
 // As it is read: without what draws nothing, that would keep a word from being found.
@@ -55,7 +56,7 @@ export function askedOf(address, text, names) {
  * @param {() => unknown} o.changed  a source has answered
  */
 export function createWaiting({ data, read, pages, changed, now = Date.now }) {
-  // mark: with which permissions; at: since when; answers: what each source said; asked: the ones that have not answered yet.
+  // mark: with which permissions; at: since when; answers: what each source said, with the moment it was asked; asked: the ones that have not answered yet.
   let round = null;
   // text: what the applications were asked the last time; answers: what each one found, or null; names: of the clients, with their moment.
   let looked = null, names = null;
@@ -66,13 +67,13 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
   const sourceNames = (ids) => [...new Set(ids.map((id) => labelOf(id) ?? t.missingNames[id === "signals" ? "ads" : id] ?? s.groups.inicio))];
   const groupNames = (ids) => [...new Set(ids.map((id) => labelOf(id) ?? s.groups.inicio))];
 
-  /** Reads every source. `before`: what each one said with these same permissions, which counts until it answers again. */
+  /** Reads every source. `before`: what each one said with these same permissions, which counts until it answers again, KEPT at most. */
   function begin(mark, before = new Map()) {
     const { sources } = homeReads({ data: rest, read, pages }), mine = round = { mark, at: now(), answers: before, asked: new Set(Object.keys(sources)) };
     for (const [id, ask] of Object.entries(sources)) ask().catch((error) => (isAbsent(error) ? [] : null)).then((rows) => {
       if (round !== mine) return;
       mine.asked.delete(id);
-      mine.answers.set(id, rows);
+      mine.answers.set(id, { rows, at: mine.at });
       changed();
     });
   }
@@ -123,8 +124,8 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
 
   /** Looks through what waits for this person, and puts what it finds, and what it could not read, in `into`. */
   function waiting(text, mark, { found, failed, partial, pending }) {
-    if (round?.mark !== mark) begin(mark);
-    const { answers, asked } = round, said = [...answers.values()].filter(Boolean), told = (field) => said.flatMap((rows) => rows[field] ?? []);
+    if (round?.mark !== mark || (!round.asked.size && now() - round.at >= KEPT)) begin(mark);
+    const { asked } = round, answers = new Map([...round.answers].filter(([, { at }]) => now() - at < KEPT).map(([id, { rows }]) => [id, rows])), said = [...answers.values()].filter(Boolean), told = (field) => said.flatMap((rows) => rows[field] ?? []);
     const lists = listsOf(said.flat(), { now: new Date(now()), timeZone: data.time_zone }), words = wordsOf(text);
     // A group is shown whole: the one of the portal waits for its last source, which are all quick.
     const waits = new Set([...asked].filter((id) => !answers.has(id)).map(groupOf));
@@ -135,7 +136,7 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
       found.set(id, [...found.get(id) ?? [], { item, named: words.every((word) => title.includes(word)) }]);
     }
     failed.push(...sourceNames([...[...answers].filter(([, rows]) => rows === null).map(([id]) => id), ...told("missing")]));
-    partial.push(...sourceNames([...told("partial"), ...told("more").map(({ id }) => id)]));
+    partial.push(...sourceNames([...told("partial"), ...told("more").map(({ id }) => id), ...[...answers].filter(([, rows]) => rows?.lacking?.length).map(([id]) => id)]));
     pending.push(...groupNames([...waits]));
   }
 
