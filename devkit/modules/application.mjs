@@ -224,7 +224,8 @@ function readApplication(dir, name, policy, matrix) {
   // It goes out with an address that somebody accepted, or it is not installed. Without anything declared, there is no address to accept.
   check(app.wayOut ? outsideAddress(policy.outside, app.wayOut) : !("outside" in policy), field + ".outside");
   if ("private_outside" in policy) {
-    check(policy.private_outside === true && policy.outside?.startsWith("https://"), field + ".private_outside");
+    check(policy.private_outside === true && app.wayOut?.clave.de === "persona"
+      && policy.outside?.startsWith("https://"), field + ".private_outside");
   }
   const instances = policy.read_instances ?? {};
   check(object(instances) && Object.entries(instances).every(([key, value]) =>
