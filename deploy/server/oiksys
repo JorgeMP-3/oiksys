@@ -1046,6 +1046,8 @@ def main():
         action.add_argument("directory", type=Path)
         action.add_argument("--digest", help="SHA-256 recorded by the reviewer. Not for an application of the release")
         action.add_argument("--outside", help="the address of the program it goes out to, if it declares one")
+        action.add_argument("--private-outside", action="store_true",
+                            help="with the first --outside, use private-outside/<application>/ for HTTPS with personal keys")
     add.add_argument("--roles", required=True, nargs="+", help="eligible team roles, no grants")
     remove = commands.add_parser("remove-app", help="retire an application and revoke its grants")
     remove.add_argument("id")

@@ -1013,7 +1013,8 @@ class Installation(unittest.TestCase):
         docker = patch("subprocess.check_output", side_effect=node)
         docker.start()
         self.addCleanup(docker.stop)
-        args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"], outside=None)
+        args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"],
+                               outside=None, private_outside=False)
         shutil.copytree(SERVER / "test/cuts", args.directory)
         args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
         return module, args
@@ -1472,6 +1473,24 @@ class Installation(unittest.TestCase):
             self.assertFalse((state / ".application-change").exists())
             self.assertEqual((self.site / "modules/cuts" / module.MANIFEST).read_bytes(), before)
             self.assertNotIn("outside", module.policy(self.site)["cuts"])
+            self.assertIn("DNS público", output.getvalue())
+
+        # A first way out on update needs exactly the same choices as an add.
+        args.private_outside = True
+        with self.assertRaisesRegex(ValueError, "salida privada"):
+            self.ops["change_application"](args)
+        self.private_destination("cuts")
+        with patch.object(args, "private_outside", False), self.assertRaisesRegex(ValueError, "--private-outside"):
+            self.ops["change_application"](args)
+        self.assertNotIn("outside", module.policy(self.site)["cuts"])
+        self.assertFalse((state / "maintenance").exists())
+        self.confirm.side_effect = ["sí"]
+        with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+            module.prepare(state, "test", args)
+        self.assertIn("Salida privada a 10.10.30.12", output.getvalue())
+        self.assertNotIn("DNS público", output.getvalue())
+        staged = module.policy(state / ".application-change/site")["cuts"]
+        self.assertEqual((staged["outside"], staged["private_outside"]), (outside, True))
 
     def test_the_installer_refuses_every_character_that_the_portal_refuses_in_a_question(self):
         source = """import { legible } from "./src/characters.mjs"; const all = [];
@@ -1659,6 +1678,7 @@ class Installation(unittest.TestCase):
                 self.assertIn(block, before_ready)
                 self.assertIn("Mi perfil", before_ready)
                 if name == "plane-tasks":
+                    self.assertIn("DNS público", before_ready)
                     for step in manifest["servidor"]["salida"]["clave"]["pasos"]:
                         self.assertIn(step, unwrapped(details))
                         self.assertIn(step, unwrapped(before_ready))
@@ -2032,6 +2052,16 @@ class Installation(unittest.TestCase):
         with patch.object(args, "outside", "https://other.example.test/demo"), self.assertRaisesRegex(ValueError, "dirección"):
             module.prepare(state, "test", args)
         args.outside = None
+        with patch.object(args, "private_outside", True), self.assertRaisesRegex(ValueError, "DNS público"):
+            module.prepare(state, "test", args)
+        folder = self.private_destination()
+        for flag in (False, True):
+            with patch.object(args, "private_outside", flag), self.assertRaisesRegex(ValueError, "DNS público"):
+                module.prepare(state, "test", args)
+        self.assertEqual((self.site / "roles.json").read_bytes(), policy)
+        self.assertEqual(key.read_text(), "marked key")
+        self.assertFalse((state / "maintenance").exists())
+        shutil.rmtree(folder)
         self.confirm.return_value = "sí"
         pending = state / ".application-change"
         run = subprocess.run
@@ -2049,6 +2079,7 @@ class Installation(unittest.TestCase):
             for word in (previous_step, steps[0], "ficha de cada cliente"):
                 self.assertIn(word, unwrapped(output.getvalue()))
             self.assertIn("GET /{proyecto}/history", output.getvalue())
+            self.assertIn("DNS público", output.getvalue())
             self.assertNotIn("state: terminar", output.getvalue())
             (pending / "pages/dist").mkdir(parents=True)
             (pending / "pages/dist/page").write_text("after")
@@ -2108,10 +2139,94 @@ class Installation(unittest.TestCase):
         args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
         refused(good, "Quita --outside")
 
+    def private_destination(self, name="plane-tasks", host="plane.example.test"):
+        folder = self.state / "private-outside" / name
+        folder.mkdir(parents=True)
+        (folder / "host").write_text(host + " 10.10.30.12")
+        shutil.copyfile("/etc/ssl/certs/ca-certificates.crt", folder / "root.crt")
+        return folder
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_private_route_requires_both_the_option_and_the_real_folder_before_install(self, *_):
+        module, args = self.going_out()
+        state = self.state
+        roles = (self.site / "roles.json").read_bytes()
+        self.setup.__globals__.update(revision=lambda: "test", compose=self.fail)
+
+        def refused(flag, reason):
+            args.private_outside = flag
+            with patch.object(module, "require_isolation", side_effect=AssertionError), redirect_stdout(StringIO()), \
+                    self.assertRaisesRegex(ValueError, reason):
+                self.ops["change_application"](args)
+            self.assertEqual((self.site / "roles.json").read_bytes(), roles)
+            self.assertEqual(module.installed(state), [])
+            for path in (state / ".application-change", state / "maintenance", self.way_out.KEYS):
+                self.assertFalse(path.exists())
+
+        wrong = self.private_destination("plane-task")
+        folder = wrong.with_name("plane-tasks")
+        refused(True, "salida privada")
+        lookup = Path.lstat
+
+        def unreadable(path):
+            if path == folder:
+                raise PermissionError()
+            return lookup(path)
+
+        with patch.object(Path, "lstat", unreadable):
+            refused(False, "salida privada")
+        for target in (wrong.with_name("missing"), wrong):
+            folder.symlink_to(target)
+            refused(False, "--private-outside")
+            refused(True, "salida privada")
+            folder.unlink()
+        folder.touch()
+        refused(False, "--private-outside")
+        refused(True, "salida privada")
+        folder.unlink()
+        self.private_destination()
+        refused(False, "--private-outside")
+        (folder / "root.crt").write_text("invalid")
+        refused(True, "salida privada")
+        shutil.copyfile(wrong / "root.crt", folder / "root.crt")
+        parent = folder.parent.rename(state / "elsewhere")
+        folder.parent.symlink_to(parent)
+        refused(True, "salida privada")
+        folder.parent.unlink()
+        parent.rename(folder.parent)
+        for entry in ("host", "root.crt"):
+            (folder / entry).unlink()
+            (folder / entry).symlink_to(wrong / entry)
+            refused(True, "salida privada")
+            (folder / entry).unlink()
+            shutil.copyfile(wrong / entry, folder / entry)
+        with patch.object(args, "outside", None):
+            refused(True, "--outside")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_company_key_refuses_a_private_destination_before_install(self, *_):
+        module, args = self.going_out()
+        args.directory, args.outside = REPO / "deploy/adverts", "https://graph.example.test"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        self.private_destination("adverts", "graph.example.test")
+        self.setup.__globals__.update(revision=lambda: "test", compose=self.fail)
+        for flag in (True, False):
+            args.private_outside = flag
+            with patch.object(module, "require_isolation", side_effect=AssertionError), redirect_stdout(StringIO()), \
+                    self.assertRaisesRegex(ValueError, "clave de empresa"):
+                self.ops["change_application"](args)
+            self.assertFalse((self.state / "maintenance").exists())
+            self.assertFalse((self.state / ".application-change").exists())
+            self.assertNotIn("adverts", module.policy(self.site))
+            self.assertEqual(module.installed(self.state), [])
+
     @patch("os.fchown")
     @patch("os.chown")
     def test_private_way_out_never_falls_back_to_public_dns(self, *_):
         module, args = self.going_out()
+        args.private_outside = True
         state = self.state
         folder = state / "private-outside/plane-tasks"
         folder.mkdir(parents=True)
@@ -2125,8 +2240,10 @@ class Installation(unittest.TestCase):
         (folder / "host").write_text(host)
         with patch.object(args, "outside", "http://plane.example.test/demo"), self.assertRaisesRegex(ValueError, "salida privada"):
             module.prepare(state, "test", args)
-        with redirect_stdout(StringIO()):
+        with redirect_stdout(StringIO()) as output:
             module.prepare(state, "test", args)
+        self.assertIn("Salida privada a 10.10.30.12", output.getvalue())
+        self.assertNotIn("DNS público", output.getvalue())
         module.apply(state, lambda *cmd: None)
         identity = state / "identity"
         identity.mkdir()
@@ -2166,6 +2283,12 @@ class Installation(unittest.TestCase):
         self.assertEqual((folder / "root.crt").read_bytes(), ca)
         module.configure(state, "test")
         self.assertEqual(module.read(overlay)["services"]["way-out-plane-tasks"]["extra_hosts"], service["extra_hosts"])
+        moved = folder.rename(folder.with_name("elsewhere"))
+        folder.symlink_to(moved)
+        with self.assertRaisesRegex(ValueError, "salida privada"):
+            self.ops["cold"].check_applications(state)
+        folder.unlink()
+        moved.rename(folder)
         shutil.rmtree(folder)
         with self.assertRaisesRegex(ValueError, "salida privada"):
             module.configure(state, "test")
@@ -2178,13 +2301,12 @@ class Installation(unittest.TestCase):
     def test_private_plane_and_the_company_reader_keep_separate_destinations(self, *_):
         module, args = self.going_out()
         state = self.state
-        private = state / "private-outside/plane-tasks"
-        private.mkdir(parents=True)
-        (private / "host").write_text("plane.example.test 10.10.30.12")
-        shutil.copyfile("/etc/ssl/certs/ca-certificates.crt", private / "root.crt")
-        with redirect_stdout(StringIO()):
+        self.private_destination()
+        args.private_outside = True
+        with redirect_stdout(StringIO()) as output:
             module.prepare(state, "test", args)
             module.apply(state, lambda *cmd: None)
+            args.private_outside = False
             args.directory = REPO / "deploy/adverts"
             args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
             args.outside = "https://graph.example.invalid"
@@ -2192,6 +2314,7 @@ class Installation(unittest.TestCase):
                 module.prepare(state, "test", args)
             args.outside = "https://graph.example.test"
             module.prepare(state, "test", args)
+            self.assertIn("DNS público", output.getvalue())
             module.apply(state, lambda *cmd: None)
         identity = state / "identity"
         identity.mkdir()
@@ -2222,12 +2345,22 @@ class Installation(unittest.TestCase):
             shutil.copytree(REPO / "deploy" / name, args.directory)
             file = args.directory / module.MANIFEST
             candidate = {**module.read(file), "descripcion": "Otras palabras."}
+            if name == "plane-tasks":
+                candidate["servidor"]["salida"]["rutas"].append({"metodo": "GET", "ruta": "/{proyecto}/history", "accion": "leer"})
             file.write_text(json.dumps(candidate))
             args.digest = module.digest(file.read_bytes(), args.directory / "server")
-            with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=True), \
+            with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), \
                     patch("sys.stdout.isatty", return_value=True), patch.object(module, "probe_service"):
                 self.ops["change_application"](args)
+            if name == "plane-tasks":
+                self.assertIn("Salida privada a 10.10.30.12", output.getvalue())
+                self.assertNotIn("DNS público", output.getvalue())
             self.assertEqual(module.read(self.site / "modules" / name / module.MANIFEST), candidate)
+            self.assertEqual((self.site / "roles.json").read_bytes(), roles)
+            self.assertEqual(module.read(state / module.OVERLAY)["services"], services)
+            # A code-only update also keeps the saved route, without a new approval.
+            with patch("builtins.input", side_effect=AssertionError), patch.object(module, "probe_service"), redirect_stdout(StringIO()):
+                self.ops["change_application"](args)
             self.assertEqual((self.site / "roles.json").read_bytes(), roles)
             self.assertEqual(module.read(state / module.OVERLAY)["services"], services)
 
@@ -2279,6 +2412,8 @@ class Installation(unittest.TestCase):
                         patch("sys.stdout.isatty", return_value=True), self.assertRaisesRegex(ValueError, "Sin confirmación"):
                     self.ops["change_application"](args)
                 self.assertIn("Inicio" if change == "place" else "limit=100", output.getvalue())
+                if change == "queries":
+                    self.assertIn("DNS público", output.getvalue())
                 compose.assert_not_called()
                 self.assertFalse(marker.exists())
                 self.assertEqual(installed.read_bytes(), before)

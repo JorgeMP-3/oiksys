@@ -89,6 +89,17 @@ test("an application only goes out by what it declares, to an address that someb
   assert.deepEqual(whole.map(text => text.split(" field ")[1]), ["roles.json applications.plane-tasks.outside", "roles.json applications.cita.outside"]);
 });
 
+test("the company reader refuses a private route even in a hand-written installation policy", async t => {
+  const dir = await tempDir(t, "company-policy-"), messages = [];
+  await put(dir, "adverts", JSON.parse(await readFile("deploy/adverts/oiksys-modulo.json")));
+  const read = extra => discover(dir, { ...example, applications: {
+    adverts: { roles: ["admin"], outside: "https://graph.example.test", ...extra },
+  } }, message => messages.push(message));
+  assert.deepEqual(read({}).map(app => app.id), ["adverts"]);
+  assert.deepEqual(read({ private_outside: true }).map(app => app.id), []);
+  assert.match(messages.at(-1), /applications\.adverts\.private_outside/);
+});
+
 test("the company reader declares the entire query, the network and the one picture origin", async () => {
   const panel = JSON.parse(await readFile("deploy/adverts/oiksys-modulo.json"));
   const declared = application(panel).wayOut;

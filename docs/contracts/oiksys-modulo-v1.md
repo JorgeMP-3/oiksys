@@ -167,7 +167,9 @@ and `dueno` as above, and:
   key](oiksys-way-out-v1.md#5-how-a-key-arrives).
 - In `roles.json`, beside its `roles`, one with `salida` has `outside`, the address that whoever installs accepted. Without it, or
   with one that does not fit what it declares, the application is left out. A [private HTTPS destination](oiksys-way-out-v1.md#private-https-destinations)
-  also has `private_outside: true`, written by the installer. No other value is valid, including on a lab HTTP address.
+  also has `private_outside: true`, written by the installer when the operator chooses `--private-outside`.
+  This field is valid only for HTTPS with a personal key. The catalogue rejects any other value and any
+  use with a company key or a lab HTTP address.
 - `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats. `inicio` also gets a `POST` when its rows
   [can be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application).
   [Installed applications](oiksys-work-v1.md#installed-applications) says what the first two answer. The portal asks for them only with
