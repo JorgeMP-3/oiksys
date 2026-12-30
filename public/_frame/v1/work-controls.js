@@ -170,21 +170,25 @@ export const askEnd = (close, yes) => html`<div class="ok-ask-end">${button({ la
 const narrow = matchMedia("(max-width: 45rem)");
 /** Whether this is a screen of one column, as a phone has. */
 export const isNarrow = () => narrow.matches;
+const stacked = matchMedia("(max-width: 59.99rem)");
+/** Whether what opens in Inicio takes the page: the list and the one that leads do not fit side by side (home.css). */
+export const isStacked = () => stacked.matches;
 /**
  * On a phone what opens takes the place of the list. It starts at its beginning, wherever the list was, and the list comes
  * back where it was. The browser is told not to do it as well, because it would leave one at the height of the other.
  * Its height is noted while it moves: when something opens, the page is already another one, and shorter.
+ * @param {() => boolean} [alone]  whether what opens takes that place now
  * @returns {{ opened: () => void, closed: () => void }}  to be called once it is drawn
  */
-export function heights() {
+export function heights(alone = isNarrow) {
   let list = 0;
   history.scrollRestoration = "manual";
   addEventListener("scroll", () => { if (!document.body.hasAttribute("data-ok-open")) list = scrollY; }, { passive: true });
-  const to = (y) => { if (narrow.matches) scrollTo(0, y); };
+  const to = (y) => { if (alone()) scrollTo(0, y); };
   return { opened: () => to(0), closed: () => to(list) };
 }
 /** Tells whoever draws that the screen went from phone to computer or back: a menu is not the same in both. */
-export const onNarrow = (tell) => narrow.addEventListener("change", tell);
+export const onNarrow = (tell) => { for (const one of [narrow, stacked]) one.addEventListener("change", tell); };
 
 const inside = (item) => html`${item.icon ? icon(item.icon) : nothing}${item.label}${item.hint ? html`<small>${item.hint}</small>` : nothing}`;
 const entry = (item, role, choose) => (item.href
