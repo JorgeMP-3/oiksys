@@ -2210,6 +2210,27 @@ class Installation(unittest.TestCase):
         self.assertNotIn("NODE_EXTRA_CA_CERTS", reader["environment"])
         self.assertFalse(any("private-outside" in mount for mount in reader["volumes"]))
 
+        # An update that needs a yes writes the policies and every service again.
+        self.setup.__globals__.update(compose=MagicMock(), revision=lambda: "test", detach=lambda: None,
+                                      write_pages=lambda site, output: (output / "dist").mkdir())
+        (state / "dist").mkdir()
+        roles = (self.site / "roles.json").read_bytes()
+        self.confirm.return_value = "sí"
+        args.action, args.outside = "update-app", None
+        for name in ("plane-tasks", "adverts"):
+            args.id, args.directory = name, state.parent / name
+            shutil.copytree(REPO / "deploy" / name, args.directory)
+            file = args.directory / module.MANIFEST
+            candidate = {**module.read(file), "descripcion": "Otras palabras."}
+            file.write_text(json.dumps(candidate))
+            args.digest = module.digest(file.read_bytes(), args.directory / "server")
+            with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=True), \
+                    patch("sys.stdout.isatty", return_value=True), patch.object(module, "probe_service"):
+                self.ops["change_application"](args)
+            self.assertEqual(module.read(self.site / "modules" / name / module.MANIFEST), candidate)
+            self.assertEqual((self.site / "roles.json").read_bytes(), roles)
+            self.assertEqual(module.read(state / module.OVERLAY)["services"], services)
+
     @patch("os.fchown")
     @patch("os.chown")
     def test_company_reader_is_off_during_an_update_even_when_only_the_code_changes(self, *_):
