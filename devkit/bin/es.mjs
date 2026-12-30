@@ -12,13 +12,17 @@ export default {
                                         Lo que se mira antes de proponerla (--rapido: sin instalar ni pruebas)
   guardar <carpeta> [--confirmar <código>]
                                         Guarda una copia privada, aunque esté a medias, sin entregarla
-  proponer <carpeta> [--seco] [--entregar <código>]
+  proponer <carpeta> [--seco | --archivo | --entregar <código>]
                                         La comprueba, enseña lo que subiría y, con un sí, la entrega
+                                        --archivo solo deja el archivo para enviar a un compañero
+  entregar <archivo.zip> [--confirmar <código>]
+                                        Entrega la herramienta de otra persona sin ejecutarla
   catalogo                              Lo que una herramienta puede leer de OikSys o proponerle
 
 Más en README.md y AGENTS.md.`,
   usageCreate: "Uso: ./devkit crear <nombre> [--completo [--alcance persona|herramienta|cliente]] [--titulo título]",
-  usagePropose: "Uso: ./devkit proponer <carpeta> [--seco | --entregar <código>]",
+  usagePropose: "Uso: ./devkit proponer <carpeta> [--seco | --archivo | --entregar <código>]",
+  usageForward: "Uso: ./devkit entregar <archivo.zip> [--confirmar <código>]",
   usageSave: "Uso: ./devkit guardar <carpeta> [--confirmar <código>]",
   usagePrepare: "Uso: ./devkit preparar <carpeta> [--no-publicadas]",
   usageCheck: "Uso: ./devkit comprobar <carpeta> [--rapido] [--renombrar]",
@@ -75,6 +79,15 @@ Comprueba que no haya nombres ni datos de clientes reales. ¿Guardo la copia?
 Todavía no se ha subido nada. Con tu sí, repite la orden con --confirmar ${code}`,
   saved: "He guardado una copia privada en la empresa para que puedas seguir en otro ordenador, sin entregarla.",
   notSaved: "No se ha guardado la copia.",
+  // `entregar`
+  invalidArchive: "No puedo entregar este archivo. Pide a quien hizo la herramienta que te envíe el ZIP original de la versión actual del kit, sin abrirlo ni modificarlo.",
+  archiveChanged: "El archivo o el destino ha cambiado. Vuelve a comprobar quién te lo envió antes de confirmar.",
+  askSender: (m, code) => `El archivo dice que ${m.dueno.nombre} (${m.dueno.correo}) hizo «${m.titulo}». El kit no puede comprobarlo.
+¿Te lo envió esa persona y quieres entregarlo en su nombre?
+Todavía no se ha subido nada. Solo con tu sí, repite la orden con --confirmar ${code}`,
+  unsafeBuild: "Al preparar la página cambiaron los archivos originales o aparecieron datos personales. Revisa la herramienta antes de entregarla.",
+  sendFile: (file, who) => `He dejado la herramienta en ${file} sin subirla. Envíasela a ${who ? `${who.name} (${who.mail}) o a ` : ""}un compañero que tenga cuenta en la organización de GitHub de la empresa y pídele que se la dé a su agente sin descomprimirla.`,
+  forColleague: "\nEntrega este archivo con el kit de tu empresa, sin descomprimirlo. Confirma quién te lo envió.\n",
   // `proponer`
   fillIn: "Completa la descripción y el dueño en oiksys-modulo.json; sustituye los textos de ejemplo.",
   personalOnly: "Una herramienta personal es solo para uso local. Para proponerla, elige grupo con roles o general.",
