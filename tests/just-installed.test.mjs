@@ -282,7 +282,7 @@ for (const { name, launch, context } of browsers()) {
       await withdraw(api, "context", "editar", "confirmar");
       assert.deepEqual((await api(requests)).body.to_answer, []);
       await enter("empleado");
-      const asks = async () => { await block.getByText("Ahora no puedes preguntar: nadie más puede contestar sobre este cliente. Pide a Lucía Roble que otra persona del equipo pueda contestar.").waitFor(); assert.deepEqual([await press.count(), await block.getByRole("link").count()], [0, 0]); };
+      const asks = async () => { await block.getByText("Ahora no puedes preguntar a nadie").click(); await block.getByText("Nadie más puede contestar sobre este cliente. Pide a Lucía Roble que otra persona del equipo pueda contestar.").waitFor(); assert.deepEqual([await press.count(), await block.getByRole("link").count()], [0, 0]); };
       await asks();
       await enter("dueno");
       // Whoever administers without being an owner may not be able to give it.
@@ -290,6 +290,7 @@ for (const { name, launch, context } of browsers()) {
       await enter("empleado");
       await asks();
       await enter("dueno");
+      await block.getByText("Ahora no puedes preguntar a nadie").click();
       await block.getByText("Da permiso a otra persona del equipo para ver este cliente y para leer, escribir y confirmar «Lo que sabemos». Si aún no está, invítala antes.").waitFor();
       assert.equal(await press.count(), 0);
       // The way leads to the people. There they give it to somebody for this client, with the words they have just read.
@@ -339,7 +340,7 @@ for (const { name, launch, context } of browsers()) {
       await page.locator(".ok-client").getByText("Panadería Trigal", { exact: true }).click();
       // The warning about the missing permission has gone.
       assert.equal(await page.getByText(/No tienes permiso para verlo/).count(), 0);
-      await page.getByRole("button", { name: "Más acciones" }).click();
+      await page.getByRole("button", { name: "Más de este cliente" }).click();
       await page.getByText("Cambiar nombre", { exact: true }).click();
       await field.fill("Panadería Espiga");
       await page.getByRole("button", { name: "Guardar nombre" }).click();

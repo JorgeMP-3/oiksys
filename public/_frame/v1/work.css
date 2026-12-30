@@ -102,6 +102,7 @@
 .ok-who > summary { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; border-radius: var(--ok-r-ctl); list-style: none; cursor: pointer; }
 .ok-who > summary::-webkit-details-marker { display: none; }
 .ok-work .ok-avatar:where(:not(.is-module .ok-stage *)) { width: 1.875rem; height: 1.875rem; border-radius: 50%; background: var(--ok-surface); color: var(--ok-fg); box-shadow: inset 0 0 0 1px var(--ok-line); font-weight: var(--ok-strong); font-size: var(--ok-t-caption); }
+.ok-work .ok-avatar > img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .ok-who-name { min-width: 0; }
 .ok-who-name :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ok-who-name b { font-size: var(--ok-t-small); font-weight: 500; line-height: 1.3; }
@@ -207,14 +208,15 @@
   .ok-frame.is-bar > .ok-page { height: auto; min-height: calc(100dvh - var(--ok-strip, 0px)); box-shadow: none; background: var(--ok-bg); }
   .ok-frame.is-bar .ok-stage { overflow: visible; }
   .ok-frame.is-bar .ok-views { display: none; }
-  .ok-topbar { position: sticky; z-index: 14; top: 0; display: grid; grid-template-columns: var(--ok-topbar-cols, minmax(0, 1fr) auto); height: var(--ok-topbar-h); }
+  .ok-topbar { position: sticky; z-index: 14; top: 0; display: grid; grid-template: minmax(0, 1fr) / var(--ok-topbar-cols, minmax(0, 1fr) auto); height: var(--ok-topbar-h); }
   .ok-topbar-main { display: flex; align-items: center; grid-column: 1; min-width: 0; padding: 0 var(--ok-topbar-pad); background: var(--ok-topbar-ground, transparent); }
   .ok-topbar-me { display: flex; align-items: center; justify-content: flex-end; grid-column: -2; gap: 0.75rem; min-width: 0; padding: 0 var(--ok-topbar-pad) 0 1.75rem; background: var(--ok-topbar-me-ground, transparent); }
-  .ok-work .ok-topbar-main > .ok-brand { display: flex; flex: 0 0 auto; min-width: 0; }
+  .ok-work .ok-topbar-main > .ok-brand { display: flex; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  .ok-topbar-main > .ok-topnav { flex: none; }
   .ok-topbar-main .ok-brandset { font-size: 1.1875rem; }
   .ok-work .ok-topbar-main .is-beside > .ok-brand-mark { width: 2.25rem; height: 2.25rem; }
-  .ok-topbar-main .ok-brand-company { font-size: 0.9375rem; }
-  .ok-topbar-main > .ok-topnav { display: block; margin-left: clamp(1.5rem, 6vw, 8rem); }
+  .ok-work .ok-topbar-main .ok-brand-company { display: -webkit-box; overflow: hidden; font-size: 0.9375rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .ok-topbar-main > .ok-topnav { display: block; margin-left: clamp(0.75rem, 12vw - 5.4rem, 8rem); }
   .ok-topnav > ul { display: flex; }
   .ok-topnav > ul > li > a, .ok-topnav-more > summary { position: relative; display: block; padding: 0.75rem 0.875rem; color: inherit; font-size: 1.0625rem; font-weight: 620; line-height: 1.4; text-decoration: none; white-space: nowrap; list-style: none; cursor: pointer; }
   .ok-topnav-more > summary::-webkit-details-marker { display: none; }
@@ -228,7 +230,7 @@
   .ok-topnav-list a > small { margin-left: auto; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
   .ok-topnav-list li:last-child:not(:only-child) { margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid var(--ok-line); }
 
-  .ok-topbar .ok-band { position: static; flex: 1; justify-content: flex-end; min-width: 0; min-height: 0; padding: 0 0 0 1rem; border: 0; background: none; }
+  .ok-topbar .ok-band { position: static; flex: 1; justify-content: flex-end; row-gap: 0; min-width: 0; min-height: 0; padding: 0 0 0 1rem; border: 0; background: none; }
   .ok-topbar .ok-band-title { position: absolute; width: 1px; height: 1px; flex: none; clip-path: inset(50%); }
   .ok-topbar .ok-band-back { display: none; }
   .ok-topbar .ok-search-box { flex: 0 1 20.625rem; min-width: 5.5rem; }
@@ -427,7 +429,6 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-row[data-open]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--ok-accent); }
   .ok-panel { padding: 1rem 1.5rem 5rem; }
   .ok-panel-close { display: block; margin-right: -0.5rem; }
-  .ok-client-top > :nth-last-child(2):not(h2) { margin-right: 0; }
   .ok-panel-title { font-size: var(--ok-t-title); }
   .ok-panel .ok-note, .ok-panel .ok-modes { background: var(--ok-surface); }
 }
@@ -455,8 +456,6 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* What has the focus is never under a bar that stays: whoever scrolls keeps room for its bars, above and below. */
 :root:has(> .ok-work) { scroll-padding-block: 6.75rem 1rem; }
 :root:has(.ok-own-note.is-late:not([data-foot])) { scroll-padding-top: 9.5rem; }
-/* On a phone, over the page of a client: the band, its name and its parts. */
-@media (max-width: 44.99rem) { :root:has(.ok-jump) { scroll-padding-top: calc(9.375rem + env(safe-area-inset-top)); } }
 @media (max-width: 59.99rem) { :root:has(> .ok-work) { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); } }
 :root:has(.ok-work :is(.ok-done, .is-late[data-foot])) { scroll-padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
 .ok-stage, .ok-split[data-side] > :is(.ok-list-area, .ok-panel) { scroll-padding-block: 0.5rem; }
@@ -546,24 +545,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-client-n.is-change { grid-column: 1 / -1; }
 }
 
-.ok-client-top { display: flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; }
-.ok-client-top .ok-panel-title { margin-right: auto; }
-.ok-client-top > :last-child:not(.ok-panel-close), .ok-client-top > :nth-last-child(2):not(h2) { margin-right: -0.75rem; }
 .ok-period { justify-self: start; max-width: 100%; }
 .ok-period > label { display: grid; grid-template-columns: minmax(0, max-content); }
 .ok-work .ok-period select { max-width: 100%; min-height: 2.75rem; border-color: var(--ok-line); font: 500 1rem / 1 var(--ok-font); cursor: pointer; }
-/* The parts of the page, one press away: on a phone it is several screens long. The ones that could not be read say it. */
-.ok-jump { display: flex; gap: 0.375rem; box-sizing: border-box; min-height: 2.875rem; margin-inline: calc(var(--ok-gutter) * -1); padding: 0.375rem var(--ok-gutter) 0.5rem; overflow-x: auto; background: var(--ok-surface); scrollbar-width: none; }
-.ok-work .ok-jump a { position: relative; flex: none; display: flex; align-items: center; gap: 0.375rem; height: 2rem; padding: 0 0.75rem; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); color: var(--ok-fg); font-size: var(--ok-t-small); font-weight: 500; text-decoration: none; }
-/* 32 px are drawn and a finger has its 44. */
-.ok-jump a::before { content: ""; position: absolute; inset: -0.375rem 0; }
-.ok-jump a[data-down]::after { content: "!"; color: var(--ok-bad); font-weight: var(--ok-strong); }
-@media (hover: hover) { .ok-jump a:hover { border-color: var(--ok-line-strong); } }
-/* What waits for this person, and beside its name whether something of the page is still coming or could not be read. The line has its height with it and without it, so that it moves nothing. */
-.ok-work .ok-block-of.is-mine { gap: 0; padding: 0 0 1.25rem; border-top: 0; }
-.ok-block-of.is-mine > header { flex-wrap: nowrap; align-items: center; justify-content: space-between; min-height: 2.75rem; }
-.ok-block-of.is-mine h3 > span { margin-left: 0.25rem; color: var(--ok-fg-3); font-weight: 400; }
-.ok-now-line { display: flex; align-items: center; min-height: 2.75rem; }
 .ok-now { display: flex; align-items: center; gap: 0.5rem; min-width: 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.3; }
 .ok-now.is-lacking { color: var(--ok-bad); }
 .ok-now > span { min-width: 0; overflow-wrap: anywhere; }
@@ -572,11 +556,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-todos.is-own li a::after { content: ""; position: absolute; inset: 0; }
 .ok-todos.is-own li::after { content: ""; width: 0.4375rem; height: 0.4375rem; margin-right: 0.25rem; border: solid var(--ok-fg-3); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 @media (hover: hover) { .ok-todos.is-own li:hover a { color: var(--ok-link); } }
-.ok-block-of.is-mine > .is-away { padding-bottom: 0.75rem; }
-.ok-block-of.is-mine > .ok-older { justify-self: start; margin: 0; }
-.ok-block-of.is-mine > div { margin-top: 1rem; }
 .ok-blocks > .ok-period { grid-column: 1 / -1; padding: 0 0 1rem; }
-.ok-panel.is-client { container: ok-client / inline-size; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
 .ok-blocks { display: grid; gap: 0 2.5rem; min-width: 0; }
 .ok-block-of { display: grid; align-content: start; gap: 0.875rem; min-width: 0; padding: 1rem 0 1.5rem; border-top: 1px solid var(--ok-line); }
 .ok-block-of > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
@@ -593,7 +573,6 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .is-clients .ok-block-of > header > :not(h3) { order: 2; }
   .is-clients .ok-block-of > header > a { order: 1; }
 }
-.is-clients .ok-block-of.is-mine > header > h3 { flex: none; }
 @container ok-client (max-width: 16rem) { .ok-figures { grid-template-columns: minmax(0, 1fr); } }
 .ok-figures > div { display: grid; gap: 0.125rem; align-content: start; }
 .ok-figures dt { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
@@ -641,8 +620,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-known-half > p { flex: 1 0 100%; color: var(--ok-warn); font-weight: 500; overflow-wrap: anywhere; }
 .ok-known-first > p { max-width: 32rem; color: var(--ok-fg-2); }
 /* Nobody else can answer: what to do is read as what it is, and not as a note. */
-.ok-known-alone { display: grid; justify-items: start; gap: 0.625rem; max-width: 32rem; }
-.ok-known-alone > p { color: var(--ok-fg-2); }
+.ok-known-alone { max-width: 32rem; color: var(--ok-fg-2); }
+.ok-known-alone > summary { min-height: 2.75rem; padding: 0.625rem 0; cursor: pointer; }
+.ok-known-alone > .ok-btn { margin-top: 0.75rem; }
 /* A question about a client: what will be kept is the largest thing of its panel, and it comes before what can be done with it. */
 .ok-kept { display: grid; gap: 0.625rem; min-width: 0; }
 .ok-work .ok-kept h3, .ok-panel.is-request .ok-block-of h3 { margin: 0; color: var(--ok-fg-2); font: var(--ok-strong) var(--ok-t-small) / 1.3 var(--ok-font); outline: none; }
@@ -669,9 +649,6 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 /* The open client is what is being looked at: beside it, the list is only the names. */
 @media (max-width: 44.99rem) {
-  /* Whose page it is stays in sight, and what can be pressed has room for a finger. */
-  .ok-client-top { position: sticky; z-index: 5; top: var(--ok-head); margin-inline: calc(var(--ok-gutter) * -1); padding-inline: var(--ok-gutter); background: var(--ok-surface); }
-  .ok-jump { position: sticky; z-index: 5; top: calc(var(--ok-head) + 2.75rem); margin-top: -0.75rem; border-bottom: 1px solid var(--ok-hair); }
   .ok-panel .ok-todos.is-own li a { display: block; min-height: 0; margin: 0; padding: 0; }
   .ok-block-of > header > a { margin-block: -0.8125rem; padding: 0.8125rem 0 0.8125rem 1rem; }
   .ok-problem :is(button, a:not(.ok-btn)) { min-height: 2.75rem; min-width: 2.75rem; margin-block: -0.5rem; }
@@ -683,17 +660,12 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-work[data-ok-open][data-ok-current="clients"] .ok-bar { display: block; }
 }
 @media (min-width: 45rem) {
-  .ok-panel.is-client > .ok-jump { margin-inline: 0; padding-inline: 0; }
   .ok-split.is-clients[data-side] { grid-template-columns: minmax(min(13rem, 40%), min(17rem, 40%)) minmax(0, 1fr); }
   .ok-split.is-clients[data-side] :is(.ok-client-n, .ok-client-next, .ok-client-head, .ok-client-total, .ok-list-foot) { display: none; }
   .ok-split.is-clients[data-side] .ok-client { min-height: 2.75rem; }
   /* As in the menu: what is chosen is the same white sheet as what it opens, on the ground of the list. */
   .ok-split.is-clients[data-side] > .ok-list-area { background: var(--ok-list-ground); }
   .ok-split.is-clients[data-side] > .ok-panel { background: var(--ok-surface); }
-  /* That the list is of before is said in the list, which is beside it. */
-  .ok-panel.is-client > .ok-problem { display: none; }
-  /* On a screen of 1440 it ends where the band does. */
-  .ok-panel.is-client > * { width: 100%; max-width: 56rem; }
   .ok-client[data-open], .ok-client[data-open]:hover { z-index: 2; margin-right: -1px; background: var(--ok-surface); }
   .ok-split.is-clients[data-side] .ok-filter input { background: var(--ok-surface); }
   .ok-client[data-open]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--ok-accent); }
@@ -923,7 +895,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   /* Nothing of the page stays over a field that is written in its place. Safari cuts what is fixed at the edges of a box
      that scrolls by itself, as this panel does on its side. */
   [data-ok-keyboard="low"] .ok-work .ok-split > .ok-panel:has(.ok-writes-in) { z-index: 50; overflow: visible; }
-  [data-ok-keyboard="low"] .ok-work :is(.ok-crown, .ok-band, .ok-views, .ok-client-top, .ok-own-note.is-late, .ok-pending) { position: static; }
+  [data-ok-keyboard="low"] .ok-work :is(.ok-crown, .ok-band, .ok-views, .ok-own-note.is-late, .ok-pending) { position: static; }
   [data-ok-keyboard="low"] .ok-work :is(.ok-panel-do, .pz-bar) { visibility: hidden; }
 }
 
