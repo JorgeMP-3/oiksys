@@ -24,12 +24,12 @@ async function day(t) {
   const old = async (id, moments, own) => { for (const [event, ago] of moments) await f.logged(id, event, now - ago * HOUR, own); };
   await old(randomUUID(), [["prepared", 26], ["expired", 2]]);
   await old(randomUUID(), [["prepared", 29], ["approved", 28.9], ["unknown", 28.8]], { client: f.cafe });
-  await old(randomUUID(), [["prepared", 53], ["discarded", 52]], { action: HANDOVER, receiver: f.lucia, client: f.cafe });
+  await old(randomUUID(), [["prepared", 53], ["discarded", 52]], { action: HANDOVER, receiver: f.adminId, client: f.cafe });
   await f.list(randomUUID(), [["prepared", now - 54 * HOUR], ["approved", now - 53.5 * HOUR]], [[f.books, "done", Array(4).fill("done")], [f.cafe, "stopped", ["done", "done", "unknown", "none"]]]);
   await f.read(now - 28 * HOUR, [f.books, f.cafe]); await f.read(now - 27.5 * HOUR, [f.books, f.cafe]);
-  await f.db.run("INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, 'Claude Code', $3, '[]', $4)", [f.mateo, f.mine.id, f.cafe, now - 27 * HOUR]);
-  await f.read(now - 30 * HOUR, [f.cafe], { person: f.lucia, connection: codex, program: "Codex" });
-  await f.set([grant(f.lucia, "*", "leer", "context"), grant(f.mateo, "*", "leer", "context")]);
+  await f.db.run("INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, 'Claude Code', $3, '[]', $4)", [f.memberId, f.mine.id, f.cafe, now - 27 * HOUR]);
+  await f.read(now - 30 * HOUR, [f.cafe], { person: f.adminId, connection: codex, program: "Codex" });
+  await f.set([grant(f.adminId, "*", "leer", "context"), grant(f.memberId, "*", "leer", "context")]);
   return { ...f, codex };
 }
 
@@ -69,7 +69,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
       assert.doesNotMatch(text, /moldes|Cartel|Codex/, "neither a word of a task nor the agent of somebody else");
       assert.match(await part.locator(".ok-act a").first().getAttribute("href"), /^https:\/\/plane\.example\.test\/demo\/projects\/[0-9a-f-]+\/issues\/[0-9a-f-]+$/);
       await shoot(page, "profile");
-      await f.set([grant(f.mateo, [f.books], "leer", "clientes")]);
+      await f.set([grant(f.memberId, [f.books], "leer", "clientes")]);
       await page.reload();
       await part.locator(".ok-act").first().waitFor();
       assert.doesNotMatch(await part.innerText(), /Plazuela/);

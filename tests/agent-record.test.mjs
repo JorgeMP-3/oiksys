@@ -34,7 +34,7 @@ test("an agent asks for the tasks, finishes one and has another refused: its per
   assert.ok(moments.every((at, i) => at >= (moments[i - 1] ?? began)), "each thing has its own time");
   const all = await f.all();
   assert.deepEqual(all.changes.lines.map(({ person, ...one }) => one), body.changes.lines);
-  assert.deepEqual([...all.asked.lines, ...all.changes.lines].map(one => one.person), Array(4).fill({ id: f.mateo, display_name: "Mateo Lino" }));
+  assert.deepEqual([...all.asked.lines, ...all.changes.lines].map(one => one.person), Array(4).fill({ id: f.memberId, display_name: "Mateo Lino" }));
   assert.deepEqual([all.agents.map(one => [one.id, one.program]), all.clients.map(one => one.name)], [[[f.mine.id, "Claude Code"]], [CAFE, BOOKS]]);
   assert.doesNotMatch(JSON.stringify([body, all]), /transportista|Cartel|moldes/, "never a word of a task");
   // Lucía has no agent, and what the one of Mateo did is not hers.
@@ -84,16 +84,16 @@ test("a client taken away goes from what was asked and from the changes, for its
   const whole = [[["Citas", [CAFE], 1], ["Tareas", [CAFE], 1], ["Tareas", [CAFE, BOOKS], 1]], [BOOKS, CAFE], 3, 2], half = [[["Tareas", [BOOKS], 1]], [BOOKS], 1, 1];
   assert.deepEqual(seen(await f.own()), whole);
   for (const app of ["clientes", APP]) {
-    await f.set([grant(f.mateo, [f.books], "leer", app)]);
+    await f.set([grant(f.memberId, [f.books], "leer", app)]);
     const body = await f.own(), [asked, changes] = seen(body);
     assert.deepEqual([asked.filter(([name]) => name === "Tareas"), changes], half.slice(0, 2), app);
     if (app === "clientes") { assert.deepEqual(seen(body), half); assert.ok(!JSON.stringify(body).includes(f.cafe) && !JSON.stringify(body).includes("Plazuela")); }
     assert.deepEqual(seen(await f.own("?client=" + f.cafe))[1], [], "nor asking for it");
     assert.deepEqual(seen(await f.all()), whole, "whoever administers goes by their own");
-    await f.set([grant(f.mateo, "*", "leer", app)]);
+    await f.set([grant(f.memberId, "*", "leer", app)]);
   }
   assert.deepEqual(seen(await f.own()), whole, "and it comes back with the permission");
-  await f.set([grant(f.lucia, [f.books], "leer", "clientes")]);
+  await f.set([grant(f.adminId, [f.books], "leer", "clientes")]);
   const all = await f.all();
   assert.deepEqual([seen(all), all.clients.map(one => one.name)], [half, [BOOKS]]);
   assert.ok(!JSON.stringify(all).includes(f.cafe));
@@ -101,8 +101,8 @@ test("a client taken away goes from what was asked and from the changes, for its
 
 test("asking by agent and by client leaves only that, and what there is to choose stays whole", async t => {
   const f = await office(t), now = Date.now(), codex = randomUUID();
-  await f.read(now - 5000, [f.books, f.cafe]); await f.read(now - 4000, [f.books]); await f.read(now - 3000, [f.cafe], { person: f.lucia, connection: codex, program: "Codex" });
-  await f.logged(randomUUID(), "prepared", now - 2000, { person: f.lucia, connection: codex, program: "Codex", client: f.cafe });
+  await f.read(now - 5000, [f.books, f.cafe]); await f.read(now - 4000, [f.books]); await f.read(now - 3000, [f.cafe], { person: f.adminId, connection: codex, program: "Codex" });
+  await f.logged(randomUUID(), "prepared", now - 2000, { person: f.adminId, connection: codex, program: "Codex", client: f.cafe });
   const books = await f.all("?client=" + f.books);
   assert.deepEqual([askedOf(books), books.changes.total, books.agents.length, books.clients.length], [[["Tareas", [BOOKS], 2]], 0, 2, 2], "the same client twice is one line");
   const hers = await f.all("?agent=" + codex);
@@ -126,11 +126,11 @@ test("a read of before has the name that the same agent has in another line, or 
 });
 
 test("a task handed over says to whom, and never an address", async t => {
-  const f = await office(t), now = Date.now(), logged = () => f.logged(randomUUID(), "prepared", now, { action: HANDOVER, receiver: f.lucia });
+  const f = await office(t), now = Date.now(), logged = () => f.logged(randomUUID(), "prepared", now, { action: HANDOVER, receiver: f.adminId });
   await logged();
   const [one] = (await f.own()).changes.lines;
-  assert.deepEqual([one.change, one.to], [HANDOVER, { id: f.lucia, display_name: "Lucía Roble" }]);
-  await f.db.run("UPDATE identities SET name='lucia@example.test' WHERE user_id=$1", [f.lucia]);
+  assert.deepEqual([one.change, one.to], [HANDOVER, { id: f.adminId, display_name: "Lucía Roble" }]);
+  await f.db.run("UPDATE identities SET name='lucia@example.test' WHERE user_id=$1", [f.adminId]);
   assert.equal((await f.own()).changes.lines[0].to.display_name, "");
 });
 

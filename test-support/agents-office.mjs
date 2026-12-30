@@ -27,14 +27,14 @@ export async function agentsOffice(t, start) {
     };
   };
   const owner = await as("dueno"), member = await as("empleado"), users = (await owner("/api/admin/people")).body.users;
-  const [lucia, mateo] = ["Lucía Roble", "Mateo Lino"].map(name => users.find(one => one.display_name === name).id);
+  const [adminId, memberId] = ["Lucía Roble", "Mateo Lino"].map(name => users.find(one => one.display_name === name).id);
   const ok = async sent => { const got = await sent; assert.equal(got.status, 200, JSON.stringify(got.body)); return got.body; };
   const set = async changes => { const { version } = await ok(owner("/api/admin/permisos")); await ok(owner("/api/admin/permisos", "PUT", { version, changes })); };
-  const [books, cafe] = await firstTasks(owner, () => [grant(lucia, "*"), grant(mateo, "*")]);
-  await set([grant(lucia, "*", "leer", VISITS), grant(mateo, "*", "leer", VISITS), grant(mateo, "*", "terminar"), grant(mateo, "*", "editar", "mcp")]);
-  await owner(`/api/tareas/_key/people/${mateo}`, "PUT", { account: people[1].email });
+  const [books, cafe] = await firstTasks(owner, () => [grant(adminId, "*"), grant(memberId, "*")]);
+  await set([grant(adminId, "*", "leer", VISITS), grant(memberId, "*", "leer", VISITS), grant(memberId, "*", "terminar"), grant(memberId, "*", "editar", "mcp")]);
+  await owner(`/api/tareas/_key/people/${memberId}`, "PUT", { account: people[1].email });
   await ok(member("/api/tareas/_key/me", "PUT", { key: people[1].key }));
-  const mine = await wire.connect(db, mateo, { program: "Claude Code" });
+  const mine = await wire.connect(db, memberId, { program: "Claude Code" });
   mine.areas.mcp = "write";
   const { reads, proposals } = (await ok(member("/api/bff/v1/agents"))).agents.find(one => one.id === mine.id);
   const at = (kind, one) => `/api/bff/v1/agents/${mine.id}/${kind}/${one.stamp}`, finish = proposals.find(one => one.id === FINISH);
@@ -42,24 +42,24 @@ export async function agentsOffice(t, start) {
   await ok(member(at("proposals", finish), "PUT"));
   /** A line of the log, as the portal writes it. */
   const logged = async (id, event, moment, own = {}) => {
-    const row = { person: mateo, connection: mine.id, program: "Claude Code", action: FINISH, client: books, item: bookshop + "." + task(3).id, receiver: null, ...own };
+    const row = { person: memberId, connection: mine.id, program: "Claude Code", action: FINISH, client: books, item: bookshop + "." + task(3).id, receiver: null, ...own };
     await db.run(`INSERT INTO oiksys_task_proposal_log (proposal_id, person_id, connection_id, program, action, client_id, item, revision, event, at, receiver_id) VALUES ($1,$2,$3,$4,$5,$6,$7,'r',$8,$9,$10)`,
       [id, row.person, row.connection, row.program, row.action, row.client, row.item, event, Math.trunc(moment), row.receiver]);
   };
   /** A list with one yes, as the portal leaves it: `parts`, what became of each thing of each client. */
   const list = async (id, moments, parts, own = {}) => {
-    const row = { person: mateo, connection: mine.id, program: "Claude Code", result: "ended", ...own };
+    const row = { person: memberId, connection: mine.id, program: "Claude Code", result: "ended", ...own };
     await db.run(`INSERT INTO oiksys_proposals (id, person_id, connection_id, generation, program, grant_id, operation, digest, named, made, result) VALUES ($1,$2,$3,$1,$4,1,$5,$6,'[]',$7,$8)`,
       [id, row.person, row.connection, row.program, COPY, id.replaceAll("-", "").repeat(2), moments[0][1], row.result]);
     for (const [event, at] of moments) await db.run(`INSERT INTO oiksys_proposal_log (proposal_id, person_id, connection_id, program, operation, things, event, at) VALUES ($1,$2,$3,$4,$5,0,$6,$7)`, [id, row.person, row.connection, row.program, COPY, event, at]);
     for (const [n, [client, state, outcome]] of parts.entries()) await db.run(`INSERT INTO oiksys_proposal_parts (id, proposal_id, n, client_id, needs, things, state, outcome) VALUES ($1,$2,$3,$4,'[]',$5,$6,$7)`,
       [randomUUID(), id, n, client, outcome.length, state, JSON.stringify(outcome)]);
   };
-  const read = (moment, clients, own = {}) => { const row = { person: mateo, connection: mine.id, program: "Claude Code", operation: MINE, ...own };
+  const read = (moment, clients, own = {}) => { const row = { person: memberId, connection: mine.id, program: "Claude Code", operation: MINE, ...own };
     return db.run("INSERT INTO oiksys_app_reads (person_id, connection_id, program, operation, clients, at) VALUES ($1,$2,$3,$4,$5,$6)", [row.person, row.connection, row.program, row.operation, JSON.stringify(clients), moment]); };
   const tasks = async () => (await ok(readApp(mine))).items, prepare = one => propose(mine, { item: one.id, revision: one.revision, task: one.title });
   const own = (search = "") => ok(member(OWN + search)), all = (search = "") => ok(owner(ALL + search));
-  return { company, address: company.address, db, plane, wire, owner, member, lucia, mateo, books, cafe, mine, set, ok, at, finish, logged, list, read, tasks, prepare, own, all, readApp,
+  return { company, address: company.address, db, plane, wire, owner, member, adminId, memberId, books, cafe, mine, set, ok, at, finish, logged, list, read, tasks, prepare, own, all, readApp,
     client: async name => (await owner("/api/admin/client-registry", "POST", { name })).body.id,
     decide: (id, decision = "approve") => member("/api/bff/v1/task-proposals", "POST", { id, decision }) };
 }
