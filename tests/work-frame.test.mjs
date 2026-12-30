@@ -39,7 +39,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
     open("where you are is marked once in the menu, and the title says the same", "/next/", async ({ page, origin }) => {
       for (const path of PAGES) {
         await page.goto(origin + path);
-        const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(":is(.ok-side .ok-menu li, .ok-topnav > ul > li) > [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
+        const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(".ok-topnav > ul > li > [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
         assert.deepEqual(marked, [title], `${path} has its own name lit in the bar`);
         assert.equal(h1, 1, `${path} has one title`);
       }
@@ -114,7 +114,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
         await page.goBack();
         await page.waitForLoadState();
         await page.waitForFunction(() => !document.body.hidden);
-        assert.equal(await page.locator(":is(.ok-who.is-side, .ok-who.is-bar) .ok-who-name b").textContent(), "Bea Ejemplo", page.url());
+        assert.equal(await page.locator(".ok-who.is-bar .ok-who-name b").textContent(), "Bea Ejemplo", page.url());
         assert.equal(await page.locator("[data-key='tasks:t1']").count(), 0, "a row of the one before");
       }
       await page.goto(origin + "/next/?rol=admin");
@@ -131,7 +131,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await other.goto(origin + "/next/todo/?rol=accounts");
       for (const [i, one] of mine.entries()) {
         if (!told) assert.equal(await one.evaluate(() => { dispatchEvent(new Event("focus")); return document.body.hidden; }), true, paths[i]);
-        await one.waitForFunction(() => document.querySelector(":is(.ok-who.is-side, .ok-who.is-bar) .ok-who-name b")?.textContent === "Bea Ejemplo", undefined, { timeout: 8000 }).catch(() => assert.fail(paths[i]));
+        await one.waitForFunction(() => document.querySelector(".ok-who.is-bar .ok-who-name b")?.textContent === "Bea Ejemplo", undefined, { timeout: 8000 }).catch(() => assert.fail(paths[i]));
       }
       await other.goto(origin + "/next/?rol=admin");
     });
