@@ -201,6 +201,7 @@
   :is(.ok-topnav > ul > li > a[aria-current], .ok-topnav-more[open] > summary)::after { opacity: 1; }
   /* The name of a page that is not in the bar: it is the title of the page too, and a long one ends in «…». */
   .ok-topnav > ul, .ok-topnav { min-width: 0; }
+  .ok-topbar-main > .ok-topnav:has(.ok-topnav-here) { flex: 0 1 auto; }
   .ok-topnav > ul > li { flex: none; }
   .ok-topnav > ul > .ok-topnav-here { flex: 0 1 auto; min-width: 5rem; }
   .ok-topnav > ul > .ok-topnav-here > a { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
@@ -217,7 +218,7 @@
   .ok-topbar .ok-search-box { flex: 0 1 20.625rem; min-width: 5.5rem; }
   .ok-topbar .ok-search-open { min-height: 2.875rem; padding-left: 0.875rem; background: var(--ok-topbar-field, var(--ok-surface-2)); color: inherit; }
 
-  /* A page with no columns of its own: one sheet under the bar, which is on the ground of the application as the menu at the side was. */
+  /* A page with no columns of its own: one sheet under the bar, which is on the ground of the application. */
   .ok-frame.is-sheet > .ok-page { background: var(--ok-surface); }
   /* What moves is what is under the bar, and in a page of two parts each one by itself. The window moves only with an application (below). */
   .ok-frame.is-sheet { height: calc(100dvh - var(--ok-strip, 0px)); }
