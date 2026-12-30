@@ -292,8 +292,10 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (view === "mine" && next) return lead(home.row(next.key));
     // The list says the rest: here is only the first line of it.
     const lists = home.lists(), { reading, unsure } = doubt();
+    // On a phone it holds the page until there is something, however long it takes.
+    const coming = view === "mine" && reading && !home.later().length;
     const [title, text] = view === "mine" ? [reading ? I.reading : unsure ? I.unsure : home.later().length ? I.apart : (home.lacking().length ? t.unseen("") : t.empty.mine)[0], ""] : [I.arrived(lists.arrived.length + home.beyond().arrived), lists.arrived.length ? I.choose : ""];
-    return html`<div class="ok-lead is-quiet"><div class="ok-lead-say"><h2 class="ok-lead-title" id="ok-lead-title" tabindex="-1">${title}</h2>${text ? html`<p class="ok-lead-text">${text}</p>` : nothing}</div></div>`;
+    return html`<div class=${coming ? "ok-lead is-quiet is-coming" : "ok-lead is-quiet"}><div class="ok-lead-say"><h2 class="ok-lead-title" id="ok-lead-title" tabindex="-1">${title}</h2>${text ? html`<p class="ok-lead-text">${text}</p>` : nothing}</div></div>`;
   }
 
   // ── The page ──────────────────────────────────────────────────────────────

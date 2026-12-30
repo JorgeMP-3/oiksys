@@ -261,7 +261,7 @@
   .ok-recent .ok-wall { --rh: calc((var(--around-w) - 2 * var(--ok-topbar-pad) - 4rem) / 4.8); }
 }
 
-@media (min-width: 60rem) { .ok-lead.is-coming > * { display: none; } }
+@media (min-width: 60rem) { .ok-lead.is-coming > .ok-lead-text { display: none; } }
 /* ── A phone: the one that leads, then the list and the rest. What opens takes the page ──────── */
 @media (max-width: 59.99rem) {
   .ok-home { display: flex; flex-direction: column; }
@@ -298,7 +298,7 @@
   .ok-theirs-see { height: 11.25rem; }
   /* While it is read, the one that leads holds the page: the list comes under it with everything else, and nothing is pushed. */
   .ok-lead.is-coming { align-content: start; min-height: calc(100svh - 11rem); }
-  .ok-home:has(.is-coming) .ok-turns { display: none; }
+  .ok-home:has(.is-coming) :is(.ok-turns, .ok-home-under) { display: none; }
   .ok-work[data-ok-open] :is(.ok-turns, .ok-home-under) { display: none; }
   .ok-work[data-ok-open] .ok-home-lead { flex: 1; }
   /* The bar of the phone is not there, and neither is its place. */
@@ -307,6 +307,12 @@
 @media (max-width: 59.99rem) and (min-width: 45rem) {
   .ok-lead:not(.is-whole) { grid-template-columns: minmax(0, 1fr) auto; }
   .ok-lead[data-kind="picture"] .ok-lead-sheets { --h: min(24rem, calc(44cqi / var(--r))); }
+}
+/* With very large letters the name has the whole line, under what is seen of it. */
+@container ok-list (max-width: 17rem) {
+  .ok-work .ok-turn { grid-template-columns: auto minmax(0, 1fr); row-gap: 0.5rem; }
+  .ok-work .ok-turn > .ok-client-mark { grid-area: 1 / 2; justify-self: end; }
+  .ok-work .ok-turn > .ok-row-main { grid-area: 2 / 1 / 3 / -1; }
 }
 /* What has just been done stays at the foot until it is closed: the end of each part can be brought out from under it. */
 .ok-home:has(.ok-done) > .ok-home-under, .ok-work[data-ok-open] .ok-home:has(.ok-done) > .ok-home-lead > .is-whole { padding-bottom: 11rem; }
