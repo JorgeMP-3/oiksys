@@ -139,9 +139,9 @@ export async function openLayer({ series, at, changed = () => {}, find = null, b
       if (one) return html`<label class="ok-sr" for="ok-layer-words">${one.words.label}</label><textarea id="ok-layer-words" rows="4" placeholder=${one.words.label} .value=${drafts.get(draftOf(piece, one.id)) ?? ""} aria-invalid=${lacks ? "true" : nothing} aria-describedby=${lacks ? "ok-layer-lacks" : nothing}
           @input=${(event) => { drafts.set(draftOf(piece, one.id), event.target.value); if (lacks) { lacks = null; draw(); } }}></textarea>
         ${lacks ? html`<p class="ok-layer-lacks" id="ok-layer-lacks" role="alert">${lacks.over > 0 ? L.long(lacks.over) : L.lacks}</p>` : nothing}
-        <button type="button" class="ok-btn is-primary" @click=${(event) => { if (!resting(event)) decide(piece, one); }}>${L.send(person?.name)}${key(L.enter)}</button><button type="button" class="ok-btn" @click=${() => write(null)}>${L.back}${key(L.esc)}</button>`;
+        <button type="button" class="ok-btn is-primary" ?disabled=${!decisions.can()} @click=${(event) => { if (!resting(event)) decide(piece, one); }}>${L.send(person?.name)}${key(L.enter)}</button><button type="button" class="ok-btn" @click=${() => write(null)}>${L.back}${key(L.esc)}</button>`;
     }
-    const problem = decision?.problem ?? null, way = problem && wayOut(problem), over = problem && !find && !way, stuck = picture && !seen.has(picture.src);
+    const problem = decision?.problem ?? null, way = problem && wayOut(problem), over = problem && !find && !way, stuck = (picture && !seen.has(picture.src)) || !decisions.can();
     return html`${problem ? problemLine(problemText(problem), way ? html`<button type="button" @click=${() => decisions.again(piece.key)}>${way === "check" ? T.actions.check : T.retry}</button>` : nothing) : nothing}
       ${renewed.has(piece.key) && !problem ? html`<p class="ok-layer-lacks" role="status">${L.changed}</p>` : nothing}
       ${way || over ? nothing : answers.map((one, i) => html`<button type="button" class="ok-btn ${i ? "" : "is-primary"}" ?disabled=${stuck} title=${one.about || nothing} @click=${(event) => { if (!resting(event)) one.words ? write(one.id) : decide(piece, one); }}>${one.words && drafts.get(draftOf(piece, one.id)) ? L.resume : one.label}</button>`)}

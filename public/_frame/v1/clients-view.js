@@ -275,7 +275,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     render(html`<div class="ok-split is-clients" ?data-side=${side}>
       ${list()}
       ${keyed(open, !side ? nothing : one ? page(one) : html`<article class="ok-panel">${empty(t.unknown, button({ label: t.list, click: () => clients.open(null) }))}</article>`)}
-      ${leaving ? doneLine({ done: { title: "" }, name: C.removed(leaving.name), undo: card.undo, dismiss: card.leave }) : sending() ?? proposing() ?? doneLine({ done, name: done && (done.past ?? t.did[done.action] ?? K.did[done.action] ?? C.did[done.action]), problem: done?.problem?.kind === "unseen" ? lacking(1) : undefined, undo: done?.undo && clients.undo, dismiss: clients.dismiss })}
+      ${leaving ? doneLine({ done: { title: "" }, name: C.removed(leaving.name), undo: card.undo, dismiss: card.flush }) : sending() ?? proposing() ?? doneLine({ done, name: done && (done.past ?? t.did[done.action] ?? K.did[done.action] ?? C.did[done.action]), problem: done?.problem?.kind === "unseen" ? lacking(1) : undefined, undo: done?.undo && clients.undo, dismiss: clients.dismiss })}
     </div>`, place);
     // What waits changes with each source that answers: nothing comes up under the finger.
     const waits = open ? clients.workOf(open).map(({ key }) => key).join(" ") : "";

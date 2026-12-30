@@ -262,10 +262,10 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     : home.lists().coming.some((one) => one.key === row.key) ? nothing
     : html`<span class="ok-lead-later">${menu({ title: I.when, trigger: { label: html`${I.later}${key("M")}` }, items: momentsOf(row).map(({ id, until }) => ({ id, label: I.moments[id][0], hint: I.moments[id][1], run: () => putOff(row, until) })) })}</span>`);
   function does(row) {
-    const state = home.state(), busy = state.busy.has(row.key), has = (id) => row.actions.includes(id), page = pageOfClient(row.client), picture = row.shows?.picture, out = [];
+    const state = home.state(), busy = state.busy.has(row.key), has = (id) => row.actions.includes(id), page = pageOfClient(row.client), picture = row.shows?.picture, out = [], wait = busy || !decisions.can();
     if (picture) out.push(mainButton(I.big, () => openPieces(series(), row.key)));
     else if (row.answering) out.push(mainButton(I.answer, () => openPieces([row], row.key)));
-    if (has("finish")) out.push(out.length ? button({ label: row.finish.label, disabled: busy, click: (event) => { if (!resting(event)) finish(row); } }) : mainButton(row.finish.label, () => finish(row), true, busy, row.finish.about));
+    if (has("finish")) out.push(out.length ? button({ label: row.finish.label, disabled: wait, click: (event) => { if (!resting(event)) finish(row); } }) : mainButton(row.finish.label, () => finish(row), true, wait, row.finish.about));
     if (has("seen")) out.push(mainButton(a.seen, () => home.act("seen", row.key), true, busy));
     if (!panels[row.source]) {
       if (has("see") && page) out.push(mainLink(a.openClient, page));
