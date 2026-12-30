@@ -32,7 +32,7 @@ const context = createContext({ read, send, drafts, me: data.person?.id ?? "", t
 // What their agent proposes to be known of it. Without the block of what is known, nothing of this is asked for.
 const known = (id) => clients.client()?.id === id && clients.retry("context");
 const proposed = createProposed({ read, send, drafts, ready: () => session().catch(() => {}), stale: known, kept: (id, text) => { clients.tell("written", text.title, id); known(id); clients.ended("context", "unconfirmed"); } });
-sentOnLeaving(proposed.decisions);
+sentOnLeaving(proposed.decisions, { out: leaving });
 let proposedDone = null;
 proposed.decisions.subscribe(() => { const last = proposed.decisions.last(); if (last?.kind === "done" && last.key !== proposedDone) { proposedDone = last.key; clients.ended("proposed"); } });
 // Its logo, its colour, what it is and who to talk to there. The list has the first two: it is read again with them.
