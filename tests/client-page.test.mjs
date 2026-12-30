@@ -166,8 +166,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
   });
 
   open("whoever may only see reads all of it, and is offered nothing to write", "dueno", async ({ page, go, api, as, people, named }) => {
-    const { users } = (await api("/api/admin/people")).body, nora = users.find((one) => one.display_name === "Nora Vidal").id, { version } = (await api("/api/admin/permisos")).body;
-    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: nora, app: "context", action: "editar", clients: [] }] })).status, 200);
+    const { users } = (await api("/api/admin/people")).body, reader = users.find((one) => one.display_name === "Nora Vidal").id, { version } = (await api("/api/admin/permisos")).body;
+    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: reader, app: "context", action: "editar", clients: [] }] })).status, 200);
     await as("nora");
     await go();
     assert.ok(await people.count() > 0 && await page.locator(".ok-known").count() > 3);
