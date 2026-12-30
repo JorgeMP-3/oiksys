@@ -95,7 +95,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   }
   /** Looks at everybody. The portal has to give a whole answer: with any other, nothing is erased, and nothing opens either. */
   async function round() {
-    for (const { id } of keep.connections()) await inTurn(keep.connection(id)?.mailbox, async () => {
+    for (const { id } of keep.connections()) await inTurn(keep.connection(id)?.address, async () => {
       const one = keep.connection(id), said = one?.person ? await person(one.person).catch(() => null) : null;
       if (!one || one.person && !said || !keep.connection(id)) return;
       if (said && one.generation !== said.generation) end(one, "access_ended");
