@@ -48,7 +48,7 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     if (pass.member_type !== "team") throw new Refused(403, "forbidden");
     // A check only reads the receipt of the signed part. Its person may no longer have the client or the agent.
     if (approved && req.method === "GET" && req.url === "/api/citas/v1/hecha?id=" + pass.approved_part)
-      return { reply: { items: visits.moved(pass.approved_part, pass.sub) ? ["done"] : [] } };
+      return { check: pass.approved_part, person: pass.sub };
     const next = agent && pass.operation === NEXT && req.method === "GET" && req.url === "/api/citas/v1/proxima";
     const prepare = agent && pass.operation === MOVE && req.method === "POST" && req.url === "/api/citas/v1/propuesta";
     const execute = approved && req.method === "POST" && req.url === "/api/citas/v1/aprobada";
@@ -56,29 +56,24 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     // Read the whole request before asking again about the consent, company switch and permissions.
     const body = prepare || execute ? await bodyOf(req) : null;
     // The clients are the ones of now: the pass may have been made some seconds before the last one was registered.
-    const [me, { clientes }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal), clientsFor(pass.sub, "leer", signal)]);
+    const [me, { clientes }, edit] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal),
+      clientsFor(pass.sub, "leer", signal), body && clientsFor(pass.sub, "editar", signal)]);
     if (me.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
     if (agent || approved) {
       const client = me.clientes?.[0];
       if (!Array.isArray(me.clientes) || me.clientes.length !== 1 || client?.nivel !== "read"
         || !Array.isArray(clientes) || !clientes.includes(client.id)) throw new Refused(403, "forbidden");
       if (next) return { next: client.id };
-      await must(pass.sub, "editar", client.id, signal);
+      if (!Array.isArray(edit?.clientes) || !edit.clientes.includes(client.id)) throw new Refused(403, "forbidden");
       if (prepare) {
         if (body.input?.client !== client.id) throw new Refused(403, "forbidden");
-        const seal = visits.prepareMove(body.input);
-        // The agent gets the hours. Only the person sees what the appointment is for.
-        return { reply: { operation: MOVE, subject: t.reschedule(seal.from, seal.change), parts: [{
-          client: { id: client.id }, do: seal.change, text: null, without: [],
-          items: [{ title: seal.from.reason, who: [], due: null, labels: [], seal }],
-        }] } };
+        return { prepare: body.input };
       }
       const approval = me.approval;
       if (approval?.id !== pass.approval || approval.part !== pass.approved_part || approval.operation !== MOVE || approval.client !== client.id
         || !Array.isArray(approval.seal) || approval.seal.length !== 1 || !approval.seal[0]?.change
         || body.id !== approval.part || !isDeepStrictEqual(body.do, approval.seal[0].change)) throw new Refused(403, "forbidden");
-      visits.approvedMove(approval.part, pass.sub, client.id, approval.seal[0]);
-      return { reply: { done: true, items: ["done"] } };
+      return { approval, person: pass.sub };
     }
     const reads = new Set(clientes);
     return { person: pass.sub, reads, waiting: reads.size ? null : await waitsFor(pass.sub, signal) };
@@ -150,7 +145,20 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       const opens = url.pathname === "/citas/" && ["GET", "HEAD"].includes(req.method);
       const who = await whoAsks(req.headers["x-oiksys-identity"], signal, req).catch((error) => { if (opens && error.status === 403) return null; throw error; });
       if (!who) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/` }).end();
-      if (who.reply) return json(200, who.reply);
+      if (who.check) return json(200, { items: visits.moved(who.check, who.person) ? ["done"] : [] });
+      if (who.prepare) {
+        const seal = visits.prepareMove(who.prepare);
+        // The agent gets the hours. Only the person sees what the appointment is for.
+        return json(200, { operation: MOVE, subject: t.reschedule(seal.from, seal.change), parts: [{
+          client: { id: who.prepare.client }, do: seal.change, text: null, without: [],
+          items: [{ title: seal.from.reason, who: [], due: null, labels: [], seal }],
+        }] });
+      }
+      if (who.approval) {
+        const { part, client, seal } = who.approval;
+        visits.approvedMove(part, who.person, client, seal[0]);
+        return json(200, { done: true, items: ["done"] });
+      }
       if (who.next) {
         const next = visits.next(who.next);
         return json(200, { operation: NEXT, status: "complete", items: next ? [{ ...next, client: { id: who.next } }] : [] });

@@ -73,7 +73,7 @@ test("Citas prepares only the current slot, the reason is for the person, and tw
   const result = await prepare();
   assert.equal(result.body.result, "prepared");
   assert.doesNotMatch(JSON.stringify(result), /Fotos|Privada/);
-  assert.match(result.body.subject, /8 de ene de 2030 a las 10:00 al martes 15 de ene de 2030 a las 12:00/);
+  assert.equal(result.body.subject, "del martes 8 a las 10:00 al martes 15 de enero de 2030 a las 12:00");
   assert.equal((await prepare()).body.error.code, "already_proposed");
   const [one] = await lists();
   assert.deepEqual([one.state, one.leaves, one.subject, one.parts[0].client, one.parts[0].items], ["prepared", null, result.body.subject,

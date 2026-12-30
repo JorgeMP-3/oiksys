@@ -8,9 +8,9 @@ const called = (name, other) => (name ? `«${name}»` : other);
 // What each change is called. One that is not here has the last ones: any program can declare its own.
 const KINDS = {
   "appointments.move": {
-    app: "Citas", icon: "calendar", label: "Cambio de cita", title: (when) => when ? `Mover la cita ${when}` : "Mover una cita",
+    app: "Citas", icon: "calendar", label: "Cambio de cita propuesto", title: (when) => when ? `Mover la cita ${when}` : "Mover una cita",
     things: () => "Citas", made: (n) => n ? "Cita movida" : "Cambio de cita", yes: () => "Mover la cita",
-    will: () => "El cambio quedará a tu nombre en Citas. Para deshacerlo tendrás que volver a mover la cita.",
+    will: () => "El cambio quedará a tu nombre. Puedes volver a mover la cita en Citas.",
     doing: () => "Moviendo la cita…", done: () => "Cita movida.", part: (n) => n ? "Cita movida." : "No se ha podido mover la cita.", again: "",
     outcomes: { done: "Movida", differs: "La cita ha cambiado", unknown: "Comprueba en Citas si se ha movido", none: "Sin mover" },
   },
