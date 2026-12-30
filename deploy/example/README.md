@@ -68,6 +68,16 @@ On a phone: [the same page at 390 px](../../docs/images/example-tool-mobile.png)
 5. [As Ana](http://localhost:4393/next/?rol=paid), of Paid Media, open it from the menu, if the tool is for them.
 6. As Olga, in [Herramientas](http://localhost:4393/next/herramientas/), press «Retirar». Ana no longer has it. «Publicar otra vez» brings it back with the permissions it had.
 
+### Connect GitHub
+
+The example starts with its stand-in connected, by a key that whoever administers the server would put there. [As Olga](http://localhost:4393/equipo/?ver=ajustes&abre=github&rol=admin), who is an owner, connect it as a company does ([contract](../../docs/contracts/oiksys-handed-in-v1.md#connecting-github)):
+
+1. In **Administración**, «Ajustes», «GitHub», press «Conectar GitHub». The organisation of the stand-in is `empresa-ejemplo`.
+2. Its two pages say at the top that they are a stand-in, and ask for the same as GitHub in the same order: «Create GitHub App», and then «All repositories» and «Install».
+3. Back in Administración it says which organisation is connected and when it was last read. «Desconectar» stops reading, and says where the application is deleted.
+
+The connection is lost when the example stops. **With the real GitHub** set `OIKSYS_EXAMPLE_GITHUB_DIR` to a private folder outside the repository. Then there is no stand-in, nothing is connected until an owner does it, and the key of the application is kept in that folder, for the next start too. The collector looks once a minute, and needs a way out to `api.github.com`. Use invented tools only: the example does not build them again.
+
 ## Try the publication command
 
 [Publish, update and withdraw a new kit tool](../herramientas/README.md#try-it-with-the-example-company) in this example with an optional, private Unix socket.

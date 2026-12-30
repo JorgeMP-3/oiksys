@@ -9,7 +9,7 @@ answers 404 at these addresses until the operator enables [handed-in tools](../i
 
 | | Has the key | Reaches the Git host | Writes the folder of tools | Decides who may |
 |---|---|---|---|---|
-| The collector, `deploy/herramientas/collector.mjs` | Yes | Yes, only its API, and only to read | `.handed-in/` | No |
+| The collector, `deploy/herramientas/collector.mjs` | Yes | Yes, only its API: it reads, and asks for its own passes | `.handed-in/` | No |
 | The installed rebuilder, `deploy/rebuild/server.mjs` | No | No | No | No |
 | The publisher, `deploy/herramientas/publisher.mjs` | No | No | The published tools | No |
 | The portal | **No** | No | No | Yes |
@@ -18,6 +18,7 @@ Only the collector mounts the organisation key. The server stores it in a mode-0
 installation, including in its private backup. Each new key is staged inside the installation in a private
 directory. After a cut, `start` removes any unfinished staging before backups resume. The portal can ask the
 collector to look now and receive a status. The key stays out of responses, pages, logs and trial files.
+The same goes for the key of the application that an owner [connects from Administración](#connecting-github).
 
 ## What the collector leaves
 
@@ -32,6 +33,7 @@ collector to look now and receive a status. The key stays out of responses, page
   size, change time and modification time still match. The portal checks the registry and permissions on every use.
 - **The same number never changes.** A tag that moves to another commit is not brought again: the first copy stays, and
   the page says `moved`.
+- `index.json` says whose the repositories are (`organisation`), so that what was read of another organisation is never said of this one.
 - **A repository is known by the number the Git host gives it,** never by its name.
 - **A fault of one repository stays in it.** Its row says it, the versions it had are kept, the repositories after it
   arrive, and the next look tries again. After each one, the collector asks the host whether it still answers.
@@ -83,6 +85,8 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 | `POST /api/admin/handed-in/publish` | `{"repository": 123, "digest": "<64 hex>"}`, with `"who"` if the row has it, and nothing else. Answers `{id, name, version, again}`; `again`, if it already was published |
 | `POST /api/admin/handed-in/return` | `{"repository": 123, "digest": "<64 hex>", "reason": "…", "reader": "<id>" or null}`: [returning it](#returning-it). Answers `{version, reader}`, with the name |
 | `POST /api/admin/handed-in/withdraw` | `{"repository": 123, "version": "0.1.0"}`, with `"holds"` if the row has it: [withdrawing it](#withdrawing-it). Answers `{id, name, version}` |
+| `GET /api/admin/handed-in/connection`, and `POST …/begin`, `…/finish` and `…/disconnect` | [Connecting GitHub](#connecting-github) |
+| `GET /auth/github/created` and `GET /auth/github/installed` | The two returns from the pages of GitHub. They answer 303 with another address, always |
 | `GET /api/bff/v1/handed-in` | [What waits in Inicio](#in-inicio), for each person of the team |
 | `GET /api/admin/handed-in/<digest>` | `{"schema_version": "oiksys-herramientas.acceso.v1", id, nombre, version}`, with the digest as `id`: the page of a trial asks before each read |
 | `GET /m/<name>/~<digest>/` | That version, open in [the box](oiksys-caja-v1.md) before it is published. `?como=vera` or `?como=leo`: [as an invented person](#as-an-invented-person) |
@@ -106,7 +110,7 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 ```
 
 - There is one row for each repository, with its last version. `looked` is `null` if it has never been looked at.
-- `state` of the list: `ok`, `never`, `unreachable`, `key_refused`, `disk_low` or `failed`. `more`: there are more repositories than
+- `state` of the list: `ok`, `never`, `unreachable`, `key_refused`, `not_connected`, `disk_low` or `failed`. `more`: there are more repositories than
   fit, so one may be missing.
 - `state` of a tool: `new`, `update`, `published`, `withdrawn` or `refused`. A refused one says its `reason`, and has neither `digest`
   nor `open` unless it is the name that clashes: `public`, `secret`, `personal`, `writes`, `other_version`, `too_big`,
@@ -214,6 +218,47 @@ open reads nothing more: [the box](oiksys-caja-v1.md) asks before each read, and
 
 An installed company looks for new versions every five minutes, and the example, whose host is on the same computer, every five seconds. Inicio reads its sources again when somebody comes back to the page, and every two minutes.
 
+## Connecting GitHub
+
+An owner of the company connects its organisation in **Administración**, in «Ajustes», «GitHub», without a terminal and without copying a key. They
+create an application of GitHub that belongs to the organisation, from [a manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest),
+and install it. Whoever administers and is not an owner sees whether it is connected, and nobody else sees anything.
+
+| Step | Who | What |
+|---|---|---|
+| `POST …/connection/begin` `{"organisation": "…"}` | An owner | Answers `{action, manifest}`: the address in GitHub, with a `state`, and what the form carries |
+| «Create GitHub App», in GitHub | The person | GitHub sends the browser to `/auth/github/created?code=…&state=…` |
+| `GET /auth/github/created` | The same session | The collector exchanges the code. 303 to the page of GitHub where it is installed |
+| «Install», in GitHub | The person | GitHub sends the browser to `/auth/github/installed`. 303 to the page, without anything of that address |
+| `POST …/connection/finish` | An owner | The collector asks GitHub whether it is installed, gets a pass, reads the list, and only then is it the one in use |
+| `POST …/connection/disconnect` `{"organisation": "…"}` | An owner | The key is erased, and nothing more is read |
+
+- **What is asked of GitHub is filled in:** `contents: read`, the `metadata: read` that goes with it, no events, no webhook, and `public: false`, which lets only
+  that organisation install it. The collector refuses the application if GitHub says that it belongs to another one or may do more.
+- **The code is worth the key for an hour,** so it is treated as the key. It goes from the return to the collector and to nowhere else. The return never draws a page: whatever
+  happens, the browser is sent to an address without it, with `no-referrer` and `no-store`. The proxy keeps no address in its log, and the portal writes none.
+- **The `state` counts once, for an hour,** in the session that began and for that organisation. The database keeps only its hash. The role of the owner is read again in each step.
+- **Nothing that comes in an address is believed.** [`installation_id` can be forged](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/about-the-setup-url), so nobody reads it.
+  The collector asks GitHub, as the application.
+- **The key only exists in the collector,** in a private folder that only it mounts: `connection.json`, the one in use, and `pending.json`, one created and not installed yet (0600 in 0700).
+  Its other two secrets, for calls and for people, are discarded. Its passes last an hour and are only in memory.
+- **What fails or is cut leaves what there was.** Each step is one rename. Until the new one has read the list, the one in use goes on, and beginning again takes the place of the half done one.
+  If the answer to the exchange is lost, the application exists in GitHub without a key: the page says where it is deleted.
+- **The last decision counts.** Connecting takes the place of the token of `oiksys tools`. Disconnecting does not bring it back. Running `oiksys tools <organisation>` with a token takes the application away.
+- **Disconnecting touches nothing in GitHub** and nothing that is published. The application goes on existing there until somebody deletes it, and the page says where while it is so.
+- Another organisation can be connected. The tools in use of the one before stay, and can be withdrawn.
+- Connecting and disconnecting are in the record of Administración, as the setting `herramientas.github`: who, when, and the organisation before and after.
+
+`GET …/connection` answers `{schema_version, by, organisation, all, looked, state, pending, left, can_connect}`. `by` is `app`, `server` (the token of `oiksys tools`) or `null`.
+`all` is false if only some repositories were chosen, and `null` while nobody knows. `looked` and `state` are of that organisation. `pending` is one that is not installed, and `left` one that was
+disconnected. An owner also gets `manage` and `install`, the two addresses in GitHub.
+
+409 says what happened: `not_installed`, `nothing_pending`, `refused`, `other_permissions`, `other_organisation`, `not_connected`, `another_organisation`, `strange_answer` or `unreachable`. 400 `invalid_organisation`. 403 for
+whoever is not an owner. 503 `collector_down`. A return that goes wrong says the same words to the page, and `code_refused`, `expired`, `session`, `forbidden` or `down`.
+
+**Nobody has tried it with the real GitHub.** The stand-in follows its guides of 30 December 2026. They do not say whether an address of return in a private network is accepted, nor what is asked if the person has
+not signed in to GitHub before. Hence the page asks them to do it first.
+
 ## Rebuilding on an installed server
 
 The installed collector sends the [kit's list of source files](../../devkit/bin/pack.mjs) from that commit over a
@@ -265,11 +310,13 @@ checkout. It checks a successful build after each of a read-only workspace, an i
 
 `oiksys tools <organization>` turns on the two writers. Both run without a network. They listen on separate private
 Unix sockets (0600 in 0700 folders) mounted read-only by the portal. A listener replaces a stale socket only after
-checking its type, owner, inode and refusal of a connection. The collector accepts only `POST /look`. The publisher
+checking its type, owner, inode and refusal of a connection. The collector accepts only `POST /look`
+and the four steps of [the connection](#connecting-github). The publisher
 accepts only `POST /publish` with a prepare or activate command, a tool identifier, name, version, previous version
 and digest. It receives no session or database credentials. Only the portal decides who can publish.
 
-The collector makes GET requests without redirects through a third socket. On a regular installation it negotiates
+The collector makes its requests without redirects through a third socket. All of them read, except two of the application: the exchange of
+its code and asking for a pass. On a regular installation it negotiates
 TLS itself through a fixed byte relay to `api.github.com:443`. In a lab the socket goes to the stand-in and there is
 no relay. The portal can still serve what was published if the host becomes unavailable. On startup and every five
 minutes the installed collector also looks by itself. Concurrent looks share a single pass.
