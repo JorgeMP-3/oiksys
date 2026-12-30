@@ -146,7 +146,7 @@ test("each thing says what it is and of whom, with what it looks like: a client,
     ["personas", "Nora Vidal | Equipo", "Bea Soto | Administra {marca}", "Hugo Olmo | Sin acceso"]]);
   assert.deepEqual([groups[0].items[0].look, groups[1].items[0].look, groups[2].items[0].look], Array(3).fill({ client: bakery }));
   // A face is only of this site.
-  assert.deepEqual(groups[3].items.map(({ look }) => look.person), [{ name: "Nora Vidal", photo: "/api/bff/v1/people/1/photo/one.png" }, { name: "Bea Soto", photo: null }]);
+  assert.deepEqual(groups[3].items.map(({ look }) => look.person), [{ name: "Nora Vidal", photo: "/api/bff/v1/people/1/photo/one.png" }, { name: "Bea Soto", photo: null }, { name: "Hugo Olmo", photo: null }]);
   // A server of before has only its two sources, and that is not a failure. One that says so, is.
   assert.deepEqual([failed, results(answer([], [])).failed, results({ fuentes: [...answer([], []).fuentes, { fuente: "personas", estado: "error", resultados: [] }] }).failed], [[], [], ["personas"]]);
   // First the client and who to call, then what waits, then the rest, and the help at the end.
