@@ -92,11 +92,11 @@ test("the order of what waits: first what somebody waits for, then what is only 
     on("piece for tomorrow, with what was asked for", { due: "2026-12-31", shows: { person: { name: "Nora" }, asks: "ha subido la versión 2", before: { version: 1, text: "Más grande" } } }), on("appointment of this morning", { due: "2026-12-30", shows: { hour: "09:30", person: { name: "Inés" } } }),
     on("task of an application, late", { due: "2026-12-27" }), on("task of an application, no day", {}), on("asks to connect", { id: "aviso.conectar", due: "2026-12-30" })];
   assert.deepEqual(flat(listsOf(rows, { now: new Date("2026-12-30T10:00:00Z"), timeZone: "Europe/Madrid" }), "mine").map(({ key }) => key),
-    ["piece that is late", "piece for today", "piece for tomorrow, with what was asked for", "piece for tomorrow", "question, older", "question, newer", "task of an application, late", "late", "urgent", "today", "appointment of this morning", "signal", "piece for later", "next week", "unconfirmed", "undated", "task of an application, no day", "asks to connect"]);
+    ["piece that is late", "piece for today", "piece for tomorrow, with what was asked for", "piece for tomorrow", "question, older", "question, newer", "task of an application, late", "late", "urgent", "today", "signal", "piece for later", "next week", "unconfirmed", "undated", "task of an application, no day", "asks to connect"]);
 });
-test("an appointment whose hour has not come waits for nobody: it is what comes next", () => {
-  const visit = (key, due, hour) => ({ key, source: "app:appointments", kind: "decision", due, shows: { hour } }), lists = listsOf([visit("tomorrow", "2026-12-31", "10:00"), visit("17:15", "2026-12-30", "17:15"), visit("9:30", "2026-12-30", "09:30")], { now: new Date("2026-12-30T10:20:00+01:00"), timeZone: "Europe/Madrid" });
-  assert.deepEqual([flat(lists, "mine").map(({ key }) => key), lists.coming.map(({ key }) => key), countOf(lists)], [["9:30"], ["17:15", "tomorrow"], 1]);
+test("an appointment waits for nobody: until its hour is past it is what comes next, and then it can only be marked", () => {
+  const visit = (key, due, hour) => ({ key, source: "app:appointments", kind: "decision", due, shows: { hour } }), lists = listsOf([visit("tomorrow", "2026-12-31", "10:00"), visit("17:15", "2026-12-30", "17:15"), visit("9:30", "2026-12-30", "09:30"), visit("8:00", "2026-12-30", "08:00"), visit("yesterday", "2026-12-29", "18:00"), visit("now", "2026-12-30", "10:20")], { now: new Date("2026-12-30T10:20:00+01:00"), timeZone: "Europe/Madrid" });
+  assert.deepEqual([flat(lists, "mine"), lists.coming.map(({ key }) => key), lists.past.map(({ key }) => key), countOf(lists)], [[], ["now", "17:15", "tomorrow"], ["9:30", "8:00", "yesterday"], 0]);
 });
 
 test("the end of a reference is as long as it takes to be different", () => {

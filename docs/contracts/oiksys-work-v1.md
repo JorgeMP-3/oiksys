@@ -270,7 +270,9 @@ The block of `interfaz.cliente` can bring, beside `items`, the pieces of that cl
 [Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour and who noted it.
 
 **What is drawn today:** Inicio draws all of it: the item that leads and the list with their picture, their hour or their day, the hours of today, and what was
-done since yesterday. The page of a client draws its lead, its pieces with who did what came last, and what comes next. An item whose hour is still to come does not wait for anybody: it is in the day, and it is not counted.
+done since yesterday. The page of a client draws its lead, its pieces with who did what came last, and what comes next. **What has an hour is something that takes place then,** as an appointment, and waits for nobody: it is in the day, and it is not counted. Once its hour is past, where the
+company is, it never leads and is not what comes next with that client: while the application goes on sending it, it is at the end of the list, under «Su hora ya ha pasado», where it
+can still be finished. A term has only its day (`due`), without `time`.
 
 ##### What an application finds
 
@@ -400,7 +402,7 @@ this is said only with nothing in it.
 what has no day. Then what is only theirs: late or urgent, today and what goes wrong, the rest by day, «Sin confirmar» and what has no day. Last of all, whatever day it has,
 what an application asks to connect or to repair: an item whose `id` begins with `aviso.`, as «Conecta tu cuenta de Plane». It is nobody's work, and it leads only when there is nothing else. With the same turn, the
 nearest day first, then what is marked as urgent, then what comes back with a change that was asked for (`before`), and then whoever has waited longest. A row of an
-application is of the first kind when it names who asks or takes an answer: any other one, and an appointment, is their own work. The first one leads the page, large, until another one is chosen. Nothing leads until the list is shown: every source has answered, or two seconds have gone. Once somebody has moved or pressed
+application is of the first kind when it names who asks or takes an answer: any other one is their own work. What has an hour is in neither: it waits for nobody. The first one leads the page, large, until another one is chosen. Nothing leads until the list is shown: every source has answered, or two seconds have gone. Once somebody has moved or pressed
 anything, it does not change by itself: what comes late waits behind a line at the foot of the list, with how many there are. What is late says «Venció ayer», in words and not only in red.
 **«Sin confirmar» shows five,** so that some old answers do not bury what has a day, nor are they lost under the tasks that have none. Its
 number is of all of them. «Ver más» says how many are left and shows them; when more than 50 wait, the rest come as the first ones are
