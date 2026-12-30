@@ -17,7 +17,7 @@ Inicio. The question: what is waiting for me?
 │ (face) what has been done      │ high as the │ │ [picture] …
 │ [Verlo en grande] [Más tarde]  │ window      │ │ [picture] …
 └────────────────────────────────┴─────────────┘ │ [date]    late, in red
- Hoy   9 ──●── 12 ▌12:30 what, whom ── 17 ▌17:15  │ the keys, small
+ Hoy   9 ──●── 12 ▌12:30 what, whom ── 17 ▌17:15  │ ↑ ↓, small
 ```
 
 - The list does not move. Pressing one, or ↑ and ↓, changes the lead in the same place. What waits is a picture, a face or a date, never an icon.
@@ -33,7 +33,7 @@ A client, a project, a person. The question: who are they, how is it going, and 
 ┌ WHO, their colour ┬ nav, search ─────────────────────┬ WHAT WE KNOW, soft ┐
 │ logo, name        │ LEAD, tint of their colour       │ [search in it]      │
 │ (person) name     │ [picture]   The fact, large      │ a fact              │
-│ telephone, large  │             what was asked for   │ who said it, when   │
+│ telephone, large  │             who sent it, when    │ who said it, when   │
 │ (person) name     │             [Verlo en grande]    │ a fact, and who is  │
 │                   │ El trabajo: rows that fill       │ asking for it today │
 │ what comes next   │ [▭▭▭][▯][▭▭] [▯][▭▭▭][▯]         │ [write a new one]   │
@@ -57,4 +57,4 @@ Answering a request, accepting a change, confirming what is known.
 
 - What is decided fills the screen: the question, or what there is now beside what there would be.
 - Beside it, who asks, person or agent, what for and until when, and how many people will read it.
-- The two buttons are always in sight. After it, the next one comes without going back.
+- The two buttons are always in sight. Once decided, the answer stays in front and the next one is offered: if it came by itself, the second press of a double click would decide it too.

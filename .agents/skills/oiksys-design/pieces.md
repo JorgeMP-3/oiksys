@@ -50,7 +50,7 @@ Copy what you use into the sheet of the page, with a prefix of its own instead o
 .x-wall .x-shot { aspect-ratio: var(--r); }
 
 /* What waits stays beside what is open. The list is as high as the window. */
-.x-beside { display: grid; grid-template-columns: minmax(0, 1fr) clamp(20.5rem, 25.8vw, 27.5rem); align-items: start; }
+.x-beside { display: grid; grid-template-columns: minmax(0, 1fr) clamp(20.5rem, 25.8vw, 27.5rem); gap: var(--ok-sp-5); align-items: start; }
 .x-stay { position: sticky; top: 0; height: 100vh; overflow: auto; }
 
 /* A sentence beside its face or its sign, and a row of buttons. */
