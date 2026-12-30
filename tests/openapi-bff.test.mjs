@@ -592,3 +592,10 @@ test('the new responses identify their schema and the pending routes explain the
   assert.match(spec.paths['/api/herramientas/v1'].get['x-oiksys-sin-capacidad'], /bff\.my-tools/);
   assert.match(spec.paths['/api/herramientas/v1/{nombre}'].get['x-oiksys-sin-capacidad'], /access control/);
 });
+
+test('the proxy of an installed company lets through every address that an agent uses, and nothing else beside them', async () => {
+  const { paths } = JSON.parse(await read('openapi/bff.v1.json'));
+  const asked = Object.keys(paths).filter(path => path.startsWith('/internal/') && paths[path].post);
+  const [, open] = /@agent \{\s+method POST\s+path (.+)/.exec(await read('deploy/server/Caddyfile'));
+  assert.deepEqual(open.trim().split(/\s+/).sort(), asked.sort());
+});
