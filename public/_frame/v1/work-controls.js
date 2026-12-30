@@ -13,9 +13,9 @@ import { together } from "./together.js";
 
 /** An icon of the frame. Its shapes are the repository's own markup, never data. */
 export const icon = (name) => html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true">${unsafeSVG(ICONS[name] ?? ICONS.apps)}</svg>`;
-/** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, type?: string, disabled?: boolean, popup?: string, about?: string }} o  `only`: the icon alone, with the label for who cannot see it; `about`: which row it is of, for who hears the button without its row */
-export const button = ({ label: name, click, variant, icon: sign, only = false, type = "button", disabled = false, popup, about }) => html`<button
-  class="ok-btn ${variant ? "is-" + variant : ""} ${only ? "is-icon" : ""}" type=${type} ?disabled=${disabled} aria-label=${about ? `${name}: ${about}` : only ? name : nothing} title=${only ? name : nothing} aria-haspopup=${popup ?? nothing}
+/** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, type?: string, disabled?: boolean, popup?: string, about?: string, name?: string, keys?: string }} o  `only`: the icon alone, with the label for who cannot see it; `about`: which row it is of, for who hears the button without its row; `keys`: the letter that also presses it, which is drawn in the label, and then `name` is the label without it */
+export const button = ({ label: name, click, variant, icon: sign, only = false, type = "button", disabled = false, popup, about, name: heard = name, keys }) => html`<button
+  class="ok-btn ${variant ? "is-" + variant : ""} ${only ? "is-icon" : ""}" type=${type} ?disabled=${disabled} aria-label=${about ? `${heard}: ${about}` : only ? name : nothing} aria-keyshortcuts=${keys ?? nothing} title=${only ? name : nothing} aria-haspopup=${popup ?? nothing}
   @click=${click}>${sign ? icon(sign) : nothing}${only ? nothing : name}</button>`;
 export const linkButton = ({ label: name, href, out = false, variant }) => html`<a class="ok-btn ${variant ? "is-" + variant : ""}" href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}>${name}</a>`;
 
