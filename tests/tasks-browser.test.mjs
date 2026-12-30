@@ -381,7 +381,8 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.deepEqual([await rowOf(page, title).count(), sent()], [0, 0], "it leaves the list at once, and nothing has been sent");
       assert.equal(await page.getByText("Terminada").count(), 0, "nobody is told that it is done");
       await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
-      await rowOf(page, title).waitFor();
+      // On a phone the one that leads is not in the list as well.
+      if (computer) await rowOf(page, title).waitFor();
       await panel(page).getByRole("heading", { name: title }).first().waitFor();
       assert.equal(await wide(page), 0);
       await moment(page);
