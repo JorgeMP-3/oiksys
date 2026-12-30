@@ -900,6 +900,72 @@
                               ],
                               "format": "uuid",
                               "description": "Only when the caller is a member of the current linked project; otherwise null"
+                            },
+                            "logo": {
+                              "type": "object",
+                              "description": "Absent when it has none. The picture is a PNG that only a session of the portal opens, while its person sees the client",
+                              "additionalProperties": false,
+                              "required": [
+                                "src",
+                                "width",
+                                "height",
+                                "on"
+                              ],
+                              "properties": {
+                                "src": {
+                                  "type": "string"
+                                },
+                                "width": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 640
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 320
+                                },
+                                "on": {
+                                  "enum": [
+                                    "any",
+                                    "light",
+                                    "dark"
+                                  ],
+                                  "description": "The ground over which it is seen"
+                                }
+                              }
+                            },
+                            "colour": {
+                              "type": "object",
+                              "description": "Absent when it has none",
+                              "additionalProperties": false,
+                              "required": [
+                                "value",
+                                "ink",
+                                "on_light",
+                                "on_dark"
+                              ],
+                              "properties": {
+                                "value": {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-f]{6}$"
+                                },
+                                "ink": {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-f]{6}$",
+                                  "description": "What is read over it"
+                                },
+                                "on_light": {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-f]{6}$",
+                                  "description": "The same one, as a text or a line over a light ground of the portal"
+                                },
+                                "on_dark": {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-f]{6}$",
+                                  "description": "The same, over a dark one"
+                                }
+                              }
                             }
                           },
                           "required": [

@@ -267,7 +267,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
     try {
       const page = await context.newPage();
       await page.goto("/__entrar?quien=empleado", { waitUntil: "networkidle" });
-      for (const [url, status, heading] of [["/equipo/", 403, "No tienes permiso para entrar aquí"], ["/webs/", 404, "Esta página no existe"]]) {
+      for (const [url, status, heading] of [["/equipo/", 403, "No tienes permiso para entrar aquí"], ["/next/unknown/", 404, "Esta página no existe"]]) {
         assert.equal((await page.goto(url)).status(), status);
         assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), heading);
         assert.equal(await page.locator(".ok-outside a.ok-btn").isVisible(), true);

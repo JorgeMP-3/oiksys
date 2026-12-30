@@ -111,7 +111,7 @@ test("the rail that shell.js fills: Ayuda names its list, and the foot is a navi
 });
 
 test("the sheet of an application says that it is a sheet: its name alone is also the title of a page", () => {
-  assert.equal(sheetTitle("Webs"), "Ficha de Webs · {marca}");
+  assert.equal(sheetTitle("CRM"), "Ficha de CRM · {marca}");
   assert.equal(sheetTitle("MCP de {marca}"), "Ficha de MCP de {marca} · {marca}");
   // The name goes in as it is, never as a pattern of replace().
   assert.equal(sheetTitle("$& y $1"), "Ficha de $& y $1 · {marca}");

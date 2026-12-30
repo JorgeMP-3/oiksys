@@ -138,10 +138,12 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
   async function write(path, req, { person, reads }) {
     const body = await bodyOf(req), client = path === "pieza" ? body.client : pieces.find(body.id)?.client;
     if (!reads.has(client)) throw new Refused(404, "not_found");
-    await must(person, path === "decision" ? "aprobar" : "editar", client);
+    await must(person, ["decision", "inicio"].includes(path) ? "aprobar" : "editar", client);
+    // The same decision, from Inicio (docs/contracts/oiksys-work-v1.md, «Answering a row of an application»): `revision` is the version that they saw.
+    if (path === "inicio") { pieces.decide({ id: body.id, n: body.revision, key: body.key, decision: body.answer, text: body.words }, person); return [200, { done: true }]; }
     return path === "pieza" ? [201, pieces.make(body, person)] : path === "version" ? [201, pieces.add(body, person)] : [200, pieces.decide(body, person)];
   }
-  const READS = new Set(["lista", "pieza", "imagen", "miniatura", "miniaturas", "inicio", "cliente"]), WRITES = new Set(["subida", "pieza", "version", "decision"]);
+  const READS = new Set(["lista", "pieza", "imagen", "miniatura", "miniaturas", "inicio", "cliente"]), WRITES = new Set(["subida", "pieza", "version", "decision", "inicio"]);
 
   return async (req, res) => {
     const json = (status, body, headers = {}) => res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));

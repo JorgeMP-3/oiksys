@@ -45,6 +45,12 @@ def text(one):
     return {'id': str(one['id']), **said(one), **({'last_confirmed_version': said(before)} if before else {})}
 
 
+def card(one):
+    """What the client is, in one line, and who to talk to there. A portal from before has neither."""
+    return {} if one is None else {'line': one['line'] and str(one['line']), 'contacts': [
+        {'name': str(contact['name']), **{key: contact[key] and str(contact[key]) for key in ('role', 'phone', 'email')}} for contact in one['contacts']]}
+
+
 class ContextClient:
     def __init__(self, http: httpx.AsyncClient):
         self._http = http
@@ -83,7 +89,7 @@ class ContextClient:
                 return [{'id': str(one['id']), 'name': str(one['name']), 'texts': int(one['texts'])} for one in body['clients']]
             if body['client']['id'] != client_id:
                 raise self._fault('another client')
-            return {'client': {'id': client_id, 'name': str(body['client']['name'])}, 'texts': [text(one) for one in body['texts']]}
+            return {'client': {'id': client_id, 'name': str(body['client']['name'])}, **card(body.get('card')), 'texts': [text(one) for one in body['texts']]}
         except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
             raise self._fault('an answer that is not understood') from None
 

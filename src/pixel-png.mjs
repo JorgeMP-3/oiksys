@@ -30,7 +30,7 @@ function checkImage(bytes, limits) {
   check(ended && inflateSync(Buffer.concat(data), { maxOutputLength: size }).length === size);
 }
 
-/** `png` in base64, with the `limits` of the page: { width, height, bytes }. Null when it is anything else. */
+/** `png` in base64, with the `limits` of the page: { width, height, bytes }. Null when it is anything else. `bytes` is the new file, and `pixels` what it draws. */
 export function pixelPng(png, limits) {
   try {
     const bytes = Buffer.from(png, "base64");
@@ -40,6 +40,6 @@ export function pixelPng(png, limits) {
     for (let i = 0; i < data.length; i += 4) {
       if (!data[i + 3]) data.fill(0, i, i + 3);
     }
-    return { bytes: PNG.sync.write({ width, height, data }), width, height };
+    return { bytes: PNG.sync.write({ width, height, data }), width, height, pixels: data };
   } catch { return null; }
 }

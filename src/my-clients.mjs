@@ -1,5 +1,6 @@
 import { CLIENT_ID } from './clients.mjs';
 import { SERVICES } from './installation.mjs';
+import { colours } from '../public/_frame/v1/client-card-model.js';
 
 export const MY_CLIENTS_SCHEMA = 'oiksys.bff-my-clients.v1';
 
@@ -17,27 +18,44 @@ const byName = (a, b) => {
   const x = a.name.toLocaleLowerCase('es'), y = b.name.toLocaleLowerCase('es');
   return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 };
+const planeUsed = planeKnown => SERVICES.plane && planeKnown === true;
+
+/** The clients that this person sees now, for whatever reason, in the transaction of whoever calls. Whatever is as private as the client asks here
+ * (the list, the card, the logo), so that none of them can say another thing. */
+export async function seenClients(permissions, identity, planeKnown, tx) {
+  const projects = new Set((planeUsed(planeKnown) && Array.isArray(identity.projects) ? identity.projects : [])
+    .map(project => typeof project?.id === 'string' ? project.id.toLowerCase() : null).filter(Boolean));
+  await permissions.checkCatalogue(identity.id, tx);
+  const ads = scope(await permissions.clients(identity.id, 'anuncios', 'leer', tx));
+  const crm = scope(await permissions.clients(identity.id, 'crm', 'leer', tx));
+  const directory = scope(await permissions.clients(identity.id, 'clientes', 'leer', tx));
+  const rows = await tx.query(ACTIVE_WITH_LINK);
+  const clients = [];
+  for (const row of rows) {
+    const member = typeof row.project_id === 'string' && projects.has(row.project_id.toLowerCase());
+    const throughApp = member || ads.has(row.id) || crm.has(row.id);
+    if (!throughApp && !directory.has(row.id)) continue;
+    clients.push({ id: row.id, name: row.name, plane_project_id: member ? row.project_id.toLowerCase() : null,
+      ...(!throughApp ? { directory_only: true } : {}) });
+  }
+  return clients;
+}
+
+export const LOOK = 'colour, logo_id, logo_width, logo_height, logo_on';
+/** What a client looks like, from the columns of `LOOK`: each one is null when it has none. */
+export const lookOf = (client, row) => ({
+  logo: row?.logo_id ? { src: `/api/bff/v1/clients/${client}/logo/${row.logo_id}.png`, width: row.logo_width, height: row.logo_height, on: row.logo_on } : null,
+  colour: row?.colour ? colours(row.colour) : null });
 
 // The directory and application grants share one snapshot with the registry. A failed read aborts the list.
 // Only membership verified for this request can reveal a project ID. Listing a client grants no application data.
 export async function myClients(permissions, identity, planeKnown) {
-  const known = SERVICES.plane && planeKnown === true;
-  const projects = new Set((known && Array.isArray(identity.projects) ? identity.projects : [])
-    .map(project => typeof project?.id === 'string' ? project.id.toLowerCase() : null).filter(Boolean));
   return permissions.snapshot(async tx => {
-    await permissions.checkCatalogue(identity.id, tx);
-    const ads = scope(await permissions.clients(identity.id, 'anuncios', 'leer', tx));
-    const crm = scope(await permissions.clients(identity.id, 'crm', 'leer', tx));
-    const directory = scope(await permissions.clients(identity.id, 'clientes', 'leer', tx));
-    const rows = await tx.query(ACTIVE_WITH_LINK);
-    const clients = [];
-    for (const row of rows) {
-      const member = typeof row.project_id === 'string' && projects.has(row.project_id.toLowerCase());
-      const throughApp = member || ads.has(row.id) || crm.has(row.id);
-      if (!throughApp && !directory.has(row.id)) continue;
-      clients.push({ id: row.id, name: row.name, plane_project_id: member ? row.project_id.toLowerCase() : null,
-        ...(!throughApp ? { directory_only: true } : {}) });
-    }
-    return { schema_version: MY_CLIENTS_SCHEMA, plane_membership_known: known, clients: clients.sort(byName) };
+    const clients = await seenClients(permissions, identity, planeKnown, tx);
+    const cards = new Map((await tx.query(`SELECT client_id, ${LOOK} FROM oiksys_client_cards WHERE client_id = ANY($1)`, [clients.map(client => client.id)]))
+      .map(row => [row.client_id, row]));
+    const looks = client => Object.fromEntries(Object.entries(lookOf(client.id, cards.get(client.id))).filter(([, value]) => value));
+    return { schema_version: MY_CLIENTS_SCHEMA, plane_membership_known: planeUsed(planeKnown),
+      clients: clients.map(client => ({ ...client, ...looks(client) })).sort(byName) };
   });
 }

@@ -73,5 +73,5 @@ export async function company(t, { names, guests = [], roles = {}, matrix = MATR
   const confirm = (id, one, text, version) => as(id, "POST", at(one, text, "/confirm"), { version });
   const remove = (id, one, text, version) => as(id, "DELETE", at(one, text), { version });
   const records = () => db.query("SELECT person_id, connection_id, program, client_id, versions, at FROM oiksys_context_reads ORDER BY id");
-  return { db, server, clock, as, agent, give, client, at, page, write, confirm, remove, records, base };
+  return { db, server, clock, session, as, agent, give, client, at, page, write, confirm, remove, records, base };
 }

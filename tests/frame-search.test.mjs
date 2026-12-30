@@ -39,7 +39,6 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
   assert.deepEqual(paid.find((page) => page.url === "/m/cuotas/"), { title: "Motor de cuotas", url: "/m/cuotas/", context: "Herramientas" });
   assert.deepEqual(paid.find((page) => page.url === PAGES.guias), { title: "Guías", url: "/next/guias/", context: "Ayuda" });
   assert.deepEqual(paid.find((page) => page.url === PAGES["app-crm"]), { title: "CRM", url: "/next/apps/crm/", context: T.sheet });
-  assert.deepEqual(paid.find((page) => page.url === PAGES["guia-webs"]), { title: "Administrar Webs", url: "/next/guias/webs/", context: T.guide });
   assert.ok(paid.findIndex((page) => page.url === PAGES.conexiones) < paid.findIndex((page) => page.context === T.sheet), "the menu goes before the sheets");
   // Plane opens outside the portal: the box only leads to addresses of this origin. No address twice.
   assert.ok(paid.every((page) => page.url.startsWith("/") && !page.url.startsWith("//")));
@@ -662,11 +661,11 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.deepEqual([shown(), page.note.textContent, page.note.classList.contains("ok-sr")], [[], T.searching, false]);
     press("Enter");
     assert.equal(page.went.length, 4);
-    // Only what this person's menu has: Paid Media finds the sheet of Administración (and the guide «Administrar Webs»); who has the entry, that too, first.
+    // Only what this person's menu has: Paid Media finds the sheet of Administración; who has the entry, that too, first.
     page.type("adm");
-    assert.deepEqual(shown(), [["Ir a", "/next/apps/administracion/", "/next/guias/webs/"]]);
+    assert.deepEqual(shown(), [["Ir a", "/next/apps/administracion/"]]);
     const admin = await started({ search: true, user: { id: "2", role: "admin", display_name: "Eva Admin", is_guest: false, can_manage_roles: true } }, { use: true, matrix });
     admin.type("adm");
-    assert.deepEqual(admin.list.children.map((group) => group.children.slice(1).map((option) => option.getAttribute("href"))), [["/equipo/", "/next/apps/administracion/", "/next/guias/webs/"]]);
+    assert.deepEqual(admin.list.children.map((group) => group.children.slice(1).map((option) => option.getAttribute("href"))), [["/equipo/", "/next/apps/administracion/"]]);
   });
 });

@@ -31,6 +31,7 @@ const BLOCKS = [
 export async function forgetPerson(tx, ids) {
   for (const id of new Set(ids.filter(Boolean))) {
     await tx.run("DELETE FROM view_choices WHERE person_id=$1", [id]);
+    await tx.run("DELETE FROM oiksys_photos WHERE user_id=$1", [id]);
     await tx.run("DELETE FROM views WHERE author_id=$1 AND NOT shared", [id]);
     await tx.run("UPDATE views SET author_id=NULL WHERE author_id=$1 AND shared", [id]);
   }
@@ -49,7 +50,7 @@ export function entryVisible(matrix, person, levels, id) {
   if (!section || !currentSection(section) || FRAME_ONLY.has(id) || person.is_guest !== false) return false;
   // Every saved view needs its home entry. Its data blocks still require their own section level.
   if (id === "home") return true;
-  if (!person.role) return ["paid", "webs"].includes(id);
+  if (!person.role) return false;
   return ["full", "partial"].includes(levels?.[id]);
 }
 

@@ -48,11 +48,11 @@ test("the entries of the view go at the top in its order, Inicio first; the rest
   const today = menuOf("admin");
   const shown = menuWithView(today, active(["crm", "tool:bbb", "studio", "home"]), PATHS);
   assert.deepEqual(shown.top.map((item) => item.id), ["home", "crm", "m:resumen", "clients"], "retired choices are ignored");
-  assert.deepEqual(shown.areas.map((area) => [area.id, area.items.map((item) => item.id)]), [["studio", ["webs", "plane"]], ["paid", ["ads", "boards"]]]);
+  assert.deepEqual(shown.areas.map((area) => [area.id, area.items.map((item) => item.id)]), [["paid", ["ads", "boards", "plane"]]]);
   assert.deepEqual(shown.tools.map((item) => item.id), ["m:ejemplo"]);
-  // Estudio keeps Plane's link even when all its entries went to the top.
-  const bare = menuWithView(today, active(["home", "studio", "webs"]), PATHS);
-  assert.deepEqual(bare.areas.find((area) => area.id === "studio").items.map((item) => item.id), ["plane"]);
+  // Paid Media keeps Plane's link even when all its entries went to the top.
+  const bare = menuWithView(today, active(["home", "ads", "boards", "crm"]), PATHS);
+  assert.deepEqual(bare.areas.find((area) => area.id === "paid").items.map((item) => item.id), ["plane"]);
   // Without Plane (no link for this person), an area left with nothing is not there.
   const noPlane = menuFor({ matrix, user: { id: "1", role: "admin" }, labels: T.frame.entries, pages: PAGES });
   assert.deepEqual(menuWithView(noPlane, active(["home", "studio", "webs"])).areas.map((area) => area.id), ["paid"]);

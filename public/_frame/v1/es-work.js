@@ -101,7 +101,7 @@ export default catalogue({
     anyone: "quien administra", another: "un propietario", admins: { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona autorizada" },
     unknown: ["No encontramos ese cliente", agree("Puede estar archivado, o no estar entre los que puedes ver.", "Puede estar archivada, o no estar entre las que puedes ver.")], choose: "Periodo",
     periods: { last_7_days: "Últimos 7 días", last_30_days: "Últimos 30 días", month: "Este mes", last_month: "Mes pasado", last_90_days: "Últimos 90 días" },
-    noPlane: "No tiene un proyecto de Plane en el que estés: aquí no salen sus webs.", link: "Tu cuenta no está conectada con Plane: faltan tus tareas y lo demás que haya allí de este cliente.", linkAsk: "Pídeselo a quien administra.", connect: "Conectar con Plane", reference: "Copiar referencia",
+    link: "Tu cuenta no está conectada con Plane: faltan tus tareas y lo demás que haya allí de este cliente.", linkAsk: "Pídeselo a quien administra.", connect: "Conectar con Plane", reference: "Copiar referencia",
     directoryOnly: "Tienes acceso a su ficha, pero no a sus datos en las aplicaciones.", link_: "Copiar enlace",
     open: (name) => `Abrir ${name}`, blockDown: (name) => `${name} no responde ahora.`, noDates: "Fechas sin confirmar", versus: "Los porcentajes, frente al periodo anterior.",
     ads: { spend: "Gasto", leads: "Leads", cpl: "Coste por lead", empty: "Sin gasto en este periodo.", group: (currency) => `Gasto en ${currency}`, coverage: (days, of) => `Cifras incompletas: con datos ${days} de ${of} días.` },
@@ -111,7 +111,6 @@ export default catalogue({
     crm: { name: "CRM", source: "Fuente", leads: "Leads", appointments: "Oportunidades", sales: "Ventas", cpl: "Coste por lead", cpa: "Coste por oportunidad", cps: "Coste por venta", unnamed: "Fuente sin nombre", incomplete: "faltan datos", unknown: "Sin dato",
       apart: "Las fuentes no se suman: pueden repetir personas.", empty: "Sin datos en este periodo.",
       why: { unlinked: "El CRM aún no tiene un enlace con este cliente.", no_window: "Sin anuncios en este periodo con los que comparar.", not_in_crm: "Este cliente no está en el CRM." } },
-    webs: { empty: "Sin webs publicadas." },
     form: { name: "Nombre del cliente", create: "Crear cliente", save: "Guardar nombre", missing: "Escribe el nombre.", invalid: "Ese nombre no vale: sin «@» y con un máximo de 200 letras.", same: "Es el nombre que ya tiene.",
       changed: (name) => `Alguien ha cambiado el nombre antes: ahora se llama «${name}». Lo que has escrito sigue aquí.`, archived: agree("Alguien lo ha archivado antes.", "Alguien la ha archivado antes."),
       renamed: (name) => `Alguien le ha cambiado el nombre: ahora se llama «${name}».`, unread: "No se ha podido leer cómo está ahora.",
@@ -128,7 +127,7 @@ export default catalogue({
       proposalChanged: "La tarea cambió. Comprueba cómo está en Plane", proposalRefused: "No hemos cambiado la tarea. Puedes pedir al agente que vuelva a prepararla",
       proposalUnknown: "Sin confirmar. Comprueba en Plane cómo está la tarea antes de hacer nada más",
       proposalGone: "Esta propuesta ya no está disponible", discardUnknown: "No se pudo confirmar el descarte",
-      seen: "Visto", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", sent: "Pregunta enviada", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado",
+      seen: "Visto", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", decided: "Ya estaba decidido antes de tu respuesta", sent: "Pregunta enviada", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado",
       toolPublished: "Publicada", toolReturned: "Devuelta", toolAlready: "Ya estaba publicada" },
   },
   // The name of an agent, that comes between quotes, and what tells it apart from another one of the same person with the same name (agent-reads.js).
@@ -136,5 +135,6 @@ export default catalogue({
   problems: {
     denied: "Ya no tienes permiso para esto.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.", changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora.",
     down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.", notYet: "Todavía no consta que se haya guardado.", inside: "Desde Inicio no se puede. Ábrelo y termínalo allí.",
+    newer: "Ha llegado una versión nueva y no se ha enviado nada. Mírala antes de decidir.", answered: "Ya estaba decidido antes de tu respuesta.",
   },
 });

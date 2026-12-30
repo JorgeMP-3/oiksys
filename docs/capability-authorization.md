@@ -6,14 +6,14 @@ It covers this server only. A module checks again by itself, with the [permissio
 
 ## What every request meets first
 
-1. **The address.** Only the portal's own name, or `localhost`, is answered, except in the doors for other services. The name of the previews (Vista) serves published pages and nothing else.
+1. **The address.** Only the portal's own name, or `localhost`, is answered, except in the doors for other services. Vista serves only a retirement notice.
 2. **The session.** Everything under `/api/` needs one. The person is read again on every request: that their sign-in is still linked and active, whether they are of the team or a guest, and their role. A session that is no longer valid is closed (401).
 3. **The second factor.** With an OikSys sign-in, whoever administers and did not prove it gets 403 everywhere. A session that comes only from Plane, or from the emergency link, carries no proof, and is only refused where it says so below.
 4. **Writes** also need the portal's `Origin` and the token of that same session in `X-CSRF-Token` (403).
 5. **Guests** get 403 in all of `/api/` unless «Los clientes pueden entrar» is on.
 6. **The session of an automatic check** (`src/identity/probe.mjs`) only reaches the addresses it was created for.
 
-Without a session there are only the sign-in, the reports of the content policy, the reads with a personal key, the upload to Webs with its own key, and the doors for other services. Each one is below.
+Without a session there are only the sign-in, the reports of the content policy, the reads with a personal key, and the doors for other services. Each one is below.
 
 ## The checks
 
@@ -87,6 +87,10 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `POST /api/bff/v1/task-proposals` | Own session, origin and CSRF. Approval needs both grants and current task permissions | `task-proposals` |
 | `GET /api/bff/v1/agents`, `DELETE /api/bff/v1/agents/{id}` | **Own data**. The connector refuses one that is not of that person | `agents` |
 | `GET /api/bff/v1/clients/{client}/context`, `PUT /api/bff/v1/clients/{client}/context/{id}`, `POST /api/bff/v1/clients/{client}/context/{id}/confirm`, `DELETE /api/bff/v1/clients/{client}/context/{id}` | **Team**, with `clientes · leer` and `context · leer` on that client. Writing, confirming and deleting ask for more, again inside the transaction ([who may](contracts/oiksys-context-v1.md#who-may)) | `context` |
+| `GET /api/bff/v1/clients/{client}/card`, `GET /api/bff/v1/clients/{client}/logo/{id}.png` | **Team**, and that client among [the ones they see](contracts/oiksys-bff-my-clients-v1.md) now. Each picture asks again | `client-card` |
+| `PUT /api/bff/v1/clients/{client}/card`, `PUT /api/bff/v1/clients/{client}/contacts/{id}`, `DELETE /api/bff/v1/clients/{client}/contacts/{id}` | **Team**, seeing that client, with `context · leer` and `context · editar` on it, again inside the transaction ([who may](contracts/oiksys-client-card-v1.md#who-may)) | `client-card` |
+| `GET /api/bff/v1/my-photo`, `PUT /api/bff/v1/my-photo`, `DELETE /api/bff/v1/my-photo` | **Own data**, for the team | `photos` |
+| `GET /api/bff/v1/people/{person}/photo/{id}.png` | **Team**, and only while the person of the photo is of the team too | `photos` |
 | `GET /api/bff/v1/context-changes` | **Own data**, for the team: the texts that this person wrote and somebody else changed, only of the clients where they have the two permissions of the row above now | `context` |
 | `GET /api/bff/v1/context-unconfirmed` | **Team**: the texts that nobody has confirmed as they are now, only of the clients where they have the two permissions to read and `context · confirmar` now | `context` |
 | `GET /api/bff/v1/agent-reads` | **Own data**: what one's own agents have read, only of the clients whose texts the person may read now | `agent-reads` |
@@ -134,15 +138,14 @@ The event `oiksys.cliente.cambiado` is not a door: it leaves through the last on
 
 ## Outside the catalogue
 
-They serve the portal's own pages, so they are not offered to tools or agents. The Webs visibility rule below applies to the portal list. Anyone who has a published preview address can open it.
+They serve the portal's own pages, so they are not offered to tools or agents.
 
 | Route | Check | Proved in |
 |---|---|---|
 | `GET /api/sections/…` | **Section**, and an account connected to Plane. The answer is what Plane shows that person | `bff-oauth`, `bff-oidc`, `roles-what-each-sees` |
-| `POST /api/sections/studio/format-approvals` | **Team**, the section Estudio, and a sign-in that included that permission in Plane | `bff-oauth` |
+| `POST /api/sections/studio/format-approvals` | Retired, no approvals | `bff-oauth` |
 | `GET /api/inicio/avisos` | **Team**, the section Inicio, and for each notice the permission on its client, read at that moment | `events-bff` |
-| `/api/webs/…` | **Section**, and the rules of [Webs](contracts/nexo-webs-v1.md): who reads, creates, publishes and decides. A web of a client is only seen by who is in its project in Plane, and by the owner | `webs`, `installation-roles` |
-| `POST /api/webs/{slug}/ingest` | As above or, without a session, the key of that web, while whoever made it may publish. What depends on Plane is what it said the last time they had it connected | `webs` |
+| `/api/webs/…` | [Retired](contracts/nexo-webs-v2.md). HTTP 410 where Vista was configured, otherwise 404 | `frame-contract-sections`, `bff-oidc` |
 | `POST /api/herramientas/v1/{nombre}/acciones/…` | **Tool**, asked in the preview and again before applying it. Only the session that saw the preview can confirm it | `tools`, `team-actions` |
 | `GET /api/profile`, `PUT /api/profile`, `DELETE /api/profile` | The person of the session, guests included | `profile-http` |
 | `/m/{nombre}/` | **Tool** for its page and documents. Its styles and code are public, like those of the portal | `tools` |
@@ -161,11 +164,9 @@ They serve the portal's own pages, so they are not offered to tools or agents. T
 | `POST /internal/agent-delegation/v1/…` | The proxy, with a key of its own, for the services it has already recognised by certificate | `whatsapp-bindings` |
 | `POST /internal/eventos/v1/recibir` | The proxy, with the signature of the subscription | `events-bff` |
 | `GET /internal/identity/v1/sonda` | The portal's own machine | `identity` |
-| `GET /healthz` | Anyone. It says whether it is ready, and which version | `webs` |
+| `GET /healthz` | Anyone. It says whether it is ready, and which version | `bff-oauth` |
 
 ## What these checks do not cover
 
 - **Permissions can accept Plane project UUIDs** outside `clientes`. Under the [registry contract](contracts/oiksys-client-registry-v1.md#bridge-of-permissions), an unlinked UUID matches itself or a wildcard. See `tests/capability-scope.test.mjs` and the [migration plan](open-points.md#upkeep).
 - **The sections that come from Plane are not checked client by client.** The portal checks the section, and Plane decides what each person sees.
-- **A write in Webs checks the person when it begins, not again when it is saved.** Whoever is signed out while their request is on its way can still finish that one.
-- **What Webs publishes is public** to whoever has the address. Linking it to a client hides it from the list, not from the address.

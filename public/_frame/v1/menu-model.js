@@ -17,11 +17,11 @@ export const TOOL_ROUTE = /^\/m\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/$/;
 
 export function sectionVisible(matrix, user, role, section, readable = NONE) {
   const definition = matrix?.sections?.find(s => s.id === section);
-  if (!definition || definition.status === "soon" || (section === "webs" && user?.is_guest)) return false;
+  if (!definition || !currentSection(definition)) return false;
   // Administración is for who administers, as the BFF says of this session: an entry that would answer «Sin acceso»
   // is not shown, whatever level the role's row has.
   if (section === "administration") return user?.can_manage_roles === true;
-  if (!role) return ["home", "results", "studio", "paid", "webs"].includes(section) || (!user?.is_guest && readable.has(APP_OF[section]));
+  if (!role) return section === "home" || (!user?.is_guest && readable.has(APP_OF[section]));
   return ["full", "partial"].includes(matrix.roles.find((r) => r.id === role)?.access[section]);
 }
 
@@ -41,7 +41,7 @@ export function readableApps(body) {
 // only: the entry IDs are those of the role matrix. A section that is in none of these lists (a department that
 // stops being «soon») goes to the top, so nothing the v1 rail shows is ever missing here.
 export const TOP = ["home"];
-export const AREAS = [{ id: "studio", entries: ["webs"] }, { id: "paid", entries: ["ads", "boards", "crm"] }];
+export const AREAS = [{ id: "paid", entries: ["ads", "boards", "crm"] }];
 export const FOOT = ["administration"];
 
 /** A name of the bar of the phone in its two lines, broken at the space nearest to its middle; one word is one line. */

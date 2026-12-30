@@ -34,7 +34,7 @@ export function homeReads({ data, read, pages }) {
     const rows = applicationRows(await read(app.home), app);
     // An application may know a client only by its identifier, and a person always. The portal writes the names of those this
     // person sees: both are asked for at the same time.
-    const unnamed = rows.filter(({ client }) => client?.id && !client.name), people = namePeople(read, rows.map(({ shows }) => shows));
+    const { recent } = rows, unnamed = [...rows, ...recent].filter(({ client }) => client?.id && !client.name), people = namePeople(read, [...rows.map(({ shows }) => shows), ...recent]);
     if (unnamed.length) {
       const names = new Map((await read("/api/bff/v1/my-clients").catch(() => null))?.clients?.map(({ id, name }) => [id, name]));
       for (const one of unnamed) {
@@ -42,7 +42,7 @@ export function homeReads({ data, read, pages }) {
         if (!name) continue;
         one.client.name = name;
         // The line under the title is where whose it is can be read, first as in every other row.
-        if (!one.context.includes(name)) one.context = [name, one.context].filter(Boolean).join(" · ");
+        if (one.context !== undefined && !one.context.includes(name)) one.context = [name, one.context].filter(Boolean).join(" · ");
       }
     }
     await people;

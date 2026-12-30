@@ -22,10 +22,10 @@ test("the table has exactly the pages of pages.js, each with one canonical addre
     assert.match(address, /^\/(?:[a-z-]+\/)*$|^\/#[a-z-]+$/, key);
     assert.ok(!address.startsWith("/next"), key);
   }
-  for (const id of ["plane", "anuncios", "crm", "tableros", "administracion", "mcp", "correo", "vault", "webs"]) {
+  for (const id of ["plane", "anuncios", "crm", "tableros", "administracion", "mcp", "correo", "vault"]) {
     assert.equal(CANONICAL[`app-${id}`], `/apps/${id}/`);
   }
-  for (const slug of ["webs", "movil"]) assert.equal(CANONICAL[`guia-${slug}`], `/guias/${slug}/`);
+  for (const slug of ["movil"]) assert.equal(CANONICAL[`guia-${slug}`], `/guias/${slug}/`);
   const paths = Object.keys(CANONICAL_PATHS);
   assert.equal(new Set(Object.values(CANONICAL)).size, Object.keys(CANONICAL).length, "no address twice");
   assert.ok(paths.includes("/") && paths.every((path) => !path.includes("#")));

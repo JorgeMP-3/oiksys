@@ -46,7 +46,10 @@ export default {
   // Inicio and the page of a client.
   home: { review: (n) => `Por aprobar, versión ${n}`, look: "Ábrela para ver la imagen y aprobarla, o para pedir un cambio.", changes: (n) => `Cambios pedidos en la versión ${n}`,
     // What is asked of whoever looks. The portal writes before it the name of who asks: «Nora espera tu visto bueno».
-    asks: "espera tu visto bueno", asksChange: "pide cambios" },
+    asks: "espera tu visto bueno", asksChange: "pide cambios",
+    // What can be answered without leaving Inicio. `id`, the decision; `about`, what it does and for whom, that has room for 160.
+    answers: (n, file) => [{ id: "approve", label: "Aprobar", past: "Aprobada", about: `La versión ${n} queda como la buena${file.length > 110 ? "" : `: ${file}`}.` },
+      { id: "changes", label: "Pedir un cambio", past: "Cambio pedido", about: "Quien subió esta versión lo ve en su Inicio.", words: { label: "Qué hay que cambiar", most: 2000 } }] },
   several: (names) => (names.length > 3 ? `${names.slice(0, 2).join(", ")} y ${names.length - 2} más` : names.join(", ")), lastGood: "Última aprobada", goodOf: (name, file) => `${name}: ${file}`,
 
   // Who may see pieces and has no client yet: the company has none, or none of this person's is active.
