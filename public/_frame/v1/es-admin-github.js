@@ -3,7 +3,7 @@
 export default {
   down: "Ahora no se puede saber qué hay conectado: el servicio que mira GitHub no responde.",
   now: "Ahora", none: "No hay ninguna organización conectada. Las herramientas publicadas siguen funcionando.",
-  server: "La clave la puso quien administra el servidor. Si conectas GitHub desde aquí, esa clave deja de usarse.",
+  server: "La clave la puso quien lleva el servidor. Si conectas GitHub desde aquí, esa clave deja de usarse.",
   read: (when) => `Leída por última vez ${when}.`, never: "Todavía no se ha leído.", reading: (name) => `Leyendo ${name}. Puede tardar un minuto…`,
   states: {
     unreachable: "GitHub no responde ahora. Se vuelve a intentar sola.", key_refused: "GitHub ya no deja leerla. Puede que alguien haya borrado, suspendido o desinstalado la aplicación allí. Vuelve a conectarla.",

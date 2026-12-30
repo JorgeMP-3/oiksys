@@ -259,7 +259,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await put([all("leer"), { ...all("leer"), role: "admin" }, { ...all("leer", "clientes"), role: "admin" }]);
       await page.goto(origin + "/campanas/");
       await waits.locator("p").waitFor();
-      assert.match(await said(waits), /^Primero hace falta un cliente .* Regístralo en Clientes y vuelve a Campañas\. Ir a Clientes$/);
+      assert.match(await said(waits), /^Primero hace falta un cliente .* Créalo en Clientes y vuelve a Campañas\. Ir a Clientes$/);
       const { id: bakery } = await client(BAKERY), { id: choir } = await client("Coral del Puerto");
       await put([{ ...all("editar"), role: "admin" }, { ...all("leer"), clients: [choir] }, all("aprobar"), { ...all("leer", "clientes"), clients: [choir] }]);
       await page.goto(origin + "/campanas/?client=" + bakery);

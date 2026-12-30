@@ -96,12 +96,12 @@ for (const { name, wide, launch, context } of browsers()) {
       await to("/citas/");
       await page.locator("[data-ok-frame-error] > .ok-link").waitFor();
       assert.equal(await page.locator("[data-ok-frame-error] > .ok-link").getAttribute("href"), "/");
-      await page.locator(".cit").getByText("Fotos del local").first().waitFor();
+      await page.locator(".cit").getByText("Enseñar a Inés los carteles de enero").first().waitFor();
       await page.unroute(`**${FRAME}*`);
       await page.route("**/_frame/v1/mount.js*", (route) => route.abort());
       await to("/citas/");
       await page.locator("[data-frame-home] > a").waitFor();
-      await page.locator(".cit").getByText("Fotos del local").first().waitFor();
+      await page.locator(".cit").getByText("Enseñar a Inés los carteles de enero").first().waitFor();
     });
 
     open("somebody else signs in on another tab: the application that was open is not seen any more, and then it is theirs", async ({ page, to }) => {
@@ -121,12 +121,12 @@ for (const { name, wide, launch, context } of browsers()) {
     open("the session ends with an application open: nothing of it stays, and the way back is the same address", async ({ page, to }) => {
       await to("/citas/?semana=2026-12-28");
       await framed(page).waitFor();
-      await page.locator(".cit").getByText("Fotos del local").first().waitFor();
+      await page.locator(".cit").getByText("Enseñar a Inés los carteles de enero").first().waitFor();
       await page.context().clearCookies();
       await page.evaluate(() => dispatchEvent(new Event("focus")));
       await page.locator("[data-ok-frame]").waitFor({ state: "detached" });
       await page.waitForURL((url) => url.searchParams.get("next") === "/citas/" || url.pathname !== "/citas/");
-      assert.ok(!(await page.locator("body").innerText()).includes("Fotos del local"));
+      assert.ok(!(await page.locator("body").innerText()).includes("Enseñar a Inés los carteles de enero"));
       // The sign-in leads straight to that address, and not by Inicio.
       await page.evaluate(() => fetch("/__entrar?quien=dueno", { redirect: "manual" }));
       await to("/citas/");
