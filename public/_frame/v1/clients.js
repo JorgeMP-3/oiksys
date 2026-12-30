@@ -6,7 +6,6 @@ import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
 import { createCard } from "./client-card.js";
 import { createPeople } from "./people.js";
-import { createWorks } from "./client-works.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { createNoteAnswers, sendAnswer } from "./note-answers.js";
 import { plain } from "./work-controls.js";
@@ -53,8 +52,6 @@ decisions.subscribe(() => {
   if (last?.kind === "refused" && !["unknown", "down"].includes(last.problem.kind)) { notes.again(last.key); if (last.problem.kind === "context" && one) clients.retry("context"); }
 });
 clients.subscribe(() => { const one = clients.client(); if (one) notes.seen(clients.rowsOf(one.id)); });
-// The latest work of each client, for the list.
-const place = document.querySelector("[data-ok-clients]"), works = createWorks({ read, blocks: data.blocks ?? [], tell: () => drawn() });
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
 const show = () => {
@@ -78,11 +75,11 @@ top.offer(manages);
 addEventListener("popstate", clients.moved);
 // In the bar at the top, «Clientes» goes back to the list without loading the page again.
 document.querySelector('.ok-topnav [aria-current="page"]')?.addEventListener("click", (event) => { if (plain(event) && clients.state().chosen.kind !== "list") { event.preventDefault(); clients.open(null); } });
-returned((sure) => { if (clients.state().chosen.kind === "list") works.again(); return clients.fresh(sure); });
+returned(clients.fresh);
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
-drawn = mountClients(place, { clients, works, notes, decisions, context, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
+drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, notes, decisions, context, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),
   // Whether they can connect their account by themselves, only the session knows.

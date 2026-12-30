@@ -71,11 +71,3 @@
 @container ok-list (min-width: 56.25rem) {
   .ok-row.is-set { grid-template-columns: 1.125rem calc(min(35rem, 0.55 * (100% - 15.875rem)) + 0.75rem) minmax(0, 1fr); }
 }
-
-/* ── The photo of this person ───────────────────────────────────────────── */
-.ok-me-photo { display: flex; align-items: center; gap: 1.125rem; padding: 1.25rem var(--ok-gutter); }
-.ok-work .ok-me-photo > .ok-face { --s: 5.25rem; }
-.ok-me-photo b { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.012em; overflow-wrap: anywhere; }
-.ok-me-do { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.625rem; }
-.ok-work .ok-me-photo .ok-file { position: relative; cursor: pointer; }
-.ok-work .ok-me-photo .ok-file:focus-within { outline: 2px solid var(--ok-focus); outline-offset: 1px; }

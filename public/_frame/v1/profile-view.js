@@ -17,8 +17,8 @@ const m = T.menu, c = T.can, k = T.keys, g = T.agent, d = g.door, r = T.post;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const labelOf = (options, id) => options.find(([key]) => key === id)?.[1] ?? id;
 
-/** @param {Element} place  @param {{ profile: object, about: object, data: object, who: () => string, inMenu: () => string[], role: string, source: Element | null, me?: () => unknown }} o  `me`: their photo, over the list */
-export function mountProfile(place, { profile, about, data, who, inMenu, role, source, me = () => nothing }) {
+/** @param {Element} place  @param {{ profile: object, about: object, data: object, who: () => string, inMenu: () => string[], role: string, source: Element | null }} o */
+export function mountProfile(place, { profile, about, data, who, inMenu, role, source }) {
   const seen = { open: null, focus: null }, ui = { post: null, role: null, copied: false, program: Object.keys(LINES)[0] }, { go } = profile;
   const at = (open) => addressOf(location.search, open) || location.pathname, asked = (text) => text.replace("{who}", who());
   const retry = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
@@ -60,7 +60,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const prefs = about.preferences.filter((one) => data.catalogue?.some((own) => own.items.some((item) => item.id === one.id)));
     const free = session?.user && postOf(session.user, state.profile).free === true;
     return html`
-      <h2 class="ok-sr">${T.me}</h2>${me()}<ul class="ok-rows is-me">${row({ key: "puesto", sign: "profile", title: data.person?.name || r.title, now: postNow(state) || role, late: free, does: free ? button({ label: r.choose, variant: "primary", click: () => go("puesto") }) : html`<button class="ok-btn" type="button" data-ok-logout>${T.out}</button>` })}</ul>
+      <h2 class="ok-sr">${T.me}</h2><ul class="ok-rows is-me">${row({ key: "puesto", sign: "profile", title: data.person?.name || r.title, now: postNow(state) || role, late: free, does: free ? button({ label: r.choose, variant: "primary", click: () => go("puesto") }) : html`<button class="ok-btn" type="button" data-ok-logout>${T.out}</button>` })}</ul>
       ${group("look", html`
         ${set(mode === "dark" ? "moon" : "sun", T.look.title, T.look.mode, [["light", T.look.light, "sun"], ["dark", T.look.dark, "moon"]], mode, (id) => theme.set({ mode: id }))}
         ${about.themes ? set("piece", T.look.theme, T.look.theme, about.themes.map((id) => [id, T.look.themes[id]]), look.theme, (id) => theme.set({ theme: id })) : nothing}

@@ -6,8 +6,6 @@ import { band, data, read, send, session, startFrame } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createProfile } from "./profile-state.js";
 import { addressOf, meantBy } from "./profile-rows.js";
-import { createMyPhoto } from "./my-photo.js";
-import { faceInFrame, photoView } from "./my-photo-view.js";
 import { mountProfile } from "./profile-view.js";
 import T from "./es-profile.js";
 
@@ -40,11 +38,7 @@ addEventListener("popstate", profile.moved);
 // Whoever comes back from saying yes in another tab finds their agent here, without asking for it.
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && profile.state().agents.kind === "ready") profile.readAgents(); });
 addEventListener("hashchange", () => { const again = meantBy(location.hash); if (again) profile.go(again, { replace: true }); });
-// Their photo, which the rest of the team sees beside what they do.
-const person = data.person ?? { id: "", name: "" }, photo = createMyPhoto({ person, read, send, tell: () => view?.draw(), changed: (own) => faceInFrame(person, own) });
-let view = null;
-view = mountProfile(place, { me: photoView({ person, photo }), profile, about, data, who: () => who, inMenu, role: document.querySelector(".ok-who-name small")?.textContent ?? "", source });
+const view = mountProfile(place, { profile, about, data, who: () => who, inMenu, role: document.querySelector(".ok-who-name small")?.textContent ?? "", source });
 // Who else administers, by name: until it is known, the sentence without names.
 readAdministrators().then((names) => { const named = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (named) { who = named; view.draw(); } });
-photo.load();
 await profile.start();

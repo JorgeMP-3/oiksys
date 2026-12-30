@@ -15,62 +15,6 @@
 .ok-cl [data-warn] { color: var(--ok-warn); }
 .ok-work .ok-cl .ok-btn { font-size: var(--ok-t-lead); }
 
-/* ── The list: each client by its latest work ───────────────────────────── */
-.ok-work .is-clients:not([data-side]) > .ok-list-area { padding: 0 var(--cs-pad) 4rem; background: var(--ok-bg); }
-.ok-work { --cs-pad: var(--ok-topbar-pad, 1.25rem); }
-.ok-work .ok-cs-head { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem 2.5rem; padding: 1.75rem 0 1.75rem; }
-.ok-work .ok-cs-head > h2 { font: 860 clamp(2.5rem, 4.6vw, 5rem) / 0.95 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.045em; }
-.ok-work .ok-cs-head > .ok-filter { flex: 0 1 25rem; margin: 0; padding: 0; border: 0; }
-.ok-work .ok-cs-head > .ok-filter label { display: flex; align-items: center; gap: 0.75rem; height: 3.125rem; padding: 0 0.875rem; border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); }
-.ok-work .ok-cs-head > .ok-filter label:focus-within { outline: 2px solid var(--ok-focus); }
-.ok-work .ok-cs-head > .ok-filter input { flex: 1; width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--ok-fg); font: 400 1.0625rem / 1.4 var(--ok-font); }
-.ok-work .ok-cs-head > .ok-client-total { display: flex; flex-wrap: wrap; align-items: end; gap: 0.25rem 1.75rem; min-height: 3.125rem; margin: 0 0 0 auto; padding: 0; border: 0; background: none; }
-.ok-work .ok-cs-head .ok-client-total p { display: block; }
-.ok-work .ok-cs-head .ok-client-total :is(p small, .ok-client-n small) { display: block; color: var(--ok-fg-2); font-size: 0.875rem; }
-.ok-work .ok-cs-head .ok-client-total .ok-client-n { display: block; color: var(--ok-fg-2); font-size: 0.875rem; text-align: left; }
-.ok-work .ok-cs-head .ok-client-total .ok-client-n b { font: 700 1.375rem / 1.2 var(--ok-font-num); letter-spacing: -0.04em; }
-.ok-work .ok-cs-head .ok-client-total em { display: inline; }
-.ok-work .ok-cs-head .ok-client-total .is-change { display: none; }
-.ok-work .ok-cs-head .ok-client-total .is-leads small { display: block; }
-
-.ok-tiles { --tile: 17.5rem; --see: 14.5rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile)), 1fr)); gap: 2rem 1rem; }
-.ok-tiles[data-many] { --tile: 12.5rem; --see: 10rem; gap: 1.625rem 0.875rem; }
-.ok-work .ok-tiles > .ok-tile { display: block; min-height: 0; padding: 0; border: 0; background: none; }
-.ok-work .ok-tile > .ok-row-main { display: flex; flex-direction: column; gap: 0; min-width: 0; color: var(--ok-fg); text-decoration: none; }
-.ok-tile-see { display: grid; place-items: center; height: var(--see); overflow: hidden; background: var(--ok-surface-2); }
-.ok-work .ok-tile-see .ok-shot { width: auto; max-width: 86%; height: auto; max-height: 80%; background: none; box-shadow: 0 0.625rem 1.5rem rgb(0 0 0 / 0.22); transition: scale var(--ok-dur) var(--ok-ease); }
-.ok-work .ok-tile-see[data-wide] .ok-shot { justify-self: start; max-width: none; height: 72%; margin-left: 12%; }
-.ok-work .ok-tile a:hover .ok-shot { scale: 1.03; }
-.ok-tile-who { display: flex; align-items: center; gap: 0.625rem; min-width: 0; margin-top: 0.75rem; }
-.ok-work .ok-tile-who b { min-width: 0; font-size: 1.0625rem; font-weight: 680; line-height: 1.2; letter-spacing: -0.012em; white-space: normal; overflow-wrap: anywhere; }
-.ok-work .ok-tile a:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
-.ok-work .ok-tile-line { margin-top: 0.3125rem; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.3; text-wrap: balance; }
-.ok-work .ok-tile-line[data-waits] { color: var(--ok-fg); }
-.ok-tile-n { display: flex; flex-wrap: wrap; gap: 0 0.75rem; margin-top: 0.3125rem; color: var(--ok-fg-2); font: 500 0.8125rem / 1.5 var(--ok-font-num); letter-spacing: -0.03em; }
-.ok-tile-n.is-none { font: 400 0.9375rem / 1.3 var(--ok-font); letter-spacing: 0; }
-.ok-work .ok-tile .ok-client-n { display: inline; color: inherit; font: inherit; text-align: left; }
-.ok-work .ok-tile .ok-client-n em { display: inline; }
-.ok-work .ok-tile > .ok-row-main:focus-visible { outline: 3px solid var(--ok-focus); outline-offset: 4px; }
-.ok-work .is-clients .ok-list-area > :is(.ok-list-note, .ok-own-note, .ok-problem, .ok-older, .ok-list-foot) { margin-inline: 0; padding-inline: 0; border-inline: 0; }
-@media (min-width: 137.5rem) {
-  .ok-tiles { --tile: 22rem; --see: 21rem; gap: 2.5rem 1.25rem; }
-  .ok-tiles[data-many] { --tile: 15rem; --see: 12.5rem; }
-  .ok-work .ok-tile-who b { font-size: 1.1875rem; }
-  .ok-work :is(.ok-tile-line, .ok-tile-n.is-none) { font-size: 1.0625rem; }
-  .ok-tile-n { font-size: 0.9375rem; }
-}
-/* A phone: one under the other, each with its picture small. */
-@media (max-width: 51.24rem) {
-  .ok-work .ok-cs-head { gap: 1rem; padding-block: 1.25rem; }
-  .ok-work .ok-cs-head > .ok-filter { flex-basis: 100%; }
-  .ok-work .ok-cs-head > .ok-client-total { margin: 0; }
-  .ok-tiles, .ok-tiles[data-many] { --see: 5rem; grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .ok-work .ok-tile > .ok-row-main { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 0 0.875rem; align-content: center; min-height: 6rem; padding: 0.5rem 0; }
-  .ok-tile-see { grid-row: 1 / 5; align-self: center; }
-  .ok-tile-who { align-self: end; margin-top: 0; }
-  .ok-work .ok-tile :is(.ok-tile-who, .ok-tile-line, .ok-tile-n) { grid-column: 2; }
-}
-
 /* The bar over it, in its three columns: the ground of each one reaches the top of the window. */
 @media (min-width: 60rem) {
   .ok-work:has(.ok-cl) { --ok-topbar-cols: minmax(0, 1fr) auto; }
