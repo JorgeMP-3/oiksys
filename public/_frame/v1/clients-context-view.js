@@ -49,7 +49,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
   let call = whoOf;
   function source({ said, written_by: author, written_at: at, confirmed, may = {} }) {
     const by = confirmed ? confirmed.by : author, moment = confirmed ? confirmed.at : at, day = dayIn(moment, Date.now(), timeZone), own = Boolean(me) && by?.id === me;
-    return html`<p class="ok-known-by">${face(people.of(by), "s")}<span><time datetime=${moment ?? nothing} title=${`${whoOf(by)}, ${when(moment)}`}>${confirmed ? (own ? C.known.you(day) : C.known.confirmed(call(whoOf(by)), day)) : own ? C.known.yours(day) : C.known.wrote(call(whoOf(by)), day)}</time>${confirmed ? nothing : html`, <span data-warn>${C.known.waits}</span>`}${said ? html`<small>${K.said(said.by, dayOf(said.on))}</small>` : nothing}</span></p>`;
+    return html`<p class="ok-known-by">${face(people.of(by), "s")}<span><time datetime=${moment ?? nothing} title=${own ? when(moment) : `${whoOf(by)}, ${when(moment)}`}>${confirmed ? (own ? C.known.you(day) : C.known.confirmed(call(whoOf(by)), day)) : own ? C.known.yours(day) : C.known.wrote(call(whoOf(by)), day)}</time>${confirmed ? nothing : html`, <span data-warn>${C.known.waits}</span>`}${said ? html`<small>${K.said(said.by, dayOf(said.on))}</small>` : nothing}</span></p>`;
   }
   function textOf(text, client, own, words, answers) {
     const now = found(text.id, text, words), { confirmed, last_confirmed: last, may = {} } = text, doing = context.busy(text.id), problem = context.problem(text.id);
