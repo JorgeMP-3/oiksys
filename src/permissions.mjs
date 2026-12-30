@@ -626,6 +626,24 @@ export class PermissionsStore {
     return tx ? read(tx) : this.snapshot(read);
   }
   /**
+   * Of the active clients that a person reads in an application, the ones where somebody else of the team reads and has that action
+   * too. It says neither who nor how many. It stops at the first one of each client: whoever has the whole team in front looks at few.
+   */
+  async others(userId, appId, action) {
+    return this.snapshot(async tx => {
+      const registry = await tx.query(REGISTRY), found = [];
+      const of = async id => { const person = await this.person(id, tx); return ["leer", action].map(one => new Set(allowedClients(person?.member_type === "team" ? person.permisos[appId]?.[one] : undefined, registry).clientes)); };
+      const [left] = await of(userId), rows = await tx.query("SELECT user_id FROM identities UNION SELECT user_id FROM role_assignments");
+      for (const id of new Set([...this.roles.owners, ...rows.map(row => row.user_id)].map(one => one.toLowerCase()))) {
+        if (!left.size) break;
+        if (id === userId.toLowerCase()) continue;
+        const [reads, may] = await of(id);
+        for (const client of [...left]) if (reads.has(client) && may.has(client)) { found.push(client); left.delete(client); }
+      }
+      return found.sort();
+    });
+  }
+  /**
    * What this person may do now, and of which active clients, as one short text: with the same permissions it is the same text. Whoever
    * keeps something of theirs that was read with another one lets it go (docs/contracts/oiksys-busqueda-v1.md). It comes only from what
    * they have, so nothing in it says that somebody else, or a client that they do not see, has changed.
@@ -793,15 +811,18 @@ export function createPermissionsService({ store, services, isProxy }) {
         fail(400, "invalid_request");
       // «clientes» only makes sense in an app by client: in the MCP, the question is «comprobar» with no client.
       if (list && !app(appId).por_cliente) fail(400, "invalid_request");
-      if (params.has("con") && params.get("con") !== "proyectos") fail(400, "invalid_request");
+      const more = params.get("con");
+      if (more !== null && !(["proyectos", "otros"].includes(more) && agent === null)) fail(400, "invalid_request");
       if (!service.apps.includes(appId)) fail(403, "app_forbidden");
       // The projects are of the outside program: only for the application that goes out to it, asking for itself (oiksys.way-out.v1, section 9).
-      if (params.has("con") && !(service.name === appId && keyOwner(appId) === "persona")) fail(403, "app_forbidden");
+      if (more === "proyectos" && !(service.name === appId && keyOwner(appId) === "persona")) fail(403, "app_forbidden");
+      // Whether somebody else can do it is of the whole team: only for an installed application, asking for itself.
+      if (more === "otros" && !(service.name === appId && INSTALLED.has(appId))) fail(403, "app_forbidden");
       if (agent !== null) return send(req, res, { schema_version: PERMISSIONS_SCHEMA, ...await store.checkAgent(agent, appId, action, client) }), true;
       if ((await store.db.query("SELECT 1 FROM sonda_principales WHERE id=$1", [personId.toLowerCase()])).length
         && (service.name !== appId || !["anuncios", "tableros"].includes(appId))) fail(404, "not_found");
       if (list) return send(req, res, { schema_version: PERMISSIONS_SCHEMA, user_id: personId.toLowerCase(), app: appId, accion: action,
-        ...await store.clients(personId, appId, action, null, params.has("con")) }), true;
+        ...await store.clients(personId, appId, action, null, more === "proyectos"), ...(more === "otros" ? { otros: await store.others(personId, appId, action) } : {}) }), true;
       return send(req, res, { schema_version: PERMISSIONS_SCHEMA, ...await store.check(personId, appId, action, client) }), true;
     } catch (error) {
       const status = [400, 401, 403, 404, 405, 503].includes(error.status) ? error.status : 503;

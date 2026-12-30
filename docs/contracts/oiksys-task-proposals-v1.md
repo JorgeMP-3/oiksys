@@ -135,6 +135,7 @@ A sent change with a lost reply remains uncertain and cannot be sent again. Turn
   and transition, plus the recipient ID for a handover. The recipient's name is cleared after the decision
   settles or expires. Only waiting rows keep title and state. A decision clears both, as does cleanup after expiry.
   The portal runs cleanup every 30 seconds with proposals enabled and on the next preparation.
+  The person and whoever administers [read the log](oiksys-agent-reads-v1.md#the-changes-that-it-proposed), limited to the clients they see.
 
 **Residual risk for real use.** Plane may change between the last check and the PATCH. This needs the owner's
 acceptance before use with real people. In a handover, anyone added to the task in this interval loses
