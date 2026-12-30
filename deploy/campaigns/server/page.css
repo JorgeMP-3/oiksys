@@ -2,7 +2,7 @@
    whoever is looking (gallery.js), and after it the rest, in rows of pictures. A piece opens over the page (large.js). Only tokens. */
 .ok-work[data-ok-current="campaigns"] { --ok-topbar-cols: minmax(0, 1fr) auto; --ok-topbar-ground: var(--ok-hero); --ok-topbar-me-ground: var(--ok-hero); }
 .cam { --pad: var(--ok-topbar-pad, 1.25rem); --tall: calc(100dvh - var(--ok-topbar-h, 7rem) - 14.5rem); font-size: var(--ok-t-lead); line-height: 1.42; }
-.cam :is(h1, h2, p, ul), .cam-layer :is(h2, p, ol, ul, figure) { margin: 0; padding: 0; }
+.cam :is(h1, h2, p, ul):not(:where(.ok-layer-said > p)), .cam-layer :is(h2, p, ol, ul, figure):not(:where(.ok-layer-said > p)) { margin: 0; padding: 0; }
 .cam :is(ul, ol), .cam-layer :is(ul, ol) { list-style: none; }
 .cam small, .cam-layer small { font-size: inherit; }
 
@@ -18,7 +18,8 @@
 .cam-lead .ok-btn:hover { background: color-mix(in srgb, var(--ok-on-hero) 13%, transparent); }
 .cam-lead .ok-btn.is-primary { border-color: transparent; background: var(--ok-on-hero); color: var(--ok-hero); }
 .cam-lead .ok-btn.is-primary:hover { background: color-mix(in srgb, var(--ok-on-hero) 88%, var(--ok-hero)); }
-.ok .cam-filter .ok-select { display: block; color: var(--ok-on-hero); }
+.ok .cam-filter .ok-select { display: flex; color: var(--ok-on-hero); }
+.ok .cam-filter .ok-select::after { border-color: currentColor; }
 .ok .cam-filter .ok-select > select { max-width: 16rem; min-height: 2.875rem; border-color: transparent; background-color: color-mix(in srgb, var(--ok-on-hero) 14%, var(--ok-hero)); color: inherit; font-size: 1rem; }
 .cam-filter option { background: var(--ok-raised); color: var(--ok-fg); }
 .cam-lead .ok-face, .cam-lead .ok-logo.is-none:not([style*="--c"]) { background: color-mix(in srgb, var(--ok-on-hero) 18%, transparent); color: inherit; }
@@ -37,8 +38,8 @@
 .cam-line q { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; quotes: "«" "»"; font-weight: 620; }
 .cam-of .ok-logo { --s: 1.375rem; }
 /* Only one: its picture at one side, and at the other what it is, as Inicio says it. */
-.cam-few[data-one] { --h: min(var(--tall) + 5rem, calc(52cqi / var(--r))); flex: 1; }
-.cam-few[data-one] > li { flex: 1; width: auto; }
+.cam-few[data-one] { flex: 1; }
+.cam-few[data-one] > li { --h: min(var(--tall) + 5rem, calc(52cqi / var(--r))); flex: 1; width: auto; }
 .cam-few[data-one] a { display: flex; align-items: center; justify-content: space-between; flex-direction: row-reverse; gap: clamp(1.5rem, 5cqi, 6rem); }
 .cam-few[data-one] .cam-see { flex: none; }
 .cam-few[data-one] .cam-tell { flex: 1; min-width: 0; margin: 0; }
@@ -143,8 +144,9 @@
   .cam-lead:not(:has(ul)) { min-height: 55vh; justify-content: center; }
   .cam .cam-say { flex: 1 0 100%; }
   .cam-tools { flex: 1; margin-left: 0; }
-  .cam-tools > * { flex: 1 1 0; min-width: 0; }
-  .ok .cam-filter .ok-select > select { width: 100%; max-width: none; }
+  .cam-tools > * { flex: 1 1 auto; min-width: 0; }
+  .ok .cam-filter .ok-select > select { width: 100%; max-width: none; padding-right: 1.875rem; text-overflow: ellipsis; }
+  .cam-lead .ok-btn { padding-inline: 0.875rem; }
   .cam-lead .ok-btn { justify-content: center; }
 }
 @media (max-width: 51.24rem) {
@@ -155,7 +157,7 @@
   .cam-few b { font-size: 1.125rem; }
   .cam-few .cam-line { font-size: 1rem; }
   .cam-few[data-one] a { display: block; }
-  .cam-few[data-one] { --h: min(26rem, calc(100cqi / var(--r))); }
+  .cam-few[data-one] > li { --h: min(26rem, calc(100cqi / var(--r))); }
   .cam-few[data-one] .cam-tell { margin-top: 1.25rem; }
   .cam-few[data-one] small { font-size: 1.0625rem; }
   .cam-rest { padding: 2rem var(--pad) 2.5rem; }

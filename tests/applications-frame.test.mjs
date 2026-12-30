@@ -162,27 +162,32 @@ for (const { name, wide, launch, context } of browsers()) {
       await take("campaigns", ["leer", "editar"]);
       await framed(page).waitFor({ state: "detached" });
       await page.getByText("Sin acceso a Campañas").filter({ visible: true }).first().waitFor();
-      assert.equal(await page.locator(".cam-list").count(), 0);
+      assert.equal(await page.locator(".cam-page").count(), 0);
     });
 
-    if (!wide) open("what an application keeps at the foot of a phone is over the tabs, also with a form open", async ({ page, to }) => {
-      await to("/campanas/");
+    if (!wide) open("what an application keeps at the foot of a phone is over the tabs, and what is written in one is over the keyboard", async ({ page, to }) => {
+      await to("/citas/");
       await framed(page).waitFor();
-      await page.locator(".cam-list a, .cam-list button").first().click();
       // In one look: the application paints itself again when each of its answers comes.
-      const over = () => page.waitForFunction(() => { const own = document.querySelector(".cam-do")?.getBoundingClientRect(), bar = document.querySelector(".ok-bar").getBoundingClientRect(); return own?.height > 0 && bar.height > 0 && own.bottom <= bar.top + 1; });
+      const over = () => page.waitForFunction(() => { const own = document.querySelector(".cit > [data-foot]")?.getBoundingClientRect(), bar = document.querySelector(".ok-bar").getBoundingClientRect(); return own?.height > 0 && bar.height > 0 && own.bottom <= bar.top + 1; });
+      await page.route("**/api/citas/v1/lista?*", (route) => route.abort());
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
       await over();
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
       await over();
-      // With the keyboard the tabs leave, and what is being written is in sight.
-      await page.locator(".cam-do").getByRole("button").first().click();
-      const text = page.locator("textarea:visible").first();
-      if (await text.count()) {
-        await text.focus();
-        await keyboard(page, 420);
-        assert.ok(await text.evaluate((field) => field.getBoundingClientRect().top < 420));
-        await keyboard(page);
-      }
+      // A piece takes the whole page, tabs and all, and ends where the keyboard begins: the words and what sends them are in sight.
+      await to("/__entrar?quien=bea");
+      await to("/campanas/");
+      await framed(page).waitFor();
+      await page.locator(".cam-lead li a").first().click();
+      const layer = page.locator(".cam-layer"), text = layer.locator("textarea"), acts = layer.locator(".ok-layer-act");
+      await acts.waitFor();
+      await acts.getByRole("button", { name: "Pedir un cambio" }).click();
+      await text.focus();
+      await keyboard(page, 420);
+      await page.waitForFunction(() => document.querySelector(".cam-layer .ok-layer-act").getBoundingClientRect().bottom <= 421);
+      assert.ok(await text.evaluate((field) => field.getBoundingClientRect().top >= 0));
+      await keyboard(page);
     });
   });
 }

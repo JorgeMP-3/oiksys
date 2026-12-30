@@ -40,6 +40,9 @@ test("an appointment is written once, is seen only with its client and leaves In
 
   const week = app.list({ from: TODAY, reads: new Set(["cl_a"]), can: { edit: none, arrive: all }, person: bea });
   assert.deepEqual(week.items.map((one) => [one.id, one.can]), [[id(1), ["llegada"]], [id(3), []]]);
+  // Its page draws the hours of a day: which one it is there, and who noted each one, as in Inicio.
+  assert.match(week.now, /^\d\d:\d\d$/);
+  assert.deepEqual(week.items.map(({ by }) => by), [ana, ana]);
   app.cancel({ id: id(3), revision: 0 });
   assert.equal(app.find(id(3)), null);
   assert.throws(() => app.cancel({ id: id(3), revision: 0 }), refused(404));
