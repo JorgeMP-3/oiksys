@@ -49,6 +49,7 @@
   "expired": "Este enlace ya no sirve. Si ya activaste tu cuenta, entra desde el portal. Si el alta se quedó a medias, no se ha guardado nada: pide otro enlace a quien te envió este.",
   "reopen": "No se ha podido seguir desde aquí. Vuelve a abrir el enlace de tu correo.",
   "confirmOwner": "Vuelve a escribir el correo del propietario: ",
+  "mailPassword": "Contraseña del correo que envía las invitaciones. No se ve al escribir: ",
   "wrongOwner": "Los correos no coinciden. Comprueba la dirección y repite la instalación.",
   "continueInstall": "La instalación está a medias. Ejecuta oiksys start para terminarla.",
   "listsAside": "Esta versión no mira la lista «{clients}» cuando se da una aplicación. Hasta que vuelvas a actualizar, lo que des en una aplicación márcalo también en «{clients}»: si no, se pierde con la próxima actualización. Después, Administración dice a quién le falta, pero no lo dice de quien tenga ahí «{everyone}»: esas personas compruébalas una a una.",

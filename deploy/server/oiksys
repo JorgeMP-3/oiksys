@@ -77,7 +77,7 @@ def relay(args):
         sys.exit("Supply --smtp-host, --smtp-user and --sender for authenticated STARTTLS.")
     if not sys.stdin.isatty():
         sys.exit("Run from a terminal to enter the private SMTP password.")
-    password = getpass.getpass("SMTP password: ")
+    password = getpass.getpass(TEXT["mailPassword"])
     if not password:
         sys.exit("An SMTP password is required.")
     return host, port, user, sender, password

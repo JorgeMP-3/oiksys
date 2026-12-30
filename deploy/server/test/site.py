@@ -456,6 +456,32 @@ class Installation(unittest.TestCase):
         self.assertFalse(old.exists())
         self.assertFalse((self.state / "maintenance").exists())
 
+    def test_ports_reach_a_container_and_only_from_the_machine_outside(self):
+        units = self.state.parent / "units"
+        units.mkdir()
+
+        def forward(*args):
+            return subprocess.run([SERVER / "forward", *args], env={**os.environ, "UNITS": str(units)},
+                                  capture_output=True, text=True)
+
+        for args in (("127.0.0.1", "10.80.10.2"), ("0.0.0.0", "10.80.10.2", "8471"), ("10.80.10.2", "10.80.10.2", "8471"),
+                     ("127.0.0.1", "portal", "8471"), ("127.0.0.1", "10.80.10.2", "80"), ("127.0.0.1", "10.80.10.2", "84711")):
+            self.assertNotEqual(forward(*args).returncode, 0, args)
+        self.assertEqual(list(units.iterdir()), [])
+        self.assertEqual(forward("127.0.0.1", "10.80.10.2", "8471", "8472").returncode, 0)
+        self.assertEqual(sorted(one.name for one in units.iterdir()), [
+            f"oiksys-forward-{port}.{kind}" for port in (8471, 8472) for kind in ("service", "socket")])
+        self.assertIn("\nListenStream=127.0.0.1:8471\n", (units / "oiksys-forward-8471.socket").read_text())
+        self.assertIn("systemd-socket-proxyd 10.80.10.2:8471\n", (units / "oiksys-forward-8471.service").read_text())
+        # The other half, inside the container, where its neighbours could also knock.
+        inside = forward("10.80.10.2", "127.0.0.1", "8471", "8472")
+        if shutil.which("nft"):
+            self.assertEqual(inside.returncode, 0, inside.stderr)
+            self.assertIn("ip daddr 10.80.10.2 ip saddr != { 10.80.10.1, 10.80.10.2 } tcp dport { 8471,8472 } drop",
+                          (units / "oiksys-forward.nft").read_text())
+        else:
+            self.assertIn("nftables", inside.stderr)
+
     @patch("os.chown")
     def test_lab_cannot_send_mail_through_a_replacement_relay(self, _chown):
         self.setup(self.args)
