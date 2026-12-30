@@ -1,19 +1,15 @@
 // OikSys frame v1 · the work, seen: pieces in rows of one height that fill the width, each one whole and in its own proportion. The page
 // says what each one is; here it is only drawn (pieces.css).
 import { html, nothing } from "./lib/lit-html.js";
-import { Directive, directive } from "./lib/directive.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { face } from "./faces.js";
+import { vars } from "./set-vars.js";
 import { plain } from "./work-controls.js";
 import T from "./es-work.js";
 
 // Nothing is so wide or so tall that it takes a row alone or cannot be seen: beyond this it has ground at its sides.
 const LEAST = 0.45, MOST = 2.6, SQUARE = 1;
-/** Its width by its height, in the property that the styles read: the content policy takes no `style=`. */
-const ratio = directive(class extends Directive {
-  render() { return nothing; }
-  update({ element }, [picture]) { element.style.setProperty("--r", String(picture ? Math.min(MOST, Math.max(LEAST, picture.width / picture.height)).toFixed(4) : SQUARE)); return nothing; }
-});
+const ratio = (picture) => vars({ "--r": (picture ? Math.min(MOST, Math.max(LEAST, picture.width / picture.height)) : SQUARE).toFixed(4) });
 
 /** A picture, or its frame when it has none. `whole`: the large file, where it is what leads. */
 export const shot = (picture, { whole = false } = {}) => (picture

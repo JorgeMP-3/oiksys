@@ -209,6 +209,8 @@ await openWork(row, { changed });           // one alone, also one that waits fo
   picture and its answers: in a list they say how to get here.
 - **`changed(key)`** is called when the application has said yes, and never before. The promise ends when the layer closes, with the focus where it was.
 - **Six seconds.** An answer is held for six seconds with «Deshacer», and then it is sent. The next answer, closing the page or signing out send it at once.
+  Closing the layer does not: a page that gives its own `decisions` (`decisions.js`), as Inicio and Clientes do, goes on saying it, with «Deshacer», until the six seconds end.
+  `back` opens the piece with the words that were taken back.
   Until its application says yes, nobody is told «Aprobada»: what was pressed is there, with «Enviando…». When it says no, the piece takes answers again and the reason is beside them.
 - **Once decided, it stays in front** and the next one that waits is a button: it does not come by itself, so a double click decides once.
 - **Nobody answers about what they have not seen:** the buttons wait until the whole picture has loaded. If another version comes meanwhile, it is said, and it has to be seen too.
@@ -258,7 +260,7 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 | `/next/noticias/?tipo=<application>` | The news of that application |
 | `/next/guias/?tipo=<application>` | The guides of that application |
 | `/next/conexiones/#app-<application>` | Its place in the map |
-| `/next/perfil/?ver=<part>` | A part of Mi perfil: `menu`, `puesto`, `permisos`, `plane`, `claves`, `agente`, `puestos` or `guardado`. The older `#mi-vista` leads to `menu` and `#mi-agente` to `agente` |
+| `/next/perfil/?ver=<part>` | A part of Mi perfil: `menu`, `puesto`, `permisos`, `plane`, `claves`, `agente`, `registro`, `puestos` or `guardado`. The older `#mi-vista` leads to `menu` and `#mi-agente` to `agente` |
 | `/equipo/?ver=<view>` | Administración: `puestos`, `registro` or `ajustes`, and without it, the people. `abre=<id>` opens one of its list. The tabs of the page before (`#permisos`, `#altas`…) lead to the same place |
 
 A filter that is not one of these is ignored.

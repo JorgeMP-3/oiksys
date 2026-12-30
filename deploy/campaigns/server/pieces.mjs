@@ -251,7 +251,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       const line = (label, list) => (list.length ? [{ label, text: t.several(list.map(({ name }) => name)) }] : []), done = of("approved").sort((a, b) => b.decided_at - a.decided_at), [last] = done;
       const pieces = [...of("review"), ...of("changes"), ...done], seen = pieces.slice(0, SHOWN).map((piece) => {
         const state = stateOf(piece);
-        return { id: piece.id, title: piece.name, due: piece.due, picture: pictureOf(piece), person: { id: piece.made_by }, state: t.state[state], since: iso(piece.decided_at ?? piece.made_at), ...(state === "approved" && { done: true, text: piece.good_file }) };
+        return { id: piece.id, title: piece.name, due: piece.due, picture: pictureOf(piece), person: { id: piece.person ?? piece.made_by }, state: t.state[state], since: iso(piece.decided_at ?? piece.made_at), ...(state === "approved" && { done: true, text: piece.good_file }) };
       });
       return { ...work([...line(t.groups.review, of("review")), ...line(t.groups.changes, of("changes")), ...(last ? [{ label: t.lastGood, text: t.goodOf(last.name, last.good_file) }] : [])]), work: seen, more: pieces.length - seen.length, client_id: client };
     },
