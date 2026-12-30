@@ -7,6 +7,7 @@
 // module writes to no log, and an error answers only with its code: never with the address or the message of the
 // database.
 import { createHash } from "node:crypto";
+import { holdsAddress } from "./characters.mjs";
 import { APPS, actionsFor, authenticatedService } from "./permissions.mjs";
 
 export const DIRECTORY_SCHEMA = "oiksys.directorio.v1";
@@ -35,7 +36,7 @@ export async function recipients(store, tx, appId, action, issuer) {
     if (clients === undefined) continue;
     const id = row.user_id.toLowerCase(), email = addresses.get(row.user_id) ?? null;
     if (!email) { withoutAddress.push(id); continue; }
-    const name = typeof row.name === "string" && row.name && !row.name.includes("@") ? row.name : null;
+    const name = typeof row.name === "string" && row.name && !holdsAddress(row.name) ? row.name : null;
     people.push({ user_id: id, display_name: name, email, clientes: clients });
   }
   return { schema_version: DIRECTORY_SCHEMA, app: appId, accion: action, personas: people, sin_correo: withoutAddress };
@@ -53,7 +54,7 @@ export async function names(store, tx, appId) {
     const found = await store.person(row.user_id, tx);
     if (found?.member_type !== "team" || !Object.keys(found.permisos[appId] ?? {}).length) continue;
     const name = typeof row.name === "string" ? row.name.trim() : "";
-    if (!name || name.includes("@")) continue;
+    if (!name || holdsAddress(name)) continue;
     people.push({ user_id: row.user_id.toLowerCase(), display_name: name });
   }
   return { schema_version: DIRECTORY_SCHEMA, app: appId, personas: people };

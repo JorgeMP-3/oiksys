@@ -42,10 +42,12 @@ export class AgentReads {
       return { schema_version: AGENT_READS_SCHEMA, days: READS_DAYS, total: rows.length, lines: rows.slice(0, READS_MOST).map(this.line) };
     });
   }
-  /** To whoever administers, everybody's, with the agents and the clients that there are to choose from. */
-  async everybody(looking, only) {
+  /** To whoever administers, everybody's, with the agents and the clients that there are to choose from. `identity`: who the session is. Whether they
+   * administer is asked again here: they may have stopped after the session was read. */
+  async everybody(identity, only) {
     return this.permissions.snapshot(async tx => {
-      const all = await this.lines(tx, looking, null), rows = this.only(all, only), who = await this.names(tx, all.map(row => row.person));
+      if (!(await this.permissions.roles.effective(identity, tx)).can_manage_roles) fail(403, "forbidden");
+      const all = await this.lines(tx, identity.id, null), rows = this.only(all, only), who = await this.names(tx, all.map(row => row.person));
       // The rows come with the last one first, so the first one of each agent has the name that it uses now.
       const agents = new Map(), clients = new Map();
       for (const row of all) {
@@ -83,5 +85,5 @@ export async function handleAgentReads(reads, { path, search, method, identity, 
   if (identity.is_guest !== false || path === EVERYBODY && !identity.can_manage_roles) fail(403, "forbidden");
   if (method !== "GET") fail(405, "method_not_allowed");
   const only = onlyOf(search);
-  return path === EVERYBODY ? reads.everybody(identity.id, only) : reads.own(identity.id, await personId() ?? fail(403, "forbidden"), only);
+  return path === EVERYBODY ? reads.everybody(identity, only) : reads.own(identity.id, await personId() ?? fail(403, "forbidden"), only);
 }

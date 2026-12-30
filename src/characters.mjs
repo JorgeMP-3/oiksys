@@ -11,3 +11,6 @@ const SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u;
 
 /** Whether a text can be read as it is: something in it is seen, nothing hides, and it is one line. `allowed`: the lines and tabs that it may keep. */
 export const legible = (text, allowed = "") => text.isWellFormed() && SEEN.test(text) && text.search(UNSEEN) < 0 && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(text.replace(allowed, ""));
+
+/** Whether the name of a person holds an address, that never goes out. Other characters are read as the same sign («＠», «﹫»), and count as it. */
+export const holdsAddress = (name) => name.normalize("NFKC").includes("@");

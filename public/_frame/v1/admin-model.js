@@ -5,7 +5,7 @@ export const isUuid = (value) => typeof value === "string" && UUID.test(value);
 const list = (value) => (Array.isArray(value) ? value : []);
 const byName = (a, b) => a.name.localeCompare(b.name, "es") || String(a.id).localeCompare(String(b.id));
 /** A name with an address in it is not shown. */
-export const nameOf = (value) => (typeof value === "string" && value.trim() && !value.includes("@") ? value.trim() : "");
+export const nameOf = (value) => (typeof value === "string" && value.trim() && !value.normalize("NFKC").includes("@") ? value.trim() : "");
 export const same = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a ?? null) === JSON.stringify(Array.isArray(b) ? [...b].sort() : b ?? null);
 
 // ── Where the page is ──

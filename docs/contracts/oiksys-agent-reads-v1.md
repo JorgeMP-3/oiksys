@@ -30,6 +30,7 @@ They are two different things to have read, and one call may be both: a request 
 - **Only of a client whose texts that person may read now,** by [the same function](oiksys-context-v1.md#who-may) as the page and the
   agents, in the transaction that reads the lines. It is asked of whoever looks. So a client that is taken away from somebody leaves
   their list, and comes back with the permission. An archived one is in nobody's.
+- **Whether somebody administers is asked again in that same transaction.** Whoever stops while the answer is prepared gets 403.
 - **What is left out is not counted or named.** Whoever administers reads on the page that only the clients they can read are there.
   An owner has no permission to read until somebody gives it, and until then has no lines.
 - **An agent that was disconnected, or whose person left, stays,** with its name.
@@ -54,7 +55,7 @@ They are two different things to have read, and one call may be both: a request 
   the name that it gave itself, and nobody has checked it.
 - **At most 100 lines.** `total` says how many there are. With an agent and a client there are never more than thirty, so each line can be reached.
 - `person`, `agents` and `clients` go only to whoever administers. The last two are what there is to choose from, whatever was chosen.
-- A name of a person that holds an address comes out empty.
+- A name of a person that holds an address comes out empty, also with another character that is read as `@` («＠», «﹫»).
 
 | Answer | When |
 |---|---|
@@ -66,8 +67,12 @@ They are two different things to have read, and one call may be both: a request 
 
 ## On the pages
 
+- **The name of an agent goes between quotes that it cannot close,** because a program can give itself a whole sentence as its name. In the
+  record it is not in the sentence, which names whose agent it is, but under it.
+- **Two agents of one person with the same name** say since when each one is connected, as the connector knows it. When that is not known, or is
+  the same minute, they have a number too.
 - **Mi perfil → «Tu agente»:** the last five, and the rest folded. It says that whoever administers sees it too. It does not need the
-  connector to answer.
+  connector to answer, and with the door for the agents closed it is there while there is something to show.
 - **The page of a client, under «Lo que sabemos»:** the last time that an agent of whoever looks read it, with the first route and `?client=`,
   and a link to all of it. It says «lo que había aquí», because the text may have changed since, and «miró aquí» when there is none now.
   With nothing read, or for whoever may not read the texts, it says nothing. When it cannot be read, it says so.

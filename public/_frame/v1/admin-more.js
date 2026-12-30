@@ -6,7 +6,7 @@ import T from "./es-work.js";
 import A from "./es-admin.js";
 import { READS, adoptionOf, nameOf, settingChanges } from "./admin-model.js";
 import { readSentence, sentenceOf } from "./admin-record.js";
-import { twins } from "./agent-reads.js";
+import { quoted, twins } from "./agent-reads.js";
 import { whyNot } from "./admin-actions.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment } from "./work-dates.js";
@@ -39,12 +39,12 @@ export function moreOf({ admin, name, roleName, scope, verb, leads }) {
     if (kind === "loading") return loading();
     if (["down", "hidden"].includes(kind)) return empty([k.down, ""], button({ label: T.retry, click: again }));
     if (!agents.length) return empty(k.none);
-    const whose = (one) => k.whose(one.program, one.person?.name), alike = twins(agents, whose);
+    const apart = twins(agents, admin.agentSince), called = (one) => T.agentName(quoted(one.program), apart.get(one.id));
     const choose = (name, any, now, options, set) => html`<label><span>${name}</span><span class="ok-select"><select @change=${(event) => set(event.target.value)}><option value="" .selected=${!now}>${any}</option>${options.map(([id, text]) => html`<option value=${id} .selected=${id === now}>${text}</option>`)}</select></span></label>`;
     return html`<p class="ok-list-note">${k.note} ${k.named}</p>
-      <div class="ok-fill adm-only">${choose(k.agent, k.anyAgent, agent, agents.map((one) => [one.id, alike(one) ? k.twin(whose(one), longMoment(one.last)) : whose(one)]), (id) => admin.readReads({ agent: id }))}
+      <div class="ok-fill adm-only">${choose(k.agent, k.anyAgent, agent, agents.map((one) => [one.id, k.option(one.person?.name, called(one))]), (id) => admin.readReads({ agent: id }))}
         ${choose(k.client, k.anyClient, client, clients.map((one) => [one.id, one.name]), (id) => admin.readReads({ client: id }))}</div>
-      ${lines.length ? repeat(days, ([day]) => day, ([day, own]) => html`<h2 class="ok-group">${dayTitle(day)}</h2><ul class="ok-rows">${own.map((line) => html`<li class="adm-entry"><span>${readSentence(line)}</span><time datetime=${line.last}>${hour(line.last)}</time></li>`)}</ul>`) : html`<p class="ok-list-note" role="status">${k.noMatch}</p>`}
+      ${lines.length ? repeat(days, ([day]) => day, ([day, own]) => html`<h2 class="ok-group">${dayTitle(day)}</h2><ul class="ok-rows">${own.map((line) => html`<li class="adm-entry"><span>${readSentence(line)}<small>${called(line.agent)}</small></span><time datetime=${line.last}>${hour(line.last)}</time></li>`)}</ul>`) : html`<p class="ok-list-note" role="status">${k.noMatch}</p>`}
       ${total > lines.length ? html`<p class="ok-list-note">${k.some(lines.length, total)}</p>` : nothing}`;
   }
   function changes() {

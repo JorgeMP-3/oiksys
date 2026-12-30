@@ -55,6 +55,7 @@ import { createPersonalTokens } from "./personal-tokens.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from "./agents.mjs";
 import { TaskProposals, createProposalService, handleProposal, proposalRoute, proposalsFor } from "./task-proposals.mjs";
+import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { AgentReads, agentReadsRoute, handleAgentReads } from "./agent-reads.mjs";
@@ -1335,7 +1336,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (identity.is_guest !== false || identity.can_manage_roles !== true) throw new OAuthError(403, "forbidden");
           if (url.search) throw new OAuthError(400, "invalid_request");
           if (!reads && req.method !== (back ? "POST" : "PUT")) throw new OAuthError(405, "method_not_allowed");
-          const request = { actor: { id: identity.id, display_name: identity.display_name?.includes("@") ? "" : identity.display_name ?? "" },
+          const request = { actor: { id: identity.id, display_name: holdsAddress(identity.display_name ?? "") ? "" : identity.display_name ?? "" },
             authorized: tx => currentActor(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))),
             catalogue: async tx => ({ roles: await roleMenus(tx, { matrix, access: sectionAccess, permissions, published: publishedTools, noun: company.live().noun, everyModule: config.clientsPanel !== "1" }) }) };
           try {
@@ -1768,7 +1769,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (req.method === 'GET') {
             const admins = await roles.adminRoles();
             return json(res, 200, { people: (await membership.list()).map(row => ({
-              user_id: row.user_id, name: row.name.includes('@') ? '' : row.name, is_owner: membership.owners.has(row.user_id),
+              user_id: row.user_id, name: holdsAddress(row.name) ? '' : row.name, is_owner: membership.owners.has(row.user_id),
               owner_only: membership.owners.has(row.user_id) || admins.includes(row.role), member_type: row.member_type })) });
           }
           if (req.method !== 'PUT') throw new OAuthError(405, 'method_not_allowed');

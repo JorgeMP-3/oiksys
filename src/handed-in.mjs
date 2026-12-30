@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { extname, join } from "node:path";
+import { holdsAddress } from "./characters.mjs";
 import { sameLook } from "./same-look.mjs";
 import { verifiedDigest, ToolRegistry } from "./tool-registry.mjs";
 import { ToolReturns, currentVersion, later, named, reasonOf } from "./tool-returns.mjs";
@@ -107,7 +108,7 @@ export class HandedIn {
     for (const { id, name } of await tx.query("SELECT p.user_id AS id, i.name FROM permisos_herramientas_persona p LEFT JOIN identities i ON i.user_id=p.user_id WHERE p.herramienta=$1 AND p.permitido ORDER BY i.name, p.user_id", [tool.id])) {
       const person = await this.permissions.person(id, tx);
       // A name with @ is an address, and does not come out.
-      if (person?.member_type === "team") people.push({ id, role: person.role, label: name && !name.includes("@") ? name : null });
+      if (person?.member_type === "team") people.push({ id, role: person.role, label: name && !holdsAddress(name) ? name : null });
     }
     const enters = (one, { role }) => one.all || one.roles.includes(role);
     const pick = (roles, persons) => ({ roles: this.permissions.editable.filter(({ id }) => roles(id)).map(({ id, label }) => ({ id, label })),

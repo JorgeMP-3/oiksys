@@ -2,6 +2,7 @@
 // finds in Inicio of the tools that have been handed in. Whoever made a tool is only what its manifest says, which proves
 // nothing: it chooses one reader of the company, whose name is shown before anything is sent, and it gives no permission.
 import { createHash } from "node:crypto";
+import { holdsAddress } from "./characters.mjs";
 import { textProblem, written } from "../public/_frame/v1/problems-model.js";
 
 export const REASON = 1000;
@@ -9,7 +10,7 @@ export const later = (a, b) => { const [x, y] = [a, b].map((v) => v.split(".").m
 /** The last version of a repository, as the collector left it. */
 export const currentVersion = ({ versions }) => Object.keys(versions).sort((a, b) => (later(a, b) ? -1 : 1))[0] ?? null;
 // A name with @ is an address, and does not come out.
-export const named = (name) => (typeof name === "string" && name.trim() && !name.includes("@") ? name.trim() : null);
+export const named = (name) => (typeof name === "string" && name.trim() && !holdsAddress(name) ? name.trim() : null);
 
 // The name of a note. Whoever reads it may not be who made the tool, and the digest is all that is needed to get its files:
 // this one says which note it is and leads to nothing.

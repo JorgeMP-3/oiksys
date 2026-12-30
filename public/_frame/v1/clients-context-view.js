@@ -5,6 +5,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-work.js";
 import K from "./es-context.js";
 import { ask, askEnd, button, icon, linkButton, problemLine } from "./work-controls.js";
+import { quoted } from "./agent-reads.js";
 import { momentOf } from "./clients-context.js";
 
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
@@ -63,7 +64,7 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, readsOf
   function agentLine(client, written) {
     const { kind, lines: [last] = [] } = readsOf(client) ?? {};
     if (kind === "down") return problemLine(K.agent.down, html`<button type="button" @click=${() => again(client)}>${T.retry}</button>`);
-    return last ? html`<p class="ok-quiet">${K.agent.read(last.agent.program, last, when(last.last), written)} <a href=${reads}>${K.agent.all}</a></p>` : nothing;
+    return last ? html`<p class="ok-quiet">${K.agent.read(quoted(last.agent.program), last, when(last.last), written)} <a href=${reads}>${K.agent.all}</a></p>` : nothing;
   }
   function block(answer, client) {
     link = new URLSearchParams(location.search);

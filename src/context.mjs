@@ -2,7 +2,7 @@
 // function, so they cannot give two answers. The permission is asked here, on every read and every write, in the same
 // transaction as the texts.
 import { AgentCuts } from "./agent-cuts.mjs";
-import { UNSEEN, legible } from "./characters.mjs";
+import { UNSEEN, holdsAddress, legible } from "./characters.mjs";
 import { CLIENT_ID } from "./clients.mjs";
 import { TIME_ZONE } from "./installation.mjs";
 import { authenticatedService } from "./permissions.mjs";
@@ -117,7 +117,7 @@ export class ContextStore {
   async people(tx, ids) {
     const wanted = [...new Set(ids.filter(Boolean))];
     const names = new Map(wanted.length ? (await tx.query("SELECT user_id, name FROM identities WHERE user_id = ANY($1)", [wanted])).map(row => [row.user_id, row.name]) : []);
-    return id => ({ id, display_name: names.get(id)?.includes("@") ? "" : names.get(id) ?? "" });
+    return id => { const name = names.get(id) ?? ""; return { id, display_name: holdsAddress(name) ? "" : name }; };
   }
   may(access, person, owner, { owner: textOwner, writtenBy }) {
     return { edit: access.edit, confirm: mayConfirm(access, person, writtenBy), delete: access.edit && (owner || textOwner === person) };

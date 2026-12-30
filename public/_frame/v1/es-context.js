@@ -40,7 +40,7 @@ export default catalogue({
     read: (program, { known, questions }, when, written) => {
       const asked = questions === 1 ? "una pregunta" : "preguntas", here = written ? "leyó lo que había aquí" : "miró aquí";
       const did = !known ? phrase`leyó ${asked} de este cliente` : !questions ? here : here + (written ? " y " : " y leyó ") + asked;
-      return `Tu agente, ${program}, ${did}${known && questions || questions > 1 ? ". La última vez," : ""} ${when}.`;
+      return `Tu agente ${program} ${did}${known && questions || questions > 1 ? ". La última vez," : ""} ${when}.`;
     },
     all: "Todo lo que ha leído", down: "No se ha podido leer si tu agente ha leído esto.",
   },

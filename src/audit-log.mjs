@@ -1,6 +1,8 @@
 // The log of the Administration panel (oiksys.audit.v1): it reads, without writing anything, the audit
 // tables kept by the BFF (also that of the access by role×section). With no addresses or subject of the
 // login: who, when, what and about whom.
+import { holdsAddress } from "./characters.mjs";
+
 export const AUDIT_LIMIT = 50, AUDIT_MAX = 200;
 const CURSOR = /^(\d{1,16}):(acceso|adopted_resend|agente|ajuste|cliente|github|identidad|invitacion|membresia|mfa|permiso|problema|rol):(\d{1,19})$/;
 
@@ -17,7 +19,7 @@ export function auditQuery(search) {
   return { limit, before: [Number(match[1]), match[2], match[3]] };
 }
 
-const name = value => typeof value === "string" && !value.includes("@") ? value : "";
+const name = value => typeof value === "string" && !holdsAddress(value) ? value : "";
 const parse = text => { try { return JSON.parse(text); } catch { return null; } };
 
 export async function auditLog(db, { limit, before }) {

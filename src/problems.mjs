@@ -2,12 +2,13 @@
 // is a decision of the current session, never a list of recipients.
 import { createHash, randomUUID } from "node:crypto";
 import { API, KINDS, LIMITS, SCHEMA, UUID, oneLine, written, textProblem, titleProblem } from "../public/_frame/v1/problems-model.js";
+import { holdsAddress } from "./characters.mjs";
 import { pixelPng } from "./pixel-png.mjs";
 
 const HOUR = 3600000, DAY = 24 * HOUR;
 const iso = ms => new Date(ms).toISOString();
 const validId = id => typeof id === "string" && UUID.test(id);
-const label = text => typeof text === "string" && text.trim() && !text.includes("@") ? text : null;
+const label = text => typeof text === "string" && text.trim() && !holdsAddress(text) ? text : null;
 const writer = row => ({ id: row.writer, name: label(row.current_name) ?? label(row.writer_name) });
 const answer = (status, data) => ({ status, body: { schema_version: SCHEMA, ...data } });
 

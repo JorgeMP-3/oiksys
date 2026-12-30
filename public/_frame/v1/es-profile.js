@@ -64,8 +64,8 @@ export default catalogue({
   },
   // What their agents have read of a client (oiksys.agent-reads.v1). Which text it was is not said, and neither that a client is missing.
   reads: {
-    title: "Lo último que ha leído", known: (n) => (n === 1 ? "Lo que sabemos" : `Lo que sabemos, ${n} veces`), questions: (n) => (n === 1 ? "Una pregunta" : `Preguntas, ${n} veces`),
-    last: (when) => `la última vez, ${when}`, twin: (program, since) => `${program}, conectado ${since}`,
+    title: "Lo último que ha leído", closed: "Ahora no se pueden conectar agentes desde aquí. Lo que leyó el tuyo sigue a la vista.", known: (n) => (n === 1 ? "Lo que sabemos" : `Lo que sabemos, ${n} veces`), questions: (n) => (n === 1 ? "Una pregunta" : `Preguntas, ${n} veces`),
+    last: (when) => `la última vez, ${when}`,
     note: "De los últimos 30 días, una línea por día. Solo dice de qué cliente, qué agente y cuándo. Quien administra también lo ve.",
     none: "Nada en los últimos 30 días, de los clientes que ves ahora. Lo que lea saldrá aquí, y quien administra también lo verá.",
     older: (n) => `Hay ${n} más de estos 30 días que no caben aquí.`, down: "No se ha podido leer qué ha leído tu agente.",

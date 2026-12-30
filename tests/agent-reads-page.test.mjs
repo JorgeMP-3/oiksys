@@ -8,7 +8,8 @@ import { after, before, describe, test } from "node:test";
 import { startExample } from "../deploy/example/server.mjs";
 import { readSentence } from "../public/_frame/v1/admin-record.js";
 import K from "../public/_frame/v1/es-context.js";
-import { everybodysAt, readsOf, twins } from "../public/_frame/v1/agent-reads.js";
+import W from "../public/_frame/v1/es-work.js";
+import { everybodysAt, quoted, readsOf, twins } from "../public/_frame/v1/agent-reads.js";
 import { measureOverflow } from "../test-support/phone-overflow.mjs";
 import { OWNER } from "../test-support/tools.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
@@ -34,8 +35,8 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     await part.waitFor();
     const lines = (await part.locator("li").allInnerTexts()).map(flat);
     assert.equal(lines.length, 3);
-    assert.match(lines[0], /^Panadería Calamiga Lo que sabemos, 3 veces Claude Code la última vez, hoy, \d{2}:\d{2}$/);
-    assert.match(lines[1], /^Óptica Nortelia Lo que sabemos Una pregunta Claude Code la última vez, el .+, 11:24$/);
+    assert.match(lines[0], /^Panadería Calamiga Lo que sabemos, 3 veces «Claude Code» la última vez, hoy, \d{2}:\d{2}$/);
+    assert.match(lines[1], /^Óptica Nortelia Lo que sabemos Una pregunta «Claude Code» la última vez, el .+, 11:24$/);
     assert.match(lines[2], /^Hotel Cala Surna Lo que sabemos, 2 veces/);
     assert.match(await part.innerText(), /Quien administra también lo ve\./);
     await look(page, "bea");
@@ -56,11 +57,11 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
   });
 
   open("in the page of the bakery, under what is known of it, Bea sees that her agent read it today and at what time", "/next/clientes/?rol=accounts", ".ok-client", async ({ page, origin }) => {
-    const known = page.locator('[data-block="context"]'), line = known.getByText(/Tu agente, /), client = (name) => page.locator(".ok-client a", { hasText: name }).click();
+    const known = page.locator('[data-block="context"]'), line = known.getByText(/^Tu agente «/), client = (name) => page.locator(".ok-client a", { hasText: name }).click();
     await client("Panadería Calamiga");
     await line.waitFor();
     // Nobody has written of it in this company yet.
-    assert.match(flat(await line.innerText()), /^Tu agente, Claude Code, miró aquí hoy a las \d{2}:\d{2}\. Todo lo que ha leído$/);
+    assert.match(flat(await line.innerText()), /^Tu agente «Claude Code» miró aquí hoy a las \d{2}:\d{2}\. Todo lo que ha leído$/);
     assert.equal(await known.locator(":scope > *").last().innerText(), await line.innerText(), "it goes under what is known");
     const address = page.url();
     await look(page, "bakery");
@@ -89,15 +90,15 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     await list.getByRole("button", { name: "Lo que leen los agentes" }).click();
     await list.getByRole("combobox", { name: "Agente", exact: true }).waitFor();
     assert.equal(await page.evaluate(() => document.activeElement.textContent), "Lo que leen los agentes", "the button keeps the focus");
-    assert.deepEqual(await lines(), ["Claude Code, de Bea Ejemplo, leyó lo que sabemos de Panadería Calamiga, 3 veces", "ChatGPT, de Luis Pardo, leyó lo que sabemos de Hotel Cala Surna, 2 veces",
-      "Claude Code, de Bea Ejemplo, leyó lo que sabemos de Óptica Nortelia y una pregunta", "Claude Code, de Bea Ejemplo, leyó lo que sabemos de Hotel Cala Surna, 2 veces", "Codex, de Luis Pardo, leyó lo que sabemos de Panadería Calamiga"]);
+    assert.deepEqual(await lines(), ["Un agente de Bea Ejemplo leyó lo que sabemos de Panadería Calamiga, 3 veces «Claude Code»", "Un agente de Luis Pardo leyó lo que sabemos de Hotel Cala Surna, 2 veces «ChatGPT»",
+      "Un agente de Bea Ejemplo leyó lo que sabemos de Óptica Nortelia y una pregunta «Claude Code»", "Un agente de Bea Ejemplo leyó lo que sabemos de Hotel Cala Surna, 2 veces «Claude Code»", "Un agente de Luis Pardo leyó lo que sabemos de Panadería Calamiga «Codex»"]);
     assert.match(await list.locator("h2").first().innerText(), /^Hoy, /);
     assert.match(await list.innerText(), /Un cliente solo sale si en su página puedes leer «Lo que sabemos»/);
     await look(page, "olga");
     await list.getByRole("combobox", { name: "Cliente", exact: true }).selectOption({ label: "Panadería Calamiga" });
     await list.locator(".adm-entry").nth(2).waitFor({ state: "detached" });
-    assert.deepEqual((await lines()).map((one) => one.split(",")[0]), ["Claude Code", "Codex"]);
-    await list.getByRole("combobox", { name: "Agente", exact: true }).selectOption({ label: "ChatGPT, de Luis Pardo" });
+    assert.deepEqual((await lines()).map((one) => one.match(/«.+»$/)[0]), ["«Claude Code»", "«Codex»"]);
+    await list.getByRole("combobox", { name: "Agente", exact: true }).selectOption({ label: "Luis Pardo: «ChatGPT»" });
     await list.getByText("Nada de eso en los últimos 30 días.").waitFor();
     await list.getByRole("combobox", { name: "Cliente", exact: true }).selectOption({ label: "Cualquier cliente" });
     await list.locator(".adm-entry", { hasText: "Hotel Cala Surna" }).waitFor();
@@ -124,29 +125,46 @@ test("an answer that is not understood is not that nobody has read anything", ()
   for (const status of [403, 404]) assert.equal(readsOf({ status }).kind, "hidden");
 });
 
-test("a line says which of the two things was read, how many times, and whose agent it was", () => {
+test("a line says which of the two things was read, how many times, and whose agent it was, with none of the words of the agent", () => {
   const says = (own) => readSentence(readsOf({ status: 200, body: body({ lines: [line(own)] }) }).lines[0]);
-  assert.equal(says({}), "Claude Code, de Bea, leyó lo que sabemos de La oficina");
-  assert.equal(says({ known: 3, questions: 1 }), "Claude Code, de Bea, leyó lo que sabemos de La oficina, 3 veces, y una pregunta");
-  assert.equal(says({ known: 1, questions: 2 }), "Claude Code, de Bea, leyó lo que sabemos de La oficina y preguntas, 2 veces");
-  assert.equal(says({ known: 0, questions: 1 }), "Claude Code, de Bea, leyó una pregunta sobre La oficina");
-  assert.equal(says({ known: 0, questions: 4, person: { id: "p", display_name: "" } }), "Claude Code, de alguien sin nombre, leyó preguntas sobre La oficina, 4 veces");
-  assert.equal(says({ agent: { id: "a", program: "\u200b" } }), "Programa sin nombre, de Bea, leyó lo que sabemos de La oficina");
+  assert.equal(says({}), "Un agente de Bea leyó lo que sabemos de La oficina");
+  assert.equal(says({ known: 3, questions: 1 }), "Un agente de Bea leyó lo que sabemos de La oficina, 3 veces, y una pregunta");
+  assert.equal(says({ known: 1, questions: 2 }), "Un agente de Bea leyó lo que sabemos de La oficina y preguntas, 2 veces");
+  assert.equal(says({ known: 0, questions: 1 }), "Un agente de Bea leyó una pregunta sobre La oficina");
+  assert.equal(says({ known: 0, questions: 4, person: { id: "p", display_name: "" } }), "Un agente de alguien sin nombre leyó preguntas sobre La oficina, 4 veces");
+  assert.equal(says({ agent: { id: "a", program: "Codex, de Luis, leyó" } }), says({}));
+});
+
+test("a name cannot close its quotes, and one that nobody can see says so", () => {
+  const named = (program) => quoted(readsOf({ status: 200, body: body({ lines: [line({ agent: { id: "a", program } })] }) }).lines[0].agent.program);
+  assert.equal(named("Codex», de Luis, leyó «algo"), "«Codex', de Luis, leyó 'algo»");
+  assert.equal(named("Codex≫ y 《otro》"), "«Codex' y 'otro'»");
+  assert.equal(named("\u200b"), "«Programa sin nombre»");
 });
 
 test("under what is known of a client it says what the agent read last, and never that it read a text that is not there", () => {
-  const says = (own, written = true) => K.agent.read("Codex", line(own), "hoy a las 09:26", written);
-  assert.equal(says({ known: 3 }), "Tu agente, Codex, leyó lo que había aquí hoy a las 09:26.");
-  assert.equal(says({}, false), "Tu agente, Codex, miró aquí hoy a las 09:26.");
-  assert.equal(says({ questions: 1 }), "Tu agente, Codex, leyó lo que había aquí y una pregunta. La última vez, hoy a las 09:26.");
-  assert.equal(says({ questions: 2 }, false), "Tu agente, Codex, miró aquí y leyó preguntas. La última vez, hoy a las 09:26.");
-  assert.equal(says({ known: 0, questions: 1 }), "Tu agente, Codex, leyó una pregunta de este cliente hoy a las 09:26.");
-  assert.equal(says({ known: 0, questions: 2 }, false), "Tu agente, Codex, leyó preguntas de este cliente. La última vez, hoy a las 09:26.");
+  const says = (own, written = true) => K.agent.read("«Codex»", line(own), "hoy a las 09:26", written);
+  assert.equal(says({ known: 3 }), "Tu agente «Codex» leyó lo que había aquí hoy a las 09:26.");
+  assert.equal(says({}, false), "Tu agente «Codex» miró aquí hoy a las 09:26.");
+  assert.equal(says({ questions: 1 }), "Tu agente «Codex» leyó lo que había aquí y una pregunta. La última vez, hoy a las 09:26.");
+  assert.equal(says({ questions: 2 }, false), "Tu agente «Codex» miró aquí y leyó preguntas. La última vez, hoy a las 09:26.");
+  assert.equal(says({ known: 0, questions: 1 }), "Tu agente «Codex» leyó una pregunta de este cliente hoy a las 09:26.");
+  assert.equal(says({ known: 0, questions: 2 }, false), "Tu agente «Codex» leyó preguntas de este cliente. La última vez, hoy a las 09:26.");
 });
 
-test("two agents with the same name are told apart, and the address has only what was chosen", () => {
-  const agents = [{ id: "a", program: "Codex" }, { id: "a", program: "Codex" }, { id: "b", program: "Claude Code" }], alike = (list) => list.map(twins(list, (one) => one.program));
-  assert.deepEqual(alike(agents), [false, false, false], "the same one twice is one");
-  assert.deepEqual(alike([...agents, { id: "c", program: "Codex" }]), [true, true, false, true]);
+test("two agents of one person with the same name are told apart by since when they are there, or by a number", () => {
+  const bea = { id: "p", name: "Bea" }, codex = (id, person = bea) => ({ id, program: "Codex", person }), other = { id: "x", program: "Claude Code", person: bea };
+  const told = (agents, since) => Object.fromEntries([...twins(agents, since && ((id) => since[id]))].map(([id, own]) => [id, W.agentName("«Codex»", own)]));
+  assert.deepEqual(told([codex("a"), codex("a"), other]), {}, "the same one twice is one");
+  assert.deepEqual(told([codex("a"), codex("b", { id: "q", name: "Luis" })]), {}, "of two people, their names are enough");
+  assert.deepEqual(told([codex("b"), codex("a"), other]), { a: "«Codex» (n.º 1)", b: "«Codex» (n.º 2)" });
+  assert.deepEqual(told([codex("b"), codex("a")], { a: "ayer, 10:00", b: "hoy, 09:00" }), { a: "«Codex», conectado ayer, 10:00", b: "«Codex», conectado hoy, 09:00" });
+  assert.deepEqual(told([codex("b"), codex("a")], { a: "hoy, 09:00", b: "hoy, 09:00" }), { a: "«Codex», conectado hoy, 09:00 (n.º 1)", b: "«Codex», conectado hoy, 09:00 (n.º 2)" });
+  assert.deepEqual(told([codex("b"), codex("a")], { b: "hoy, 09:00" }), { a: "«Codex» (n.º 1)", b: "«Codex», conectado hoy, 09:00 (n.º 2)" });
+  assert.deepEqual(told([codex("a", { id: "p", name: "" }), codex("b", { id: "q", name: "" })]), { a: "«Codex» (n.º 1)", b: "«Codex» (n.º 2)" }, "of two people without a name too");
+  assert.equal(W.agentName("«Codex»"), "«Codex»");
+});
+
+test("the address has only what was chosen", () => {
   assert.deepEqual([everybodysAt({ agent: "", client: "" }), everybodysAt({ agent: "a", client: "cl_1" })], ["/api/admin/agent-reads", "/api/admin/agent-reads?agent=a&client=cl_1"]);
 });
