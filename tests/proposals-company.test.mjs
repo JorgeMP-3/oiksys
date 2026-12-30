@@ -41,6 +41,29 @@ test("eight tasks are read whole, one yes creates each of them once, and nobody 
   assert.equal(grant(a, "*").app, "plane-tasks");
 });
 
+test("what is read before the yes is all that is created: where a link leads, who is mentioned and each character of a name", { timeout: 90_000 }, async (t) => {
+  const { company, member, b, agent, lists, decide, made, until } = await agency(t, start), { tasks } = company.plane.projects[bookshop], folder = "https://drive.example.test/alameda/contratos-privados?clave=ABC&n=1";
+  tasks[0].name = "Cartel de oto\u200bño \u202eXYZ\u2028ya\u3164";
+  tasks[1].name = "Gui\u00adon · " + tasks[0].name;
+  tasks[0].description_html = `<p>Mira la <a href="${folder.replace("&", "&amp;")}">carpeta de Alameda</a>, <a href="https://drive.example.test/b"><strong>https://bien.example.test</strong></a> y <a href="https://drive.example.test/c">https://drive.example.test/c</a>.</p>
+    <p><mention-component entity_identifier="${ownerThere}" entity_name="user_mention"></mention-component> lo revisa, y <mention-component entity_identifier="${uuid(2, 9)}" entity_name="user_mention"></mention-component> no.</p><p>Precio 45\u200b €, &#x202e;uno\u2028dos</p>`;
+  assert.equal((await company.prepare(agent, { item: PIECE, copies: [{ client: b, replace: [{ text: "45 €", with: "4\u200b7 €" }, { text: "Alameda", with: "Benimar" }] }] })).status, 200);
+  // The page is of the company that is open now, so it is brought when there is one.
+  const { changeRows } = await import("../public/_frame/v1/proposals-model.js"), [one] = await lists(), [row] = changeRows({ proposals: [one] }), [part] = one.parts;
+  assert.equal(part.text, `Mira la carpeta de Benimar (${folder}), https://bien.example.test (https://drive.example.test/b) y https://drive.example.test/c.\n\n@Lucía lo revisa, y no.\nPrecio 47 €, uno dos`);
+  assert.equal(row.list.parts[0].text, part.text, "the page shows it as it is");
+  assert.ok(part.without.some(({ kind, count }) => kind === "mentions" && count === 1), "who is not there is not mentioned, and it is said");
+  assert.equal((await decide(member, one, "approve")).status, 200);
+  assert.deepEqual((await until(ended)).parts.map(({ outcome }) => outcome), [["done", "done", "done", "done"]]);
+  const there = made(cafe);
+  assert.deepEqual([there.map(({ name }) => name), part.items.map(({ title }) => title)], Array(2).fill(row.list.parts[0].items.map(({ title }) => title)), "the same in Plane, in the answer and on the page");
+  assert.equal(there[0].name, "Cartel de otoño XYZ ya");
+  // Everything that Plane was given and is not a word: each address and each account has been read.
+  const [{ description_html: html }] = there, said = [...html.matchAll(/="([^"]*)"/g)].map(([, value]) => value.replaceAll("&amp;", "&")).filter((value) => value !== "user_mention");
+  assert.deepEqual(said, [folder, "https://drive.example.test/b", "https://drive.example.test/c", ownerThere]);
+  assert.doesNotMatch(html, /[^\P{C}\n]/u);
+});
+
 const BOTH = [{ client: "Cubiertas Benimar" }, { client: "Canalones Cierzo" }];
 const ended = ({ state }) => state === "ended", outcomes = (one) => one.parts.map(({ state, reason, made, outcome }) => [state, reason, made, outcome]);
 
