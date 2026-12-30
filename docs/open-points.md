@@ -32,8 +32,6 @@ What is [known of a client](contracts/oiksys-context-v1.md) leaves two small poi
 
 **A person who is in OikSys and in Plane has two permissions,** one for each identifier. Taking a client away from the first leaves the second, and a session that is only of Plane [goes on reading that client](https://github.com/JorgeMP-3/oiksys/pull/354#issuecomment-8216718077). It needs an installation whose people sign in with Plane (`installation.plane` in `site.json`), which the installer does not make, and none is in use. Before there is one, taking something away has to reach both identifiers. Until then, take it away from both.
 
-**Where the yes to an action goes** is not said, and planning [One action](core.md#the-order) has to decide it: in the Core a request is a question that somebody answers, in [the example](idea.md#one-example-from-beginning-to-end) it is also the yes of Marta to a change, and rule 9 puts that yes in the portal.
-
 A [full application's page](one-file-per-module.md) runs on the portal's origin and can act with the visitor's session. Manifest permissions limit its server. Until separate origins are available, restrict installation to code trusted as much as the portal. Review each release and verify that the proxy strips cookies and authorisation headers before forwarding requests to modules.
 
 ### During a trial
@@ -44,7 +42,7 @@ Before enabling optional features, check the [access rules](capability-authoriza
 
 ## Applications and integrations
 
-**The owner decides what comes from the archive.** The monthly plan still groups offers by car make and model. The product proposal would leave Recepción, Tableros and the old CRM in the archive, connect the company's existing sales system and keep the monthly plan in the installation that needs it. Preserve campaign notes and their access rules before retiring boards. Advertising would be optional. A shared autonomous agent would wait. Keep existing capabilities until the owner decides what to change.
+**The owner decides what comes from the archive.** The monthly plan [left the portal](out-of-the-portal.md) on 30 December. The product proposal would leave Recepción, Tableros and the old CRM in the archive and connect the company's existing sales system. Preserve campaign notes and their access rules before retiring boards. Advertising would be optional. A shared autonomous agent would wait. Keep existing capabilities until the owner decides what to change.
 
 The [examples](not-included.md) simulate services. For scale, the archive held 14 files for Incidencias, 44 for Recepción, 52 for Events, 69 for Agents, 152 for CRM and 1,027 for Anuncios. File counts do not estimate migration time. Check for an existing free solution before committing to a port. The [connector](../mcp/README.md) offers tools according to installed services and takes CRM providers and their rules from each installation. It assumes no particular industry. An installed tool bundle does not supply a full module's server or database.
 
