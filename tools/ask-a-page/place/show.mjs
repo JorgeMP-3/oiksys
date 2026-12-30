@@ -137,7 +137,7 @@ async function look(folder, full, again) {
     mkdirSync(pictures, { recursive: true });
     const address = (alias) => `${sim.url}/m/${name}/?persona=${alias}`;
     const contextOf = async (screen) => {
-      const context = await browser.newContext({ ...screen, locale: "es-ES", timezoneId: "Europe/Madrid", reducedMotion: "reduce" });
+      const context = await browser.newContext({ ...screen, locale: "es-ES", timezoneId: "Europe/Madrid", reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] }); // without them, a button that copies fails here and not in his browser
       context.on("page", (page) => {
         page.on("console", (m) => { if (m.type() === "error") heard.add(m.text().slice(0, 400)); });
         page.on("pageerror", (error) => heard.add(String(error).slice(0, 400)));

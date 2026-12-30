@@ -36,6 +36,7 @@ They work from any folder with their whole path, `~/oiksys/notes/ask-a-page/show
 | `host/` | The commands above. They only call the container: nothing of a page runs outside it |
 | `place/` | What runs in the container: the server, the browser, how a page is built and shown, and what `try.sh` does |
 | `pages/` | The two first pages |
+| `guide/` | What the agent of the chat reads: `agent.md`, which is the `CLAUDE.md` of the folder, how a page is made, and the list of what the agency already has. `make.sh` does not put them there: copy them by hand to the folder and, the list, also to `ask-a-page-brief`, from where `./reset` takes it |
 | `company.json` | Agencia Tejado, invented |
 
 The kit goes into the container read only. The versions shown and what people write are in `~/oiksys/notes/ask-a-page-place`, outside it, so a restart or a new container loses nothing.
