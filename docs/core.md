@@ -54,7 +54,7 @@ On 30 December 2026 Citas, Campañas and the panel of adverts meet 1, 2, 3 and 5
 
 | Piece | What it does | What it does not do | Today |
 |---|---|---|---|
-| **Portal** | Shows and manages the other eight, on a phone and on a computer | Work that belongs to an application | It works, and the owner finds it poor: nothing says what goes first, and the work itself is not seen. Block 2 of the plan makes Inicio and the page of a client again. Piezas, Plan, Resultados and Webs leave it in block 1 |
+| **Portal** | Shows and manages the other eight, on a computer first and also on a phone | Work that belongs to an application | It works, and the owner finds it poor: nothing says what goes first, and the work itself is not seen. Block 2 of the plan makes Inicio and the page of a client again. Piezas, Plan, Resultados and Webs leave it in block 1 |
 | **People and permissions** | One account each. Who may do what, on which clients | Trust a check made by somebody else | Built. Taking a client away from «Clientes» takes it from every application. Only owners appoint administrators and change their permissions |
 | **Clients** | One list, with the company's own word, that every application uses | Be a sales program | Built. Without applications, the page of a client is blank |
 | **Context** | What the company knows, who confirmed it and when | Copy the data of an application | Built for one client at a time: the page and the agents give the same answer |
