@@ -50,12 +50,12 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       // The company clock, even when Marta is abroad. Open both, then approve only the earlier quote.
       for (const { at, proposal } of [high, low]) {
         const entry = page.locator(`[data-key="changes:${proposal.id}"] .ok-row-main`);
-        const when = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", dateStyle: "long", timeStyle: "short" }).format(at);
-        assert.ok((await entry.textContent()).includes(when));
+        const when = dateStyle => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", dateStyle, timeStyle: "short" }).format(at);
+        assert.ok((await entry.textContent()).includes(when("short")));
         await entry.press("Enter");
         const time = reply.locator("time");
         assert.equal(await time.getAttribute("datetime"), at.toISOString());
-        assert.equal(await time.innerText(), when);
+        assert.equal(await time.innerText(), when("long"));
         assert.equal(await field.inputValue(), "Sí, adelante.");
         if (proposal.id === high.proposal.id) {
           await field.press("Escape");
@@ -79,6 +79,13 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       }
       smtp.cut = !wide;
       await send.press("Enter");
+      if (wide) {
+        await panel.getByRole("button", { name: "Deshacer" }).press("Enter");
+        assert.equal(await field.inputValue(), corrected);
+        assert.equal(await reply.locator("time").getAttribute("datetime"), low.at.toISOString());
+        assert.deepEqual(smtp.received, []);
+        await send.press("Enter");
+      }
       await panel.getByText(wide ? /ha aceptado la respuesta/ : /No sabemos si salió/).waitFor();
       assert.deepEqual(smtp.received.map(one => one.text), [corrected]);
       assert.match(smtp.received[0].headers, /In-Reply-To: <low@post\.example>/);
