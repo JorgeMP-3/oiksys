@@ -27,7 +27,7 @@ test("withNews changes only the news of the served page; a mode with no news lea
   const page = await withNews(PAGE, "ok"), list = (html) => JSON.parse(/data-ok-news-list="([^"]*)"/.exec(html)[1].replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
   assert.deepEqual([page.split(" data-ok-news-list=")[0], page.split("</main>")[1]], [PAGE.split(" data-ok-news-list=")[0], PAGE.split("</main>")[1]]);
   assert.deepEqual([list(page).length, page.split("<template data-ok-news=").length - 1], [7, NEWS_MODES.ok.filter((item) => item.body).length]);
-  assert.match(page, /<a href="https:\/\/oiksys\.example\/next\/incidencias\/" rel="noopener">Incidencias<\/a>/);
+  assert.match(page, /<a href="https:\/\/oiksys\.example\/next\/guias\/\?ver=problemas" rel="noopener">Ayuda<\/a>/);
   assert.doesNotMatch(page, /\{marca\}|\{MARCA\}/);
   assert.equal(list(await withNews(PAGE, "muchas")).length, 40);
   // A page that is not the frame's (the guest gets «Tu proyecto» at every address) is served as the BFF answered it.

@@ -7,7 +7,7 @@ Cada módulo conserva sus propios datos, API y despliegue. Plane organiza los pr
 
 | Dueño | Qué conserva y resuelve | Cómo participa {marca} App |
 | --- | --- | --- |
-| {marca} App (BFF) | Sesión, personas, puestos, vínculos y Webs. | Da entrada a las herramientas y módulos. |
+| {marca} App (BFF) | Sesión, personas, puestos y vínculos. | Da entrada a las herramientas y módulos. |
 | Plane | Proyectos, tareas, aprobaciones y adjuntos. | Se conecta a Plane por su API. |
 | Anuncios | Anuncios de Meta, veredictos y propuestas por cliente. | Da acceso a Anuncios. |
 | CRM | Contactos y resultados de los clientes. | Módulo en marcha, separado de Plane y de Anuncios; sus lecturas siguen en modo sombra. |
@@ -15,11 +15,10 @@ Cada módulo conserva sus propios datos, API y despliegue. Plane organiza los pr
 | Equipo y Administración | Personas, ajustes, puestos y permisos. | El panel administra también permisos del MCP. |
 | MCP de {marca} | Acceso de asistentes a las herramientas, según los permisos de cada persona. | Se conecta a las API de los módulos y a Plane. |
 | Correo y Vaultwarden | Buzones y sus permisos; contraseñas del equipo. | Ofrece entradas a sus herramientas. |
-| Webs | Registro de webs, versiones y revisiones. | El BFF guarda versiones y Vista sirve los archivos. |
 
 ## Qué guarda {marca} App
 
-Solo su estado propio: sesiones, Webs, preferencias, puestos y
+Solo su estado propio: sesiones, preferencias, puestos y
 auditoría del portal. Los puestos de {marca} App no cambian las
 pertenencias ni amplían los permisos nativos de Plane. La identidad de trabajo se
 comprueba con el backend; este documento no crea un servicio nuevo de cuentas.
@@ -35,5 +34,4 @@ No dupliques datos ni traslades lógica al BFF para evitar esa decisión.
 
 Referencias de implementación: [BFF](../src/server.mjs),
 [sesiones](../src/session-store.mjs), [roles](../src/roles.mjs),
-[preferencias](../src/profile.mjs), [Webs](../src/webs.mjs),
-[registro de Webs](../src/webs-store.mjs) y [catálogo](apps.json).
+[preferencias](../src/profile.mjs) y [catálogo](apps.json).

@@ -51,7 +51,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-done", { hasText: "Lo recibe quien administra" }).waitFor();
       assert.deepEqual(writes, ["/api/issues/create"]);
       await page.waitForURL((url) => url.searchParams.get("ver") === "problemas");
-      await row(page, "Falta el botón de exportar en Resultados").locator(".ok-row-main").click();
+      await row(page, "Falta el botón de exportar en CRM").locator(".ok-row-main").click();
       await page.locator(".ok-panel", { hasText: "Resuelto" }).getByText("no hay forma de descargar la tabla").waitFor();
     });
 
@@ -341,7 +341,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       const field = page.getByLabel("Qué ha pasado"), titles = () => page.evaluate(() => /Falta el botón de exportar|El tablero no guarda/.test(document.title + document.body.textContent));
       const away = () => page.evaluate(() => { const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); Date.now = () => now() + 61_000; set(false); Date.now = now; });
       await go("/next/guias/?ver=problemas");
-      await list(page).getByText("Falta el botón de exportar en Resultados").waitFor();
+      await list(page).getByText("Falta el botón de exportar en CRM").waitFor();
       assert.equal(await titles(), true);
       await page.locator("[data-ok-action]").click();
       await field.fill("No guarda los cambios");
@@ -353,7 +353,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       for (const path of ["me", "issues", "issue"]) change("/api/issues/" + path, null);
       await page.getByRole("button", { name: "Enviar" }).click();
       await page.locator(".ok-done", { hasText: "No guarda los cambios" }).waitFor();
-      await list(page).getByText("Falta el botón de exportar en Resultados").waitFor();
+      await list(page).getByText("Falta el botón de exportar en CRM").waitFor();
     });
 
     open("one whose answer was lost is said to have arrived when they send it corrected, and it can be seen", "admin", async ({ page, go }) => {
