@@ -191,7 +191,7 @@ function actionInput(given, own, at, depth = 0) {
 function agentAction(m, op, keys, endpoint) {
   const at = "agent_operations";
   fields(op, at, ["id", "version", "dueno", "tipo", "purpose", "permisos", "por_cliente", "datos_personales",
-    "input", "prepare", "do", "check", "leaves", "undo", "shows", "maxItems"], ["salida"]);
+    "input", "prepare", "do", "check", "leaves", "undo", "shows", "maxItems"], op.id === "mail.reply" ? ["smtp"] : ["salida"]);
   const key = operation(m, op, keys);
   const own = Object.keys(m.acceso.acciones).find(action => action !== "leer" && op.permisos[0] === m.nombre + ":" + action);
   check(own, at + ".permisos");
@@ -204,12 +204,13 @@ function agentAction(m, op, keys, endpoint) {
   check(whole(op.maxItems, 40), at + ".maxItems");
   if (key === "mail.reply@1") {
     const field = (name, length) => op.input[name]?.type === "string" && op.input[name].maxLength === length && !op.input[name].optional;
+    check(!("smtp" in op) || op.smtp === 465, at + ".smtp");
     check(!op.por_cliente && m.servidor.correo && own === "responder" && op.datos_personales && op.leaves === true && !("salida" in op)
       && op.maxItems === 1 && op.shows.includes("text") && Object.keys(op.input).length === 2 && field("ref", 1000) && field("text", 2048)
       && m.agent_operations.some(one => one.id === "mail.written-by" && one.version === "1" && one.tipo === "lectura"), at);
     return;
   }
-  check(named >= 1, at + ".input");
+  check(!("smtp" in op) && named >= 1, at + ".input");
   check(typeof op.leaves === "boolean" && op.leaves === ("salida" in op)
     && (!op.leaves || m.servidor.salida?.clave.de === "persona"), at + ".leaves");
   if (!op.leaves) return;

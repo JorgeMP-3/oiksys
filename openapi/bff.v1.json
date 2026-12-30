@@ -10075,6 +10075,10 @@
                           "name": {
                             "type": "string"
                           },
+                          "line": {
+                            "type": "string",
+                            "description": "What it is, in one line. Absent when nobody has written it"
+                          },
                           "logo": {
                             "type": "object",
                             "description": "Absent when it has none. The picture is a PNG that only a session of the portal opens, while its person sees the client",
@@ -10771,7 +10775,7 @@
     "/api/bff/v1/buscar": {
       "get": {
         "operationId": "search.find",
-        "summary": "Search accessible clients, tools and answers",
+        "summary": "Search accessible clients, contacts, tools, answers and people",
         "x-oiksys-estado": "borrador",
         "x-oiksys-sin-capacidad": "Search aggregation over source adapters (oiksys-busqueda.v1). Each source checks its own permissions.",
         "security": [
@@ -10797,7 +10801,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Unique comma-separated source names from clientes, herramientas and respuestas. Defaults to all."
+            "description": "Unique comma-separated source names from clientes, contactos, herramientas, respuestas and personas. Defaults to all."
           }
         ],
         "responses": {
@@ -10862,8 +10866,10 @@
                             "type": "string",
                             "enum": [
                               "clientes",
+                              "contactos",
                               "herramientas",
-                              "respuestas"
+                              "respuestas",
+                              "personas"
                             ]
                           },
                           "estado": {
@@ -10891,8 +10897,10 @@
                                   "type": "string",
                                   "enum": [
                                     "cliente",
+                                    "contacto",
                                     "herramienta",
-                                    "respuesta"
+                                    "respuesta",
+                                    "persona"
                                   ]
                                 },
                                 "id": {
@@ -10906,7 +10914,109 @@
                                 },
                                 "contexto": {
                                   "type": "string",
-                                  "description": "Plain text excerpt of an answer."
+                                  "description": "Plain text: the line of a client, the role of a contact or of a person, or the excerpt of an answer."
+                                },
+                                "asunto": {
+                                  "type": "string",
+                                  "description": "Only of an answer: its own title."
+                                },
+                                "telefono": {
+                                  "type": "string",
+                                  "description": "Only of a contact that has one."
+                                },
+                                "cliente": {
+                                  "type": "object",
+                                  "required": [
+                                    "id",
+                                    "nombre"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "nombre": {
+                                      "type": "string"
+                                    },
+                                    "logo": {
+                                      "type": "object",
+                                      "description": "Absent when it has none. The picture is a PNG that only a session of the portal opens, while its person sees the client",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "src",
+                                        "width",
+                                        "height",
+                                        "on"
+                                      ],
+                                      "properties": {
+                                        "src": {
+                                          "type": "string"
+                                        },
+                                        "width": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 640
+                                        },
+                                        "height": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 320
+                                        },
+                                        "on": {
+                                          "enum": [
+                                            "any",
+                                            "light",
+                                            "dark"
+                                          ],
+                                          "description": "The ground over which it is seen"
+                                        }
+                                      }
+                                    },
+                                    "colour": {
+                                      "type": "object",
+                                      "description": "Absent when it has none",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "value",
+                                        "ink",
+                                        "on_light",
+                                        "on_dark"
+                                      ],
+                                      "properties": {
+                                        "value": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$"
+                                        },
+                                        "ink": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "What is read over it"
+                                        },
+                                        "on_light": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "The same one, as a text or a line over a light ground of the portal"
+                                        },
+                                        "on_dark": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "The same, over a dark one"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "description": "Of which client it is, and what it looks like."
+                                },
+                                "foto": {
+                                  "type": "string",
+                                  "description": "Only of a person with a photo: its address."
+                                },
+                                "administra": {
+                                  "const": true,
+                                  "description": "Only of a person, for whoever does not administer: this is somebody who does."
+                                },
+                                "fuera": {
+                                  "const": true,
+                                  "description": "Only of a person, for whoever administers: they have no access any more."
                                 },
                                 "anterior": {
                                   "const": true,
@@ -11544,6 +11654,45 @@
         }
       }
     },
+    "/api/bff/v1/work-notices": {
+      "get": {
+        "operationId": "workNotices.read",
+        "summary": "Read my choice of mail when somebody is waiting for me",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "A preference of the signed-in person only.",
+        "responses": {
+          "200": { "description": "My choice", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkNotices" } } } },
+          "400": { "description": "Unexpected query" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Team member with own login required" },
+          "404": { "description": "Work mail unavailable here" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Service unavailable" }
+        }
+      },
+      "put": {
+        "operationId": "workNotices.choose",
+        "summary": "Turn my work notices on or off",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "Only the signed-in person can change their preference.",
+        "parameters": [
+          { "name": "Origin", "in": "header", "required": true, "schema": { "type": "string" } },
+          { "name": "X-CSRF-Token", "in": "header", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkNotices" } } } },
+        "responses": {
+          "200": { "description": "Saved choice", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkNotices" } } } },
+          "400": { "description": "Invalid choice or unexpected query" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Not a team member with own login, or Origin or CSRF check failed" },
+          "404": { "description": "Work mail unavailable here" },
+          "405": { "description": "Method not allowed" },
+          "413": { "description": "Body over 256 bytes" },
+          "415": { "description": "JSON required" },
+          "503": { "description": "Service unavailable" }
+        }
+      }
+    },
     "/api/profile": {
       "patch": {
         "operationId": "profile.patch_proposal",
@@ -11878,7 +12027,7 @@
     "/api/bff/v1/agent-reads": {
       "get": {
         "operationId": "agent.ownReads",
-        "summary": "What the agents of the person have read of the clients that they read now",
+        "summary": "What the agents of the person have read, asked for and proposed, of the clients that they read now",
         "security": [
           {
             "sesion": []
@@ -11919,7 +12068,9 @@
                     "schema_version",
                     "days",
                     "total",
-                    "lines"
+                    "lines",
+                    "asked",
+                    "changes"
                   ],
                   "properties": {
                     "schema_version": {
@@ -12004,6 +12155,297 @@
                           }
                         }
                       }
+                    },
+                    "asked": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total",
+                        "lines"
+                      ],
+                      "description": "Of which clients the agents asked each application, and never what they were given",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "How many lines there are, when not all of them go out"
+                        },
+                        "lines": {
+                          "type": "array",
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "day",
+                              "agent",
+                              "app",
+                              "clients",
+                              "times",
+                              "last_at"
+                            ],
+                            "properties": {
+                              "day": {
+                                "type": "string",
+                                "format": "date",
+                                "description": "The day in the time zone of the company"
+                              },
+                              "agent": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "program"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "program": {
+                                    "type": "string",
+                                    "description": "The name that the agent gave itself. Empty when nobody kept it"
+                                  }
+                                }
+                              },
+                              "app": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "clients": {
+                                "type": "array",
+                                "minItems": 1,
+                                "description": "Those that were asked for and are in sight, also when there was nothing of them",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "times": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "last_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "changes": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total",
+                        "lines"
+                      ],
+                      "description": "The changes that the agents proposed, with the yes and the result apart",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "How many lines there are, when not all of them go out"
+                        },
+                        "lines": {
+                          "type": "array",
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "day",
+                              "agent",
+                              "app",
+                              "clients",
+                              "change",
+                              "purpose",
+                              "href",
+                              "prepared_at",
+                              "yes_at",
+                              "state",
+                              "at"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "day": {
+                                "type": "string",
+                                "format": "date",
+                                "description": "The day in the time zone of the company"
+                              },
+                              "agent": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "program"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "program": {
+                                    "type": "string",
+                                    "description": "The name that the agent gave itself. Empty when nobody kept it"
+                                  }
+                                }
+                              },
+                              "app": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "clients": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "things",
+                                    "made",
+                                    "unknown"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "things": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "description": "How many things it was going to change of that client"
+                                    },
+                                    "made": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "description": "How many of them were done"
+                                    },
+                                    "unknown": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "description": "Of how many of them nobody knows"
+                                    }
+                                  }
+                                }
+                              },
+                              "change": {
+                                "type": "string",
+                                "description": "Which change, with its version: plane-tasks.finish@1"
+                              },
+                              "purpose": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "What the card of the program calls it now, or null when it no longer has it"
+                              },
+                              "href": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Where the task is, in the program outside"
+                              },
+                              "to": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "display_name"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "display_name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "prepared_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "yes_at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time",
+                                "description": "When its person said yes, or null when nobody has"
+                              },
+                              "state": {
+                                "enum": [
+                                  "waiting",
+                                  "doing",
+                                  "discarded",
+                                  "expired",
+                                  "withdrawn",
+                                  "done",
+                                  "partly",
+                                  "refused",
+                                  "unknown"
+                                ],
+                                "description": "What is known of it now. unknown is not that it was not done"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "When it came to that state"
+                              }
+                            }
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -12083,6 +12525,7 @@
                           "reads": { "type": "array", "items": {
                             "type": "object", "required": ["id", "purpose", "stamp", "allowed"], "additionalProperties": false,
                             "properties": {
+                              "disabled": { "type": "string", "minLength": 1, "description": "Program disabled for agents by the company" },
                               "id": { "type": "string" }, "purpose": { "type": "string" },
                               "stamp": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "allowed": { "type": "boolean" }
                             }
@@ -12090,6 +12533,7 @@
                           "proposals": { "type": "array", "items": {
                             "type": "object", "required": ["id", "purpose", "stamp", "allowed", "proposal"], "additionalProperties": false,
                             "properties": {
+                              "disabled": { "type": "string", "minLength": 1, "description": "Program disabled for agents by the company" },
                               "id": { "type": "string" }, "purpose": { "type": "string" },
                               "stamp": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "allowed": { "type": "boolean" }, "proposal": { "const": true }
                             }
@@ -12288,7 +12732,8 @@
         "x-oiksys-sin-capacidad": "Only the person with their session and CSRF protection.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "oneOf": [
           { "type": "object", "additionalProperties": false, "required": ["id", "decision", "seen"],
-            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "approve" }, "seen": { "type": "string", "description": "The one of the list that was on the screen" } } },
+            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "approve" }, "seen": { "type": "string", "description": "The one of the list that was on the screen" },
+              "text": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Required only for mail.reply. The full final answer as the person left it" } } },
           { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["undo", "discard", "read"] } } }
         ] } } } },
@@ -12484,7 +12929,7 @@
     "/api/admin/agent-reads": {
       "get": {
         "operationId": "agent.allReads",
-        "summary": "What everybody's agents have read of the clients that whoever administers reads",
+        "summary": "What everybody's agents have read, asked for and proposed, of the clients that whoever administers reads",
         "security": [
           {
             "sesion": []
@@ -12526,6 +12971,8 @@
                     "days",
                     "total",
                     "lines",
+                    "asked",
+                    "changes",
                     "agents",
                     "clients"
                   ],
@@ -12626,6 +13073,335 @@
                               "display_name": {
                                 "type": "string",
                                 "description": "Empty when there is none, or when it holds an address"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "asked": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total",
+                        "lines"
+                      ],
+                      "description": "Of which clients the agents asked each application, and never what they were given",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "How many lines there are, when not all of them go out"
+                        },
+                        "lines": {
+                          "type": "array",
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "day",
+                              "agent",
+                              "app",
+                              "clients",
+                              "times",
+                              "last_at",
+                              "person"
+                            ],
+                            "properties": {
+                              "day": {
+                                "type": "string",
+                                "format": "date",
+                                "description": "The day in the time zone of the company"
+                              },
+                              "agent": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "program"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "program": {
+                                    "type": "string",
+                                    "description": "The name that the agent gave itself. Empty when nobody kept it"
+                                  }
+                                }
+                              },
+                              "app": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "clients": {
+                                "type": "array",
+                                "minItems": 1,
+                                "description": "Those that were asked for and are in sight, also when there was nothing of them",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "times": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "last_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "person": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "display_name"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "display_name": {
+                                    "type": "string",
+                                    "description": "Empty when there is none, or when it holds an address"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "changes": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total",
+                        "lines"
+                      ],
+                      "description": "The changes that the agents proposed, with the yes and the result apart",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "How many lines there are, when not all of them go out"
+                        },
+                        "lines": {
+                          "type": "array",
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "day",
+                              "agent",
+                              "app",
+                              "clients",
+                              "change",
+                              "purpose",
+                              "href",
+                              "prepared_at",
+                              "yes_at",
+                              "state",
+                              "at",
+                              "person"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "day": {
+                                "type": "string",
+                                "format": "date",
+                                "description": "The day in the time zone of the company"
+                              },
+                              "agent": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "program"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "program": {
+                                    "type": "string",
+                                    "description": "The name that the agent gave itself. Empty when nobody kept it"
+                                  }
+                                }
+                              },
+                              "app": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "clients": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "things",
+                                    "made",
+                                    "unknown"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "things": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "description": "How many things it was going to change of that client"
+                                    },
+                                    "made": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "description": "How many of them were done"
+                                    },
+                                    "unknown": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "description": "Of how many of them nobody knows"
+                                    }
+                                  }
+                                }
+                              },
+                              "change": {
+                                "type": "string",
+                                "description": "Which change, with its version: plane-tasks.finish@1"
+                              },
+                              "purpose": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "What the card of the program calls it now, or null when it no longer has it"
+                              },
+                              "href": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Where the task is, in the program outside"
+                              },
+                              "to": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "display_name"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "display_name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "prepared_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "yes_at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time",
+                                "description": "When its person said yes, or null when nobody has"
+                              },
+                              "state": {
+                                "enum": [
+                                  "waiting",
+                                  "doing",
+                                  "discarded",
+                                  "expired",
+                                  "withdrawn",
+                                  "done",
+                                  "partly",
+                                  "refused",
+                                  "unknown"
+                                ],
+                                "description": "What is known of it now. unknown is not that it was not done"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "When it came to that state"
+                              },
+                              "person": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "display_name"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "display_name": {
+                                    "type": "string",
+                                    "description": "Empty when there is none, or when it holds an address"
+                                  }
+                                }
                               }
                             }
                           }
@@ -16574,9 +17350,15 @@
           }
         } } } },
         "responses": {
-          "200": { "description": "Permitted operations only", "content": { "application/json": { "schema": {
+          "200": { "description": "Permitted operations and explanations for programs already available to this connection", "content": { "application/json": { "schema": {
             "type": "object", "required": ["operations"], "properties": {
               "disabled": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+              "missing_permissions": { "type": "array", "items": {
+                "type": "object", "additionalProperties": false, "required": ["app", "purpose", "permission"],
+                "properties": {
+                  "app": { "type": "string" }, "purpose": { "type": "string" }, "permission": { "type": "string" }
+                }
+              } },
               "operations": { "type": "array", "items": {
                 "type": "object", "additionalProperties": false, "required": ["id", "purpose", "inputs"],
                 "properties": {
@@ -18780,6 +19562,10 @@
       }
     },
     "schemas": {
+      "WorkNotices": {
+        "type": "object", "additionalProperties": false, "required": ["enabled"],
+        "properties": { "enabled": { "type": "boolean", "default": true } }
+      },
       "ToolSource": {
         "type": "object", "additionalProperties": false, "required": ["version", "commit"],
         "properties": { "version": { "type": "string" }, "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" } }

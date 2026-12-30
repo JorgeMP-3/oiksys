@@ -8,6 +8,7 @@ const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -
 export default catalogue({
   title: "Mi perfil", anyone: "quien administra", unread: "No se ha podido leer", unreadLong: "No se ha podido leer ahora.", list, many,
   groups: { look: "Cómo lo ves", can: "Tu acceso", connected: "Conexiones", more: "Tu cuenta" },
+  notices: { name: "Avisos por correo", on: "Sí", off: "No", saving: "Guardando…", failed: "No se sabe si se ha guardado.", check: "Comprobar" },
   unknown: ["Eso no está en tu perfil", "Elige otra cosa de la lista."],
   look: { title: "Aspecto", mode: "Claro u oscuro", light: "Claro", dark: "Oscuro", theme: "Colores", opens: (name) => `Se abre en ${name}`, themes: { oiksys: "{marca}", company: "Tu empresa" } },
   menu: {
@@ -41,6 +42,7 @@ export default catalogue({
     title: "Tu agente", about: "Claude o ChatGPT, con tu cuenta", now: (n) => (n ? many(n, "conectado", "conectados") : "Ninguno conectado"), asks: "WhatsApp espera tu permiso", text: "Ve y hace lo mismo que tú, nada más.", connect: "Conectarlo",
     guides: [["/conectar/", "Por dónde empezar", "Una vez, con tu cuenta"], ["/conectar/plane/", "{marca} y Plane", "Tus proyectos y tus tareas"], ["/conectar/correo/", "Tu correo", "Eliges qué lee y a quién escribe"], ["/conectar/clickup/", "ClickUp", "Solo para consultar lo de antes"]],
     door: {
+      programOff: name => `La empresa ha desactivado ${name} para agentes.`,
       proposalNote: "Para preparar un cambio también necesita ver tus tareas. Solo tú puedes aprobarlo en «Te toca».",
       allowRead: "Permitir", stopRead: "Quitar permiso", readNote: "Salir del portal no detiene al agente. Para impedir que siga leyendo, quita el permiso o desconecta el agente. Lo que lea puede quedar en el chat.",
       readFailed: "No se pudo confirmar el permiso. Vuelve a mirar la lista.",
@@ -59,14 +61,6 @@ export default catalogue({
     },
     plugins: "Para tu puesto", how: "Cómo se instalan", soon: "Más adelante", studio: "Antes necesitas invitación a GitHub, cuenta de Claude y estar en el proyecto de Plane.",
     whatsapp: "WhatsApp", number: (four) => `Número terminado en ${four}`, reads: "Contesta con lo que tú puedes ver. No escribe nada, ni lee adjuntos ni datos de otras personas.", accept: "Dar permiso", revoke: "Quitar el permiso", did: { opt_in: "Permiso dado", revoke: "Permiso quitado" }, failed: "No se ha guardado. Prueba otra vez.", unknown: "No se sabe si se ha guardado. Esto es lo que hay ahora: si falta, hazlo otra vez.",
-  },
-  // What their agents have read of a client (oiksys.agent-reads.v1). Which text it was is not said, and neither that a client is missing.
-  reads: {
-    title: "Lo último que ha leído", closed: "Ahora no se pueden conectar agentes desde aquí. Lo que leyó el tuyo sigue a la vista.", known: (n) => (n === 1 ? "Lo que sabemos" : `Lo que sabemos, ${n} veces`), questions: (n) => (n === 1 ? "Una pregunta" : `Preguntas, ${n} veces`),
-    last: (when) => `la última vez, ${when}`,
-    note: "De los últimos 30 días, una línea por día. Solo dice de qué cliente, qué agente y cuándo. Quien administra también lo ve.",
-    none: "Nada en los últimos 30 días, de los clientes que ves ahora. Lo que lea saldrá aquí, y quien administra también lo verá.",
-    older: (n) => `Hay ${n} más de estos 30 días que no caben aquí.`, down: "No se ha podido leer qué ha leído tu agente.",
   },
   posts: { title: "Qué ve cada puesto", about: "Su menú y lo que puede abrir", pick: "Puesto", menu: "Su menú", opens: "Lo que abre", part: "En parte", not: "Lo que no abre", plugins: "Para su agente", note: "Es el reparto de partida. Quien administra puede haber cambiado algo.", plane: "Dentro de cada sitio, los proyectos los decide Plane." },
   second: { title: "Segundo factor", about: "Un código o una llave, además de la contraseña" },

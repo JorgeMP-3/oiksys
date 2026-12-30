@@ -33,7 +33,13 @@ const KINDS = {
   "mail.reply": {
     app: "Buzón", icon: "mail", label: "Respuesta preparada", title: subject => subject,
     to: "Para", from: "Desde", words: "Tu respuesta", check: { passed: "Firma válida del dominio", failed: "La firma no es válida", unknown: "Remitente sin comprobar" },
-    will: () => "Tu buzón solo permite leer. Esta respuesta no se enviará.",
+    yes: () => "Enviar respuesta", will: () => "Solo se enviará a esta dirección, sin copias ni adjuntos.",
+    offline: "El envío no estaba conectado al preparar esta respuesta. Descártala, conecta el envío en Buzón y pide otra.",
+    doing: () => "Enviando la respuesta…", done: () => "Tu servidor de correo ha aceptado la respuesta.",
+    part: () => "No se ha enviado la respuesta.", again: "",
+    unknown: "No sabemos si salió. No se volverá a enviar. Compruébalo en tu correo.",
+    changed: "El mensaje o la conexión del buzón han cambiado.", access: "Ya no tienes acceso o tu agente se ha desconectado.",
+    stopped: "Comprueba la conexión en Buzón.",
   },
   "appointments.move": {
     app: "Citas", icon: "calendar", label: "Cambio de cita propuesto", title: (when) => when ? `Mover la cita ${when}` : "Mover una cita",
@@ -103,6 +109,7 @@ export default catalogue({
   again: "Para lo que falta, pide a tu agente que lo prepare otra vez solo con eso.",
   discard: "Descartar", understood: "Entendido", busy: "Un momento…",
   problems: {
+    reply: "Escribe la respuesta en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
     changed: "Algo ha cambiado desde que lo abriste, y no se ha hecho nada. Esto es lo que hay ahora: míralo antes de decidir.",
     begun: "Ya había empezado, así que no se ha podido deshacer. Esto es lo que hay.",
     unsent: "No se sabe si ha llegado tu respuesta. Puedes repetirla: nada se hace dos veces.",

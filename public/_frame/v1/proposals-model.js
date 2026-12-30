@@ -58,6 +58,9 @@ const SOON = 1500, CALM = 10_000, FIRST = 60_000;
  */
 export function createChanges({ send, home, away = () => false, wait = setTimeout, now = Date.now }) {
   const listeners = new Set(), busy = new Set(), problems = new Map(), tell = () => { for (const one of listeners) one(); };
+  // In memory only, scoped to the exact preview. A refresh while typing must not restore the agent’s words.
+  const drafts = new Map(), draft = list => drafts.get(list.seen) ?? list.parts[0].text;
+  const edit = (list, text) => drafts.set(list.seen, text);
   let timer = null, since = 0, pending = new Set();
   const load = () => home.load("changes"), stateOf = (key) => home.find(key)?.list.state;
   /** Until it begins, its person can take the yes back. The page only shows it: who decides is the server. */
@@ -67,12 +70,14 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
     if (busy.has(key)) return;
     busy.add(key); problems.delete(key); tell();
     try {
-      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" ? { seen: list.seen } : {}) }).catch(() => null), good = answer?.status === 200;
+      const reply = decision === "approve" && list.parts[0]?.reply;
+      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" ? { seen: list.seen } : {}), ...(reply ? { text: draft(list) } : {}) }).catch(() => null), good = answer?.status === 200;
+      if (good) drafts.delete(list.seen);
       if (decision === "approve") {
         since = now();
         await load();
         // If the company has turned the program off, the list that has just been read says it.
-        if (!good && stateOf(key) === "prepared" && !home.find(key).list.disabled) problems.set(key, answer?.status === 409 ? "changed" : "unsent");
+        if (!good && stateOf(key) === "prepared" && !home.find(key).list.disabled) problems.set(key, reply && answer?.status === 400 ? "reply" : answer?.status === 409 ? "changed" : "unsent");
       } else if (decision === "undo") {
         await load();
         if (!good && stateOf(key) === "approved") problems.set(key, answer?.status === 409 ? "begun" : "unsent");
@@ -90,5 +95,5 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
     since ||= now();
     timer = wait(async () => { if (!away()) await Promise.resolve(load()).catch(() => {}); timer = null; follow(); }, now() - since < FIRST ? SOON : CALM);
   }
-  return { decide, follow, holds, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
+  return { draft, edit, decide, follow, holds, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
 }

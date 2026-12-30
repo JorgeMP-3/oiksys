@@ -133,6 +133,11 @@ function bffRoutes(routers) {
   // Any new path literal makes it necessary to update the extractor or a reasoned exception.
   for (const [file, source] of Object.entries(routers)) for (const raw of source.split('\n')) {
     const line = raw.trim();
+    if (file === 'server' && line === 'if (path === "/api/bff/v1/work-notices") {') {
+      const block = source.slice(source.indexOf(line)).split('\n        }')[0];
+      for (const [, method] of block.matchAll(/req\.method [!=]== "([A-Z]+)"/g)) add(method, '/api/bff/v1/work-notices');
+      continue;
+    }
     if (file === 'server' && line === 'if (path === "/api/company/v1" || path === "/api/company/v1/back") {') {
       add("GET", "/api/company/v1"); add("PUT", "/api/company/v1"); add("POST", "/api/company/v1/back");
       continue;
@@ -524,6 +529,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
     'jev.estado': ['schema_version', 'generado_en', 'pasada', 'ajustes', 'presupuestos', 'experimentos', 'resultado'],
   };
   excluded.add('handed-in.edit');
+  excluded.add('workNotices.read'); excluded.add('workNotices.choose');
   excluded.add('departures.list'); excluded.add('departures.update');
   for (const operation of ['clientCard.read', 'clientCard.write', 'clientCard.writeContact', 'clientCard.removeContact', 'clientCard.logo', 'photos.mine', 'photos.put', 'photos.remove', 'photos.picture']) excluded.add(operation);
   for (const operation of ['proposedText.list', 'proposedText.read', 'proposedText.keep', 'proposedText.discard', 'proposedTextAgent.look', 'proposedTextAgent.propose']) excluded.add(operation);

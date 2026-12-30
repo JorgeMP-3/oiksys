@@ -50,6 +50,11 @@ export function hasOf(data, about) {
     ...(data.search !== false ? ["search"] : []), ...(about.guides?.length ? ["guides"] : []), ...(data.blocks?.some(({ id }) => id !== "context") ? ["blocks"] : []), ...(about.issues ? ["problems", "shared"] : []), ...(about.kit ? ["kit"] : []), ...(data.news ? ["news"] : []),
     ...(data.sources ?? []).map((id) => "from:" + id), ...["views", "keys", "invitations", "noInvitations", "agents", "wide"].filter((id) => about[id] === true)]);
 }
+/** What only the session says of a person: the answers that wait for it are the same in Ayuda and in the search. `tokens`: Mi perfil has a place for its keys. */
+export function saidBy({ views, capabilities: can }, { tokens }) {
+  const may = (id) => can?.[id] === true;
+  return { views: views === true, keys: Boolean(tokens) && may("personal_tokens"), invitations: may("invitations"), noInvitations: !may("invitations"), agents: may("agents") };
+}
 /** The name of the page somebody was in, from its path: of an application, whatever was open in it. `null` if it is not in their menu. */
 export const placeOfPage = (path, items) => items.filter(({ href }) => { const own = href.split("?")[0]; return path === own || (own !== "/next/" && own.endsWith("/") && path?.startsWith(own)); }).sort((a, b) => b.href.length - a.href.length)[0]?.label ?? null;
 // The kit is wherever the installation says, in a tab of its own; without it, the answer has no button.

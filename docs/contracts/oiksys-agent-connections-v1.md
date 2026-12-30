@@ -72,7 +72,7 @@ With the session of the portal; the writes carry `Origin` and `X-CSRF-Token`.
 | Route | Who | What it does |
 |---|---|---|
 | `GET /api/bff/v1/agents` | The team | Their own, and the address to connect one |
-| `PUT /api/bff/v1/agents/<id>/reads/<stamp>`, `DELETE` there | The team | [Allow one declared read or withdraw it](oiksys-app-reads-v1.md). Only the person’s own list may include `reads`, with `id`, `purpose`, `stamp` and `allowed` for each choice |
+| `PUT /api/bff/v1/agents/<id>/reads/<stamp>`, `DELETE` there | The team | [Allow one declared read or withdraw it](oiksys-app-reads-v1.md#consent). Only the person’s own list may include `reads`, with `id`, `purpose`, `stamp`, `allowed` and optionally the program name `disabled` for each choice |
 | `PUT /api/bff/v1/agents/<id>/proposals/<stamp>`, `DELETE` there | The team | [Allow proposals or withdraw consent](oiksys-proposals-v1.md#2-consent-and-preparation) on one's own connection. Only its own list may include `proposals`, with the same fields as `reads` and `proposal: true` |
 | `DELETE /api/bff/v1/agents/<id>` | The team | Ends one of their own |
 | `GET /api/admin/agents` | Whoever administers | Everybody's, with the name of each person |
@@ -104,7 +104,7 @@ repeated.
 | 404 | It is not theirs, does not exist, or the door is closed |
 | 503 | The connector does not answer. After a `DELETE`, it is not known whether it ended: read the list again |
 
-What each agent has read of a client is in [`oiksys.agent-reads.v1`](oiksys-agent-reads-v1.md).
+What each agent has done is in [`oiksys.agent-reads.v1`](oiksys-agent-reads-v1.md).
 
 `capabilities.agents` of `/auth/session` says to the pages that these routes exist for that person.
 
