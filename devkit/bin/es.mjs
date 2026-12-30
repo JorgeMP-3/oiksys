@@ -2,7 +2,7 @@
 const claims = (m) => `Lo que dice el archivo
   Título       ${JSON.stringify(m.titulo)}
   Versión      ${JSON.stringify(m.version)}
-  Autoría      ${JSON.stringify(m.dueno.nombre)}
+  Responsable  ${JSON.stringify(m.dueno.nombre)}
   Correo       ${JSON.stringify(m.dueno.correo)}`;
 const fields = { file: "el nombre de un archivo", maker: "el nombre de la persona", mail: "el correo", title: "el título" };
 
@@ -20,7 +20,9 @@ export default {
                                         Lo que se mira antes de proponerla (--rapido: sin instalar ni pruebas)
   guardar <carpeta> [--confirmar <código>]
                                         Guarda una copia privada, aunque esté a medias, sin entregarla
-  proponer <carpeta> [--seco | --archivo | --entregar <código>]
+  continuar <ficha.json> <carpeta nueva> [--reunir <tu carpeta>]
+                                        Recupera lo publicado y reúne los cambios sin tocar tu copia
+  proponer <carpeta> [--solicita nombre] [--por nombre] [--seco | --archivo | --entregar <código>]
                                         La comprueba, enseña lo que subiría y, con un sí, la entrega
                                         --archivo solo deja el archivo para enviar a un compañero
   entregar <archivo.zip> [--confirmar <código>]
@@ -29,6 +31,14 @@ export default {
 
 Más en README.md y AGENTS.md.`,
   usageCreate: "Uso: ./devkit crear <nombre> [--completo [--alcance persona|herramienta|cliente]] [--titulo título]",
+  usageResume: "Uso: ./devkit continuar <ficha.json> <carpeta nueva> [--reunir <tu carpeta>]",
+  unresolved: "Aún hay dos propuestas para el mismo cambio. Enseña las dos, espera a que elijan y resuélvelo antes de entregar.",
+  badPlan: "No puedo recuperar esa copia. Descarga una ficha nueva en Herramientas y elige una carpeta que no exista.",
+  conflicts: (out, files) => `He dejado las dos opciones en ${out}. Tu carpeta sigue intacta.
+${files.map(file => "  " + JSON.stringify(file)).join("\n")}
+Enseña las dos opciones y pregunta cuál conservar. Todavía no se ha entregado nada.`,
+  resumed: (current, next, out, old, local) => `${old ? "He recuperado la " + old : local ? "He reunido los cambios con la " + current : "He copiado la " + current} en ${out}. La nueva será la ${next}. Pruébala y enseña el resultado antes de pedir permiso para entregarla.`,
+  people: ({ requested, by, restore }) => [requested && `La pidió ${JSON.stringify(requested)}.`, by && `La entrega ${JSON.stringify(by)}.`, restore && `Recupera la versión ${restore}.`].filter(Boolean).join(" "),
   usagePropose: "Uso: ./devkit proponer <carpeta> [--seco | --archivo | --entregar <código>]",
   usageForward: "Uso: ./devkit entregar <archivo.zip> [--confirmar <código>]",
   usageSave: "Uso: ./devkit guardar <carpeta> [--confirmar <código>]",
@@ -184,7 +194,8 @@ Está guardada en ${url}`,
     git: () => "Se ha interrumpido la entrega. Vuelve a intentarlo en este ordenador con el mismo archivo.",
   },
   handInFailed: {
-    anotherDelivery: () => "Hay otra entrega desde que empezaste. Conserva tu copia. Comprueba qué versión se usa en Herramientas, reúne los cambios y enseña el resultado antes de pedir otro sí.",
+    badPerson: () => "Indica solo el nombre de quien la pide o la entrega, sin correo ni saltos de línea.",
+    anotherDelivery: () => "Hay otra entrega. Conserva tu copia. Cuando la publiquen o la devuelvan, descarga una ficha nueva en Herramientas, reúne los cambios y enseña el resultado antes de pedir otro sí.",
     unreachable: (address) => `No responde ${address}.`,
     noSession: (host) => `No hay sesión en ${host}. Si aún no tienes cuenta, consulta ./devkit cuenta. También puedes enviar el archivo a un compañero.`,
     mayNotCreate: (organisation) => `Esta cuenta no puede crear repositorios en ${organisation}. Pide a quien administra que compruebe tu invitación y tus permisos.`,

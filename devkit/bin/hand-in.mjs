@@ -20,12 +20,12 @@ const folder = (manifest) => path.join(DEVKIT, "propuestas", `${manifest.nombre}
 
 // Git with nothing of this person's settings: no hooks, no signature, no other address in place of this one, no saved
 // login, and the bytes as they are, also on Windows.
-function git(dir, args, { env = {}, input } = {}) {
+function git(dir, args, { env = {}, input, encoding = "utf8" } = {}) {
   const none = path.join(dir, "no-settings");
   if (!existsSync(none)) writeFileSync(none, "");
   const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
   const result = run("git", ["-c", "core.autocrlf=false", "-c", "core.fileMode=false", "-c", "credential.helper=", ...args],
-    { cwd: dir, input, maxBuffer: 64 * 1024 * 1024, timeout: 120_000, env: { ...clean, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: none, GIT_ATTR_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0", GIT_DIR: dir, ...env } });
+    { cwd: dir, input, encoding, maxBuffer: 64 * 1024 * 1024, timeout: 120_000, env: { ...clean, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: none, GIT_ATTR_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0", GIT_DIR: dir, ...env } });
   if (result.status !== 0) fail("git", String(result.stderr || result.error?.message || "").trim().split("\n").slice(-3).join("\n"));
   return result.stdout;
 }
@@ -106,7 +106,13 @@ export function startingPoint(dir, name, address) {
   const base = SHA.test(record.base) ? record.base : null;
   const seen = SHA.test(record.seen) ? record.seen : base;
   const previous = SHA.test(record.prepared) ? record.prepared : null;
-  return { reference, base, seen, previous };
+  return { reference, base, seen, previous, requested: record.requested ?? null, restore: record.restore ?? null };
+}
+
+export function validateDetails({ requested, by, restore }) {
+  for (const name of [requested, by]) if (name != null && (typeof name !== "string" || !name.trim()
+    || name.length > 100 || /[<>@\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name))) fail("badPerson");
+  if (restore != null && (typeof restore !== "string" || !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(restore))) fail("badPlan");
 }
 
 function checkStart(own, main, point) {
@@ -123,6 +129,7 @@ function sourceDigest(contents) {
 
 export function preview(dir, manifest, tree, address, point, fileOnly, contents) {
   const own = folder(manifest);
+  validateDetails(point);
   if (!fileOnly && point.seen) {
     const { main, refs } = fetchHistory(own, `${address}/${manifest.nombre}.git`, personLogin(address));
     versionsOnMain(own, main, refs);
@@ -164,14 +171,9 @@ function versionsOnMain(dir, main, refs) {
   return versions;
 }
 
-/**
- * Uploads what was kept as a version of its repository, which is created the first time.
- * @returns {Promise<{ url: string, again: boolean }>} `again`: that same version was already there
- */
-export async function handIn(dir, manifest, tree, { address, login = personLogin(address), draft, forwarded, point = startingPoint(dir, manifest.nombre, address) }) {
-  const { origin, hostname, pathname } = new URL(address), owner = pathname.slice(1), name = manifest.nombre;
-  const url = `${address}/${name}`, remote = `${url}.git`, own = forwarded?.staging ?? draft ?? folder(manifest);
-  const api = async (method, route, body) => {
+function repositoryApi(address, login) {
+  const { origin, hostname } = new URL(address);
+  return async (method, route, body) => {
     let response;
     try {
       response = await fetch((hostname === "github.com" ? "https://api.github.com" : `${origin}/api/v3`) + route, {
@@ -182,13 +184,56 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
     if (response.status === 401) fail("noSession", hostname);
     return { status: response.status, body: await response.json().catch(() => null) };
   };
+}
 
+// The download from the signed-in portal supplies no address or credentials. Verify the repository, the tag
+// and its pinned commit, and make sure no other proposal is waiting before combining any files.
+export async function readHistory(own, plan, address) {
+  const login = personLogin(address), owner = new URL(address).pathname.slice(1);
+  const found = await repositoryApi(address, login)("GET", `/repos/${owner}/${plan.name}`);
+  if (found.status !== 200 || found.body?.id !== plan.repository || found.body.private !== true || found.body.archived) fail("badPlan");
+  mkdirSync(own);
+  git(own, ["init", "--quiet", "--bare", "--object-format=sha1", own]);
+  const { main, refs } = fetchHistory(own, `${address}/${plan.name}.git`, login);
+  const versions = versionsOnMain(own, main, refs);
+  const has = commit => SHA.test(commit) && [...versions].some(tag => refs.get(`refs/tags/${tag}`) === commit);
+  const pinned = item => has(item?.commit) && refs.get(`refs/tags/v${item.version}`) === item.commit;
+  if (!pinned(plan.published) || (plan.restore && !pinned(plan.restore))) fail("badPlan");
+  if (hash(main) !== plan.reviewed) fail("anotherDelivery");
+  const tool = reference(git(own, ["show", "-s", "--format=%B", main]));
+  if (!tool) fail("versionHistory");
+  const last = [...versions].map(tag => tag.match(VERSION)).reduce((a, b) => later(a, b) ? a : b);
+  const next = last.slice(1).map(Number);
+  for (let i = 2; i >= 0; i--) {
+    if (++next[i] <= 999999) break;
+    if (!i) fail("versionHistory");
+    next[i] = 0;
+  }
+  return { reference: tool, main, has, version: next.join("."),
+    files(commit) {
+      if (!has(commit)) fail("versionHistory");
+      return git(own, ["ls-tree", "-r", "-l", "-z", commit]).split("\0").filter(Boolean).map(line => {
+        const match = line.match(/^100(?:644|755) blob ([a-f0-9]{40}) +(\d+)\t(.+)$/);
+        if (!match) fail("versionHistory");
+        return { path: match[3], size: Number(match[2]), read: () => git(own, ["cat-file", "blob", match[1]], { encoding: null }) };
+      });
+    } };
+}
+
+/**
+ * Uploads what was kept as a version of its repository, which is created the first time.
+ * @returns {Promise<{ url: string, again: boolean }>} `again`: that same version was already there
+ */
+export async function handIn(dir, manifest, tree, { address, login = personLogin(address), draft, forwarded, point = startingPoint(dir, manifest.nombre, address) }) {
+  const owner = new URL(address).pathname.slice(1), name = manifest.nombre;
+  const url = `${address}/${name}`, remote = `${url}.git`, own = forwarded?.staging ?? draft ?? folder(manifest);
+  const api = repositoryApi(address, login);
   const tool = point.reference;
   const record = forwarded ? null : readRecord(dir);
   let found = await api("GET", `/repos/${owner}/${name}`);
   const remember = (files = [], base = null) => {
     if (!forwarded) writeRecord(dir, { ...record, repositories: address, id: found.body.id, name, reference: tool, files,
-      ...(base && { base, seen: base, prepared: null, previous: null }) });
+      ...(base && { base, seen: base, prepared: null, previous: null, restore: null }) });
   };
   const created = found.status === 404;
   if (created) {
@@ -223,7 +268,7 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
     const tip = main ?? refs.get("refs/there/draft");
     if (!tip || reference(git(own, ["show", "-s", "--format=%B", tip])) !== tool) fail("nameTaken", url);
     if (forwarded && main) {
-      const owner = git(own, ["show", "-s", "--format=%ae", tip]).trim();
+      const owner = draftMaker(own, tip)?.correo;
       if (owner !== manifest.dueno.correo) fail("nameTaken", url);
     } else if (forwarded) {
       const maker = draftMaker(own, tip);
@@ -259,9 +304,14 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
   checkStart(own, main, point);
   const last = [...versions].map((version) => version.match(VERSION)).reduce((a, b) => (a && later(a, b) ? a : b), null);
   if (last && !later(mine, last)) fail("versionBehind", last[0].slice(1));
-  const who = manifest.dueno;
-  const commit = git(own, ["commit-tree", tree, ...(main ? ["-p", main] : []), "-m", `Version ${manifest.version}`, "-m", `Tool: ${tool}`],
-    { env: { GIT_AUTHOR_NAME: who.nombre, GIT_AUTHOR_EMAIL: who.correo, GIT_COMMITTER_NAME: who.nombre, GIT_COMMITTER_EMAIL: who.correo } }).trim();
+  // The maker in the manifest answers for the tool. They need not have asked for this change or handed it in.
+  const by = isLocal(address) ? point.by ?? null : (await api("GET", "/user")).body?.login;
+  if (!isLocal(address) && !by) fail("noSession", new URL(address).hostname);
+  validateDetails({ ...point, by });
+  const delivery = JSON.stringify({ requested: point.requested, by, base: point.base, restore: point.restore });
+  const commit = git(own, ["commit-tree", tree, ...(main ? ["-p", main] : []), "-m", `Version ${manifest.version}`, "-m", `Tool: ${tool}`, "-m", `Delivery: ${delivery}`],
+    { env: { GIT_AUTHOR_NAME: point.requested ?? "OikSys", GIT_AUTHOR_EMAIL: "kit@oiksys.invalid",
+      GIT_COMMITTER_NAME: by ?? "OikSys", GIT_COMMITTER_EMAIL: "kit@oiksys.invalid" } }).trim();
   // Both or neither: a version is never half there.
   git(own, ["push", "--quiet", "--atomic", remote, `${commit}:refs/heads/main`, `${commit}:refs/tags/${tag}`], { env: secret });
   return done(false, commit);

@@ -9,6 +9,7 @@ import { start } from "../simulator/server.mjs";
 import { environment, run } from "./environment.mjs";
 import { propose } from "./propose.mjs";
 import { save } from "./save.mjs";
+import { resume } from "./continue.mjs";
 import { forward } from "./forward.mjs";
 import { DEVKIT, prepare } from "./prepare.mjs";
 import es from "./es.mjs";
@@ -105,20 +106,28 @@ switch (command) {
     console.log(es.account(ADMINISTRATOR, run("gh", ["--version"]).status === 0));
     code = 0;
     break;
+  case "continuar": {
+    const local = option(args, "--reunir");
+    if (args.length !== 2 || (!local && process.argv.includes("--reunir"))) { console.error(es.usageResume); code = 2; break; }
+    code = await resume(path.resolve(args[0]), path.resolve(args[1]), local && path.resolve(local));
+    break;
+  }
   case "entregar":
   case "guardar": {
-    const [input, flag, approved] = args, archive = command === "entregar";
+    const archive = command === "entregar", by = archive ? option(args, "--por") : undefined;
+    const [input, flag, approved] = args;
     if (![1, 3].includes(args.length) || (args.length === 3 && (flag !== "--confirmar" || !approved)) ||
         (!archive && !statSync(input, { throwIfNoEntry: false })?.isDirectory())) { console.error(archive ? es.usageForward : es.usageSave); code = 2; break; }
-    code = await (archive ? forward : save)(path.resolve(input), approved);
+    code = await (archive ? forward : save)(path.resolve(input), approved, by);
     break;
   }
   case "proponer": {
     const asked = args.includes("--entregar"), shown = option(args, "--entregar");
+    const requested = option(args, "--solicita"), by = option(args, "--por");
     const dirs = args.filter((arg) => !arg.startsWith("--")), fileOnly = args.includes("--archivo"), dry = args.includes("--seco");
-    if (dirs.length !== 1 || args.length !== 1 + Number(fileOnly || dry) || (asked && (!shown || fileOnly || dry))
+    if (dirs.length !== 1 || args.length !== 1 + Number(fileOnly || dry) || (asked && (!shown || fileOnly || dry || requested || by))
       || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usagePropose); code = 2; break; }
-    code = await propose(path.resolve(dirs[0]), { dry, fileOnly, approved: shown });
+    code = await propose(path.resolve(dirs[0]), { dry, fileOnly, approved: shown, requested, by });
     break;
   }
   case "crear": code = create(args); break;

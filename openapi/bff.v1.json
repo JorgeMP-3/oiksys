@@ -2890,6 +2890,10 @@
                           "owner": {
                             "type": "string"
                           },
+                          "history": {
+                            "type": "array",
+                            "items": { "$ref": "#/components/schemas/ToolDelivery" }
+                          },
                           "owner_before": {
                             "description": "Only in an update: who made the version in use, by its own file, when it is not who this one says. `same_name`: only the address is another.",
                             "type": [
@@ -3443,6 +3447,10 @@
                           },
                           "owner": {
                             "type": "string"
+                          },
+                          "history": {
+                            "type": "array",
+                            "items": { "$ref": "#/components/schemas/ToolDelivery" }
                           },
                           "owner_before": {
                             "description": "Only in an update: who made the version in use, by its own file, when it is not who this one says. `same_name`: only the address is another.",
@@ -10208,6 +10216,7 @@
                           "descripcion": {
                             "type": "string"
                           },
+                          "edicion": { "const": true },
                           "ruta": {
                             "type": "string"
                           }
@@ -10247,6 +10256,42 @@
           "503": {
             "description": "Service unavailable"
           }
+        }
+      }
+    },
+    "/api/herramientas/v1/{nombre}/edicion": {
+      "get": {
+        "operationId": "handed-in.edit",
+        "summary": "Download the published starting point for the kit",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "The signed-in team member must have use of this tool or administer it. Only administrators may select a previous publication.",
+        "parameters": [
+          { "name": "nombre", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "version", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "A starting point, with no files or credentials",
+            "content": { "application/json": { "schema": {
+              "type": "object", "additionalProperties": false,
+              "required": ["schema_version", "repository", "name", "published", "restore", "requested", "reviewed"],
+              "properties": {
+                "schema_version": { "const": "oiksys-edit.v1" },
+                "repository": { "type": "integer" },
+                "name": { "type": "string" },
+                "requested": { "type": ["string", "null"] },
+                "reviewed": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                "published": { "$ref": "#/components/schemas/ToolSource" },
+                "restore": { "oneOf": [{ "$ref": "#/components/schemas/ToolSource" }, { "type": "null" }] }
+              }
+            } } }
+          },
+          "400": { "description": "Invalid parameters" },
+          "401": { "description": "No session" },
+          "403": { "description": "No access" },
+          "404": { "description": "Unavailable or not visible" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Service unavailable" }
         }
       }
     },
@@ -17346,6 +17391,26 @@
       }
     },
     "schemas": {
+      "ToolSource": {
+        "type": "object", "additionalProperties": false, "required": ["version", "commit"],
+        "properties": { "version": { "type": "string" }, "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" } }
+      },
+      "ToolDelivery": {
+        "type": "object", "additionalProperties": false,
+        "required": ["version", "requested", "submitted", "owner", "restore", "published", "recoverable"],
+        "properties": {
+          "version": { "type": "string" },
+          "requested": { "type": ["string", "null"] },
+          "submitted": { "type": ["string", "null"] },
+          "owner": { "type": ["string", "null"] },
+          "restore": { "type": ["string", "null"] },
+          "published": {
+            "type": ["object", "null"], "additionalProperties": false, "required": ["by", "at"],
+            "properties": { "by": { "type": ["string", "null"] }, "at": { "type": "integer" } }
+          },
+          "recoverable": { "type": "boolean" }
+        }
+      },
       "ChangeList": {
         "type": "object", "required": ["id", "operation", "purpose", "program", "verified", "at", "state", "leaves", "undo", "subject", "parts"],
         "properties": {

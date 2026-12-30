@@ -25,9 +25,18 @@ export default {
   },
   states: { new: ["Nueva", "is-accent"], update: ["Cambio", "is-info"], published: ["Publicada", "is-good"], refused: ["No se puede publicar", "is-bad"], withdrawn: ["Retirada", "is-warn"] },
   // Nobody proves who made it: that is what its file says, and it is said that way wherever the name is.
-  by: (owner, version) => `Según su archivo, la hizo ${owner}. Versión ${version}.`,
-  otherMaker: (owner, { name, same_name: same }) => (same ? `Según su archivo, la hizo ${owner}, pero con otro correo que la versión que se usa ahora. Pregúntale si es suya antes de publicar.`
-    : `Según su archivo, esta versión la hizo ${owner}. La que se usa ahora la hizo ${name}. Pregunta a ${name} antes de publicar.`),
+  by: (owner, version) => `Versión ${version}. Según su archivo, responde ${owner}.`,
+  otherMaker: (owner, { name, same_name: same }) => (same ? `Según su archivo, responde ${owner}, pero con otro correo que la versión que se usa ahora. Pregúntale si es suya antes de publicar.`
+    : `Según su archivo, de esta versión responde ${owner}. De la que se usa ahora responde ${name}. Pregunta a ${name} antes de publicar.`),
+  history: "Historial de versiones",
+  active: version => `Se usa la ${version}`,
+  recovery: version => `Recuperar la ${version}`,
+  recoverHelp: "Pasa la ficha a tu agente. Te preparará otra versión para que la pruebes antes de publicarla.",
+  delivery: ({ requested, submitted }) => `Según la entrega, la pidió ${requested ?? "—"} y la entregó ${submitted ?? "—"}.`,
+  responsible: owner => `Responde ${owner ?? "—"}.`,
+  restored: version => `Recupera la versión ${version}.`,
+  publisher: (by, when) => `La publicó ${by ?? "—"} ${when}.`,
+  noPublication: "Sin publicar.",
   version: (version) => (version ? `Versión ${version}.` : ""),
   inUse: (version) => `Ahora se usa la ${version}.`,
   forWhom: (everybody, roles) => `Es para ${everybody ? "todo el equipo" : list(roles)}.`,
@@ -75,8 +84,8 @@ export default {
   turn: {
     kinds: { new: "Herramienta nueva", update: "Cambio en una herramienta" },
     // One line on a phone. Whom it is for is the first thing in the panel.
-    context: (owner) => `De ${owner}, según su archivo`,
-    everybody: "todo el equipo", facts: { owner: "La hizo", version: "Versión", reads: "Lee", whom: "Es para" },
+    context: (owner) => `Responde ${owner}, según su archivo`,
+    everybody: "todo el equipo", facts: { owner: "Responde", version: "Versión", reads: "Lee", whom: "Es para" },
     version: (version, before) => (before ? `${version}. Ahora se usa la ${before}` : version),
     nothing: "Nada de OikSys", proves: "según su archivo. OikSys no puede comprobarlo",
     try: "Pruébala antes", tryAs: (name) => `Como ${name}`, tryMine: "Con tus permisos",
@@ -121,6 +130,7 @@ export default {
   failed: {
     own_permissions: "Cambia lo que tiene alguien que administra, y eso solo puede decidirlo la persona dueña.",
     who_changed: "No se ha publicado: mientras mirabas ha cambiado quién la tiene. Léelo otra vez en su ficha.",
+    base_changed: "Ha cambiado la versión en uso. Pide al agente que reúna los cambios antes de volver a entregarla.",
     older_version: "Ya se usa una versión posterior.",
     area_title_conflict: "El nombre de su apartado del menú no es el que ya se usa.",
     not_found: "Esa versión ya no está. Pulsa «Mirar ahora».",

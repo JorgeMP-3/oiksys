@@ -18,6 +18,10 @@ function change(tool) {
 export const forWhom = (tool) => (tool.everybody ? T.turn.everybody : T.list((tool.roles ?? []).map((role) => role.label)));
 export const readsOf = (tool) => (tool.reads ?? []).map((id) => T.what[id] ?? id);
 /** What has to be read before publishing: another tool that looks the same, another maker, and who stops having it or begins. */
+export function attribution(tool) {
+  const item = tool.history?.find(one => one.version === tool.version);
+  return [item?.restore && T.restored(item.restore), (item?.requested || item?.submitted) && T.delivery(item)].filter(Boolean);
+}
 export const alerts = (tool) => [tool.twins?.length && T.twins(tool.twins), tool.owner_before && T.otherMaker(tool.owner, tool.owner_before), tool.withdrawn && away(tool), tool.state === "update" && (tool.withdrawn ? T.willHave(names(tool.begins)) : tool.who ? change(tool) : T.sameUse)].filter(Boolean);
 const away = ({ withdrawn }) => T.withdrawn({ when: when(withdrawn.at), by: withdrawn.by });
 /** What a row says. No DOM: the words, and what can be done with it. `alert`: what has to be read before the button. */
@@ -27,6 +31,7 @@ export function rowOf(tool) {
     `${T.reads(readsOf(tool))}${state === "update" ? "" : " " + T.forWhom(tool.everybody, roles)}`];
   const alert = [!refused && tool.twins?.length && T.twins(tool.twins), !refused && tool.owner_before && T.otherMaker(tool.owner, tool.owner_before), !refused && state === "update" && !tool.withdrawn && tool.who && change(tool),
     !refused && tool.withdrawn && (state === "withdrawn" ? T.comesBack : T.willHave)(names(tool.begins))].filter(Boolean);
+  if (!refused) lines.push(...attribution(tool));
   if (tool.withdrawn) lines.push(away(tool));
   if (state === "update" && !tool.who && !tool.withdrawn) lines.push(T.sameUse);
   if (tool.published && state !== "published") lines.push(T.inUse(tool.published.version));
@@ -46,6 +51,23 @@ export const when = (at, now = new Date()) => {
   const date = new Date(at), time = date.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
   return date.toDateString() === now.toDateString() ? `hoy a las ${time}` : `el ${date.toLocaleDateString("es-ES", { day: "numeric", month: "long" })} a las ${time}`;
 };
+
+function history(tool) {
+  if (!tool.history?.length) return null;
+  const current = tool.published?.version, recover = item => item.recoverable && item.version !== current;
+  const rows = tool.history.map(item => {
+    const { version, published } = item;
+    return el("li", {},
+      el("strong", { text: version === current ? T.active(version) : T.version(version) }),
+      item.restore && el("p", { text: T.restored(item.restore) }),
+      el("p", { text: T.delivery(item) + " " + T.responsible(item.owner) }),
+      el("p", { class: "ok-meta", text: published ? T.publisher(published.by, when(published.at)) : T.noPublication }),
+      recover(item) && el("a", { class: "ok-btn", href: `/api/herramientas/v1/${encodeURIComponent(tool.name)}/edicion?version=${encodeURIComponent(version)}`, download: true },
+        T.recovery(version), el("span", { class: "ok-sr", text: " " + tool.title })));
+  });
+  return el("details", { class: "ok-tool-history" }, el("summary", { text: T.history }),
+    tool.history.some(recover) && el("p", { text: T.recoverHelp }), el("ol", { class: "ok-list" }, ...rows));
+}
 
 /** Asks before taking it away. Resolves with whether the answer was yes. */
 async function sure(title, who) {
@@ -73,7 +95,7 @@ export async function mountHandedIn(host, csrf, onPublished) {
     const silence = T.silence[value.state];
     said.textContent = [done, silence, value.more && T.more, value.looked ? T.looked(when(value.looked)) : T.never].filter(Boolean).join(" ");
     if (!value.tools.length) return body.replaceChildren(el("div", { class: "ok-state" }, el("b", { text: T.none[0] }), el("p", { text: T.none[1] })));
-    body.replaceChildren(el("ul", { class: "ok-grid ok-list", "aria-label": T.title }, ...value.tools.map((tool) => {
+    body.replaceChildren(el("ul", { class: "ok-list ok-tools-review", "aria-label": T.title }, ...value.tools.map((tool) => {
       const row = rowOf(tool), name = el("span", { class: "ok-sr", text: " " + row.title });
       const publish = row.publish && el("button", { class: "ok-btn is-sm is-primary", type: "button" }, row.publish, name.cloneNode(true));
       publish?.addEventListener("click", () => during(publish, T.publishing, async () => {
@@ -96,9 +118,9 @@ export async function mountHandedIn(host, csrf, onPublished) {
           if (ok) onPublished?.();
         });
       });
-      return el("li", { class: "ok-card ok-app-card" },
+      return el("li", { class: "ok-tool-decision" }, el("div", { class: "ok-app-card" },
         el("h3", { class: "ok-item-title" }, row.title + " ", el("span", { class: `ok-badge ${row.badge[1]}`, text: row.badge[0] })), ...row.lines.map((text) => el("p", { text })), ...row.alert.map((text) => el("p", {}, el("b", { text }))),
-        (row.open || publish || withdraw) && el("div", { class: "ok-app-actions" }, row.open && el("a", { class: "ok-btn is-sm", href: row.open }, T.open, name), publish, withdraw));
+        (row.open || publish || withdraw) && el("div", { class: "ok-app-actions" }, row.open && el("a", { class: "ok-btn is-sm", href: row.open }, T.open, name), publish, withdraw)), history(tool));
     })));
   }
   async function load() {

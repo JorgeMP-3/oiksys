@@ -24,6 +24,7 @@ const ROUTER_LINES = {
     "if (path === \"/api/profile\") {": "Shell with a session and access by role; pending OpenAPI representation.",
     "if (path === \"/api/inicio/avisos\") {": "Shell with a session and access by role; pending OpenAPI representation.",
     "if (path === \"/api/herramientas/v1\") {": "Menu of the shell with a session and a permission per tool: extracted by bffRoutes.",
+    "const editTool = path.match(/^\\/api\\/herramientas\\/v1\\/([a-z][a-z0-9-]{1,30}[a-z0-9])\\/edicion$/)?.[1];": "Published version for the kit: extracted by bffRoutes.",
     "const requestedTool = path.match(/^\\/api\\/herramientas\\/v1\\/([^/]+)$/)?.[1];": "Guard of the relay by tool and session: extracted by bffRoutes.",
     "path === \"/api/sections/studio/format-approvals\")) return json(res, 410, { error: { code: \"section_retired\" } });": "Retired section response only (410), outside the BFF application API.",
     "if (SERVICES.plane && ([\"/api/sections/studio\", \"/api/sections/results\", \"/api/sections/planner\"].includes(path) ||": "Retired section response only (410), outside the BFF application API.",
@@ -274,6 +275,9 @@ function bffRoutes(routers) {
   const menuStart = server.indexOf(`if (path === "${toolsBase}") {`);
   const menuEnd = server.indexOf('\n        }', menuStart);
   add(capture(server.slice(menuStart, menuEnd), /req\.method !== "([A-Z]+)"/, 'method of the menu'), toolsBase);
+  assert.ok(literal(server, 'editTool').test(`${toolsBase}/ejemplo/edicion`));
+  const editStart = server.indexOf('if (editTool !== undefined) {');
+  add(capture(server.slice(editStart, server.indexOf('\n        }', editStart)), /req\.method !== "([A-Z]+)"/, 'method of the kit download'), `${toolsBase}/{nombre}/edicion`);
   const toolRegex = literal(server, 'requestedTool');
   assert.ok(toolRegex.test(`${toolsBase}/ejemplo`));
   const accessStart = server.indexOf('if (requestedTool !== undefined) {');
@@ -528,6 +532,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
     'clientes.crear': ['name'], 'clientes.editar': ['version'],
     'jev.estado': ['schema_version', 'generado_en', 'pasada', 'ajustes', 'presupuestos', 'experimentos', 'resultado'],
   };
+  excluded.add('handed-in.edit');
   excluded.add('departures.list'); excluded.add('departures.update');
   for (const operation of ['clientCard.read', 'clientCard.write', 'clientCard.writeContact', 'clientCard.removeContact', 'clientCard.logo', 'photos.mine', 'photos.put', 'photos.remove', 'photos.picture']) excluded.add(operation);
   for (const operation of ['list', 'home', 'read', 'picture', 'create', 'reply', 'seen', 'delete']) excluded.add('problems.' + operation);

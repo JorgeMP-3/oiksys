@@ -3,10 +3,11 @@
 // somebody else publishes, that something is published which is not what was opened, that a repository takes the place of
 // another tool, and that a key gets in or out.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { promisify } from "node:util";
+import { execFile, spawnSync } from "node:child_process";
 import { request as ask } from "node:http";
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, readlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, readlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import test, { after, before } from "node:test";
 import { publishCopy } from "../deploy/example/repositories.mjs";
@@ -120,6 +121,117 @@ test("from the repository to Ana: opened, published with its permission, changed
   const [third] = (await olga.look()).tools;
   await writeFile(join(kept(), third.digest, "assets/app-AbCd1234.js"), "changed");
   assert.equal((await olga.get(third.open)).status, 404); assert.deepEqual(await olga.publish(third), { status: 409, body: { error: "damaged" } });
+});
+
+const exec = promisify(execFile);
+test("two agents combine independent edits, ask about a conflict and recover a published version after a return", { timeout: 180_000 }, async t => {
+  const { host, as, env } = await start(t, { names: { [OWNER]: "Olga Ejemplo", [ANA]: "Ana Ejemplo" } });
+  const owner = await as(OWNER), ana = await as(ANA), dir = await tempDir(t, "two-authors-");
+  const kit = join(dir, "kit"), settings = join(dir, "installation.json"), name = "lista-diseno";
+  await cp(new URL("../devkit", import.meta.url), kit, { recursive: true, filter: path => !/\/(node_modules|dist|herramientas|propuestas)$/.test(path) });
+  await writeFile(settings, JSON.stringify({ origin: "https://portal.example", repositories: host.address }));
+  // The checked page contains the edited file. No network package installation in this test.
+  await writeFile(join(dir, "pnpm"), `#!/bin/sh
+if [ "$2" = build ]; then
+  mkdir -p dist/assets
+  echo '<!doctype html><script type="module" src="/m/lista-diseno/assets/page-AbCd1234.js"></script>' > dist/index.html
+  cp src/es.ts dist/assets/page-AbCd1234.js
+fi`, { mode: 0o755 });
+  const cli = async (...args) => {
+    try {
+      return (await exec(process.execPath, [join(kit, "bin/devkit.mjs"), ...args],
+        { env: { ...process.env, PATH: dir + ":" + process.env.PATH, OIKSYS_KIT_INSTALLATION: settings } })).stdout;
+    } catch (error) { throw new Error(error.stdout + error.stderr); }
+  };
+  const submit = async (copy, who, by) => {
+    const preview = await cli("proponer", copy, "--solicita", who, "--por", by);
+    const code = preview.match(/--entregar ([a-f0-9]{12})/)?.[1];
+    assert.ok(code, preview);
+    await cli("proponer", copy, "--entregar", code);
+    const [tool] = (await owner.look()).tools;
+    assert.ok(tool.open, JSON.stringify(tool));
+    assert.equal((await owner.get(tool.open + "?como=vera")).status, 200);
+    return tool;
+  };
+  const edit = "/api/herramientas/v1/" + name + "/edicion", plan = join(dir, "source.json");
+  const download = async (person, query = "") => {
+    const response = await person.get(edit + query);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(Object.keys(body).sort(), ["name", "published", "repository", "requested", "restore", "reviewed", "schema_version"]);
+    await writeFile(plan, JSON.stringify(body));
+    return body;
+  };
+  const page = async () => (await ana.get("/m/" + name + "/assets/page-AbCd1234.js")).text();
+  const copy = join(kit, "herramientas", name), source = folder => join(folder, "src/es.ts");
+  const write = (folder, heading, order) => writeFile(source(folder), `// ${heading}\n// untouched\n// ${order}\n`);
+  await cli("crear", name);
+  const manifestPath = join(copy, "oiksys-modulo.json");
+  await writeFile(manifestPath, JSON.stringify({ ...JSON.parse(await readFile(manifestPath)), descripcion: "Clientes y piezas.",
+    dueno: { nombre: "Nora Ejemplo", correo: "nora@agencia.example" }, publicacion: { nivel: "grupo", roles: ["paid"] } }));
+  await write(copy, "original", "unsorted");
+  const first = await submit(copy, "Nora", "Nora");
+  assert.equal((await ana.get(edit)).status, 404);
+  assert.equal((await owner.publish(first)).status, 200);
+  assert.equal((await (await ana.get("/api/herramientas/v1")).json()).herramientas[0].edicion, true);
+  for (const id of [GUEST, STUDIO]) assert.equal((await (await as(id)).get(edit)).status, 404);
+  assert.equal((await ana.get(edit + "?version=0.1.0")).status, 404);
+  const original = await download(ana);
+  assert.equal(original.requested, "Ana Ejemplo");
+  const other = join(dir, "other"), joined = join(dir, "joined"), conflict = join(dir, "conflict");
+  await cli("continuar", plan, other);
+  await write(other, "original", "sorted");
+  await write(copy, "heading", "unsorted");
+  const second = await submit(other, "Ana", "Bea");
+  assert.equal(second.history[0].owner, "Nora Ejemplo");
+  assert.equal(second.history[0].requested, "Ana");
+  assert.equal(second.history[0].submitted, "Bea");
+  assert.match(await page(), /unsorted/);
+  await assert.rejects(cli("continuar", plan, joined, "--reunir", copy), /otra entrega/);
+  await download(ana);
+  await assert.rejects(cli("continuar", plan, joined), /otra entrega/, "a pending delivery is never a starting point");
+  assert.equal((await owner.publish(second)).status, 200);
+  await download(ana);
+  await cli("continuar", plan, joined, "--reunir", copy);
+  assert.match(await readFile(source(copy), "utf8"), /unsorted/, "original copy intact");
+  const third = await submit(joined, "Nora", "Nora");
+  assert.equal(third.history[1].published.by, "Olga Ejemplo");
+  assert.equal((await owner.publish(third)).status, 200);
+  assert.match(await page(), /heading[^]*\/\/ sorted/);
+
+  await write(other, "different heading", "sorted");
+  const good = await download(ana);
+  await assert.rejects(cli("continuar", plan, conflict, "--reunir", other), /dos opciones/);
+  assert.match(await readFile(source(conflict), "utf8"), /<<<<<<< local[^]*different heading[^]*heading[^]*>>>>>>> published/);
+  await assert.rejects(cli("proponer", conflict), /dos propuestas/);
+  await write(conflict, "chosen heading", "sorted");
+  const chosen = await submit(conflict, "Ana", "Ana");
+  assert.equal((await owner.publish(chosen)).status, 200);
+  assert.match(await page(), /chosen heading/);
+
+  const unwanted = join(dir, "unwanted");
+  await download(ana);
+  await cli("continuar", plan, unwanted);
+  await write(unwanted, "returned", "unsorted");
+  const back = await submit(unwanted, "Ana", "Ana");
+  assert.equal((await owner.post(API + "/return", { repository: back.repository, digest: back.digest, reader: null, reason: "Falta el orden." })).status, 200);
+  const fresh = join(dir, "fresh"), restore = join(dir, "restore");
+  await download(ana);
+  await cli("continuar", plan, fresh);
+  assert.match(await readFile(source(fresh), "utf8"), /chosen heading/);
+  assert.equal((await owner.get(edit + "?version=" + back.version)).status, 404);
+  await download(owner, "?version=" + good.published.version);
+  await cli("continuar", plan, restore);
+  const recovered = await submit(restore, "Olga", "Olga");
+  assert.equal(recovered.history[0].restore, third.version);
+  assert.notEqual(recovered.digest, third.digest);
+  assert.equal(recovered.version, "0.1.5");
+  assert.match(await page(), /chosen heading/);
+  assert.equal((await ana.publish(recovered)).status, 403);
+  assert.equal((await owner.publish(third)).status, 404, "the evicted trial cannot be published with the old approval");
+  assert.equal((await owner.publish(recovered)).status, 200);
+  assert.match(await page(), /^\/\/ heading[^]*\/\/ sorted/);
+  assert.equal((await env.server.db.query("SELECT COUNT(*)::int AS count FROM tool_bundles"))[0].count, 5);
 });
 
 test("withdrawn, nobody has it, and it comes back with the permissions it had", { timeout: 120_000 }, async (t) => {
@@ -549,13 +661,13 @@ test("a fault of one repository stays in it: it is named, keeps what it had, and
 test("a version whose file names another maker says both names before it is published", { timeout: 120_000 }, async (t) => {
   const { hand, as } = await start(t), olga = await as(OWNER), only = async () => (await olga.look()).tools[0], by = (name, address) => ({ dueno: { ["nombre"]: name, ["correo"]: address } }), maker = ["Nora Ejemplo", "nora@oiksys.example"];
   await hand("gasto", "0.1.0", files("gasto", "0.1.0", "x")); const first = await only();
-  assert.ok(!("owner_before" in first)); assert.ok(rowOf(first).lines.includes("Según su archivo, la hizo Nora Ejemplo. Versión 0.1.0.")); assert.equal((await olga.publish(first)).status, 200);
+  assert.ok(!("owner_before" in first)); assert.ok(rowOf(first).lines.includes("Versión 0.1.0. Según su archivo, responde Nora Ejemplo.")); assert.equal((await olga.publish(first)).status, 200);
   let version = 1;
   const next = async (...who) => { await hand("gasto", `0.${++version}.0`, files("gasto", `0.${version}.0`, "x", by(...who))); const tool = await only(); assert.equal(tool.version, `0.${version}.0`); return tool; };
   for (const same of [maker, ["nora ejemplo ", "Nora@OikSys.example"]]) { const tool = await next(...same); assert.equal(tool.owner_before, null); assert.deepEqual(rowOf(tool).alert, []); }
   const other = await next("Otra Persona", "otra@oiksys.example");
   assert.deepEqual(other.owner_before, { name: "Nora Ejemplo", same_name: false });
-  for (const said of [rowOf(other).alert, alerts(other)]) assert.match(said.join(" "), /esta versión la hizo Otra Persona\. La que se usa ahora la hizo Nora Ejemplo\./);
+  for (const said of [rowOf(other).alert, alerts(other)]) assert.match(said.join(" "), /de esta versión responde Otra Persona\. De la que se usa ahora responde Nora Ejemplo\./);
   const posing = await next("Nоra Ejemplo", "otra@oiksys.example");
   assert.deepEqual(posing.owner_before, { name: "Nora Ejemplo", same_name: true }); assert.match(alerts(posing).join(" "), /con otro correo/);
   assert.ok(!JSON.stringify(posing).includes("@"), "and no address comes out");

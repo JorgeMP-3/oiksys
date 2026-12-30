@@ -91,7 +91,7 @@ test("a tool is shown, handed in with a yes, and handed in again as another vers
   assert.equal(host.repositories.get(name).private, true);
   assert.equal(inside("rev-parse", "v0.1.0"), inside("rev-parse", "main"));
   assert.equal(inside("show", "v0.1.0:src/es.ts"), shown.trim()); assert.equal(inside("show", "v0.1.0:dist/assets/app.js"), shown.trim());
-  assert.equal(inside("log", "-1", "--format=%an <%ae>", "main"), "Persona de prueba <persona@empresa.example>");
+  assert.equal(inside("log", "-1", "--format=%an <%ae>", "main"), "OikSys <kit@oiksys.invalid>");
   const files = inside("ls-tree", "-r", "--name-only", "main").split("\n");
   for (const one of ["oiksys-modulo.json", "dist/index.html", "src/App.tsx", "pnpm-lock.yaml"]) assert.ok(files.includes(one), one);
   assert.deepEqual(files.filter((one) => /node_modules|clientes|\.vite|repository|PROPUESTA/.test(one)), []);
@@ -416,7 +416,7 @@ test("a forwarded first version must match the maker in the saved copy", async (
   await refuse({ ...maker, nombre: "Otra persona" });
   const accepted = await submit(maker);
   assert.equal(accepted.status, 0, accepted.said);
-  assert.equal(inside("log", "--format=%an <%ae>", "main"), "Nora Ejemplo <nora@empresa.example>");
+  assert.equal(inside("log", "--format=%an <%ae>", "main"), "OikSys <kit@oiksys.invalid>");
   assert.equal(inside("rev-parse", "v0.1.0"), inside("rev-parse", "main"));
 });
 
@@ -448,7 +448,7 @@ test("two colleagues and then the maker continue the same tool without running t
   assert.deepEqual(host.asked, []);
   const sent = await first("entregar", file, "--confirmar", code);
   assert.equal(sent.status, 0, sent.said);
-  assert.equal(inside("log", "-1", "--format=%an <%ae>", "main"), "Nora Ejemplo <nora@empresa.example>");
+  assert.equal(inside("log", "-1", "--format=%an <%ae>", "main"), "OikSys <kit@oiksys.invalid>");
   const entries = readZip(file).filter(([filename]) => !filename.endsWith("/PROPUESTA.md"));
   assert.equal(inside("ls-tree", "-r", "--name-only", "main").split("\n").length, entries.length);
   assert.ok(entries.some(([filename]) => filename.endsWith("/dist/assets/app.js")));

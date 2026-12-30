@@ -7,7 +7,7 @@ import path from "node:path";
 import { checkBuild, checkManifest, checkSecrets } from "../check/check.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { ADMINISTRATOR, REPOSITORIES } from "../installation.mjs";
-import { keep, kept } from "./hand-in.mjs";
+import { keep, kept, validateDetails } from "./hand-in.mjs";
 import { sourceFile, withHome, withPeople } from "./pack.mjs";
 import { oiksysDifferences } from "./prepare.mjs";
 import { upload } from "./propose.mjs";
@@ -55,7 +55,7 @@ function unpack(file, copy) {
     writeFileSync(target, content, { flag: "wx", mode: 0o600 });
     files.push(relative);
   }
-  const header = note?.match(/^<!-- oiksys-transfer-v2 ([0-9a-f-]{36}) ([0-9a-f]{40}) (-|[0-9a-f]{40}) (-|[0-9a-f]{40}) (-|[0-9a-f]{40}) -->\n/);
+  const header = note?.match(/^<!-- oiksys-transfer-v2 ([0-9a-f-]{36}) ([0-9a-f]{40}) (-|[0-9a-f]{40}) (-|[0-9a-f]{40}) (-|[0-9a-f]{40})(?: ([a-zA-Z0-9_-]{1,1024}))? -->\n/);
   valid(header && files.includes("index.html") && files.includes("package.json") && files.includes("pnpm-lock.yaml"));
   const { errors, manifest } = checkManifest(copy);
   checkText(manifest?.titulo, "title");
@@ -67,22 +67,28 @@ function unpack(file, copy) {
   valid(!oiksysDifferences(copy).length && !checkSecrets(copy).errors.length && !checkBuild(copy, manifest).errors.length);
   valid(!withHome(copy, files).length && !withPeople(copy, files, [manifest.dueno.correo, ADMINISTRATOR?.mail]).length);
   const [base, seen, previous] = header.slice(3).map(id => id === "-" ? null : id);
-  return { files, manifest, point: { reference: header[1], base, seen, previous }, expected: header[2] };
+  const [requested, restore] = header[6] ? JSON.parse(Buffer.from(header[6], "base64url").toString("utf8")) : [null, null];
+  return { files, manifest, point: { reference: header[1], base, seen, previous, requested, restore }, expected: header[2] };
 }
 
-export async function forward(file, approved) {
+export async function forward(file, approved, by = null) {
   if (!REPOSITORIES) { console.error(es.noRepositories); return 1; }
   const temp = mkdtempSync(path.join(os.tmpdir(), "oiksys-forward-"));
   const copy = path.join(temp, "copy"), staging = path.join(temp, "staging.git");
   try {
     let checked;
-    try { checked = unpack(file, copy); }
+    try {
+      checked = unpack(file, copy);
+      checked.point.by = by;
+      validateDetails(checked.point);
+    }
     catch (error) { console.error(error instanceof InvalidText ? error.message : es.invalidArchive); return 1; }
     const { files, manifest, point, expected } = checked;
     const tree = kept(manifest, keep(manifest, copy, files, staging), staging);
     if (tree !== expected) { console.error(es.invalidArchive); return 1; }
     const code = createHash("sha256").update(JSON.stringify([REPOSITORIES, point, tree])).digest("hex").slice(0, 12);
     if (!approved) {
+      if (point.requested || point.by) console.log(es.people(point));
       console.log(es.askSender(manifest, REPOSITORIES, files.filter((name) => !/^(oiksys|dist)\//.test(name)), code));
       return 0;
     }
