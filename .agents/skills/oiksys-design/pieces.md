@@ -26,7 +26,7 @@ Copy what you use into the sheet of the page, with a prefix of its own instead o
 /* The lead: soft, or .is-full. Without a picture, .is-words. */
 .x-lead { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: var(--ok-sp-6); align-items: center; padding: var(--ok-sp-5); border-radius: var(--ok-r-sheet); background: var(--ok-accent-soft); color: var(--ok-fg); }
 .x-lead.is-words { grid-template-columns: minmax(0, 1fr); }
-.x-say { margin: 0 0 var(--ok-sp-3); font: var(--ok-head-weight) clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem) / 1.1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
+.x-say { margin: 0 0 var(--ok-sp-3); font: var(--ok-head-weight) clamp(2.25rem, 4.2vw, 5.5rem) / 1.02 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
 
 /* The work: its picture, or its frame when there is none. */
 .x-shot { display: block; width: 100%; height: auto; border-radius: var(--ok-r-card); outline: 1px solid rgb(127 127 127 / .2); outline-offset: -1px; background: var(--ok-surface-2); }
@@ -36,12 +36,22 @@ Copy what you use into the sheet of the page, with a prefix of its own instead o
 .is-1x1 { aspect-ratio: 1; }
 .is-9x16 { aspect-ratio: 9 / 16; }
 .is-16x10 { aspect-ratio: 16 / 10; }
-.x-tiles { display: flex; gap: var(--ok-sp-4); align-items: start; margin: -.375rem; padding: .375rem; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; }
+.x-tiles { display: flex; gap: var(--ok-sp-4); align-items: start; margin: -.375rem; padding: .375rem; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: .375rem; }
 .x-tile { flex: 0 0 auto; scroll-snap-align: start; }
 .x-tile a { display: grid; gap: var(--ok-sp-2); color: inherit; text-decoration: none; }
 .x-tile .x-shot { width: auto; height: 15rem; }
 .x-tile small { color: var(--ok-fg-2); font-size: var(--ok-t-body); }
 .x-tile a:hover .x-shot { outline: 2px solid var(--ok-accent); }
+
+/* The same work on a computer: rows that fill the width, one height in each, nothing cropped. --r is width / height, one class for each. */
+.x-wall { display: flex; flex-wrap: wrap; gap: var(--ok-sp-5) var(--ok-sp-4); }
+.x-wall::after { content: ""; flex: 8 1 0; }
+.x-wall > * { flex: var(--r) 1 calc(var(--r) * 10.5rem); min-width: 0; max-width: calc(var(--r) * 20rem); }
+.x-wall .x-shot { aspect-ratio: var(--r); }
+
+/* What waits stays beside what is open. The list is as high as the window. */
+.x-beside { display: grid; grid-template-columns: minmax(0, 1fr) clamp(20.5rem, 25.8vw, 27.5rem); align-items: start; }
+.x-stay { position: sticky; top: 0; height: 100vh; overflow: auto; }
 
 /* A sentence beside its face or its sign, and a row of buttons. */
 .x-who { display: flex; align-items: center; gap: var(--ok-sp-3); margin: 0 0 var(--ok-sp-4); }
@@ -71,7 +81,8 @@ Copy what you use into the sheet of the page, with a prefix of its own instead o
 
 @media (max-width: 52rem) {
   .x-page { gap: var(--ok-sp-6); }
-  .x-top, .x-lead, .x-change { grid-template-columns: minmax(0, 1fr); }
+  .x-top, .x-lead, .x-change, .x-beside { grid-template-columns: minmax(0, 1fr); }
+  .x-stay { position: static; height: auto; }
   .x-lead { gap: var(--ok-sp-4); padding: var(--ok-sp-4); }
   .x-lead .x-shot { width: auto; max-width: 100%; max-height: 20rem; }
   .x-tile .x-shot { height: 12rem; }
@@ -84,9 +95,9 @@ The lead, and a tile without a picture:
 <section class="x-lead is-full">
   <img class="x-shot" src="…" width="1080" height="1350" alt="Cartel con un roscón visto desde arriba">
   <div>
-    <h2 class="x-say">El cartel de Reyes se imprime mañana</h2>
+    <h2 class="x-say">El cartel de Reyes es para mañana</h2>
     <p class="x-who"><span class="x-face" aria-hidden="true">N</span> <span>Nora espera tu respuesta desde ayer.</span></p>
-    <p class="x-do"><a class="ok-btn is-primary" href="…">Verlo en Campañas</a></p>
+    <p class="x-do"><a class="ok-btn is-primary" href="…">Verlo en grande</a></p>
   </div>
 </section>
 

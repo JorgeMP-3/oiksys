@@ -23,7 +23,9 @@ In the third person and the past, with its object: «El agente de Marta ha leíd
 
 ## What it asks for
 
-The exact change, not a summary: what there is now and what there would be, one beside the other, and why in one sentence, with what it read. It is a proposal until a person says yes, and it looks like one: a dashed edge and the word «Propuesta».
+The exact change, not a summary: what there is now and what there would be, one beside the other, and why in one sentence, with what it read. It is a proposal until a person says yes, and it looks like one: a dashed edge and the word «Propuesta», or the whole lead on black when it is what is open in Inicio.
+
+When somebody asked a question, what the agent hands in is the answer, written: the words, who said that and when, how many people will read it, and «Enviársela a Luis» or «Cambiarla», which lets the person correct it there.
 
 ```html
 <dl class="x-change">

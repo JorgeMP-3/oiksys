@@ -5,64 +5,70 @@ description: Design or change a screen of OikSys (the portal, a page of an appli
 
 # Designing a screen of OikSys
 
-OikSys is where a company works: account managers, designers, shop assistants. They open it twenty times a day, between two other things, often on a phone. They are not programmers.
+OikSys is where a company works: account managers, designers, shop assistants. They open it twenty times a day, between two other things. They are not programmers.
 
-The screens made before this guide passed every test of contrast, size and scrolling, and nobody liked them. **The judge is a person who looks for three seconds.**
+**The computer comes first** (the owner, 30 December 2026). A screen is drawn at 1440 px, then for a laptop of 1280 and for a wide one, and last for the phone, as the version that fits.
+
+The screens before this guide passed every test and nobody liked them. **The judge is a person who looks for three seconds.**
 
 ## 1. Five lines before any code
 
-In your notes. If you cannot write them, read the data again.
+In your notes.
 
 1. **Who and when.** «Marta, account manager, two minutes before the client calls.»
-2. **The lead.** What matters most to them with today's data: a decision, something late, a change in a figure, the newest work. A fact («the poster is printed tomorrow»), not a section («Pieces»).
-3. **The picture.** What can be *seen*: a piece, a website, a place, a face. If the data has none, say so in the pull request: half of what this guide gives is lost without it.
-4. **The order.** Three or four things support the lead. The rest is only there to be found: small, at the end.
-5. **The page I refuse.** The one you would make without thinking, usually a title, a grey line and equal rows with an icon and «Abrir». And what you do instead.
+2. **The lead.** What matters most to them with today's data: a decision, something late, a change in a figure, the newest work. A fact («the poster is for tomorrow»), not a section («Pieces»).
+3. **The picture.** What can be *seen*: a piece, a website, a place, a face. If the data has none, say so in the pull request.
+4. **The order.** Three or four things support the lead. The rest is small, at the end.
+5. **The page I refuse.** The one you would make without thinking, usually a title, a grey line and equal rows with an icon and «Abrir».
 
-Sketch the first screen as boxes, twice, with a different shape of lead. Build the one where it is found faster.
+Sketch the first screen as boxes at 1440 × 900, twice, with a different shape of lead. Build the one where it is found faster.
 
 ## 2. What is decided here, and what only opens
 
-Nothing is built here that another program already does (the owner, 30 December 2026). So each thing is one of two:
+Nothing is built here that another program already does (the owner, 30 December 2026). So each thing is one of three:
 
-- **Decided here,** with its own buttons: answering a request of another area, yes or no to the exact change that an agent proposes, writing or confirming what is known of a client.
-- **Shown here, decided in its program:** a piece to approve, a task, an advert, a date. The same picture and sentence, and **one** button that says where it goes: «Verlo en Campañas». Never «Aprobar» if it only opens another program.
+- **Decided here:** answering a request of another area, yes or no to the exact change that an agent proposes, writing or confirming what is known of a client.
+- **Decided by an application of OikSys,** in the layer of move 4: it sends the picture and the words of its buttons, «Aprobar» among them, and keeps the permission and the record.
+- **Decided in an outside program:** the same picture and sentence, and **one** button that says where it goes, «Abrirla en Plane». Never «Aprobar» if it only opens another page.
 
-## 3. Seven moves
+## 3. Eight moves
 
-**1. One thing leads, by a lot.** At least twice the area of anything else, the only filled button and the only tinted ground. On a phone it comes first, and its picture leaves room for the sentence and the button without scrolling. If nothing is urgent, the newest work leads, just as large.
+**1. One thing leads, by a lot.** At least twice the area of anything else, on the only ground of strong colour. Its picture, its sentence and its button are seen without scrolling, also in a window 720 px high. If nothing is urgent, the newest work leads, just as large.
 
-**2. The work is seen.** A piece, a website or a product appears as its picture wherever it is named: big where it is decided, a tile in a group, never under 64 px in a list. In its true proportion, and never cropped where somebody has to approve it. Without a picture, draw its frame ([pieces.md](pieces.md)), smaller than the tiles that have one. Never a stock photo, a gradient or an invented image.
+**2. The work is seen.** A piece, a website or a product appears as its picture wherever it is named: big where it is decided, a tile in a group, never under 60 px in a list. In its true proportion, and never cropped where somebody has to approve it. Without a picture, draw its frame ([pieces.md](pieces.md)). Never a stock photo, a gradient or an invented image.
 
-**3. People have faces.** Who made it, who has it, who is waiting: a photo if there is one, initials if not, in a circle of 32 px or more, beside a sentence: «Nora espera tu respuesta desde ayer».
+**3. What waits stays beside what is open.** A list that does not move, 330 to 440 px wide, and what is chosen in it, large, changing in the same place. Once solved, the next one opens by itself. On the page of one thing, who it is stays still on one side, what is known of it on the other, and the work passes between.
 
-**4. The answer, not the door.** «Campañas · Abrir» fails when the data says «El cartel se imprime mañana». Ask of every link: could what is behind it be here, in one line? Then that line is the link.
+**4. A piece opens over the page,** nearly as large as the window, with what was said of it beside. «1 de 3» and ← → pass through the series, the version before is seen in the same place, and Esc leaves everything where it was. Never a new page to look at a picture.
 
-**5. Different things look different.** Pieces are tiles of mixed proportions. One figure is large, with its change in words, and the others half its size. Dates are a strip by day. What somebody said is a face, a sentence and a time. Facts are two plain columns, at the end. Places to go are one line of links. Two neighbouring blocks never share a form, and no more than five equal rows are in sight.
+**5. People have faces.** Who made it, who has it, who is waiting: a photo if there is one, initials for whoever prefers them, in a circle of 32 px or more, beside a sentence: «Nora espera tu respuesta desde ayer».
 
-**6. A button is a decision.** The whole row or tile is the link, without «Abrir», «Ver» or an arrow. A button is only for what changes something here, and for the lead. The same word twice in one view: take both out.
+**6. The answer, not the door.** «Campañas · Abrir» fails when the data says «El cartel es para mañana». Ask of every link: could what is behind it be here, in one line? Then that line is the link.
 
-**7. An empty place offers the next thing,** with its button, in the words of their work: «Nadie ha escrito aún qué le gusta a este cliente. **Escribirlo**». If they can do nothing there, leave the block out. What could not be read is not empty: say so, with «Reintentar».
+**7. Different things look different.** Pieces are rows of one height and mixed proportions. One figure is large, with its change in words. A day is a ruler of hours, with now marked. What somebody said is a face, a sentence and a time. A thing with neither picture nor face is its date, as the leaf of a calendar. Neighbouring blocks never share a form.
+
+**8. A button is a decision.** The whole row or tile is the link, without «Abrir», «Ver» or an arrow. A button is for what changes something, and for the lead, and has its key written on it. What it sends waits six seconds with «Deshacer», instead of asking «¿Seguro?», and says «Aprobado» only once it is.
+
+**An empty place offers the next thing,** in the words of their work: «Nadie ha escrito aún qué le gusta a este cliente. **Escribirlo**». If they can do nothing there, leave the block out. What could not be read is not empty: say so, with «Reintentar».
 
 ## 4. How it looks
 
 Size, space and ground make the structure. Lines are the last resort.
 
-- **Ground, not boxes.** The page is `--ok-surface`, the lead is tinted, and a group that must be apart sits on `--ok-surface-2`. No border round a group, no box in a box, no line between rows that have a picture or air between them.
-- **Uneven space.** 8 or 12 px inside a group, 48 between groups. The same gap everywhere looks like a form.
-- **What is read is 16 px,** and its second line 14, in `--ok-fg-2`. 12 is only for the time of something. A lot of small grey text is explaining: delete it.
-- **One strong voice.** The heavy, wide Archivo is for the name of the page and the lead, up to 40 px. The titles of sections are quiet: 18 px, weight 650, normal width. No labels in capitals. JetBrains Mono only in codes.
-- **The blue of the brand, large and once in each screen:** the ground of the lead, full or soft, whichever makes its picture stand out. In dark, always soft. None of it in a list, a form or Administración.
+- **Ground, not boxes.** A column or a band of colour that reaches the edges, not a card. No border round a group, and no box in a box.
+- **The whole width.** On a computer, two or three unequal columns, with the lead in the widest. A wide screen gets larger work, not larger margins. Never rows beside an empty half. On a phone, one column: the lead, what waits, the rest.
+- **Uneven space.** 8 or 12 px inside a group, 48 between groups.
+- **What is read is 16 px,** and its second line 14, in `--ok-fg-2`. A lot of small grey text is explaining: delete it.
+- **One strong voice.** The heavy, wide Archivo is for the name of the page and the lead: 40 to 90 px on a computer, up to 44 on a phone. The titles of sections stay under 30. No labels in capitals. JetBrains Mono only in codes.
+- **The blue of the brand, large and once in each screen:** the ground of the lead. The page of a client has the colour of the client in its place. None of it in a list, a form or Administración.
 - **Little colour besides.** The links of a row have the colour of the text. Green, amber and red only say how something is, with the word beside. Icons, only where there is no picture, face or figure.
-- **The whole width.** On a computer, two unequal columns, about 2 to 1, or a lead across the page and columns under it. Never rows beside an empty half. On a phone, one column in the same order, and tiles that scroll sideways with the next one half seen.
-- **Movement** only answers a press.
 - **Square corners, and no colour, font or shadow by hand.** They come from the tokens, which a page reads and never defines. Changing them is for the owner.
 
 ## 5. People and agents
 
 Which of the two did it must be plain before reading. **A person is a circle,** with a face. **An agent is a square** with the agents' piece of the OikSys mark: never a photo, a human name, a robot or a star. It carries the small face of its person, and in words, «El agente de Marta».
 
-What it did goes among what people did, not in a section «IA». What it asks for is the exact change: what there is beside what there would be, the word «Propuesta» and two buttons, «Aceptar el cambio» and «No».
+What it did goes among what people did, not in a section «IA». What it asks for comes ready: the answer already written, with who said it and when, to send or change in place; or what there is beside what there would be. As the lead of Inicio, on black.
 
 ## 6. Words
 
@@ -76,17 +82,17 @@ In Spanish, short, as one colleague would say it to another.
 
 ## 7. Look before you deliver
 
-Open it with data that looks real, at 1440 and 390 px, light and dark. Take the picture and look at *the picture*, not the code.
+Open it with data that looks real, at 1440 × 900 first, then 1280 × 720, 1920 and 390 px. Look at *the picture*, not the code. Then use it with the keyboard alone.
 
-1. **Three seconds.** Reduce it to a quarter. Is what you see first the lead of your five lines? If not, make it bigger or the rest quieter.
+1. **Three seconds.** Reduce it to a quarter. Is what you see first the lead of your five lines?
 2. **Without reading.** Blur it. Can you still tell what this company does? All grey bars: the pictures and the forms are missing.
 3. **Another client.** Change the name at the top. If the page is still true, it says nothing about this one.
 4. **Take one away:** the weakest icon, grey sentence, line or box. There is always one.
 5. **Would they turn the screen towards their client?** Change what would embarrass them.
 
-Then the floor: focus in sight, 44 px to touch, `alt` that says what is seen, contrast, long names, no picture, and none, one and forty things.
+Then the floor: light and dark, movement that only answers a press, focus in sight, 44 px to touch, `alt` that says what is seen, contrast, long names, no picture, and none, one and forty things.
 
-Correct the worst and take the picture again, **at least once.** The first version is nearly always the page you refused.
+Correct the worst and take the picture again, **at least once.**
 
 ## Only when you need it
 
@@ -94,6 +100,6 @@ Correct the worst and take the picture again, **at least once.** The first versi
 - [pieces.md](pieces.md), to write its CSS: sizes, classes and the pieces that the frame lacks.
 - [people-and-agents.md](people-and-agents.md), if something on it was done or asked by an agent.
 
-**Keeping it.** Whoever changes how OikSys looks changes this guide in the same pull request. When the owner does not like something, the rule that avoids it comes in here and a weaker one goes out, to stay at about 1,500 words.
+**Keeping it.** Whoever changes how OikSys looks changes this guide in the same pull request. When the owner does not like something, the rule that avoids it comes in here and a weaker one goes out, to stay under 1,650 words.
 
-**Where it comes from.** Ideas, without their text, of two skills: [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design), Anthropic, Apache-2.0, and [`interface-design`](https://github.com/Dammyjay93/interface-design), Damola Akinleye, MIT.
+**Where it comes from.** Ideas, without their text, of [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design), Anthropic, Apache-2.0, and [`interface-design`](https://github.com/Dammyjay93/interface-design), Damola Akinleye, MIT. Moves 3, 4 and 8, from Basecamp, ClickUp, Frame.io, Attio and Orca, seen on a computer.
