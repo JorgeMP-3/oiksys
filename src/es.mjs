@@ -6,6 +6,7 @@ export default {
     title: (version) => `Estás probando la versión ${version}.`,
     text: "Esta página solo la abre quien administra. Lee con tus permisos.",
     back: "Volver a Herramientas",
+    toTurn: "Volver a «Te toca»",
   },
   viewBlocks: {
     notices: "Avisos",

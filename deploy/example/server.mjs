@@ -24,7 +24,7 @@ import { CSP } from "../../src/serve.mjs";
 import { INSTALLATION } from "../../src/installation.mjs";
 import { bff, toolManifest, publishTool, ANA, BEA, OWNER, GUEST } from "../../test-support/tools.mjs";
 import { keepWritten } from "./kept.mjs";
-import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
+import { accounts, directory, ids, makers, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
 import { writeFrame } from "../../src/frame-person.mjs";
 import { workRoutes } from "../work-routes.mjs";
 import { ADVERTS, FIGURES, workDemo } from "../work-demo.mjs";
@@ -313,7 +313,7 @@ function issues(path, query, data, person) {
 
 let newsMode = "vacio", viewsMode = "no", publishedMode = "ok";
 // What the server was started with (startExample).
-const options = { signIn: false, person: ANA, roles: accounts };
+const options = { signIn: false, person: ANA, roles: { ...accounts, nora: makers.nora.id } };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
 let transport, work, webs, admin, kept = null;
@@ -577,6 +577,8 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   kept = dataDir ? await keepWritten(f.server.db, dataDir) : null;
   webs = await websDemo({ server: f.server, base: f.base, ids, projects: PROJECTS, owner: OWNER });
   await agencyAdmin(f.server, ids);
+  // With the address that their sign-in brings, by which what is returned to whoever made a tool reaches them.
+  for (const { id, email } of Object.values(makers)) await f.server.db.run("UPDATE oiksys_identities SET email=$2, email_verified_at=$3 WHERE user_id=$1", [id, email, Date.now()]);
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids,
     configure, mode: sourceMode, extra: clientBlocks(clients) });
   return { ...await listenDemo(answer, port, host, closers), repositories: beside?.address ?? null };

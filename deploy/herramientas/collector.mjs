@@ -133,7 +133,9 @@ async function collect(dir, source, now, storage, verify) {
 }
 
 // Started by itself, it waits for «look now» in a private socket. It answers how it went, and never with what.
-export async function serve({ dir, address, key, socket, api, lab = false }) {
+// `every`: how often it looks by itself, in milliseconds. A company asks its host every five minutes; the example has it in
+// this same computer, and does not make anybody wait.
+export async function serve({ dir, address, key, socket, api, lab = false, every = api ? 300_000 : 0 }) {
   const source = repositories({ address, key, ...(api ? { fetchImpl: gitApi(api, lab) } : {}) });
   let looking = null;
   const refresh = () => looking ??= look({ dir, source, verify: api ? rebuild : undefined }).catch(() => ({ state: "failed" })).finally(() => { looking = null; });
@@ -143,8 +145,8 @@ export async function serve({ dir, address, key, socket, api, lab = false }) {
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ state }));
   });
   await listen(server, socket);
-  if (api) {
-    const timer = setInterval(refresh, 300_000).unref();
+  if (every) {
+    const timer = setInterval(refresh, every).unref();
     server.once("close", () => clearInterval(timer));
     void refresh();
   }
@@ -159,7 +161,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     if (!info.isFile() || (info.mode & 0o077)) throw new Error("private_key_file_required");
     const key = (await readFile(file, "utf8")).trim();
     if (!key) throw new Error("empty_key_file");
-    await serve({ dir, address, key, socket, api: process.env.OIKSYS_GIT_SOCKET, lab: process.env.LAB === "1" });
+    await serve({ dir, address, key, socket, api: process.env.OIKSYS_GIT_SOCKET, lab: process.env.LAB === "1",
+      ...(process.env.OIKSYS_COLLECTOR_EVERY_SECONDS && !process.env.OIKSYS_GIT_SOCKET ? { every: 1000 * Number(process.env.OIKSYS_COLLECTOR_EVERY_SECONDS) } : {}) });
     console.log("collector ready");
   } catch (error) { console.error(/^[a-z_]+$/.test(error.message) ? error.message : "collector_failed"); process.exit(1); }
 }

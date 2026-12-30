@@ -316,7 +316,7 @@ const boxOf = (manifest, config) => `<iframe data-caja data-src="${esc(manifest.
 /** The page the build left for tools (toolPage, src/render-layout.mjs), with this one. The menu is written afterwards. */
 export const toolInFrame = (html, manifest, config, before = "") => html.replaceAll("[[title]]", () => esc(manifest.titulo)).replace("[[tool]]", () => esc(manifest.nombre)).replace("<!--ok:box-->", () => before + boxOf(manifest, config));
 /** What goes above the box while a version is being tried (handed-in.mjs): which one it is, and the way back. */
-export const trialNotice = version => `<p class="caja-prueba"><b>${esc(es.trial.title(version))}</b> <span>${esc(es.trial.text)}</span> <a class="ok-btn is-sm" href="/next/herramientas/">${esc(es.trial.back)}</a></p>
+export const trialNotice = (version, turn = null) => `<p class="caja-prueba"><b>${esc(es.trial.title(version))}</b> <span>${esc(es.trial.text)}</span> <a class="ok-btn is-sm" href="${turn ? `/next/?abre=${encodeURIComponent("handed:" + turn)}` : "/next/herramientas/"}">${esc(turn ? es.trial.toTurn : es.trial.back)}</a></p>
 `;
 // The page of the shell for a tool: the usual bar (oiksys-shell.v1, through shell.js) and the box. No design.
 export function toolPage(manifest, config) {

@@ -16,7 +16,7 @@ import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { build } from "../test-support/build.mjs";
 import { gitHost } from "../test-support/git-host.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { ANA, BEA, OWNER, bff } from "../test-support/tools.mjs";
+import { ANA, BEA, GUEST, OWNER, bff } from "../test-support/tools.mjs";
 
 const KEY = "synthetic-key-of-the-collector", API = "/api/admin/handed-in", STUDIO = "00000000-0000-4000-8000-000000000009", ADMIN = "00000000-0000-4000-8000-000000000008";
 const manifest = (name, version, more = {}) => JSON.stringify({ schema: "oiksys-modulo.v1", nombre: name, titulo: `Título de ${name}`, descripcion: "Lo que hace, inventado.", tipo: "herramienta-ligera", ruta: `/m/${name}/`, version,
@@ -51,7 +51,7 @@ async function start(t) {
     if (operation.command === "activate") activated.push(operation.version);
     return publishCopy(() => env)(operation);
   } };
-  env = await bff(t, { dist: join(built, "dist"), members: { [STUDIO]: 15, [ADMIN]: 15 }, collector });
+  env = await bff(t, { dist: join(built, "dist"), members: { [STUDIO]: 15, [ADMIN]: 15 }, names: { [STUDIO]: "Nora de Estudio" }, collector });
   for (const id of [STUDIO, ADMIN]) await env.server.roleStore.seen({ id, display_name: "Persona", is_guest: false });
   await env.server.db.run("INSERT INTO role_assignments VALUES ($1,'studio',$3,0), ($2,'admin',$3,0)", [STUDIO, ADMIN, OWNER]);
   const as = async (id) => {
@@ -237,6 +237,70 @@ test("an update for other roles says who stops having it and who begins, and pre
   assert.equal((await olga.publish(bosses)).status, 200);
   const nobody = await next("0.6.0", to("inventado"));
   assert.deepEqual([nobody.state, rowOf(nobody).publish], ["refused", null]);
+});
+
+/** Somebody who signs in with that address, as the company knows them. */
+const signsInWith = async (db, id, email) => {
+  await db.run("INSERT INTO oiksys_users VALUES ($1,$1,'active',0)", [id]);
+  await db.run("INSERT INTO oiksys_identities (issuer,subject,user_id,created,email,email_verified_at) VALUES ('https://id.example',$1,$1,0,$2,0)", [id, email]);
+};
+const TURN = "/api/bff/v1/handed-in";
+test("it waits in Inicio of whoever administers, and what is returned is read only by the one who made it, until another version comes", { timeout: 120_000 }, async (t) => {
+  const { hand, env, as } = await start(t), db = env.server.db, olga = await as(OWNER), ana = await as(ANA), maker = await as(STUDIO), admin = await as(ADMIN);
+  const turn = async (who) => { const r = await who.get(TURN); assert.equal(r.status, 200); return r.json(); }, titles = (list) => list.map((one) => one.title);
+  await signsInWith(db, STUDIO, "nora@oiksys.example");
+  await hand("gasto", "0.1.0", files("gasto", "0.1.0", "x", { titulo: "Gasto" })); await hand("ajena", "0.1.0", files("ajena", "0.1.0", "x", { titulo: "Ajena", dueno: { nombre: "Nora Ejemplo", correo: "otra@oiksys.example" } }));
+  const tools = (await olga.look()).tools, of = (name) => tools.find((tool) => tool.name === name), spending = of("gasto");
+  // By the name that the company has for them, and not by the one in the tool.
+  assert.deepEqual([spending.reader, of("ajena").reader, spending.returned], [{ state: "one", id: STUDIO, name: "Nora de Estudio" }, { state: "nobody" }, null]);
+  assert.deepEqual(titles((await turn(olga)).arrived), ["Ajena", "Gasto"]); assert.equal((await turn(admin)).arrived.length, 2);
+  for (const who of [ana, maker]) assert.deepEqual(await turn(who), { schema_version: "oiksys-handed-in.v1", returned: [], arrived: [] }, "nobody else is told what has arrived");
+  assert.deepEqual([(await env.request(TURN)).status, (await (await as(GUEST)).get(TURN)).status, (await olga.get(TURN + "?de=otro")).status], [401, 403, 400]);
+
+  const body = { repository: spending.repository, digest: spending.digest, reason: "  Falta el mes.\r\nY el total.  ", reader: STUDIO }, back = (who, more) => who.post(API + "/return", { ...body, ...more }), kept = () => db.query("SELECT * FROM oiksys_tool_returns");
+  for (const who of [ana, maker]) assert.equal((await back(who)).status, 403, "only whoever administers returns");
+  assert.equal((await olga.post(API + "/return", body, { "x-csrf-token": "no" })).status, 403);
+  for (const [more, error] of [[{ reason: " " }, "invalid_reason"], [{ reason: "x".repeat(1001) }, "invalid_reason"], [{ reason: "a\u0000b" }, "invalid_reason"], [{ reader: "Nora" }, "invalid_return"], [{ digest: "x" }, "invalid_return"], [{ to: ANA }, "invalid_return"]]) assert.deepEqual(await back(olga, more), { status: 400, body: { error } });
+  // Who would read it is another by now, whatever the request says.
+  for (const reader of [null, ANA]) assert.deepEqual(await back(olga, { reader }), { status: 409, body: { error: "reader_changed" } });
+  assert.deepEqual(await kept(), []);
+  assert.deepEqual(await back(olga), { status: 200, body: { version: "0.1.0", reader: "Nora de Estudio" } });
+  assert.deepEqual(await back(admin), { status: 409, body: { error: "already_returned" } });
+
+  assert.deepEqual(titles((await turn(olga)).arrived), ["Ajena"]);
+  const [note] = (await turn(maker)).returned;
+  assert.deepEqual([note.title, note.version, note.reason], ["Gasto", "0.1.0", "Falta el mes.\nY el total."]);
+  assert.deepEqual([(await turn(ana)).returned, (await turn(olga)).returned], [[], []], "nobody else reads it there");
+  assert.deepEqual([(await maker.get(API)).status, (await maker.get(spending.open)).status, (await maker.publish(spending)).status, await maker.menu()], [403, 404, 403, []], "it gives no permission");
+  const card = (await (await olga.get(API)).json()).tools.find((tool) => tool.name === "gasto"), row = rowOf(card);
+  assert.equal(row.badge[0], "Devuelta"); assert.match(row.lines.join(), /Nora de Estudio lee el motivo.*Falta el mes/s); assert.ok(row.publish, "returned is not refused");
+
+  // Without somebody to read it, the reason stays on the card.
+  assert.equal((await back(olga, { repository: of("ajena").repository, digest: of("ajena").digest, reader: null, reason: "No es para Paid" })).status, 200);
+  assert.match(rowOf((await (await olga.get(API)).json()).tools.find((tool) => tool.name === "ajena")).lines.join(), /pásale tú el motivo.*No es para Paid/);
+
+  // The next version starts the same way, and the note leaves by itself. The one before can no longer be returned.
+  await hand("gasto", "0.2.0", files("gasto", "0.2.0", "y", { titulo: "Gasto" }));
+  const next = (await olga.look()).tools.find((tool) => tool.name === "gasto");
+  assert.deepEqual([next.returned, (await turn(maker)).returned, titles((await turn(olga)).arrived)], [null, [], ["Gasto"]]);
+  assert.deepEqual(await back(olga), { status: 409, body: { error: "another_version" } });
+  // Returned, and published after all: it stops waiting for both. What is published is not returned.
+  assert.equal((await back(olga, { digest: next.digest })).status, 200); assert.equal((await turn(maker)).returned.length, 1);
+  assert.equal((await olga.publish(next)).status, 200);
+  assert.deepEqual([(await turn(maker)).returned, (await turn(olga)).arrived], [[], []]);
+  assert.deepEqual(await back(olga, { digest: next.digest }), { status: 409, body: { error: "already_published" } });
+
+  // Two people with that address: nobody knows which one. Somebody who has left reads nothing.
+  await hand("gasto", "0.3.0", files("gasto", "0.3.0", "z"));
+  await db.run("INSERT INTO oiksys_users VALUES ($1,$1,'active',0)", [BEA]);
+  await db.run("INSERT INTO oiksys_identities (issuer,subject,user_id,created,email,email_verified_at) VALUES ('https://other.example','bea',$1,0,'nora@oiksys.example',0)", [BEA]);
+  const reader = async () => (await olga.look()).tools.find((tool) => tool.name === "gasto").reader;
+  assert.deepEqual(await reader(), { state: "many" });
+  await db.run("UPDATE oiksys_users SET status='disabled'");
+  assert.deepEqual(await reader(), { state: "nobody" });
+  // Without a collector there is nothing, and nobody is asked.
+  const without = await bff(t, { dist: join(built, "dist") });
+  assert.equal((await without.request(TURN, await without.signIn(OWNER))).status, 404);
 });
 
 // A host that answers what each test says. `on`: the answer of one repository to one question, before the ordinary one.

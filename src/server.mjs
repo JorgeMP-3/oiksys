@@ -69,7 +69,7 @@ import { createMcpPersonService } from "./identity/mcp-person.mjs";
 import { createDirectoryService } from "./directory.mjs";
 import { JevStore, createJevService } from "./jev.mjs";
 import { EventsStore, createEventsService } from "./events.mjs";
-import { HandedIn, TRIAL, accessOf, handedInRoute, handleHandedIn } from "./handed-in.mjs";
+import { HandedIn, TRIAL, TURN, accessOf, handedInRoute, handleHandedIn } from "./handed-in.mjs";
 import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, trialNotice, mayUse } from "./tools.mjs";
 import { INSTALLATION, SERVICES, builtNoun } from "./installation.mjs";
 import { TeamActions } from "./team-actions.mjs";
@@ -797,7 +797,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       () => useViews ? views.menuOrder(user) : undefined);
     return personMenu({ matrix, user, see: id => id === "webs" ? webAccess : roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
-      events: config.events, gallery: Boolean(publishedTools), proposals: Boolean(proposals), noun: company.live().noun, ...own });
+      events: config.events, gallery: Boolean(publishedTools), proposals: Boolean(proposals), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
   }
   const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.search,
@@ -932,7 +932,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const manifest = { ...bundle.manifest, id: digest, ruta: base };
       const own = { ...boxConfig(manifest, await currentBoxCatalogue()), acceso: accessOf(digest) };
       res.setHeader("Content-Security-Policy", toolPageCsp(CSP, PUBLIC_ORIGIN, `${name}/~${digest}`));
-      const html = Buffer.from(renderFrame(toolInFrame(built, manifest, own, trialNotice(manifest.version)), page));
+      const html = Buffer.from(renderFrame(toolInFrame(built, manifest, own, trialNotice(manifest.version, new URL(req.url, "http://localhost").searchParams.get("desde") === "inicio" ? digest : null)), page));
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length, "cache-control": "private, no-store" });
       return res.end(req.method === "HEAD" ? undefined : html);
     }
@@ -1883,7 +1883,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))), publishedTools);
           return json(res, result.status, result.body);
         }
-        // The tools the team has handed in: seeing them, looking again, and publishing one (oiksys-handed-in.v1).
+        // What waits in Inicio of the tools that have been handed in, for each person (oiksys-handed-in.v1).
+        if (path === TURN) {
+          if (!handedIn) throw new OAuthError(404, "not_found");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, await handedIn.turn(identity));
+        }
+        // The tools the team has handed in: seeing them, looking again, publishing one and returning it (oiksys-handed-in.v1).
         if (handedInRoute(path)) {
           if (url.search) throw new OAuthError(400, "invalid_request");
           res.setHeader("Cache-Control", "no-store");
