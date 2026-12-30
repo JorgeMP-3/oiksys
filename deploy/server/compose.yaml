@@ -45,7 +45,7 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/admin
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
     # Compiling Authentik's large policy queries costs more than reading these small tables.
-    command: [postgres, -c, jit=off, -c, log_min_error_statement=panic, -c, log_statement=none]
+    command: [postgres, -c, jit=off, -c, log_min_error_statement=panic, -c, log_statement=none, -c, log_error_verbosity=terse]
     secrets:
       - admin
       - {source: pg_iam, target: iam}
