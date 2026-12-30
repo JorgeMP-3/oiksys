@@ -600,7 +600,8 @@ Then, in this order:
 1. In **Administración**, whoever is going to use it needs **Buzón → Conectar mi correo y leerlo con mi agente**.
 2. Each person opens **Buzón**, makes a key in their mail with the steps it shows, and pastes it.
 3. In **Mi perfil → Tu agente** they allow their agent to read it. Without that yes, the agent reads nothing.
-4. For a mailbox that several people read, such as `info`, whoever administers connects it at the end of the same page and says who reads it.
+4. For draft replies, also grant **Buzón → Responder desde mi buzón tras revisar cada respuesta** and writing through the connector. On a writing connection allow preparing replies in **Mi perfil → Tu agente**. A draft can be read and discarded in Inicio. Sending is not connected yet.
+5. For a mailbox that several people read, such as `info`, whoever administers connects it at the end of the same page and says who reads it.
 
 **Nobody else reads the mailbox of a person,** and neither does whoever administers. It ends at once when the person presses **Desconectar**, when their agent is cut or when they lose the permission.
 What nobody can promise from here: a key of IMAP opens the whole mailbox. That OikSys only reads is a limit of OikSys, and the page says so. Taken away here, the key still works in the mail until it is deleted there.

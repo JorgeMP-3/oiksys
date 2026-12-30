@@ -51,10 +51,16 @@ function turns(most) {
   };
 }
 // The last thing said about each question of a list, `l`. Whether it waits for who asked, as `turnOf` says it. And whether an agent of a person has prepared something to say.
-export const LAST = "LEFT JOIN LATERAL (SELECT position, person, body, at FROM oiksys_request_messages m WHERE m.request_id = r.id AND m.sent ORDER BY m.position DESC LIMIT 1) l ON true";
+export const LAST = "LEFT JOIN LATERAL (SELECT id, position, person, body, at FROM oiksys_request_messages m WHERE m.request_id = r.id AND m.sent ORDER BY m.position DESC LIMIT 1) l ON true";
 export const ASKED_BACK = "l.person <> r.asked_by AND l.position > r.seen_message";
 const OWN = person => `EXISTS (SELECT 1 FROM oiksys_request_messages o WHERE o.request_id = r.id AND o.person = ${person} AND NOT o.sent AND o.body IS NOT NULL)`;
 const refusedAsUnknown = error => { if (error instanceof ContextError) fail(404, "not_found"); throw error; };
+
+// The same decision for Inicio and the mail. A reply still with its agent is never a reason to write.
+export function areaTurn(row, person, edits, confirms) {
+  const can = confirms.has(row.client_id) && (row.draft_id !== null ? mayConfirm({ confirm: true }, person, row.drafted_by) : row.has_texts) || edits.has(row.client_id) && row.draft_id === null;
+  return can && (turnOf(row, row.person && row) === "area" || row.draft_id !== null && row.drafted_at >= row.said_at);
+}
 
 export class RequestStore {
   /** areas: the roles of the installation, `[{ id, label }]`, without the guests. */
@@ -195,9 +201,7 @@ export class RequestStore {
       const back = await select(`r.asked_by=$4 AND r.answered_by IS NULL AND (${ASKED_BACK} OR ${OWN("$4")})`, [null, null], [">", "ASC"], reads, me.id), every = [...mine, ...theirs, ...prepared, ...back];
       const who = await this.context.people(tx, every.flatMap(row => [row.asked_by, row.drafted_by, row.answered_by, row.person])), about = await this.existing(tx, every.flatMap(row => [row.about, row.text_id]));
       // Whether somebody of the area can take it further now: write the answer, approve the draft there is, or say that a text already answers.
-      const can = row => confirms.has(row.client_id) && (row.draft_id !== null ? mayConfirm({ confirm: true }, me.id, row.drafted_by) : row.has_texts) || edits.has(row.client_id) && row.draft_id === null;
-      // After asking back there is nothing to do, but with an answer that was written since: that one is for whoever approves.
-      const theirTurn = row => (turnOf(row, row.person && row) === "area" || row.draft_id !== null && row.drafted_at >= row.said_at) && can(row);
+      const theirTurn = row => areaTurn(row, me.id, edits, confirms);
       const view = row => ({ ...this.base(row, { id: row.client_id, name: row.client_name }, who, about), turn: turnOf(row, row.person && row), prepared_message: row.to_say,
         last: row.person && { by: who(row.person), at: iso(row.said_at), text: row.body },
         your_turn: row.answered_by === null && (row.to_say || (row.asked_by === me.id ? turnOf(row, row.person && row) === "asker" : theirTurn(row))),
