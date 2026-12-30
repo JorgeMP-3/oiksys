@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, applicationRows, byClient, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, placeOf, proposalRows, receptionRows, signalRows, taskRows, unclear } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, placeOf, receptionRows, signalRows, taskRows, unclear } from "../public/_frame/v1/home-model.js";
 import { refsOf } from "../public/_frame/v1/client-id.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -10,23 +10,6 @@ import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
 const tasks = (...items) => taskRows({ schema_version: "nexo-plan.v1", items: items.map((own) => ({ source: { section: "hoy" }, title: "Entregar", href: "/demo/1", ...own })) }, { link });
-
-test("a task proposal identifies its agent, marks an unverified name and bounds what is drawn", () => {
-  const agent = (program, verified) => proposalRows({ proposals: [{ id: "p", at: now.toISOString(), program, verified,
-    client: { id: "c", name: "Escuela" }, title: "Llamar", revision: "r", state: "Pendiente", result: "prepared", action: "plane-tasks.finish@1" }] })[0].proposal.program;
-  assert.equal(agent("Mateo Lino"), "Agente · Nombre sin comprobar · «Mateo Lino»");
-  assert.equal(agent("Mateo Lino", true), "Agente · «Mateo Lino»");
-  assert.equal(agent("A" + "\u0303".repeat(270) + "\u202e", false), "Agente · Nombre sin comprobar · «A\u0303\u0303»");
-  assert.equal(agent("W".repeat(300), false), "Agente · Nombre sin comprobar · «" + "W".repeat(59) + "…»");
-});
-
-test("a stopped proposal shows the reason and remains open for its person", () => {
-  const [waiting] = proposalRows({ proposals: [{ id: "p", at: now.toISOString(), program: "Assistant", disabled: true,
-    client: { id: "c", name: "Escuela" }, title: "Llamar", revision: "r", state: "Pendiente", result: "prepared", action: "plane-tasks.finish@1" }] });
-  assert.equal(waiting.proposal.disabled, true);
-  assert.match(waiting.label, /Plane desactivado/);
-  assert.equal(waiting.waits, true);
-});
 
 test("a task opens where it lives, whatever its answer says: OikSys changes nothing in Plane", () => {
   assert.deepEqual(tasks({}, { id: "t1", revision: 1, can: ["done", "assign"] }).map((row) => [row.actions, row.href]), [[["openPlane"], "https://plane.example/demo/1"], [["openPlane"], "https://plane.example/demo/1"]]);

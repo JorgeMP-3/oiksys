@@ -13,9 +13,17 @@ const over = (first, second, state = "ended") => ({ ...waiting({ state }), ...be
 const done = { state: "done", made: 2, outcome: ["done", "done"], reason: null };
 const rowsOf = (...lists) => changeRows({ proposals: lists });
 
+test("a list says which agent prepared it, marks a name that nobody has checked and bounds what is drawn", () => {
+  const agent = (program, verified) => rowsOf(waiting({ program, verified }))[0].proposal.program;
+  assert.equal(agent("Mateo Lino"), "Agente · Nombre sin comprobar · «Mateo Lino»");
+  assert.equal(agent("Mateo Lino", true), "Agente · «Mateo Lino»");
+  assert.equal(agent("A" + "\u0303".repeat(270) + "\u202e", false), "Agente · Nombre sin comprobar · «A\u0303\u0303»");
+  assert.equal(agent("W".repeat(300), false), "Agente · Nombre sin comprobar · «" + "W".repeat(59) + "…»");
+});
+
 test("a list waits in «Te toca» while there is something to say or to do, and once it is whole it is a notice", () => {
   const said = (one) => { const { mine, arrived } = listsOf(rowsOf(one)); return [mine.map(({ id }) => id).join() || (arrived.length ? "arrived" : ""), ...[...mine.flatMap(({ rows }) => rows), ...arrived].map(({ label, title, context, actions }) => [label, title, context, actions.join()])]; };
-  const title = "Copiar «Cartel» a 2 clientes";
+  const title = "Cartel, para dos clientes más";
   assert.deepEqual(said(waiting()), ["today", ["Copia preparada", title, "4 tareas · Benimar y Cierzo", "review"]]);
   assert.deepEqual(said(over(done, { state: "waiting", made: 1, outcome: ["done", "none"], reason: null }, "approved")), ["today", ["En marcha", title, "3 de 4 tareas creadas · Benimar y Cierzo", "see"]]);
   assert.deepEqual(said(over(done, { state: "stopped", made: 0, outcome: ["none", "none"], reason: "changed" })), ["today", ["Sin terminar", title, "2 de 4 tareas creadas · Benimar y Cierzo", "see"]]);
@@ -24,12 +32,12 @@ test("a list waits in «Te toca» while there is something to say or to do, and 
   for (const what of ["differs", "unknown"]) assert.equal(said(over(done, { ...done, outcome: ["done", what] }))[0], "today");
   assert.deepEqual(said(waiting({ disabled: true }))[1].slice(0, 2), ["Plane desactivado para agentes", title]);
   // A client that they no longer have, and a change that no word here knows.
-  assert.deepEqual(said({ ...over(done, { client: null, items: null, state: "stopped", made: 1, outcome: ["done", "none"], reason: "client" }), subject: null })[1].slice(1, 3), ["Copiar una pieza a 2 clientes", "3 de 4 tareas creadas · Benimar"]);
+  assert.deepEqual(said({ ...over(done, { client: null, items: null, state: "stopped", made: 1, outcome: ["done", "none"], reason: "client" }), subject: null })[1].slice(1, 3), ["Una pieza, para dos clientes más", "3 de 4 tareas creadas · Benimar"]);
   // Many tasks of one client: each one is a part, and the client is said once.
   const each = (operation) => said(waiting({ operation, subject: "Medir el alero", parts: ["Medir el alero", "Pedir la chapa"].map((title) => part("a", "Benimar", { things: 1, items: [item(title)], without: [] })) }))[1].slice(0, 3);
-  assert.deepEqual(each("plane-tasks.finish@2"), ["Tareas para terminar", "Terminar 2 tareas", "2 tareas · Benimar"]);
-  assert.deepEqual(each("plane-tasks.handover@2"), ["Tareas para pasar", "Pasar 2 tareas", "2 tareas · Benimar"]);
-  assert.deepEqual(said(waiting({ operation: "otra.cosa@1", parts: [part("a", "Benimar")] }))[1].slice(0, 3), ["Cambios preparados", "«Cartel» en 1 cliente", "2 cambios · Benimar"]);
+  assert.deepEqual(each("plane-tasks.finish@2"), ["Tareas para terminar", "Terminar dos tareas", "2 tareas · Benimar"]);
+  assert.deepEqual(each("plane-tasks.handover@2"), ["Tareas para pasar", "Pasar dos tareas a Mateo", "2 tareas · Benimar"]);
+  assert.deepEqual(said(waiting({ operation: "otra.cosa@1", parts: [part("a", "Benimar")] }))[1].slice(0, 3), ["Cambios preparados", "Cartel, en Benimar", "2 cambios · Benimar"]);
 });
 
 test("nothing is believed of an answer that is not one, and a character that is not seen does not reach the page", () => {
@@ -37,7 +45,7 @@ test("nothing is believed of an answer that is not one, and a character that is 
     { proposals: [waiting({ parts: [part("a", "B", { client: null })] })] }, { proposals: [over(done, { ...done, outcome: ["yes", "done"] })] },
     { proposals: [waiting({ parts: [part("a", "B", { items: [item("one", ["Mateo"]), item("two")] })] })] }, { proposals: [{ ...over(done, done), yes_at: undefined }] }, { proposals: [{ ...over(done, done), begins_at: "soon" }] }]) assert.throws(() => changeRows(wrong), { message: "proposals_invalid" });
   const [row] = rowsOf(waiting({ subject: "Car\u202Etel\nx", parts: [part("a", "Benimar", { text: "uno\ndos\u200B\u0007", items: [item("a\u2066b", [person("Ma\u200Dteo", "p1", { src: "/photo", version: 2 })]), item("c")] })] }));
-  assert.equal(row.title, "Copiar «Car tel x» a 1 cliente");
+  assert.equal(row.title, "Car tel x, para Benimar");
   assert.deepEqual([row.list.parts[0].text, row.list.parts[0].items[0].title, row.list.parts[0].items[0].who], ["uno\ndos  ", "a b", [{ name: "Ma teo", id: "p1", photo: { src: "/photo", version: 2 } }]]);
 });
 
