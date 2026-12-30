@@ -30,11 +30,11 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
   const faceOf = (person, size) => face(people && person?.id ? people.of(person) : { name: person?.display_name }, size);
 
   // ── Whose turn it is ──
-  /** In words, and since when: `[whose, what is known of it]`. */
-  function turnOf(request) {
+  /** In words, and since when: `[whose, what is known of it]`. `short`: where there is little room. */
+  function turnOf(request, short = false) {
     const { asks, keep, mine, other, last, theirs } = whereOf(request, me), who = call(other, request), asked = ago(request.asked_at), lately = last && ago(last.at), seen = request.seen_at;
     if (keep) return [L.turn.you, seen ? L.turn.saw(who) : L.turn.keep];
-    if (mine) return asks ? (asksBack(last) ? [L.turn.you, L.turn.more(who, lately)] : [L.turn.replied(who), L.turn.yours(asked)]) : [L.turn.you, seen ? L.turn.saw_(who) : theirs ? L.turn.back(who, asked, lately) : L.turn.asked(who, asked)];
+    if (mine) return asks ? (asksBack(last) ? [L.turn.you, L.turn.more(who, lately)] : [L.turn.replied(who), L.turn.yours(asked)]) : [L.turn.you, seen ? L.turn.saw_(who) : theirs ? (short ? L.turn.again(who, lately) : L.turn.back(who, asked, lately)) : L.turn.asked(who, asked)];
     return [!asks || other ? L.turn.them(who) : L.turn.area, asks && seen ? L.turn.youSaw(ago(seen)) : !last ? L.turn.yours(asked) : last.by.id === me ? L.turn.sent(lately) : L.turn.wrote(call(last.by, request), lately)];
   }
   /** The other side of it: with whom they speak, or this person while nobody has said anything. */
@@ -53,12 +53,17 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
       <p class="ok-talk-text">${together(text)}</p>${more}</div></li>`;
   }
   const question = (request) => one({ by: request.asked_by, at: request.asked_at, text: request.question, program: request.asked_program }, request);
+  /** Whether the last thing said may be the answer: the area said it, it asks nothing and nobody has written what is kept. */
+  function closes(request, { changed } = {}) {
+    const { asks, theirs, last } = whereOf(request, me);
+    return Boolean(end && last && request.state !== "answered" && !asks && !theirs && !asksBack(last) && !request.draft && request.may?.draft && !changed);
+  }
   /** What was said after the question, that is over it. From the reply that answers it, whoever may write what is kept ends it. */
   function thread(request, { had, busy, changed }) {
-    const { messages = [], may, draft, state } = request;
+    const { messages = [] } = request;
     if (!messages.length) return nothing;
     const isFresh = (said, i) => i >= (had ?? messages.length) && said.by.id !== me, from = Math.min(Math.max(messages.length - LAST, 0), messages.findIndex(isFresh) + 1 ? messages.findIndex(isFresh) : Infinity), old = from > 1 ? messages.slice(0, from) : [], shown = messages.slice(old.length);
-    const { asks, theirs } = whereOf(request, me), ends = end && state !== "answered" && !asks && !theirs && !draft && may?.draft && !changed;
+    const ends = closes(request, { changed });
     return html`${old.length ? html`<details class="ok-talk-old"><summary>${L.before(old.length)}</summary><ol class="ok-talk">${repeat(old, ({ id }) => id, (said) => one(said, request))}</ol></details>` : nothing}
       <ol class="ok-talk" aria-label=${L.name}>${repeat(shown, ({ id }) => id, (said, i) => { const last = i === shown.length - 1; return one(said, request, { last, fresh: isFresh(said, i + old.length) }, last && ends ? html`<button type="button" class="ok-talk-end" ?disabled=${Boolean(busy)} @click=${() => end(said.text)}>${L.closes}</button>` : nothing); })}</ol>`;
   }
@@ -70,9 +75,13 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
   const isOpen = (request, { box }) => Boolean(box && request.may?.write && (box.open || (request.messages?.length && !whereOf(request, me).keep)));
   const opens = (request, state, variant) => (request.may?.write && !isOpen(request, state) ? button({ label: request.messages?.length || request.asked_by.id === me ? L.add : L.askFirst(call(request.asked_by, request)), variant, disabled: Boolean(state.busy), click: () => { wants = true; talk.open(); } }) : null);
   let wants = false;
-  function box(request, state) {
+  /** `more`: what else can be done about it, on the same paper. */
+  function box(request, state, more = nothing) {
     const { box: own, busy } = state;
-    if (!isOpen(request, state)) return request.messages?.length && !request.may.write && request.turn ? quiet(L.full) : nothing;
+    if (!isOpen(request, state)) {
+      const full = request.messages?.length && !request.may.write && request.turn;
+      return full || more !== nothing ? html`<section class="ok-talk-paper">${full ? quiet(L.full) : nothing}${more}</section>` : nothing;
+    }
     const { ready, beside, edit, text, problem } = own, drawn = drawnOf(state), doing = Boolean(busy), prepared = Boolean(ready && !beside), { asks, mine, other, theirs, last } = whereOf(request, me), who = other && call(other, request), reply = theirs || (!last && !asks);
     const send = prepared && who ? L.sendTo(who) : prepared ? L.sendIt : L.send, told = problem ? problemLine(wordsOf(L.problems[problem.kind] ?? L.problems.down, problem.over), nothing, "ok-talk-problem") : nothing;
     const drop = ready && button({ label: busy === "dropping" ? L.dropping : L.drop, variant: "quiet", disabled: doing, click: () => talk.drop() });
@@ -81,14 +90,15 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
     const by = prepared ? html`<p class="ok-talk-agent">${agentFace({ name })}<span><b>${reply ? L.ready.reply : L.ready.message}</b> ${reply ? L.ready.only : L.ready.onlyIt}${ready.behind ? html`<em>${L.ready.behind}</em>` : nothing}</span></p>` : nothing;
     // As it will go, large, and its button under it.
     if (prepared && !edit) return html`<section class="ok-talk-paper is-ready" aria-label=${reply ? L.ready.reply : L.ready.message}>${by}<p class="ok-talk-answer">${together(text)}</p>${told}
-      <div class="ok-talk-do">${button({ label: busy === "saying" ? L.sending : send, variant: "primary", disabled: doing, click: () => talk.say(drawn) })}${button({ label: reply ? L.change : L.changeIt, disabled: doing, click: () => { wants = true; talk.edit(); } })}${saw()}</div></section>`;
+      <div class="ok-talk-do">${button({ label: busy === "saying" ? L.sending : send, variant: "primary", disabled: doing, click: () => talk.say(drawn) })}${button({ label: reply ? L.change : L.changeIt, disabled: doing, click: () => { wants = true; talk.edit(); } })}${saw()}</div>${more}</section>`;
     const label = asks && mine ? (asksBack(last) ? L.reply(who) : L.replyIf) : asks || (last && !theirs) || !who ? L.add : last ? L.reply(who) : L.ask(who);
     return html`<form class="ok-talk-paper ok-talk-box" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); talk.say(drawn); }}>${by}
       <div class="ok-talk-line"><textarea rows="1" aria-label=${label} placeholder=${label} ?readonly=${doing} .value=${text} aria-invalid=${["noMessage", "longMessage", "invalid"].includes(problem?.kind) ? "true" : nothing} aria-describedby=${problem ? "ok-talk-problem" : nothing}
         @keydown=${(event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing && matchMedia("(pointer: fine)").matches) { event.preventDefault(); event.target.form.requestSubmit(); } }} @input=${(event) => talk.type(event.target.value)}></textarea>${button({ label: busy === "saying" ? L.sending : send, type: "submit", variant: prepared || (mine && !first) ? "primary" : undefined, disabled: doing })}</div>
-      ${told}<p class="ok-talk-note">${L.readers}</p>
+      ${told}
       ${request.may.seen || prepared ? html`<div class="ok-talk-do">${saw(first ? "primary" : undefined)}${prepared ? drop : nothing}</div>` : nothing}
       ${beside ? html`<div class="ok-known-before"><span class="ok-quiet">${L.beside}</span><span class="ok-known-text">${ready.text}</span><span class="ok-known-do">${button({ label: L.use, disabled: doing, click: () => talk.use() })}${drop}</span></div>` : nothing}
+      ${more}<p class="ok-talk-note">${L.readers}</p>
     </form>`;
   }
   /** What will be kept, once there was a conversation: why, who wrote it, and who will read it. */
@@ -100,7 +110,7 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
   }
   /** What they were writing when it was answered, or taken from them: it is there to be copied. */
   const lost = ({ box: own }, words) => (own?.typed && own.text.trim() ? html`<div class="ok-known-before"><span class="ok-quiet">${words}</span><span class="ok-known-text">${own.text}</span><span class="ok-known-do">${button({ label: L.drop, variant: "quiet", click: () => talk.forget() })}</span></div>` : nothing);
-  return { faceOf, turn, turnOf, otherOf, thread, whole, box, opens, keeps, lost, call, asksBack,
+  return { faceOf, turn, turnOf, otherOf, thread, closes, whole, box, opens, keeps, lost, call, asksBack,
     /** After drawing: whoever has just opened the box goes on writing in it. */
     follow() { if (!wants) return; const field = document.querySelector(".ok-talk-box textarea"); if (field) { wants = false; field.focus(); field.setSelectionRange(field.value.length, field.value.length); } } };
 }
