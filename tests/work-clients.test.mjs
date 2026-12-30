@@ -473,10 +473,12 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.ok(name.y >= 0 && name.y < button.y + button.height && (!wide || button.y + button.height <= 900), `${JSON.stringify(name)} and ${JSON.stringify(button)}`);
       const more = own.locator("~ button.ok-cl-rest");
       if (await more.count()) await more.click();
-      const first = own.locator("li a").first(), title = await first.locator("b").innerText();
+      const first = own.locator("li a", { hasText: "Un anuncio necesita que lo mires" }), key = new URL(await first.getAttribute("href"), page.url()).searchParams.get("abre");
       await first.click();
       await page.waitForURL(/\/next\/\?abre=/);
-      await page.locator("#ok-lead-title", { hasText: title }).waitFor();
+      // There it is one with the adverts of other clients, and says so.
+      assert.equal(new URL(page.url()).searchParams.get("abre"), key);
+      await page.locator("#ok-lead-title", { hasText: /anuncios? necesitan? que los? mires/ }).waitFor();
     });
 
     open("the page of a client says at its foot that a part is still coming, and what waits does not move when it comes", "/next/clientes/", async ({ page }) => {

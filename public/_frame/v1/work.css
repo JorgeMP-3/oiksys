@@ -208,14 +208,15 @@
   .ok-frame.is-bar > .ok-page { height: auto; min-height: calc(100dvh - var(--ok-strip, 0px)); box-shadow: none; background: var(--ok-bg); }
   .ok-frame.is-bar .ok-stage { overflow: visible; }
   .ok-frame.is-bar .ok-views { display: none; }
-  .ok-topbar { position: sticky; z-index: 14; top: 0; display: grid; grid-template-columns: var(--ok-topbar-cols, minmax(0, 1fr) auto); height: var(--ok-topbar-h); }
+  .ok-topbar { position: sticky; z-index: 14; top: 0; display: grid; grid-template: minmax(0, 1fr) / var(--ok-topbar-cols, minmax(0, 1fr) auto); height: var(--ok-topbar-h); }
   .ok-topbar-main { display: flex; align-items: center; grid-column: 1; min-width: 0; padding: 0 var(--ok-topbar-pad); background: var(--ok-topbar-ground, transparent); }
   .ok-topbar-me { display: flex; align-items: center; justify-content: flex-end; grid-column: -2; gap: 0.75rem; min-width: 0; padding: 0 var(--ok-topbar-pad) 0 1.75rem; background: var(--ok-topbar-me-ground, transparent); }
-  .ok-work .ok-topbar-main > .ok-brand { display: flex; flex: 0 0 auto; min-width: 0; }
+  .ok-work .ok-topbar-main > .ok-brand { display: flex; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  .ok-topbar-main > .ok-topnav { flex: none; }
   .ok-topbar-main .ok-brandset { font-size: 1.1875rem; }
   .ok-work .ok-topbar-main .is-beside > .ok-brand-mark { width: 2.25rem; height: 2.25rem; }
-  .ok-topbar-main .ok-brand-company { font-size: 0.9375rem; }
-  .ok-topbar-main > .ok-topnav { display: block; margin-left: clamp(1.5rem, 6vw, 8rem); }
+  .ok-work .ok-topbar-main .ok-brand-company { display: -webkit-box; overflow: hidden; font-size: 0.9375rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .ok-topbar-main > .ok-topnav { display: block; margin-left: clamp(0.75rem, 12vw - 5.4rem, 8rem); }
   .ok-topnav > ul { display: flex; }
   .ok-topnav > ul > li > a, .ok-topnav-more > summary { position: relative; display: block; padding: 0.75rem 0.875rem; color: inherit; font-size: 1.0625rem; font-weight: 620; line-height: 1.4; text-decoration: none; white-space: nowrap; list-style: none; cursor: pointer; }
   .ok-topnav-more > summary::-webkit-details-marker { display: none; }

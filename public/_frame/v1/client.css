@@ -2,7 +2,7 @@
    the right, still. Colours, type and shape come from tokens.css; faces, logos and the wall of pieces, from pieces.css.
    --top is what the frame has over the page, and --pad, the margin of its three columns. */
 
-.ok-work { --cl-1: 20rem; --cl-3: 23.25rem; --cl-ground: var(--ok-surface); --cl-lead: var(--ok-bg); }
+.ok-work { --cl-1: min(20rem, 28vw); --cl-3: min(23.25rem, 33vw); --cl-ground: var(--ok-surface); --cl-lead: var(--ok-bg); }
 [data-ok-mode="dark"] .ok-work { --cl-ground: var(--ok-bg); --cl-lead: var(--ok-surface); }
 .ok-work .ok-split.is-clients[data-side] { display: block; height: auto; }
 .ok-work .is-clients[data-side] > .ok-list-area { display: none; }
@@ -21,7 +21,7 @@
 /* The bar over it, in its three columns: the ground of each one reaches the top of the window. */
 @media (min-width: 60rem) {
   .ok-work:has(.ok-cl) { --ok-topbar-cols: minmax(0, 1fr) auto; }
-  .ok-work:has(.ok-cl[data-known]) { --ok-topbar-cols: minmax(0, 1fr) var(--cl-3); --ok-topbar-me-ground: var(--ok-surface-2); }
+  .ok-work:has(.ok-cl[data-known]) { --ok-topbar-cols: minmax(0, 1fr) minmax(max-content, var(--cl-3)); --ok-topbar-me-ground: var(--ok-surface-2); }
   .ok-work:has(.ok-cl) .ok-topbar-main { background: linear-gradient(to right, var(--ok-hero) var(--cl-1), var(--cl-ground) 0); }
   .ok-work:has(.ok-cl) .ok-topbar-main > .ok-brand { width: calc(var(--cl-1) - var(--ok-topbar-pad)); padding-right: 1rem; color: var(--ok-on-hero); --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); }
   .ok-work:has(.ok-cl) .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
@@ -200,7 +200,7 @@
 
 /* ── The widths: a laptop, the usual one, a large screen ────────────────── */
 @media (max-width: 85rem) {
-  .ok-work { --cl-1: 17.75rem; --cl-3: 21rem; }
+  .ok-work { --cl-1: min(17.75rem, 28vw); --cl-3: min(21rem, 33vw); }
   .ok-cl { --pad: 1.75rem; }
   .ok-cl-lead { gap: 1.875rem; }
   .ok-cl-person.is-first > .ok-cl-phone { font-size: 1.5625rem; }
@@ -208,7 +208,7 @@
   .ok-known-new { padding-left: 1.375rem; }
 }
 @media (min-width: 105rem) {
-  .ok-work { --cl-1: 24.5rem; --cl-3: 27.5rem; }
+  .ok-work { --cl-1: min(24.5rem, 28vw); --cl-3: min(27.5rem, 33vw); }
   .ok-cl { --pad: 3rem; font-size: 1.125rem; }
   .ok-work .ok-cl-h { font-size: 1.875rem; }
   .ok-work .ok-cl-known .ok-known h4 { font-size: 1.25rem; }
