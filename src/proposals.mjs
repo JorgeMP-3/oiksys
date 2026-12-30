@@ -6,6 +6,7 @@ import { programState, requireProgram } from "./agent-programs.mjs";
 import { answerOf, clientCalled, exact, realDay } from "./app-read-schema.mjs";
 import { ordered, version } from "./app-reads.mjs";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
+import { LETTERS, REPLY, replyInput, replyOf } from "./mail-reply.mjs";
 import { UUID } from "./roles.mjs";
 import { LIMITS, mayPropose } from "./task-proposals.mjs";
 
@@ -114,13 +115,22 @@ export class Proposals {
     const who = await this.reads.holder(tx, given);
     const [found] = await tx.query(`SELECT id FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND generation=$3
       AND operation=$4 AND stamp=$5`, [given.person_id, given.connection_id, given.agents_generation, op?.id ?? "", op?.stamp ?? ""]);
-    if (!op || !found || grant !== undefined && String(grant) !== String(found.id) || !who?.role || !mayPropose(who, op, { areas: { mcp: "write" } })
-      || !who.permisos.clientes?.leer || !who.permisos[op.dueno]?.leer) hidden();
+    if (!op || !found || grant !== undefined && String(grant.grant_id) !== String(found.id) || !who?.role || !mayPropose(who, op, { areas: { mcp: "write" } })
+      || op.por_cliente !== false && !who.permisos.clientes?.leer || !who.permisos[op.dueno]?.leer) hidden();
+    let mail_read_grant = null;
+    if (op.id === REPLY) {
+      const read = this.reads.reads.get(LETTERS) ?? hidden();
+      const [consent] = await tx.query(`SELECT id FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND generation=$3
+        AND operation=$4 AND stamp=$5`, [given.person_id, given.connection_id, given.agents_generation, read.id, read.stamp]);
+      if (!consent || grant && String(grant.mail_read_grant) !== String(consent.id)) hidden();
+      mail_read_grant = consent.id;
+    }
     this.reads.check({ given });
-    return found.id;
+    return { grant_id: found.id, mail_read_grant };
   }
   /** Every client that this person reaches in the program now. `does`: whether they may do this change there. */
   async clients(tx, person, op) {
+    if (op.por_cliente === false) return [];
     const of = (app, action, projects) => this.permissions.clients(person, app, action, tx, projects);
     const listed = new Set((await of("clientes", "leer")).clientes), reads = await of(op.dueno, "leer", op.leaves), does = new Set((await of(op.dueno, op.permission)).clientes);
     const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id", [reads.clientes.filter(id => listed.has(id))]);
@@ -147,6 +157,7 @@ export class Proposals {
   async clean(tx, person = null) {
     const now = this.now(), over = await tx.query(`UPDATE oiksys_proposals p SET result='expired' WHERE result='prepared' AND ($1::text IS NULL OR person_id=$1)
         AND (made<=$2 OR NOT EXISTS (SELECT 1 FROM oiksys_users u WHERE u.id=p.person_id AND u.agents_generation=p.generation)
+          OR p.mail_read_grant IS NOT NULL AND NOT EXISTS (SELECT 1 FROM oiksys_app_read_grants g WHERE g.id=p.mail_read_grant)
           OR NOT EXISTS (SELECT 1 FROM oiksys_app_read_grants g WHERE g.id=p.grant_id)) RETURNING *`, [person, now - DAY]);
     for (const row of over) await this.record(tx, row, "expired");
     const old = await tx.query("SELECT id FROM oiksys_proposals WHERE result='ended' AND subject IS NOT NULL AND ended<=$1", [now - WEEK]);
@@ -185,7 +196,7 @@ export class Proposals {
       await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         grant = await this.allowed(tx, given, op);
-        input = resolve(op.input, given.input, await this.clients(tx, person, op), named);
+        input = op.id === REPLY ? replyInput(given.input) : resolve(op.input, given.input, await this.clients(tx, person, op), named);
         programVersion = await requireProgram(tx, op.dueno);
         // It is one that this person sees, so saying what it lacks tells them nothing new.
         for (const one of named.values()) if (op.leaves && !one.project) fail(409, "refused", { reason: "no_project", client: one.name });
@@ -194,7 +205,7 @@ export class Proposals {
         await this.withinLimit(tx, given, active, digest);
       });
       const kept = [...named.values()].map(({ id, project, does }) => ({ id, project, does })).sort((a, b) => a.id.localeCompare(b.id));
-      const call = { given, op, programVersion, access: async tx => {
+      const call = { given, op, programVersion, replyRef: op.id === REPLY ? input.ref : null, access: async tx => {
         await this.allowed(tx, given, op, grant);
         const now = await this.still(tx, person, op, kept);
         return now.size === kept.length ? kept.map(({ id, project }) => ({ id, project })) : hidden();
@@ -203,11 +214,12 @@ export class Proposals {
       const answer = await this.reads.ask(call, clients, op.gateway + op.prepare, { input }, async response => {
         if (response.status === 403) { await response.body?.cancel(); hidden(); }
         const body = await answerOf(response, [404, 409, 422]).catch(error => { if (error instanceof ContextError) throw error; return unavailable(); });
-        if (response.status === 200) return preparedOf(body, op, named);
+        if (response.status === 200) return op.id === REPLY ? replyOf(body, input) : preparedOf(body, op, named);
         const reason = body?.error?.code;
         if (response.status === 404) hidden();
         return fail(409, "refused", { reason: REASON.test(reason) ? reason : "refused" });
       });
+      if (op.id === REPLY) digest = version([op.id, answer.parts[0].items[0].seal.stamp, input.text]);
       const { one, active: current } = await this.connection(given);
       return await this.db.tx(async tx => {
         await this.permissions.lock(tx);
@@ -216,17 +228,17 @@ export class Proposals {
         // A part needs its own client, and the ones where nothing is done and something is read: without them there is nothing to compare with.
         const does = new Set(answer.parts.map(part => part.client.id)), needs = client => JSON.stringify(kept.filter(one => one.id === client || !does.has(one.id)));
         const id = randomUUID(), things = answer.parts.reduce((all, part) => all + part.items.length, 0);
-        const [row] = await tx.query(`INSERT INTO oiksys_proposals (id, person_id, connection_id, generation, program, grant_id, operation, digest, named, subject, made, result)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'prepared') RETURNING *`, [id, person, one.id, one.agents_generation, one.program, grant, op.id, digest, JSON.stringify(kept), answer.subject, this.now()]);
+        const [row] = await tx.query(`INSERT INTO oiksys_proposals (id, person_id, connection_id, generation, program, grant_id, operation, digest, named, subject, made, result, mail_read_grant)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'prepared',$12) RETURNING *`, [id, person, one.id, one.agents_generation, one.program, grant.grant_id, op.id, digest, JSON.stringify(kept), answer.subject, this.now(), grant.mail_read_grant]);
         for (const [n, part] of answer.parts.entries())
           await tx.run(`INSERT INTO oiksys_proposal_parts (id, proposal_id, n, client_id, needs, things, body, shown, seals) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
             [randomUUID(), id, n, part.client.id, needs(part.client.id), part.items.length, JSON.stringify(part.do),
-              JSON.stringify({ items: part.items.map(({ seal, ...shown }) => shown), text: part.text, without: part.without }), JSON.stringify(part.items.map(({ seal }) => seal))]);
+              JSON.stringify({ items: part.items.map(({ seal, ...shown }) => shown), text: part.text, without: part.without, reply: part.reply }), JSON.stringify(part.items.map(({ seal }) => seal))]);
         await this.record(tx, { ...row, things }, "prepared");
         this.reads.check({ given });
         // The agent learns how much is waiting and where. The names of the people of the other project are only for its person.
-        return { result: "prepared", operation: op.id, subject: answer.subject, things, until: iso(this.now() + DAY),
-          clients: answer.parts.map(part => ({ name: named.get(part.client.id).name, things: part.items.length, without: part.without.length > 0 })) };
+        return { result: "prepared", operation: op.id, subject: op.id === REPLY ? op.purpose : answer.subject, things, until: iso(this.now() + DAY),
+          clients: op.id === REPLY ? [] : answer.parts.map(part => ({ name: named.get(part.client.id).name, things: part.items.length, without: part.without.length > 0 })) };
       });
     } finally { this.#preparing.delete(person); }
   }
@@ -238,7 +250,7 @@ export class Proposals {
     const given = identity(row), one = this.#writer(active, given), op = this.reads.actions.get(row.operation), named = JSON.parse(row.named);
     if (!one || !op || this.now() - row.made >= DAY) return null;
     try {
-      await this.allowed(tx, given, op, row.grant_id);
+      await this.allowed(tx, given, op, row);
       const clients = await this.still(tx, row.person_id, op, named);
       return clients.size === named.length ? { op, one, clients } : null;
     } catch (error) { if (isHidden(error)) return null; throw error; }
@@ -252,8 +264,9 @@ export class Proposals {
     const shown = { id: row.id, operation: row.operation, purpose: op?.purpose ?? null, program: row.program, verified: Boolean(one?.verified) && one.program === row.program,
       at: iso(row.made), state: row.result, leaves: op?.leaves ? op.program : null, undo: op?.undo ?? false,
       parts: parts.map(part => {
-        const client = clients.get(part.client_id), words = client && part.shown ? JSON.parse(part.shown) : null, outcome = part.outcome ? JSON.parse(part.outcome) : null;
+        const client = clients.get(part.client_id), words = (client || row.operation === REPLY) && part.shown ? JSON.parse(part.shown) : null, outcome = part.outcome ? JSON.parse(part.outcome) : null;
         return { client: client ? { id: client.id, name: client.name } : null, things: part.things, items: words?.items ?? null, text: words?.text ?? null, without: words?.without ?? null,
+          ...(words?.reply ? { reply: words.reply } : {}),
           ...(waits ? {} : { state: part.state, made: outcome ? madeOf(outcome) : 0, outcome, reason: part.reason }) };
       }) };
     // The name of the piece was read in one client. Without that one, it is not said.
@@ -297,6 +310,7 @@ export class Proposals {
       }
       // Their yes is for what was on the screen, and only for that.
       const shown = await this.view(tx, active, row) ?? hidden();
+      if (row.operation === REPLY) fail(409, "send_not_connected");
       if (shown.seen !== input.seen) fail(409, "changed");
       await requireProgram(tx, this.reads.actions.get(row.operation).dueno);
       this.reads.check({ given: identity(row) });
@@ -352,7 +366,7 @@ export class Proposals {
     try {
       await this.connection(given);
       return await this.permissions.snapshot(async tx => {
-        await this.allowed(tx, given, op, row.grant_id);
+        await this.allowed(tx, given, op, row);
         const clients = await this.still(tx, row.person_id, op, needs);
         if (!needs.every(({ id }) => clients.has(id))) return { why: "client" };
         const { enabled, version: programVersion } = await programState(tx, op.dueno);

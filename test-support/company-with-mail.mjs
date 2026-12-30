@@ -50,7 +50,7 @@ export async function companyWithMail(t, options = {}) {
       res.writeHead(answer.status, { ...headers, "cache-control": "private, no-store" }).end(Buffer.from(await answer.arrayBuffer()));
       return true;
     }
-    const services = parseServices(JSON.stringify({ ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read"] } } : {}), [APP]: { token_sha256: tokenHash(token), apps: [APP] } }));
+    const services = parseServices(JSON.stringify({ ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read", "apps:propose"] } } : {}), [APP]: { token_sha256: tokenHash(token), apps: [APP] } }));
     const fetchImpl = (url, options) => {
       if (!url.startsWith("http://gateway-mail:8080/")) return wire.fetch(url, options);
       wire.asked?.push("mail " + new URL(url).pathname);
@@ -58,7 +58,7 @@ export async function companyWithMail(t, options = {}) {
     };
     /** What the connector asks for an agent: `ask(connection)` lists, and `ask(connection, { operation, who })` reads. */
     const ask = async (connection, input) => {
-      const response = await fetch(portal + "/internal/app-reads/v1/" + (input ? "read" : "list"), { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
+      const response = await fetch(portal + (input?.operation === "mail.reply@1" ? "/internal/proposals/v1/prepare" : "/internal/app-reads/v1/" + (input ? "read" : "list")), { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
         body: JSON.stringify({ person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id, program: connection.program, ...input }) });
       return { status: response.status, body: await response.json() };
     };
