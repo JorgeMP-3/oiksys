@@ -42,7 +42,7 @@ const OWN = "requests:";
 let answers = null, sending = null;
 // What this person leaves for later waits in this browser, and in no other place.
 const later = createLater({ person: data.person?.id ?? "" });
-const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm, later: later.is, writing: (key) => key.startsWith(OWN) && [answers, sending].some((one) => one?.writing(key.slice(OWN.length))) });
+const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm && !isNarrow(), later: later.is, writing: (key) => key.startsWith(OWN) && [answers, sending].some((one) => one?.writing(key.slice(OWN.length))) });
 
 /** Six seconds to take back an answer: until then its row is apart. What its application says is said by the row, that comes back. */
 const decisions = createDecisions({ ready: session, run: async ({ key, action, press, title }) => {

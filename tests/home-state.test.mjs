@@ -358,6 +358,16 @@ test("what waits behind the line is late one by one: a row on screen that change
   assert.deepEqual(await Promise.all([said(plan(offer), signals()), said(plan(offer, work("a", "2026-12-26")), signals()), said(signals(), plan(offer, work("b", "2026-12-21"))), said(plan(offer), [...signals(), ...plan(work("c", "2026-12-21"))])]), [[1, 0], [1, 0], [1, 1], [2, 1]]);
 });
 
+test("nothing leads until the list is shown, and then the first of all of them does", async () => {
+  let come;
+  const home = createHome({ sources: { own: async () => [task("own", "2026-12-28")], asked: () => new Promise((done) => { come = done; }) }, calm: () => true, send: async () => null, address: { search: () => "", push() {}, replace() {} } }), start = home.start();
+  await new Promise((done) => setTimeout(done, 20));
+  assert.deepEqual([home.state().together, home.front()], [false, null]);
+  come([task("asked", "2026-12-25")]);
+  await start;
+  assert.equal(home.find(home.front()).id, "asked");
+});
+
 test("the first one leads until somebody chooses another, and it does not change by itself in front of them", async () => {
   let all = [task("a", "2026-12-26"), task("b", "2026-12-27")];
   const { home } = await setup({ sources: { cards: async () => all } }), key = (id) => home.find(home.front())?.id === id;
