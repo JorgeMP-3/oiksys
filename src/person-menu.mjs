@@ -59,6 +59,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const problems = !SITE.issuesEnabled;
   pages.push({ ...entry("guias", W.frame.help, PAGES.guias, "help"), ...(NEWS ? {} : { about: about.onlyGuides }) });
   pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
+  // Where whoever administers finds what is published, to withdraw it. What has just arrived is in «Te toca».
+  if (handedIn && user.can_manage_roles === true) pages.push(entry("tools", W.all.handed[0], PAGES.tools, "tool", W.all.handed[1]));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
   // Other applications, each with its own account: also for whoever has not connected theirs of Plane here.
   if (plane && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
