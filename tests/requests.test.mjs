@@ -36,8 +36,10 @@ async function agency(t) {
   const drafted = async (words = PAYS, more) => { const id = randomUUID(); assert.equal((await ask(ASKER, id, bakery, more)).status, 200); assert.equal((await draft(ANSWERER, id, null, words)).status, 200); return id; };
   return { ...f, at, see, list, areas, ask, draft, discard, approve, seen, drop, log, bakery, drafted };
 }
-const choice = (one, two, three) => ({ new: one, replaces: two, still_right: three }), NOTHING = { draft: false, discard: false, approve: choice(false, false, false), delete: false };
-const EMPTY = { schema_version: "oiksys.requests.v1", mine: [], more_mine: 0, next_mine: null, to_answer: [], more_to_answer: 0, next_to_answer: null, to_send: [], more_to_send: 0 };
+const choice = (one, two, three) => ({ new: one, replaces: two, still_right: three }), NOTHING = { draft: false, discard: false, approve: choice(false, false, false), delete: false, write: true, seen: false };
+// Before anybody says something after the question: what the request has, and what its line in a list has.
+const QUIET = { turn: "area", messages: [], seen_at: null, prepared_message: null }, LINE = { turn: "area", last: null, prepared_message: false };
+const EMPTY = { schema_version: "oiksys.requests.v1", mine: [], more_mine: 0, next_mine: null, to_answer: [], more_to_answer: 0, next_to_answer: null, to_send: [], more_to_send: 0, to_reply: [], more_to_reply: 0 };
 const person = id => ({ id, display_name: NAMES[id] });
 
 test("the story: Lucía asks, Marta drafts and approves, whoever may read it reads it, and Hugo gets nothing", async t => {
@@ -59,8 +61,8 @@ test("the story: Lucía asks, Marta drafts and approves, whoever may read it rea
 
   const asked = await f.ask(ASKER, id, f.bakery), base = { id, kind: "question", state: "waiting", client: { id: f.bakery, name: "Panadería Calamiga" }, area: { id: "paid", name: "Paid Media" },
     question: QUESTION, about: null, asked_by: person(ASKER), asked_at: when, drafted_by: null, drafted_at: null, asked_program: null, drafted_program: null }, hers = { ...NOTHING, delete: true };
-  assert.deepEqual([asked.status, asked.stored, asked.body], [200, "private, no-store", { schema_version: "oiksys.requests.v1", request: { ...base, draft: null, answer: null, can_be_answered: true, may: hers } }]);
-  const row = { ...base, your_turn: false, answered: null };
+  assert.deepEqual([asked.status, asked.stored, asked.body], [200, "private, no-store", { schema_version: "oiksys.requests.v1", request: { ...base, ...QUIET, draft: null, answer: null, can_be_answered: true, may: hers } }]);
+  const row = { ...base, ...LINE, your_turn: false, answered: null };
   assert.deepEqual((await f.list(ASKER)).body.mine, [row]);
   assert.deepEqual((await f.list(ANSWERER)).body.to_answer, [{ ...row, your_turn: true }]);
   assert.deepEqual((await f.see(ANSWERER, id)).body.request.may, { ...NOTHING, draft: true }, "there is nothing to approve yet");
@@ -70,7 +72,7 @@ test("the story: Lucía asks, Marta drafts and approves, whoever may read it rea
   const drafted = (await f.draft(ANSWERER, id)).body.request, later = new Date(f.clock.now).toISOString();
   assert.deepEqual([drafted.state, drafted.drafted_by, drafted.drafted_at, drafted.draft], ["drafted", person(ANSWERER), later, { id: drafted.draft.id, ...PAYS }]);
   // Luis has no permission. Lucía, Marta, Pedro and Inés read that client.
-  assert.deepEqual([drafted.may, drafted.review.readers, drafted.review.texts], [{ draft: true, discard: true, approve: choice(true, false, false), delete: false }, 4, []]);
+  assert.deepEqual([drafted.may, drafted.review.readers, drafted.review.texts], [{ ...NOTHING, draft: true, discard: true, approve: choice(true, false, false) }, 4, []]);
   assert.deepEqual((await f.page(READER, f.bakery)).body.texts, [], "nothing is known before it is approved");
   await outside();
 
@@ -80,8 +82,8 @@ test("the story: Lucía asks, Marta drafts and approves, whoever may read it rea
   assert.deepEqual([page.length, text.title, text.text, text.version, text.written_by, text.confirmed], [1, PAYS.title, PAYS.text, 1, person(ANSWERER), { by: person(ANSWERER), at: later }]);
   assert.deepEqual((await f.agent(READER, f.bakery)).body.texts, [text], "and so does her agent");
   const answered = (await f.see(ASKER, id)).body.request;
-  assert.deepEqual(answered, { ...base, state: "answered", draft: null, can_be_answered: null, may: hers, answer: { by: person(ANSWERER), at: later, choice: "new", version: 1, text, deleted: null } });
-  assert.deepEqual([(await f.list(ASKER)).body.mine, (await f.list(ANSWERER)).body.to_answer], [[{ ...row, state: "answered", answered: { by: person(ANSWERER), at: later, text_id: text.id } }], []]);
+  assert.deepEqual(answered, { ...base, ...QUIET, turn: null, state: "answered", draft: null, can_be_answered: null, may: { ...hers, write: false }, answer: { by: person(ANSWERER), at: later, choice: "new", version: 1, text, deleted: null } });
+  assert.deepEqual([(await f.list(ASKER)).body.mine, (await f.list(ANSWERER)).body.to_answer], [[{ ...row, turn: null, state: "answered", answered: { by: person(ANSWERER), at: later, text_id: text.id } }], []]);
   assert.deepEqual(await f.log(), [["asked", ASKER], ["drafted", ANSWERER], ["approved", ANSWERER]]);
   await outside();
 });
@@ -498,7 +500,7 @@ test("the lists say whose turn it is, and of one client, who can answer: only to
   assert.deepEqual([(await turn(ANSWERER))[id], await turn(WRITER), await turn(CONFIRMER)], [true, { [id]: false }, { [id]: true }], "with a draft it is of whoever may approve it");
   // Pedro does not write there any more: nobody can approve what he wrote, and it is still the turn of Nora, who can throw it away.
   await f.give(WRITER, f.bakery, ...READS);
-  assert.deepEqual([(await turn(CONFIRMER))[id], (await f.see(CONFIRMER, id)).body.request.may], [true, { draft: false, discard: true, approve: { new: false, replaces: false, still_right: false }, delete: false }]);
+  assert.deepEqual([(await turn(CONFIRMER))[id], (await f.see(CONFIRMER, id)).body.request.may], [true, { ...NOTHING, discard: true }]);
   await f.give(WRITER, f.bakery, ...EDITS);
   await f.approve(ANSWERER, id, await f.seen(ANSWERER, id));
   const [{ answered }] = (await one(ASKER)).mine;
