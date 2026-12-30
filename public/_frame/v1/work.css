@@ -543,6 +543,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-known-text { font-size: 1.25rem; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
 .ok-known-text[data-long], .ok-known-before .ok-known-text { font-size: 1rem; }
 .ok-known-before { display: grid; gap: 0.25rem; min-width: 0; padding: 0.625rem 0.75rem; border-left: 3px solid var(--ok-line-strong); background: var(--ok-surface-2); overflow-wrap: anywhere; }
+.ok-mail-reply { display: grid; gap: 0.5rem; overflow-wrap: anywhere; min-width: 0; }
+.ok-mail-reply .ok-panel-text { white-space: pre-wrap; margin-block-start: 1rem; }
 .ok-known-do, .ok-known-half { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .ok-known-half > p { flex: 1 0 100%; color: var(--ok-warn); font-weight: 500; overflow-wrap: anywhere; }
 .ok-known-first > p { max-width: 32rem; color: var(--ok-fg-2); }

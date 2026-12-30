@@ -194,7 +194,11 @@ test('of the team, whoever administers finds everybody; the rest, only who admin
   // The address of a photo, for whoever has one.
   await f.server.db.run("INSERT INTO oiksys_photos (user_id, id, png, width, height, at) VALUES ($1, 'b0000000-0000-4000-8000-000000000001', $2, 1, 1, 0)", [ANA, Buffer.from('png')]);
   assert.deepEqual((await found(OWNER, 'vidal')).map(one => one.foto), [`/api/bff/v1/people/${ANA}/photo/b0000000-0000-4000-8000-000000000001.png`, undefined]);
-  // Whoever is no longer of the team is not in it.
+  // Whoever has no access any more is still found by who administers, that has them in Administración, and by nobody else.
   await f.server.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [BEA]);
-  assert.deepEqual((await found(OWNER, 'vidal')).map(one => one.titulo), ['Ana Vidal']);
+  assert.deepEqual((await found(OWNER, 'bea')), [{tipo:'persona', id:BEA, titulo:'Bea Vidal', fuera:true, url:`/equipo/?abre=${BEA}`}]);
+  assert.deepEqual((await found(OWNER, 'vidal')).map(one => one.titulo), ['Ana Vidal', 'Bea Vidal']);
+  assert.deepEqual((await found(OWNER, label('paid'))).map(one => one.titulo), ['Ana Vidal'], 'without access there is no role');
+  await f.server.db.run("UPDATE role_assignments SET role='admin' WHERE user_id=$1", [BEA]);
+  assert.deepEqual([await found(ANA, 'vidal'), (await found(OWNER, 'bea'))[0].fuera], [[], true], 'one who administered neither');
 });
