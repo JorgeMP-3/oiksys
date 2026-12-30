@@ -46,7 +46,6 @@ Under way. A limit is when the work stops and what there is gets shown:
 
 | What | Ends when | Limit |
 |---|---|---|
-| **The panel of adverts, on the company where the owner opens it** | It shows every advert of the invented Meta with its history, and «Leer ahora» works there | 30 December, 20:00 |
 | **[Handing in a tool](tools-from-github.md), the whole story** | In the example company, a tool handed in appears by itself in «Te toca» of whoever administers, who publishes it or returns it with a reason, and can withdraw it later | 30 December, 14:00 |
 | **Plane ready for the company's own server** | It installs from zero with one order, connected to OikSys, and a copy is restored in an empty place | 31 December, 18:00 |
 
