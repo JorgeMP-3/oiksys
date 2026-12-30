@@ -64,14 +64,15 @@ def written(one, at):
 
 
 def main():
+    open_ = {}
+    for person in WANTED["people"]:  # Also when nothing has to be put: whoever waits for this wants the mailboxes open.
+        open_[person] = Box("127.0.0.1", 18993, ssl_context=ssl.create_default_context(cafile=DATA / "cert/root.crt"))
+        open_[person].login(KEYS[person]["address"], KEYS[person]["key"])
     if DONE.exists():
         return print("The letters were already there.")
     if not DAY.exists():
         DAY.write_text(datetime.now(ZONE).date().isoformat())
-    today, put, open_ = datetime.fromisoformat(DAY.read_text()).date(), 0, {}
-    for person in WANTED["people"]:
-        open_[person] = Box("127.0.0.1", 18993, ssl_context=ssl.create_default_context(cafile=DATA / "cert/root.crt"))
-        open_[person].login(KEYS[person]["address"], KEYS[person]["key"])
+    today, put = datetime.fromisoformat(DAY.read_text()).date(), 0
     for one in sorted(WANTED["letters"], key=lambda letter: (-letter["days"], letter["time"])):
         hour, minute = map(int, one["time"].split(":"))
         at = datetime.combine(today - timedelta(days=one["days"]), datetime.min.time(), ZONE).replace(hour=hour, minute=minute)
