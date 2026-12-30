@@ -2,7 +2,7 @@
 // tasks in Inicio and says yes once. The portal, Tareas, its way out and an invented Plane are the real ones of an installation.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agency, APP, COPY, grant, people, PIECE, workshop } from "../test-support/agency.mjs";
+import { agency, APP, COPY, FINISH, grant, HAND, people, PIECE, workshop } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks, memberThere, ownerThere } from "../test-support/company-with-tasks.mjs";
 import { uuid } from "../test-support/invented-plane.mjs";
 
@@ -10,13 +10,15 @@ const start = await companyWithTasks({ after: (fn) => test.after(fn) });
 
 test("eight tasks are read whole, one yes creates each of them once, and nobody else learns of it", { timeout: 90_000 }, async (t) => {
   const { company, member, owner, a, b, c, agent, lists, decide, made, until } = await agency(t, start);
-  assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id, app, input }) => [id, app, Object.keys(input)]), [[COPY, "Tareas", ["item", "copies"]]]);
+  assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id, app, input }) => [id, app, Object.keys(input)]), [[COPY, "Tareas", ["item", "copies"]], [FINISH, "Tareas", ["tasks"]], [HAND, "Tareas", ["tasks"]]]);
   const asked = await company.prepare(agent, { item: PIECE, copies: [{ client: "BENÍMAR" }, { client: "Canalones Cierzo", due: "2027-02-01", replace: [{ text: "39 €", with: "45 €" }] }] });
   assert.equal(asked.status, 200, JSON.stringify(asked.body));
   assert.deepEqual({ ...asked.body, until: null }, { result: "prepared", operation: COPY, subject: "Cartel de otoño", things: 8, until: null, clients: [{ name: "Cubiertas Benimar", things: 4, without: true }, { name: "Canalones Cierzo", things: 4, without: true }] });
   assert.equal(company.plane.asked.some(({ method }) => method !== "GET"), false, "preparing changes nothing");
   const [one] = await lists();
-  const items = (due) => [["Cartel de otoño", ["Mateo"], due, ["Sale en: web"]], ["Guion · Cartel de otoño", ["Mateo"], due, []], ["Diseño · Cartel de otoño", ["Lucía"], due, []], ["Revisión · Cartel de otoño", [], due, []]];
+  // Who each one is here is known only of whoever has connected their account.
+  const [him, her] = [{ name: "Mateo", id: member.id, photo: null }, { name: "Lucía", id: null, photo: null }];
+  const items = (due) => [["Cartel de otoño", [him], due, ["Sale en: web"]], ["Guion · Cartel de otoño", [him], due, []], ["Diseño · Cartel de otoño", [her], due, []], ["Revisión · Cartel de otoño", [], due, []]];
   assert.deepEqual(one.parts.map(({ client, items: those }) => [client, those.map(({ title, who, due, labels }) => [title, who, due, labels])]), [[{ id: b, name: "Cubiertas Benimar" }, items(null)], [{ id: c, name: "Canalones Cierzo" }, items("2027-02-01")]]);
   assert.deepEqual(one.parts.map(({ text }) => text), ["Tejados desde 39 € el metro.", "Tejados desde 45 € el metro."]);
   assert.deepEqual(one.parts[0].without, [{ kind: "person", name: "Iria", item: 3 }, { kind: "label", name: "Urgente" }, { kind: "pictures", count: 1 }]);
@@ -136,7 +138,7 @@ test("the portal dies while Plane is creating the second task, and the one that 
   const { company, member, agent, lists, decide, made, until } = await agency(t, start), { plane, db } = company, first = born.mock.calls[0].this;
   born.mock.restore();
   assert.equal((await company.prepare(agent, { item: PIECE, copies: BOTH })).status, 200);
-  const second = new Proposals(first.reads, first.tasks);
+  const second = new Proposals(first.reads, { hold: 0 });
   t.after(() => second.close());
   let posts = 0;
   plane.after = async ({ method }) => {
@@ -230,6 +232,10 @@ test("a client that they do not have, one that is not there and a name of two ar
   await set([grant(member.id, [a, b, twin]), grant(member.id, [a, b, twin], "leer", "clientes")]);
   const asked = plane.asked.length, hidden = [await ask([{ client: "Canalones Cierzo" }]), await ask([{ client: c }]), await ask([{ client: "Nadie" }]), await ask([{ client: "Cubiertas Benimar" }]), await ask([{ client: "benimar" }]), await ask([{ client: "Cierzo" }]), await ask([{ client: "Benim" }]), await ask([{ client: b }], `${workshop}.${uuid(7, 50)}`), await ask([{ client: b }], `${uuid(3, 9)}.${uuid(7, 50)}`)];
   assert.deepEqual(hidden, Array(9).fill({ status: 404, body: { error: { code: "not_found" } } }));
+  // One that they see and where they may not create is said, but not when another one is not theirs.
+  await set([grant(member.id, [a, twin], "crear")]);
+  assert.deepEqual([await ask([{ client: b }]), (await ask([{ client: c }, { client: b }])).status], [{ status: 409, body: { error: { code: "refused" }, reason: "no_permission", client: "Cubiertas Benimar" } }, 404]);
+  await set([grant(member.id, "*", "crear")]);
   assert.equal(plane.asked.length, asked, "and Plane is not asked either");
   assert.equal((await ask([{ client: b }])).status, 200);
   const [one] = await lists(), pass = wire.pass, internal = "/internal/proposals/v1/prepare";
@@ -253,19 +259,37 @@ test("«en ese, a 45»: the only price is changed without saying which one it wa
   assert.deepEqual(await said(PIECE, "44 €"), [409, "price_several"]);
 });
 
-test("what cannot be prepared is said with its reason, and a person is not buried in lists", { timeout: 90_000 }, async (t) => {
-  const { company, owner, member, a, b, c, agent, lists, decide } = await agency(t, start), ask = (copies, item = PIECE) => company.prepare(agent, { item, copies });
+test("until the company says which kinds of piece it has nobody copies, and nobody looks for the fault in a name", { timeout: 60_000 }, async (t) => {
+  const { company, b, agent } = await agency(t, start), file = company.kinds();
+  const said = async (client) => { const { status, body: { error, reason } } = await company.prepare(agent, { item: PIECE, copies: [{ client }] }); return [status, error?.code, reason]; };
+  company.kinds(null);
+  assert.deepEqual([await said(b), await said("Nadie")], [[409, "refused", "no_kinds"], [404, "not_found", undefined]]);
+  company.kinds(() => { throw Error("kinds: it is not JSON"); });
+  assert.deepEqual(await said(b), [409, "refused", "kinds_unreadable"]);
+  company.kinds(file);
+  assert.deepEqual(await said(b), [200, undefined, undefined]);
+});
+
+test("what cannot be prepared is said with its reason", { timeout: 90_000 }, async (t) => {
+  const { company, owner, a, b, agent } = await agency(t, start), ask = (copies, item = PIECE) => company.prepare(agent, { item, copies });
   const none = (await owner.api("/api/admin/client-registry", "POST", { name: "Sin proyecto" })).body.id;
   const said = async (...o) => { const { status, body: { error, reason, field } } = await ask(...o); return [status, error.code, reason ?? field]; };
   for (const [copies, item, ...expected] of [
+    [[{ client: b }], `${bookshop}.${uuid(7, 52)}`, 409, "refused", "not_theirs"], [[{ client: b }], `${bookshop}.${uuid(7, 999)}`, 409, "refused", "not_theirs"],
     [[{ client: a }], PIECE, 409, "refused", "same_client"], [[{ client: b }, { client: b }], PIECE, 409, "refused", "repeated"], [[{ client: b }], `${bookshop}.${uuid(7, 51)}`, 409, "refused", "is_a_step"], [[{ client: none }], PIECE, 409, "refused", "no_project"],
     [[{ client: b, replace: [{ text: "99 €", with: "1 €" }] }], PIECE, 409, "refused", "text_missing"], [[{ client: b, replace: [{ text: "desde 39 €", with: "a 1 €" }] }], PIECE, 409, "refused", "text_split"],
     [[{ client: b, replace: [{ with: "" }] }], PIECE, 400, "invalid_request", "copies.0.replace.0.with"],
     [[], PIECE, 400, "invalid_request", "copies"], [Array.from({ length: 11 }, () => ({ client: b })), PIECE, 400, "invalid_request", "copies"], [[{ client: b, due: "2027-02-30" }], PIECE, 400, "invalid_request", "copies.0.due"], [[{ client: b, who: "Lucía" }], PIECE, 400, "invalid_request", "copies.0.who"], [[{ client: b }], "x", 400, "invalid_request", "item"],
   ]) assert.deepEqual(await said(copies, item), expected);
   assert.equal(company.plane.asked.some(({ method }) => method !== "GET"), false);
+});
+
+// Apart from the one before: what an agent may ask of Plane in a minute has an end (way-out.mjs), and that one comes near it.
+test("a person is not buried in lists, and what waits already is not prepared twice", { timeout: 90_000 }, async (t) => {
+  const { company, member, b, c, agent, lists, decide } = await agency(t, start), ask = (copies) => company.prepare(agent, { item: PIECE, copies });
+  const said = async (...o) => { const { status, body: { error, reason } } = await ask(...o); return [status, error?.code, reason]; };
   assert.equal((await ask([{ client: b }])).status, 200);
-  // The same one, also by its name, waits already. Three of one connection are enough to read.
+  // The same one, also by its name or with the clients the other way round, waits already. Three of one connection are enough to read.
   assert.deepEqual(await said([{ client: "Cubiertas Benimar" }]), [409, "already_proposed", undefined]);
   for (const title of ["Uno", "Dos"]) assert.equal((await ask([{ client: b, title }])).status, 200);
   assert.deepEqual(await said([{ client: c }]), [429, "proposal_limit", undefined]);

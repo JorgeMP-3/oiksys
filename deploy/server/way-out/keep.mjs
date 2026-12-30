@@ -21,9 +21,6 @@ export function openKeep({ folder, db, credential, application, address, now = D
     CREATE UNIQUE INDEX IF NOT EXISTS one_person_for_each_account ON people (account) WHERE state <> 'ended';
     CREATE TABLE IF NOT EXISTS outside (n INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT NOT NULL, email TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS record (at INTEGER NOT NULL, actor TEXT, person TEXT NOT NULL, what TEXT NOT NULL, detail TEXT);
-    CREATE TABLE IF NOT EXISTS prepared (id TEXT PRIMARY KEY, item TEXT NOT NULL, state TEXT NOT NULL,
-      account TEXT NOT NULL, receiver TEXT, destination TEXT, expires INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS approvals (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS created (part TEXT NOT NULL, n INTEGER NOT NULL, task TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY (part, n));
     CREATE TABLE IF NOT EXISTS rounds (one INTEGER PRIMARY KEY CHECK (one = 1), at INTEGER NOT NULL);`);
   const run = (sql, ...values) => db.prepare(sql).run(...values), all = (sql, ...values) => db.prepare(sql).all(...values);
@@ -35,20 +32,6 @@ export function openKeep({ folder, db, credential, application, address, now = D
 
   return {
     row, now, db,
-    // Only the way out sees both the expanded Plane state and the connected accounts.
-    // Re-reading a page must never rebind a proposal, even after a restart.
-    prepare({ id, item, state, account, receiver = null, destination = null }) {
-      run("INSERT OR IGNORE INTO prepared VALUES (?, ?, ?, ?, ?, ?, ?)", id, item, state, account, receiver, destination, now() + DAY);
-      const saved = this.prepared(id);
-      return saved?.item === item && saved.state === state && saved.account === account
-        && saved.receiver === receiver && saved.destination === destination;
-    },
-    prepared: id => db.prepare("SELECT * FROM prepared WHERE id = ? AND expires > ?").get(id, now()),
-    // Claim immediately before the PATCH. A retry or restart must not spend the same approval again.
-    consume(id, expires) {
-      run("DELETE FROM approvals WHERE expires <= ?", now());
-      return expires > now() && run("INSERT OR IGNORE INTO approvals VALUES (?, ?)", id, expires).changes === 1;
-    },
     // Which task is each thing of a part that was approved, in its order. It goes on for a day after the yes, and it is kept a little longer.
     creates: (part, n, task) => run("INSERT OR IGNORE INTO created VALUES (?, ?, ?, ?)", part, n, task, now() + 3 * DAY),
     created: (part) => all("SELECT n, task FROM created WHERE part = ?", part).reduce((these, { n, task }) => { these[n] = task; return these; }, []),
@@ -101,7 +84,6 @@ export function openKeep({ folder, db, credential, application, address, now = D
     /** The end of a round: when it was, which a restored copy tells whoever restores it, and what is too old goes. */
     rounded() {
       run("INSERT INTO rounds VALUES (1, ?) ON CONFLICT (one) DO UPDATE SET at = excluded.at", now());
-      run("DELETE FROM prepared WHERE expires <= ?", now());
       run("DELETE FROM created WHERE expires <= ?", now());
       run("DELETE FROM record WHERE at < ?", now() - RECORD);
       run("DELETE FROM outside WHERE at < ?", now() - RECORD);

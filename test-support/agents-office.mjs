@@ -6,7 +6,9 @@ import { bookshop, firstTasks, memberThere, ownerThere, someTasks } from "./comp
 import { connector } from "./connected-agents.mjs";
 import { task } from "./invented-plane.mjs";
 
-export const APP = "plane-tasks", VISITS = "appointments", FINISH = "plane-tasks.finish@1", HANDOVER = "plane-tasks.handover@1", COPY = "plane-tasks.copy@1", MINE = "plane-tasks.mine@1", NEXT = "appointments.next@1";
+export const APP = "plane-tasks", VISITS = "appointments", FINISH = "plane-tasks.finish@2", HANDOVER = "plane-tasks.handover@2", COPY = "plane-tasks.copy@1", MINE = "plane-tasks.mine@1", NEXT = "appointments.next@1";
+// One task at a time, as they were until 30 December 2026: only their log is left.
+export const ENDED = "plane-tasks.finish@1", HANDED = "plane-tasks.handover@1";
 export const OWN = "/api/bff/v1/agent-reads", ALL = "/api/admin/agent-reads", BOOKS = "Librería Papel de Río", CAFE = "Café de la Plazuela";
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_marked" }];
 export const grant = (user_id, clients, action = "leer", app = APP) => ({ kind: "persona", user_id, app, action, clients });
@@ -15,7 +17,7 @@ export const grant = (user_id, clients, action = "leer", app = APP) => ({ kind: 
 export async function agentsOffice(t, start) {
   const wire = connector(), projects = someTasks();
   projects[bookshop].tasks.push(task(31, { name: "Reponer los moldes", assignees: [memberThere] }));
-  const company = await start({ wire, projects, people }), { db, plane, readApp, propose } = company;
+  const company = await start({ wire, projects, people }), { db, plane, readApp } = company;
   t.after(company.close);
   const as = async who => {
     const enter = await fetch(`${company.address}/__entrar?quien=${who}`, { redirect: "manual" }), cookie = enter.headers.getSetCookie().map(one => one.split(";")[0]).join("; ");
@@ -40,9 +42,9 @@ export async function agentsOffice(t, start) {
   const at = (kind, one) => `/api/bff/v1/agents/${mine.id}/${kind}/${one.stamp}`, finish = proposals.find(one => one.id === FINISH);
   for (const one of reads) await ok(member(at("reads", one), "PUT"));
   await ok(member(at("proposals", finish), "PUT"));
-  /** A line of the log, as the portal writes it. */
+  /** A line of the log of before, as the portal wrote it. */
   const logged = async (id, event, moment, own = {}) => {
-    const row = { person: memberId, connection: mine.id, program: "Claude Code", action: FINISH, client: books, item: bookshop + "." + task(3).id, receiver: null, ...own };
+    const row = { person: memberId, connection: mine.id, program: "Claude Code", action: ENDED, client: books, item: bookshop + "." + task(3).id, receiver: null, ...own };
     await db.run(`INSERT INTO oiksys_task_proposal_log (proposal_id, person_id, connection_id, program, action, client_id, item, revision, event, at, receiver_id) VALUES ($1,$2,$3,$4,$5,$6,$7,'r',$8,$9,$10)`,
       [id, row.person, row.connection, row.program, row.action, row.client, row.item, event, Math.trunc(moment), row.receiver]);
   };
@@ -57,9 +59,20 @@ export async function agentsOffice(t, start) {
   };
   const read = (moment, clients, own = {}) => { const row = { person: memberId, connection: mine.id, program: "Claude Code", operation: MINE, ...own };
     return db.run("INSERT INTO oiksys_app_reads (person_id, connection_id, program, operation, clients, at) VALUES ($1,$2,$3,$4,$5,$6)", [row.person, row.connection, row.program, row.operation, JSON.stringify(clients), moment]); };
-  const tasks = async () => (await ok(readApp(mine))).items, prepare = one => propose(mine, { item: one.id, revision: one.revision, task: one.title });
+  const tasks = async () => (await ok(readApp(mine))).items, lists = async () => (await ok(member("/api/bff/v1/proposals"))).proposals;
+  /** Prepares the end of a task and gives the list that waits. */
+  const prepare = async one => { await ok(company.prepare(mine, { tasks: [{ item: one.id }] }, FINISH)); return (await lists()).findLast(({ state }) => state === "prepared"); };
+  /** What its person decides and, after a yes, the list when it is over. */
+  const decide = async ({ id, seen }, decision = "approve") => {
+    await ok(member("/api/bff/v1/proposals", "POST", { id, decision, ...(decision === "approve" ? { seen } : {}) }));
+    for (const most = Date.now() + 20_000; decision === "approve";) {
+      const one = (await lists()).find(each => each.id === id);
+      if (one.state === "ended") return one;
+      if (Date.now() > most) assert.fail("It never ended: " + JSON.stringify(one));
+      await new Promise(go => setTimeout(go, 50));
+    }
+  };
   const own = (search = "") => ok(member(OWN + search)), all = (search = "") => ok(owner(ALL + search));
   return { company, address: company.address, db, plane, wire, owner, member, adminId, memberId, books, cafe, mine, set, ok, at, finish, logged, list, read, tasks, prepare, own, all, readApp,
-    client: async name => (await owner("/api/admin/client-registry", "POST", { name })).body.id,
-    decide: (id, decision = "approve") => member("/api/bff/v1/task-proposals", "POST", { id, decision }) };
+    decide, client: async name => (await owner("/api/admin/client-registry", "POST", { name })).body.id };
 }
