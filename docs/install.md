@@ -96,7 +96,8 @@ for c in $(incus list -f csv -c n); do incus config device set "$c" eth0 securit
 incus network acl create only-the-server
 incus network acl rule add only-the-server ingress action=allow source=10.80.10.1/32
 incus network set incusbr0 security.acls=only-the-server security.acls.default.ingress.action=reject security.acls.default.egress.action=allow
-# Every container has to say 1.
+# This has to say only-the-server, and every container 1.
+incus network get incusbr0 security.acls
 for c in $(incus list -f csv -c n); do echo "$c $(incus config show -e "$c" | grep -c 'security.ipv4_filtering: "true"')"; done
 ```
 
