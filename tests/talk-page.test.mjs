@@ -19,6 +19,8 @@ const button = (at, name) => at.getByRole("button", { name, exact: true }), form
 const said = (at) => at.locator(".ok-talk-one .ok-talk-text"), box = (at) => at.locator(".ok-talk-box textarea"), turn = (page) => panel(page).locator(".ok-talk-turn strong"), done = (page, words) => page.locator(".ok-done", { hasText: words }).waitFor();
 // A press in the same place as the one that opened something would be taken for its second one (twice.js).
 const calm = (page) => page.waitForTimeout(600);
+// What has changed has to be read: in the same place, a press waits longer.
+const reads = (page) => page.waitForTimeout(1100);
 
 for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a computer", PHONE, COMPUTER], ["Lucía on a computer and Marta on a phone", COMPUTER, PHONE]]) describe(name, { skip: PHONE?.launch && COMPUTER?.launch ? false : "one of the two engines is not installed" }, () => {
   let demo, browsersOpen = [];
@@ -117,9 +119,9 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     await panel(answerer.page).getByText("Lucía ha escrito mientras lo mirabas").waitFor();
     const { body: before } = await answerer.api(`/api/bff/v1/clients/${HOTEL}/context`);
     assert.deepEqual(before.texts, [], "nothing is kept yet");
-    await calm(answerer.page);
+    await reads(answerer.page);
     if (await button(panel(answerer.page), "He leído el cambio").count()) await button(panel(answerer.page), "He leído el cambio").click();
-    await calm(answerer.page);
+    await reads(answerer.page);
     await button(panel(answerer.page), "Guardarla y terminar").click();
     await done(answerer.page, "Contestado");
 
