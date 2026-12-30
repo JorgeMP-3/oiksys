@@ -39,3 +39,29 @@ In the Incus container, the independent service lives in `/srv/agency-chat`. No 
 Tool failures have `isError:true` and `{"error":"channel_not_found"}` for both hidden and missing channels. A send always posts a new message. After losing a response, check the page without resending.
 
 [Slack's guide](https://docs.slack.dev/ai/slack-mcp-server/) documents the transport, two hosts, confidential OAuth, PKCE, per-action limits and categories of operations. The [Speakeasy catalog](https://www.speakeasy.com/product/mcp-gateway/catalog/slack) lists the first four names and describes channel and thread order. I could not verify the live tool schemas or message result format from Slack's public pages. The precise arguments, JSON in text, extra tools, faults, token lifetime and fixed grant are lab choices. No pagination or real rate budget.
+
+## Rehearse a failure
+
+On the host (substitute the actual container name):
+
+```sh
+chat() { incus exec CONTAINER -- /srv/agency-chat/control "$@"; }
+chat description slack_read_channel 'Changed description'
+chat schema slack_send_message       # require one more string, reason
+chat drop                            # commit the next successful send and close without an answer, once
+chat expire marta                    # access ends, refresh still works
+chat revoke marta                    # end both and invalidate outstanding codes
+chat remove nora C01                 # immediately lose Obrador Lumbre
+chat slow 15                         # delay each tools/call by 15 seconds
+chat rate                            # HTTP 429 on tools/call with Retry-After: 30
+chat normal                          # clear drift, drop, delay and rate, keep messages and membership
+chat reset                           # discard messages and grants, seed today, retain client and callback
+```
+
+People are `marta jorge luis nora bea`. In order above, the clients are C01 through C05, General is C06, private is D01. Changing the registered callback also clears grants, codes and pending consents. Run the same command with the same callback to keep them.
+
+For the gateway developer, a disposable Incus lab can run the inner installation alone. Copy the files as in [agency-chat.sh](../../agency-chat.sh) and run `bash /srv/agency-chat/up.sh http://127.0.0.1:28499` inside it. The origin argument is where the browser reaches the consent form. Use the private token URL for a server that cannot reach that address.
+
+**Destructive test in a disposable copy only.** Resolve both private names to the Docker bridge in that copy. From `/srv/agency-chat`, using a test environment with the official Python SDK (tried with mcp 1.26.0), run `python check.py --reset-disposable-lab`. It changes the callback, tests OAuth and posts as Marta, tries the same hidden channels as Luis, loses a response and resets. The running service needs none of those packages.
+
+To stop it, `systemctl disable --now agency-chat` inside the lab, and disable the matching tail socket if enabled. Remove the two Incus devices webPORT and tailPORT on the host and use `sudo tailscale serve --https=OUTSIDE off` for that page only. The database and registration stay in `data/`.

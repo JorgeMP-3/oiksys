@@ -1,0 +1,54 @@
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fff, #16181d);
+  --side: light-dark(#f3f2ef, #20232a);
+  --ink: light-dark(#202729, #f8f6f1);
+  --soft: light-dark(#575f64, #b6bdc9);
+  --active: light-dark(#184a47, #b8ebe3);
+  --on: light-dark(white, #162e2b);
+  font: 16px/1.45 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+body, h1, p { margin: 0 }
+a, button, .who, article { display: flex; align-items: center; gap: 14px }
+a, button, summary {
+  color: inherit; background: none; text-decoration: none; cursor: pointer;
+  font: inherit; padding: 12px 16px; border: 0; box-sizing: border-box;
+}
+button { width: 100% }
+a:hover, button:hover, summary:hover { background: color-mix(in srgb, currentColor 9%, transparent) }
+a[aria-current] { color: var(--on); background: var(--active); font-weight: bold }
+img, b { flex: none; width: 48px; height: 48px; border-radius: 50%; object-fit: cover }
+b { background: var(--active); color: var(--on); display: grid; place-items: center }
+.chooser { margin: 7vh auto; max-width: 430px }
+.chooser h1, .chooser p { margin-bottom: 24px }
+.layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); min-height: 100dvh }
+aside { background: var(--side); padding: 24px 16px }
+.who { margin-bottom: 36px; font-weight: bold }
+small, time, h2 { color: var(--soft); font-weight: 500; font-size: 14px }
+small { display: block }
+main { padding: 36px clamp(24px, 5vw, 110px) }
+h1 { font-size: clamp(32px, 3.5vw, 58px); letter-spacing: -.045em; line-height: 1.12; margin-top: 6px }
+h2 { margin: 32px 0 16px; display: flex; align-items: center; gap: 16px }
+h2::after { content: ""; height: 2px; background: var(--side); flex: 1 }
+article { align-items: flex-start; margin: 20px 0 }
+article div { min-width: 0; max-width: 70ch }
+article p { margin-top: 3px; white-space: pre-wrap }
+.reply { margin-left: 60px }
+time { font-family: monospace; margin-left: 8px }
+details { display: none }
+@media (max-width: 760px) {
+  .layout { display: block }
+  .desktop { display: none }
+  aside { padding: 4px 8px }
+  details { display: block }
+  summary { position: absolute; right: 6px; top: 14px }
+  main { padding: 24px 16px }
+  .who { margin: 0 108px 0 0; padding: 10px 6px }
+  .reply { margin-left: 32px }
+  article { gap: 10px }
+  article img, article b { width: 40px; height: 40px }
+  .chooser { margin: 2vh auto }
+}
