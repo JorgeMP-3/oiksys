@@ -6,6 +6,8 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
+import { departurePanel } from "./admin-departures.js";
+import { read, send } from "./work-frame.js";
 import { departureOf } from "./admin-actions.js";
 import { LEVELS, LIST, GROUPS, admits, clientNamed, levelOf, limitOf, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { wayOut } from "./work-actions.js";
@@ -35,6 +37,7 @@ export function mountAdmin(place, { admin, company, data }) {
   const leads = (one, view, text = name(one)) => html`<a href=${admin.href(one.id, view)} @click=${(event) => { if (plain(event)) { event.preventDefault(); admin.go({ view, open: one.id }); } }}>${text}</a>`;
   /** Who can, when it is not whoever is looking. */
   const onlyOwner = (target) => (!admin.locked(target) ? nothing : html`<p class="ok-note">${!state().admins ? A.only.unread : (target.kind === "role" ? A.only.role : target.mine ? A.only.self : A.only.person)(admin.owners())}</p>`);
+  const exits = departurePanel({ admin, read, send, redraw: () => draw(), leads });
   const more = moreOf({ admin, data, name, roleName, scope, verb, leads });
 
   // ── The list ──────────────────────────────────────────────────────────────
@@ -78,7 +81,7 @@ export function mountAdmin(place, { admin, company, data }) {
   function people() {
     const { filter, people: all } = state(), groups = admin.groups();
     return html`${all.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${A.filter}</span><input type="search" .value=${filter} maxlength="80" placeholder=${A.filter} autocomplete="off" spellcheck="false" @input=${(event) => admin.filter(event.target.value)}></label></p>` : nothing}
-      ${lacks()}
+      ${lacks()}${exits.list()}
       ${groups.size ? head([A.cols.name, A.cols.role, A.cols.sees, A.cols.apart, A.cols.status]) : filter ? html`<p class="ok-list-note" role="status">${A.noMatch}</p>` : empty(A.nobody)}
       ${repeat(GROUPS.filter((id) => groups.has(id)), (id) => id, (id) => html`<h2 class="ok-group">${A.groups[id]} <span>${groups.get(id).length}</span></h2><ul class="ok-rows">${repeat(groups.get(id), (one) => one.id, personRow)}</ul>`)}
       ${inPlane()}${outside()}`;
@@ -172,6 +175,7 @@ export function mountAdmin(place, { admin, company, data }) {
     const apart = one.guest || one.unknown || one.waiting, plane = state().has.plane === "down" ? A.planeDown : one.plane === undefined || state().has.plane !== "ready" ? null : one.plane === null ? A.planeNone : one.plane.active ? A.planeRole[one.plane.role] ?? A.planeRole.unknown : A.planeOff;
     return panel({ kind: one.owner && !one.unknown ? A.kinds.owner : one.guest ? A.kinds.guest : one.unknown ? A.kinds.unknown : A.kinds.team, sign: "profile", title: name(one), actions: [firstAction, second].some((item) => item !== nothing) || rest.length ? buttons : nothing, body: html`
       ${onlyOwner(one)}
+      ${exits.person(one)}
       ${one.departures.map((entry) => html`<div class="ok-note adm-note"><p>${A.departures[departureOf(entry)]}</p><p>${entry.estado === "reactivada" && data.plane ? linkButton({ label: A.recover, href: data.plane + "/", out: true }) : nothing}${!may.change || ["enviando", "desconocida"].includes(entry.estado) ? nothing : button({ label: A.check, click: go("departure", { row: entry }) })}</p></div>`)}
       ${facts([[A.facts.role, apart ? null : html`${roleName(one.role)}${one.proposed && one.proposed !== one.role ? html`<small>${A.proposed(roleName(one.proposed))}</small>` : nothing}`], [A.facts.status, access(one)], [A.facts.mail, one.invite && one.invite.state !== "cancelled" ? one.invite.email : null],
         [A.facts.factor, apart || one.status === "out" ? null : factor], [A.facts.plane, ["invited", "failed"].includes(one.status) ? null : plane], [A.facts.whatsapp, one.whatsapp ? A.whatsapp[one.whatsapp.state](one.whatsapp.last_four) : null], [null, one.adopted ? A.adopted[one.adopted.state] : null]])}
@@ -249,7 +253,7 @@ export function mountAdmin(place, { admin, company, data }) {
     const { yes, grave } = wordsOf(own);
     return html`<form class="ok-fill" novalidate @submit=${(event) => { event.preventDefault(); admin.save(); }}>${BODIES[own.action]?.(own) ?? nothing}
       ${own.problem ? trouble(own.problem) : nothing}
-      ${askEnd(shut, html`<button class="ok-btn ${grave ? "is-grave" : "is-primary"}" type="submit" ?disabled=${own.saving || own.problem?.kind === "unknown"}>${yes}</button>`)}</form>`;
+      ${askEnd(shut, html`${own.action === "permit" ? exits.warningBefore() : nothing}<button class="ok-btn ${grave ? "is-grave" : "is-primary"}" type="submit" ?disabled=${own.saving || own.problem?.kind === "unknown"}>${yes}</button>`)}</form>`;
   }
   // The question follows the state: it opens with it, it is drawn again with each change, and draw() closes it.
   function askWhatIsAsked() {
@@ -291,6 +295,8 @@ export function mountAdmin(place, { admin, company, data }) {
     Object.assign(seenBefore, { open: one || !side ? now : seenBefore.open, focus });
     askWhatIsAsked();
   }
+  admin.subscribe(exits.update);
+  exits.update();
   admin.subscribe(draw);
   company.subscribe(() => state().view === "company" && draw());
   onNarrow(draw);

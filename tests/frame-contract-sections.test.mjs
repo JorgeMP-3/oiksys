@@ -97,7 +97,6 @@ const row = { work_item: work, project, client: { name: "Client" }, ad: { name: 
 const segment = { unit: "lead", status: "complete", table: { total: { total: { current: 2, previous: 1 } }, rows: [{ brand: "Brand", vehicle: "catalogue", channels: { total: { current: 2, previous: 1 } }, meta: { current: 2, previous: 1 } }] }, models: { rows: [{ brand: "Brand", model: "Model", vehicle: "catalogue", channels: { total: { current: 2, previous: 1 } } }] }, series: { granularity: "week", current: [], previous: [] } };
 const planner = JSON.parse(await readFile(new URL("./fixtures/planificador/noviembre.json", import.meta.url)));
 const sections = {
-  today: { schema_version: "nexo-hoy.v1", today: { total: 1, items: [{ name: "Work", href: "/demo/work/", date: "2026-11-01", client: { name: "Client" } }] } },
   notices: { schema_version: "nexo-avisos.v1", workspace_slug: "demo", inbox: counter, to_review: counter, ready_to_publish: counter, alerts: counter, offer_alerts: counter },
   notifications: { schema_version: "nexo-notificaciones.v1", workspace_slug: "demo", href: "/demo/notifications/", unread: { total: 2, mentions: 1 }, items: [{ kind: "state", value: "Done", actor: { display_name: "Person" }, work_item: work, project, created_at: "2026-11-01T09:00:00Z", read: false }] },
   inbox: { schema_version: "nexo-recepcion.v1", total: 1, next_cursor: { items: "next" }, items: [{ channel: "email", received_at: "2026-11-01T09:00:00Z", last_message_at: "2026-11-01T09:00:00Z", title: "Subject", summary: "Summary", sender: "Person", forwarded: false, unassigned: false, project, href: "/demo/inbox/" }] },
@@ -108,7 +107,7 @@ const sections = {
   results: { schema_version: "nexo-resultados.v1", report: { project_id: PROJECT, project_name: "Client", totals: [segment], sources: [{ name: "CRM", provider: "crm", tables: [segment] }] }, unavailable: [{ dimension: "comercial" }] },
 };
 const sectionKeys = {
-  today: "schema_version today", notices: "schema_version workspace_slug inbox to_review ready_to_publish alerts offer_alerts",
+  notices: "schema_version workspace_slug inbox to_review ready_to_publish alerts offer_alerts",
   notifications: "schema_version workspace_slug href unread items", inbox: "schema_version total next_cursor items",
   plan: "schema_version workspace_slug state areas items sources more", planner: "schema_version generated_at today month previous_month periods projects current previous next_cursor decision",
   studio: "schema_version pending to_review performance next_cursor", paid: "schema_version ready_to_publish stats alerts offer_alerts next_cursor",

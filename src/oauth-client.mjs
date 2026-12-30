@@ -27,7 +27,7 @@ export class OAuthClient {
   async request(path, { form, json, accessToken } = {}) {
     // A closed list. No public discovery, URLs of the user or redirects (internal ones neither).
     const target = new URL(path, INTERNAL_ORIGIN);
-    const paths = ["/oauth/token", "/oauth/revoke", "/nexo/me", "/nexo/hoy", "/nexo/resultados", "/nexo/estudio", "/nexo/paid", "/nexo/recepcion", "/nexo/notificaciones", "/nexo/avisos", "/nexo/plan", "/nexo/planificador", "/nexo/estudio/format-approvals/"];
+    const paths = ["/oauth/token", "/oauth/revoke", "/nexo/me", "/nexo/resultados", "/nexo/estudio", "/nexo/paid", "/nexo/recepcion", "/nexo/notificaciones", "/nexo/avisos", "/nexo/plan", "/nexo/planificador", "/nexo/estudio/format-approvals/"];
     if (target.origin !== INTERNAL_ORIGIN || target.hash || target.username || target.password
         || !paths.includes(target.pathname)) throw new OAuthError(502);
     const headers = form ? { "content-type": "application/x-www-form-urlencoded", authorization: this.authorization }
@@ -79,7 +79,7 @@ export class OAuthClient {
     return this.request("/nexo/estudio/format-approvals/", { accessToken: tokens.access_token, json: body });
   }
   section(section, tokens, workspace, params = {}) {
-    const path = { me: "me", today: "hoy", results: "resultados", studio: "estudio", paid: "paid", inbox: "recepcion", notifications: "notificaciones", notices: "avisos", plan: "plan", planner: "planificador" }[section];
+    const path = { me: "me", results: "resultados", studio: "estudio", paid: "paid", inbox: "recepcion", notifications: "notificaciones", notices: "avisos", plan: "plan", planner: "planificador" }[section];
     if (!path || !/^[a-zA-Z0-9_-]+$/.test(workspace)) throw new OAuthError(400, "invalid_workspace");
     return this.request("/nexo/" + path + "?" + new URLSearchParams({ workspace, ...params }), { accessToken: tokens.access_token });
   }

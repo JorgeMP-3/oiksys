@@ -1,5 +1,3 @@
-// What a person did in the previous interface and does now in the frame (oiksys-frame.v1): the notices of the person's
-// clients, the series of Resultados and the emergency link.
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
@@ -9,27 +7,12 @@ import { tempDir } from "../test-support/tmp.mjs";
 import { createPortalServer } from "../src/serve.mjs";
 import { closeWhole } from "../test-support/close-whole.mjs";
 import { writePages } from "../test-support/written-pages.mjs";
-import { clientNotices } from "../public/_frame/v1/client-notices.js";
 import T from "../public/_frame/v1/es.js";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 const read = async (path) => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
 const matrix = await read("../content/roles.json"), PLUGINS = (await read("../test-support/plugins-fixture.json")).manifest.roles;
 const site = { installation: { name: "Empresa Ejemplo", theme: "company", plane: "https://plane.example" } };
-const NOTICES = { schema_version: "oiksys.bff.avisos.v1", hay_mas: false, avisos: [
-  { app: "anuncios", titulo: "Anuncio nuevo en Meta", cliente: { id: "cl_1", nombre: "Grupo <b>Sur</b>" }, cuantos: 3, ultimo_en: "2026-11-02T10:00:00.000Z", detalle: { con_encargo: false }, enlace: "/anuncios/?cliente=cl_1" },
-  { app: "crm", titulo: "Resultados del CRM actualizados", cliente: { id: "cl_2", nombre: "Vivero Norte" }, cuantos: 1, ultimo_en: "no es una fecha", detalle: {}, enlace: "/crm/" },
-  { app: "nadie", titulo: "x", cliente: { nombre: "x" }, enlace: "/x/" },
-  { app: "crm", titulo: "x", cliente: { nombre: "x" }, enlace: "//evil.example/" }] };
-
-test("the notices of the person's clients: only known applications and links of this site; an unknown answer is none", () => {
-  const rows = clientNotices(NOTICES, new Date("2026-11-20T10:00:00Z"));
-  assert.deepEqual(rows.map(({ href, client, text, when }) => [href, client, text, when?.iso ?? null]), [
-    ["/anuncios/?cliente=cl_1", "Grupo <b>Sur</b>", "Anuncio nuevo en Meta (3), sin pieza vinculada", "2026-11-02T10:00:00.000Z"],
-    ["/crm/", "Vivero Norte", "Resultados del CRM actualizados", null]]);
-  for (const body of [null, {}, { schema_version: "oiksys.bff.avisos.v2", avisos: NOTICES.avisos }, { ...NOTICES, avisos: "x" }]) assert.deepEqual(clientNotices(body), []);
-});
-
 test("in a browser: what each person sees of all that", { skip: !browserModule && "needs the pinned browser", timeout: 180_000 }, async (t) => {
   const { chromium } = await import(browserModule);
   const dist = await tempDir(t, "frame-carried-"), browser = await chromium.launch({ headless: true });

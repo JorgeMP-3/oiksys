@@ -299,7 +299,7 @@ test('the view editor uses the same installed names as the menu', async t => {
     return Object.fromEntries(entries.map(entry => [entry.id, entry.title]));
   };
   const agency = await names();
-  assert.deepEqual([agency.plan, agency.studio, agency.paid], ['Plan', 'Piezas', 'Resumen']);
+  assert.deepEqual([agency.plan, agency.studio, agency.paid], ['Plan', 'Piezas', undefined]);
   store.matrix = structuredClone(matrix);
   store.matrix.sections.find(s => s.id === 'plan').label = 'Agenda';
   assert.equal((await names()).plan, 'Agenda');
@@ -309,7 +309,7 @@ test('with Inicio closed a team member can create and edit views, without restor
   const { request, db } = await server(t, true, { person: B });
   await db.run("INSERT INTO role_assignments VALUES ($1,'paid',$2,0)", [B,A]);
   const path = '/api/views/v1';
-  const view = { name: 'Personal', menu: ['home','paid'], inicio: [], shared: false };
+  const view = { name: 'Personal', menu: ['home','clients'], inicio: [], shared: false };
   const original = await request(path, 'POST', view);
   assert.equal(original.status, 201);
   const { view: saved } = await original.json();
@@ -318,7 +318,7 @@ test('with Inicio closed a team member can create and edit views, without restor
   assert.equal(catalogue.entries[0].id, 'home');
   assert.ok(!catalogue.blocks.some(block => block.id === 'work.today'));
   assert.equal((await request(path, 'POST', { ...view, name: 'Other' })).status, 201);
-  assert.equal((await request(path, 'POST', { ...view, menu: ['paid'] })).status, 400);
+  assert.equal((await request(path, 'POST', { ...view, menu: ['clients'] })).status, 400);
   const change = { ...view, revision: saved.revision, menu: ['home','ads'] };
   assert.equal((await request(path + '/' + saved.id, 'PUT', change)).status, 200);
   assert.equal((await request('/api/sections/plan')).status, 403);

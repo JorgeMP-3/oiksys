@@ -5,10 +5,11 @@ import { LIST, READS, addressOf, agentsOf, archivedOf, asks, clientsOf, found, g
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
 import { createGithub, saidIn } from "./admin-github.js";
 import { everybodysAt, readsOf, twins } from "./agent-reads.js";
+import { RETIRED } from "./pages.js";
 import { longMoment } from "./work-dates.js";
 
 // Without these there is no list. The others fill it in, and when one does not answer the page says what is missing: also of a
-// company with Plane that has no `departures`, because there nobody can take the access away, and no button would say why.
+// company with Plane that has no `departures`, because older departures might still need attention.
 const NEEDED = ["roles", "permits", "matrix"], REST = ["access", "config", "clients", "accounts", "factor", "invites", "membership", "guests"], WITH_PLANE = ["whatsapp", "adopted", "departures", "tokens"];
 
 /** What each view needs of what is read: only what it lacks is said there. */
@@ -40,8 +41,8 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const people = peopleOf({ ...answers, plane: state.plane }, { me, issuer: where.issuer, local, accounts: state.has.accounts !== "absent", unread: ["down", "denied", "secondFactor"].includes(state.has.invites) }), config = body("config"), known = clientsOf(body("clients"));
     // The pages go with the name they have in the menu, whoever looks: the matrix keeps the ones they had before.
     const names = answers.matrix?.menuLabels ?? {}, named = (one) => ({ ...one, label: Object.hasOwn(names, one.label) ? names[one.label] : one.label });
-    const access = body("access") && { ...body("access"), sections: (body("access").sections ?? []).map(named) };
-    return { kind: "ready", permits, people, inPlane: onlyInPlane(state.plane, people), roles: rolesOf(answers.matrix), clients: known, archived: archivedOf(body("clients")), access, config, sections: answers.matrix?.sections ?? [], admins: settingOf(config, "administran.roles")?.value ?? null, topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, connected: where.agents, github: where.tools }) };
+    const access = body("access") && { ...body("access"), sections: (body("access").sections ?? []).filter(one => !Object.hasOwn(RETIRED, one.id)).map(named) };
+    return { kind: "ready", permits, people, projects: new Set(body("clients")?.clients?.filter(one => one.plane?.project_id).map(one => one.id)), inPlane: onlyInPlane(state.plane, people), roles: rolesOf(answers.matrix), clients: known, archived: archivedOf(body("clients")), access, config, sections: answers.matrix?.sections ?? [], admins: settingOf(config, "administran.roles")?.value ?? null, topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, connected: where.agents, github: where.tools }) };
   }
   async function load() {
     const run = ++round, ids = [...NEEDED, ...REST, ...(local ? [] : WITH_PLANE)], answers = await Promise.all(ids.map(settled));

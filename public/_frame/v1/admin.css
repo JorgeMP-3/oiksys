@@ -57,6 +57,8 @@
 .ok-work .adm-hint { color: var(--ok-fg-3); font-size: var(--ok-t-small); font-weight: 400; }
 .ok-panel.is-admin .ok-more-of > summary { padding-block: 0.625rem; cursor: pointer; }
 .ok-panel.is-admin .ok-more-of > form { padding-top: 0.5rem; }
+.ok-ask-end:has(.adm-preview) { flex-wrap: wrap; }
+.ok-ask-end > .adm-preview { order: -1; flex: 0 0 100%; max-height: 20dvh; overflow: auto; }
 /* The buttons of a long question stay in sight, on a phone and on a computer. */
 .ok-ask:has(.adm-clients) .ok-ask-end { position: sticky; bottom: calc(-1.5rem - 1px); margin-inline: -0.25rem; padding: 0.75rem 0.25rem; background: var(--ok-raised); }
 .ok-work .ok-fill .ok-pick:has(small) { padding-block: 0.5rem; }
@@ -97,3 +99,13 @@
   [data-view="settings"] .adm-row .ok-row-main { grid-template-columns: minmax(12rem, 1fr) minmax(0, 2.5fr); }
   [data-view="settings"] .adm-row .ok-row-main > .ok-client-next { grid-column: 2; text-align: left; }
 }
+
+.adm-exits { padding: 0 var(--ok-gutter); }
+.adm-exits .ok-more-of { margin-inline: 0; }
+.adm-exits .ok-todos, .adm-exit { overflow-wrap: anywhere; }
+.adm-exits .ok-todos b a, .adm-exit .ok-todos b a { color: var(--ok-link); }
+.adm-exit p { margin: 0 0 0.75rem; }
+.adm-program { display: grid; gap: 0.75rem; max-width: 32rem; margin-block: 0.75rem; }
+.adm-program label { display: grid; gap: 0.25rem; font-size: var(--ok-t-small); }
+.adm-program input { min-width: 0; width: 100%; padding: 0.625rem; color: var(--ok-fg); background: transparent; border: 1px solid var(--ok-hair); border-radius: 0.5rem; }
+.adm-program div { display: flex; gap: 0.5rem; flex-wrap: wrap; }

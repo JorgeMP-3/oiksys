@@ -1,6 +1,6 @@
 // Which built file answers an address under /next/, and where a usual address leads. Pure: the server decides nothing
 // about the pages on its own.
-import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
+import PAGES, { RETIRED } from "../public/_frame/v1/pages.js";
 import { CANONICAL_PATHS, ALIASES } from "./frame-pages.mjs";
 
 export const FRAME_ROOT = "/next/";
@@ -11,6 +11,7 @@ export const FIRST_DAY_GUIDE = "/next/guias/primer-dia/";
 // Two pages that are now views of Ayuda (src/render-help.mjs). Their address leads there with its query, and the browser
 // keeps what follows the «#».
 const IN_HELP = { [PAGES.noticias]: "novedades", [PAGES.incidencias]: "problemas" };
+const retired = new Set(Object.values(RETIRED));
 const BUILT = new Set([...Object.values(PAGES).filter((address) => address !== FRAME_ROOT), INTERFACE_GUIDE, FIRST_DAY_GUIDE]);
 
 /**
@@ -23,17 +24,17 @@ export function frameRoute(clean, { live, search = "" }) {
   if (clean !== "/next" && !clean.startsWith("/next/")) return null;
   if (clean === "/next") return { location: FRAME_ROOT };
   // A page needs a session: without one the entry page comes first and brings the person back.
-  const slashless = BUILT.has(clean + "/");
+  const slashless = BUILT.has(clean + "/") || retired.has(clean + "/");
   const page = slashless ? clean + "/" : clean.endsWith("/index.html") ? clean.slice(0, -"index.html".length) : clean;
+  if (retired.has(page)) return { location: FRAME_ROOT };
   if (BUILT.has(page)) {
     if (live && Object.hasOwn(IN_HELP, page)) {
       const query = new URLSearchParams(search);
       query.set("ver", IN_HELP[page]);
       return { location: `${PAGES.guias}?${query}` };
     }
-    const next = page === PAGES.tray && new URLSearchParams(search).get("ver") === "todo" ? page + TRAY_ALL_QUERY : page;
-    if (slashless) return { location: next };
-    return live ? { file: page + "index.html", session: true } : { location: FRAME_ROOT + "?" + new URLSearchParams({ next }) };
+    if (slashless) return { location: page };
+    return live ? { file: page + "index.html", session: true } : { location: FRAME_ROOT + "?" + new URLSearchParams({ next: page }) };
   }
   if (clean !== FRAME_ROOT && clean !== "/next/index.html") return { status: 404 };
   // Without a session the same address is the entry page; with one, Inicio, after the usual session checks.

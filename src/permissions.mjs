@@ -3,6 +3,7 @@
 // through the internal listener of the proxy, with their service credential; each destination API checks them again.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { UUID } from "./roles.mjs";
+import { beforeRemoval, rememberRemoval } from "./project-departures.mjs";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clients.mjs";
 
 import { availableName } from "../devkit/modules/application.mjs";
@@ -240,7 +241,9 @@ export class PermissionsStore {
         return { status: 403, body: { error: "agent_grant_out_of_scope" } };
       const templates = await this.templates(tx), { tree: exceptions, invalid: unreadable } = await this.exceptionRows(tx);
       const mfa = this.roles?.mfa ? await this.mfaBefore(tx, clean) : null;
+      const before = await beforeRemoval(tx, this, clean);
       await this.write(tx, actor.id, clean.filter(c => !c.herramienta && c.kind !== "agente"), templates, exceptions, unreadable);
+      await rememberRemoval(tx, this, before, this.now());
       await this.writeAgents(tx, actor.id, grants);
       await this.writeTools(tx, actor.id, clean.filter(c => c.herramienta));
       if (mfa) await this.mfaAfter(tx, mfa);

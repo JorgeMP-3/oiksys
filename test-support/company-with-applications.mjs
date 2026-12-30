@@ -23,12 +23,13 @@ import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
 import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
 import { openKeep } from "../deploy/server/way-out/keep.mjs";
 import { wayOut } from "../deploy/server/way-out/way-out.mjs";
-import { memberThere, ownerThere, someTasks } from "./company-with-tasks.mjs";
-import { inventedPlane } from "./invented-plane.mjs";
+import { bookshop, memberThere, ownerThere, someTasks } from "./company-with-tasks.mjs";
+import { inventedPlane, uuid } from "./invented-plane.mjs";
 import { justInstalled } from "./just-installed.mjs";
 
 /** Each application, by its identifier, with the address of its page and its name in the menu. */
 export const PAGES = { "plane-tasks": ["/tareas/", "Tareas"], appointments: ["/citas/", "Citas"], campaigns: ["/campanas/", "Campañas"], adverts: ["/panel-de-anuncios/", "Panel de anuncios"] };
+export const HUGO = uuid(0, 4), hugoThere = uuid(2, 4);
 const APPS = Object.keys(PAGES), TASKS = "plane-tasks", KEY = "clave:" + TASKS, ADDRESS = "https://plane.example.test/demo";
 const { servidor: { salida }, agent_operations: operations } = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url), "utf8"));
 
@@ -38,7 +39,10 @@ export async function companyWithApplications(t, options = {}) {
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
   return async ({ day = localDay, ...more } = {}) => {
     const people = [{ id: ownerThere, name: "Marta", email: "marta@example.test", key: "plane_api_marta" }, { id: memberThere, name: "Luis", email: "luis@example.test", key: "plane_api_luis" }];
-    const plane = await inventedPlane(t, { projects: someTasks(), people }), outside = plane.address + "/demo", folder = mkdtempSync(join(tmpdir(), "company-keys-"));
+    people.push({ id: hugoThere, name: "Hugo", email: "hugo@example.test", key: randomBytes(36).toString("hex") });
+    const projects = someTasks();
+    projects[bookshop].members = { ...projects[bookshop].members, [hugoThere]: 15 };
+    const plane = await inventedPlane(t, { projects, people }), outside = plane.address + "/demo", folder = mkdtempSync(join(tmpdir(), "company-keys-"));
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: Object.fromEntries([...APPS, KEY].map((app) => [app, ["team"]])) });
     const token = Object.fromEntries(APPS.map((app) => [app, randomBytes(40).toString("hex")])), kept = {}, servers = {};
     const visits = book(new DatabaseSync(":memory:"), { retention: 30, day }), own = pieces(new DatabaseSync(":memory:"), { retention: 730, day });
@@ -75,8 +79,12 @@ export async function companyWithApplications(t, options = {}) {
       return true;
     }
     const services = parseServices(JSON.stringify(Object.fromEntries(APPS.map((app) => [app, { token_sha256: tokenHash(token[app]), apps: [app] }]))));
-    const company = await start({ ...more, serve, config: { identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
-    return { ...company, pieces: own, visits, close: async () => {
+    const fetchImpl = (url, options) => {
+      if (url !== "http://gateway-plane-tasks:8080/api/tareas/_key/membership") throw Error("Unexpected address");
+      return fetch(at(KEY) + new URL(url).pathname, options);
+    };
+    const company = await start({ fetchImpl, ...more, serve, config: { identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
+    return { ...company, plane, pieces: own, visits, close: async () => {
       await company.close();
       for (const server of Object.values(servers)) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); }
       rmSync(folder, { recursive: true, force: true });
@@ -107,6 +115,22 @@ export async function firstWeek(company, { day = localDay() } = {}) {
   for (const [person, call, name] of [[OWNER, owner, "marta"], [ANA, other, "luis"]]) for (const [who, url, body] of [[owner, "people/" + person, { account: name + "@example.test" }], [call, "me", { key: "plane_api_" + name }]]) {
     const { status } = await who("/api/tareas/_key/" + url, "PUT", body);
     if (status !== 200) throw new Error(`${url}: ${status}`);
+  }
+  const { INSTALLATION } = await import("../src/installation.mjs"), { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
+  const { db } = company;
+  await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',0)", [HUGO]);
+  await new IdentityMap({ db }).bind(db, INSTALLATION.loginIssuer, "hugo", HUGO, OWNER);
+  await db.run("INSERT INTO identities VALUES ($1,$2,false)", [HUGO, "Hugo Olmo"]);
+  await db.run("INSERT INTO local_membership VALUES ($1,'team')", [HUGO]);
+  await db.run("INSERT INTO role_assignments VALUES ($1,'member',$2,0)", [HUGO, OWNER]);
+  if ((await owner("/api/tareas/_key/people/" + HUGO, "PUT", { account: "hugo@example.test" })).status !== 200) throw Error("Naming Hugo");
+  for (const [version, name, url, manage, responsible] of [
+    [0, "Slack", "https://chat.example.test", "https://chat.example.test/admin", "Marta Roble"],
+    [1, "Contraseñas", "https://vault.example.test", "https://vault.example.test/admin", "Luis Lino"],
+    [2, "Plane", ADDRESS, ADDRESS + "/settings/members", "Marta Roble"],
+  ]) {
+    const saved = await owner("/api/admin/departures", "POST", { action: "save", version, name, url, manage, responsible, ...(version === 2 ? { id: "plane" } : {}) });
+    if (saved.status !== 200) throw Error("Setting up programs " + saved.status);
   }
   const clients = Object.values(known);
   for (const [i, [date, time, reason]] of [[day, "09:30", "Enseñar los carteles de enero"], [day, "12:00", "Fotos del local"], [day, "17:15", "Repasar el presupuesto"], [tomorrow, "10:00", "Primera reunión"]].entries())

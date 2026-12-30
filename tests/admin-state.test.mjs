@@ -52,7 +52,7 @@ test("the pages have the name of the menu, whoever looks", async () => {
   const access = { sections: [{ id: "plan", label: "Planificador", editable: true }, { id: "studio", label: "Estudio", editable: true }, { id: "paid", label: "Paid Media", editable: true }, { id: "home", label: "Inicio", editable: true }], access: {} };
   const { admin } = page({ more: { "/roles.json": () => matrix, "/api/admin/access": () => access } });
   await admin.start();
-  assert.deepEqual(admin.state().access.sections.map((one) => one.label), ["Plan", "Piezas", "Resumen", "Inicio"]);
+  assert.deepEqual(admin.state().access.sections.map((one) => one.label), ["Plan", "Piezas", "Inicio"]);
   const without = page({ down: ["/api/admin/access"] });
   await without.admin.start();
   assert.equal(without.admin.state().access, null);
@@ -161,12 +161,15 @@ test("Plane that does not answer is said; a company without the service that ask
   assert.deepEqual(kinds, [["absent", []], ["down", []], ["ready", ["Pol"]]]);
 });
 
-test("a company with Plane and without the service that closes accesses is told so, because nobody can take the access away there", async () => {
+test("older departures can be unavailable without blocking a new cut", async () => {
   const refused = () => { throw Object.assign(new Error(), { status: 404 }); }, mine = { "/api/equipo/v1/bajas": refused };
   for (const [local, down] of [[false, ["departures"]], [true, []]]) {
-    const { admin } = page({ more: mine, local });
+    const { admin, server } = page({ more: mine, local });
     await admin.start();
     assert.deepEqual(admin.lacks().down, down);
+    admin.ask("off", { person: ana(admin) });
+    await admin.save();
+    assert.deepEqual(server.writes, [["POST", "/api/admin/identities", { orden: "desactivar", user_id: ANA }]]);
   }
 });
 

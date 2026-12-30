@@ -203,24 +203,23 @@ export function incomingReader({ read, link }) {
 /**
  * What asks for a look, from GET /api/sections/paid: offers that ended with ads running, ads that go badly and pieces that
  * can already be published. Nobody marks a signal: it goes when its cause ends. Like a decision, it is for today.
- * A list that could not be read is `missing`. When a list has another page, its count is «at least», and the offers say that there are more.
- * `hrefs` says where each kind is looked at (home-reads.js): `offers`, `ads` and `ready`.
+ * A list that could not be read is `missing`. When a list has another page, its count is «at least», including for offers.
  */
-export function signalRows(value, { link = () => null, ...hrefs }) {
+export function signalRows(value, { link = () => null }) {
   if (value?.schema_version !== "nexo-paid.v1") invalid("paid");
   const parts = { offers: partOf(value.offer_alerts), ads: partOf(value.alerts), ready: partOf(value.ready_to_publish) }, missing = Object.keys(parts).filter((id) => !parts[id]), next = value.next_cursor ?? {};
   const offers = list(parts.offers).filter((item) => text(item?.work_item?.name) && item.active_ads > 0).map((item) => {
     const client = clientOf(item.client ?? item.project), name = text(item.work_item.name);
     return row("offers", text(item.work_item.id) || name, "signal", { waits: true, plane: link(item.work_item.href ?? item.href), title: item.state === "vencida" ? t.expired(name) : t.undatedOffer(name), client, context: [client?.name, t.running(item.active_ads)].filter(Boolean).join(" · "),
-      ads: list(item.ads).map((ad) => ({ name: text(ad?.name) })).filter((ad) => ad.name), since: instant(item.since) ?? day(item.since), people: peopleOf(item.assignees), href: hrefs.offers, actions: ["see"] });
+      ads: list(item.ads).map((ad) => ({ name: text(ad?.name) })).filter((ad) => ad.name), since: instant(item.since) ?? day(item.since), people: peopleOf(item.assignees), short: Boolean(next.offer_alerts), actions: ["see"] });
   });
   const alerts = list(parts.ads).filter((item) => text(item?.ad?.name));
   const clients = [...new Map(alerts.map((item) => clientOf(item.client)).filter(Boolean).map((one) => [one.id ?? one.name, one])).values()];
   const ads = alerts.length ? [row("ads", "alerts", "signal", { waits: true, title: t.ads(alerts.length, Boolean(next.alerts)), short: Boolean(next.alerts), client: clients.length === 1 ? clients[0] : null, context: clients.map((one) => one.name).join(" · "),
-    ads: alerts.map((item) => ({ name: text(item.ad.name), about: text(item.value), client: clientOf(item.client), since: instant(item.since) ?? day(item.since) })), href: hrefs.ads, actions: ["see"] })] : [];
+    ads: alerts.map((item) => ({ name: text(item.ad.name), about: text(item.value), client: clientOf(item.client), since: instant(item.since) ?? day(item.since) })), actions: ["see"] })] : [];
   const ready = list(parts.ready).filter((item) => text(item?.work_item?.name)).map((item) => ({ name: text(item.work_item.name), client: clientOf(item.client ?? item.project) }));
-  return Object.assign([...offers, ...ads, ...(ready.length ? [row("ready", "pieces", "signal", { waits: true, title: t.ready(ready.length, Boolean(next.ready_to_publish)), short: Boolean(next.ready_to_publish), context: [...new Set(ready.map((one) => one.client?.name).filter(Boolean))].join(" · ") || t.readyAbout, ads: ready, href: hrefs.ready, actions: ["see"] })] : [])],
-    about({ missing, more: next.offer_alerts ? [{ id: "offers", href: hrefs.offers }] : [] }));
+  return Object.assign([...offers, ...ads, ...(ready.length ? [row("ready", "pieces", "signal", { waits: true, title: t.ready(ready.length, Boolean(next.ready_to_publish)), short: Boolean(next.ready_to_publish), context: [...new Set(ready.map((one) => one.client?.name).filter(Boolean))].join(" · ") || t.readyAbout, ads: ready, actions: ["see"] })] : [])],
+    about({ missing }));
 }
 
 /** What the applications say about the person's clients, from GET /api/inicio/avisos: seven days, one line per client and matter. It has no identifier, so it only opens. */

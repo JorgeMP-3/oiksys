@@ -262,7 +262,6 @@ def test_native_errors_are_bounded_and_never_reflect_credentials(client, nexo_en
 
 
 @pytest.mark.parametrize('name,query,payload', [
-    ('hoy', {}, {'schema_version': 'nexo-hoy.v1', 'workspace_slug': 'demo', 'today': {'total': 0, 'items': []}}),
     ('hoy-jev', {'project_id': PERSON},
      {'schema_version': 'nexo-hoy-jev.v1', 'workspace_slug': 'demo', 'items': [], 'more': False,
       'availability': {'ad_review': {'state': 'unavailable', 'reason': 'read_limit'}}}),
@@ -388,7 +387,15 @@ def test_secret_file_and_loopback_settings_fail_closed_without_printing_the_secr
             Settings(nexo_loopback_redirect_uri=uri)
 
 
-@pytest.mark.parametrize('name', ['me', 'hoy', 'estudio', 'resultados', 'recepcion', 'notificaciones', 'avisos'])
+def test_old_today_read_has_retired(client, nexo_enabled, monkeypatch):
+    pair = exchange(client).json()
+    monkeypatch.setattr(plane, 'transport', httpx.MockTransport(lambda request: pytest.fail('forwarded')))
+    response = client.get(INTERNAL + '/nexo/hoy', params={'workspace': 'demo'},
+                          headers={'Authorization': 'Bearer ' + pair['access_token']})
+    assert response.status_code == 410 and response.json() == {'error': {'code': 'section_retired'}}
+
+
+@pytest.mark.parametrize('name', ['me', 'estudio', 'resultados', 'recepcion', 'notificaciones', 'avisos'])
 def test_offer_alert_cursor_is_paid_only(client, nexo_enabled, monkeypatch, name):
     pair = exchange(client).json()
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(lambda request: pytest.fail('forwarded')))

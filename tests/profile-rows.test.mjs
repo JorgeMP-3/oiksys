@@ -34,7 +34,7 @@ test("what a page shows with another permission is not lacking, and a permission
   assert.deepEqual(placesOf({ catalogue: catalogue("results", "paid"), sections }).missing, []);
   assert.deepEqual(placesOf({ catalogue: catalogue("results"), sections }).missing, ["Resumen"]);
   const [role] = rolesOf({ menuLabels: { "Paid Media": "Resumen" }, sections: [{ id: "results", label: "Resultados", status: "ready" }, { id: "paid", label: "Paid Media", status: "ready" }], roles: [{ id: "ads", label: "Anuncios", menu: ["paid", "results"], access: { results: "full", paid: "full" } }] });
-  assert.deepEqual([role.menu, role.full], [["Resumen", "Resultados"], ["Resultados", "Resumen"]]);
+  assert.deepEqual([role.menu, role.full], [["Resultados"], ["Resultados"]]);
 });
 
 test("a key works until it is withdrawn or its time comes", () => {

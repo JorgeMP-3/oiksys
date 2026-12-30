@@ -546,30 +546,7 @@
 .ok [data-ok-client-period] { margin-bottom: var(--ok-sp-4); }
 .ok .ok-block > .ok-btn { justify-self: start; }
 .ok .ok-list + [data-ok-rest] { margin-top: var(--ok-sp-3); }
-/* Inbox: the blocks of «Para mí» one under another, the parts of a section of «Todo», and a row's ways on. */
-.ok .ok-tray-mine > * + *, .ok .ok-tray-body > * + * { margin-top: var(--ok-sp-3); }
-.ok .ok-tray-body > .ok-label { margin-bottom: 0; }
 .ok .ok-item.is-read .ok-item-title { font-weight: 400; }
-/* A row of Inbox, in four parts: the mark of its source, what it is, when and its way on. Narrow, they stack: the
-   mark and the moment on one line, then what it is, then the way on. */
-.ok .ok-tray-row { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "mark when" "what what" "act act"; align-items: center; gap: var(--ok-sp-1) var(--ok-sp-2); }
-.ok .ok-list.is-plain .ok-tray-row p { margin: 0; }
-.ok .ok-tray-mark { grid-area: mark; display: flex; flex-wrap: wrap; gap: var(--ok-sp-1); }
-.ok .ok-tray-what { grid-area: what; min-width: 0; }
-.ok .ok-tray-when { grid-area: when; white-space: nowrap; }
-.ok .ok-tray-line > span { display: block; }
-.ok .ok-tray-actions { grid-area: act; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ok-sp-1) var(--ok-sp-3); }
-/* Wide, a row is one line: the mark in a fixed column, what it is with its details on one muted line that is cut
-   when it does not fit, the moment and the way on at the right. */
-@media (min-width: 56.25rem) {
-  .ok .ok-tray-row { grid-template-columns: 8.5rem minmax(0, 1fr) 7.5rem minmax(9.5rem, auto); grid-template-areas: "mark what when act"; gap: var(--ok-sp-4); }
-  .ok .ok-tray-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .ok .ok-tray-line > span { display: inline; }
-  .ok .ok-tray-line > span + span::before { content: " · "; }
-  /* The columns keep their place in a row that has no way on, so the moments line up down the list. */
-  .ok .ok-tray-when { text-align: right; }
-  .ok .ok-tray-actions { flex-wrap: nowrap; justify-content: flex-end; white-space: nowrap; }
-}
 .ok .ok-block .ok-item { grid-template-columns: minmax(0, 1fr); }
 .ok .ok-block .ok-item::before { content: none; }
 .ok .ok-block .ok-item:last-child { border-bottom: 0; }

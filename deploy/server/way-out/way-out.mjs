@@ -555,8 +555,53 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       return { still_works: await still };
     });
   }
+  // One decision only, to the portal. The signed target is never supplied by Tareas or by a browser.
+  async function membership(pass, target) {
+    const by = pass.claims.sub, subject = keep.row(target.person);
+    if (application !== "plane-tasks" || !own || !UUID.test(target.person) || target.person === by
+        || (target.project !== undefined && !UUID.test(target.project))
+        || !UUID.test(target.generation) || subject?.generation !== target.generation) no(503, "unavailable");
+    const verify = async () => {
+      const [me, user] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), person(by)]);
+      if (me?.user?.id !== by || me.user.member_type !== "team" || me.capabilities?.manage_people !== true
+          || me.authorization_version !== pass.claims.authorization_version || !user.may) no(403, "forbidden");
+      if (target.project && !(await projectsFor(by, "leer")).has(target.project)) no(403, "forbidden");
+      const row = keep.row(by);
+      if (row?.state !== "connected" || row.until <= now() || row.generation !== user.generation
+          || row.account === subject.account || row.email === subject.email) no(409, "no_key");
+      return row;
+    };
+    return room(async () => {
+      const row = await verify(), key = keep.keyOf(row);
+      if (!key || await owner(row, key) !== "connected") no(409, "no_key");
+      const current = await verify();
+      if (!same(row, current) || keep.keyOf(current) !== key) no(409, "no_key");
+      const members = target.project ? "/projects/" + target.project + "/project-members-lite/" : "/members-lite/";
+      const route = "/api/v1/workspaces" + accepted.pathname + members + "?per_page=1000";
+      charge(by);
+      const answer = await outside(route, key, SHORT);
+      if (answer.status !== 200 || answer.repeats) no(503, "unavailable");
+      const data = JSON.parse(answer.body), rows = data?.results;
+      if (!Array.isArray(rows) || data.total_count !== rows.length || data.next_page_results !== false
+          || rows.some(one => !UUID.test(one?.id) || typeof one.is_active !== "boolean" || !EMAIL.test(one.email))
+          || new Set(rows.map(one => one.id)).size !== rows.length
+          || !rows.some(one => one.id === row.account && one.is_active && one.email.toLowerCase() === row.email)
+          || !same(subject, keep.row(subject.person))) no(503, "unavailable");
+      const matches = rows.filter(one => one.id === subject.account || one.email.toLowerCase() === subject.email);
+      if (matches.length > 1 || matches.some(one => one.email.toLowerCase() !== subject.email
+          || subject.account && one.id !== subject.account)) no(503, "unavailable");
+      return { member: matches.some(one => one.is_active) };
+    });
+  }
   async function keyPage(req, route) {
     const pass = passOf(req, "clave:" + application), by = pass.claims.sub, api = `/api/${path}/_key/`, page = `/${path}/_key/`;
+    const target = pass.claims.membership_check;
+    if (target !== undefined || route === api + "membership") {
+      if (!target || req.method !== "POST" || req.url !== api + "membership" || company
+          || ["canal", "herramienta", "intento", "approval"].some(field => Object.hasOwn(pass.claims, field))
+          || req.headers["transfer-encoding"] || Number(req.headers["content-length"] ?? 0)) no(403, "forbidden");
+      return json(200, await membership(pass, target));
+    }
     if (route.startsWith(page)) {
       const file = files.get(route.slice(page.length)) ?? no(404, "not_found");
       if (!["GET", "HEAD"].includes(req.method)) no(405, "method_not_allowed");

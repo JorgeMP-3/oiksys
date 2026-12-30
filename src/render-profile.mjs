@@ -1,6 +1,7 @@
 // Mi perfil (/next/perfil/): how a person sees the application, what they can do in it and what is connected with their
 // account. The build writes what the installation knows (its roles, its guides, its plugins); what depends on the person
 // is read by profile.js. What a company without Plane does not have is not in the document.
+import { currentSection } from "../public/_frame/v1/pages.js";
 import P from "../public/_frame/v1/es-profile.js";
 import { sectionName } from "../public/_frame/v1/menu-model.js";
 import { workDocument } from "./render-layout.mjs";
@@ -19,7 +20,7 @@ const nameIn = (matrix) => (section) => sectionName(matrix, section);
  * role to look at; a section that is still to come is not named.
  */
 export function rolesOf(matrix) {
-  const sections = matrix.sections.filter((section) => section.id !== "home" && section.status !== "soon"), name = nameIn(matrix);
+  const sections = matrix.sections.filter((section) => section.id !== "home" && currentSection(section)), name = nameIn(matrix);
   // The company can rename its client list after the build, so the page resolves it. Which tools a role has is not for
   // whoever looks: the page does not write them (src/installation-roles.mjs does the same with /roles.json).
   const nameOf = (id) => (id === "clients" ? id : id.startsWith("tool:") ? null : id === "home" ? name(matrix.sections.find((one) => one.id === "home")) : sections.some((one) => one.id === id) ? name(sections.find((one) => one.id === id)) : null);
@@ -37,8 +38,8 @@ export function rolesOf(matrix) {
 export function profilePage({ site, lockup, matrix = { roles: [], sections: [] }, plugins = null, local = false, guides = true }) {
   const about = {
     local, company: site.installation?.name, themes: COMPANY_THEME ? ["oiksys", "company"] : null, roles: rolesOf(matrix), second: INSTALLATION.secondFactor ?? null,
-    sections: matrix.sections.filter((section) => !["home", "administration"].includes(section.id) && section.status !== "soon").map((section) => [section.id, nameIn(matrix)(section)]),
-    preferences: matrix.sections.filter((section) => section.preferences).map((section) => ({ id: section.id, icon: section.icon ?? section.id, name: sectionName(matrix, section), label: section.preferences.label, href: section.preferences.href })),
+    sections: matrix.sections.filter((section) => !["home", "administration"].includes(section.id) && currentSection(section)).map((section) => [section.id, nameIn(matrix)(section)]),
+    preferences: matrix.sections.filter((section) => currentSection(section) && section.preferences).map((section) => ({ id: section.id, icon: section.icon ?? section.id, name: sectionName(matrix, section), label: section.preferences.label, href: section.preferences.href })),
     guides: guides ? P.agent.guides.map(([href, title, text]) => ({ href: framed(href), title, text })) : null,
     plugins: guides && plugins ? { href: installationUrl(plugins.source), roles: Object.fromEntries(Object.entries(plugins.manifest.roles).map(([id, { install = [], pending = [] }]) => [id, { install, pending }])) } : null,
   };

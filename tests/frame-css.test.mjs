@@ -341,14 +341,6 @@ test("«Ver N más»: the button does not stretch in the cell of the board and d
   }
 });
 
-test("on paper the action of each row does not come out: the scripts mark its paragraph", async () => {
-  // «Llevar a proyecto en Plane ↗» (Por clasificar) and «Ver entrega en Plane ↗» (Paid Media) printed once per row.
-  const script = (name) => readFile(join(root, "public/_frame/v1", name), "utf8");
-  // Por clasificar has one action per row: «Decidir en Recepción» for an item of the module, Plane's link otherwise.
-  assert.match(await script("inicio.js"), /el\("p", \{ "data-ok-row-action": "" \}, item\.local \? el\("a", \{[^}]*text: b\.decide \}\)\s*: el\("a", \{[^}]*text: b\.take \}\)\)/);
-  assert.match(await script("dept.js"), /el\("p", \{ "data-ok-row-action": "" \}, anchor\(t\.delivery, r\.delivery\)\)/);
-});
-
 // Print: one block, the last of the sheet, that leaves the page heading and its content on white.
 // Returns what is wrong, so the same check is run against mutations that must fail it.
 function printProblems(sheet, tokenSheet) {

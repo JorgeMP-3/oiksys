@@ -47,6 +47,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-my-pieces-v1`](oiksys-bff-my-pieces-v1.md) | My pieces of design work | Needs Plane |
 | [`oiksys-bff-my-tools-v1`](oiksys-bff-my-tools-v1.md) | The tools I may open | In force |
 | [`oiksys-bff-administrators-v1`](oiksys-bff-administrators-v1.md) | Whom to ask for access | In force |
+| [`oiksys-bff-people-v1`](oiksys-bff-people-v1.md) | The name of a person that an application knows only by their identifier | In force |
 | [`oiksys-capacidades-v1`](oiksys-capacidades-v1.md) | The catalogue of what can be read or done | Off: `OIKSYS_BFF_CAPACIDADES` |
 | [`oiksys-busqueda-v1`](oiksys-busqueda-v1.md) | The search | On; `OIKSYS_BFF_BUSCADOR=0` turns it off |
 | [`oiksys-views-v1`](oiksys-views-v1.md) | The view each person arranges for themselves | On with Plane; `OIKSYS_BFF_VIEWS=0` turns it off |
@@ -78,7 +79,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-agents-v2`](oiksys-agents-v2.md) | An agent with an identity of its own | Off: `PLANE_MCP_AGENTS_V2_ENABLED` |
 | [`nexo-oauth-v1`](../../mcp/docs/contracts/nexo-oauth-v1.md) | The portal's sign-in through the connector | In force |
 | [`nexo-issues-oauth-v1`](../../mcp/docs/contracts/nexo-issues-oauth-v1.md) | The same, for Incidencias | Its module is not here |
-| [`nexo-sections-v1`](../../mcp/docs/contracts/nexo-sections-v1.md) | What the portal reads through the connector | Needs Plane |
+| [nexo-sections-v2](../../mcp/docs/contracts/nexo-sections-v2.md) | What the portal reads through the connector | Needs Plane. [v1](../../mcp/docs/contracts/nexo-sections-v1.md) retained for older installations |
 | [`oiksys-bff-event-outbox-v1`](oiksys-bff-event-outbox-v1.md) | The events the portal has still to deliver | Off: `OIKSYS_BFF_EVENTOS_SALIDA` |
 
 The whole interface of the portal's server, operation by operation, is in [`openapi/bff.v1.json`](../../openapi/bff.v1.json).

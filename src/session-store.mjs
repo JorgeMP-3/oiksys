@@ -1,6 +1,5 @@
 // Only session identifiers in the browser; tokens encrypted in PostgreSQL (database bff).
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
-import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
 
 export const randomToken = () => randomBytes(32).toString("base64url");
 export const tokenHash = value => createHash("sha256").update(value).digest("hex");
@@ -147,9 +146,8 @@ export class SessionStore {
   }
 }
 
-// Check the local return path on both sides of sign-in. Bandeja's canonical Todo URL is the only query allowed.
+// Check the local return path on both sides of sign-in.
 export function safeNext(value) {
-  if (value === PAGES.tray + TRAY_ALL_QUERY) return value;
   return typeof value === "string" && value.length <= 200 && /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\/?$/.test(value)
     && !/^\/shell\/?$/.test(value) ? value : null;
 }

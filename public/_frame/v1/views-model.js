@@ -19,12 +19,12 @@ export function toolPathsOf(catalogue) {
 }
 
 // Entries of the frame itself: they stay where menuFor puts them, whatever a view lists.
-export const FRAME_ENTRIES = ["clients", "tray"];
+export const FRAME_ENTRIES = ["clients"];
 
 // The entries of a view as menuFor returned them for this person, in the view's order with `home` first: an ID
 // that menuFor did not return (no access, a retired tool) and a repeated one add nothing.
 function viewEntries(menu, view, toolPaths) {
-  // «Clientes» and «Bandeja» are the frame's own entries, not of the catalogue: no view moves or removes them.
+  // The frame always includes Clientes.
   const entries = [...(menu.top ?? []).filter((item) => !FRAME_ENTRIES.includes(item.id)), ...(menu.areas ?? []).flatMap((area) => (area.items ?? []).filter((item) => !item.out))];
   const find = (id) => (typeof id !== "string" ? null : id.startsWith("tool:") ? (menu.tools ?? []).find((item) => item.href === toolPaths[id]) : entries.find((item) => item.id === id)) ?? null;
   const wanted = [];
@@ -74,9 +74,6 @@ export function menuWithView(menu, active, toolPaths = {}) {
   // Plane's link is never an entry of a view: Estudio keeps it even when its entries went to the top.
   const areas = menu.areas.map((area) => ({ ...area, items: rest(area.items) })).filter((area) => area.items.length);
   const top = [...wanted, ...rest(menu.top)];
-  // Inbox stays right after Inicio, as menuFor put it, also when the view brought other entries to the top.
-  const tray = top.find((item) => item.id === "tray"), home = top.findIndex((item) => item.id === "home");
-  if (tray && home >= 0) { top.splice(top.indexOf(tray), 1); top.splice(top.findIndex((item) => item.id === "home") + 1, 0, tray); }
   return { ...menu, top, areas, tools: rest(menu.tools) };
 }
 

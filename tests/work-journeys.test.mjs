@@ -32,24 +32,11 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual(answers.filter(([, status]) => status !== 200), []);
     });
 
-    open("a signal of Paid Media leads to its list in Resumen, the second entry of their menu", "/next/?rol=paid", ".ok-row", async ({ page }) => {
-      assert.deepEqual(await page.locator(wide ? ".ok-side nav a" : ".ok-bar a").evaluateAll((links) => links.slice(0, 2).map((link) => link.getAttribute("href"))), ["/next/", "/next/paid-media/"]);
+    open("ready pieces are listed in the signal itself", "/next/?rol=paid", ".ok-row", async ({ page }) => {
       const signal = page.locator('[data-key="ready:pieces"]');
       await signal.locator(".ok-row-main").click();
-      const names = await page.locator(".ok-panel li").allInnerTexts();
-      await page.locator(".ok-panel-do").getByRole("link", { name: "Ver en Resumen" }).click();
-      await page.waitForURL(/\/next\/paid-media\/#ok-b-ready$/);
-      const list = page.locator("section", { has: page.locator("#ok-b-ready") }).last();
-      await list.locator("table, li, article").first().waitFor();
-      const said = await list.innerText();
-      for (const text of names) assert.ok(said.includes(text.split("\n")[0]), `${text} is not in the list: ${said}`);
-    });
-
-    open("a signal leads to its list in Resumen also when the ones before it push it down", "/next/paid-media/?rol=paid#ok-b-alerts", "#ok-b-alerts", async ({ page }) => {
-      const block = page.locator("section", { has: page.locator("#ok-b-alerts") }).last();
-      await block.locator("li").first().waitFor();
-      const { top, height } = await page.locator("#ok-b-alerts").evaluate((title) => ({ top: title.getBoundingClientRect().top, height: innerHeight }));
-      assert.ok(top >= 0 && top < height, `the title is at ${top} of ${height}`);
+      await page.locator(".ok-panel li").first().waitFor();
+      assert.equal(await page.locator('a[href*="/next/paid-media/"]').count(), 0);
     });
 
     open("from a client to a piece that can only be read: it opens in Inicio, or in Plane when Inicio does not have it", "/next/clientes/?rol=admin", ".ok-client", async ({ page, origin }) => {
@@ -94,17 +81,18 @@ for (const { name, wide, launch, context } of browsers()) {
   });
 }
 
-test("what is approved in Inicio is then ready to be published in Resumen", { skip: browsers().every(({ launch }) => !launch) && "no engine is installed" }, async (t) => {
+test("what is approved in Inicio is then ready to be published in the signal in Inicio", { skip: browsers().every(({ launch }) => !launch) && "no engine is installed" }, async (t) => {
   const { launch, context } = browsers(["computer"]).find((one) => one.launch), browser = await launch();
   t.after(() => browser.close());
   await openOn(t, { browser, context, origin: demo.address, path: "/next/?rol=admin", ready: '[data-key^="pieces:"]' }, async ({ page, origin }) => {
     const piece = page.locator('[data-key^="pieces:"]').first();
     await piece.getByRole("button", { name: "Revisar" }).click();
-    const title = await page.locator("#ok-panel-title").innerText(), ready = page.locator("section", { has: page.locator("#ok-b-ready") }).last();
+    const title = await page.locator("#ok-panel-title").innerText(), ready = page.locator(".ok-panel");
     await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Aprobar" }).click();
     await page.locator(".ok-panel").waitFor({ state: "detached" });
-    await page.goto(origin + "/next/paid-media/");
+    await page.reload();
+    await page.locator('[data-key="ready:pieces"] .ok-row-main').click();
     await ready.getByText(title).first().waitFor();
   });
 });
