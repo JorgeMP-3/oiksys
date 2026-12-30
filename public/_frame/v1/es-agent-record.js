@@ -44,7 +44,7 @@ export default catalogue({
   logos: "Cada logo es un cliente.", today: "Hoy", before: "Días anteriores", after: "Días siguientes", every: (n) => `Ver los ${n} agentes`, all: (n) => `Ver los ${n} cambios`,
   tones: { all: "Todo", open: "Sin terminar", done: "Hecho", no: "No se hizo" }, which: "Cuáles se ven", search: "Un cliente, una persona, una tarea…", searchName: "Buscar en lo que han pedido cambiar", noMatch: "Nada con eso.",
   own: {
-    title: "Lo que ha hecho", read: "Lo que ha consultado", asked: "Lo que ha pedido cambiar", note: "Quien administra ve esto mismo.",
+    title: "Lo que ha hecho tu agente", last: (when) => `La última vez, ${when}`, nothing: "Nada en los últimos 30 días", read: "Lo que ha consultado", asked: "Lo que ha pedido cambiar", note: "Quien administra ve esto mismo.",
     closed: "Ahora no se pueden conectar agentes desde aquí. Lo que hizo el tuyo sigue a la vista.",
     none: "Nada en los últimos 30 días, de los clientes que ves ahora. Lo que haga saldrá aquí, y quien administra también lo verá.",
     older: "Hay más de estos 30 días que no cabe aquí.", down: "No se ha podido leer qué ha hecho tu agente.",
@@ -55,8 +55,9 @@ export default catalogue({
     older: "Hay más de estos 30 días que no cabe aquí. Abre un agente para verlo.", down: "No se ha podido leer qué han hecho los agentes.",
     gone: ["Nada de este agente", "En los últimos 30 días, de los clientes que tú puedes ver."],
   },
-  /** One agent alone. */
+  /** One agent alone, for whoever administers. */
   card: {
+    read: "Lo que ha consultado", asked: "Lo que ha pedido cambiar",
     back: "Todos los agentes", program: "Programa", may: "Puede", since: "Conectado", from: (when) => `Desde ${when}`, last: "Entró", never: "Todavía no ha entrado", ended: "Ya no está conectado. Lo que hizo sigue aquí.", unknown: "Ahora no se puede saber si sigue conectado.",
     end: "Desconectarlo", after: (name) => `Deja de leer y de proponer, y lo que hizo sigue aquí. Para que vuelva, ${name || "su persona"} tiene que conectarlo otra vez.`,
   },

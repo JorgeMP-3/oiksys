@@ -16,6 +16,8 @@ const two = (n) => String(n).padStart(2, "0"), dayOf = (at) => `${at.getFullYear
 const hour = (iso) => new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 /** «hoy», «ayer, martes 29 de diciembre», as it goes inside a sentence. */
 const said = (day) => longDay(day).replace(/^hoy, .*/, "hoy");
+/** «mar 29»: in thirty days no number is there twice, or almost. */
+const shortDated = (day) => datedDay(day).split(" ").slice(0, 2).join(" ");
 const first = (text) => text.replace(/^./, (letter) => letter.toUpperCase());
 const marks = (all) => all.map((mark) => html`<i data-mark=${mark}>${mark === "doubt" ? "?" : nothing}</i>`);
 
@@ -34,7 +36,7 @@ export function recordView({ redraw, client, person }) {
    *   own: whoever looks, when it is all of theirs. apart: the agents that need their name to be told from another one. open: to see one alone. card: that one
    */
   return (reads, { own = null, apart = new Set(), called, open = null, card = null }) => {
-    const t = own ? D.own : D.everybody, alone = Boolean(card), title = (words) => (own ? html`<h3 class="ok-rec-h">${words}</h3>` : html`<h2 class="ok-rec-h">${words}</h2>`);
+    const alone = Boolean(card), t = own ? D.own : alone ? { ...D.everybody, ...D.card } : D.everybody, title = (words) => (own ? html`<h3 class="ok-rec-h">${words}</h3>` : html`<h2 class="ok-rec-h">${words}</h2>`);
     const whose = (one) => (own ? D.yours : D.whose(one.person?.name)), who = (one) => (own ? null : one.person?.name ?? ""), faceOf = (one) => person(own ?? one.person ?? { name: "" });
     const read = consulted(reads), changes = reads.changes.lines, doubt = alone ? null : doubtOf(changes);
 
@@ -53,7 +55,7 @@ export function recordView({ redraw, client, person }) {
       const now = cells.find(({ key }) => key === picked) ?? cells.toSorted((a, b) => Date.parse(b.cell.at) - Date.parse(a.cell.at))[0];
       const button = ({ cell, day, key }) => html`<button type="button" aria-pressed=${String(key === now.key)} aria-label=${D.cell(cell.client.name, said(day), hour(cell.at))} @click=${set(() => { picked = key; })}>${logo(client(cell.client))}<time datetime=${cell.at}>${hour(cell.at)}</time></button>`;
       return html`<section class="ok-rec-read"><header>${title(t.read)}<p>${D.logos} ${t.note}</p></header>
-        <table><thead><tr><td></td>${days.map((day) => html`<th scope="col" ?data-today=${day === today}>${day === today ? D.today : datedDay(day)}</th>`)}</tr></thead>
+        <table><thead><tr><td></td>${days.map((day) => html`<th scope="col" ?data-today=${day === today}>${day === today ? D.today : shortDated(day)}</th>`)}</tr></thead>
           <tbody>${repeat(rows, (row) => row.agent.id, (row) => html`<tr><th scope="row"><span class="ok-rec-who">${agentFace(faceOf(row), "l")}<span>${open && !alone ? html`<button type="button" class="ok-rec-open" data-agent=${row.agent.id} @click=${() => open(row.agent.id)}>${whose(row)}</button>` : whose(row)}${apart.has(row.agent.id) ? html`<small>${called(row.agent)}</small>` : nothing}</span></span></th>
             ${days.map((day) => { const own = cells.filter((one) => one.row === row && one.day === day); return html`<td data-day=${day === today ? D.today : datedDay(day)} ?data-today=${day === today} ?data-empty=${!own.length}>${own.map(button)}</td>`; })}</tr>`)}</tbody></table>
         ${read.rows.length > rows.length || before || after ? html`<p class="ok-rec-turn">${before ? html`<button type="button" class="ok-btn" @click=${set(() => { back += 1; picked = null; })}>${D.before}</button>` : nothing}${after ? html`<button type="button" class="ok-btn" @click=${set(() => { back -= 1; picked = null; })}>${D.after}</button>` : nothing}

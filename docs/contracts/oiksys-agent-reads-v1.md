@@ -134,7 +134,7 @@ One line for each change, from the two places where one waits for a yes: [one ta
   close, because a program can give itself a whole sentence as its name.
 - **Two agents of one person with the same name** say since when each one is connected, as the connector knows it. When that is not known, or is
   the same minute, they have a number too.
-- **Mi perfil → «Tu agente» → «Lo que ha hecho»:** the same as whoever administers reads of it, and it says so. It does not need the
+- **Mi perfil → «Lo que ha hecho tu agente»:** a place of its own, with the same that whoever administers reads of it, and it says so. It does not need the
   connector to answer, and with the door for the agents closed it is there while there is something to show.
 - **The page of a client, under «Lo que sabemos»:** the last time that an agent of whoever looks read it, with the first route and `?client=`,
   and a link to all of it. It says «lo que había aquí», because the text may have changed since, and «miró aquí» when there is none now.

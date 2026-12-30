@@ -30,18 +30,19 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
   };
 
   open("Bea finds what her agent read, of which client and when, and that whoever administers sees it too", "/next/perfil/?rol=accounts", ".ok-list-area:not([aria-busy]) .ok-row-main", async ({ page, origin }) => {
-    await page.locator(".ok-row-main", { hasText: "Tu agente" }).filter({ hasText: "1 conectado" }).click();
+    await page.locator(".ok-row-main", { hasText: "Tu agente" }).filter({ hasText: "1 conectado" }).waitFor();
+    await page.locator(".ok-row-main", { hasText: "Lo que ha hecho tu agente" }).filter({ hasText: /La última vez, hoy/ }).click();
     const part = page.locator(".ok-panel .ok-rec"), logos = part.locator(".ok-rec-read td button"), said = part.getByRole("status");
     await part.waitFor();
     const lines = await logos.evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")).reverse());
     assert.equal(lines.length, 3);
     assert.match(lines[0], /^Panadería Calamiga, hoy, la última vez a las \d{2}:\d{2}$/);
-    assert.match(lines[1], /^Óptica Nortelia, ayer, .+, la última vez a las 11:24$/);
+    assert.match(lines[1], /^Óptica Nortelia, .+, la última vez a las 11:24$/);
     assert.match(lines[2], /^Hotel Cala Surna, .+, la última vez a las \d{2}:\d{2}$/);
     assert.match(flat(await said.innerText()), /^Tu agente, en Panadería Calamiga, hoy\. Lo que sabemos, 3 veces, la última a las \d{2}:\d{2}\.$/, "the last one is told without asking");
     await part.getByRole("button", { name: /^Óptica Nortelia/ }).click();
-    assert.match(flat(await said.innerText()), /^Tu agente, en Óptica Nortelia, ayer, .+\. Lo que sabemos y una pregunta, la última vez a las 11:24\.$/);
-    assert.deepEqual((await part.locator(".ok-rec-read tbody th").allInnerTexts()).map(flat), ["Tu agente"], "with one agent its name is not needed");
+    assert.match(flat(await said.innerText()), /^Tu agente, en Óptica Nortelia, .+\. Lo que sabemos y una pregunta, la última vez a las 11:24\.$/);
+    assert.deepEqual((await part.locator(".ok-rec-read tbody th .ok-rec-who > span:last-child").allInnerTexts()).map(flat), ["Tu agente"], "with one agent its name is not needed");
     assert.match(await part.innerText(), /Quien administra ve esto mismo\./);
     await look(page, "bea");
     // It is of the portal: with the connector down it is there, and a failure of its own does not say that nothing was read.
@@ -52,12 +53,12 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     await page.reload();
     await page.getByText("No se ha podido leer qué ha hecho tu agente.").waitFor();
     await page.unrouteAll();
-    await page.getByRole("region", { name: "Lo que ha hecho" }).getByRole("button", { name: "Reintentar" }).click();
+    await page.locator(".ok-panel").getByRole("button", { name: "Reintentar" }).click();
     await logos.nth(2).waitFor();
     // Somebody of Estudio, who has no agent and reads nothing of a client, is told nothing.
     await page.goto(origin + "/next/perfil/?ver=agente&rol=studio");
     await page.locator(".ok-panel .ok-note").first().waitFor();
-    assert.equal(await part.count(), 0);
+    assert.equal(await page.locator(".ok-row-main", { hasText: "Lo que ha hecho tu agente" }).count(), 0);
   });
 
   open("in the page of the bakery, under what is known of it, Bea sees that her agent read it today and at what time", "/next/clientes/?rol=accounts", ".ok-client", async ({ page, origin }) => {
@@ -89,7 +90,7 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
 
   open("Olga finds everybody's apart from the changes, opens the agent of one and comes back", "/equipo/?ver=registro&rol=admin", ".adm-entry", async ({ page }) => {
     const list = page.locator(".ok-list-area"), whose = list.locator(".ok-rec-read tbody th"), pressed = () => list.locator('.adm-lists [aria-pressed="true"]').innerText();
-    const read = async () => Object.fromEntries(await list.locator(".ok-rec-read tbody tr").evaluateAll((all) => all.map((one) => [one.querySelector("th").innerText.replace(/\s+/g, " ").trim(), [...one.querySelectorAll("td button")].map((logo) => logo.getAttribute("aria-label").split(",")[0]).reverse()])));
+    const read = async () => Object.fromEntries(await list.locator(".ok-rec-read tbody tr").evaluateAll((all) => all.map((one) => [one.querySelector("th .ok-rec-who > span:last-child").innerText.replace(/\s+/g, " ").trim(), [...one.querySelectorAll("td button")].map((logo) => logo.getAttribute("aria-label").split(",")[0]).reverse()])));
     assert.equal(await pressed(), "Cambios");
     assert.equal(await list.locator(".ok-rec").count(), 0, "the changes are alone");
     await list.getByRole("button", { name: "Lo que hacen los agentes" }).click();

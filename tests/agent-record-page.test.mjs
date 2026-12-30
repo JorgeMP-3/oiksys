@@ -56,7 +56,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
   test("Mateo finds first what nobody knows, then what his agent consulted and each change as it was, and a client that he loses is not there any more", { timeout: 90_000 }, async (t) => {
     const f = await day(t);
     await openOn(t, { browser, context, origin: f.address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page, origin }) => {
-      await page.goto(origin + "/next/perfil/?ver=agente");
+      await page.goto(origin + "/next/perfil/?ver=registro");
       const part = page.locator(".ok-panel .ok-rec"), lead = part.locator(".ok-rec-lead");
       await part.locator(".ok-rec-asked li").nth(4).waitFor();
       assert.equal(flat(await lead.locator(".ok-rec-say").innerText()), `De una tarea de ${CAFE} no se sabe si se ha dado por hecha`);
@@ -88,7 +88,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
     const f = await day(t);
     await openOn(t, { browser, context, origin: f.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async ({ page, origin }) => {
       await page.goto(origin + "/equipo/?ver=registro");
-      const list = page.locator(".ok-list-area"), rows = list.locator(".ok-rec-asked li"), whose = list.locator(".ok-rec-read tbody th");
+      const list = page.locator(".ok-list-area"), rows = list.locator(".ok-rec-asked li"), whose = list.locator(".ok-rec-read tbody th .ok-rec-who > span:last-child");
       await list.getByRole("button", { name: "Lo que hacen los agentes" }).click();
       await rows.nth(4).waitFor();
       assert.match(flat(await list.locator(".ok-rec-lead").innerText()), /La propuso el agente de Mateo Lino Mateo Lino dijo que sí/);

@@ -2,14 +2,14 @@
    window: in Mi perfil it is a panel. Drawn on 30 December 2026: ~/oiksys/notes has the drawing, and here are its measures with the tokens of the frame. */
 .ok-rec { container: ok-rec / inline-size; --ok-rec-full: var(--ok-accent); --ok-rec-pad: 0px; }
 [data-ok-mode="dark"] .ok-rec { --ok-rec-full: var(--ok-fg); }
-.is-admin .ok-rec { --ok-rec-pad: var(--ok-gutter); }
+.is-admin .ok-rec { --ok-rec-pad: var(--ok-gutter); margin-top: 0.75rem; }
 .ok-rec-in { display: grid; grid-template-columns: minmax(0, 1fr); font-size: 1rem; line-height: 1.35; }
 .ok-rec-in > section { min-width: 0; padding: 1.75rem var(--ok-rec-pad); }
 .ok-rec :is(ul, ol, dl) { margin: 0; padding: 0; list-style: none; }
 .ok-rec small { display: block; margin-top: 0.125rem; color: var(--ok-fg-2); font-size: 0.9375rem; font-weight: 400; line-height: 1.3; }
 .ok-work .ok-rec-h { margin: 0; color: var(--ok-fg); font: var(--ok-head-weight) 1.5rem / 1.15 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: -0.02em; }
 .ok-rec-in > section > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.375rem 1.625rem; margin-bottom: 0.75rem; }
-.ok-rec-read > header { justify-content: start; }
+.ok-rec-in > .ok-rec-read > header { justify-content: start; }
 .ok-rec-read > header > p, .ok-rec-more { color: var(--ok-fg-2); }
 .ok-rec-who { display: flex; align-items: center; gap: 1.125rem; min-width: 0; }
 .ok-rec-who > span:last-child { min-width: 0; overflow-wrap: anywhere; }
@@ -25,15 +25,15 @@
 .ok-rec i[data-mark="doubt"] { border: 2px dashed var(--ok-bad); color: var(--ok-bad); }
 
 /* ── What nobody knows, first ─────────────────────────────────────────────── */
-.ok-work .ok-rec-in > .ok-rec-lead { display: grid; align-content: center; gap: 1.75rem; padding: 1.75rem max(var(--ok-rec-pad), 1.25rem) 2rem; background: var(--ok-surface-2); --ok-around: var(--ok-surface-2); }
-.ok-panel .ok-rec-in > .ok-rec-lead { background: var(--ok-surface); --ok-around: var(--ok-surface); }
+.ok-work .ok-rec-in > .ok-rec-lead { display: grid; align-content: center; gap: 1.75rem; padding: 1.75rem var(--ok-rec-pad) 2rem; background: var(--ok-surface-2); --ok-around: var(--ok-surface-2); }
+.ok-work .ok-panel .ok-rec-in > .ok-rec-lead { padding-inline: 1.25rem; }
 .ok-rec-many { --m: 3.25rem; display: grid; gap: 0.75rem; }
 .ok-rec-many > div { display: grid; grid-template-columns: var(--m) minmax(0, 1fr); gap: 0.625rem; }
 .ok-rec-many > div > span:last-child { display: flex; flex-wrap: wrap; gap: 0.625rem; }
 .ok-work .ok-rec-many .ok-logo { --s: var(--m); }
 .ok-work .ok-rec-say { margin: 0; color: var(--ok-fg); font: var(--ok-head-weight) clamp(1.75rem, 7.4cqi, 2.75rem) / 1.03 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; overflow-wrap: anywhere; }
 .ok-rec-lead .ok-rec-who { margin: 1.25rem 0; font-size: 1.125rem; }
-.ok-rec-lead .ok-btn { min-height: 3rem; padding-inline: 1.25rem; font-size: 1rem; }
+.ok-work .ok-rec-lead .ok-btn { min-height: 3rem; padding-inline: 1.25rem; font-size: 1rem; }
 .ok-rec-lead.is-one dl { display: grid; gap: 0.5rem; margin: 1.125rem 0 1.375rem; font-size: 1.125rem; }
 .ok-rec-lead.is-one dl > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.875rem; }
 .ok-rec-lead.is-one dt { color: var(--ok-fg-2); }
@@ -45,6 +45,7 @@
 /* ── What they consulted: a logo for each client and day ──────────────────── */
 .ok-rec table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .ok-rec thead { font: 600 0.9375rem / 1.3 var(--ok-font-num); color: var(--ok-fg-2); }
+.ok-rec thead td { width: 11.5rem; }
 .ok-rec thead :is(th, td) { padding: 0.375rem 0.5rem 0.625rem; font-weight: 600; text-align: left; }
 .ok-rec tbody th { padding: 0.75rem 0.75rem 0.75rem 0; text-align: left; font-weight: 650; }
 .ok-rec tbody tr { border-top: 1px solid var(--ok-line); }
@@ -59,8 +60,8 @@
 .ok-rec-said { min-height: 2.8em; margin-top: 0.875rem; }
 
 /* ── What they asked to change: who said yes apart from whether it was done ─ */
-.ok-rec-tones { display: flex; flex-wrap: wrap; gap: 0.25rem; }
-.ok-rec-tones button { min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: var(--ok-fg-2); font: 600 1rem / 1 var(--ok-font); cursor: pointer; }
+.ok-rec-tones { display: flex; flex-wrap: wrap; }
+.ok-rec-tones button { min-height: 2.75rem; padding: 0 0.625rem; border: 0; background: none; color: var(--ok-fg-2); font: 600 0.9375rem / 1 var(--ok-font); cursor: pointer; }
 .ok-rec-tones button:hover { color: var(--ok-fg); }
 .ok-rec-tones button[aria-pressed="true"] { background: var(--ok-fg); color: var(--ok-surface); }
 .ok-rec-search { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; padding: 0 0.75rem; }
@@ -100,9 +101,10 @@ li:is([data-tone="no"], [data-state="waiting"], [data-state="doing"]) .ok-rec-en
   .ok-rec-asked li { grid-template-columns: 3.25rem minmax(0, 1.05fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.35fr); gap: 1.375rem; padding: 0.75rem 0; }
   .ok-rec-asked li > :nth-child(n + 3) { grid-column: auto; }
   .ok-rec-asked li > .ok-agent { align-self: center; }
+  .ok-rec-tones button { padding: 0 0.75rem; font-size: 1rem; }
 }
 /* What leads is beside what was consulted, and the changes under the two. */
-@container ok-rec (min-width: 62rem) {
+@container ok-rec (min-width: 62rem) and (max-width: 129.99rem) {
   .ok-rec-in[data-lead] { grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr); }
   .ok-rec-in[data-lead] > section:nth-child(3) { grid-column: 1 / -1; }
   .ok-rec-in[data-lead] > .ok-rec-read { padding-inline: 2.25rem var(--ok-rec-pad); }
@@ -116,6 +118,7 @@ li:is([data-tone="no"], [data-state="waiting"], [data-state="doing"]) .ok-rec-en
   .ok-work .ok-rec-in[data-lead] > .ok-rec-lead, .ok-work .ok-rec-in[data-lead] > .ok-rec-lead.is-one { grid-column: 1; grid-row: 1 / 3; align-content: center; gap: 3rem; padding: 2.5rem 2.5rem 4rem; }
   .ok-work .ok-rec-in[data-lead] > .ok-rec-lead.is-one { grid-template-columns: minmax(0, 1fr); }
   .ok-rec-in[data-lead] > section:is(.ok-rec-read, .ok-rec-asked, :nth-child(3)) { grid-column: 2; padding: 1.75rem 3.75rem; }
+  .ok-rec thead td { width: 16rem; }
   .ok-rec-in:not([data-lead])[data-both] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ok-work .ok-rec-say { font-size: clamp(4rem, 2.75cqi, 6.25rem); }
   .ok-rec-many { --m: 7.5rem; gap: 1.25rem; }
@@ -129,4 +132,9 @@ li:is([data-tone="no"], [data-state="waiting"], [data-state="doing"]) .ok-rec-en
   .ok-rec-marks { --m: 1.375rem; grid-template-columns: repeat(8, var(--m)); }
   .ok-rec-marks[data-one] { --m: 2.75rem; }
   .ok-work :is(.ok-rec-of .ok-logo, .ok-rec-yes .ok-face) { --s: 2.625rem; }
+}
+/* In Mi perfil it is beside the list, which gives it the room that it does not need, on the ground of a page. */
+@media (min-width: 60rem) {
+  .ok-split.is-profile[data-side][data-record] { grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr); }
+  .ok-split.is-profile[data-side][data-record] > .ok-panel { background: var(--ok-surface); }
 }

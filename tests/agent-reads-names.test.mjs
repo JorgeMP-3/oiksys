@@ -38,14 +38,14 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
         assert.deepEqual([pageWidth <= context.viewport.width, outside], [true, []], shot + ": nothing goes out on the right");
         if (captures) await page.screenshot({ path: join(captures, `${name.replace(", ", "-")}-names-${shot}.png`), fullPage: true });
       };
-      await use({ ...tools, origin, names, read, look, client: () => page.goto(`${origin}/next/clientes/?cliente=${made.body.id}`), mine: page.locator(".ok-panel .ok-rec-read td button"), whose: page.locator(".ok-rec-read tbody th") });
+      await use({ ...tools, origin, names, read, look, client: () => page.goto(`${origin}/next/clientes/?cliente=${made.body.id}`), mine: page.locator(".ok-panel .ok-rec-read td button"), whose: page.locator(".ok-rec-read tbody th .ok-rec-who > span:last-child") });
     });
   });
 
   open("with the door closed, «Todo lo que ha leído» leads to it, and who has nothing has no such place", { door: false }, async ({ page, origin, read, look, client, mine }) => {
-    await page.goto(origin + "/next/perfil/?ver=agente");
+    await page.goto(origin + "/next/perfil/?ver=registro");
     await page.getByText("Eso no está en tu perfil").waitFor();
-    assert.equal(await page.locator(".ok-row-main", { hasText: "Tu agente" }).count(), 0);
+    assert.equal(await page.locator(".ok-row-main", { hasText: "tu agente" }).count(), 0);
     await read(OWNER, "Claude Code");
     await client();
     await page.getByRole("link", { name: "Todo lo que ha leído" }).click();
@@ -55,7 +55,8 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     assert.doesNotMatch(await page.locator(".ok-panel").innerText(), /Conectar tu agente|Claude o ChatGPT/, "nothing says that one can be connected");
     await look("closed");
     await page.goto(origin + "/next/perfil/");
-    await page.locator(".ok-row-main", { hasText: "Tu agente" }).click();
+    await page.locator(".ok-row-main", { hasText: "Lo que ha hecho tu agente" }).click();
+    assert.equal(await page.locator(".ok-row-main", { hasText: /^Tu agente/ }).count(), 0, "with the door closed there is none to connect");
     await mine.first().waitFor();
     // When it cannot be read, that is what it says, and not that there is no such place.
     await page.route("**/api/bff/v1/agent-reads", (route) => route.fulfill({ status: 503, json: { error: "request_failed" } }));
@@ -72,10 +73,9 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     assert.match(flat(await line.innerText()), /^Tu agente «[^«»]+» miró aquí hoy a las \d\d:\d\d\. /);
     assert.ok((await line.innerText()).includes(`«${drawn}»`));
     await look("client");
-    await page.goto(origin + "/next/perfil/?ver=agente");
+    await page.goto(origin + "/next/perfil/?ver=registro");
     await mine.first().waitFor();
-    // Only the connector is asked for its name there: with one agent, the record does not need it.
-    assert.ok((await page.locator(".ok-panel").innerText()).includes("Claude Code"));
+    // With one agent its name is not needed there, and it is where it is connected.
     assert.equal(flat(await whose.innerText()), "Tu agente");
     await page.goto(origin + "/equipo/?ver=registro&abre=agentes");
     await whose.first().waitFor();
@@ -106,7 +106,7 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     await whose.getByRole("button").nth(1).click();
     await whose.nth(1).waitFor({ state: "detached" });
     assert.equal(flat(await whose.innerText()), lines[1], "alone it is called the same");
-    await page.goto(origin + "/next/perfil/?ver=agente");
+    await page.goto(origin + "/next/perfil/?ver=registro");
     await whose.nth(1).waitFor();
     assert.deepEqual((await whose.allInnerTexts()).map(flat), lines.slice(0, 2).map((one) => one.replace(of(OWNER), "Tu agente ")));
   });

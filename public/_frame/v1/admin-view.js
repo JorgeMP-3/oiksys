@@ -294,7 +294,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     if (focus !== seenBefore.focus && focus && !open && view !== "record") focusRow(focus.key);
     // An agent alone and all of them are the same list: whoever goes from one to the other finds the focus where they come from.
     const agent = view === "record" ? agentIn(open) : null, from = seenBefore.agent;
-    if (kind === "ready" && agent !== from) { if (from !== undefined && agent !== null && (agent || from)) { place.querySelector(agent ? "#ok-rec-back" : `[data-agent="${from}"]`)?.focus({ preventScroll: true }); if (agent) scrollTo(0, 0); } seenBefore.agent = agent; }
+    if (kind === "ready" && agent !== from && (agent === null || state().reads.kind !== "loading")) { if (from !== undefined && agent !== null && (agent || from)) { place.querySelector(agent ? "#ok-rec-back" : `[data-agent="${from}"]`)?.focus({ preventScroll: true }); if (agent) scrollTo(0, 0); } seenBefore.agent = agent; }
     Object.assign(seenBefore, { open: one || !side ? now : seenBefore.open, focus });
     askWhatIsAsked();
   }
