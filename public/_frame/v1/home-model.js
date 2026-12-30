@@ -10,7 +10,7 @@
 import { displayDate } from "../../display-dates.js";
 import { programName } from "./agents-model.js";
 import { CLIENT_ID, refsOf } from "./client-id.js";
-import { shownOf } from "./application-work.js";
+import { answersOf, recentOf, shownOf } from "./application-work.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
 import { placeOfProblem } from "./problems-model.js";
 import T from "./es-work.js";
@@ -46,9 +46,10 @@ const partOf = (part) => {
  * - `missing`, the parts that could not be read, and `partial`, the ones read by halves: names of `missingNames`;
  * - `lacking`, the clients of whom something will not come however many times it is asked for: only their page says it;
  * - `more`, what there is besides and where: `{ id, href }`;
- * - `total`, how many wait there in all, also the ones that have not come. Null when it does not say it.
+ * - `total`, how many wait there in all, also the ones that have not come. Null when it does not say it;
+ * - `recent`, what was done there since yesterday: it is not a row, because nobody has to do anything with it.
  */
-export const about = ({ next = null, all = null, missing = [], partial = [], lacking = [], more = [], total = null }) => ({ next, all, missing, partial, lacking, more, total });
+export const about = ({ next = null, all = null, missing = [], partial = [], lacking = [], more = [], total = null, recent = [] }) => ({ next, all, missing, partial, lacking, more, total, recent });
 const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
 /**
  * Whether a source says that it is not here, or not of this person: nothing is said about it. Without their account of
@@ -255,13 +256,14 @@ export function applicationRows(value, app) {
   const rows = value.items.map((item) => {
     if (!item || !right(item) || !finishes(item)) invalid(source);
     seen.add(item.id);
-    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item;
+    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item, answers = answersOf(item);
     return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, client, context: cut(item.context, LONG.context), due: day(item.due), body: cut(item.text, LONG.text),
       // What the page of each day will draw of it (application-work.js). The list of today does not.
       shows: shownOf(item, app.home ?? ""), href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
-      ...(completion ? { finish: { url: app.home, revision: item.revision, label: text(completion.label), past: text(completion.past), about: text(completion.about) } } : {}) });
+      ...(completion ? { finish: { url: app.home, revision: item.revision, label: text(completion.label), past: text(completion.past), about: text(completion.about) } } : {}),
+      ...(answers.length ? { answering: { url: app.home, revision: item.revision, answers } } : {}) });
   });
-  return Object.assign(rows, about({ partial: value.incomplete === true ? [source] : [], lacking: some ?? [] }));
+  return Object.assign(rows, about({ partial: value.incomplete === true ? [source] : [], lacking: some ?? [], recent: recentOf(value, app) }));
 }
 
 const localDay = (now, timeZone) => inZone(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
