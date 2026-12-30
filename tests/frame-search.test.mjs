@@ -132,21 +132,21 @@ test("the answer: groups in their order, the address of the contract, and what f
 });
 
 test("each thing says what it is and of whom, with what it looks like: a client, who to call there, what is known, a person", () => {
-  const logo = { src: "/api/bff/v1/clients/cl_1/logo/one.png", width: 320, height: 320, on: "any" }, lumbre = { id: "cl_1", nombre: "Obrador Lumbre", logo };
+  const logo = { src: "/api/bff/v1/clients/cl_1/logo/one.png", width: 320, height: 320, on: "any" }, bakery = { id: "cl_1", nombre: "Obrador Lumbre", logo };
   const url = "/next/clientes/?cliente=cl_1", body = { fuentes: [
-    { fuente: "personas", estado: "ok", resultados: [{ tipo: "persona", id: "1", titulo: "Nora Vidal", contexto: "Equipo", foto: "/api/bff/v1/photos/one.png", url: "/equipo/?abre=1" }, { tipo: "persona", id: "2", titulo: "Bea Soto", administra: true, foto: "//out.example/a.png", url: "/next/guias/?abrir=falta" }] },
-    { fuente: "respuestas", estado: "ok", resultados: [{ tipo: "respuesta", id: "t", titulo: "Obrador Lumbre · Encargos.", asunto: "Encargos de roscón.", contexto: "Se cierran el 4 de enero.", cliente: lumbre, url }, { tipo: "respuesta", id: "u", titulo: "Obrador Lumbre · Horno", asunto: "Horno", contexto: "Se enciende a las 4.", anterior: true, cliente: lumbre, url }] },
-    { fuente: "contactos", estado: "ok", resultados: [{ tipo: "contacto", id: "i", titulo: "Inés Lumbre", contexto: "Dueña", telefono: "600 000 000", cliente: lumbre, url }, { tipo: "contacto", id: "j", titulo: "Joan Mas", cliente: lumbre, url }] },
-    { fuente: "clientes", estado: "ok", resultados: [client("cl_1", "Obrador Lumbre", { contexto: "Panadería con tres tiendas", cliente: lumbre })] }, { fuente: "herramientas", estado: "ok", resultados: [] }] };
+    { fuente: "personas", estado: "ok", resultados: [{ tipo: "persona", id: "1", titulo: "Nora Vidal", contexto: "Equipo", foto: "/api/bff/v1/people/1/photo/one.png", url: "/equipo/?abre=1" }, { tipo: "persona", id: "2", titulo: "Bea Soto", administra: true, foto: "//out.example/a.png", url: "/next/guias/?abrir=falta" }] },
+    { fuente: "respuestas", estado: "ok", resultados: [{ tipo: "respuesta", id: "t", titulo: "Obrador Lumbre · Encargos.", asunto: "Encargos de roscón.", contexto: "Se cierran el 4 de enero.", cliente: bakery, url }, { tipo: "respuesta", id: "u", titulo: "Obrador Lumbre · Horno", asunto: "Horno", contexto: "Se enciende a las 4.", anterior: true, cliente: bakery, url }] },
+    { fuente: "contactos", estado: "ok", resultados: [{ tipo: "contacto", id: "i", titulo: "Inés Lumbre", contexto: "Dueña", telefono: "600 000 000", cliente: bakery, url }, { tipo: "contacto", id: "j", titulo: "Joan Mas", cliente: bakery, url }] },
+    { fuente: "clientes", estado: "ok", resultados: [client("cl_1", "Obrador Lumbre", { contexto: "Panadería con tres tiendas", cliente: bakery })] }, { fuente: "herramientas", estado: "ok", resultados: [] }] };
   const { groups, failed } = results(body);
   assert.deepEqual(groups.map(({ id, items }) => [id, ...items.map(({ title, context }) => `${title} | ${context}`)]), [
     ["clientes", "Obrador Lumbre | Cliente. Panadería con tres tiendas"],
     ["contactos", "Inés Lumbre | 600 000 000. Dueña de Obrador Lumbre", "Joan Mas | Contacto de Obrador Lumbre"],
     ["respuestas", "Encargos de roscón. Se cierran el 4 de enero. | Lo que sabemos de Obrador Lumbre", "Horno. Se enciende a las 4. | Lo último confirmado de Obrador Lumbre"],
     ["personas", "Nora Vidal | Equipo", "Bea Soto | Administra {marca}"]]);
-  assert.deepEqual([groups[0].items[0].look, groups[1].items[0].look, groups[2].items[0].look], Array(3).fill({ client: lumbre }));
+  assert.deepEqual([groups[0].items[0].look, groups[1].items[0].look, groups[2].items[0].look], Array(3).fill({ client: bakery }));
   // A face is only of this site.
-  assert.deepEqual(groups[3].items.map(({ look }) => look.person), [{ name: "Nora Vidal", photo: "/api/bff/v1/photos/one.png" }, { name: "Bea Soto", photo: null }]);
+  assert.deepEqual(groups[3].items.map(({ look }) => look.person), [{ name: "Nora Vidal", photo: "/api/bff/v1/people/1/photo/one.png" }, { name: "Bea Soto", photo: null }]);
   // A server of before has only its two sources, and that is not a failure. One that says so, is.
   assert.deepEqual([failed, results(answer([], [])).failed, results({ fuentes: [...answer([], []).fuentes, { fuente: "personas", estado: "error", resultados: [] }] }).failed], [[], [], ["personas"]]);
   // First the client and who to call, then what waits, then the rest, and the help at the end.

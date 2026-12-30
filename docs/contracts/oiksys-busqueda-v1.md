@@ -39,7 +39,6 @@ sabemos», among those the person may read now. It is on by default. `OIKSYS_BFF
 | `contactos` | [Who to call](oiksys-client-card-v1.md) at a client of [`bff.my-clients@1`](oiksys-bff-my-clients-v1.md): name, role, client, telephone with or without spaces, and email. Never for a guest nor for the trial session of a tool | `/next/clientes/?cliente=<id>&contacto=<uuid>` |
 | `herramientas` | The published tools that the person [may use](oiksys-permisos-herramientas-v1.md). None if tools are off | `/m/<nombre>/` |
 | `respuestas` | [The texts of active clients](oiksys-context-v1.md) with both `clientes · leer` and `context · leer` on that client | `/next/clientes/?cliente=<client>&texto=<id>&version=<version>` |
-
 | `personas` | For whoever administers, the team now, by name and role. For the rest, only who administers, that [they already read](oiksys-bff-administrators-v1.md) wherever something is missing: `administra: true` and no role. Never a guest, nor for one; nor for the trial session of a tool | `/equipo/?abre=<id>`; for the rest, `/next/guias/?abrir=falta` |
 
 There is no index. The answers are read in the same snapshot as the permissions, before applying the limit.

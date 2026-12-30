@@ -141,7 +141,7 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
       const found = (await teamNow(tx, roles.membership, roles)).filter(person => (all || person.can_manage_roles)
         && matches(words, fold(person.name + ' ' + (all ? label(person.role) : '')))).slice(0, SEARCH_LIMIT + 1);
       const photos = await photosOf(tx, found.map(({id}) => id));
-      return found.map(({id, name, role}) => ({tipo:'persona', id, titulo:name, ...(all ? {contexto:label(role)} : {administra:true}), ...(photos.has(id) ? {foto:photos.get(id)} : {}),
+      return found.map(({id, name, role}) => ({tipo:'persona', id, titulo:name, ...(all ? {contexto:label(role)} : {administra:true}), ...(photos.has(id) ? {foto:photos.get(id).src} : {}),
         url:all ? `/equipo/?abre=${id}` : `${PAGES.guias}?abrir=falta`}));
     }) : [] }
   ];

@@ -157,21 +157,21 @@ test('the session says whether search is on: true for the team while the flag is
 test('who to call at a client is found only by who sees that client now, with its telephone and its look', async t => {
   const f = await bff(t, {search:true}), {db, permisosStore:permissions, roleStore} = f.server, registry = new ClientRegistry(db);
   const owner = {id:OWNER, is_owner:true, role:'admin', can_manage_roles:true}, role = tx => roleStore.effective({id:OWNER, is_guest:false}, tx);
-  const lumbre = await registry.create(OWNER, {name:'Obrador Lumbre'}, async () => true), other = await registry.create(OWNER, {name:'Cocinas Brizal'}, async () => true);
-  await db.run("INSERT INTO oiksys_client_cards (client_id, version, line, colour, person, at) VALUES ($1, 1, 'Panadería con tres tiendas', '#b23c14', $2, 0)", [lumbre.id, OWNER]);
+  const bakery = await registry.create(OWNER, {name:'Obrador Lumbre'}, async () => true), other = await registry.create(OWNER, {name:'Cocinas Brizal'}, async () => true);
+  await db.run("INSERT INTO oiksys_client_cards (client_id, version, line, colour, person, at) VALUES ($1, 1, 'Panadería con tres tiendas', '#b23c14', $2, 0)", [bakery.id, OWNER]);
   const contact = (n, client, name, role, phone) => db.run('INSERT INTO oiksys_client_contacts (id, client_id, version, name, role, phone, created_at, person, at) VALUES ($1, $2, 1, $3, $4, $5, 0, $6, 0)',
     [`a9e0c1a0-0000-4000-8000-00000000000${n}`, client, name, role, phone, OWNER]);
-  await contact(1, lumbre.id, 'Inés Prado', 'Dueña', '600 000 000'); await contact(2, other.id, 'Inés Mora', null, null);
+  await contact(1, bakery.id, 'Inés Prado', 'Dueña', '600 000 000'); await contact(2, other.id, 'Inés Mora', null, null);
   const people = {[OWNER]:await f.signIn(OWNER), [ANA]:await f.signIn(ANA), [GUEST]:await f.signIn(GUEST)};
   const found = async (who, words, source = 'contactos') => { const answer = await f.request('/api/bff/v1/buscar?q=' + encodeURIComponent(words), people[who]); return answer.status === 200 ? (await answer.json()).fuentes.find(one => one.fuente === source) : answer.status; };
-  const names = async (...asked) => (await found(...asked)).resultados.map(one => one.titulo);
+  const names = async (...asked) => { const {estado, resultados} = await found(...asked); assert.equal(estado, 'ok'); return resultados.map(one => one.titulo); };
   const read = async () => (await permissions.read(owner)).body.version, give = async (clients) => assert.equal((await permissions.update(owner, {version:await read(), changes:['anuncios', 'clientes', 'crm'].map(app => ({kind:'persona', user_id:ANA, app, action:'leer', clients}))}, role)).status, 200);
-  await give([lumbre.id]);
+  await give([bakery.id]);
   // By the name, by what they are, by the client or by the telephone, however it is written.
   for (const words of ['ines', 'DUEÑA lumbre', '600000000', '600 000']) assert.deepEqual(await names(ANA, words), ['Inés Prado'], words);
-  const look = {id:lumbre.id, nombre:'Obrador Lumbre', colour:{value:'#b23c14', ink:'#ffffff', on_light:'#b23c14', on_dark:'#ce8269'}};
+  const look = {id:bakery.id, nombre:'Obrador Lumbre', colour:{value:'#b23c14', ink:'#ffffff', on_light:'#b23c14', on_dark:'#ce8269'}};
   assert.deepEqual((await found(ANA, 'prado')).resultados, [{tipo:'contacto', id:'a9e0c1a0-0000-4000-8000-000000000001', titulo:'Inés Prado', contexto:'Dueña', telefono:'600 000 000', cliente:look,
-    url:`/next/clientes/?cliente=${lumbre.id}&contacto=a9e0c1a0-0000-4000-8000-000000000001`}]);
+    url:`/next/clientes/?cliente=${bakery.id}&contacto=a9e0c1a0-0000-4000-8000-000000000001`}]);
   // The client is found by what it is as well, and says it.
   assert.deepEqual((await found(ANA, 'panaderia', 'clientes')).resultados.map(({titulo, contexto, cliente}) => [titulo, contexto, cliente]), [['Obrador Lumbre', 'Panadería con tres tiendas', look]]);
   // Without the client, nobody of it: neither its name nor that there is somebody.
@@ -183,12 +183,15 @@ test('who to call at a client is found only by who sees that client now, with it
 
 test('of the team, whoever administers finds everybody; the rest, only who administers, and a guest nobody', async t => {
   const names = {[OWNER]:'Marta Roble', [ANA]:'Ana Vidal', [BEA]:'Bea Vidal', [GUEST]:'Quim Vidal'}, f = await bff(t, {search:true, names});
-  const found = async (who, words) => { const answer = await f.request('/api/bff/v1/buscar?q=' + encodeURIComponent(words), await f.signIn(who)); return (await answer.json()).fuentes?.find(one => one.fuente === 'personas').resultados ?? answer.status; };
+  const found = async (who, words) => { const answer = await f.request('/api/bff/v1/buscar?q=' + encodeURIComponent(words), await f.signIn(who)); const {estado, resultados} = (await answer.json()).fuentes.find(one => one.fuente === 'personas'); assert.equal(estado, 'ok'); return resultados; };
   const {matrix} = f.server.roleStore, label = id => matrix.roles.find(role => role.id === id).label;
   assert.deepEqual((await found(OWNER, 'vidal')).map(({titulo, contexto, url}) => [titulo, contexto, url]), [['Ana Vidal', label('paid'), `/equipo/?abre=${ANA}`], ['Bea Vidal', label('paid'), `/equipo/?abre=${BEA}`]]);
   assert.deepEqual((await found(OWNER, label('paid'))).map(one => one.titulo), ['Ana Vidal', 'Bea Vidal'], 'also by what they do');
   assert.deepEqual(await found(ANA, 'vidal'), []);
   assert.deepEqual(await found(ANA, 'roble'), [{tipo:'persona', id:OWNER, titulo:'Marta Roble', administra:true, url:'/next/guias/?abrir=falta'}]);
+  // The address of a photo, for whoever has one.
+  await f.server.db.run("INSERT INTO oiksys_photos (user_id, id, png, width, height, at) VALUES ($1, 'b0000000-0000-4000-8000-000000000001', $2, 1, 1, 0)", [ANA, Buffer.from('png')]);
+  assert.deepEqual((await found(OWNER, 'vidal')).map(one => one.foto), [`/api/bff/v1/people/${ANA}/photo/b0000000-0000-4000-8000-000000000001.png`, undefined]);
   // Whoever is no longer of the team is not in it.
   await f.server.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [BEA]);
   assert.deepEqual((await found(OWNER, 'vidal')).map(one => one.titulo), ['Ana Vidal']);
