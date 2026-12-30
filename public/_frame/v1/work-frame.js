@@ -7,6 +7,7 @@ import { read as get } from "./dom.js";
 import { ask, draftsOf, forget, keepPlace, openSession } from "./session.js";
 import { signedOut } from "./session-model.js";
 import { sender } from "./work-actions.js";
+import { opensSearch } from "./search-open.js";
 import T from "./es-work.js";
 
 const $ = (selector, from = document) => from.querySelector(selector), $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -118,20 +119,11 @@ function person() {
   mark();
 }
 
-// «/» and Ctrl or ⌘+K open the search, never while the person writes somewhere else.
-const typing = (node) => Boolean(node?.isContentEditable) || /^(INPUT|TEXTAREA|SELECT)$/.test(node?.tagName ?? "");
+// The search of any page (search-open.js), with what the server wrote for this person.
 function search() {
-  const box = $("[data-ok-search]"), input = box && $("[data-ok-search-input]", box);
+  const box = $("[data-ok-search]");
   if (!box || data.search === false) return box?.remove();
-  if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
-  const open = () => { box.setAttribute("data-open", ""); input.focus(); };
-  $("[data-ok-search-open]", box).addEventListener("click", open);
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, work: { data, read }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
-  input.addEventListener("focus", start, { once: true });
-  addEventListener("keydown", (event) => {
-    if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
-    if (event.key === "/" ? !event.ctrlKey && !event.metaKey && !typing(event.target) : event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); open(); }
-  });
+  addEventListener("keydown", opensSearch(box, () => ({ work: { data, read, session }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups })));
 }
 
 /**

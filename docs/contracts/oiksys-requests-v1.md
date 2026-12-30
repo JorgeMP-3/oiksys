@@ -142,7 +142,7 @@ fields shown.
 |---|---|---|
 | `GET /api/bff/v1/clients/<client>/request-areas` | | The areas that can answer this person about that client: `{"schema_version", "areas": [{"id", "name", "people"}]}`. `people` are those of the area who would see the question: `{"id", "display_name"}`, by name |
 | `GET /api/bff/v1/requests` | | `mine`, the ones they asked, the newest first; and `to_answer`, the ones that others asked their area and have no answer, the oldest first. And `to_send`, [what their agents prepared](#a-question-that-waits-for-its-person). [100 of each](#the-lists). With `?client=<client>`, only those about that client |
-| `GET /api/bff/v1/requests/<id>` | | One of them |
+| `GET /api/bff/v1/requests/<id>` | | One of them. A successful read by a person counts as opening that turn for [mail notices](oiksys-work-notices-v1.md). It never says «Visto» for them |
 | `PUT /api/bff/v1/requests/<id>` | `{"client_id", "area", "question", "about"}` | Asks. With the `<id>` of a question that their agent prepared, sends that one, with these words |
 | `PUT /api/bff/v1/requests/<id>/draft` | `{"draft_id", "title", "text"}`, optionally [`source`](#the-source-of-a-draft) | Writes the draft, or replaces the one with that `draft_id`. `null` if there is none |
 | `DELETE /api/bff/v1/requests/<id>/draft` | `{"draft_id"}` | Throws that draft away. The request is `waiting` again |

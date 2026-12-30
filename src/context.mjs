@@ -4,6 +4,7 @@
 import { AgentCuts } from "./agent-cuts.mjs";
 import { UNSEEN, holdsAddress, legible } from "./characters.mjs";
 import { CLIENT_ID } from "./clients.mjs";
+import { LOOK } from "./my-clients.mjs";
 import { TIME_ZONE } from "./installation.mjs";
 import { authenticatedService } from "./permissions.mjs";
 import { UUID } from "./roles.mjs";
@@ -84,8 +85,8 @@ export class ContextStore {
       if (!clients.length) return;
       await limit();
       await tx.query(`DECLARE answers NO SCROLL CURSOR FOR SELECT c.id, c.client_id, o.name, v.version, v.title, v.body,
-          k.version AS k_version, k.title AS k_title, CASE WHEN k.version <> v.version THEN k.body END AS k_body
-        ${VERSIONS} JOIN oiksys_clients o ON o.id = c.client_id
+          k.version AS k_version, k.title AS k_title, CASE WHEN k.version <> v.version THEN k.body END AS k_body, ${LOOK.replace(/\w+/g, "l.$&")}
+        ${VERSIONS} JOIN oiksys_clients o ON o.id = c.client_id LEFT JOIN oiksys_client_cards l ON l.client_id = c.client_id
         WHERE c.client_id = ANY($1) AND (
           (v.title || ' ' || v.body) COLLATE "C" ~* ALL($2::text[]) OR
           (k.version <> v.version AND (k.title || ' ' || k.body) COLLATE "C" ~* ALL($2::text[])))
