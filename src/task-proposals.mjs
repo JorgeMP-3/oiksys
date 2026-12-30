@@ -289,7 +289,8 @@ export class TaskProposals {
     const given = identity(row);
     await this.connection(given);
     if (!Number.isSafeInteger(claims.program_version)) hidden();
-    await this.permissions.snapshot(async tx => {
+    await this.db.tx(async tx => {
+      await this.permissions.lock(tx);
       await this.access(tx, given, row.item, row);
       await requireProgram(tx, APP, claims.program_version);
     });
