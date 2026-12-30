@@ -1,6 +1,7 @@
 // The last hour of work is the queue, also when the portal has just started. There are no addresses,
 // words or copies of a permission in it. The same link in every letter resolves only after sign-in.
 import { areaTurn, ASKED_BACK, KIND, LAST } from "./requests.mjs";
+import { waitingPosters } from "./poster-notices.mjs";
 
 const MINUTE = 60_000, WAIT = 10 * MINUTE, HOUR = 60 * MINUTE, WEEK = 7 * 24 * HOUR, AGAIN = [2, 5, 15];
 const RECENT = `SELECT DISTINCT request_id FROM oiksys_request_log WHERE at >= $1
@@ -17,8 +18,8 @@ function question(id, asked, draft, last, at) {
 }
 
 export class WorkNotices {
-  constructor({ requests, sectionAccess, gateway, issuer }) {
-    Object.assign(this, { requests, sectionAccess, gateway, issuer });
+  constructor({ requests, sectionAccess, gateway, issuer, posters }) {
+    Object.assign(this, { requests, sectionAccess, gateway, issuer, posters });
     const { db, now, permissions } = requests;
     Object.assign(this, { db, now, permissions });
   }
@@ -45,13 +46,13 @@ export class WorkNotices {
       ON CONFLICT (person,item,turn) DO UPDATE SET opened=true WHERE NOT oiksys_work_notices.opened`, [person, item, turn, this.now()]);
   }
 
-  async candidates(since) {
+  async candidates(since, hasPosters) {
     return this.db.query(`WITH active AS (SELECT r.area, r.asked_by FROM oiksys_requests r
       JOIN (${RECENT}) a ON a.request_id=r.id WHERE r.kind=$3 AND r.deleted_at IS NULL AND r.answered_by IS NULL)
-      SELECT i.user_id ${PEOPLE} AND (i.user_id IN (SELECT asked_by FROM active)
+      SELECT i.user_id ${PEOPLE} AND ($5 OR i.user_id IN (SELECT asked_by FROM active)
         OR i.user_id IN (SELECT user_id FROM role_assignments WHERE role IN (SELECT area FROM active))
         OR (i.user_id = ANY($4) AND EXISTS (SELECT 1 FROM active WHERE area='admin')))`,
-    [since, this.issuer, KIND, [...this.permissions.roles.owners]]);
+    [since, this.issuer, KIND, [...this.permissions.roles.owners], hasPosters]);
   }
 
   async questions(tx, person, since, role) {
@@ -74,13 +75,14 @@ export class WorkNotices {
     });
   }
 
-  async waiting(tx, person, now, age = HOUR) {
+  async waiting(tx, person, now, posters = [], age = HOUR) {
     const [who] = await tx.query(`SELECT i.subject, i.email, greatest(i.email_verified_at, p.changed_at, $3::bigint) AS since
       ${PEOPLE} AND i.user_id=$1`, [person, this.issuer, now - age]);
     if (!who) return null;
     const role = await this.requests.role(tx, person), levels = (await this.sectionAccess.matrix(tx))[role];
     if (!this.permissions.roles.canSee({ role, is_guest: false }, "home", levels)) return null;
     const work = await this.questions(tx, person, who.since, role);
+    work.push(...await waitingPosters(tx, person, this.permissions, posters));
     const marks = await tx.query("SELECT * FROM oiksys_work_notices WHERE person=$1 AND item = ANY($2)", [person, work.map(one => one.item)]);
     const byTurn = new Map(marks.map(mark => [mark.item + "/" + mark.turn, mark]));
     const pending = work.filter(one => one.at >= who.since && one.at <= now)
@@ -89,17 +91,19 @@ export class WorkNotices {
   }
 
   async destination(person) {
-    const work = await this.permissions.snapshot(tx => this.waiting(tx, person, this.now(), WEEK));
+    const posters = await this.posters?.(true).catch(() => []) ?? [];
+    const work = await this.permissions.snapshot(tx => this.waiting(tx, person, this.now(), posters, WEEK));
     const next = work?.pending.filter(one => one.mark?.attempts && !one.mark.retry_at).sort((a, b) => b.at - a.at)[0];
-    return next ? "/next/?" + new URLSearchParams({ abre: next.item }) : "/next/";
+    if (!next) return "/next/";
+    return next.href ?? "/next/?" + new URLSearchParams({ abre: next.item });
   }
 
   // Commit before the call. A cut or an answer lost after DATA must never produce a second mail.
   // Concurrent drains or a reader marking this turn conflict on the same unique row.
-  async take(person) {
+  async take(person, posters) {
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
-      const now = this.now(), work = await this.waiting(tx, person, now);
+      const now = this.now(), work = await this.waiting(tx, person, now, posters);
       if (!work) return;
       const batch = work.pending.filter(({ mark }) => !mark || mark.retry_at !== null && mark.retry_at <= now);
       if (!batch.some(one => one.at <= now - WAIT)) return;
@@ -112,12 +116,12 @@ export class WorkNotices {
     });
   }
 
-  async deliver(person) {
-    const taken = await this.take(person);
+  async deliver(person, posters) {
+    const taken = await this.take(person, posters);
     if (!taken) return;
     const { batch, subject, email } = taken;
     const result = await this.gateway.send("notice", { subject, email });
-    if (result?.retry !== true) return;
+    if (result?.retry !== true) return true;
     // Only the relay can tell us that a message definitely did not go out.
     await this.db.tx(async tx => {
       for (const { item, turn, mark } of batch) {
@@ -126,6 +130,7 @@ export class WorkNotices {
           WHERE person=$1 AND item=$2 AND turn=$3 AND NOT opened`, [person, item, turn, this.now() + minutes * MINUTE]);
       }
     });
+    return true;
   }
 
   async drain() {
@@ -134,9 +139,13 @@ export class WorkNotices {
     try {
       const since = this.now() - HOUR;
       await this.db.run("DELETE FROM oiksys_work_notices WHERE at < $1", [this.now() - WEEK]);
-      for (const { user_id } of await this.candidates(since)) {
+      // Refresh after each mail attempt so somebody else's decision reaches the next recipient.
+      const read = async () => await this.posters?.().catch(() => []) ?? [];
+      let posters = await read(), refresh = false;
+      for (const { user_id } of await this.candidates(since, posters.length > 0)) {
+        if (posters.length && refresh) posters = await read();
         // No network call holds a database connection. Failure for one person leaves the others alone.
-        await this.deliver(user_id).catch(() => {});
+        refresh = await this.deliver(user_id, posters).catch(() => true);
       }
     } finally { this.busy = false; }
   }

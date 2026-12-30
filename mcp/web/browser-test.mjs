@@ -90,6 +90,7 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   assert.match(text, /El agente entrará con la cuenta de Persona Sintética\. Si no es la tuya, cancela y sal del portal antes de conectar\./);
   assert.match(text, /Podrá leer lo mismo que puedes ver tú\. Podrá preparar preguntas a otras áreas sobre un cliente, pedir que completen una respuesta y preparar respuestas/);
   assert.match(text, /Ninguna pregunta sale sola: te espera en «Te toca», y la envías tú, en tu nombre, a las personas de esa área que pueden responder sobre ese cliente\./);
+  assert.match(text, /También podrá proponerte qué conviene saber de un cliente\. Solo lo ves tú, y no se guarda nada hasta que dices que sí a cada cosa\./);
   assert.match(text, /No podrá enviar preguntas ni aprobar respuestas, ni cambiar ni borrar nada de lo que hay escrito\./);
   assert.doesNotMatch(text, /Plane|Anuncios|CRM|Tableros|MCP|Agentes|panel|borrar, cuando/);
   assert.equal(await page.getByRole('combobox').count() + await page.getByRole('checkbox').count(), 0);

@@ -63,6 +63,7 @@ import { CARD_BODY, ClientCards, cardRoute, handleCard } from "./client-card.mjs
 import { PHOTO_BODY, handlePhoto, photoRoute } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { WorkNotices } from "./work-notices.mjs";
+import { posterSource } from "./poster-notices.mjs";
 import { AgentReads, agentReadsRoute, handleAgentReads } from "./agent-reads.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
 import { ProposedTexts, createProposedTextsService, handleProposedTexts, proposedTextsRoute } from "./proposed-texts.mjs";
@@ -329,7 +330,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // With the sign-in closed (OIKSYS_OIDC_ENTRADA=0), the links are administered but nobody starts an own sign-in.
   const signInOpen = Boolean(identities) && config.oidc.signIn === true;
   const notices = signInOpen && config.accountsGateway?.notices
-    ? new WorkNotices({ requests, sectionAccess, gateway: config.accountsGateway, issuer: config.oidc.client.issuer }) : null;
+    ? new WorkNotices({ requests, sectionAccess, gateway: config.accountsGateway, issuer: config.oidc.client.issuer,
+      posters: posterSource(config.identity?.signer, fetchImpl) }) : null;
   let revoking = null;
   // Tokens that the AS already gave but could not be stored or queued (database down): they are retried here, first by
   // queueing them and, if the database is still down, by revoking them directly at the AS.
