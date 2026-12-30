@@ -5,8 +5,11 @@ import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
 import { READS, adoptionOf, nameOf, settingChanges } from "./admin-model.js";
-import { readSentence, sentenceOf } from "./admin-record.js";
+import { sentenceOf } from "./admin-record.js";
 import { quoted, twins } from "./agent-reads.js";
+import { daysOf } from "./agent-record.js";
+import { recordDays } from "./agent-record-view.js";
+import D from "./es-agent-record.js";
 import { whyNot } from "./admin-actions.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment } from "./work-dates.js";
@@ -30,22 +33,21 @@ export function moreOf({ admin, name, roleName, scope, verb, leads }) {
   /** The record has two lists. What people change is what whoever administers comes for, so it is the first one. */
   function record() {
     const { reads: own, open } = state(), mode = (id, text) => html`<button type="button" aria-pressed=${String((open === READS) === (id === READS))} @click=${() => admin.go({ view: "record", open: id })}>${text}</button>`;
-    return html`${admin.agentsDoor || own.agents.length || open === READS ? html`<div class="ok-modes adm-lists" role="group" aria-label=${r.which}>${mode(null, r.modes.changes)}${mode(READS, r.modes.reads)}</div>` : nothing}${open === READS ? reads() : changes()}`;
+    return html`${admin.agentsDoor || own.agents.length || open === READS ? html`<div class="ok-modes adm-lists" role="group" aria-label=${r.which}>${mode(null, r.modes.changes)}${mode(READS, D.everybody.mode)}</div>` : nothing}${open === READS ? reads() : changes()}`;
   }
-  /** What the agents read: a line for each day, agent and client, by agent and by client. */
+  /** What the agents have done, by days, of the agent and the client that are chosen. */
   function reads() {
-    const { kind, lines, total, agents, clients, agent, client } = state().reads, k = r.reads, days = new Map(), again = () => admin.readReads();
-    for (const line of lines) days.set(line.day, [...(days.get(line.day) ?? []), line]);
+    const { kind, agents, clients, agent, client } = state().reads, k = D.everybody, again = () => admin.readReads();
     if (kind === "loading") return loading();
     if (["down", "hidden"].includes(kind)) return empty([k.down, ""], button({ label: T.retry, click: again }));
     if (!agents.length) return empty(k.none);
     const apart = twins(agents, admin.agentSince), called = (one) => T.agentName(quoted(one.program), apart.get(one.id));
     const choose = (name, any, now, options, set) => html`<label><span>${name}</span><span class="ok-select"><select @change=${(event) => set(event.target.value)}><option value="" .selected=${!now}>${any}</option>${options.map(([id, text]) => html`<option value=${id} .selected=${id === now}>${text}</option>`)}</select></span></label>`;
-    return html`<p class="ok-list-note">${k.note} ${k.named}</p>
-      <div class="ok-fill adm-only">${choose(k.agent, k.anyAgent, agent, agents.map((one) => [one.id, k.option(one.person?.name, called(one))]), (id) => admin.readReads({ agent: id }))}
+    const { days, cut } = daysOf(state().reads);
+    return html`<div class="ok-fill adm-only is-first">${choose(k.agent, k.anyAgent, agent, agents.map((one) => [one.id, k.option(one.person?.name, called(one))]), (id) => admin.readReads({ agent: id }))}
         ${choose(k.client, k.anyClient, client, clients.map((one) => [one.id, one.name]), (id) => admin.readReads({ client: id }))}</div>
-      ${lines.length ? repeat(days, ([day]) => day, ([day, own]) => html`<h2 class="ok-group">${dayTitle(day)}</h2><ul class="ok-rows">${own.map((line) => html`<li class="adm-entry"><span>${readSentence(line)}<small>${called(line.agent)}</small></span><time datetime=${line.last}>${hour(line.last)}</time></li>`)}</ul>`) : html`<p class="ok-list-note" role="status">${k.noMatch}</p>`}
-      ${total > lines.length ? html`<p class="ok-list-note">${k.some(lines.length, total)}</p>` : nothing}`;
+      ${days.length ? recordDays(days, { called }) : html`<p class="ok-list-note" role="status">${k.noMatch}</p>`}
+      <p class="ok-list-note">${cut ? `${k.older} ` : ""}${k.note}</p>`;
   }
   function changes() {
     const { kind, rows, next } = state().record, days = new Map();

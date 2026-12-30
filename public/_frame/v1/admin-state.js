@@ -30,7 +30,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   const fromTab = () => { const old = placeOfTab(address.hash()); if (old) address.replace(addressOf(old)); return Boolean(old); };
   fromTab();
   let state = { ...placeOf(address.search()), kind: "loading", filter: "", people: [], inPlane: [], roles: [], clients: [], archived: new Map(), permits: null, access: null, config: null, missing: [], has: {}, plane: undefined, form: null, done: null, focus: null,
-    record: { kind: "loading", rows: [], next: null }, reads: { kind: "loading", lines: [], total: 0, agents: [], clients: [], agent: "", client: "" }, topics: [], tokens: null, jev: null, github: null, connected: null, stale: false, admins: null, agentsPage: false, adoption: null, adoptionBack: false };
+    record: { kind: "loading", rows: [], next: null }, reads: { kind: "loading", lines: [], total: 0, asked: { lines: [], total: 0 }, changes: { lines: [], total: 0 }, agents: [], clients: [], agent: "", client: "" }, topics: [], tokens: null, jev: null, github: null, connected: null, stale: false, admins: null, agentsPage: false, adoption: null, adoptionBack: false };
   let round = 0, readsRound = 0, bodies = {};
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
   const settled = (id) => read(URLS[id]).then((body) => ({ body }), (error) => ({ fail: error?.status === 404 ? "absent" : error?.code === "mfa_required" ? "secondFactor" : error?.status === 403 ? "denied" : "down" }));
