@@ -31,10 +31,10 @@ test("the day across New Year, through the portal as Bea, Nora and the owner", a
   const company = await start({ day: () => "2027-01-01" });
   t.after(company.close);
   assert.equal((await firstWeek(company)).length, 28);
-  const bea = await enter(company, "bea"), nora = await enter(company, "nora"), owner = await enter(company, "dueno");
+  const bea = await enter(company, "bea"), designer = await enter(company, "nora"), owner = await enter(company, "dueno");
   const home = "/api/campanas/v1/inicio", { items, recent } = await bea.ask(home);
   assert.equal(items.length, 3);
-  assert.ok(items.every(item => item.person.id === nora.id && item.due === "2027-01-02"));
+  assert.ok(items.every(item => item.person.id === designer.id && item.due === "2027-01-02"));
   const poster = items.find(item => item.title === "Cartel de Reyes");
   assert.deepEqual([poster.revision, poster.since, poster.before.person.id, poster.before.text],
     [2, "2027-01-01T09:00:00.000Z", bea.id, "El precio, a 18 €. Y el roscón, más grande."]);
@@ -43,11 +43,11 @@ test("the day across New Year, through the portal as Bea, Nora and the owner", a
   assert.notDeepEqual(large, await bea.ask(poster.before.picture.src));
   assert.deepEqual(recent.map(item => item.at.slice(0, 10)), ["2027-01-01", ...Array(4).fill("2026-12-31")]);
   assert.equal(recent[0].person.id, owner.id);
-  assert.deepEqual((await nora.ask(home)).items.map(item => item.text), ["Que se lea la fecha: hasta el 4 de enero."]);
+  assert.deepEqual((await designer.ask(home)).items.map(item => item.text), ["Que se lea la fecha: hasta el 4 de enero."]);
   const list = (await bea.ask("/api/campanas/v1/lista")).items;
   assert.equal(list.length, 17);
   assert.equal(list.filter(item => item.state === "approved").length, 13);
-  assert.ok(list.every(item => item.by === nora.id));
+  assert.ok(list.every(item => item.by === designer.id));
   assert.equal(new Set(list.filter(item => item.name === "Portada de la web").map(item => item.client)).size, 2);
 
   const visits = (await bea.ask("/api/citas/v1/inicio")).items;
@@ -57,8 +57,8 @@ test("the day across New Year, through the portal as Bea, Nora and the owner", a
   const { texts } = await bea.ask(path);
   assert.equal(texts.length, 6);
   assert.ok(texts.every(text => text.may.confirm && text.confirmed));
-  assert.equal(texts.find(text => text.title === "Fotos").confirmed.by.id, nora.id);
-  assert.ok((await nora.ask(path)).texts.every(text => !text.may.confirm));
+  assert.equal(texts.find(text => text.title === "Fotos").confirmed.by.id, designer.id);
+  assert.ok((await designer.ask(path)).texts.every(text => !text.may.confirm));
   const { clients } = await owner.ask("/api/admin/client-registry"), { exceptions } = await owner.ask("/api/admin/permisos");
   const four = clients.filter(c => Object.values(sample.clients).includes(c.name)).map(c => c.id).sort();
   assert.equal(four.length, 4);
@@ -67,7 +67,7 @@ test("the day across New Year, through the portal as Bea, Nora and the owner", a
   const fifth = clients.find(c => !four.includes(c.id)).id;
   await bea.ask("/api/bff/v1/clients/" + fifth + "/context", "GET", undefined, 404);
   await bea.ask("/api/campanas/v1/cliente?client=" + fifth, "GET", undefined, 404);
-  await nora.ask(home, "POST", { id: poster.id, revision: 2, key: randomUUID(), answer: "approve" }, 403);
+  await designer.ask(home, "POST", { id: poster.id, revision: 2, key: randomUUID(), answer: "approve" }, 403);
   await bea.ask(home, "POST", { id: poster.id, revision: 2, key: randomUUID(), answer: "approve" });
   assert.equal((await bea.ask(home)).items.length, 2);
 });
