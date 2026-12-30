@@ -13,6 +13,7 @@ import C from "./es-client.js";
 import { contextView } from "./clients-context-view.js";
 import { proposedView } from "./proposed-texts-view.js";
 import { askingView } from "./requests-view.js";
+import P from "./es-proposed.js";
 import K from "./es-context.js";
 import Q from "./es-requests.js";
 import { asking } from "./admins-model.js";
@@ -86,7 +87,8 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     // It is given to somebody else: `permissions` is about one's own.
     alone: () => named(owns ? Q.alone.own : Q.alone.other), administration: owns ? admin : null });
   const offered = proposedView({ proposed, me: data.person ?? {}, people, nameOf, timeZone: data.time_zone, draw: () => draw(), textOf: (client, id) => clients.said(client, "context")?.texts?.find((one) => one.id === id),
-    note: { of: context.noted, type: context.note, save: context.noteSave, write: (client, title) => context.write(client, null, title) } });
+    note: { of: context.noted, type: context.note, save: context.noteSave, write: (client, title) => context.write(client, null, title),
+      asks: (client) => !asks.alone(client), ask: (client, title) => { asks.ask(client); if (!asks.form().question) asks.type({ question: P.end.question(title) }); } } });
   const under = noteAnswersView({ me: data.person ?? { id: "" }, people, notes, decisions, rowsOf: clients.rowsOf, homeOf: (id) => PAGES.home + addressOf("", { view: "mine", open: "requests:" + id }), dayOf: (iso) => dayIn(iso, Date.now(), data.time_zone) });
   const known = contextView({ offered, answersUnder: under.under, me: data.person?.id ?? "", people, draw: () => draw(), context, asked, timeZone: data.time_zone, textsOf: (id) => clients.said(id, "context")?.texts ?? [], nameOf, readsOf: (id) => clients.said(id, "reads")?.of, again: () => clients.retry("reads"), reads: PAGES.perfil + "?ver=agente",
     denied: () => named(owns ? K.denied.own : K.denied.other), permissions: pageOf(data, "permissions") });

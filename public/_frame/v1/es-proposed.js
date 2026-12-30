@@ -35,7 +35,7 @@ export default catalogue({
   // The end, once nothing waits. Of what this person wrote with their own hand, `where` says where it is.
   end: { going: "Lo último sale dentro de un momento", where: "Todo lo que has guardado está en «Lo que sabemos»", close: "Ver el cliente", nothing: "Ya sabemos lo que hacía falta",
     done: (kept, corrected, thrown) => (kept ? `Has guardado ${n_(kept)}${corrected ? `, ${n_(corrected)} corregido${corrected === 1 ? "" : "s"} por ti` : ""}${thrown ? `, y has tirado ${n_(thrown)}` : ""}` : `Has tirado ${n_(thrown)}`),
-    lacks: (title) => (/^qué no /i.test(title) ? "Falta saber qué no se hace nunca" : `Falta saber ${title[0].toLowerCase()}${title.slice(1)}`), why: "Nadie lo ha escrito aún.", save: "Guardarlo", thrown: (text) => `Tirado: ${text}`, back: "Recuperarlo",
+    lacks: (title) => (/^qué no /i.test(title) ? "Falta saber qué no se hace nunca" : `Falta saber ${title[0].toLowerCase()}${title.slice(1)}`), why: "Nadie lo ha escrito aún.", save: "Guardarlo", ask: "Preguntárselo a alguien", question: (title) => `¿${title}?`, thrown: (text) => `Tirado: ${text}`, back: "Recuperarlo",
     example: { approves: "Irene, y nadie más…", pays: "A 30 días, por transferencia…", contact: "A Carmen, por las mañanas…", tone: "De tú, sin diminutivos…", never: "Fotos de archivo…" } },
   missing: { title: "Aún no sabemos", write: "Escribirlo", ask: "Dale a tu agente una conversación con este cliente y dile:", sentence: (client) => `Propón lo que conviene saber de ${client}`, copy: "Copiar la frase", copied: "Copiada" },
 });

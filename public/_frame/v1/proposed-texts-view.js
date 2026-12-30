@@ -28,8 +28,8 @@ export function dayOf(on, now = new Date()) {
 
 /**
  * @param {{ proposed: ReturnType<typeof import("./proposed-texts.js").createProposed>, me: object, people?: { of: (person: object) => object }, nameOf: (client: string) => string, textOf: (client: string, id: string) => any, timeZone?: string, draw: () => void,
- *   note: { of: (client: string) => any, type: (client: string, change: object) => void, save: (client: string) => void, write: (client: string, title: string) => void } }} o
- *   textOf: one of the texts that are known of that client (oiksys.context.v1), as the page has it. note: what this person writes by hand of a client, in the page itself; `write` opens a window for it, with that title
+ *   note: { of: (client: string) => any, type: (client: string, change: object) => void, save: (client: string) => void, write: (client: string, title: string) => void, asks: (client: string) => boolean, ask: (client: string, title: string) => void } }} o
+ *   textOf: one of the texts that are known of that client (oiksys.context.v1), as the page has it. note: what this person writes by hand of a client, in the page itself; `write` opens a window for it, with that title, and `ask`, the one of a question to somebody else, if there is anybody
  */
 export function proposedView({ proposed, me, people = { of: (one) => one }, nameOf, textOf, timeZone, draw, note }) {
   const dayIn = (iso) => new Intl.DateTimeFormat("sv-SE", { timeZone }).format(new Date(iso));
@@ -104,7 +104,7 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
       <h3 id="ok-pt-now" tabindex="-1">${P.end.lacks(title)}</h3>
       <label><span>${P.end.why}</span><input type="text" autocomplete="off" maxlength="2000" enterkeyhint="done" placeholder=${P.end.example[id]} .value=${mine?.text ?? ""} ?readonly=${mine?.saving} @input=${(event) => note.type(client, event.target.value ? { title, text: event.target.value } : { title: "", text: "" })}></label>
       ${mine?.problem ? problemLine(P.problems.down) : nothing}
-      <p class="ok-pt-do">${button({ label: html`${P.end.save}<kbd aria-hidden="true">${P.keys.enter}</kbd>`, type: "submit", variant: "primary", disabled: Boolean(mine?.saving) })}</p></form>`;
+      <p class="ok-pt-do">${button({ label: html`${P.end.save}<kbd aria-hidden="true">${P.keys.enter}</kbd>`, type: "submit", variant: "primary", disabled: Boolean(mine?.saving) })}${note.asks(client) ? button({ label: P.end.ask, about: title, click: () => note.ask(client, title) }) : nothing}</p></form>`;
   }
   function end(client, state) {
     const all = proposed.all(client), n = (is) => all.filter((each) => each.is === is).length, gone = all.filter(({ is }) => is === "thrown"), first = state.keeps && state.missing.map((id) => ({ id, title: TITLES.get(id) })).find(({ title }) => title);
