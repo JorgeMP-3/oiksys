@@ -253,7 +253,7 @@ def review(directory):
     if "salida" in manifest.get("servidor", {}):
         way_out.describe(manifest)
     try:
-        describe_reads(read_keys(manifest))
+        describe_operations(read_keys(manifest), manifest)
     except (KeyError, TypeError, AttributeError, ValueError) as error:
         raise ValueError("Check the agent_operations in the manifest.") from error
     print("SHA-256", digest(content, directory / "server"))
@@ -305,16 +305,50 @@ def describe_read(key, op):
     way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
 
 
-def describe_reads(reads, previous=None):
+def input_names(fields):
+    """What the agent says, with what each list has inside."""
+    return ", ".join(name + (f" ({input_names(spec['fields'])})" if spec["type"] == "list" else "") for name, spec in fields.items())
+
+
+def describe_change(key, op, manifest):
+    """A change that an agent only prepares (docs/contracts/oiksys-proposals-v1.md): what it needs, what leaves, and that it cannot be undone."""
     text = way_out.TEXT
-    for key, op in reads.items():
+    action = op["permisos"][0].split(":")[1]
+    way_out.package_line(text["change"].format(purpose=visible(op["purpose"]), key=key))
+    way_out.package_line(text["changeYes"].format(label=visible(manifest["acceso"]["acciones"][action]), action=action))
+    way_out.package_line(text["changeAsks"].format(inputs=input_names(op["input"]), data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
+    way_out.package_line(text["changeShows"].format(shows=", ".join(text["shows"][what] for what in op["shows"]), count=op["maxItems"]))
+    if op["leaves"]:
+        way_out.package_line(text["changeLeaves"].format(program=visible(manifest["servidor"]["salida"]["programa"])))
+        for when, title in (("prepare", "changePrepare"), ("do", "changeDo")):
+            way_out.package_line(text[title])
+            for route in op["salida"][when]:
+                detail = route["query"] if "query" in route else ", ".join(route["campos"])
+                way_out.package_line(f"      {route['metodo']} {route['ruta']} {detail}".rstrip())
+    else:
+        way_out.package_line(text["changeStays"])
+    if op["undo"] is False:
+        way_out.package_line(text["changeNoUndo"])
+    way_out.package_line(text["changeCheck"].format(prepare=op["prepare"], do=op["do"], check=op["check"]))
+
+
+def describe_operations(operations, manifest, previous=None, before=None):
+    """What an agent can ask for, new or changed. `previous` and `before`, the operations and the manifest that are installed."""
+    text = way_out.TEXT
+
+    def describe(key, op, whole):
+        describe_change(key, op, whole) if op["tipo"] == "accion" else describe_read(key, op)
+
+    for key, op in operations.items():
         if previous and key in previous:
             print(text["beforeRead"])
-            describe_read(key, previous[key])
+            describe(key, previous[key], before)
             print(text["afterRead"])
-        describe_read(key, op)
-    if reads:
-        print(text["optIn"], flush=True)
+        describe(key, op, manifest)
+    kinds = {op["tipo"] for op in operations.values()}
+    for kind, line in (("lectura", "optIn"), ("accion", "changeOptIn")):
+        if kind in kinds:
+            print(text[line], flush=True)
 
 
 def prepare_reads(policy, manifest, previous=None):
@@ -440,7 +474,7 @@ def confirm_update(manifest, address, actions, routes, reads, changes, previous,
         way_out.package_line(text["action"].format(label=label, action=key))
     if actions:
         print(text["grant"])
-    describe_reads(reads, read_keys(previous))
+    describe_operations(reads, manifest, read_keys(previous), previous)
     if routes:
         way_out.describe(manifest, address, routes, include_steps=first_outside, private_ip=private_ip)
         if any(action not in actions for rule in routes
@@ -450,7 +484,8 @@ def confirm_update(manifest, address, actions, routes, reads, changes, previous,
     print(text["pause"])
     print(text["summary"].format(actions=len(actions), places=len(changes.places), texts=len(changes.texts),
                                  steps=len(steps) if first_outside or changes.steps_changed else 0,
-                                 reads=len(reads), routes=len(routes)))
+                                 reads=sum(op["tipo"] == "lectura" for op in reads.values()),
+                                 changes=sum(op["tipo"] == "accion" for op in reads.values()), routes=len(routes)))
     try:
         if sys.stdin.isatty() and sys.stdout.isatty() and input(text["confirm"]).strip().casefold() in ("sí", "si"):
             return
@@ -548,7 +583,7 @@ def prepare(state, revision, args):
             print(way_out.TEXT["marked"])
         if reads:
             store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
-            describe_reads(reads)
+            describe_operations(reads, manifest)
         route = next(row for row in routes if row["id"] == name)
         if manifest["datos_propios"] is not None:
             data = package / "data"

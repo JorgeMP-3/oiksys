@@ -79,7 +79,7 @@ export function menuWithView(menu, active, toolPaths = {}) {
 
 // The blocks of Inicio, in the order of the built panel, and how wide each one is there: a wide one followed by a
 // narrow one share a row.
-export const BLOCKS = { "work.notices": "full", "quick.access": "full", "work.today": "wide", "plane.notifications": "narrow", "org.work": "full", "ads.clients": "wide", "reception.inbox": "narrow" };
+export const BLOCKS = { "work.notices": "full", "quick.access": "full", "work.today": "wide", "plane.notifications": "narrow", "ads.clients": "wide", "reception.inbox": "narrow" };
 
 /**
  * The rows of Inicio for this view: null is today's panel, untouched; otherwise the blocks of

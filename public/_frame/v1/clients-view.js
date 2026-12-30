@@ -57,21 +57,14 @@ function crm(answer, { costs }) {
       ${[source.leads, source.appointments, source.sales].map((n) => html`<td>${valueOf(number(n))}</td>`)}${cost?.rows[i].map((n) => html`<td>${valueOf(amount(n, cost.currency))}</td>`)}</tr>`)}</tbody>
   </table></div>${answer.sources.length > 1 ? quiet(t.crm.apart) : nothing}`;
 }
-/** A piece: whose it is and for when, what is late in red. The ones that Inicio has open there; the rest, where they live. */
-const pieces = (name, part, retry) => (!part ? html`<div><h4>${name}</h4>${problemLine(t.studio.down, html`<button type="button" @click=${retry}>${T.retry}</button>`)}</div>` : html`<div><h4>${name}</h4>${!part.items.length && !part.more ? quiet(t.studio.none) : html`<ul class="ok-todos">${part.items.map((item) => html`<li><span><b>${item.key ? html`<a href=${PAGES.home + addressOf("", { view: "mine", open: item.key })}>${item.name}</a>` : item.href ? html`<a href=${item.href} target="_blank" rel="noopener">${item.name}${icon("out")}</a>` : item.name}</b>
-      <small>${item.who ? html`<span>${item.who}</span>` : nothing}<span ?data-late=${item.due && item.due < today()}>${item.due ? shortDay(item.due) : t.studio.undated}</span></small></span></li>`)}${part.more ? html`<li class="ok-quiet">${t.studio.moreUnknown}</li>` : part.extra > 0 ? html`<li class="ok-quiet">${t.studio.more(part.extra)}</li>` : nothing}</ul>`}</div>`);
 // The order of the page of a client: what waits for this person; what the company knows of the client, before any figure;
 // what is of some days, under the choice of its period; and the rest, in the order of the server.
 const KNOWN = ["context"], DATED = ["ads", "attention", "crm"];
 // How much of what waits is seen at once: the rest is one press away, and what comes after is in sight.
 const FEW = 5;
-// The word with which each page reads the client's project in its address.
-const PROJECT_IN = { plan: "dealer", studio: "proyecto" };
 // What each application says of a client, once it has answered.
 const BLOCKS = {
   ads, attention, crm,
-  plan: (answer) => figures([[t.plan.pieces, count(answer.pieces)], [t.plan.published, count(answer.published)], [t.plan.alerts, count(answer.alerts)]]),
-  studio: (answer, { retry }) => html`<div class="ok-pieces">${pieces(t.studio.review, answer.review, retry)}${pieces(t.studio.pending, answer.pending, retry)}</div>`,
   webs: (answer, { href }) => html`<ul class="ok-links">${answer.webs.map((web) => html`<li><a href="${href}?web=${encodeURIComponent(web.slug)}">${web.name}</a></li>`)}</ul>`,
 };
 const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.archived ? "repeatedArchived" : "repeated"](problem.name) : ["changed", "renamed"].includes(problem.kind) && problem.name ? t.form[problem.kind](problem.name) : typeof t.form[problem.kind] === "string" ? t.form[problem.kind] : problemText(problem));
@@ -177,10 +170,10 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
 
   // ── The open client ───────────────────────────────────────────────────────
   /** Whether a block can say anything of this client: some need it to be in Plane. */
-  const fits = ({ id }, one) => (!one.directoryOnly || ofAnyClient(id)) && (one.plane || !["studio", "plan", "webs"].includes(id));
+  const fits = ({ id }, one) => (!one.directoryOnly || ofAnyClient(id)) && (one.plane || id !== "webs");
   const kindOf = ({ id }) => clients.answer(id)?.kind ?? "loading";
   /** Whether a block, or a part of it, could not be read. */
-  const failed = (block) => { const answer = clients.answer(block.id); return answer?.kind === "down" || (block.id === "studio" && answer?.kind === "ready" && !(answer.review && answer.pending)); };
+  const failed = (block) => { const answer = clients.answer(block.id); return answer?.kind === "down"; };
   const appOf = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => "app:" + item.id === id);
   const sourceName = (id) => T.home.missingNames[id === "signals" ? "ads" : id] ?? appOf(id)?.label ?? T.home.missingNames.tasks;
   const namesOf = (ids, more = []) => new Intl.ListFormat("es").format([...new Set([...ids.map(sourceName), ...more])]);
@@ -234,9 +227,8 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
     const answer = clients.answer(block.id), { id } = block, app = id.startsWith("app:");
     const kind = answer?.kind ?? "loading";
     const ready = !["loading", "down", "big"].includes(kind);
-    const href = block.href && (app ? `${block.href}?client=${encodeURIComponent(one.id)}` : ["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : PROJECT_IN[id] && one.plane ? `${block.href}?${PROJECT_IN[id]}=${encodeURIComponent(one.plane)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
+    const href = block.href && (app ? `${block.href}?client=${encodeURIComponent(one.id)}` : ["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), part = id === "attention", name = part ? t.attention.name : block.label;
     const said = () => kind === "loading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`
-      : kind === "big" ? quiet(t.plan.big)
       : kind === "down" ? problemLine(id === "context" ? K.down : t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
       : id === "context" ? known.block(answer, one.id)
       : app ? html`<dl class="ok-about">${answer.items.map((item) => html`<div><dt>${item.label}</dt><dd>${item.text}</dd></div>`)}</dl>`
@@ -258,7 +250,7 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
       </header>
       ${/* The list says it too, and on a phone it is not on screen: only one of them is (work.css). */ state.list.old ? notRead(t.old, () => clients.fresh()) : nothing}
       ${allBlocks(one)}
-      ${one.directoryOnly && has("ads", "crm", "studio", "plan", "webs") ? quiet(t.directoryOnly) : has("studio", "plan", "webs") && !one.plane && !unlinked ? quiet(t.noPlane) : nothing}
+      ${one.directoryOnly && has("ads", "crm", "webs") ? quiet(t.directoryOnly) : has("webs") && !one.plane && !unlinked ? quiet(t.noPlane) : nothing}
     </article>`;
   }
 

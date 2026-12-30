@@ -1,17 +1,19 @@
 // The identity audit is the source. Reading, checking Plane and keeping reminders all happen after the cut.
+import D from "../public/_frame/v1/es-departures.js";
 import { planeMembership } from "./plane-membership.mjs";
 import { checkProject, projectDepartures, publicProject } from "./project-departures.mjs";
 import { randomUUID } from "node:crypto";
 import { legible } from "./characters.mjs";
 import { INSTALLATION } from "./installation.mjs";
-import { INSTALLED } from "./modules.mjs";
+import { applicationKind, INSTALLED } from "./modules.mjs";
 
 const tasks = INSTALLED.get("plane-tasks"), workspace = tasks?.outside ??
   (INSTALLATION.plane && INSTALLATION.plane + "/" + INSTALLATION.workspace);
 export const programs = [
-  ...[...INSTALLED.values()].filter(app => !app.wayOut || app.wayOut.clave.de === "empresa")
+  ...[...INSTALLED.values()].filter(app => applicationKind(app) === "integrated")
     .map(app => ({ id: app.id, name: app.label, kind: "integrated" })),
-  ...(workspace ? [{ id: "plane", name: "Plane", kind: tasks?.outside ? "connected" : "link", url: workspace, manage: workspace + "/settings/members" }] : []),
+  ...(workspace ? [{ id: "plane", name: "Plane", kind: tasks?.outside ? "connected" : "link",
+    ...(tasks?.outside ? { application: { id: tasks.id, name: tasks.label } } : {}), url: workspace, manage: workspace + "/settings/members" }] : []),
   ...["correo", "vault"].filter(id => INSTALLATION[id]).map(id => ({ id, kind: "link", url: INSTALLATION[id], manage: INSTALLATION[id] })),
 ];
 const invalid = { status: 400, body: { error: "invalid_request" } };
@@ -33,6 +35,13 @@ const address = text => {
 };
 const simple = name => name.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
 
+// This is the entire projection for the team. No management addresses, responsibilities or past lists.
+export async function teamLinks(db) {
+  const { entries } = await readList(db);
+  return entries.filter(one => one.custom && word(one.name) && address(one.url))
+    .map(({ id, name, url }) => ({ id, name, url }));
+}
+
 async function edit(tx, input, actor, at) {
   const { version, entries } = await readList(tx);
   if (input.version !== version) return changed;
@@ -45,9 +54,9 @@ async function edit(tx, input, actor, at) {
     if (!word(input.responsible) || next.length >= 50) return invalid;
     const entry = { id: old?.id ?? randomUUID(), responsible: input.responsible };
     if (!old || old.custom) {
+      const names = all.filter(one => one.id !== input.id).map(one => one.name || (one.id === "vault" ? D.account : D.mail));
       if (!word(input.name) || !address(input.url) || !address(input.manage)
-        || ["OikSys", "Plane", ...all.filter(one => one.id !== input.id && one.name).map(one => one.name)]
-          .some(label => simple(label) === simple(input.name))) return invalid;
+        || ["OikSys", "Plane", tasks?.label, ...names].some(label => label && simple(label) === simple(input.name))) return invalid;
       Object.assign(entry, { name: input.name, kind: "link", url: address(input.url), manage: address(input.manage), custom: true });
     } else if (old.kind === "link") {
       if (!address(input.manage)) return invalid;

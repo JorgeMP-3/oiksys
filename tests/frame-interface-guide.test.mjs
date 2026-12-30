@@ -14,7 +14,6 @@ import { WRITTEN_GUIDES } from "../src/guides.mjs";
 import { personMenu } from "../src/person-menu.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 import H from "../public/_frame/v1/es-help.js";
-import { opening } from "../public/_frame/v1/pieces-model.js";
 import { PARTS } from "../public/_frame/v1/profile-rows.js";
 import P from "../public/_frame/v1/es-profile.js";
 import T from "../public/_frame/v1/es.js";
@@ -67,7 +66,7 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
 test("the table «Antes → Ahora» has every entry of the menu of the frame, with its name and its address", () => {
   const html = mainOf(interfaceGuidePage({ site, lockup: "", matrix }));
   const entries = menuEntries(), help = [["aplicaciones", "Aplicaciones", "/next/guias/?tipo=aplicaciones"], ["guias", "Guías", "/next/guias/"], ["noticias", "Novedades", "/next/guias/?ver=novedades"], ["incidencias", "Problemas", "/next/guias/?ver=problemas"], ["conexiones", "Cómo se conecta", "/next/guias/?abrir=conexiones"]];
-  assert.deepEqual(entries.map((item) => item.id).sort(), ["administration", "ads", "boards", "clients", "correo", "crm", "home", "plan", "plane", "results", "studio", "vault", "webs"]);
+  assert.deepEqual(entries.map((item) => item.id).sort(), ["administration", "ads", "boards", "clients", "correo", "crm", "home", "plane", "vault", "webs"]);
   // A row that opens outside (Plane, the mail, the passwords) opens beside, as the menu opens it, and says so.
   for (const item of entries) assert.ok(html.includes(`<a class="ok-link" href="${item.href}"${item.out ? ' target="_blank" rel="noopener"' : ""}>${item.label}</a>${item.out ? " (se abre en otra pestaña)" : ""}</td></tr>`), `missing in the guide: ${item.id} (${item.label})`);
   assert.deepEqual(entries.filter((item) => item.out).map((item) => item.id), ["plane", "correo", "vault"]);
@@ -79,17 +78,13 @@ test("the table «Antes → Ahora» has every entry of the menu of the frame, wi
   assert.deepEqual(rows.map((r) => r.id).slice(0, 2), ["home", "clients"]);
   // Each role has its own menu: what is true for everybody is that the rest is in «Menú completo».
   assert.equal(row("home").place, "Tu menú");
-  assert.deepEqual(row("plan"), { id: "plan", before: ["General", "Planificador"], place: "Menú completo", label: "Plan", href: "/next/planificador/" });
-  assert.deepEqual(row("studio"), { id: "studio", before: ["Departamentos", "Estudio"], place: "Menú completo", label: "Piezas", href: "/next/estudio/" });
   assert.deepEqual(row("crm"), { id: "crm", before: ["General", "CRM"], place: "Menú completo", label: "CRM", href: "/crm/" });
   assert.deepEqual(row("administration"), { id: "administration", before: ["Departamentos", "Administración"], place: "Al pie del menú", label: "Administración", href: "/equipo/" });
   for (const [id, label, href] of help) assert.deepEqual(row(id), { id, before: ["Portal", T.frame.help[id]], place: "Ayuda", label, href });
-  assert.ok(html.includes("<tr><td>General › Planificador</td><td>Menú completo › <a"));
   // The blocks of the Inicio of before, each in the page that has it now.
   const now = Object.fromEntries([...html.matchAll(/<tr><td>Inicio › ([^<]+)<\/td><td><a class="ok-link" href="([^"]+)">([^<]+)<\/a>([^<]*)<\/td>/g)].map((m) => [m[1], [m[2], m[3] + m[4]]]));
   assert.deepEqual(now, { "Avisos": ["/next/", "Inicio › «Te toca»"], "Accesos rápidos": ["/next/todo/", "Menú completo: lo primero, en tu menú"], "Te toca hoy": ["/next/", "Inicio › «Te toca»"], "Notificaciones": ["/next/", "Inicio › «Avisos»"],
-    "Mi organización": ["/next/estudio/?vista=equipo", "Piezas › «Mi organización»"], "Tus clientes": ["/next/clientes/", "Clientes"], "Por clasificar": ["/next/", "Inicio › «Te toca»"] });
-  assert.equal(opening("?vista=equipo").view, "team", "the address of that view is the one Piezas reads");
+    "Tus clientes": ["/next/clientes/", "Clientes"], "Por clasificar": ["/next/", "Inicio › «Te toca»"] });
   // A section «en preparación» is not in the menu, so it is not in the guide.
   assert.ok(matrix.sections.some((s) => s.status === "soon"));
   for (const soon of matrix.sections.filter((s) => s.status === "soon")) assert.equal(row(soon.id), undefined, soon.id);

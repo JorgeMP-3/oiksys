@@ -10,7 +10,7 @@
 //   ?vinculo=ok|falta|falta-admin     whether the person's account is linked to Plane
 //   `?proyectos= ?perfil= ?administradores= ?clientes= ?crm-cliente= ?vistas= ?buscador=`
 //   `?anuncios= ?lote= ?equipo= ?incidencias= ?herramientas= ?noticias= ?plan= ?avisos= ?notificaciones=`
-//   `?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=`
+//   `?recepcion= ?departamento= ?whatsapp= ?entrada=`
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
 import { spawnSync } from "node:child_process";
 import { DEMO_SESSION_MS, demoOrigin, demoTransport, listenDemo, respond } from "../demo.mjs";
@@ -18,7 +18,6 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { currentMonth, monthName, shiftMonth } from "../../public/planner-model.js";
 import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { INSTALLATION } from "../../src/installation.mjs";
@@ -60,62 +59,7 @@ async function publishExamples(samples) {
   if (samples) await publishTool(f.toolsRoot, toolManifest("muestra", { titulo: "Muestra", capacidades: [], permisos: [] }), standIn);
   await publishTool(f.toolsRoot, example ? JSON.parse(await readFile(new URL("../../example/oiksys-modulo.json", import.meta.url), "utf8")) : toolManifest("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
 }
-let mode = "ok", planMode = "ok", noticesMode = "ok", feedMode = "ok", inboxMode = "ok", resultsMode = "ok", plannerMode = "ok", deptMode = "ok", whatsappMode = "ok", entryMode = "propio";
-let approveMode = "ok";
-// The board of the Planificador (GET /api/sections/planner): the fixture of its tests, in the workspace of the
-// synthetic person and with their projects. ?planificador=ok|vacio|403|404|grande|503.
-// The fixture is one day of November 2026. Here its two lists are always the month in course and the one before
-// (plannerMonth), and any address of a month is answered from those two, so that every view tells the same story.
-const PLANNER = JSON.parse([["/ejemplo/", "/demo/"], ...PROJECTS.flatMap(({ id, identifier }, i) => [["00000000-0000-4000-8000-0000000000a" + (i + 1), id], [["PRUEBAH", "CARH", "BRISA"][i], identifier]])]
-  .reduce((text, [from, to]) => text.replaceAll(from, to), await readFile(new URL("../../tests/fixtures/planificador/noviembre.json", import.meta.url), "utf8")));
-const monthsBetween = (from, to) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
-const lastDay = (month) => new Date(Date.parse(shiftMonth(month, 1) + "-01T00:00:00Z") - 86400_000).toISOString().slice(0, 10);
-const campaignMonth = (month) => `${monthName(month)} ${month.slice(2, 4)}`;   // as the names of the pieces say it: «noviembre 26»
-// The day it is where the plan is: toISOString() is UTC, and between 00:00 and 02:00 in Madrid it is still yesterday there.
-const planDay = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-// What the example company has in a month: its pieces, the cycle of each project and the days with results.
-function plannerMonth(month, today) {
-  const list = { 0: "current", 1: "previous" }[monthsBetween(month, today)], written = list === "previous" ? PLANNER.previous_month : PLANNER.month;
-  const rows = !list || plannerMode === "vacio" ? [] : PLANNER[list].map((row) => ({ ...row,
-    work_item: { ...row.work_item, name: row.work_item.name.replace(campaignMonth(written), campaignMonth(month)) },
-    // Every offer of the fixture ends with a month: the same number of months away, on the last day that month has.
-    offer: row.offer.valid_until ? { ...row.offer, valid_until: lastDay(shiftMonth(month, monthsBetween(written, row.offer.valid_until))) } : row.offer }));
-  const cycle = (entry) => { const own = list && entry.cycles[list]; return own?.name ? { ...own, name: month } : { state: "missing" }; };
-  const from = month + "-01", to = lastDay(month);
-  return { rows, cycle, period: from > today ? null : { from, to: to < today ? to : today } };
-}
-function planner(query) {
-  const failure = { 403: [403, "forbidden"], 404: [404, "not_found"], grande: [409, "read_limit"], 503: [503, "request_failed"] }[plannerMode];
-  if (failure) return [failure[0], { error: { code: failure[1] } }];
-  const today = planDay(), month = query.get("month") ?? today.slice(0, 7), previous_month = shiftMonth(month, -1), project = query.get("project_id");
-  const current = plannerMonth(month, today), previous = plannerMonth(previous_month, today);
-  // Eight times each row, for ?datos=muchos. The page of a client asks for one project and gets the rows Plan has of it.
-  const more = (rows) => Array.from({ length: rows.length * 8 }, (_, i) => { const row = structuredClone(rows[i % rows.length]), n = Math.floor(i / rows.length);
-    if (n) { row.work_item.id = row.work_item.id.slice(0, -4) + String(1000 + i); row.work_item.key = `${row.work_item.key}-${n}`; row.work_item.name = `${row.work_item.name} · ${n + 1}`; }
-    return row; });
-  const shown = ({ rows }) => (plannerMode === "muchos" ? more(rows) : rows).filter((row) => !project || row.project_id === project);
-  return [200, { ...PLANNER, generated_at: new Date().toISOString(), today, month, previous_month, periods: { current: current.period, previous: previous.period },
-    projects: PLANNER.projects.filter((entry) => !project || entry.project.id === project).map((entry) => ({ ...entry, cycles: { current: current.cycle(entry), previous: previous.cycle(entry) } })),
-    current: shown(current), previous: shown(previous) }];
-}
-// A report of a project (GET /api/sections/results). ?resultados=ok|vacio|403|grande|503.
-function results(query) {
-  if (resultsMode === "403") return [403, { error: { code: "forbidden" } }];
-  if (resultsMode === "503") return [503, { error: { code: "request_failed" } }];
-  if (resultsMode === "grande" || (resultsMode === "semanal" && query.get("granularity") !== "week")) return [409, { error: { code: "read_limit" } }];
-  if (resultsMode === "vacio") return [200, { report: null }];
-  const weekly = query.get("granularity") === "week", n = weekly ? 4 : 28;
-  const points = (base, gap) => Array.from({ length: n }, (_, i) => ({ date: new Date(Date.parse(query.get(base)) + i * (weekly ? 7 : 1) * 86400_000).toISOString().slice(0, 10), metrics: { total: i === gap ? null : Math.round(8 + 6 * Math.sin(i / 3 + (base === "from" ? 0 : 1)) + i / 4) } }));
-  const cmp = (current, previous) => ({ current, previous });
-  const segment = (unit, k) => ({ unit, status: unit === "lead" ? "complete" : "partial", series: { granularity: weekly ? "week" : "day", current: points("from", 9), previous: points("compare_from", -1) },
-    table: { total: { total: cmp(318 * k, 287 * k) }, rows: [
-      { brand: "Surna", vehicle: "Habitaciones", channels: { total: cmp(180 * k, 150 * k), web: cmp(100 * k, 90 * k), teléfono: cmp(80 * k, 60 * k) }, meta: cmp(64 * k, 71 * k) },
-      { brand: "Surna", vehicle: "Escapadas", channels: { total: cmp(98 * k, 104 * k) } },
-      { brand: null, vehicle: null, channels: { total: cmp(40 * k, 0) } }] },
-    models: { rows: [{ brand: "Surna", model: "Albor", vehicle: "Habitaciones", channels: { total: cmp(74 * k, 61 * k) } }, { brand: "Surna", model: null, vehicle: "Habitaciones", channels: { total: cmp(null, 12) } }] } });
-  const tables = [segment("lead", 1), segment("opportunity", 0.25)];
-  return [200, { report: { project_name: PROJECTS.find((project) => project.id === query.get("project_id"))?.name ?? "Proyecto", totals: tables, sources: [{ name: "CRM del cliente", provider: "Sintético", tables: [segment("lead", 0.5)] }] }, unavailable: [{ dimension: "comercial" }] }];
-}
+let mode = "ok", planMode = "ok", noticesMode = "ok", feedMode = "ok", inboxMode = "ok", deptMode = "ok", whatsappMode = "ok", entryMode = "propio";
 function advertsOf(id, index, query) {
   const none = mode === "vacio" || !FIGURES[index] || index === 3, rows = none ? [] : ADVERTS[index] ?? [], many = (verdict) => rows.filter((row) => row[1] === verdict).length, { from, to } = windowOf(query);
   const by_verdict = { good: none ? 0 : 6, warn: many("warn"), bad: many("bad"), insufficient: none ? 0 : 2, unknown: none ? 0 : 1 }, count = Object.values(by_verdict).reduce((sum, n) => sum + n, 0);
@@ -183,7 +127,7 @@ function crmOfClient(id, index, query) {
 // All names and IDs come from my-clients. The invented amounts refer only to the initial records.
 function clientBlocks(clients) {
   const pieces = workDemo({ company: "agency", clients, ids });
-  const board = (query, me, visible) => pieces.answer("GET", new URL("http://localhost/api/sections/studio?" + query), null, { me, visible })[1];
+  const board = (query, me, visible) => pieces.answer("GET", new URL("http://localhost/pieces?" + query), null, { me, visible })[1];
   // The pieces of Plane that whoever asks has, as src/my-pieces.mjs gives them (oiksys.bff-my-pieces.v1).
   function ownPieces({ user, visible }) {
     const linked = linkMode === "ok", mine = new Set(user.projects?.map(project => project.id));
@@ -242,33 +186,14 @@ function clientBlocks(clients) {
     return json(200, totals(id));
   }
   return {
-    handles: path => path.startsWith("/api/anuncios/v1/") || ["/api/bff/v1/my-pieces", "/api/sections/planner", "/api/sections/results"].includes(path),
+    handles: path => path.startsWith("/api/anuncios/v1/") || path === "/api/bff/v1/my-pieces",
     answer(context) {
-      const { path, url, json, error, visible, entries, req } = context;
+      const { path, json, error, req } = context;
       if (req.method !== "GET") return error(405, "method_not_allowed");
       if (path.startsWith("/api/anuncios/")) return ads(context);
-      if (path.endsWith("my-pieces")) return json(200, ownPieces(context));
-      const plan = path.endsWith("planner");
-      if (!entries.has(plan ? "plan" : "results")) return error(403, "forbidden");
-      const project = url.searchParams.get("project_id");
-      if (project && !visible.some(client => client.plane_project_id === project)) return error(404, "not_found");
-      if (!plan) return json(...results(url.searchParams));
-      const [status, value] = planner(url.searchParams);
-      if (status !== 200) return json(status, value);
-      return json(200, projectPlan(value, visible));
+      return json(200, ownPieces(context));
     },
   };
-}
-
-// Only the projects of the clients this person has, with the client and the name the directory gives them.
-function projectPlan(value, visible) {
-  const clientOf = id => visible.find(client => client.plane_project_id === id);
-  const rows = list => list.filter(row => clientOf(row.project_id)).map(row => {
-    const { id, name } = clientOf(row.project_id);
-    return { ...row, client: { id, name } };
-  });
-  return { ...value, current: rows(value.current), previous: rows(value.previous),
-    projects: value.projects.filter(({ project }) => clientOf(project.id)).map(item => ({ ...item, project: { ...item.project, name: clientOf(item.project.id).name } })) };
 }
 
 let myClientsMode = "ok", linkMode = "ok", searchMode = "ok", profileMode = "ok", adminsMode = "bff";
@@ -325,20 +250,15 @@ function configure(page) {
   const { data } = page;
   if (linkMode !== "ok") {
     data.notes.push("connect_plane");
-    data.sources = data.sources.filter(source => !["tasks", "pieces", "signals", "notifications"].includes(source));
-    data.blocks = data.blocks.filter(block => !["studio", "plan"].includes(block.id));
-  }
-  if (linkMode !== "ok" || approveMode === "sin" || projectsMode === "503") {
-    data.can = data.can.filter(action => action !== "approve");
-    data.sources = data.sources.filter(source => source !== "pieces");
+    data.sources = data.sources.filter(source => !["tasks", "signals", "notifications"].includes(source));
   }
   return page;
 }
 
 const writePage = (html, page) => writeFrame(html, configure(page));
 const sourceMode = path => ({
-  "/api/sections/plan": planMode, "/api/sections/studio": deptMode, "/api/sections/paid": deptMode,
-  "/api/sections/notifications": feedMode, "/api/sections/notices": noticesMode, "/api/reception/v1/summary": inboxMode, "/api/sections/studio/format-approvals": approveMode,
+  "/api/sections/plan": planMode, "/api/sections/paid": deptMode,
+  "/api/sections/notifications": feedMode, "/api/sections/notices": noticesMode, "/api/reception/v1/summary": inboxMode,
 })[path];
 // What this file answers by itself is refused as the real one refuses it: without a session, to a guest, and the
 // module Equipo to whoever does not administer. The rest is refused by the portal and by work-routes.mjs.
@@ -359,7 +279,7 @@ async function nameOf(req, address) {
     return "";
   };
   if (!/\/(?:issues|browse)\/./.test(address)) return "";
-  const month = currentMonth(), lists = ["plan", "studio", "paid", "notifications", ...[-1, 1].map((by) => "planner?month=" + shiftMonth(month, by))].map((id) => self(req, "/api/sections/" + id).then((answer) => (answer.ok ? answer.json() : null), () => null));
+  const lists = ["plan", "paid", "notifications"].map((id) => self(req, "/api/sections/" + id).then((answer) => (answer.ok ? answer.json() : null), () => null));
   for (const list of lists) { const name = find(await list); if (name) return name; }
   return "";
 }
@@ -374,10 +294,10 @@ async function answer(req, res) {
   }
   if (url.searchParams.has("datos")) {
     const all = { vacio: "vacio", muchos: "muchos" }[url.searchParams.get("datos")] ?? "ok";
-    mode = planMode = noticesMode = feedMode = inboxMode = plannerMode = deptMode = myClientsMode = adminsMode = teamMode = all;
+    mode = planMode = noticesMode = feedMode = inboxMode = deptMode = myClientsMode = adminsMode = teamMode = all;
     if (all === "ok") adminsMode = "bff";   // who administers is known here
     newsMode = all === "muchos" ? "muchas" : all;
-    resultsMode = issuesMode = all === "vacio" ? "vacio" : "ok";
+    issuesMode = all === "vacio" ? "vacio" : "ok";
   }
   if (url.searchParams.has("buscador")) searchMode = url.searchParams.get("buscador");
   if (url.searchParams.has("vistas")) viewsMode = url.searchParams.get("vistas");
@@ -457,9 +377,6 @@ async function answer(req, res) {
     return send(200, ["verified", "opted_in"].includes(state) ? { state, last_four: "4821", binding_id: "33333333-3333-4333-8333-333333333333", version: 2 } : { state: "none" });
   }
   if (url.searchParams.has("departamento")) deptMode = url.searchParams.get("departamento");
-  if (url.searchParams.has("aprobar")) approveMode = url.searchParams.get("aprobar");
-  if (url.searchParams.has("planificador")) plannerMode = url.searchParams.get("planificador");
-  if (url.searchParams.has("resultados")) resultsMode = url.searchParams.get("resultados");
   // The entry offers what production offers today (GET /auth/metodos there: own login open, Plane's still shown);
   // ?entrada=plane is an installation without own login and ?entrada=unico one with the single button.
   // Both logins end in the synthetic session: there is no identity provider here.
@@ -543,7 +460,7 @@ async function answer(req, res) {
     const user = { ...session.user,
       plane_role: projectsKnown ? session.user.plane_role : null,
       projects: projectsKnown && projectsMode !== "ninguno" ? session.user.projects : [] };
-    return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), capabilities: { ...session.capabilities, format_approvals: session.capabilities.format_approvals && approveMode !== "sin" && projectsKnown }, user }));
+    return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), user }));
   }
   return respond(req, res, url, upstream, headers, mine);
 }
@@ -565,7 +482,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   if (beside) closers.push(beside.close);
   const { wire, fill } = inventedAgents();
   f = await bff(t, { wire, collector: beside?.collector, buildPages: !dist, dist, search: true, views: () => viewsMode === "si",
-    members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientsPanel: "1",
+    members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, clientsPanel: "1",
     permission: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.mayUseTool(person, id, tx)),
     projects: personProjects,

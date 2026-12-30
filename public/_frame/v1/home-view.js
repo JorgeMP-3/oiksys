@@ -14,7 +14,7 @@ import { ask, askEnd, button, closeButton, doneLine, empty, enter, facts, focusR
 import { together } from "./together.js";
 
 const t = T.home, a = T.actions;
-const SOURCE_ICON = { tasks: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece", problems: "issues" };
+const SOURCE_ICON = { tasks: "task", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece", problems: "issues" };
 // The first of these a row admits is its button in the list; the panel has them all.
 const FIRST = ["review", "seen", "see", "open", "openPlane"];
 // With no more than these, one look is enough and nobody chooses whose they are.
@@ -187,15 +187,14 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     }
     const question = ask({ title, text, body: (shut) => html`${said === "unread" ? problemLine(unread) : said ? html`<p class="ok-ask-text" role="status">${T.loading}</p>` : nothing}${askEnd(shut, button({ label, variant: "primary", click: yes }))}` });
   }
-  const askApprove = (row) => askFirst("approve", row, home.approvalOf(row.key), { title: t.confirm.title(row.name), text: t.confirm.text, label: t.confirm.action, unread: t.confirm.unread });
   /** What an application finishes from here is of everybody and does not come back: it is asked first. */
   const askFinish = (row) => askFirst("finish", row, row.finish, { title: t.finish.title(row.finish.label, row.title), text: [row.finish.about, t.finish.text].filter(Boolean).join(" "), label: row.finish.label, unread: t.finish.unread });
   function panel(row, view) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id);
-    const main = ["approve", "seen", "finish"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), said = row.source === "reception" || row.kind === "notice";
+    const main = ["seen", "finish"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), said = row.source === "reception" || row.kind === "notice";
     const rest = has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : [];
     const own = [
-      main ? button({ label: main === "finish" ? row.finish.label : a[main], variant: "primary", disabled: busy, click: main === "approve" ? () => askApprove(row) : main === "finish" ? () => askFinish(row) : () => home.act(main, row.key) }) : nothing,
+      main ? button({ label: main === "finish" ? row.finish.label : a[main], variant: "primary", disabled: busy, click: main === "finish" ? () => askFinish(row) : () => home.act(main, row.key) }) : nothing,
       has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : nothing,
       has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing,
     ];
