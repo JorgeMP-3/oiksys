@@ -78,10 +78,12 @@ export function noteOf(found, t) {
   if (found.down) return { text: t.failed, quiet: false };
   // The BFF says its sources by their id. The rest come with their name.
   const { partial = [], pending = [] } = found, names = (ids) => ids.map((id) => (Object.hasOwn(t.groups, id) ? t.groups[id] : id)).join(", ");
-  // While somebody has not answered, nobody knows that there is nothing.
-  const parts = found.total === 0 && pending.length ? [] : [found.total === 0 ? t.empty : found.total === 1 ? t.one : `${found.total} ${t.many}`];
+  // While somebody has not answered, or could not, nobody knows that there is nothing: only that there is nothing in the rest.
+  const none = found.total === 0, unknown = pending.length || found.failed.length;
+  const parts = none && unknown ? [] : [none ? t.empty : found.total === 1 ? t.one : `${found.total} ${t.many}`];
   if (pending.length) parts.push(`${t.still} ${names(pending)}`);
   if (found.failed.length) parts.push(`${t.failedIn} ${names(found.failed)}`);
+  if (none && found.failed.length && !pending.length) parts.push(t.rest);
   if (partial.length) parts.push(`${t.partial} ${names(partial)}`);
   if (found.more.length) parts.push(`${t.more} ${names(found.more)}`);
   return { text: parts.join(". ") + (parts.length > 1 ? "." : ""), quiet: found.total > 0 && parts.length === 1 };

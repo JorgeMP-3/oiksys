@@ -156,7 +156,7 @@ test("the box puts what waits after the clients, keeps what is on screen in its 
   assert.deepEqual(say({}), { text: S.empty, quiet: false });
   // While somebody has not answered, nobody says that there is nothing.
   assert.deepEqual(say({ pending: ["Tareas"] }), { text: `${S.still} Tareas`, quiet: false });
-  assert.deepEqual(say({ failed: ["Tareas"], partial: ["Citas"] }), { text: `${S.empty}. ${S.failedIn} Tareas. ${S.partial} Citas.`, quiet: false });
+  assert.deepEqual(say({ failed: ["Tareas"], partial: ["Citas"] }), { text: `${S.failedIn} Tareas. ${S.rest}. ${S.partial} Citas.`, quiet: false });
   // The portal could not look anywhere, and Tareas did: what was found is not hidden behind the failure.
   const down = resultsOf({ fuentes: [source("clientes", [], "error"), source("herramientas", [], "error")], permisos: "m1" });
   assert.deepEqual([noteOf(together(down, none), S).text, noteOf(together(down, { ...none, groups: own.groups }), S).text], [S.failed, `1 resultado. ${S.failedIn} Clientes, Herramientas.`]);

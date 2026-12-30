@@ -141,7 +141,7 @@ test("the line of state: no results, the search could not be made and what is mi
   assert.deepEqual(line([client("a", "A")], []), { text: "1 resultado", quiet: true });
   assert.deepEqual(line([client("a", "A")], [tool("b", "B")]), { text: "2 resultados", quiet: true });
   // An empty list beside a source that failed does not read as «nothing exists».
-  assert.deepEqual(line([], [], ["ok", "error"]), { text: "Sin resultados. No se pudo buscar en Herramientas.", quiet: false });
+  assert.deepEqual(line([], [], ["ok", "error"]), { text: "No se pudo buscar en Herramientas. En lo demás no hay nada.", quiet: false });
   assert.deepEqual(line([client("a", "A")], [], ["parcial", "error"]), { text: "1 resultado. No se pudo buscar en Herramientas. Afina la búsqueda: hay más en Clientes.", quiet: false });
 });
 
@@ -338,7 +338,7 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.deepEqual(await ask("sur", (request) => request.fail()), [0, T.failed, false, false]);
     assert.deepEqual(await ask("surm", (request) => request.answer(404, { error: { code: "not_found" } })), [0, T.failed, false, false]);
     assert.deepEqual(await ask("surmo", (request) => request.answer(200, { nada: true })), [0, T.failed, false, false]);
-    assert.deepEqual(await ask("sur", (request) => request.answer(200, answer([], [], ["ok", "error"]))), [0, "Sin resultados. No se pudo buscar en Herramientas.", false, false]);
+    assert.deepEqual(await ask("sur", (request) => request.answer(200, answer([], [], ["ok", "error"]))), [0, "No se pudo buscar en Herramientas. En lo demás no hay nada.", false, false]);
     assert.deepEqual(await ask("su", (request) => request.answer(200, answer([client("a", "Sur")], [], ["parcial", "error"]))), [1, "1 resultado. No se pudo buscar en Herramientas. Afina la búsqueda: hay más en Clientes.", false, false]);
     // A request nobody answers is given up after ten seconds.
     page.type("lento");

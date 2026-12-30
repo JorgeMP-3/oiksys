@@ -67,8 +67,8 @@ its application gives it to, and it does not find what does not wait for them: a
 - **A key does not ask an application.** The sources are read with the first search of a page, and again when somebody searches
   after 30 seconds. Until they answer again, what they had said counts.
 - **Each source by itself.** What has answered is shown, the line names those still being looked in («Buscando todavía en
-  Tareas») and what comes late goes at the end, so nothing moves under a finger. If one fails it says where it could not look, never
-  «Sin resultados».
+  Tareas») and what comes late goes at the end, so nothing moves under a finger. If one fails, the line says where it could
+  not look and that there is nothing in the rest, never «Sin resultados».
 - **What was read with other permissions is dropped before it is looked through.** `permisos` of the answer to that same text is
   what says so. Without `permisos` nothing that waits is shown, and it says that it could not look there.
 - Closing the box empties it. Opening it again asks again.

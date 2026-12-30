@@ -319,6 +319,8 @@ export default catalogue({
     failed: "No se pudo buscar",
     busy: "Demasiadas búsquedas seguidas. Espera un momento y sigue escribiendo.",
     failedIn: "No se pudo buscar en",
+    // After it, when what did answer has nothing.
+    rest: "En lo demás no hay nada",
     // A source that has not answered yet, and one that was read by halves.
     still: "Buscando todavía en",
     partial: "Puede faltar algo de",
