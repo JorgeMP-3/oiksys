@@ -226,10 +226,10 @@ test('of the team, whoever administers finds everybody; the rest, only who admin
   // With sixteen who administer, the ten of that list and no other: letter by letter nobody gets the eleventh.
   for (let i = 10; i < 25; i++) { const id = `00000000-0000-4000-8000-0000000000${i}`;
     await f.server.db.run("INSERT INTO oiksys_users (id, status, created) VALUES ($1, 'active', 0)", [id]);
-    await f.server.db.run("INSERT INTO identities (user_id, name, is_guest, last_login_at) VALUES ($1, $2, FALSE, 0)", [id, `Dora ${String.fromCharCode(55 + i)}`]);
+    await f.server.db.run("INSERT INTO identities (user_id, name, is_guest) VALUES ($1, $2, FALSE)", [id, `Dora ${String.fromCharCode(55 + i)}`]);
     await f.server.db.run("INSERT INTO role_assignments VALUES ($1, 'admin', $2, 0)", [id, OWNER]); }
   const listed = (await (await f.request('/api/bff/v1/administrators', await f.signIn(ANA))).json()).administrators.map(({name}) => name);
   assert.equal(listed.length, 10);
   assert.deepEqual((await found(ANA, 'dora')).map(one => one.titulo), listed.filter(name => name.startsWith('Dora')));
-  assert.equal((await found(OWNER, 'dora')).length, 10, 'whoever administers has them all, ten at a time');
+  assert.deepEqual([await found(ANA, 'dora k'), (await found(OWNER, 'dora k')).map(one => one.titulo)], [[], ['Dora K']], 'the eleventh, only for whoever administers');
 });
