@@ -58,7 +58,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await close();
     await page.waitForTimeout(6_500);
     assert.deepEqual(writes.filter((path) => path.startsWith("/api/campanas/")), [], "nothing was sent");
-    // Whoever does not take it back has answered, and it is said there.
+    // Loaded again, it still waits.
     await go();
     await title.waitFor();
   });
@@ -73,6 +73,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await calm();
     await layer.getByRole("button", { name: /^Cerrar/ }).first().click();
     await layer.waitFor({ state: "detached" });
+    // The page says it too, once its application has said yes.
+    assert.match((await page.locator(".ok-done").innerText()).replace(/\s+/g, " "), new RegExp(`^Aprobada ${PIECE}`));
     await go();
     assert.equal(await lead.filter({ hasText: PIECE }).count(), 0);
     assert.match(await wall.filter({ hasText: PIECE }).innerText(), /Aprobada hoy/);
