@@ -22,11 +22,13 @@
     "@electric-sql/pglite": "0.5.10",
     "an-array-of-english-words": "2.0.0",
     "an-array-of-spanish-words": "2.0.0",
+    "imapkit": "6.5.0",
     "playwright-core": "1.62.1",
     "typescript": "5.9.3"
   },
   "dependencies": {
     "basecoat-css": "1.4.5",
+    "imapflow": "2.15.0",
     "lit-html": "3.3.1",
     "parse5": "8.1.1",
     "pngjs": "7.0.0",
