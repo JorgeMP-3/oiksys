@@ -19,6 +19,9 @@
 .cit-week { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 .cit .cit-week h2 { font: 620 1.0625rem / 1.3 var(--ok-font); }
 .cit-week .is-primary { margin-left: auto; }
+.cit .cit-week .ok-btn { min-height: 2.75rem; padding-inline: 1.125rem; font-size: 1rem; }
+.cit .cit-week .is-icon { padding: 0; font-size: 1.75rem; line-height: 1; }
+.cit-week .is-icon:first-child { margin-left: -0.75rem; }
 .cit-lead > h3 { margin-bottom: 1.5rem; font: 500 1.125rem / 1.3 var(--ok-font); }
 .cit-lead a { color: inherit; }
 .cit-lead :focus-visible { outline-color: currentColor; }
@@ -31,7 +34,7 @@
 
 /* The ruler: the hours go down the side, what has gone by is a thicker line, and now crosses it from side to side. Each hour has a line of
    the grid and each appointment another, unless it is the first one of its hour (`place`, in page.js). */
-.cit-ruler { flex: 1; display: grid; grid-template-columns: 1.875rem 0.875rem minmax(0, 1fr); grid-auto-rows: minmax(1.625rem, auto); align-content: stretch; column-gap: 0.5rem; }
+.cit-ruler { flex: 1; display: grid; grid-template-columns: 3rem 0.875rem minmax(0, 1fr); grid-auto-rows: minmax(1.625rem, auto); align-content: stretch; column-gap: 0.5rem; }
 .cit-ruler > ol { display: contents; }
 .cit-ruler > *, .cit-ruler li { grid-row: var(--row); }
 .cit-hour { grid-column: 1; align-self: start; opacity: 0.8; font-size: 0.9375rem; line-height: 1.25rem; text-align: right; }
@@ -45,7 +48,7 @@
 .cit li > .ok-alert { grid-area: note; margin-bottom: 0.5rem; }
 .cit li > time { grid-area: at; font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
 .cit li > p:not([class]) { grid-area: name; overflow-wrap: anywhere; line-height: 1.25; }
-.cit li > p > a { font-size: 1.1875rem; font-weight: 720; letter-spacing: -0.01em; text-decoration: none; }
+.cit li > p > a { color: inherit; font-size: 1.1875rem; font-weight: 720; letter-spacing: -0.01em; text-decoration: none; }
 .cit li > p > a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .cit li small { display: block; margin-top: 0.125rem; font-size: 1rem; }
 .cit-logo { grid-area: logo; }
@@ -80,7 +83,8 @@
 .cit-rest .cit-do { justify-content: flex-start; margin-left: -0.75rem; }
 .cit-rest .cit-do[data-going] { margin: 0.375rem 0 0; }
 .cit-rest [data-past] h3 { color: var(--ok-fg-2); }
-.cit-rest .cit-quiet { color: var(--ok-fg-2); font-size: 1.0625rem; }
+.cit-when { color: var(--ok-fg-2); font-size: 1rem; }
+.cit-rest > .cit-when + .cit-day { margin-top: 0.5rem !important; }
 
 /* ── What is said ───────────────────────────────────────────────────────── */
 .cit .ok-alert { background: var(--ok-surface); color: var(--ok-fg); font-size: 1rem; }
@@ -112,12 +116,13 @@
   .cit .cit-say { font-size: clamp(3rem, 5cqi, 6.75rem); }
   .cit .cit-week h2 { font-size: 1.375rem; }
   .cit-lead > h3 { font-size: 1.5rem; }
-  .cit-lead .cit-week .ok-btn { min-height: 3.25rem; font-size: 1.1875rem; }
-  .cit-ruler { grid-template-columns: 3rem 1.25rem minmax(0, 1fr); column-gap: 0.75rem; }
+  .cit .cit-week .ok-btn { min-height: 3.375rem; padding-inline: 1.5rem; font-size: 1.1875rem; }
+  .cit .cit-week .is-icon { min-width: 3.375rem; padding: 0; font-size: 2.25rem; }
+  .cit-ruler { grid-template-columns: 4.25rem 1.25rem minmax(0, 1fr); column-gap: 0.75rem; }
   .cit-hour { font-size: 1.375rem; line-height: 1.75rem; }
   .cit-line, .cit-past { margin-block: 0.875rem; }
   .cit-now { font-size: 1.375rem; line-height: 1.75rem; }
-  .cit-lead li { column-gap: 1.75rem; grid-template-columns: 6.5rem auto minmax(0, 1fr) auto auto; }
+  .cit-lead li { column-gap: 1.75rem; grid-template-columns: 6.5rem auto minmax(0, 1.25fr) minmax(0, 1fr) auto; }
   .cit li > time { font-size: 1.875rem; }
   .cit li > p > a { font-size: 1.75rem; }
   .cit li small { font-size: 1.375rem; }
@@ -134,8 +139,10 @@
   .cit-rest h3 { font-size: 2rem; margin-bottom: 1.75rem; }
   .cit-rest li { grid-template-columns: 6.5rem auto minmax(0, 1fr) auto; column-gap: 1.5rem; }
   .cit-rest li > time { font-size: 1.75rem; }
-  .cit-rest .cit-quiet { font-size: 1.375rem; }
+  .cit-when { font-size: 1.1875rem; }
 }
+/* The bar says which day it is. */
+@media (min-width: 60rem) { .cit-lead > h3 { display: none; } .cit-top { margin-bottom: 1.5rem; } }
 /* Under a computer, the days that follow go below; on a phone, what is done goes under its appointment too. */
 @media (max-width: 59.99rem) {
   .cit-page { display: block; min-height: 0; }
@@ -149,8 +156,9 @@
   .cit .cit-logo { align-self: start; }
   .cit .cit-logo .ok-logo { --s: 2.5rem; }
   .cit .cit-do { justify-content: flex-start; }
-  .cit-lead li:not([data-next]) .cit-do { margin-left: -0.75rem; }
+  /* The hour of now is at the end of its line: at the side there is only room for a number. */
   .cit-ruler { grid-template-columns: 1.375rem 0.75rem minmax(0, 1fr); column-gap: 0.375rem; }
+  .cit-now { grid-column: 2 / -1; flex-direction: row-reverse; }
 }
 @media (max-width: 37.5rem) {
   /* The week has its own line, with the arrows under it, always in the same place whatever the week is called. */

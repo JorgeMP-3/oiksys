@@ -400,8 +400,8 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("six seconds to take it back, a double click decides once, and the next one waits to be asked for", async (tools) => {
       const { page, enter, company } = tools, { client, id } = await made(tools), what = page.getByLabel("Qué hay que cambiar"), title = piece(page).locator("#cam-title"), decided = () => tools.writes.filter((path) => path.endsWith("/decision")).length;
-      const db = company.pieces, { made_by: nora } = db.find(id), first = db.detail(id, nora, { edit: new Set(), approve: new Set() }).versions[0];
-      const add = (name, due) => { const one = { id: crypto.randomUUID(), picture: crypto.randomUUID() }; db.keep({ id: one.picture, client, small: { bytes: db.small(first.picture) }, picture: { bytes: db.picture(first.picture), width: first.width, height: first.height } }, nora); db.make({ ...one, name, client, due, file: name + ".psd" }, nora); return one.id; };
+      const db = company.pieces, { made_by: uploader } = db.find(id), first = db.detail(id, uploader, { edit: new Set(), approve: new Set() }).versions[0];
+      const add = (name, due) => { const one = { id: crypto.randomUUID(), picture: crypto.randomUUID() }; db.keep({ id: one.picture, client, small: { bytes: db.small(first.picture) }, picture: { bytes: db.picture(first.picture), width: first.width, height: first.height } }, uploader); db.make({ ...one, name, client, due, file: name + ".psd" }, uploader); return one.id; };
       const card = add("Tarjeta", "2027-01-08");
       await enter("marta", "/campanas/");
       await page.getByRole("heading", { name: "Te esperan dos piezas" }).waitFor();

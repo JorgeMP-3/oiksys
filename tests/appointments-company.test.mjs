@@ -405,6 +405,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const [before, next] = await arrows();
       assert.equal(before[1], next[1], "a long name does not part the arrows");
       await page.getByRole("button", { name: "Semana siguiente" }).click();
+      await title(page).getByText("4 – 10 de enero de 2027").waitFor();
       await page.getByRole("button", { name: "Anular: Coral del Puerto, 10:00" }).click();
       await goes(page);
       await week(page).getByText("10:00").waitFor({ state: "detached" });
@@ -462,10 +463,13 @@ for (const { name, wide, launch, context } of browsers()) {
       await row("00:00").getByText(/^La apuntó /).waitFor();
       company.visits.make({ id: id(9), client: one, date: TODAY, time: "23:59", reason: "Cierre" }, OTHER);
       company.visits.make({ id: id(10), client: one, date: "2026-12-30", time: "08:30", reason: "Clase" }, OTHER);
+      // What follows does not end on Sunday, and after the next week it is another week.
+      company.visits.make({ id: id(11), client: one, date: NEXT, time: "09:30", reason: "Clase" }, OTHER);
+      company.visits.make({ id: id(12), client: one, date: "2027-01-11", time: "09:45", reason: "Clase" }, OTHER);
       await comeBack(page);
-      await lead.getByRole("heading", { name: "Coral del Puerto, a las 23:59" }).waitFor();
+      await lead.getByRole("heading", { name: "Coral del Puerto, hoy a las 23:59" }).waitFor();
       // Nobody knows who that identifier is: it is not said.
-      assert.deepEqual([await row("23:59").getByText(/La apuntó/).count(), await lead.locator("li").count(), await page.locator(".cit-rest li").count()], [0, 2, 1]);
+      assert.deepEqual([await row("23:59").getByText(/La apuntó/).count(), await lead.locator("li").count(), await page.locator(".cit-rest li time").allInnerTexts()], [0, 2, ["08:30", "09:30"]]);
       const top = async (place) => (await place.boundingBox()).y, now = lead.locator(".cit-now");
       assert.match(await now.innerText(), /^\d\d:\d\d$/);
       assert.ok(await top(row("00:00")) < await top(now) && await top(now) < await top(row("23:59")), "now is between the two");

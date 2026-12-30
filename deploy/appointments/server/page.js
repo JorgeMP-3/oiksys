@@ -215,7 +215,7 @@ function acts(visit) {
 function row(visit, note) {
   const name = names.get(visit.client) ?? t.hidden, by = who.get(visit.by);
   return el("li", { "data-id": visit.id, "data-at": minutes(visit.time), "aria-current": visit.id === item ? "true" : null, "data-arrived": visit.arrived }, note, el("time", { datetime: `${visit.date}T${visit.time}` }, visit.time),
-    el("p", {}, names.has(visit.client) ? el("a", { class: "ok-link", href: "/next/clientes/?cliente=" + encodeURIComponent(visit.client) }, name) : name, el("small", {}, visit.reason)),
+    el("p", {}, names.has(visit.client) ? el("a", { href: "/next/clientes/?cliente=" + encodeURIComponent(visit.client) }, name) : name, el("small", {}, visit.reason)),
     el("span", { class: "cit-logo" }, drawn(logo(looks.get(visit.client) ?? { name }, "l"))),
     by?.name ? el("p", { class: "cit-by" }, el("span", {}, t.by(by.name)), drawn(face(by, "m"))) : null, acts(visit));
 }
@@ -242,7 +242,7 @@ function ruler(day, rows) {
 function place() {
   const all = host.querySelector(".cit-ruler"), now = host.querySelector(".cit-now"), at = now ? minute() : null;
   if (!all) return;
-  const put = (node, row) => node.style.setProperty("--row", row), visits = [...all.querySelectorAll("li")], next = at === null ? null : nextOf(at);
+  const put = (node, row) => node.style.setProperty("--row", row), visits = [...all.querySelectorAll("li")], next = at === null ? { id: visits[0].dataset.id } : nextOf(at);
   const things = [...[...all.querySelectorAll(".cit-hour")].map((node) => ({ node, at: Number(node.dataset.hour), order: 0 })), ...(at === null ? [] : [{ node: now, at, order: 1 }]), ...visits.map((node) => ({ node, at: Number(node.dataset.at), order: 2 }))].sort((a, b) => a.at - b.at || a.order - b.order);
   // The first one of an hour is beside its number. What is under the line of now is still to come.
   let last = 0, free = false;
@@ -268,14 +268,14 @@ function draw(note = "", id = item) {
   const line = out ? el("p", { class: ("ok-alert " + (out.look ?? "is-warn")).trim(), role: "status", "data-foot": foot }, out.text ?? out) : null;
   const days = Array.from({ length: 7 }, (_, n) => move(from, n)), on = (day) => week.items.filter((visit) => visit.date === day), rows = (day) => on(day).map((visit) => row(visit, beside && visit === found ? line : null));
   const here = days.includes(week.today), first = here ? week.today : days.find((day) => on(day).length), go = (day) => async () => { if (!await settled()) return; from = day; item = null; load(); };
-  const rest = days.filter((day) => day !== first && on(day).length), after = rest.filter((day) => day > first), before = rest.filter((day) => day < first), close = { [week.today]: t.today, [move(week.today, 1)]: t.tomorrow };
+  const some = (all) => all.filter((day) => on(day).length), after = some(days.filter((day) => day > first)), before = some(days.filter((day) => day < first)), next = here ? some(days.map((day) => move(day, 7))) : [], close = { [week.today]: t.today, [move(week.today, 1)]: t.tomorrow };
   const named = (day) => (close[day] ? close[day] + " · " : "") + say(day, { weekday: "long", day: "numeric", month: "long" }), section = (day) => el("section", { class: "cit-day", "data-past": day < week.today }, el("h3", {}, named(day)), el("ol", {}, ...rows(day)));
   const lead = el("section", { class: "cit-lead" + (first ? " cit-day" : "") },
     el("div", { class: "cit-top" }, el("h2", { class: "cit-say" }, here ? saysToday(nextOf(minute() ?? 0)) : first ? say(first, { weekday: "long", day: "numeric", month: "long" }) : t.none),
       el("div", { class: "cit-week" }, button("‹", go(move(from, -7)), "is-icon", { "aria-label": t.previous }), el("h2", { "aria-live": "polite" }, weekOf(from, days[6])), button("›", go(move(from, 7)), "is-icon", { "aria-label": t.next }),
         here ? null : button(t.today, go(monday(week.today)), "is-sm"), offered().length && !saving ? button(t.make, () => form(), "is-primary") : null)),
     foot || beside ? null : line, here ? el("h3", {}, named(first)) : null, first && on(first).length ? ruler(first, rows(first)) : null);
-  const others = el("div", { class: "cit-rest" }, ...after.map(section), here && !after.length ? el("p", { class: "cit-quiet" }, t.noneAfter) : null, ...before.map(section));
+  const under = (text, these) => (these.length ? [el("p", { class: "cit-when" }, text), ...these.map(section)] : []), others = el("div", { class: "cit-rest" }, ...after.map(section), ...under(t.nextWeek, next), ...under(t.before, before));
   head(el("div", { class: "cit-page", "data-alone": !others.childElementCount }, lead, others.childElementCount ? others : null), foot ? line : null);
   place();
 }
@@ -293,10 +293,11 @@ async function drawWaiting(waiting) {
 
 /** The week that is asked for and the names of the clients. Without a day it is the one of today or, from the page of a client, the one of their next appointment. */
 async function readWeek(looked = item) {
-  const query = new URLSearchParams({ ...(looked && { item: looked }), ...(from ? { desde: from } : !looked && params.has("client") && { client: params.get("client") }) }), [list, mine] = await Promise.all([read(API + "lista?" + query), read("/api/bff/v1/my-clients")]);
+  const query = new URLSearchParams({ ...(looked && { item: looked }), ...(from ? { desde: from } : !looked && params.has("client") && { client: params.get("client") }) }), [list, mine] = await Promise.all([read(API + "lista?dias=14&" + query), read("/api/bff/v1/my-clients")]);
   // The week of what was asked for: the first answer says the day of today, or that of the appointment.
-  const start = monday(list.from), { now, ...whole } = start === list.from ? list : await read(API + "lista?desde=" + start);
-  const taken = Date.now();
+  const start = monday(list.from), { now, ...whole } = start === list.from ? list : await read(API + "lista?dias=14&desde=" + start), taken = Date.now();
+  // What follows today does not end on Sunday: in this week, the next one is there too.
+  if (start !== monday(list.today)) whole.items = whole.items?.filter(({ date }) => date < move(start, 7));
   await named(whole.items ?? []);
   return { start, whole, found: list.item, clock: now ? { at: minutes(now), read: taken } : null, mine: new Map(mine.clients.map(({ id, name }) => [id, name])), looks: new Map(mine.clients.map((one) => [one.id, one])) };
 }
