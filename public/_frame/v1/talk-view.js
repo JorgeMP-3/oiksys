@@ -92,8 +92,8 @@ export function talkView({ answers, me, name, timeZone, end }) {
     </form>`;
   }
   /** What will be kept, once there was a conversation: why, who wrote it, and who will read it. */
-  function keeps({ client, draft, drafted_by: author, drafted_program: program, review }, request) {
-    const mine = author?.id === me, who = call(author, request);
+  function keeps(request) {
+    const { client, draft, drafted_by: author, drafted_program: program, review } = request, mine = author?.id === me, who = call(author, request);
     return html`<p class="ok-talk-agent">${program ? agentFace({ name: mine ? name : author?.display_name }) : faceOf(author, "m")}<span><b>${L.kept.why}</b> ${mine ? (program ? L.kept.yourAgent : L.kept.you) : (program ? L.kept.agent : L.kept.wrote)(who)}</span></p>
       <h3 class="ok-talk-name" id="ok-kept" tabindex="-1">${draft.title}</h3><p class="ok-talk-answer">${together(draft.text)}</p>
       ${review ? html`<p class="ok-talk-readers">${L.kept.readers(review.readers, client.name)}</p>` : nothing}`;

@@ -51,7 +51,7 @@ const NOTHING = { draft: false, discard: false, approve: { new: false, replaces:
 /**
  * The panel of a question in Inicio.
  * @param {{ answers: ReturnType<typeof import("./requests.js").createAnswers>, me: string, name?: string, timeZone?: string, close: () => void }} o
- * @returns {{ panel: (row: object) => unknown, inside: (row: object) => unknown, talk: ReturnType<typeof talkView>, follow: () => void }}  `inside`: without its name nor whose turn it is. `follow`, after drawing the page
+ * @returns {{ panel: (row: object) => unknown, inside: (row: object) => unknown, talk: ReturnType<typeof talkView>, turn: (row: object) => [object | null, string, string] | null, follow: () => void }}  `inside`: without its name nor whose turn it is. `follow`, after drawing the page
  */
 export function answersView({ answers, me, name, timeZone, close }) {
   const when = (iso) => momentOf(iso, Date.now(), timeZone), whoOf = (person) => person?.display_name || Q.someone, talk = talkView({ answers, me, name, timeZone,
@@ -87,7 +87,7 @@ export function answersView({ answers, me, name, timeZone, close }) {
       may.discard && button({ label: busy === "discarding" ? Q.kept.discarding : Q.kept.discard, variant: "quiet", disabled: Boolean(busy), click: () => askDiscard(draft, front) }),
       talk.opens(request, state, "quiet"),
     ].filter(Boolean);
-    const kept = said ? talk.keeps(request, request) : html`<h3 id="ok-kept" tabindex="-1">${Q.kept.name}</h3>
+    const kept = said ? talk.keeps(request) : html`<h3 id="ok-kept" tabindex="-1">${Q.kept.name}</h3>
         <div class="ok-kept-text"><b>${draft.title}</b><p class="ok-known-text">${draft.text}</p></div>
         ${quiet(author?.id === me ? Q.kept.yours(when(at), program) : Q.kept.wrote(whoOf(author), when(at), program))}
         ${review ? html`<p>${Q.kept.where(client.name, review.readers)}</p>` : nothing}`, rest = html`
@@ -153,7 +153,10 @@ export function answersView({ answers, me, name, timeZone, close }) {
   }
   // `request` stays while the form closes: it was in front.
   const form = dialog({ form: () => { const now = answers.state(); return now?.form && now.request ? { ...now, problem: now.form.problem } : null; }, title: ({ request }) => Q.form.title(whoOf(request.asked_by)), fields, closed: answers.close });
-  return { panel, inside: ({ id }) => inside(answers.open(id)), talk, follow: () => { form(); lookAt(answers.eyes()); talk.follow(); } };
+  return { panel, inside: ({ id }) => inside(answers.open(id)), talk,
+    /** Of the one that is open, once something was said: with whom they speak, whose turn it is and since when. For whoever draws its name. */
+    turn({ id }) { const { request } = answers.state() ?? {}; return request?.id === id && request.turn && request.messages.length ? [talk.otherOf(request), ...talk.turnOf(request)] : null; },
+    follow: () => { form(); lookAt(answers.eyes()); talk.follow(); } };
 }
 
 export const namesOf = (people, nobody) => Q.ask.names(people.map(({ display_name: name }) => name), nobody);
