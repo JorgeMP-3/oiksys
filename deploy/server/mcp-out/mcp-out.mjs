@@ -190,7 +190,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     look(found);
     const known = keep.actions();
     if (!actions.every((name) => found.has(name) && known.get(name)?.state === "on" && known.get(name).accepted.print === found.get(name).print)) throw new Failure("action_closed", { undone: true });
-    return work(talk);
+    return work(talk, found);
   }
   /** Keeps what the program says of its actions. What changed closes for everybody. */
   function look(found) { for (const name of keep.saw(found, names)) keep.note(null, "action_changed", name); }
@@ -370,9 +370,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
   async function lookAs(who) {
     const one = keep.own(who);
     if (stateOf(one) !== "connected") return null;
-    let found = null;
-    await inside(one, [], AbortSignal.timeout(wait.sign), async (talk) => { found = await talk.actions(); });
-    return found;
+    return inside(one, [], AbortSignal.timeout(wait.sign), (talk, found) => found);
   }
   const shown = (one) => {
     if (!one) return null;
