@@ -26,7 +26,8 @@ const under = (page, title) => page.evaluate(async (title) => {
     for (let box = area; box; box = box.parentElement) box.scrollTop = box.scrollHeight;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const said = [...area.querySelectorAll("*")].filter((one) => !one.closest(".ok-panel-do") && one.checkVisibility() && one.getClientRects().length && (one.matches("a, button, input, select, textarea") || [...one.childNodes].some((node) => node.nodeType === 3 && node.data.trim())));
-    const { top } = line.getBoundingClientRect(), by = Math.max(...said.map((one) => one.getBoundingClientRect().bottom)) - top;
+    // What is beside it is not under it.
+    const { top, left, right } = line.getBoundingClientRect(), by = Math.max(...said.map((one) => one.getBoundingClientRect()).filter((one) => one.left < right && one.right > left).map((one) => one.bottom)) - top;
     if (by > 0) over.push(`${area.className}: ${Math.round(by)} px`);
   }
   const acts = document.querySelector(".ok-panel .ok-panel-do")?.getBoundingClientRect(), { top, bottom } = line.getBoundingClientRect();
@@ -68,7 +69,6 @@ for (const { name, launch, context } of browsers(["computer"])) {
         if (item) await page.locator(item).first().click();
         await page.locator(item ? ".ok-panel, .ok-lead, .ok-cl-do" : ".ok-row, .ok-client").first().waitFor();
         await page.waitForLoadState("networkidle");
-        await page.waitForTimeout(800); // What was opened without leaving the page brings its blocks later, and the end moves.
         assert.deepEqual(await under(page, LONG), { over: [], acts: Boolean(acts) }, `${path} ${item ?? ""}`);
       }
     });

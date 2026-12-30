@@ -601,12 +601,12 @@ Then, in **Administración**, give each one what they need, for the same clients
 | Approve a version, or ask for changes | Also **Campañas → Aprobar o pedir cambios** |
 
 **Whoever uploaded a version does not decide on it**, even with that permission: there have to be two people. A version that waits is in the Inicio of
-everybody who may approve it, and a change that was asked for, in the one of whoever uploaded it. They open Campañas and are not finished from
-Inicio: «Aprobar» waits until the picture of that version has loaded.
+everybody who may approve it, and a change that was asked for, in the one of whoever uploaded it. A version is approved, or sent back
+with what has to change, in Campañas or in Inicio: in both, «Aprobar» waits until the picture of that version has loaded.
 
 Starting with Campañas 1.3, the portal includes unopened versions awaiting approval in the same
 [work email](contracts/oiksys-work-notices-v1.md) as questions. Each person can turn it off in «Mi perfil».
-Opening the picture or its detail stops the notice for that version. A thumbnail leaves it waiting.
+Opening it in Campañas stops the notice for that version. Its picture in a list or in Inicio leaves it waiting.
 
 **What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
 taken. The server takes it apart and writes it again with only what draws it. The browser also draws the small one of the list. Somebody who may upload and does it by hand

@@ -263,7 +263,7 @@ for (const { name, launch, context } of browsers()) {
       await enter("dueno");
       await may(api, { kind: "rol", role: "member", clients: "*" });
       await enter("empleado");
-      await page.locator(".ok-client").getByText("Panadería Trigal", { exact: true }).waitFor();
+      await page.locator(".ok-theirs li").getByText("Panadería Trigal", { exact: true }).waitFor();
     });
 
     open("a reader can ask the first owner, and is told when nobody can answer any more", "dueno", async ({ page, origin, api }) => {

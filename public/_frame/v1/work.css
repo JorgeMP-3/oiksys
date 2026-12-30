@@ -440,7 +440,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 @media (min-width: 60rem) {
   .ok-split { min-height: 100%; }
   .ok-split[data-side] { height: 100%; }
-  .ok-split[data-side] > .ok-list-area, .ok-split[data-side] > .ok-panel { overflow-y: auto; }
+  /* What is there only for who listens to the page goes with its own part: outside it, the whole page would go down a few pixels too. */
+  .ok-split[data-side] > .ok-list-area, .ok-split[data-side] > .ok-panel { position: relative; overflow-y: auto; }
   .ok-list-area { padding-bottom: 4rem; }
   .ok-own-note.is-late { top: 0; }
   .ok-row { min-height: 3.5rem; padding-block: 0.375rem; }

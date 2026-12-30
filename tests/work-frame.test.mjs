@@ -26,7 +26,9 @@ for (const { name, launch, context } of browsers(["computer"])) {
           await page.goto(origin + path, { waitUntil: "load" });
           seen.push(await page.evaluate(() => {
             const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = document.querySelector("[data-ok-search-open]");
-            return { bar: Boolean(document.querySelector(".ok-topbar")) && innerWidth >= 960, title: box(document.querySelector(".ok-band-title")), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
+            const bar = Boolean(document.querySelector(".ok-topbar")) && innerWidth >= 960;
+            // The bar at the top does not write the title: its pages say which one it is.
+            return { bar, title: box(document.querySelector(bar ? ".ok-topnav a" : ".ok-band-title")), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
           }));
         }
         // The pages with the bar at the top are the same among them, and so are the ones with the menu at the side.
