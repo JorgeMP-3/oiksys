@@ -161,12 +161,15 @@ test("Plane that does not answer is said; a company without the service that ask
   assert.deepEqual(kinds, [["absent", []], ["down", []], ["ready", ["Pol"]]]);
 });
 
-test("a company with Plane and without the service that closes accesses is told so, because nobody can take the access away there", async () => {
+test("older departures can be unavailable without blocking a new cut", async () => {
   const refused = () => { throw Object.assign(new Error(), { status: 404 }); }, mine = { "/api/equipo/v1/bajas": refused };
   for (const [local, down] of [[false, ["departures"]], [true, []]]) {
-    const { admin } = page({ more: mine, local });
+    const { admin, server } = page({ more: mine, local });
     await admin.start();
     assert.deepEqual(admin.lacks().down, down);
+    admin.ask("off", { person: ana(admin) });
+    await admin.save();
+    assert.deepEqual(server.writes, [["POST", "/api/admin/identities", { orden: "desactivar", user_id: ANA }]]);
   }
 });
 

@@ -35,9 +35,9 @@ export class IdentityMap {
     });
   }
   // `issuance`: the non-secret reference of an emergency issuance, on its own rows only.
-  async audit(q, actor, action, user_id, issuer = null, subject = null, plane_user_id = null, issuance = null) {
-    await q.run(`INSERT INTO oiksys_identity_audit (at, actor, action, issuer, subject, user_id, plane_user_id, issuance)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [this.now(), actor, action, issuer, subject, user_id, plane_user_id, issuance]);
+  async audit(q, actor, action, user_id, issuer = null, subject = null, plane_user_id = null, issuance = null, departure = null) {
+    await q.run(`INSERT INTO oiksys_identity_audit (at, actor, action, issuer, subject, user_id, plane_user_id, issuance, departure)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [this.now(), actor, action, issuer, subject, user_id, plane_user_id, issuance, departure]);
   }
 
   // Sign-in: only an existing link of an active person. null = there is no session (and nothing is created).
@@ -215,15 +215,16 @@ export class IdentityMap {
     });
   }
 
-  async setStatus(userId, status, actor) {
+  async setStatus(userId, status, actor, programs = null) {
     validActor(actor);
     check(typeof userId === "string" && UUID.test(userId), "invalid_user");
     check(["active", "disabled"].includes(status), "invalid_status");
     return this.tx(async q => {
-      const [user] = status === "disabled" ? await q.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1 FOR UPDATE", [userId]) : [];
+      const [user] = status === "disabled" ? await q.query("SELECT plane_user_id, agents_generation FROM oiksys_users WHERE id=$1 FOR UPDATE", [userId]) : [];
       const changed = await q.run("UPDATE oiksys_users SET status = $1 WHERE id = $2 AND status <> $1", [status, userId]);
       if (changed && status === "disabled") await forgetPerson(q, [userId, user?.plane_user_id]);
-      if (changed) await this.audit(q, actor, "user_" + status, userId);
+      if (changed) await this.audit(q, actor, "user_" + status, userId, null, null, null, null,
+        user && programs ? JSON.stringify({ generation: user.agents_generation, programs }) : null);
       return changed === 1;
     });
   }
@@ -238,7 +239,7 @@ export class IdentityMap {
   // checks the actor again inside the transaction that writes, with bff.ajustes (the lock of the revocations of role
   // and of the settings) and that of the map taken: a pending write does not survive losing the administration,
   // the deactivation of the person or the withdrawal of their link. Order: bff.ajustes and then the map.
-  async administer(order, data, actor, authorized, { before = async () => {}, after = async () => {} } = {}) {
+  async administer(order, data, actor, authorized, { before = async () => {}, after = async () => {}, programs } = {}) {
     check(data && typeof data === "object" && !Array.isArray(data), "invalid_request");
     const { issuer, subject, plane_user_id, user_id, ejecucion } = data;
     const orders = map => ({
@@ -246,7 +247,7 @@ export class IdentityMap {
       crear: () => map.createUser(issuer, subject, actor),
       "enlazar-plane": () => map.linkPlane(user_id, plane_user_id, actor),
       retirar: () => map.unlink(issuer, subject, actor, { user_id: user_id ?? null, generation: data.generation ?? null }),
-      desactivar: () => map.setStatus(user_id, "disabled", actor),
+      desactivar: () => map.setStatus(user_id, "disabled", actor, programs),
       activar: () => map.setStatus(user_id, "active", actor),
       adoptar: () => map.adopt(issuer, subject, plane_user_id, ejecucion, actor),
       "deshacer-adopcion": () => map.undoAdoption(issuer, subject, plane_user_id, ejecucion, actor)

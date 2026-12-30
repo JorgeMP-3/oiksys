@@ -222,7 +222,7 @@ export function mayDo(person, me, { admins, invites, accounts, factor, membershi
   const free = !locked(me, person, admins), other = free && !person.mine && !person.owner, team = !person.guest && !person.unknown && !person.waiting, waits = ["invited", "failed"].includes(person.status), comes = !person.waiting && ["in", "waiting"].includes(person.status), linked = comes || person.status === "out";
   // The role and the permissions of somebody without access can be changed too: before letting them in again.
   return { role: free && team, permit: free && team,
-    off: other && accounts && comes && (local || departures) && !person.blocked, on: free && accounts && person.status === "out" && Boolean(person.link || local) && (local || departures), change: free,
+    off: other && accounts && comes, on: free && accounts && person.status === "out" && Boolean(person.link || local) && (local || departures), change: free,
     resend: free && invites && person.invite?.state === "sent" && person.status === "invited", retry: free && invites && person.invite?.retryable === true, cancel: free && invites && waits,
     // Whoever administers is always asked for it: there is nothing to require or to stop requiring.
     factor: free && factor && team && (linked || waits) && person.status !== "out" && !administers(person, admins), type: free && membership && (!person.owner || person.type !== "team"),
