@@ -81,7 +81,7 @@ export function mountClients(place, { clients, context, card, people, notes, dec
   // Whom to ask for access. Without their names, «quien administra»; whoever administers too asks somebody else.
   const named = asking({ names: administrators, anyone: manages ? t.another : t.anyone, tell: () => draw() });
 
-  const owns = Boolean(data.can?.includes("own_permissions")), admin = pageOf(data, "administration"), nameOf = (id) => clients.state().list.clients.find((one) => one.id === id)?.name ?? "", asked = askingView({ asking: asks, me: data.person?.id ?? "", name: data.person?.name, timeZone: data.time_zone, nameOf,
+  const owns = Boolean(data.can?.includes("own_permissions")), admin = pageOf(data, "administration"), nameOf = (id) => clients.state().list.clients.find((one) => one.id === id)?.name ?? "", asked = askingView({ asking: asks, people, me: data.person?.id ?? "", name: data.person?.name, timeZone: data.time_zone, nameOf,
     // It is given to somebody else: `permissions` is about one's own.
     alone: () => named(owns ? Q.alone.own : Q.alone.other), administration: owns ? admin : null });
   const under = noteAnswersView({ me: data.person ?? { id: "" }, people, notes, decisions, rowsOf: clients.rowsOf, homeOf: (id) => PAGES.home + addressOf("", { view: "mine", open: "requests:" + id }), dayOf: (iso) => dayIn(iso, Date.now(), data.time_zone) });

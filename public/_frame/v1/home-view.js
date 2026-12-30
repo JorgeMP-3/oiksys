@@ -211,7 +211,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (before) out.push(line(face(before.person ?? null, "l"), html`<q>${before.text}</q>`, before.person?.id === me.id ? I.yourWords(agoMoment(before.at)) : I.theirWords(before.person?.name, agoMoment(before.at))));
     if (person?.name && asks) out.push(line(face(person, "l"), I.asks(person.name, asks), since ? I.since(agoMoment(since)) : ""));
     if (row.proposal) out.push(line(agentFace(me, "l"), row.proposal.program, row.at ? I.since(agoMoment(row.at)) : ""));
-    else if (panels[row.source]?.turn?.(row)) { const [who, whose, more] = panels[row.source].turn(row); out.push(line(face({ name: who?.display_name }, "l"), html`<strong>${whose}</strong>`, more)); }
+    else if (panels[row.source]?.turn?.(row)) { const [sign, whose, more] = panels[row.source].turn(row); out.push(line(sign, html`<strong>${whose}</strong>`, more)); }
     else if (panels[row.source] && row.context) out.push(line(face({ name: row.author || row.context.split(" · ").at(-1) }, "l"), row.context.split(" · ").slice(row.client ? 1 : 0).join(" · ") || row.context, row.at ? I.since(agoMoment(row.at)) : ""));
     return out.length ? html`<ul class="ok-lead-talk">${out}</ul>` : nothing;
   }
