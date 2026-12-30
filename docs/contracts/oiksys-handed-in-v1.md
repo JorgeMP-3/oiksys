@@ -203,7 +203,7 @@ Of each version published this way, `tool_bundles` keeps the commit, who publish
 ## Returning it
 
 Whoever administers returns the last version of a tool, with the reason, up to 1,000 characters. **Returned is not refused:** it leaves
-«Te toca», its card says so with the reason, and it can still be published.
+their Inicio, its card says so with the reason, and it can still be published.
 
 - **Who reads the reason.** `reader` is `{state, id, name}`: `one`, if a single active person of the team signs in with the address that the manifest
   says (`dueno.correo`, against the verified one of [their account](oiksys-directorio-v1.md)) and the company has a name for them; `nobody` or `many` in any other case.
@@ -234,10 +234,10 @@ open reads nothing more: [the box](oiksys-caja-v1.md) asks before each read, and
 `GET /api/bff/v1/handed-in` answers `{schema_version, arrived, returned}`. 404 without a collector, and 403 for a guest.
 
 - **`arrived`**, only for whoever administers and empty for the rest: the tools in `new` or `update` that have not been returned, as in the list. One that is withdrawn is not there, and its next version is.
-  They are in «Te toca», where they are read, opened, published and returned.
+  They are in their Inicio, where they are read, opened, published and returned.
 - **`returned`**, what was returned to whoever asks: `{id, version, title, reason, at, by}`. The `id` is of the note and leads to nothing: whoever the file names may not be who made the tool,
   and with the digest they could get its files. Nobody gets what was returned to another
-  person. It is in their «Te toca», and leaves by itself when a later version arrives or that one is published.
+  person. It is in their Inicio, and leaves by itself when a later version arrives or that one is published.
 
 An installed company looks for new versions every five minutes, and the example, whose host is on the same computer, every five seconds. Inicio reads its sources again when somebody comes back to the page, and every two minutes.
 

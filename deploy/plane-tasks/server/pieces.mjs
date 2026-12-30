@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import t from "./es.mjs";
 import { MARK, Refused } from "./plane.mjs";
-import { nameFor, priceLike, pricesIn, readable, swapping, textFor } from "./text.mjs";
+import { lineOf, nameFor, priceLike, pricesIn, readable, swapping, textFor, told } from "./text.mjs";
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, DAY = /^\d{4}-\d\d-\d\d$/;
 const NAME = 255, STEPS = 20, LABELS = 50, PEOPLE = 20;
@@ -25,7 +25,7 @@ export const sealOf = ({ name, description_html, target_date, labels = [], assig
 
 /** What was asked, with nothing else in it, or 422. */
 function asked({ id, client, kind, from, title, due = null, labels = [], steps, ...rest }) {
-  const name = typeof title === "string" ? title.trim().replace(/\s+/g, " ") : "";
+  const name = typeof title === "string" ? lineOf(title) : "";
   const right = !Object.keys(rest).length && typeof client === "string" && (kind === undefined) !== (from === undefined) && [kind, from].every((one) => one === undefined || typeof one === "string") && name
     && (due === null || (typeof due === "string" && real(due))) && ids(labels, LABELS) && Array.isArray(steps) && steps.length <= STEPS
     && steps.every((one) => one && typeof one === "object" && Object.keys(one).every((key) => ["name", "people"].includes(key)) && typeof one.name === "string" && one.name.trim() && ids(one.people, PEOPLE));
@@ -103,12 +103,12 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     if (replace.length) what.replace = replace;
     textFor(source.text, { outside, people, tally });
     // Words that are in no place would say nothing of it, and the ones that are half in bold would stay as they were.
-    const before = readable(textFor(source.text, { outside, people })), html = textFor(source.text, { outside, people, swap: words.swap }), all_ = [nameFor(source.name, { outside }), ...steps.map((one) => one.name), before];
+    const before = readable(textFor(source.text, { outside, people })), html = textFor(source.text, { outside, people, swap: words.swap }), all_ = [nameFor(source.name, { outside }), ...steps.map((one) => nameFor(one.name, { outside })), before];
     replace.forEach((_, n) => { if (!all_.some((one) => words.found(one)[n])) no(409, "text_missing"); if (words.found(before)[n] !== swapped(source.text, people, replace)[n]) no(409, "text_split"); });
     const { all } = bodiesOf(what, { said, labels, people, source, from, account, external: "0".repeat(32) }), called_ = new Map([...labels].map(([name, id]) => [id, name])), who = new Map(called(people).map(({ id, name }) => [id, name]));
     const absent = steps.flatMap((one, n) => one.people.filter((id) => !people.has(id)).map((id) => ({ id, item: n + 1 }))), here = absent.length ? await reader.members(from) : null;
-    return { what, subject: nameFor(source.name, { outside }) || t.untitled, text: readable(html) || null,
-      parts: all.map((one) => ({ title: one.name, who: one.assignees.map((id) => who.get(id) || t.nameless), due: one.target_date ?? null, labels: (one.labels ?? []).map((id) => called_.get(id)).sort((a, b) => a.localeCompare(b, "es")), seal: sealOf(one) })),
+    return { what, subject: nameFor(source.name, { outside }) || t.untitled, text: told(html, (id) => who.get(id) || t.nameless) || null,
+      parts: all.map((one) => ({ title: one.name, who: one.assignees.map((id) => ({ name: who.get(id) || t.nameless, account: id })), due: one.target_date ?? null, labels: (one.labels ?? []).map((id) => called_.get(id)).sort((a, b) => a.localeCompare(b, "es")), seal: sealOf(one) })),
       without: [...absent.map(({ id, item: n }) => ({ kind: "person", ...(here.get(id)?.name ? { name: here.get(id).name } : {}), item: n })), ...left.map((name) => ({ kind: "label", name })), ...["pictures", "mentions", "links"].filter((kind) => tally[kind]).map((kind) => ({ kind, count: tally[kind] }))] };
   }
   function onlyPrice(source, steps) {

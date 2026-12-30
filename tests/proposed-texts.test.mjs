@@ -20,8 +20,8 @@ const told = ({ status, body }) => [status, body], refused = ({ status, body }) 
 const yes = ({ title, text, said_by, said_on }, more = {}) => ({ title, text, said_by, said_on, over: null, ...more });
 
 /** Marta and Nora have the bakery, Hugo has another client, and Clara is a guest. Each has an agent that may write. */
-async function agency(t) {
-  const f = await company(t, { names: NAMES, guests: [GUEST] }), at = (client, id = "", step = "") => `/api/bff/v1/clients/${client}/proposed-texts${id && "/" + id}${step}`;
+async function agency(t, more = {}) {
+  const f = await company(t, { names: NAMES, guests: [GUEST], ...more }), at = (client, id = "", step = "") => `/api/bff/v1/clients/${client}/proposed-texts${id && "/" + id}${step}`;
   const may = (who, writes) => f.db.run("INSERT INTO permisos_persona VALUES ($1,'mcp','editar',$2,$3,0) ON CONFLICT (user_id, app, action) DO UPDATE SET clients=excluded.clients", [who, writes ? '"*"' : "[]", OWNER]);
   for (const who of Object.keys(NAMES)) await may(who, true);
   const bakery = await f.client("Obrador Lumbre"), cafe = await f.client("Café de la Plazuela");
@@ -89,6 +89,15 @@ test("who may: each permission alone, for the agent and for its person, and whoe
   // What waits is hers, and does not need the agent any more.
   await f.give(WRITER, f.bakery, ...READS);
   assert.deepEqual([(await f.onPage(WRITER)).body.may_keep, refused(await f.keep(WRITER, id, yes(PAYS))), (await f.waiting(WRITER)).length], [false, [403, "forbidden"], 1]);
+  // Whoever may no longer read what is known of the client still sees that client, and can throw away what is theirs.
+  await f.give(WRITER, f.bakery, ...EDITS);
+  await f.may(WRITER, true);
+  const [, { id: extra }] = (await f.propose(WRITER, [PAYS, PHOTOS])).body.proposed;
+  await f.may(WRITER, false);
+  await f.give(WRITER, f.bakery, "context.leer");
+  assert.deepEqual(told(await f.drop(WRITER, extra)), NOBODY);
+  await f.give(WRITER, f.bakery, "clientes.leer");
+  assert.deepEqual([refused(await f.keep(WRITER, extra, yes(PHOTOS))), told(await f.drop(KEEPER, extra)), (await f.drop(WRITER, extra)).status], [[403, "forbidden"], NOBODY, 200]);
   await f.give(WRITER, f.bakery, ...EDITS);
   const { confirmed, may } = (await f.keep(WRITER, id, yes(PAYS))).body.text;
   assert.deepEqual([confirmed, may.confirm], [null, false]);
@@ -157,8 +166,11 @@ test("cut half way and asked for again: nothing twice and nothing by half", asyn
   const kept = await f.keep(KEEPER, pays, yes(PAYS)), repeated = await f.keep(KEEPER, pays, yes(PAYS));
   assert.deepEqual([repeated.status, repeated.body, (await f.known(KEEPER)).length], [200, kept.body, 1]);
   assert.deepEqual([refused(await f.keep(KEEPER, pays, yes({ ...PAYS, text: "Otra cosa." }))), refused(await f.drop(KEEPER, pays))], [[409, "already_kept"], [409, "already_kept"]]);
+  // Who said it is part of what they say yes to.
+  assert.deepEqual([refused(await f.keep(KEEPER, pays, yes({ ...PAYS, said_by: "Nora Vega" }))), refused(await f.keep(KEEPER, pays, yes({ ...PAYS, said_on: null }))), (await f.known(KEEPER))[0].said.by],
+    [[409, "already_kept"], [409, "already_kept"], "Inés Lumbre"]);
   await f.remove(KEEPER, f.bakery, kept.body.text.id, 1);
-  assert.deepEqual([(await f.keep(KEEPER, pays, yes(PAYS))).body.text, await f.known(KEEPER)], [null, []], "a late retry does not bring it back");
+  assert.deepEqual([refused(await f.keep(KEEPER, pays, yes(PAYS))), refused(await f.keep(KEEPER, pays, yes(POSTERS))), await f.known(KEEPER)], [[409, "already_kept"], [409, "already_kept"], []], "a late retry does not bring it back");
   assert.deepEqual([(await f.drop(KEEPER, posters)).status, (await f.drop(KEEPER, posters)).status, refused(await f.keep(KEEPER, posters, yes(POSTERS)))], [200, 200, [409, "already_thrown"]]);
 
   // Two presses at once are one.
@@ -189,6 +201,26 @@ test("how many fit, what is refused, and what nobody decides about in time", asy
   assert.deepEqual((await f.rows()).filter(row => row.title !== null).map(row => row.person), [WRITER]);
   for (const [method, path, body] of [["PUT", f.at(f.bakery), {}], ["GET", f.at(f.bakery, id), null], ["DELETE", f.at(f.bakery, id, "/keep"), {}]]) assert.equal((await f.as(KEEPER, method, path, body)).status, 405);
   assert.deepEqual([refused(await f.as(KEEPER, "GET", f.at(f.bakery) + "?all=1")), refused(await f.keep(KEEPER, "no", yes(PAYS))), refused(await f.as(KEEPER, "POST", f.at(f.bakery, id, "/keep"), { ids: [id] }))], [[400, "invalid_request"], [400, "invalid_request"], [400, "invalid_request"]]);
+});
+
+test("the words that nobody decided about go by themselves, when nobody comes any more", async t => {
+  let tick;
+  const prune = t.mock.method(ProposedTexts.prototype, "prune"), f = await agency(t, { setTimer: run => { tick = run; return { unref() { return this; } }; } });
+  const beat = async () => { tick(); await prune.mock.calls.at(-1).result; return (await f.rows()).map(row => [row.title, row.body, row.said_by, row.said_on, row.outcome]); };
+  const waits = [PAYS.title, PAYS.text, PAYS.said_by, PAYS.said_on, null], gone = [null, null, null, null, "expired"];
+  assert.equal((await f.propose(KEEPER, [PAYS])).status, 200);
+  f.clock.now += 29 * DAY;
+  assert.equal((await f.propose(WRITER, [PAYS])).status, 200);
+  assert.deepEqual(await beat(), [waits, waits], "not one day before");
+  f.clock.now += 2 * DAY;
+  assert.deepEqual(await beat(), [gone, waits]);
+  // Somebody is writing that one: it is left for the next time, and nobody waits for anybody.
+  f.clock.now += 30 * DAY;
+  await f.db.tx(async tx => {
+    await tx.query("SELECT 1 FROM oiksys_proposed_texts WHERE outcome IS NULL FOR UPDATE");
+    assert.deepEqual(await beat(), [gone, waits]);
+  });
+  assert.deepEqual(await beat(), [gone, gone]);
 });
 
 test("the door: its own scope, only the listener, and what the agent gets of the client is recorded", async t => {

@@ -56,13 +56,13 @@ import { createPersonalTokens } from "./personal-tokens.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from "./agents.mjs";
 import { Proposals, createListService, handleList, listRoute } from "./proposals.mjs";
-import { TaskProposals, createProposalService, handleProposal, proposalRoute, proposalsFor } from "./task-proposals.mjs";
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { CARD_BODY, ClientCards, cardRoute, handleCard } from "./client-card.mjs";
 import { PHOTO_BODY, handlePhoto, photoRoute } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { WorkNotices } from "./work-notices.mjs";
+import { posterSource } from "./poster-notices.mjs";
 import { AgentReads, agentReadsRoute, handleAgentReads } from "./agent-reads.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
 import { ProposedTexts, createProposedTextsService, handleProposedTexts, proposedTextsRoute } from "./proposed-texts.mjs";
@@ -242,12 +242,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
   const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
-  const proposals = appReads && proposalsFor(appReads.reads).length ? new TaskProposals(appReads) : null;
   // A list of changes of any program that declares them (oiksys.proposals.v1).
-  const changes = appReads?.actions.size ? new Proposals(appReads, proposals) : null;
+  const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold }) : null;
   const listService = createListService({ store: changes, services: config.permissions?.services ?? null,
-    isProxy: config.identity?.isInternalRequest ?? null });
-  const proposalService = createProposalService({ store: proposals, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   // Finish the upgrades to membership, client lists and read consent before answering anyone.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open())
@@ -329,7 +326,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // With the sign-in closed (OIKSYS_OIDC_ENTRADA=0), the links are administered but nobody starts an own sign-in.
   const signInOpen = Boolean(identities) && config.oidc.signIn === true;
   const notices = signInOpen && config.accountsGateway?.notices
-    ? new WorkNotices({ requests, sectionAccess, gateway: config.accountsGateway, issuer: config.oidc.client.issuer }) : null;
+    ? new WorkNotices({ requests, sectionAccess, gateway: config.accountsGateway, issuer: config.oidc.client.issuer,
+      posters: posterSource(config.identity?.signer, fetchImpl) }) : null;
   let revoking = null;
   // Tokens that the AS already gave but could not be stored or queued (database down): they are retried here, first by
   // queueing them and, if the database is still down, by revoking them directly at the AS.
@@ -730,7 +728,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
     }),
     clientsPanel: config.clientsPanel ?? '0', panelClients: (...args) => permissions.identityClients(...args),
-    personalTokenActive: activeToken, appReads, proposals, changes,
+    personalTokenActive: activeToken, appReads, changes,
     capabilities: async userId => {
       const manage = await roles.canManage(userId);
       return { manage_people: manage, see_clients: manage && await roles.setting("personas.incluir_clientes", false) === true };
@@ -819,7 +817,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       () => teamLinks(db));
     return personMenu({ matrix, user, see: id => roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search,
-      events: config.events, gallery: Boolean(publishedTools), proposals: Boolean(proposals), changes: Boolean(changes), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
+      events: config.events, gallery: Boolean(publishedTools), changes: Boolean(changes), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
   }
   const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.search });
@@ -843,7 +841,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // A restart can change the set of installed modules since the static build, and the company the menu of a role.
       const dynamicRoles = path === "/roles.json" && (CONFIGURED.length || company.live().id > 1);
       const data = dynamicRoles ? Buffer.from(publicRoles(matrix)) : asset?.data ?? await readFile(file);
-      if (session && extname(file) === ".html" && data.includes("<!--ok:menu-->")) {
+      if (session && extname(file) === ".html" && data.includes("<!--ok:data-->")) {
         if (data.includes("<!--ok:box-->")) return errorPage(req, res, 404); // half a page: the server fills it in
         if (session.tokens.provider === "sonda") return res.writeHead(403).end();
         const page = await pageOf(session);
@@ -1010,7 +1008,6 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (req.url?.split("?")[0] === "/internal/client-registry/v1/clients") return internalRegistry(req, res);
     if (await permissionsService(req, res)) return;
     if (await appReadService(req, res)) return;
-    if (await proposalService(req, res)) return;
     if (await listService(req, res)) return;
     if (await contextService(req, res)) return;
     if (await requestsService(req, res)) return;
@@ -1446,14 +1443,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
                 () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) }));
           } catch (error) { throw [400, 403, 404, 405, 503].includes(error.status) ? new OAuthError(error.status, error.code) : error; }
         }
-        if (proposalRoute(path) || listRoute(path)) {
+        if (listRoute(path)) {
           if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            const person = await ownId(session);
-            if (listRoute(path)) return json(res, 200, await handleList(changes, { method: req.method, search: url.search, person, body: () => requestBody(req, 1024) }));
-            return json(res, 200, await handleProposal(proposals, { method: req.method, search: url.search, person,
-              body: () => requestBody(req, 1024), issue: row => identityHandler.issueForApproval(req, res, session, row) }));
+            return json(res, 200, await handleList(changes, { method: req.method, search: url.search, person: await ownId(session), body: () => requestBody(req, 16_384) }));
           } catch (error) {
             if (error instanceof ContextError) return json(res, error.status, { error: { code: error.code } });
             throw error;
@@ -2222,8 +2216,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // The pruning of the notices of Eventos goes here, without looking at the flag: when it is off, what was received
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
-    notices?.drain().catch(() => {});
-    proposals?.prune().catch(() => {}); changes?.prune().catch(() => {}); changes?.follow().catch(() => {});
+    notices?.drain().catch(() => {}); proposedTexts.prune().catch(() => {});
+    changes?.prune().catch(() => {}); changes?.follow().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
   // What somebody had said yes to goes on when the portal opens again.
   server.once("listening", () => { problems.prune().catch(() => {}); changes?.follow().catch(() => {}); });

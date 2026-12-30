@@ -13,11 +13,12 @@ const real = (day) => DAY.test(day) && addDays(day, 0) === day;
 /** Today where the company is: the installer sets TZ to its zone. */
 export const localDay = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 // Without what does not show and changes how the rest is read: a name that says «cartel.psd» is the one that was written. What
-// joins two drawings into one, as in many of a phone, stays.
+// joins two drawings into one, as in many of a phone, stays. With nothing to see in it, nothing has been written.
+const SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u;
 const clean = (text, most, lines = false) => {
   if (typeof text !== "string") return "";
   const said = text.normalize("NFC").replace(/\r\n?/g, "\n").replace(/[^\P{Cf}\u200d]/gu, "").replace(lines ? /[^\P{Cc}\n]/gu : /\p{Cc}/gu, " ").replace(/[\p{Zl}\p{Zp}]/gu, " ").trim();
-  return said.length <= most ? said : "";
+  return said.length <= most && SEEN.test(said) ? said : "";
 };
 
 /** What somebody asked for is not right (422), is not theirs (404), has changed meanwhile (409) or has to be uploaded again (410). */
@@ -25,6 +26,7 @@ export class Refused extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
 }
 export const HALF_WAY = 86400_000, WAITING = 5;
+const HOUR = 3600_000, WEEK = 7 * 24 * HOUR;
 /** How many pieces of a client the portal shows on its page, and how many it says that are more. `RECENT`: how many of the last approved ones Inicio gets. */
 export const SHOWN = 12, RECENT = 20;
 
@@ -45,6 +47,9 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
     CREATE TABLE IF NOT EXISTS decisions (piece TEXT NOT NULL, n INTEGER NOT NULL, id TEXT NOT NULL UNIQUE, what TEXT NOT NULL,
       text TEXT NOT NULL, person TEXT NOT NULL, made_at INTEGER NOT NULL, PRIMARY KEY (piece, n),
       FOREIGN KEY (piece, n) REFERENCES versions (piece, n)) STRICT;
+    CREATE TABLE IF NOT EXISTS work_opened (picture TEXT NOT NULL REFERENCES pictures (id) ON DELETE CASCADE,
+      person TEXT NOT NULL, PRIMARY KEY (picture, person)) STRICT;
+    CREATE INDEX IF NOT EXISTS by_arrival ON versions (made_at);
     PRAGMA user_version = 1`);
   // Each piece with its last version, what was decided of it, and which one is good: the last one that was approved.
   const LAST = `SELECT p.id, p.client, p.name, p.due, v.n, v.picture, v.file, v.made_by, v.made_at, d.what, d.text, d.person, d.made_at AS decided_at,
@@ -56,6 +61,16 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
   const history = db.prepare(`SELECT v.n, v.picture, v.file, v.made_by, v.made_at, i.width, i.height, d.what, d.text, d.person, d.made_at AS decided_at
     FROM versions v JOIN pictures i ON i.id = v.picture LEFT JOIN decisions d ON d.piece = v.piece AND d.n = v.n WHERE v.piece = ? ORDER BY v.n DESC`);
   const whose = db.prepare("SELECT p.client, v.piece, v.n, v.made_by FROM versions v JOIN pieces p ON p.id = v.piece WHERE v.picture = ?");
+  // The portal needs neither the name nor the image. Never return an old version or a decided one.
+  const pending = db.prepare(`SELECT p.id, p.client, v.n, v.made_by, v.made_at,
+      (SELECT json_group_array(person) FROM work_opened WHERE picture=v.picture) AS opened
+    FROM versions v JOIN pieces p ON p.id = v.piece
+    WHERE v.made_at >= ? AND v.n = (SELECT max(n) FROM versions WHERE piece = p.id)
+      AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece=v.piece AND n=v.n)
+    ORDER BY v.made_at DESC LIMIT 2000`);
+  const saw = db.prepare(`INSERT OR IGNORE INTO work_opened (picture, person)
+    SELECT picture, ? FROM versions v WHERE picture=? AND made_by<>? AND made_at>=?
+      AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece=v.piece AND n=v.n)`);
   const saidBefore = db.prepare(`SELECT v.n, v.picture, d.what, d.text, d.person, d.made_at AS decided_at FROM decisions d JOIN versions v ON v.piece = d.piece AND v.n = d.n
     WHERE d.piece = ? AND d.n < ? ORDER BY d.n DESC LIMIT 1`);
   const waits = db.prepare("SELECT person, client FROM pictures WHERE id = ? AND NOT EXISTS (SELECT 1 FROM versions WHERE picture = pictures.id)");
@@ -109,6 +124,11 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
   return {
     today: day,
     find: (id) => one.get(String(id)) ?? null,
+    // A thumbnail, the home list and the gallery never come here. Each upload has its own picture.
+    opened(picture, person) { saw.run(person, picture, person, now() - WEEK); },
+    waiting(history) {
+      return pending.all(now() - (history ? WEEK : HOUR)).map(row => ({ ...row, opened: JSON.parse(row.opened) }));
+    },
     /** Whose client a picture is, when a version has it. */
     clientOf: (picture) => whose.get(String(picture))?.client ?? null,
     picture: (id) => db.prepare("SELECT picture FROM pictures WHERE id = ?").get(id).picture,
@@ -227,6 +247,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
         const old = db.prepare(`SELECT id FROM pieces p WHERE (due IS NULL OR due < ?) AND NOT EXISTS (SELECT 1 FROM versions WHERE piece = p.id AND made_at >= ?)
           AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece = p.id AND made_at >= ?)`).all(last, before, before);
         for (const { id } of old) away(id);
+        db.prepare("DELETE FROM work_opened WHERE picture IN (SELECT picture FROM versions WHERE made_at < ?)").run(now() - WEEK);
         db.prepare("DELETE FROM pictures WHERE sent_at < ? AND NOT EXISTS (SELECT 1 FROM versions WHERE picture = pictures.id)").run(now() - HALF_WAY);
         return old.length;
       });

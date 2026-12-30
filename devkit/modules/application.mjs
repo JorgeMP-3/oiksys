@@ -165,7 +165,7 @@ function agentRead(m, op, keys, endpoint) {
 }
 
 // oiksys.proposals.v1, section 1. What an agent may leave prepared, and what its person reads before the yes.
-const INPUTS = { string: ["maxLength"], date: [], client: ["action"], "project-item": ["action"], list: ["maxItems", "fields"] };
+const INPUTS = { string: ["maxLength"], date: [], person: [], client: ["action"], "project-item": ["action"], list: ["maxItems", "fields"] };
 const whole = (value, most) => Number.isInteger(value) && value >= 1 && value <= most;
 /** Checks what an agent has to say, and gives how many clients or tasks it always names: each one is looked at with the action it says. */
 function actionInput(given, own, at, depth = 0) {
@@ -180,6 +180,8 @@ function actionInput(given, own, at, depth = 0) {
     if (spec.type === "string") check(whole(spec.maxLength, 2048), at);
     if ("action" in spec) check(["leer", own].includes(spec.action) && spec.optional === undefined, at);
     if (spec.type === "list") check(whole(spec.maxItems, 40), at);
+    // Whoever is named has to reach the client that is named beside them, so there has to be one.
+    if (spec.type === "person") check(spec.optional === undefined && Object.values(given).some(one => object(one) && "action" in one), at);
     // What may be missing is no answer to «in which client».
     const inside = spec.type === "list" ? actionInput(spec.fields, own, at, depth + 1) : "action" in spec ? 1 : 0;
     named += spec.optional ? 0 : inside;
@@ -189,7 +191,7 @@ function actionInput(given, own, at, depth = 0) {
 function agentAction(m, op, keys, endpoint) {
   const at = "agent_operations";
   fields(op, at, ["id", "version", "dueno", "tipo", "purpose", "permisos", "por_cliente", "datos_personales",
-    "input", "prepare", "do", "check", "leaves", "undo", "shows", "maxItems"], ["salida"]);
+    "input", "prepare", "do", "check", "leaves", "undo", "shows", "maxItems"], op.id === "mail.reply" ? ["smtp"] : ["salida"]);
   const key = operation(m, op, keys);
   const own = Object.keys(m.acceso.acciones).find(action => action !== "leer" && op.permisos[0] === m.nombre + ":" + action);
   check(own, at + ".permisos");
@@ -202,12 +204,13 @@ function agentAction(m, op, keys, endpoint) {
   check(whole(op.maxItems, 40), at + ".maxItems");
   if (key === "mail.reply@1") {
     const field = (name, length) => op.input[name]?.type === "string" && op.input[name].maxLength === length && !op.input[name].optional;
+    check(!("smtp" in op) || op.smtp === 465, at + ".smtp");
     check(!op.por_cliente && m.servidor.correo && own === "responder" && op.datos_personales && op.leaves === true && !("salida" in op)
       && op.maxItems === 1 && op.shows.includes("text") && Object.keys(op.input).length === 2 && field("ref", 1000) && field("text", 2048)
       && m.agent_operations.some(one => one.id === "mail.written-by" && one.version === "1" && one.tipo === "lectura"), at);
     return;
   }
-  check(named >= 1, at + ".input");
+  check(!("smtp" in op) && named >= 1, at + ".input");
   check(typeof op.leaves === "boolean" && op.leaves === ("salida" in op)
     && (!op.leaves || m.servidor.salida?.clave.de === "persona"), at + ".leaves");
   if (!op.leaves) return;

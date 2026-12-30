@@ -18,7 +18,7 @@ test("at any hour of the day the bakery was read today and the others before, an
   for (const id of [ids.bea, ids.luis]) await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',0)", [id]);
   for (const now of ["2026-12-29T23:00:00.400Z", "2026-12-29T23:20:00Z", "2026-12-30T09:00:00Z", "2026-12-30T22:59:59Z"].map(Date.parse)) {
     const { wire, fill } = inventedAgents(() => now), before = (await db.query("SELECT coalesce(max(id), 0) AS id FROM oiksys_context_reads"))[0].id;
-    await db.query("TRUNCATE oiksys_request_log, oiksys_requests");
+    await db.query("TRUNCATE oiksys_request_log, oiksys_request_messages, oiksys_requests");
     await fill(db, clients);
     const rows = await db.query("SELECT client_id, person_id, at FROM oiksys_context_reads WHERE id > $1", [before]), today = rows.filter((row) => madrid(Number(row.at)) === madrid(now));
     assert.deepEqual([today.length, new Set(today.map((row) => row.client_id + row.person_id))], [3, new Set([clients[2].id + ids.bea])], new Date(now).toISOString());

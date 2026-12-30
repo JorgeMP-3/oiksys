@@ -56,8 +56,11 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     // Read the whole request before asking again about the consent, company switch and permissions.
     const body = prepare || execute ? await bodyOf(req) : null;
     // The clients are the ones of now: the pass may have been made some seconds before the last one was registered.
-    const [me, { clientes }, edit] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal),
-      clientsFor(pass.sub, "leer", signal), body && clientsFor(pass.sub, "editar", signal)]);
+    const identify = () => portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal);
+    const [{ clientes }, edit, identity] = await Promise.all([clientsFor(pass.sub, "leer", signal),
+      body && clientsFor(pass.sub, "editar", signal), execute ? null : identify()]);
+    // Only /me rechecks the whole approval. Nothing else may be in flight between that check and the move.
+    const me = execute ? await identify() : identity;
     if (me.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
     if (agent || approved) {
       const client = me.clientes?.[0];
@@ -148,10 +151,11 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       if (who.check) return json(200, { items: visits.moved(who.check, who.person) ? ["done"] : [] });
       if (who.prepare) {
         const seal = visits.prepareMove(who.prepare);
-        // The agent gets the hours. Only the person sees what the appointment is for.
+        // Only the person sees the reason and any clash. Never copy another appointment's details.
+        const title = seal.busy ? t.overlap(seal.from.reason, seal.change.time) : seal.from.reason;
         return json(200, { operation: MOVE, subject: t.reschedule(seal.from, seal.change), parts: [{
           client: { id: who.prepare.client }, do: seal.change, text: null, without: [],
-          items: [{ title: seal.from.reason, who: [], due: null, labels: [], seal }],
+          items: [{ title, who: [], due: null, labels: [], seal }],
         }] });
       }
       if (who.approval) {

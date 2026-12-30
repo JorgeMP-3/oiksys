@@ -62,6 +62,46 @@ for (const { name, wide, launch, context } of browsers()) {
     }
     const stateOf = (company, id) => { const { n, what, text } = company.pieces.find(id); return [n, what, text]; };
 
+    open("the link from the mail opens the poster. A thumbnail leaves it waiting, the open version does not", async tools => {
+      const { id } = await made(tools);
+      const { page, enter, company, api } = tools;
+      await enter("marta", "/campanas/");
+      await page.getByRole("link", { name: /Cartel de Reyes/ }).waitFor();
+      const { body: { user } } = await api("/auth/session");
+      const opened = () => company.pieces.waiting().find(row => row.id === id).opened;
+      assert.deepEqual(opened(), []);
+      await page.goto(tools.origin + "/campanas/?item=" + id);
+      await shot(page).waitFor();
+      await press(page, "Aprobar").waitFor();
+      assert.deepEqual(opened(), [user.id]);
+      another(company, id);
+      assert.deepEqual(opened(), []);
+    });
+
+    open("with nobody else to approve it says so, and whoever administers has the way to give that permission", async (tools) => {
+      const { page, enter, put, client } = tools, own = (action, app) => ({ ...all(action, app), role: "admin" }), way = page.getByRole("link", { name: "Dar ese permiso en Administración" });
+      await client(BAKERY);
+      await put([own("leer"), own("editar"), own("aprobar"), own("leer", "clientes"), all("leer"), all("editar"), all("leer", "clientes")]);
+      await page.goto(tools.origin + "/campanas/");
+      await page.getByText("Sube la primera. La tiene que aprobar otra persona, y todavía no hay nadie más con ese permiso.").waitFor();
+      assert.equal(new URL(await way.getAttribute("href"), page.url()).pathname, "/equipo/");
+      await upload(page);
+      await page.getByText("Versión 1 subida.", { exact: true }).waitFor();
+      await page.getByText("La has subido tú, y la tiene que aprobar otra persona. Todavía no hay nadie más con ese permiso.").waitFor();
+      assert.equal(await way.count(), 1);
+      // Marta does not administer. The one of Nora can be approved by nobody else than Nora, and Marta's by Nora.
+      await enter("marta", "/campanas/");
+      await upload(page, { name: "Tarjeta" });
+      await page.getByText("La has subido tú: la aprueba otra persona.").waitFor();
+      assert.equal(await way.count(), 0);
+      await enter("nora", "/campanas/");
+      await put([all("aprobar")]);
+      await page.goto(tools.origin + "/campanas/");
+      await page.getByRole("link", { name: /Cartel de Reyes/ }).click();
+      await page.getByText("La has subido tú: la aprueba otra persona.").waitFor();
+      assert.equal(await way.count(), 0);
+    });
+
     open("the story: she uploads it, the other one asks for a change from Inicio, a second version is approved, and both read which is the good one", async (tools) => {
       const { page, enter, ready, company } = tools;
       await ready();
@@ -74,9 +114,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByText("La has subido tú: la aprueba otra persona.").waitFor();
 
       await enter("marta", "/next/");
-      // In Inicio a row is read there, and opens from there.
-      const fromHome = async () => { await page.getByRole("link", { name: /Cartel de Reyes/ }).first().click(); await page.locator(".ok-panel").getByRole("link", { name: "Abrir", exact: true }).click(); };
-      await page.getByText("Por aprobar, versión 1").first().waitFor();
+      // In Inicio a piece is seen in large, and it is answered there. Its application is one press away too.
+      const fromHome = async () => { await page.locator(".ok-turn", { hasText: "Cartel de Reyes" }).first().waitFor(); await page.getByRole("button", { name: "Verlo en grande" }).click(); await page.locator(".ok-layer").getByRole("link", { name: "Abrir en Campañas" }).click(); };
       await fromHome();
       await page.waitForURL(/\/campanas\/\?item=/);
       await shot(page).waitFor();
@@ -88,7 +127,6 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await press(page, "Aprobar").count(), 0);
 
       await enter("nora", "/next/");
-      await page.getByText("Cambios pedidos en la versión 1").first().waitFor();
       await fromHome();
       await piece(page).locator(".cam-said").getByText("El precio es 12 €, no 21 €").waitFor();
       await press(page, "Subir la versión 2").click();

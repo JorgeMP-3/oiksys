@@ -55,10 +55,10 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     await go([luna, sol], "/next/");
     await visit("sol").getByText("Sol llega a las 12:00").waitFor();
     await visit("sol").locator(".ok-row-main").press("Enter");
-    const panel = page.locator(".ok-panel");
+    const panel = page.locator(".ok-lead");
     await panel.getByText("Trae los planos.").waitFor();
     assert.equal(await panel.getByRole("link", { name: "Abrir" }).getAttribute("href"), "/citas/?item=sol");
-    assert.equal(await panel.getByRole("button", { name: /Más tarde|Visto|Hecho/ }).count(), 0);
+    assert.equal(await panel.getByRole("button", { name: /Visto|Hecho/ }).count(), 0);
     await go([luna, { id: "sol" }], "/next/", ".ok-problem.is-list");
     assert.deepEqual([await visit("luna").count(), /Citas/.test(await page.locator(".ok-problem.is-list").innerText())], [0, true]);
   }));
@@ -75,23 +75,21 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     app.blocks = [];
     await go(app.items, "/next/clientes/?cliente=" + client.id, '[data-block="todos"], .ok-client-page, h1');
     assert.equal(await block.count(), 0, "what it says nothing of is not there");
-    await go(app.items, "/next/?abre=app:cita:luna", ".ok-panel");
-    await page.locator(".ok-panel", { hasText: client.name }).waitFor();
+    await go(app.items, "/next/?abre=app:cita:luna", ".ok-lead");
+    await page.locator(".ok-lead", { hasText: client.name }).waitFor();
     assert.equal(await visit("luna").count(), 1);
   }));
 
-  test("an application whose answer is not whole says it in Inicio, with one client chosen too, on the page of a client and in the list", (t) => open(t, async ({ page, app, go, visit, clients }) => {
+  test("an application whose answer is not whole says it in Inicio, on the page of a client and in the list", (t) => open(t, async ({ page, app, go, visit, clients }) => {
     const [client, other, third] = clients, of = ({ id }, items) => items.map((one) => ({ ...one, client: { id } })), said = page.locator(".ok-problem.is-list", { hasText: "Puede faltar algo de Citas." });
-    // More than one screen, of two clients: the list can be only of one. What the application says for itself is of nobody.
+    // More than one screen, of two clients. What the application says for itself is of nobody.
     const rows = [{ id: "why", title: "Faltan citas", due: day(0) }, ...of(client, Array.from({ length: 5 }, (_, i) => ({ ...luna, id: "l" + i }))), ...of(other, Array.from({ length: 5 }, (_, i) => ({ ...sol, id: "s" + i })))];
     await go(rows, "/next/", '.ok-row[data-key="app:cita:s4"]');
     assert.equal(await said.count(), 0, "without the field it is as always");
     app.incomplete = true;
     await go(rows, "/next/", '.ok-row[data-key="app:cita:s4"]');
     await said.waitFor();
-    await page.getByRole("combobox", { name: "Ver lo de un cliente" }).selectOption(other.id);
-    await visit("l0").waitFor({ state: "detached" });
-    assert.deepEqual([await visit("why").count(), await visit("s0").count(), await said.isVisible()], [0, 1, true]);
+    assert.deepEqual([await visit("why").count(), await visit("s0").count()], [1, 1]);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     await go(rows, "/next/clientes/?cliente=" + third.id, ".ok-now.is-lacking");
     assert.match(await page.locator(".ok-now.is-lacking").innerText(), /Falta por leer: [^.]*Citas/);

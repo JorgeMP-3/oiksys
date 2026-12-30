@@ -5,7 +5,7 @@ import { cafe, bookshop, memberThere, ownerThere } from "./company-with-tasks.mj
 import { connector } from "./connected-agents.mjs";
 import { task, uuid } from "./invented-plane.mjs";
 
-export const APP = "plane-tasks", COPY = "plane-tasks.copy@1", workshop = uuid(3, 3), stranger = uuid(2, 9);
+export const APP = "plane-tasks", COPY = "plane-tasks.copy@1", FINISH = "plane-tasks.finish@2", HAND = "plane-tasks.handover@2", workshop = uuid(3, 3), stranger = uuid(2, 9);
 export const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_mateo" }, { id: stranger, name: "Iria", email: "iria@example.test", key: "plane_api_iria" }];
 export const PIECE = `${bookshop}.${uuid(7, 50)}`;
 const labels = (kind) => ({ "Sale en: web": uuid(kind, 2), "Sale en: escaparate": uuid(kind, 3) });
@@ -20,6 +20,15 @@ export function projects() {
     [cafe]: { members, labels: labels(42), tasks: [] }, [workshop]: { members, labels: labels(43), tasks: [] },
   };
 }
+/** The same ones with some tasks of Mateo: two in the first client, one that he shares there, and one in the second. */
+export function work() {
+  const all = projects(), mine = (n, name, more = {}) => task(n, { name, assignees: [memberThere], state: "En curso", ...more });
+  all[bookshop].tasks.push(mine(70, "Medir el alero", { target_date: "2027-01-08" }), mine(71, "Pedir la chapa"), mine(72, "Fotos de la obra", { assignees: [memberThere, ownerThere] }), task(73, { name: "De Lucía", assignees: [ownerThere] }));
+  all[cafe].tasks.push(mine(80, "Llamar al perito"), mine(81, "Ya está", { state: "Hecha" }));
+  return all;
+}
+/** The identifier of a task, as a read gives it. */
+export const at = (project, n) => `${project}.${uuid(7, n)}`;
 export const grant = (user_id, clients, action = "leer", app = APP) => ({ kind: "persona", user_id, app, action, clients });
 
 /** Opens the agency. `start` is of companyWithTasks(). It gives the two people, the agent, the identifiers of the clients and what a test needs to look. */
@@ -40,15 +49,15 @@ export async function agency(t, start, options = {}) {
   const set = async (changes) => { const { version } = yes(await owner.api("/api/admin/permisos")); yes(await owner.api("/api/admin/permisos", "PUT", { version, changes })); };
   const client = async (name, plane_project_id) => yes(await owner.api("/api/admin/client-registry", "POST", { name, plane_project_id })).id;
   const [a, b, c] = [await client("Tejados Alameda", bookshop), await client("Cubiertas Benimar", cafe), await client("Canalones Cierzo", workshop)];
-  await set([owner, member].flatMap(({ id }) => [grant(id, "*"), grant(id, "*", "leer", "clientes"), grant(id, "*", "crear"), grant(id, "*", "pasar"), grant(id, "*", "editar", "mcp")]));
-  /** Connects the Plane of somebody and an agent of theirs, and allows both the list and the copies. */
+  await set([owner, member].flatMap(({ id }) => [grant(id, "*"), grant(id, "*", "leer", "clientes"), grant(id, "*", "crear"), grant(id, "*", "pasar"), grant(id, "*", "terminar"), grant(id, "*", "editar", "mcp")]));
+  /** Connects the Plane of somebody and an agent of theirs, and allows the list and every change. */
   const connect = async (who, person) => {
     yes(await owner.api(`/api/tareas/_key/people/${who.id}`, "PUT", { account: person.email }));
     yes(await who.api("/api/tareas/_key/me", "PUT", { key: person.key }));
     const agent = await wire.connect(company.db, who.id);
     agent.areas.mcp = "write";
     const { reads, proposals } = yes(await who.api("/api/bff/v1/agents")).agents.find(({ id }) => id === agent.id), copy = proposals.find(({ id }) => id === COPY);
-    for (const [kind, one] of [["reads", reads.find(({ id }) => id === "plane-tasks.mine@1")], ["proposals", copy]]) yes(await who.api(`/api/bff/v1/agents/${agent.id}/${kind}/${one.stamp}`, "PUT"));
+    for (const [kind, one] of [["reads", reads.find(({ id }) => id === "plane-tasks.mine@1")], ...proposals.map((one) => ["proposals", one])]) yes(await who.api(`/api/bff/v1/agents/${agent.id}/${kind}/${one.stamp}`, "PUT"));
     return Object.assign(agent, { consent: `/api/bff/v1/agents/${agent.id}/proposals/${copy.stamp}` });
   };
   const agent = await connect(member, people[1]);

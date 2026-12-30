@@ -27,6 +27,8 @@ export default catalogue({
   // What is approved, word by word.
   kept: {
     name: "Esto es lo que se guardará", wrote: (who, when, program) => `Lo escribió ${program ? `el agente de ${who} (${program})` : who}, ${when}.`, yours: (when, program) => (program ? `Lo escribió tu agente (${program}), ${when}.` : `Lo escribiste tú, ${when}.`),
+    // The note that the answer comes from, when whoever wrote it said which.
+    from: "Sale de", sure: (who, when) => `Lo confirmó ${who}, ${when}.`, yourself: (when) => `Lo confirmaste tú, ${when}.`, unsure: "Nadie ha confirmado este texto.", moved: "Ha cambiado desde que se escribió esta respuesta. Léelo antes de aprobar.",
     where: (client, n) => `Quedará en «Lo que sabemos» de ${client}, confirmado con tu nombre. Hoy lo pueden leer ${people(n)}.`,
     place: "¿Dónde va?", another: "Como un texto más", instead: (title) => `En lugar de «${title}»`, now: "Ahora dice:",
     stuck: phrase`Esta respuesta no se puede aprobar: quien la escribió ya no puede escribir de este cliente, y tú tampoco. Descártala.`,
