@@ -6,7 +6,7 @@ import { countOf, toClassify } from "./home-model.js";
 import { homeReads } from "./home-reads.js";
 import { connectHref } from "./plane-link.js";
 import { mountHome } from "./home-view.js";
-import { isNarrow } from "./work-controls.js";
+import { isStacked } from "./work-controls.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { createLater } from "./later.js";
 import { answersRead, createAnswers } from "./requests.js";
@@ -42,7 +42,7 @@ const OWN = "requests:";
 let answers = null, sending = null;
 // What this person leaves for later waits in this browser, and in no other place.
 const later = createLater({ person: data.person?.id ?? "" });
-const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm && !isNarrow(), later: later.is, writing: (key) => key.startsWith(OWN) && [answers, sending].some((one) => one?.writing(key.slice(OWN.length))) });
+const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm && !isStacked(), later: later.is, writing: (key) => key.startsWith(OWN) && [answers, sending].some((one) => one?.writing(key.slice(OWN.length))) });
 
 /** Six seconds to take back an answer: until then its row is apart. What its application says is said by the row, that comes back. */
 const decisions = createDecisions({ ready: session, run: async ({ key, action, press, title }) => {
@@ -58,7 +58,7 @@ decisions.subscribe(() => {
   if (last.kind === "held") { home.aside(last.key, true); if (home.state().open === last.key) home.go({ open: null }, { replace: true }); }
   else if (last.kind !== "sending" && aside.has(last.key)) home.aside(last.key, false);
   // One that is taken back is in front again. On a phone that would open its page under the layer.
-  if (last.kind === "undone" && !isNarrow() && home.row(last.key)) home.go({ view: "mine", open: last.key }, { replace: true });
+  if (last.kind === "undone" && !isStacked() && home.row(last.key)) home.go({ view: "mine", open: last.key }, { replace: true });
   // What has just been approved is among what was done since yesterday.
   if (last.kind === "done") home.load(last.key.slice(0, last.key.indexOf(":", 4)));
 });

@@ -12,7 +12,7 @@ import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
 import { agoMoment, forDay, longDay, longMoment, namedDay, shortMoment } from "./work-dates.js";
-import { button, doneLine, empty, facts, focusRow, heights, icon, isNarrow, linkButton, loading, menu, onNarrow, plain, problemLine, settling, unmoved } from "./work-controls.js";
+import { button, doneLine, empty, facts, focusRow, heights, icon, isStacked, linkButton, loading, menu, onNarrow, plain, problemLine, settling, unmoved } from "./work-controls.js";
 import { momentsOf } from "./later.js";
 import { agentFace, face } from "./faces.js";
 import { shot } from "./wall.js";
@@ -40,7 +40,7 @@ const nameOf = (row) => row.shows?.name || row.title;
  *   panels: the sources whose rows have a panel of their own, on a sheet beside the name or, with `whole`, in all the place of the lead; `open`: a piece in large
  */
 export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, open }) {
-  const left = settling(place), at = heights();
+  const left = settling(place), at = heights(isStacked);
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
   const ofPlane = ({ id }) => ["connect_plane", "connect_ask"].includes(id), unlinked = notes.some(ofPlane);
   const ui = { clients: null, registered: null, apart: false, tried: false, older: false, pending: false, closed: new Set(), said: null }, seen = { open: null, focus: null, asked: false, rows: 0, came: 0, front: null };
@@ -116,8 +116,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   /** The one that already leads does what its large button does. With the mouse only when that opens something: the second press of a double click ends no work. */
   function choose(row, view, mouse = false) {
     const main = place.querySelector("[data-ok-main]");
-    if (home.front() === row.key && !isNarrow()) return mouse && main?.dataset.okMain === "does" ? undefined : main?.click();
-    home.go({ view, open: row.key }, { replace: !isNarrow() });
+    if (home.front() === row.key && !isStacked()) return mouse && main?.dataset.okMain === "does" ? undefined : main?.click();
+    home.go({ view, open: row.key }, { replace: !isStacked() });
   }
   function rowOf(row, view, front, isLater = false) {
     const state = home.state(), problem = state.problems.get(row.key), on = row.key === front, until = isLater ? later.until(row.key) : null, line = until ? comesBack(until) : lineOf(row), whose = row.client?.name && !row.proposed ? html`${row.client.name}${refOf(row.client)}` : null;
@@ -320,7 +320,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   /** What is done in the panel of the one that leads has an end to be read there: from the first press it stays in front, as if it had been opened. */
   const stays = { capture: true, handleEvent(event) {
     const row = home.row(home.front());
-    if (row && !home.state().open && panels[row.source] && !isNarrow() && event.target.closest(".ok-panel button")) home.go({ view: home.state().view, open: row.key }, { replace: true });
+    if (row && !home.state().open && panels[row.source] && !isStacked() && event.target.closest(".ok-panel button")) home.go({ view: home.state().view, open: row.key }, { replace: true });
   } };
   // What comes by itself is not drawn under a finger.
   const draw = unmoved(place, () => {
@@ -340,9 +340,9 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     Object.assign(seen, { rows, view, came: state.came, lacking });
     // The focus: on a phone, to what has just opened, that takes the place of the list; after an action, to the next row, or to the title when none is left.
     if (opened) open ? at.opened() : at.closed();
-    if (opened && open && isNarrow()) place.querySelector(".ok-lead-title, .ok-lead.is-whole .ok-panel-title")?.focus({ preventScroll: true });
-    if (focus !== seen.focus && focus && (!state.open || !isNarrow()) && (document.activeElement === document.body || !document.activeElement?.closest("dialog"))) focusRow(focus.key, true);
-    if (front !== seen.front && front && !isNarrow()) place.querySelector(`[data-key="${CSS.escape(front)}"]`)?.scrollIntoView({ block: "nearest" });
+    if (opened && open && isStacked()) place.querySelector(".ok-lead-title, .ok-lead.is-whole .ok-panel-title")?.focus({ preventScroll: true });
+    if (focus !== seen.focus && focus && (!state.open || !isStacked()) && (document.activeElement === document.body || !document.activeElement?.closest("dialog"))) focusRow(focus.key, true);
+    if (front !== seen.front && front && !isStacked()) place.querySelector(`[data-key="${CSS.escape(front)}"]`)?.scrollIntoView({ block: "nearest" });
     Object.assign(seen, { open, focus, front });
     for (const own of Object.values(panels)) own.follow();
     around.follow();
@@ -360,15 +360,15 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (event.ctrlKey || event.metaKey || event.target.closest?.(".ok-topbar, .ok-crown, .ok-bar, [role=menu]")) return;
     const { view } = home.state(), step = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }[event.key], inList = event.target.closest?.(".ok-turns");
     if (step && (inList || scrollY < 160)) {
-      const links = [...place.querySelectorAll(".ok-turns .ok-row-main")].filter((one) => one.closest("[data-key]")), now = links.findIndex((one) => one.closest("[data-key]").dataset.key === (isNarrow() ? document.activeElement?.closest("[data-key]")?.dataset.key : home.front())), next = links[now + step] ?? (now < 0 ? links[0] : null);
+      const links = [...place.querySelectorAll(".ok-turns .ok-row-main")].filter((one) => one.closest("[data-key]")), now = links.findIndex((one) => one.closest("[data-key]").dataset.key === (isStacked() ? document.activeElement?.closest("[data-key]")?.dataset.key : home.front())), next = links[now + step] ?? (now < 0 ? links[0] : null);
       if (!next) return;
       event.preventDefault();
       next.focus({ preventScroll: true });
-      if (!isNarrow()) home.go({ view, open: next.closest("[data-key]").dataset.key }, { replace: true });
+      if (!isStacked()) home.go({ view, open: next.closest("[data-key]").dataset.key }, { replace: true });
       else next.scrollIntoView({ block: "nearest" });
       return;
     }
-    if (event.key === "Escape" && home.state().open && isNarrow()) { event.preventDefault(); return home.go({ view, open: null }); }
+    if (event.key === "Escape" && home.state().open && isStacked()) { event.preventDefault(); return home.go({ view, open: null }); }
     if (event.key.toLowerCase() === "m" && !event.shiftKey) { const later_ = place.querySelector(".ok-lead-later button"); if (later_) { event.preventDefault(); later_.click(); } return; }
     if (event.key === "Enter" && !event.repeat && !event.target.closest?.("a, button, summary")) { const main = place.querySelector("[data-ok-main]"); if (main) { event.preventDefault(); main.click(); } }
   });
