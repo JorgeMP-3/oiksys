@@ -407,7 +407,8 @@ moment,** and has less:
 
 It is the level `write` of the area [`context`](oiksys-mcp-connect-v1.md#areas), which did not exist before. **It is accepted once, when the agent is
 connected,** and the page says what it does: prepare questions for another area, tell it that something is missing, and draft answers, without sending a question, approving,
-changing or deleting anything. Telling it that something is missing is [preparing a message](#the-conversation), and it was in those words before it existed, so nobody is asked again. The page also says
+changing or deleting anything. Telling it that something is missing is [preparing a message](#the-conversation), and it was in those words before it existed, so nobody is asked again. Since 30 December 2026 it also covers
+[proposing what is worth knowing of a client](oiksys-proposed-texts-v1.md#what-the-agent-gets), which keeps nothing without the yes of its person, and the page says so. The page also says
 what leaves: **no question goes out by itself. It waits in «Te toca», and the person sends it, in their name, to the people of that area who may answer about that client.** With these words
 `consent_version` is `3`. With `2`, the agent sent them itself, as it wrote them. **Whoever accepted `2` does not accept again:** the same connection can do less than they allowed.
 

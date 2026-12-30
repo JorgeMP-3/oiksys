@@ -60,7 +60,7 @@ export function proposedView({ proposed, me, nameOf, textOf, timeZone, write }) 
     const own = proposed.edit(client), mine = own?.id === one.id, state = proposed.doing(one.id), problem = state?.kind === "refused" ? state.problem.kind : null, doubt = doubtOf(mine ? own : one), there = thereOf(client, one);
     return html`<li class="ok-pt-one is-open" data-proposed=${one.id}>
       <div class="ok-pt-top"><h5 id=${heading(one.id)} tabindex="-1">${one.title}</h5><span>${P.proposal}</span></div>
-      ${one.over ? html`<div class="ok-pt-over"><p><small>${P.over.now}</small><s>${one.over.text}</s></p>${there.said ? html`<p>${there.said}</p>` : nothing}</div>` : nothing}
+      ${one.over ? html`<div class="ok-pt-over"><p><small>${P.over.now}</small>${one.over.title === one.title ? nothing : html`<b>${one.over.title}</b> `}<s>${one.over.text}</s></p>${there.said ? html`<p>${there.said}</p>` : nothing}</div>` : nothing}
       ${mine ? form(client, own) : html`<div class="ok-pt-new">${one.over ? html`<small>${P.over.would}</small>` : nothing}<p class="ok-pt-text">${one.text}</p>${said(one)}</div>`}
       ${there.newer ? html`<p class="ok-pt-doubt">${there.newer}</p>` : nothing}
       ${doubt ? html`<p class="ok-pt-doubt">${P.doubt[doubt]}</p>` : nothing}

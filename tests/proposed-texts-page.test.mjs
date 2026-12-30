@@ -39,8 +39,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     assert.match(await block(page).innerText(), /Tu agente propone 4 cosas\s+Solo lo ves tú\. Lo que guardes lo leerán \d+ personas y sus agentes\./);
     assert.match(await open(page).innerText(), /^Quién aprueba\s+Propuesta\s+Las piezas las aprueba Irene Salas\.\s+IS\s+Lo dijo Irene Salas, el 14 de diciembre\s+Sí, guardarlo\s*S?\s+Corregirlo\s*C?\s+Tirarlo\s*T?$/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "nothing goes out at the side");
-    // What nobody has written, of the things that are worth knowing of anybody. Who approves waits already.
-    assert.deepEqual(await lacks(page).getByRole("button").allInnerTexts(), ["Cómo paga", "A quién llamar"]);
+    // What nobody has written, of the things that are worth knowing of anybody. The others wait already.
+    assert.deepEqual(await lacks(page).getByRole("button").allInnerTexts(), ["Cómo paga"]);
     assert.deepEqual([(await api(`/api/bff/v1/clients/${HOTEL}/context`)).body.texts, writes], [[], []], "nothing is known yet");
 
     // The first one is taken back in time, and nothing has gone.
@@ -72,6 +72,19 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     assert.deepEqual(await known.locator("h4").allInnerTexts(), ["Quién aprueba", "Los viernes"]);
     assert.match(await block(page).innerText(), /Tu agente propone una cosa/);
     assert.deepEqual([...new Set(writes)].map((path) => path.split("/").slice(-2).join("/")), [`${id(0)}/keep`, `proposed-texts/${id(1)}`, `${id(2)}/keep`]);
+
+    // One letter for each answer. Not while it is held down, nor where somebody writes, nor with its answers out of sight.
+    await open(page).scrollIntoViewIfNeeded(); await calm(page);
+    await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "s", repeat: true, bubbles: true })));
+    await page.keyboard.press("c");
+    assert.equal(await page.evaluate(() => document.activeElement.value), "Las fotos son siempre suyas.", "to correct it is to be in its words");
+    await page.keyboard.type("st");
+    await button(open(page), "Dejarlo como estaba").click();
+    await page.keyboard.press("s");
+    await block(page).getByText("Se guarda «Las fotos»").waitFor();
+    await page.keyboard.press("Control+z");
+    await open(page).getByText("Las fotos son siempre suyas.").waitFor();
+    assert.equal(new Set(writes).size, 3, "and nothing of this one has gone");
 
     // What is missing is the way to write it.
     await button(lacks(page), "Cómo paga").click();

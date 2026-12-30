@@ -40,7 +40,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-clientes-v1`](oiksys-bff-clientes-v1.md) | The clients whose ads a person can see | In force |
 | [`oiksys-bff-my-clients-v1`](oiksys-bff-my-clients-v1.md) | Every client a person can see | In force |
 | [`oiksys-context-v1`](oiksys-context-v1.md) | What the company knows of a client: reading, writing, confirming and deleting it, and what the agent of a person gets | In force |
-| [`oiksys-proposed-texts-v1`](oiksys-proposed-texts-v1.md) | What an agent proposes to be known of a client, which its person keeps, corrects or throws away one by one | In force: its routes. The tool of the agent and the page are being built |
+| [`oiksys-proposed-texts-v1`](oiksys-proposed-texts-v1.md) | What an agent proposes to be known of a client, which its person keeps, corrects or throws away one by one | In force |
 | [`oiksys-client-card-v1`](oiksys-client-card-v1.md) | What a client looks like, what it is and who to talk to there | In force: its routes, and the agent of a person. The page is being built |
 | [`oiksys-photos-v1`](oiksys-photos-v1.md) | The photo that each person puts, for the team | In force: its routes. The page is being built |
 | [`oiksys-agent-reads-v1`](oiksys-agent-reads-v1.md) | Of which client, which agent read what is known or a question, and when | In force |
