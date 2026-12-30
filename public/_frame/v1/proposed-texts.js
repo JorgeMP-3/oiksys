@@ -40,9 +40,10 @@ function problemOf(answer) {
  * @param {(url: string, body: object, method: string) => Promise<{ status: number, body: any }>} o.send  rejects when no answer came
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} o.drafts  what is half corrected, in this tab
  * @param {(client: string, text: { title: string } | null) => void} o.kept  one is known of that client from now on
+ * @param {(client: string) => void} [o.stale]  what the page has of what is known of that client is not what there is
  * @param {() => unknown} [o.ready]  what a sending needs
  */
-export function createProposed({ read, send, drafts, kept, ready, now = Date.now, ...timing }) {
+export function createProposed({ read, send, drafts, kept, stale = () => {}, ready, now = Date.now, ...timing }) {
   const listeners = new Set(), all = new Map(), turns = new Map(), edits = new Map();
   const tell = () => { for (const heard of listeners) heard(); };
   let chosen = null, front = {}, eyes = null;
@@ -112,6 +113,7 @@ export function createProposed({ read, send, drafts, kept, ready, now = Date.now
       const kind = problemOf(answer);
       // What there is now says what became of it, and what the text that it would replace says.
       if (["changed", "elsewhere", "gone", "denied"].includes(kind)) await look(client);
+      if (kind === "changed") stale(client);
       return { ok: false, problem: { kind } };
     }
     const state = ofClient(client);

@@ -11,7 +11,7 @@ const calm = () => new Promise((done) => setImmediate(done));
 
 /** `server.waiting` is what there is; `answers`, what it says to the next writes, in their order. */
 async function page(waiting = [fact(1), fact(2), fact(3)]) {
-  const server = { waiting, answers: [], sent: [], reads: 0, down: null }, store = new Map(), kept = [], timers = [], clock = { now: 10_000 };
+  const server = { waiting, answers: [], sent: [], stale: [], reads: 0, down: null }, store = new Map(), kept = [], timers = [], clock = { now: 10_000 };
   const proposed = createProposed({
     read: async (url) => { server.reads++; if (server.down) throw Object.assign(new Error("down"), { status: server.down }); return says(url.includes(OTHER) ? OTHER : CLIENT, url.includes(OTHER) ? [] : server.waiting); },
     send: async (url, body, method) => {
@@ -21,7 +21,7 @@ async function page(waiting = [fact(1), fact(2), fact(3)]) {
       if (answer.status === 0) throw new Error("no answer");
       return answer;
     },
-    drafts: { get: (key) => store.get(key) ?? null, set: (key, value) => (value ? store.set(key, value) : store.delete(key)) }, kept: (...one) => kept.push(one),
+    drafts: { get: (key) => store.get(key) ?? null, set: (key, value) => (value ? store.set(key, value) : store.delete(key)) }, kept: (...one) => kept.push(one), stale: (client) => server.stale.push(client),
     now: () => clock.now, later: (run) => timers.push(run) - 1, stop: (n) => { timers[n] = null; },
   });
   proposed.seen(CLIENT); await calm();
@@ -90,6 +90,7 @@ test("a refusal says what happened, with what there is now, and nothing is said 
   server.waiting = [fact(1, over(2)), fact(2)];
   await refused({ status: 409, body: { error: { code: "context_changed" } } }, "changed");
   assert.equal(proposed.of(CLIENT).waiting[0].over.version, 2, "what it would replace is what there is now");
+  assert.deepEqual(server.stale, [CLIENT], "and who wrote it is read again too");
   for (const [answer, kind] of [[{ status: 0 }, "unknown"], [{ status: 503 }, "unknown"], [{ status: 403 }, "denied"], [{ status: 400 }, "invalid"], [{ status: 401 }, "session"], [{ status: 409, body: { error: { code: "already_thrown" } } }, "elsewhere"]]) await refused(answer, kind);
   proposed.choose(CLIENT, "f1"); clock.now += READING;
   // While it is read, somebody changes what it would replace: the yes is not for that.

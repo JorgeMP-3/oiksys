@@ -38,6 +38,8 @@
 .ok-work .ok-pt-do .ok-btn { min-height: 2.75rem; font-size: var(--ok-t-lead); }
 .ok-work .ok-pt-do .is-primary { flex: 1 1 auto; font-weight: 650; }
 
+.ok-work .ok-pt .ok-problem { padding: 0.5rem 0.75rem; }
+
 /* To correct it, in the same place. */
 .ok-pt-form { display: grid; gap: 0.75rem; }
 .ok-pt-form label { display: grid; gap: 0.25rem; min-width: 0; color: var(--ok-fg-2); font-size: var(--ok-t-body); }
