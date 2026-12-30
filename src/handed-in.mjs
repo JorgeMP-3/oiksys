@@ -149,8 +149,19 @@ export class HandedIn {
     }));
   }
 
+  // Who made the version in use, by its own file, when it is not who the new one says: the name of before, and whether it looks the same
+  // (then it is the address that changed). It proves nothing of either.
+  async #otherMaker(mine, before, { owner, address }) {
+    if (!before) return null;
+    const dir = mine.live ? (await this.published.kept(mine.name))?.dir : join(this.published.dir, ".pending-" + mine.id, before.version);
+    const maker = dir ? await readFile(join(dir, "oiksys-modulo.json"), "utf8").then((text) => JSON.parse(text).dueno).catch(() => null) : null, plain = (text) => String(text ?? "").trim().toLowerCase();
+    if (!maker) return null;
+    const same = sameLook(maker.nombre) === sameLook(owner);
+    return same && plain(maker.correo) === plain(address) ? null : { name: maker.nombre, same_name: same };
+  }
+
   async read() {
-    const index = await this.#index(), tools = await this.#inUse(), returned = await this.returns.all(), list = [];
+    const index = await this.#index(), tools = await this.#inUse(), returned = await this.returns.all(), list = [], called = new Map();
     const names = new Map((await this.db.query("SELECT user_id, name FROM identities WHERE user_id = ANY($1)", [tools.filter((one) => one.away).map((one) => one.withdrawn_by)])).map((row) => [row.user_id, named(row.name)]));
     for (const repository of index.repositories) {
       const version = currentVersion(repository), last = repository.versions[version] ?? {};
@@ -170,12 +181,14 @@ export class HandedIn {
       const clash = other ? "name_in_use" : mine?.away && !mine.live ? "damaged" : mine && mine.name !== manifest.nombre ? "renamed" : different ? "other_version" : !about.roles.length ? "nobody" : null;
       const state = clash ? "refused" : before && later(version, before.version) ? "update" : mine?.away ? "withdrawn" : live ? "published" : "new";
       if (["update", "withdrawn"].includes(state)) { const { stops, begins, who } = await this.#change({ id: mine.id, away: mine.away, live: before }, manifest); Object.assign(about, { stops, begins, who }); }
+      if (state === "update") about.owner_before = await this.#otherMaker(mine, before, bundle);
       // Who would read why it is returned, or what was said when it was.
       if (["new", "update"].includes(state)) Object.assign(about, { reader: await this.returns.reader(bundle.address), returned: returned.get(`${repository.id} ${last.digest}`) ?? null });
       list.push({ ...row, ...about, state, ...(clash ? { reason: clash } : {}) });
+      called.set(repository.id, manifest.nombre);
     }
     // Two that cannot be told apart by what they say of themselves: each one names the repository of the other.
-    const said = (one) => [one.open.split("/")[2], sameLook(one.title)], open = list.filter((one) => one.state !== "refused");
+    const said = (one) => [called.get(one.repository), sameLook(one.title)], open = list.filter((one) => one.state !== "refused");
     for (const one of open) one.twins = open.filter((other) => other !== one && said(other).some((text, i) => text === said(one)[i])).map((other) => other.name).sort((a, b) => a.localeCompare(b));
     return { schema_version: HANDED_IN, looked: index.looked, state: index.state, more: index.more === true, tools: list.sort((a, b) => a.name.localeCompare(b.name)) };
   }

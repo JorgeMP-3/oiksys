@@ -16,7 +16,7 @@ test("what a tool reads is said the same on its card and in its panel, and a thi
 test("both kinds wait in «Te toca», for today", () => {
   const rows = handedRows(body([tool], [{ id: "b".repeat(64), version: "0.1.0", title: "Otra", reason: "Falta el mes", at: 1798600000000, by: null }]));
   assert.deepEqual(listsOf(rows).mine.map((group) => [group.id, group.rows.map((row) => [row.label, row.title, row.context])]),
-    [["today", [["Herramienta nueva", "Gasto", "La entrega Nora Ejemplo, para Paid Media"], ["Herramienta devuelta", "Otra", "Te la devuelve quien administra"]]]]);
+    [["today", [["Herramienta nueva", "Gasto", "De Nora Ejemplo, según su archivo"], ["Herramienta devuelta", "Otra", "Te la devuelve quien administra"]]]]);
   assert.deepEqual(handedRows(body([{ ...tool, open: "https://fuera.example/" }])), [], "it only opens in its own address");
   for (const wrong of [null, {}, { ...body([]), schema_version: "x" }]) assert.throws(() => handedRows(wrong));
 });

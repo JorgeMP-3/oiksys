@@ -12,7 +12,7 @@ import test, { after, before } from "node:test";
 import { publishCopy } from "../deploy/example/repositories.mjs";
 import { look } from "../deploy/herramientas/collector.mjs";
 import { LIMITS, refuse, repositories } from "../deploy/herramientas/repositories.mjs";
-import { rowOf } from "../public/_frame/v1/handed-in.js";
+import { alerts, rowOf } from "../public/_frame/v1/handed-in.js";
 import { createRelay } from "../public/herramientas/rele.js";
 import { inventedAnswer, inventedPerson, unanswered } from "../src/invented.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
@@ -460,6 +460,9 @@ test("it waits in Inicio of whoever administers, and what is returned is read on
   const [note] = (await turn(maker)).returned;
   assert.deepEqual([note.title, note.version, note.reason], ["Gasto", "0.1.0", "Falta el mes.\nY el total."]);
   assert.deepEqual([(await turn(ana)).returned, (await turn(olga)).returned], [[], []], "nobody else reads it there");
+  // Whoever the file names may not be who made it: the note does not lead to the files of the tool.
+  assert.ok(!JSON.stringify(note).includes(spending.digest)); assert.match(note.id, /^[0-9a-f]{64}$/); assert.equal((await turn(maker)).returned[0].id, note.id);
+  assert.equal((await env.request(`/m/~${note.id}/assets/app-AbCd1234.js`)).status, 404); assert.equal((await env.request(`${spending.open}assets/app-AbCd1234.js`)).status, 200);
   assert.deepEqual([(await maker.get(API)).status, (await maker.get(spending.open)).status, (await maker.publish(spending)).status, await maker.menu()], [403, 404, 403, []], "it gives no permission");
   const card = (await (await olga.get(API)).json()).tools.find((tool) => tool.name === "gasto"), row = rowOf(card);
   assert.equal(row.badge[0], "Devuelta"); assert.match(row.lines.join(), /Nora de Estudio lee el motivo.*Falta el mes/s); assert.ok(row.publish, "returned is not refused");
@@ -543,6 +546,25 @@ test("a fault of one repository stays in it: it is named, keeps what it had, and
   assert.equal(silent.state, "unreachable"); assert.equal(silent.looked, was.looked); assert.deepEqual(silent.tools, was.tools); assert.equal(asked, 1);
 });
 
+test("a version whose file names another maker says both names before it is published", { timeout: 120_000 }, async (t) => {
+  const { hand, as } = await start(t), olga = await as(OWNER), only = async () => (await olga.look()).tools[0], by = (name, address) => ({ dueno: { ["nombre"]: name, ["correo"]: address } }), maker = ["Nora Ejemplo", "nora@oiksys.example"];
+  await hand("gasto", "0.1.0", files("gasto", "0.1.0", "x")); const first = await only();
+  assert.ok(!("owner_before" in first)); assert.ok(rowOf(first).lines.includes("Según su archivo, la hizo Nora Ejemplo. Versión 0.1.0.")); assert.equal((await olga.publish(first)).status, 200);
+  let version = 1;
+  const next = async (...who) => { await hand("gasto", `0.${++version}.0`, files("gasto", `0.${version}.0`, "x", by(...who))); const tool = await only(); assert.equal(tool.version, `0.${version}.0`); return tool; };
+  for (const same of [maker, ["nora ejemplo ", "Nora@OikSys.example"]]) { const tool = await next(...same); assert.equal(tool.owner_before, null); assert.deepEqual(rowOf(tool).alert, []); }
+  const other = await next("Otra Persona", "otra@oiksys.example");
+  assert.deepEqual(other.owner_before, { name: "Nora Ejemplo", same_name: false });
+  for (const said of [rowOf(other).alert, alerts(other)]) assert.match(said.join(" "), /esta versión la hizo Otra Persona\. La que se usa ahora la hizo Nora Ejemplo\./);
+  const posing = await next("Nоra Ejemplo", "otra@oiksys.example");
+  assert.deepEqual(posing.owner_before, { name: "Nora Ejemplo", same_name: true }); assert.match(alerts(posing).join(" "), /con otro correo/);
+  assert.ok(!JSON.stringify(posing).includes("@"), "and no address comes out");
+  // Withdrawn meanwhile, it is said all the same.
+  assert.equal((await olga.post(API + "/withdraw", { repository: posing.repository, version: "0.1.0", holds: posing.holds })).status, 200);
+  assert.deepEqual((await only()).owner_before, { name: "Nora Ejemplo", same_name: true });
+  assert.equal((await olga.publish(await only())).status, 200); assert.ok(!("owner_before" in await only()));
+});
+
 test("two with the same name can be told apart, and what does not arrive is said", { timeout: 120_000 }, async (t) => {
   const { env, hand, as, use } = await start(t), olga = await as(OWNER), by = (answer, name) => answer.tools.find((tool) => tool.name === name);
   await hand("cobros", "0.1.0", files("cobros", "0.1.0", "la buena")); await hand("zz-otro", "0.1.0", files("cobros", "0.1.0", "la de otro")); await hand("titulo", "0.1.0", files("titulo", "0.1.0", "x", { titulo: "título de COBROS" }));
@@ -555,6 +577,9 @@ test("two with the same name can be told apart, and what does not arrive is said
   const same = await olga.look(), five = Object.keys(looks).slice(0, 5);
   for (const name of five) assert.deepEqual([by(same, name).state, by(same, name).twins], ["new", five.filter((one) => one !== name)], name);
   assert.deepEqual([by(same, "caja-z").twins, by(same, "cobros").twins], [[], ["titulo", "zz-otro"]]);
+  // The same tool by its name, with a title that is not alike.
+  await hand("aparte", "0.1.0", files("cobros", "0.1.0", "x", { titulo: "Nada que ver" }));
+  assert.deepEqual(by(await olga.look(), "aparte").twins, ["cobros", "zz-otro"]);
 
   const repos = { vale: { id: 50 }, rara: { id: 51, tags: ["v0.1", "v0", "nota"] }, siguiente: { id: 52, tags: ["v0.1.0", "v0.2"] }, vieja: { id: 53, tags: ["v0.1.0", "v0.1"] }, vacia: { id: 54, tags: [] }, codigo: { id: 55, tags: ["antes-de-verano"] },
     archivada: { id: 56, archived: true }, muchas: { id: 57, tags: [...Array(301)].map((_, i) => `v0.${i}.0`), on: (rest) => rest.startsWith("/git/trees/") && Response.json({ truncated: true, tree: [] }) } };

@@ -2,7 +2,7 @@
 // ones that wait to be published or returned; in that of whoever made one, why it was returned. No DOM here
 // (tests/handed-in-home.test.mjs): handed-in-home-view.js draws it.
 import { row } from "./home-model.js";
-import { TRIAL, forWhom } from "./handed-in.js";
+import { TRIAL } from "./handed-in.js";
 import T from "./es-handed-in.js";
 
 const API = "/api/admin/handed-in", t = T.turn;
@@ -14,7 +14,7 @@ export function handedRows(body) {
   const base = { waits: true, icon: "tool" };
   return [
     ...body.arrived.filter((tool) => ["new", "update"].includes(tool.state) && TRIAL.test(tool.open ?? "")).map((tool) => row("handed", tool.digest, "decision", { ...base, title: tool.title, at: iso(tool.arrived), label: t.kinds[tool.state],
-      context: t.context(tool.owner, forWhom(tool)), actions: ["review"], tool })),
+      context: t.context(tool.owner), actions: ["review"], tool })),
     ...body.returned.map((one) => row("handed", one.id, "decision", { ...base, title: one.title, at: iso(one.at), label: t.back.label, context: t.back.context(one.by ?? t.back.somebody), actions: ["see"], returned: one })),
   ];
 }

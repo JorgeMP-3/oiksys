@@ -17,15 +17,15 @@ function change(tool) {
 /** For whom a tool is, and what it reads, in words. */
 export const forWhom = (tool) => (tool.everybody ? T.turn.everybody : T.list((tool.roles ?? []).map((role) => role.label)));
 export const readsOf = (tool) => (tool.reads ?? []).map((id) => T.what[id] ?? id);
-/** What has to be read before publishing: another tool that looks the same, and who stops having it or begins. */
-export const alerts = (tool) => [tool.twins?.length && T.twins(tool.twins), tool.withdrawn && away(tool), tool.state === "update" && (tool.withdrawn ? T.willHave(names(tool.begins)) : tool.who ? change(tool) : T.sameUse)].filter(Boolean);
+/** What has to be read before publishing: another tool that looks the same, another maker, and who stops having it or begins. */
+export const alerts = (tool) => [tool.twins?.length && T.twins(tool.twins), tool.owner_before && T.otherMaker(tool.owner, tool.owner_before), tool.withdrawn && away(tool), tool.state === "update" && (tool.withdrawn ? T.willHave(names(tool.begins)) : tool.who ? change(tool) : T.sameUse)].filter(Boolean);
 const away = ({ withdrawn }) => T.withdrawn({ when: when(withdrawn.at), by: withdrawn.by });
 /** What a row says. No DOM: the words, and what can be done with it. `alert`: what has to be read before the button. */
 export function rowOf(tool) {
   const refused = tool.state === "refused" || !Object.hasOwn(T.states, tool.state), roles = (tool.roles ?? []).map((role) => role.label), state = refused ? "refused" : tool.state;
   const lines = refused ? [T.version(tool.version), T.reasons[tool.reason] ?? T.reasons.invalid] : [tool.text, T.by(tool.owner, tool.version),
     `${T.reads(readsOf(tool))}${state === "update" ? "" : " " + T.forWhom(tool.everybody, roles)}`];
-  const alert = [!refused && tool.twins?.length && T.twins(tool.twins), !refused && state === "update" && !tool.withdrawn && tool.who && change(tool),
+  const alert = [!refused && tool.twins?.length && T.twins(tool.twins), !refused && tool.owner_before && T.otherMaker(tool.owner, tool.owner_before), !refused && state === "update" && !tool.withdrawn && tool.who && change(tool),
     !refused && tool.withdrawn && (state === "withdrawn" ? T.comesBack : T.willHave)(names(tool.begins))].filter(Boolean);
   if (tool.withdrawn) lines.push(away(tool));
   if (state === "update" && !tool.who && !tool.withdrawn) lines.push(T.sameUse);
