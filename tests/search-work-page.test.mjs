@@ -44,6 +44,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
       allowed = (await api("/api/admin/client-registry")).body;
       assert.equal(posters.length, 2);
       assert.ok(posters.every((text) => whose(text)), "each says of which client it is");
+      await page.locator(".ok-search-piece").waitFor();
       assert.equal(await page.locator(".ok-search-piece").evaluateAll((all) => all.filter((one) => one.complete && one.naturalWidth > 0 && one.getBoundingClientRect().height <= 56).length), 1, "the piece is seen, whole and in its place");
       // Who to call there: the telephone is read without opening anything.
       const [client, ...people] = await find("lumbre");

@@ -177,13 +177,15 @@ test('who to call at a client is found only by who sees that client now, with it
   // Without the client, nobody of it: neither its name nor that there is somebody.
   await give([]);
   assert.deepEqual([await found(ANA, 'ines'), await found(ANA, 'lumbre', 'clientes')], [{fuente:'contactos', estado:'ok', resultados:[]}, {fuente:'clientes', estado:'ok', resultados:[]}]);
-  assert.deepEqual(await names(OWNER, 'ines'), ['Inés Mora', 'Inés Prado']);
+  await give([other.id, bakery.id]);
+  assert.deepEqual(await names(ANA, 'ines'), ['Inés Mora', 'Inés Prado']);
   assert.notEqual(await found(GUEST, 'ines'), 200);
 });
 
 test('of the team, whoever administers finds everybody; the rest, only who administers, and a guest nobody', async t => {
   const names = {[OWNER]:'Marta Roble', [ANA]:'Ana Vidal', [BEA]:'Bea Vidal', [GUEST]:'Quim Vidal'}, f = await bff(t, {search:true, names});
   const found = async (who, words) => { const answer = await f.request('/api/bff/v1/buscar?q=' + encodeURIComponent(words), await f.signIn(who)); const {estado, resultados} = (await answer.json()).fuentes.find(one => one.fuente === 'personas'); assert.equal(estado, 'ok'); return resultados; };
+  for (const who of Object.keys(names)) await f.server.db.run("INSERT INTO oiksys_users (id, status, created) VALUES ($1, 'active', 0)", [who]);
   const {matrix} = f.server.roleStore, label = id => matrix.roles.find(role => role.id === id).label;
   assert.deepEqual((await found(OWNER, 'vidal')).map(({titulo, contexto, url}) => [titulo, contexto, url]), [['Ana Vidal', label('paid'), `/equipo/?abre=${ANA}`], ['Bea Vidal', label('paid'), `/equipo/?abre=${BEA}`]]);
   assert.deepEqual((await found(OWNER, label('paid'))).map(one => one.titulo), ['Ana Vidal', 'Bea Vidal'], 'also by what they do');
