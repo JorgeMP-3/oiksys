@@ -214,7 +214,7 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
   const path = await taskConsent(member, mine);
   const hidden = { status: 404, body: { error: { code: "not_found" } } };
   assert.deepEqual(await readApp(mine), hidden);
-  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [] } });
+  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [], changes: [] } });
   assert.equal((await owner.api(path, "PUT")).status, 404);
   assert.equal((await member.api(path, "PUT", undefined, { "x-csrf-token": "bad" })).status, 403);
   assert.equal((await member.api(path.slice(0, -2) + "xx", "PUT")).status, 404);
@@ -239,7 +239,7 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
     assert.equal((await afterRestart()).allowed, false);
   } finally { INSTALLED.set(APP, app); }
   assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [
-    { id: "plane-tasks.mine@1", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", inputs: [] }] } });
+    { id: "plane-tasks.mine@1", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", inputs: [] }], changes: [] } });
   assert.deepEqual((await listReads(other)).body.operations, []);
   assert.deepEqual(await readApp(other), hidden);
   assert.deepEqual(await readApp(theirs), hidden);
@@ -271,7 +271,7 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
   await db.run("ALTER TABLE oiksys_app_reads DROP CONSTRAINT full_disk");
   assert.equal((await member.api(path, "DELETE")).status, 200);
   assert.deepEqual(await readApp(mine), hidden);
-  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [] } });
+  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [], changes: [] } });
 });
 
 test("a withdrawal while waiting for Plane stops the whole answer, even its size", async t => {
@@ -638,7 +638,7 @@ test("company switches apply to every connection, spare the portal and never rev
     assert.ok(!listed.operations.some(op => op.id === MINE));
   }
   assert.deepEqual(await readApp(pending), missing);
-  assert.deepEqual((await readApp(pending, null)).body, { operations: [] });
+  assert.deepEqual((await readApp(pending, null)).body, { operations: [], changes: [] });
   assert.equal((await db.query("SELECT count(*) AS n FROM oiksys_app_reads"))[0].n, before);
   assert.equal((await next(mine)).body.items.length, 1);
   assert.ok((await member.api("/api/tareas/v1/inicio")).body.items.length);
@@ -647,7 +647,7 @@ test("company switches apply to every connection, spare the portal and never rev
   assert.deepEqual(await next(mine), off);
   assert.equal((await member.api("/api/citas/v1/cliente?client=" + b)).status, 200);
   assert.equal((await member.api(paths[MINE], "DELETE")).status, 200);
-  assert.deepEqual((await readApp(mine, null)).body, { operations: [], disabled: ["Citas"] });
+  assert.deepEqual((await readApp(mine, null)).body, { operations: [], changes: [], disabled: ["Citas"] });
   await switchProgram(owner, true);
   assert.deepEqual(await readApp(mine), missing);
   assert.equal((await readApp(other)).status, 200);

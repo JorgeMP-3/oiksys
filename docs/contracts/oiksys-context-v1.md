@@ -212,7 +212,7 @@ Every answer has a `result` and a `message` in English that tells the agent what
 
 | `result` | What it is |
 |---|---|
-| `texts` | `client`, `texts` and `time_zone`, that of the company, to say the dates. Each text has `id`, to [ask about it](oiksys-requests-v1.md#what-the-agent-gets), `title`, `text`, `written_by`, `written_at`, `confirmed` (`true` or `false`), `confirmed_by` and `confirmed_at`, with the names of people and never their id. One that is not confirmed has `last_confirmed_version` beside it, if there is one |
+| `texts` | `client`, `texts` and `time_zone`, that of the company, to say the dates. Each text has `id` and `version` to [cite it in a draft](oiksys-requests-v1.md#the-source-of-a-draft), `title`, `text`, `written_by`, `written_at`, `confirmed` (`true` or `false`), `confirmed_by` and `confirmed_at`, with the names of people and never their id. One that is not confirmed has `last_confirmed_version` beside it, with its own `version`, if there is one |
 | `only_card` | The client is theirs and has no text, but there is something in its [card](oiksys-client-card-v1.md) |
 | `nothing_written` | The client is theirs and has neither. `message` says that another area can be [asked](oiksys-requests-v1.md#for-the-agent-of-a-person), if the agent may |
 | `which_client` | The name fits several, or none and some are like it: `clients` has them, and `message` says to ask the person. Nothing was read |

@@ -7,6 +7,7 @@ import { domainToASCII, domainToUnicode } from "node:url";
 const PLAIN = new Set(["p", "div", "span", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "code", "strong", "b", "em", "i", "u", "s", "strike", "del", "sub", "sup", "mark", "label", "table", "thead", "tbody", "tr", "th", "td"]), ALONE = new Set(["br", "hr"]);
 /** What is inside these is not text. */
 const HIDDEN = new Set(["script", "style", "template", "iframe", "noscript", "textarea", "title"]);
+const PICTURES = new Set(["img", "image-component"]);
 const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0", sol: "/", bsol: "\\", period: ".", colon: ":", num: "#", percnt: "%", lowbar: "_", hyphen: "-", dash: "-", shy: "\u00ad", iexcl: "¡", iquest: "¿", euro: "€", hellip: "…", ndash: "–", mdash: "—", laquo: "«", raquo: "»", middot: "·", ordf: "ª", ordm: "º", deg: "°",
   aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", uuml: "ü", ccedil: "ç", Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", Ntilde: "Ñ", Uuml: "Ü", Ccedil: "Ç" };
 const read = (text) => text.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));?/g, (all, ten, sixteen, name) => {
@@ -39,9 +40,10 @@ function elsewhere(address, is) {
   try { const url = new URL(clean); return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password && !is(url.href) ? url.href : null; } catch { return null; }
 }
 /** A text without tags: each word that is an address of this Plane, or has the identifier of something of it, is «…». */
-function words(text, is) {
+function words(text, is, tally = {}) {
   return text.split(/(\s+)/).map((word) => {
     if (!word || SPACE.test(word[0]) || !(is(word) || (IDENTIFIER.test(bare(word)) && !elsewhere(word, is)))) return word;
+    tally.links = (tally.links ?? 0) + 1;
     return /^[([{«"'“‘¿¡]*/.exec(word)[0] + "…" + (/[^\p{L}\p{N}/\\]*$/u.exec(word.slice(-8))?.[0].replace(/[^)\]}»"'”’.,;:?!]/g, "") ?? "");
   }).join("");
 }
@@ -74,9 +76,10 @@ function tagAt(html, start) {
 
 /**
  * @param {string | null} html  the text of the first one
- * @param {{ outside: string, people: Map<string, unknown> }} o  `outside`, the address of Plane with its workspace; `people`, who is in the project of the second one
+ * @param {{ outside: string, people: Map<string, unknown>, swap?: (text: string) => string, tally?: object }} o  `outside`, the address of Plane with its workspace; `people`, who is in
+ *   the project of the second one; `swap`, what is changed in each piece of text; `tally`, where what does not go is counted: `pictures`, `mentions` and `links`
  */
-export function textFor(html, { outside, people }) {
+export function textFor(html, { outside, people, swap = (one) => one, tally = {} }) {
   const from = html ?? "", is = ours(outside), out = [], open = [];
   const close = (name) => { const n = open.lastIndexOf(name); if (n >= 0) for (const one of open.splice(n).reverse()) out.push(`</${one}>`); };
   const start = (name, more = "") => { out.push(`<${name}${more}>`); open.push(name); };
@@ -91,7 +94,7 @@ export function textFor(html, { outside, people }) {
       else if (from[at + 1] === "!" || from[at + 1] === "?") { const end = from.indexOf(">", at); at = end < 0 ? from.length : end + 1; }
       else { tag = tagAt(from, at); if (tag) at = tag.end; else { text += "<"; at++; } }
     }
-    if (text) out.push(written(words(read(text), is)));
+    if (text) out.push(written(swap(words(read(text), is, tally))));
     if (!tag) continue;
     const { name, closes, has } = tag;
     if (closes) { if (PLAIN.has(name) || name === "a") close(name); }
@@ -102,10 +105,26 @@ export function textFor(html, { outside, people }) {
     else if (name === "li") start(name, (has.get("data-type") === "taskItem" ? ' data-type="taskItem"' : "") + (has.has("data-checked") ? ' data-checked="false"' : ""));
     else if (name === "ol") start(name, /^\d{1,6}$/.test(has.get("start") ?? "") ? ` start="${has.get("start")}"` : "");
     else if (name === "input") { if (has.get("type")?.toLowerCase() === "checkbox") out.push('<input type="checkbox">'); }
-    else if (name === "mention-component") { const who = has.get("entity_identifier"); if (has.get("entity_name") === "user_mention" && people.has(who)) out.push(`<mention-component entity_identifier="${written(who)}" entity_name="user_mention"></mention-component>`); }
-    else if (name === "a") { const href = elsewhere(has.get("href") ?? "", is); if (href && !open.includes("a")) start("a", ` href="${written(href)}"`); }
+    else if (name === "mention-component") { const who = has.get("entity_identifier"); if (has.get("entity_name") === "user_mention" && people.has(who)) out.push(`<mention-component entity_identifier="${written(who)}" entity_name="user_mention"></mention-component>`); else tally.mentions = (tally.mentions ?? 0) + 1; }
+    else if (name === "a") { const href = elsewhere(has.get("href") ?? "", is); if (href && !open.includes("a")) start("a", ` href="${written(href)}"`); else if (!href) tally.links = (tally.links ?? 0) + 1; }
+    else if (PICTURES.has(name)) tally.pictures = (tally.pictures ?? 0) + 1;
     else if (PLAIN.has(name)) start(name);
   }
   for (const one of open.reverse()) out.push(`</${one}>`);
   return out.join("") || "<p></p>";
+}
+/** What somebody reads of a text of here, with its lines and without tags. A box to tick is «☐», and a mention, «@…». */
+export function readable(html) {
+  const lines = html.replace(/<li[^>]*>/g, "\n• ").replace(/<input[^>]*>/g, "☐ ").replace(/<mention-component[^>]*>/g, "@…").replace(/<(?:br|hr|p|div|h[1-6]|tr|blockquote|pre|ul|ol)(?: [^>]*)?>/g, "\n").replace(/<\/t[dh]>/g, "  ").replace(/<[^>]*>/g, "");
+  return read(lines).replace(/\n• \n+/g, "\n• ").replace(/[^\S\n]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+/** What changes some words for others, wherever they are whole: «39 €» is not in «139 €», and it is in «39&nbsp;€». `count`, how many times each one has been found. */
+export function swapping(pairs) {
+  const count = pairs.map(() => 0), whole = pairs.map(({ text }) => {
+    const words_ = text.trim().split(/\s+/).map(RegExp.escape).join("\\s+");
+    return new RegExp((/^[\p{L}\p{N}]/u.test(text.trim()) ? "(?<![\\p{L}\\p{N}]|\\p{N}[.,])" : "") + words_ + (/[\p{L}\p{N}]$/u.test(text.trim()) ? "(?![\\p{L}\\p{N}]|[.,]\\p{N})" : ""), "gu");
+  });
+  return { count, swap: (one) => pairs.reduce((said, { with: other }, n) => said.replace(whole[n], () => { count[n]++; return other; }), one),
+    /** How many times each one is in a text, without changing it. */
+    found: (one) => whole.map((which) => [...one.matchAll(which)].length) };
 }
