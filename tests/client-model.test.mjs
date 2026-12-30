@@ -43,6 +43,9 @@ test("the lead is its name with its day, and who asks for it only when their nam
   assert.equal(title, "Cartel de Reyes, para mañana");
   assert.equal(asks, "Nora espera tu visto bueno");
   assert.doesNotMatch(leadOf(row("a", { row: { ...row("a").row, shows: { ...row("a").row.shows, person: null } } }), TODAY).asks, /null|undefined/);
+  // What Inicio puts together says there the names of several clients: in the page of one of them, only what it is.
+  const plain = (source, context) => leadOf({ row: { source, context, label: "Anuncios", client: { name: "Hotel Uno" } }, title: "Un anuncio necesita que lo mires" }, TODAY).asks;
+  assert.deepEqual([plain("ads", "Hotel Uno · Hotel Dos"), plain("ready", "Hotel Dos"), plain("offers", "Hotel Uno · 2 anuncios en marcha"), plain("clients", "Hotel Uno")], ["Anuncios", "Anuncios", "2 anuncios en marcha", "Anuncios"]);
   const at = Date.parse("2026-12-30T12:00:00Z"), since = (minutes) => ago(new Date(at - minutes * 60_000).toISOString(), () => "ayer a las 9:00", at);
   assert.deepEqual([since(0), since(20), since(300), ago(null, () => "", at)], ["Ahora mismo", "Hace 20 minutos", "Ayer a las 9:00", ""]);
 });

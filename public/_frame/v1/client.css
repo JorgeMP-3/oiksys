@@ -49,6 +49,8 @@
 .ok-cl-person { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 0.875rem; align-items: center; outline: none; }
 .ok-cl-person b { display: block; font-weight: 680; line-height: 1.3; overflow-wrap: anywhere; }
 .ok-cl-person small { display: block; font-size: 0.9375rem; line-height: 1.35; overflow-wrap: anywhere; }
+/* Without a colour of its own, its initial is seen over the one of the page. */
+.ok-work .ok-cl-who .ok-logo.is-none { background: var(--c, var(--ok-on-hero)); color: var(--i, var(--ok-hero)); }
 .ok-work .ok-cl-who .ok-face { background: var(--ok-on-hero); color: var(--ok-hero); }
 [data-ok-mode="dark"] .ok-work .ok-cl-who .ok-face { background: var(--ok-surface-2); color: var(--ok-fg); }
 .ok-work .ok-cl-who a { color: inherit; }
