@@ -75,16 +75,34 @@ The installer refuses a release without private support before switching or rest
 
 ### When Serve runs outside the container
 
-OikSys can live in a container of a server whose Tailscale is outside, for example one of Incus. The installer leaves the two ports on the loopback of the container, and a restricted Incus project refuses a `proxy` device. `deploy/server/forward` takes them out with sockets of systemd, on both sides. They come back after a restart of either. Here the container is `10.80.10.2` and the server is `10.80.10.1`, the first address of that network.
+OikSys can live in a container of a server whose Tailscale is outside, for example one of Incus. The installer leaves the two ports on the loopback of the container, and a restricted Incus project refuses a `proxy` device. `deploy/server/forward` takes them out with units of systemd, on both sides. They come back after a restart of either. Here the container is `10.80.10.2` and the server is `10.80.10.1`.
 
 ```sh
-# Inside the container, from the checkout. It needs nftables.
+# Inside the container, from the checkout. It needs socat.
 sudo deploy/server/forward 10.80.10.2 127.0.0.1 8471 8472
 # On the server, with a copy of the same file.
 sudo bash forward 127.0.0.1 10.80.10.2 8471 8472
 ```
 
-Inside, only the server may use them: the other containers of that network are refused. On the server they stay on its loopback, where Serve finds them. To send the same addresses to another container, for example to look at a restored copy, repeat the second order with its address.
+**Inside, only one address may enter: the server.** The order says which one. It is the way out of the container, as Incus makes it. If the server has another, say so with `--from 10.80.10.129` before the addresses. Whoever gets in is taken for Serve, and could write the Tailscale address of anybody. The program that carries the port looks at who calls, so a firewall that is changed, emptied or missing opens nothing. To open the door for agents later, repeat both orders with `8473` alone: the others stay as they were.
+
+**What the container cannot see is who is behind that address.** Until the server forbids two things, these ports are not safe from the other containers: that one of them takes the address of the server, or the one of OikSys, and that one of another network comes in, because Incus hands it over with the address of the server. In Incus, before opening the ports:
+
+```sh
+# On the server. Each container keeps to its own address. The second line is for those that do not follow the profile.
+incus profile device set default eth0 security.ipv4_filtering=true
+for c in $(incus list -f csv -c n); do incus config device set "$c" eth0 security.ipv4_filtering=true 2>/dev/null; done
+# From the other networks of the server nothing comes in.
+incus network acl create only-the-server
+incus network acl rule add only-the-server ingress action=allow source=10.80.10.1/32
+incus network set incusbr0 security.acls=only-the-server security.acls.default.ingress.action=reject security.acls.default.egress.action=allow
+# Every container has to say 1.
+for c in $(incus list -f csv -c n); do echo "$c $(incus config show -e "$c" | grep -c 'security.ipv4_filtering: "true"')"; done
+```
+
+Here the network is `incusbr0`, the profile `default` and the card `eth0`. If the containers are in a project, add `--project` to the orders of the profile and of the containers. A firewall of the server that already refuses what goes from one network to another does the work of the list.
+
+On the server the ports stay on its loopback, where Serve finds them. To send the same addresses to another container, for example to look at a restored copy, repeat the second order with its address.
 
 ## First account and invitations
 
