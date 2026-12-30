@@ -49,7 +49,8 @@ const KINDS = {
     outcomes: { done: "Movida", differs: "La cita ha cambiado", unknown: "Comprueba en Citas si se ha movido", none: "Sin mover" },
   },
   "plane-tasks.copy": {
-    label: "Copia preparada",
+    label: "Copia preparada", compares: true,
+    starts: "Las copias empiezan de cero: no llevan la fecha del original, ni su estado, su prioridad, sus archivos, sus comentarios o el texto de sus pasos.",
     title: (name, n) => phrase`Copiar ${called(name, "una pieza")} a ${n} ${n === 1 ? phrase`cliente` : phrase`clientes`}`,
     things: (n) => count(n, "tarea", "tareas"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "tarea creada", "tareas creadas"),
     yes: (n) => (n === 1 ? "Crear la tarea" : `Crear las ${n} tareas`),
@@ -81,6 +82,7 @@ export default catalogue({
   progress: (made, all) => `${made} de ${all}`,
   nobody: "Sin nadie", noDay: "Sin fecha", until: (day) => `Para ${day}`,
   words: "Texto", hidden: phrase`${agree("Un", "Una")} cliente que ya no ves`,
+  compared: phrase`Lo subrayado cambia de ${agree("un", "una")} cliente a ${agree("otro", "otra")}.`,
   // What does not go to the other side.
   without: {
     name: "Lo que no va",
