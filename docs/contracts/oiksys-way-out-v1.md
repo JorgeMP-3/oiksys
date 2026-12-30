@@ -23,6 +23,8 @@ Handing the key to the application would be one program less, and was ruled out 
 In the tables, **how it is proved** says where: (T) a test of the repository with invented programs, `tests/way-out.test.mjs`, which calls
 the way out directly, without an application; (S) on an installed server, `deploy/server/test/applications.mjs`; (B) in a real browser; (P) with Plane 1.5.1 as published.
 
+The mail of a person goes out by [another program](oiksys-mail-v1.md), in the same place and with the same folders.
+
 ## 1. What an application declares
 
 `servidor.salida`, a new optional field of its [manifest](oiksys-modulo-v1.md#installation-applications). One for each application:
