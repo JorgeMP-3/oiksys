@@ -68,7 +68,7 @@ export function catalogueSnapshot() {
 
 // The real BFF, with Postgres in WASM; Plane (/nexo/me), synthetic. `toolsRoot`: another folder of tools already published
 // (for example, by the kit); `catalogue`: another snapshot of the catalogue.
-export async function bff(t, { rolesMatrix = matrix, tools = true, permission, buildPages = false, dist: built = null, names = {}, toolsRoot: givenRoot = null, catalogue = catalogueSnapshot, collector, search = false, views = false, key = randomBytes(32), now = Date.now, actions = false, signer = null, ownerFetch = null, planeFetch = null, members = {}, projects = () => [], approvals = false, renderFrame, clientsPanel, services = {} } = {}) {
+export async function bff(t, { rolesMatrix = matrix, tools = true, permission, buildPages = false, dist: built = null, names = {}, toolsRoot: givenRoot = null, catalogue = catalogueSnapshot, collector, search = false, views = false, key = randomBytes(32), now = Date.now, actions = false, signer = null, ownerFetch = null, planeFetch = null, wire = null, members = {}, projects = () => [], approvals = false, renderFrame, clientsPanel, services = {} } = {}) {
   const directory = await tempDir(t, "tools-bff-"), toolsRoot = givenRoot ?? join(directory, "herramientas"), dist = built ?? join(directory, "dist");
   if (!givenRoot) await mkdir(toolsRoot);
   if (buildPages) await build(dist); else if (!built) await mkdir(dist);
@@ -90,6 +90,8 @@ export async function bff(t, { rolesMatrix = matrix, tools = true, permission, b
       return permission(personId, tool?.name, toolId, tx);
     } : undefined, catalogue: async () => catalogue(),
     fetchImpl: async (url, options) => {
+      // The connector of the agents (connected-agents.mjs), with its settings in `services`.
+      if (wire && String(url).startsWith(services.agents.origin + "/")) return wire.fetch(url, options);
       if (ownerFetch && String(url).startsWith('http://proxy:8081/')) return ownerFetch(url, options);
       if (planeFetch && ["/nexo/estudio?", "/nexo/resultados?"].some(path => String(url).startsWith(INTERNAL_ORIGIN + path))) return planeFetch(url, options);
       if (url !== INTERNAL_ORIGIN + "/nexo/me?workspace=demo") return new Response("{}", { status: 503 });

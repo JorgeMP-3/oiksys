@@ -62,6 +62,14 @@ export default catalogue({
     plugins: "Para tu puesto", how: "Cómo se instalan", soon: "Más adelante", studio: "Antes necesitas invitación a GitHub, cuenta de Claude y estar en el proyecto de Plane.",
     whatsapp: "WhatsApp", number: (four) => `Número terminado en ${four}`, reads: "Contesta con lo que tú puedes ver. No escribe nada, ni lee adjuntos ni datos de otras personas.", accept: "Dar permiso", revoke: "Quitar el permiso", did: { opt_in: "Permiso dado", revoke: "Permiso quitado" }, failed: "No se ha guardado.", unknown: "No se sabe si se ha guardado. Esto es lo que hay ahora.",
   },
+  // What their agents have read of a client (oiksys.agent-reads.v1). Which text it was is not said, and neither that a client is missing.
+  reads: {
+    title: "Lo último que ha leído", known: (n) => (n === 1 ? "Lo que sabemos" : `Lo que sabemos, ${n} veces`), questions: (n) => (n === 1 ? "Una pregunta" : `Preguntas, ${n} veces`),
+    last: (when) => `la última vez, ${when}`, twin: (program, since) => `${program}, conectado ${since}`,
+    note: "De los últimos 30 días, una línea por día. Solo dice de qué cliente, qué agente y cuándo. Quien administra también lo ve.",
+    none: "Nada en los últimos 30 días, de los clientes que ves ahora. Lo que lea saldrá aquí, y quien administra también lo verá.",
+    older: (n) => `Hay ${n} más de estos 30 días que no caben aquí.`, down: "No se ha podido leer qué ha leído tu agente.",
+  },
   posts: { title: "Qué ve cada puesto", about: "Su menú y lo que puede abrir", pick: "Puesto", menu: "Su menú", opens: "Lo que abre", part: "En parte", not: "Lo que no abre", plugins: "Para su agente", note: "Es el reparto de partida. Quien administra puede haber cambiado algo.", plane: "Dentro de cada sitio, los proyectos los decide Plane." },
   second: { title: "Segundo factor", about: "Un código o una llave, además de la contraseña" },
   stored: { title: "Lo que se guarda de ti", nothing: "Nada", some: (n) => many(n, "dato", "datos"), about: "Tu puesto pedido y lo que elegiste en la interfaz anterior.", rows: { role: "Puesto pedido", department: "Departamento", theme: "Aspecto", background: "Fondo", apps: "Aplicaciones", interests: "Intereses", blocks: "Bloques de Inicio", dismissed: "Sugerencias descartadas" }, remove: "Borrar todo", ask: "¿Borrar lo que se guarda de ti?", text: "También se borra el puesto que has pedido. No cambia lo que puedes ver. No se puede deshacer.", did: "Borrado", failed: "No se ha borrado.", unknown: "No se sabe si se ha borrado. Esto es lo que hay ahora.", none: "No hay nada guardado." },

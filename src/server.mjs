@@ -57,6 +57,7 @@ import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from 
 import { TaskProposals, createProposalService, handleProposal, proposalRoute, proposalsFor } from "./task-proposals.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
+import { AgentReads, agentReadsRoute, handleAgentReads } from "./agent-reads.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
 import { problemError, problemStore } from "./problems.mjs";
 import { API as PROBLEMS, LIMITS as PROBLEM_LIMITS } from "../public/_frame/v1/problems-model.js";
@@ -74,7 +75,7 @@ import HANDED from "../public/_frame/v1/es-handed-in.js";
 import { HandedIn, TRIAL, TURN, accessOf, handedInRoute, handleHandedIn } from "./handed-in.mjs";
 import { PAGE as CONNECTION_PAGE, ToolConnection, connectionReturn, connectionRoute, handleConnection, pageAt } from "./tool-connection.mjs";
 import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, trialNotice, mayUse } from "./tools.mjs";
-import { INSTALLATION, SERVICES, builtNoun } from "./installation.mjs";
+import { INSTALLATION, SERVICES, TIME_ZONE, builtNoun } from "./installation.mjs";
 import { TeamActions } from "./team-actions.mjs";
 
 const COOKIE = "__Host-nexo", FLOW = "__Host-nexo-flow", MCP_FLOW = "__Host-mcp-connect", OIDC = "oidc";
@@ -213,6 +214,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
   const context = new ContextStore(db, permissions, now);
   const requests = new RequestStore(db, permissions, context, permissions.editable, now);
+  const agentReads = new AgentReads(context, TIME_ZONE);
   const problems = problemStore(db, now);
   const contextService = createContextService({ store: context, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
@@ -1433,6 +1435,17 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           } catch (error) {
             if (error instanceof ContextError || (error instanceof OAuthError && [400, 413, 415].includes(error.status)))
               return json(res, error.status, { error: { code: error instanceof ContextError ? error.code : error.status === 400 ? "invalid_request" : error.code }, ...error.extra });
+            throw error;
+          }
+        }
+        // What the agents of the people have read of a client (oiksys.agent-reads.v1).
+        if (agentReadsRoute(path)) {
+          if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          res.setHeader("Cache-Control", "private, no-store");
+          try {
+            return json(res, 200, await handleAgentReads(agentReads, { path, search: url.search, method: req.method, identity, personId: () => ownId(session) }));
+          } catch (error) {
+            if (error instanceof ContextError) return json(res, error.status, { error: { code: error.code } });
             throw error;
           }
         }

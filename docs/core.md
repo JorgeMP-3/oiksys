@@ -31,7 +31,7 @@ Below is how that is carried out. Another agent [tried to prove the first versio
 | **Skills** | How the company does a job well, step by step | Give permission for anything | Not started |
 | **Agents** | Which agents are connected, whose they are, what they may do, and a way to cut them off | Run a person's agent | Each person connects their own, sees it in the portal and cuts it off. It needs neither Plane nor applications. [One command](install.md#the-door-for-agents) opens the door, which starts closed. Agents of the company can already hold permissions |
 | **Requests** | Agents and people of the company ask one another, and a person approves the answer when it matters. What is settled goes to the context | Be a chat between people. Let the agent of somebody give orders to the agent of somebody else | [Built](contracts/oiksys-requests-v1.md) for questions about a client: somebody of the area approves the answer, and it is kept |
-| **Record** | Who did what, person or agent, and what can be undone | Keep the text of conversations | One log for administration. Undo for some changes in Plane and for the links of ads. Which agent read what is known of a client, or a request, is kept in the database, and no page shows it yet |
+| **Record** | Who did what, person or agent, and what can be undone | Keep the text of conversations | One log for administration. Undo for some changes in Plane and for the links of ads. Which agent read what is known of a client, or a question about it, [is there too](contracts/oiksys-agent-reads-v1.md), and each person sees what their own read |
 
 **Agents reach all of it through one door, the connector (MCP),** with the permissions of their person. The portal and the connector give the same answer to the same question.
 
@@ -65,7 +65,7 @@ Marta asks her agent to claim a late payment from a bakery: [the example](idea.m
 | **4. One action** | An agent proposes a change in one application, Marta approves that exact change in the portal, and it is done once. It can be undone where the application allows it |
 | **5. One agent of the company** | It works without a person in front, with its own permissions and somebody who answers for it. What it does is chosen after people have used OikSys |
 
-**Missing from step 1:** the record keeps which agent read an answer, and no page shows it yet. The rest of steps 0, 1 and 2 is built, as [the plan](plan.md#now) says.
+**Steps 0, 1 and 2 are built,** as [the plan](plan.md#now) says. The record says [which agent read an answer](contracts/oiksys-agent-reads-v1.md): to its person, and to whoever administers.
 
 **People try it after step 1,** three of them, for two weeks, without client data. It needs the backups outside the server and the owner's yes to turn it on. What they do decides the order of the rest.
 

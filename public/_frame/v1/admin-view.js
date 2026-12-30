@@ -286,7 +286,8 @@ export function mountAdmin(place, { admin, company, data }) {
       ${doneLine({ done: done && { ...done, title: words.title, problem: done.problem && { ...done.problem, text: problemWords(done.problem) } }, name: words?.name, undo: done?.undo && admin.undo, dismiss: admin.dismiss })}</div>`, place);
     if (opened && now && one) place.querySelector("#ok-admin-title")?.focus({ preventScroll: true });
     if (opened && now) scrollTo(0, 0);
-    if (focus !== seenBefore.focus && focus && !open) focusRow(focus.key);
+    // The two lists of the record are changed with a button, which keeps the focus.
+    if (focus !== seenBefore.focus && focus && !open && view !== "record") focusRow(focus.key);
     Object.assign(seenBefore, { open: one || !side ? now : seenBefore.open, focus });
     askWhatIsAsked();
   }

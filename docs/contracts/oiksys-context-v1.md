@@ -183,7 +183,8 @@ needs what the table above says to read, and also `mcp · leer`.
   person may read, and how many each one has.
 - **No record, no answer.** The permission, the texts and the record are read and written in one transaction. The record keeps
   the person, the connection, the name of the program, the client, the version of each text given and the moment. It never
-  keeps a title, a text or what the agent was asked. A refusal leaves none.
+  keeps a title, a text or what the agent was asked. A refusal leaves none. The person, and whoever administers,
+  [see of which client, which agent and when](oiksys-agent-reads-v1.md).
 
 | Answer | When |
 |---|---|

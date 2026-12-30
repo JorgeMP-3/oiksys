@@ -40,6 +40,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-clientes-v1`](oiksys-bff-clientes-v1.md) | The clients whose ads a person can see | In force |
 | [`oiksys-bff-my-clients-v1`](oiksys-bff-my-clients-v1.md) | Every client a person can see | In force |
 | [`oiksys-context-v1`](oiksys-context-v1.md) | What the company knows of a client: reading, writing, confirming and deleting it, and what the agent of a person gets | In force |
+| [`oiksys-agent-reads-v1`](oiksys-agent-reads-v1.md) | Of which client, which agent read what is known or a question, and when | In force |
 | [`oiksys-requests-v1`](oiksys-requests-v1.md) | Asking another area something about a client, and approving the answer, which becomes one more text of the context | In force: its routes, and the three tools of the agent of a person. The page is being built |
 | [`oiksys-problems-v1`](oiksys-problems-v1.md) | Telling a problem to whoever administers, with a picture, and reading the answer | In force without Incidencias |
 | [`oiksys-bff-my-permissions-v1`](oiksys-bff-my-permissions-v1.md) | What I may do | In force |

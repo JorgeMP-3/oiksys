@@ -57,6 +57,10 @@ The people, the clients and the figures come from [`server.mjs`](server.mjs), wh
 
 On a phone: [the same page at 390 px](../../docs/images/example-tool-mobile.png). The rest of the table is reached by scrolling it sideways.
 
+## What the agents read
+
+Two people have invented agents, and no program is connected: Bea, one, and Luis, two, one of them disconnected. What they read is counted from when the example starts, so the last read of Bea's is always of that day ([`agents.mjs`](agents.mjs)). [As Bea](http://localhost:4393/next/perfil/?ver=agente&rol=accounts), of Cuentas, see hers in «Tu agente». [As Olga](http://localhost:4393/equipo/?ver=registro&abre=agentes&rol=admin), see everybody's in «Registro».
+
 ## Hand in a tool
 
 `pnpm start` also opens a stand-in for GitHub on this computer, at <http://localhost:4390>, where the kit of this repository hands in its tools. Nothing goes to GitHub, and nobody needs an account. Set `OIKSYS_EXAMPLE_REPOSITORIES_PORT` for another port. What is handed in and published is lost when the example stops.

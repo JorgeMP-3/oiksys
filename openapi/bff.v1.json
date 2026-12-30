@@ -11325,6 +11325,159 @@
         ]
       }
     },
+    "/api/bff/v1/agent-reads": {
+      "get": {
+        "operationId": "agent.ownReads",
+        "summary": "What the agents of the person have read of the clients that they read now",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "A record for the person in front of the portal. No agent and no service gets it.",
+        "parameters": [
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "description": "Only that agent, by the identifier of its connection",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "client",
+            "in": "query",
+            "required": false,
+            "description": "Only that client",
+            "schema": {
+              "type": "string",
+              "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One line for each day, agent and client of the last thirty days, the last one first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schema_version",
+                    "days",
+                    "total",
+                    "lines"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.agent-reads.v1"
+                    },
+                    "days": {
+                      "const": 30
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "How many lines there are, when not all of them go out"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "day",
+                          "agent",
+                          "client",
+                          "known",
+                          "questions",
+                          "last_at"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "The day in the time zone of the company"
+                          },
+                          "agent": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "program"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "program": {
+                                "type": "string",
+                                "description": "The name that the agent gave itself"
+                              }
+                            }
+                          },
+                          "client": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "known": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "How many times it read what is known of the client"
+                          },
+                          "questions": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "How many times it was given a question about the client"
+                          },
+                          "last_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "A guest, or somebody who is not in OikSys"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "It cannot be read: never an empty answer"
+          }
+        }
+      }
+    },
     "/api/bff/v1/agents": {
       "get": {
         "operationId": "agent.listOwn",
@@ -11799,6 +11952,246 @@
           },
           "503": {
             "description": "The connector does not answer: it is not known"
+          }
+        }
+      }
+    },
+    "/api/admin/agent-reads": {
+      "get": {
+        "operationId": "agent.allReads",
+        "summary": "What everybody's agents have read of the clients that whoever administers reads",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "A record for the person in front of the portal. No agent and no service gets it.",
+        "parameters": [
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "description": "Only that agent, by the identifier of its connection",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "client",
+            "in": "query",
+            "required": false,
+            "description": "Only that client",
+            "schema": {
+              "type": "string",
+              "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One line for each day, agent and client of the last thirty days, the last one first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schema_version",
+                    "days",
+                    "total",
+                    "lines",
+                    "agents",
+                    "clients"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.agent-reads.v1"
+                    },
+                    "days": {
+                      "const": 30
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "How many lines there are, when not all of them go out"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "day",
+                          "agent",
+                          "client",
+                          "known",
+                          "questions",
+                          "last_at",
+                          "person"
+                        ],
+                        "properties": {
+                          "day": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "The day in the time zone of the company"
+                          },
+                          "agent": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "program"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "program": {
+                                "type": "string",
+                                "description": "The name that the agent gave itself"
+                              }
+                            }
+                          },
+                          "client": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "known": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "How many times it read what is known of the client"
+                          },
+                          "questions": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "How many times it was given a question about the client"
+                          },
+                          "last_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "person": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "display_name"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "display_name": {
+                                "type": "string",
+                                "description": "Empty when there is none, or when it holds an address"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "agents": {
+                      "type": "array",
+                      "description": "Those there are to choose from, whatever was chosen",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "program",
+                          "person",
+                          "last_at"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "program": {
+                            "type": "string"
+                          },
+                          "person": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "display_name"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "display_name": {
+                                "type": "string",
+                                "description": "Empty when there is none, or when it holds an address"
+                              }
+                            }
+                          },
+                          "last_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "clients": {
+                      "type": "array",
+                      "description": "Those there are to choose from, whatever was chosen",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Somebody who does not administer, or a guest"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "It cannot be read: never an empty answer"
           }
         }
       }
