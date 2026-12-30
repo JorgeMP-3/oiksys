@@ -88,7 +88,7 @@ clients.subscribe(() => {
   const one = clients.client();
   if (!began && clients.state().list.kind === "ready") { began = true; if (one) context.back(one.id); }
   context.seen(one?.id);
-  if (one) asking.seen(one.id, clients.said(one.id, "context"));
+  asking.seen(one?.id ?? null, one && clients.said(one.id, "context"));
   if (one && has("context")) proposed.seen(one.id);
 });
 show();
