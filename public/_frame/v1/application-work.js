@@ -91,14 +91,16 @@ export function worksOf(body, { endpoint, href }) {
 }
 
 /**
- * Writes the name of each person in what is shown (docs/contracts/oiksys-bff-people-v1.md). What waits for it does not wait long:
+ * Writes the name and the photo of each person in what is shown (docs/contracts/oiksys-bff-people-v1.md). What waits for it does not wait long:
  * without the names it says what is asked, and not who.
  * @param {(url: string, o?: object) => Promise<any>} read
- * @param {{ person: { id: string, name: string } | null, before?: { person: { id: string, name: string } | null } | null }[]} shown
+ * @param {{ person: { id: string, name: string, photo?: object | null } | null, before?: { person: { id: string, name: string } | null } | null }[]} shown
  */
 export async function namePeople(read, shown) {
   const people = shown.flatMap(({ person, before }) => [person ?? [], before?.person ?? []].flat()), ids = [...new Set(people.map(({ id }) => id))].sort(), asked = [];
   for (let from = 0; from < ids.length; from += MOST) asked.push(read("/api/bff/v1/people?ids=" + ids.slice(from, from + MOST).join(), { timeout: LATE }).then((body) => (Array.isArray(body?.people) ? body.people : []), () => []));
-  const names = new Map((await Promise.all(asked)).flat().map((one) => [one?.id, line(one?.name, LONG.title)]));
-  for (const person of people) person.name = names.get(person.id) ?? "";
+  const known = new Map((await Promise.all(asked)).flat().map((one) => [one?.id, one]));
+  for (const person of people) { const one = known.get(person.id); person.name = line(one?.name, LONG.title); person.photo = photoOf(one?.photo, person.id); }
 }
+/** The photo that a read of the portal gives beside a name, or null: only its own address (oiksys-photos-v1.md). */
+export const photoOf = (photo, id) => (typeof photo?.src === "string" && photo.src.startsWith(`/api/bff/v1/people/${id}/photo/`) && side(photo.width) && side(photo.height) ? { src: photo.src, width: photo.width, height: photo.height } : null);

@@ -1,0 +1,28 @@
+/* OikSys frame v1 · what Inicio and the page of a client share: faces (faces.js) and the work seen (wall.js). Only tokens: the look
+   is the one of tokens.css, in its two modes. The guide of the design is in .agents/skills/oiksys-design. */
+
+/* ── A person, and an agent with the face of its person ─────────────────── */
+.ok-work .ok-face { position: relative; display: inline-grid; flex: none; place-items: center; width: var(--s); height: var(--s); border-radius: 50%; overflow: hidden; background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); font: 700 calc(var(--s) * 0.38) / 1 var(--ok-font); letter-spacing: -0.02em; word-spacing: 0; }
+.ok-work .ok-face > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--ok-surface-2); }
+.ok-work :is(.ok-face, .ok-agent).is-s { --s: 1.5rem; }
+.ok-work :is(.ok-face, .ok-agent).is-m { --s: 2.25rem; }
+.ok-work :is(.ok-face, .ok-agent).is-l { --s: 3rem; }
+.ok-work .ok-agent { position: relative; display: inline-grid; flex: none; place-items: center; width: var(--s); height: var(--s); background: var(--ok-accent); color: var(--ok-on-accent); }
+.ok-work .ok-agent > svg { height: 72%; fill: currentColor; }
+.ok-work .ok-agent > .ok-face { position: absolute; right: -0.4rem; bottom: -0.4rem; --s: 1.25rem; box-shadow: 0 0 0 2px var(--ok-around, var(--ok-surface)); }
+
+/* ── The work: whole, in rows of one height that fill the width ─────────── */
+.ok-work .ok-shot { display: block; width: 100%; height: auto; background: var(--ok-surface-2); object-fit: contain; }
+.ok-work .ok-shot.is-none { display: grid; align-content: end; padding: 0.75rem; color: var(--ok-fg-2); font-size: var(--ok-t-body); }
+.ok-work .ok-wall { --rh: 10.625rem; display: flex; flex-wrap: wrap; gap: 1.625rem 1rem; }
+.ok-work .ok-wall::after { content: ""; flex: 8 1 0; }
+.ok-work .ok-wall > li { flex: var(--r) 1 calc(var(--r) * var(--rh)); min-width: 0; max-width: calc(var(--r) * var(--rh) * 1.86); }
+.ok-work .ok-wall a { display: block; color: var(--ok-fg); text-decoration: none; }
+.ok-work .ok-wall .ok-shot { aspect-ratio: var(--r); height: auto; }
+.ok-work .ok-wall b { display: block; margin-top: 0.625rem; font-size: var(--ok-t-lead); font-weight: 660; line-height: 1.25; letter-spacing: -0.008em; overflow-wrap: anywhere; }
+.ok-work .ok-wall small { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.1875rem; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.3; }
+.ok-work .ok-wall a:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
+.ok-work .ok-wall a:hover .ok-shot { outline: 2px solid var(--ok-accent); outline-offset: 2px; }
+@media (min-width: 105rem) { .ok-work .ok-wall { --rh: 14.6875rem; } .ok-work .ok-wall small { font-size: var(--ok-t-lead); } }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) { .ok-work .ok-wall { --rh: 14.0625rem; } .ok-work .ok-wall.is-large { --rh: 20rem; } .ok-work .ok-wall b { font-size: 1.125rem; } }
+@media (max-width: 51.24rem) { .ok-work .ok-wall { --rh: 8.75rem; gap: 1.25rem 0.75rem; } }
