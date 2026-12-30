@@ -21,7 +21,7 @@ export async function givePermission(page, thing, clients = null, actions = []) 
  * @param {{ origin: string, name: string, step?: (label: string) => void, capture?: (page: object, kind: string) => Promise<void> }} o
  */
 export async function firstClient(page, { origin, name, step = () => {}, capture }) {
-  const start = page.locator("#ok-g-start + ul"), none = page.locator(".ok-none"), seen = page.locator(".ok-client").getByText(name, { exact: true });
+  const start = page.locator("#ok-g-start + ul"), none = page.locator(".ok-none"), seen = page.locator(".ok-client, .ok-theirs li").getByText(name, { exact: true }); // In Clientes and in Inicio.
   const go = async (path, ready) => { await page.goto(origin + path); await ready.waitFor(); };
   step("add the first client from Inicio");
   await start.waitFor();

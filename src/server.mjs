@@ -841,7 +841,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // A restart can change the set of installed modules since the static build, and the company the menu of a role.
       const dynamicRoles = path === "/roles.json" && (CONFIGURED.length || company.live().id > 1);
       const data = dynamicRoles ? Buffer.from(publicRoles(matrix)) : asset?.data ?? await readFile(file);
-      if (session && extname(file) === ".html" && data.includes("<!--ok:menu-->")) {
+      if (session && extname(file) === ".html" && data.includes("<!--ok:data-->")) {
         if (data.includes("<!--ok:box-->")) return errorPage(req, res, 404); // half a page: the server fills it in
         if (session.tokens.provider === "sonda") return res.writeHead(403).end();
         const page = await pageOf(session);
@@ -2215,7 +2215,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // The pruning of the notices of Eventos goes here, without looking at the flag: when it is off, what was received
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
-    notices?.drain().catch(() => {});
+    notices?.drain().catch(() => {}); proposedTexts.prune().catch(() => {});
     changes?.prune().catch(() => {}); changes?.follow().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
   // What somebody had said yes to goes on when the portal opens again.

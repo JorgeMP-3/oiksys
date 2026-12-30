@@ -7,7 +7,7 @@ import { catalogue, agree, phrase } from "./client-words.js";
 export default catalogue({
   frame: {
     nav: "Principal", more: "Más", tabs: "Secciones", crown: "OikSys y tu cuenta", skip: "Saltar al contenido", home: (name) => (name ? `OikSys, ${name}. Ir a Inicio` : "OikSys. Ir a Inicio"),
-    all: "Menú completo", allShort: "Menú", search: "Buscar", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Aspecto", person: "Tu cuenta",
+    all: "Menú completo", allShort: "Menú", applications: "Aplicaciones", agent: "Tu agente", search: "Buscar", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Aspecto", person: "Tu cuenta",
     offline: "Necesitas conexión para abrir esta página.",
     unread: "No se ha podido volver a leer esta pantalla.", back: (page) => `Volver a ${page}`, views: "Vistas", entryDown: "No disponible",
   },
@@ -19,16 +19,15 @@ export default catalogue({
     handover: "Traspaso preparado", to: (person) => `De tu cuenta a la de ${person}`,
     handoverNote: "Si apruebas, la tarea pasará a esa persona en Plane y saldrá de tu lista. Seguirá abierta. El agente solo ha preparado el cambio.",
     agent: (name, verified) => `Agente · ${verified ? "" : "Nombre sin comprobar · "}«${name}»`,
-    assign: "Pasar la tarea", label: "Cierre preparado", by: "Lo preparó", revision: "Última modificación", change: "Cambio en Plane",
+    assign: "Pasar la tarea", label: "Terminar la tarea", by: "Lo preparó", revision: "Última modificación", change: "Cambio en Plane",
     from: (state) => `De «${state}» a terminada`, program: (who, when) => `${who} · ${when}`,
     note: "Si apruebas, la tarea quedará terminada en Plane para todo el equipo, con tu nombre. El agente solo ha preparado el cambio.",
     approve: "Terminar la tarea", discard: "Descartar", busy: "Un momento…",
   },
   home: {
     views: { mine: "Te toca", arrived: "Avisos" },
-    groups: { first: "Lo primero", today: "Hoy", week: "Esta semana", later: "Más adelante", unconfirmed: "Sin confirmar", undated: "Sin fecha", shared: "Con otros clientes" },
-    // Whose things are seen. Two with the same name are told apart by the end of their reference.
-    reading: "Leyendo el resto…", which: { one: "Lo de un cliente", unread: phrase`El cliente ${agree("elegido", "elegida")}`, all: "Todos los clientes", label: "Ver lo de un cliente", ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
+    // Two clients with the same name are told apart by the end of their reference.
+    which: { ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
     sources: { tasks: "Tarea", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Para publicar", requests: "Pregunta", problems: "Problema", handed: "Herramienta" }, aTool: "Herramienta",
     told: { told: (who) => `Lo cuenta ${who}`, asked: (who) => `La pide ${who}`, answered: (who) => `${who} te ha contestado`, solved: (who) => `${who} lo da por resuelto`, reopened: (who) => `${who} lo ha abierto otra vez` },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", code: "En Plane" },
@@ -60,7 +59,7 @@ export default catalogue({
     // Of what nobody has confirmed only the oldest are in sight: how many are left, and what becomes of the ones that do not come yet.
     unconfirmed: { more: "Ver más", left: (n) => (n === 1 ? "queda 1" : `quedan ${n}`), rest: (n) => `${n === 1 ? "Hay 1 más. Sale" : `Hay ${n} más. Salen`} aquí según confirmas estos textos.` },
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
-    missingNames: { proposals: "las tareas que han preparado tus agentes", changes: "los cambios que han preparado tus agentes", tasks: "tus tareas", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", requests: "las preguntas del equipo", context: "los cambios de «Lo que sabemos»", unconfirmed: "lo que está sin confirmar", handed: "las herramientas entregadas", problems: "los problemas que se cuentan en Ayuda" },
+    missingNames: { proposals: "las tareas que han preparado tus agentes", changes: "los cambios que han preparado tus agentes", tasks: "tus tareas", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", requests: "las preguntas del equipo", context: "los cambios de «Lo que sabemos»", unconfirmed: "lo que está sin confirmar", proposed: "lo que proponen tus agentes de tus clientes", handed: "las herramientas entregadas", problems: "los problemas que se cuentan en Ayuda" },
     left: (n) => (n === null ? "" : n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
     older: (n) => (n ? `Ver ${plural(n, "conversación más antigua", "conversaciones más antiguas")}` : "Ver conversaciones más antiguas"), olderDown: "No se han podido traer las más antiguas.", allInPlane: (n) => (n ? `Ver todos en Plane: hay ${n} más sin leer` : "Ver todos en Plane"), seen: "Vistos",
     held: { mine: (n, late, urgent = 0) => {
@@ -80,6 +79,8 @@ export default catalogue({
     access: { integrated: "OikSys decide quién entra.", connected: "El otro programa decide quién entra y comparte datos con OikSys.", link: "OikSys solo abre el programa." },
     linksDown: "No se han podido leer los enlaces del equipo.",
     noTools: "Todavía no tienes ninguna. Quien administra da el permiso de usar cada una.", toolsDown: "Tus herramientas no se han podido leer ahora.", toolsAgain: "Reintentar" },
+  // A piece of work, wherever it is seen (wall.js).
+  piece: { none: "Sin vista previa" },
   clients: {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",

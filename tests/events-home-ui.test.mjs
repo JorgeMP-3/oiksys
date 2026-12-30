@@ -105,11 +105,12 @@ test("Inicio with notices of Eventos: Ana sees her client with its link to the C
   const anaView = await home(ana), block = anaView.page.locator('[data-key^="clients:"]');
   await block.first().waitFor({ state: "visible" });
   assert.equal(await block.count(), 1, "grouped: one client and one kind");
-  assert.equal(await block.locator('a[href="/crm/"]').count(), 1);
+  await block.locator(".ok-row-main").click();
+  assert.equal(await anaView.page.locator('.ok-lead a[href="/crm/"]').count(), 1);
   const text = await block.innerText();
   assert.match(text, /Resultados del CRM actualizados \(2\)/);
   assert.match(text, /Óptica Nortelia/);
-  assert.match(text, /\d{2}:\d{2}|ayer/);
+  assert.match(text, /\d{1,2}:\d{2}|ayer|[Hh]ace|[Aa]hora/);
   assert.doesNotMatch(await anaView.page.locator("[data-ok-home]").innerText(), /Hotel del Sur/);
   // A screenshot to review the design (outside the repository): EVENTOS_UI_CAPTURAS=<directory>.
   if (process.env.EVENTOS_UI_CAPTURAS) { await block.scrollIntoViewIfNeeded(); await anaView.page.screenshot({ path: join(process.env.EVENTOS_UI_CAPTURAS, "inicio-ana.png") }); }

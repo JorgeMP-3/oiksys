@@ -79,17 +79,19 @@ test("Inicio asks for the names of the clients and of the people at the same tim
   assert.deepEqual(await rows(() => { throw new Error("down"); }), ["Obrador", "", "espera tu visto bueno"]);
 });
 
-test("the block of a client brings its pieces, seen, and its lines in words when one is not right", async () => {
+test("the block of a client brings its pieces, seen, and its lines in words when none is right", async () => {
   const client = { id: "cl_1" }, items = [{ label: "Por aprobar", text: "Cartel de Reyes" }], block = { id: "app:pieces", endpoint: "/api/pieces/v1/client", href: "/pieces/" };
   const work = [{ ...item, state: "Por aprobar" }, { id: "p/2", title: "10:00 · Primera reunión", time: "10:00", due: "2026-01-02", state: "Última cita", done: true, text: "Fue bien" }];
   const read = async (more) => clientReads({ blocks: [block], read: async (url) => (url.startsWith("/api/bff/v1/people") ? { people: [{ id: MAKER, name: "Nora" }] } : { schema_version: "oiksys-work.v1", client_id: "cl_1", items, ...more }) }).block("app:pieces").read(client);
   const found = await read({ work, more: 3 });
   assert.deepEqual([found.kind, found.items, found.more], ["ready", items, 3]);
   assert.deepEqual(found.work, [
-    { id: "p1", name: "Cartel de Reyes", hour: "", picture, person: { id: MAKER, name: "Nora" }, asks: "espera tu visto bueno", since: item.since, before: null, state: "Por aprobar", done: false, due: "2026-12-31", text: "", href: "/pieces/?item=p1" },
+    { id: "p1", name: "Cartel de Reyes", hour: "", picture, person: { id: MAKER, name: "Nora", photo: null }, asks: "espera tu visto bueno", since: item.since, before: null, state: "Por aprobar", done: false, due: "2026-12-31", text: "", href: "/pieces/?item=p1" },
     { id: "p/2", name: "Primera reunión", hour: "10:00", picture: null, person: null, asks: "", since: null, before: null, state: "Última cita", done: true, due: "2026-01-02", text: "Fue bien", href: "/pieces/?item=p%2F2" }]);
   // One of before, or with something that cannot be a piece: the block is what it was.
-  for (const wrong of [undefined, null, "x", [], [null], [{ ...item }], [{ ...item, state: " " }], [{ ...work[0], id: 7 }], [work[0], work[0]], [{ ...work[0], title: "" }]]) assert.deepEqual(await read({ work: wrong, more: 3 }), { kind: "ready", items }, JSON.stringify(wrong));
+  for (const wrong of [undefined, null, "x", [], [null], [{ ...item }], [{ ...item, state: " " }], [{ ...work[0], id: 7 }], [{ ...work[0], title: "\u3164" }]]) assert.deepEqual(await read({ work: wrong, more: 3 }), { kind: "ready", items }, JSON.stringify(wrong));
+  // One that is not right does not hide the others.
+  assert.deepEqual((await read({ work: [work[0], { ...work[0] }, { ...work[1], state: "" }, null, work[1]] })).work.map(({ id }) => id), ["p1", "p/2"]);
   assert.deepEqual([-1, "3", 1.5, null].map((more) => worksOf({ work, more }, block).more), [0, 0, 0, 0]);
   assert.equal(shownOf(work[0], block.endpoint).picture.src, picture.src);
 });
@@ -115,6 +117,24 @@ test("the answers of an item are all right or none is offered, and the row stays
   }
   for (const revision of [undefined, null, "", " ", 1.5, {}, "a".repeat(201)]) assert.deepEqual(answersOf({ answers, revision }), [], String(revision));
   assert.equal(answersOf({ answers, revision: 0 }).length, 2);
+});
+
+test("what cannot be seen is not something said, and a drawing of several is one", () => {
+  for (const nothing of ["\u3164", "\u2800\u2800", "\u200d", "\u0301\u0301"]) assert.deepEqual([shows({ asks: nothing }).asks, shows({ picture: { ...picture, alt: nothing } }).picture], ["", null], JSON.stringify(nothing));
+  assert.equal(shows({ asks: "e" + "\u0301".repeat(79) }).asks, "e" + "\u0301".repeat(4));
+  const family = "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}";
+  assert.equal(shows({ asks: `${family} fin\u200dal` }).asks, `${family} fin al`);
+  assert.equal(answersOf({ revision: 1, answers: [{ ...answers[0], about: `Queda «${family}.jpg».` }] })[0].about, `Queda «${family}.jpg».`);
+});
+
+test("a picture that was left out takes the answers with it, and an item that brought none keeps them", () => {
+  const of = (change) => rowsOf({ ...item, revision: 2, answers, ...change })[0];
+  for (const wrong of [{ ...picture, src: "https://evil.example/a" }, { ...picture, width: 0 }, { ...picture, height: 90_000 }, { ...picture, alt: "" }, "x"]) {
+    const row = of({ picture: wrong });
+    assert.deepEqual([row.shows.picture, row.answering, pressOf(row, "approve")], [null, undefined, { lacks: "row" }], JSON.stringify(wrong));
+  }
+  for (const none of [undefined, null]) assert.ok(pressOf(of({ picture: none }), "approve").press);
+  assert.deepEqual([pressOf(null, "approve"), pressOf(of({}), "other")], [{ lacks: "row" }, { lacks: "row" }]);
 });
 
 test("nobody answers about a picture that they have not seen, nor without the words that it needs, and the same press is one", () => {

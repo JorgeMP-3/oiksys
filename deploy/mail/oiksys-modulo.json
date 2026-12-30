@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "mail",
   "tipo": "aplicacion",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "titulo": "Buzón",
   "descripcion": "Lee tu correo con tu agente, revisa su respuesta y envíala desde tu buzón.",
   "ruta": "/buzon/",
