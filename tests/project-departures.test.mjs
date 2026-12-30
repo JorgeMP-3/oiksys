@@ -84,13 +84,18 @@ test("a check follows exactly the active client, project, person and current adm
   assert.equal((await owner(check)).status, 409);
   plane.projects[bookshop].left = [hugoThere];
   await owner({ ...check, id: next.id });
-  assert.deepEqual((await owner()).projects, []);
+  assert.ok((await owner()).projects[0].failed);
   assert.ok(plane.asked.slice(start).every(one => one.method === "GET"));
 
   // Without a verified ID, an administrator could simply have named a different email.
   await give(HUGO, "*");
   plane.projects[bookshop].left = [];
   plane.people.find(one => one.id === hugoThere).email = "hugo.olmo@example.test";
+  assert.deepEqual(await owner(preview(HUGO, book)), { status: 200, member: null });
+  const previous = "00000002-0000-4000-8000-000000000044";
+  plane.people.push({ id: previous, name: "Hugo", email: "hugo@example.test", active: false });
+  plane.projects[bookshop].members[previous] = 15;
+  plane.projects[bookshop].left = [previous];
   assert.deepEqual(await owner(preview(HUGO, book)), { status: 200, member: null });
   await give(HUGO, [other.id]);
   const [unverified] = (await owner()).projects;
@@ -103,7 +108,7 @@ test("a check follows exactly the active client, project, person and current adm
   await give(ANA, [other.id]);
   assert.equal((await restricted(confirm)).status, 409);
   assert.equal((await owner({ ...confirm, checked: still.checked - 1 })).status, 409);
-  plane.projects[bookshop].left = [hugoThere];
+  plane.projects[bookshop].left = [previous, hugoThere];
   assert.equal((await owner(confirm)).status, 200);
   assert.equal((await owner(confirm)).status, 409);
   const closed = await owner();
@@ -121,6 +126,14 @@ test("a check follows exactly the active client, project, person and current adm
   const unknown = await account();
   assert.ok(unknown.failed);
   assert.equal(unknown.finished, null);
+  // Simulate the automatic closures written between upgrades. Earlier human receipts survive.
+  await db.run("UPDATE departure_checks SET finished_by='auto',failed_since=NULL WHERE program='plane'");
+  await db.run("UPDATE project_departures SET checked_at=1,finished_at=1 WHERE person=$1", [ANA]);
+  await db.run("DELETE FROM schema_migrations WHERE version=57");
+  const { migrate } = await import("../src/db.mjs");
+  assert.deepEqual(await migrate(db), [57]);
+  assert.deepEqual(await account(), unknown);
+  assert.ok((await owner()).projects.find(one => one.person === ANA).failed);
   const record = { action: "confirm", event: exit.event, checked: unknown.checked };
   assert.equal((await owner({ ...record, checked: record.checked - 1 })).status, 409);
   plane.people.find(one => one.id === hugoThere).active = false;

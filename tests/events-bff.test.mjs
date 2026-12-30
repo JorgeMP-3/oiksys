@@ -248,7 +248,7 @@ test("migration 17: keeps existing deliveries and admits the same event through 
   const insert = `INSERT INTO eventos_avisos (id, suscripcion, tipo, version_tipo, cliente, ref, entidad_id, secuencia,
     detalle, mostrar, ocurrido_en, recibido_en) VALUES ($1, $2, $3, 1, NULL, '{}', $4, NULL, '{}', false, $5, $5)`;
   await db.run(insert, [ev.id, "bff-inicio-anuncios", ev.tipo, ev.entidad.id, NOW]);
-  assert.deepEqual(await migrate(db), [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]);
+  assert.deepEqual(await migrate(db), [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57]);
   await db.run(insert, [ev.id, "bff-inicio-crm", ev.tipo, ev.entidad.id, NOW]);
   await assert.rejects(db.run(insert, [ev.id, "bff-inicio-crm", ev.tipo, ev.entidad.id, NOW]));
   assert.deepEqual((await db.query("SELECT suscripcion FROM eventos_avisos WHERE id=$1 ORDER BY suscripcion", [ev.id]))

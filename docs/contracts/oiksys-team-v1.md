@@ -168,7 +168,7 @@ A known active member, stale attempt or repeated confirmation gets 409. This rec
 The immutable receipt includes the administrator ID, name and time. It is never credited to Plane.
 The workspace program returns `finished: {id, name, at}`. The project moves from `projects` to `confirmedProjects`
 with the same receipt while that withdrawal is still current and visible. Later withdrawals never reuse a receipt.
-The upgrade reopens earlier automatic closures once, since they could have relied on an unmatched email.
+The upgrade rechecks earlier automatic closures, including those since step 55. They did not record whether the account ID was known. Manual confirmations are preserved.
 
 ## Taking one client away
 

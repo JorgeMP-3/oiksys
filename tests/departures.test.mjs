@@ -71,7 +71,8 @@ test("an exit survives a lost answer, a changed list and an unavailable Plane, n
   const hugo = plane.people.find(one => one.id === hugoThere);
   hugo.active = false;
   await owner(path, check);
-  assert.equal((await read()).finished.id, OWNER);
+  assert.ok((await read()).failed);
+  assert.equal((await read()).finished, null, "an inactive account with the named email is inconclusive");
 
   await db.run("UPDATE identities SET name='Hugo Olmo' WHERE user_id=$1", [ANA]);
   await order("desactivar", ANA);
@@ -80,6 +81,9 @@ test("an exit survives a lost answer, a changed list and an unavailable Plane, n
   assert.equal(other.user_id, ANA);
   assert.ok(program(other, "Library"));
   assert.ok(!program(other, "Slack").finished);
+  plane.people[1].active = false;
+  await owner(path, { ...check, event: other.event });
+  assert.equal(program((await lines())[0], "Plane").finished.id, OWNER, "a verified inactive account is out");
   assert.notEqual((await member("/api/admin/roles")).status, 200);
   assert.notEqual((await member("/api/bff/v1/my-clients")).status, 200);
   assert.equal((await order("activar")).resultado, true);
