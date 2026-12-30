@@ -79,7 +79,9 @@ Whoever installs reads it too.
 
 ### A personal reply
 
-The only action with `por_cliente: false` is [mail.reply@1](oiksys-mail-v1.md#preparing-a-reply). It requires `servidor.correo`, leaves through the mail service, has no `salida` or project, and takes exactly two strings, `ref` and `text`. It needs no client permission. It needs both mail permissions (`leer` and `responder`), a writing agent and both original grants. A fresh grant cannot revive a draft. It has one part, with `client: null`, `reply: {from, to, check, ready}` and the complete text. The agent gets the name of the operation as subject and an empty client list.
+The only action with `por_cliente: false` is [mail.reply@1](oiksys-mail-v1.md#preparing-a-reply). It requires `servidor.correo`, leaves through the mail service, has no `salida` or project, and takes exactly two strings, `ref` and `text`. It needs no client permission. It needs both mail permissions (`leer` and `responder`), a writing agent and both original grants. A fresh grant cannot revive a draft. It has one part, with `client: null`, `reply: {from, to, check, received_at, ready}` and the complete text. The agent gets the name of the operation as subject and an empty client list.
+
+`reply.received_at` is the original message's arrival in UTC. It is included in `seen` and the seal. The proposal's own `at` is when the agent prepared the answer. Older proposals without an arrival time have `received_at: null` and `ready: false`. Their drafts can be discarded but cannot be approved.
 
 ## 2. Consent and preparation
 

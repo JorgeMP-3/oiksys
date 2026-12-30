@@ -1,5 +1,5 @@
 // A reply inside the existing decision in Inicio. Neither address is editable or shortened.
-import { html } from "./lib/lit-html.js";
+import { html, nothing } from "./lib/lit-html.js";
 
 export function replyResult(part, words) {
   if (part.outcome?.[0] === "done") return words.done();
@@ -11,6 +11,7 @@ export function mailReply(list, words, changes, disabled) {
   const [{ reply, text }] = list.parts;
   const edit = list.state === "prepared" && reply.ready;
   return html`<section class="ok-mail-reply">
+    ${reply.received ? html`<p>${words.received} <time datetime=${reply.received_at} title=${reply.received}>${reply.received}</time></p>` : nothing}
     <p>${words.to} <strong><bdi dir="ltr">${reply.to}</bdi></strong></p>
     <p class="ok-meta">${words.check[reply.check]}</p>
     <p>${words.from} <bdi dir="ltr">${reply.from}</bdi></p>

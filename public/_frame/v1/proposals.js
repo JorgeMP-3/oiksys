@@ -136,7 +136,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
       ${mailReply(list, kind, changes, doing || off)}
       ${wrong}
       ${state === "approved" && !held ? nothing : html`<footer class="ok-change-foot">
-        ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : part.reply.ready === false ? kind.offline : kind.will(all, where)}</p>` : nothing}
+        ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : part.reply.ready === false ? kind.offline(part.reply) : kind.will(all, where)}</p>` : nothing}
         <div class="ok-known-do">${held ? quiet(T.undo, "undo") : waits ? html`${part.reply.ready === false ? nothing : first(kind.yes(all), "approve", doing || off)}${quiet(T.discard, "discard")}` : first(T.understood, "read")}</div>
       </footer>`}
     </article>`;
