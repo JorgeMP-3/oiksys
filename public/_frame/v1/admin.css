@@ -104,6 +104,8 @@
 .adm-exits .ok-more-of { margin-inline: 0; }
 .adm-exits .ok-todos, .adm-exit { overflow-wrap: anywhere; }
 .adm-exits .ok-todos b a, .adm-exit .ok-todos b a { color: var(--ok-link); }
+.adm-confirm summary { cursor: pointer; color: var(--ok-link); padding-block: 0.5rem; }
+.adm-confirm .ok-btn { margin-top: 0.5rem; white-space: normal; }
 .adm-exit p { margin: 0 0 0.75rem; }
 .adm-program { display: grid; gap: 0.75rem; max-width: 32rem; margin-block: 0.75rem; }
 .adm-program label { display: grid; gap: 0.25rem; font-size: var(--ok-t-small); }
