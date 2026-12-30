@@ -37,6 +37,10 @@ test("only the installed company reader can check active IDs without a person", 
   assert.equal((await get(list, "other")).status, 403);
   assert.equal((await get(list.replace("adverts", "plane-tasks"), "plane-tasks")).status, 403);
   assert.equal((await get("clientes?app=adverts&accion=leer&con=proyectos&persona=" + person)).status, 403);
+  // An application asks for itself whether there is somebody else, and here there is one person.
+  const alone = await get("clientes?app=adverts&accion=leer&con=otros&persona=" + person);
+  assert.deepEqual([alone.status, (await alone.json()).otros], [200, []]);
+  assert.equal((await get("clientes?app=adverts&accion=leer&con=otros&persona=" + person, "other")).status, 403);
   const said = await (await get("personas/" + person)).json();
   assert.equal(said.user_id, person);
   assert.ok(!("name" in said) && !("agents_generation" in said));
