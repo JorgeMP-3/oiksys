@@ -137,8 +137,9 @@ the client's name. The response has `operation`, `status` and `items`. Each item
 unreadable response gives 503. Hidden and absent operations give the same 404. Extra inputs give 400.
 
 Before delivery the portal checks access again. A changed client set or link discards the entire response.
-It records time, person, connection, operation and the selected client IDs in the append-only `oiksys_app_reads`,
-without any task words. Failure to record stops delivery.
+It records time, person, connection, the name of the program, operation and the selected client IDs in the append-only `oiksys_app_reads`,
+without any task words. Failure to record stops delivery. A read made to [prepare a change](oiksys-task-proposals-v1.md) has the operation of that
+change, because the agent does not get it. Its person and whoever administers [see the rest](oiksys-agent-reads-v1.md#what-it-asked-an-application-for).
 
 ## The way out
 
