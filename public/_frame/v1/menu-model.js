@@ -40,8 +40,8 @@ export function readableApps(body) {
 // What sits above the areas, and each area with its applications, in the order shown. Grouping is presentation
 // only: the entry IDs are those of the role matrix. A section that is in none of these lists (a department that
 // stops being «soon») goes to the top, so nothing the v1 rail shows is ever missing here.
-export const TOP = ["home", "plan"];
-export const AREAS = [{ id: "studio", entries: ["studio", "webs"] }, { id: "paid", entries: ["paid", "ads", "boards", "results", "crm"] }];
+export const TOP = ["home"];
+export const AREAS = [{ id: "studio", entries: ["webs"] }, { id: "paid", entries: ["ads", "boards", "crm"] }];
 export const FOOT = ["administration"];
 
 /** A name of the bar of the phone in its two lines, broken at the space nearest to its middle; one word is one line. */
@@ -57,7 +57,7 @@ export function menuAreas(matrix) {
   const available = new Set((matrix?.sections ?? []).filter(currentSection).map(s => s.id));
   return (matrix?.areas ?? AREAS).filter(area => area.entries.some(id => available.has(id)));
 }
-export const planeArea = areas => areas.find(area => area.entries.includes("studio")) ?? areas[0];
+export const planeArea = areas => areas.find(area => area.id === "studio") ?? areas[0];
 // The links of Help: entry, address without /next/ and icon. Incidencias only where the installation has it.
 export const HELP = [["aplicaciones", "/aplicaciones/", "apps"], ["guias", "/guias/", "guides"], ["noticias", "/noticias/", "news"], ["incidencias", "/incidencias/", "issues"], ["conexiones", "/conexiones/", "connections"]];
 

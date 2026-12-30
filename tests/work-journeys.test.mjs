@@ -39,60 +39,12 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.locator('a[href*="/next/paid-media/"]').count(), 0);
     });
 
-    open("from a client to a piece that can only be read: it opens in Inicio, or in Plane when Inicio does not have it", "/next/clientes/?rol=admin", ".ok-client", async ({ page, origin }) => {
-      const EXECUTION = "00000000-0000-4000-8000-0000000000e1";
-      let further = false; // Whether it is in another page of what Inicio reads.
-      const proposal = { what: "proposal", work_item: { key: "SUR-50", name: "Propuesta de enero", href: "/demo/browse/SUR-50/" }, project: { name: "Hotel Cala Surna" }, approval: { execution_id: EXECUTION } };
-      await page.route("**/api/sections/studio*", (route) => { const project = route.request().url().includes("project_id="), here = project || !further; return route.fulfill({ json: { schema_version: "nexo-estudio.v1", pending: [], to_review: { items: here ? [proposal] : [] }, next_cursor: here ? {} : { to_review: "c" } } }); });
-      const link = page.locator('[data-block="studio"]').getByRole("link", { name: "Propuesta de enero" }), open = async () => { await page.goto(`${origin}/next/clientes/`); await page.waitForLoadState("networkidle"); await page.locator(".ok-client", { hasText: "Hotel Cala Surna" }).getByRole("link").click(); await link.waitFor(); };
-      await open();
-      await link.click();
-      await page.waitForURL(new RegExp(`/next/\\?abre=pieces%3A${EXECUTION}$`));
-      await page.locator("#ok-panel-title", { hasText: "Propuesta de enero" }).waitFor();
-      assert.equal(await page.getByText("Esto ya no está pendiente").count(), 0);
-      assert.equal(await page.locator(".ok-panel").getByRole("button", { name: "Aprobar" }).count(), 0);
-      assert.match(await page.locator(".ok-panel").getByRole("link", { name: "Abrir en Plane" }).getAttribute("href"), /\/demo\/browse\/SUR-50\/$/);
-      further = true;
-      await open();
-      assert.match(await link.getAttribute("href"), /\/demo\/browse\/SUR-50\/$/);
-    });
-
-    open("Mi organización is in Piezas: who has what, and each name opens their pieces", "/next/estudio/?rol=admin", "[data-ok-view=team]", async ({ page }) => {
-      await page.getByRole("link", { name: "Mi organización" }).click();
-      await page.waitForURL(/\?vista=equipo$/);
-      const table = page.locator("[data-ok-org] table");
-      await table.waitFor();
-      assert.equal(await page.locator("[data-ok-board], .ok-board").filter({ visible: true }).count(), 0);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
-      const person = table.getByRole("link").first(), who = await person.innerText();
-      await person.click();
-      await page.waitForURL(/\?persona=/);
-      await page.getByText(who).filter({ visible: true }).first().waitFor();
-    });
-
-    open("a client says which figures are invented, and leads to its own plan", "/next/clientes/?rol=admin", ".ok-client", async ({ page }) => {
+    open("a client says which figures are invented", "/next/clientes/?rol=admin", ".ok-client", async ({ page }) => {
       await page.locator(".ok-client", { hasText: "Hotel Cala Surna" }).getByRole("link").click();
       for (const block of ["ads", "crm"]) {
         await page.locator(`[data-block="${block}"]`).locator(".ok-figures, table").first().waitFor();
         assert.match(await page.locator(`[data-block="${block}"]`).innerText(), /Datos de ejemplo/, block);
       }
-      assert.match(await page.locator('.ok-panel a[href*="/next/planificador/"]').first().getAttribute("href"), /[?&]dealer=/);
     });
   });
 }
-
-test("what is approved in Inicio is then ready to be published in the signal in Inicio", { skip: browsers().every(({ launch }) => !launch) && "no engine is installed" }, async (t) => {
-  const { launch, context } = browsers(["computer"]).find((one) => one.launch), browser = await launch();
-  t.after(() => browser.close());
-  await openOn(t, { browser, context, origin: demo.address, path: "/next/?rol=admin", ready: '[data-key^="pieces:"]' }, async ({ page, origin }) => {
-    const piece = page.locator('[data-key^="pieces:"]').first();
-    await piece.getByRole("button", { name: "Revisar" }).click();
-    const title = await page.locator("#ok-panel-title").innerText(), ready = page.locator(".ok-panel");
-    await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Aprobar" }).click();
-    await page.locator(".ok-panel").waitFor({ state: "detached" });
-    await page.reload();
-    await page.locator('[data-key="ready:pieces"] .ok-row-main').click();
-    await ready.getByText(title).first().waitFor();
-  });
-});

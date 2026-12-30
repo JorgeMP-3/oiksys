@@ -24,7 +24,6 @@ const BLOCKS = [
   { id: "quick.access", title: T.viewBlocks.quick, section: "home" },
   { id: "work.today", title: T.viewBlocks.today, route: "/api/sections/plan", section: "home" },
   { id: "plane.notifications", title: T.viewBlocks.notifications, route: "/api/sections/notifications", section: "home" },
-  { id: "org.work", title: T.viewBlocks.organisation, route: "/api/sections/studio", section: "studio" },
   { id: "ads.clients", title: T.viewBlocks.clients, route: "/api/anuncios/v1", section: "ads" },
   { id: "reception.inbox", title: T.viewBlocks.unsorted, route: "/api/sections/inbox", section: "home" },
 ];
@@ -50,7 +49,7 @@ export function entryVisible(matrix, person, levels, id) {
   if (!section || !currentSection(section) || FRAME_ONLY.has(id) || person.is_guest !== false) return false;
   // Every saved view needs its home entry. Its data blocks still require their own section level.
   if (id === "home") return true;
-  if (!person.role) return ["results", "studio", "paid", "webs"].includes(id);
+  if (!person.role) return ["paid", "webs"].includes(id);
   return ["full", "partial"].includes(levels?.[id]);
 }
 
@@ -95,7 +94,7 @@ export class ViewsStore {
     entries.push({ id: "clients", title: this.text("Clientes"), kind: "section" });
     for (const tool of tools) entries.push({ id: `tool:${tool.id}`, title: tool.title, kind: "tool", path: tool.path });
     const seen = new Set(entries.map(e => e.id));
-    const blocks = BLOCKS.filter(b => seen.has(b.section)).filter(b => person.role ? ["full", "partial"].includes(levels?.[b.section]) : ["home", "results", "studio", "paid"].includes(b.section)).map(({ id, title, route }) => ({ id, title: this.text(title), ...(route ? { route } : {}) }));
+    const blocks = BLOCKS.filter(b => seen.has(b.section)).filter(b => person.role ? ["full", "partial"].includes(levels?.[b.section]) : ["home", "paid"].includes(b.section)).map(({ id, title, route }) => ({ id, title: this.text(title), ...(route ? { route } : {}) }));
     const roleMenu = this.matrix.roles.find(role => role.id === person.role)?.menu;
     const builtin = roleMenu?.map(id => id.startsWith("tool:") ? entries.find(e => e.path === "/m/" + id.slice(5) + "/")?.id : id)
       .filter(id => seen.has(id)) ?? [...seen];

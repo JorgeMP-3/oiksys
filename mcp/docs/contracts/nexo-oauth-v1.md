@@ -1,5 +1,7 @@
 # `nexo-oauth-v1`: the portal's sign-in through the connector
 
+> Retained for old installations. [v2](nexo-oauth-v2.md) retires the approval scope and write on 30 December 2026.
+
 The portal is a first-party client of the connector's OAuth server. It gets an opaque credential to read Plane as the
 person who signed in. Agents (MCP clients) keep their own consent and resource; neither credential works for the other.
 

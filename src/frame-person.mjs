@@ -23,8 +23,9 @@ export const initialsOf = (name) => String(name).split(/\s+/).filter(Boolean).sl
 // One sentence goes without its full stop, as the second line of every other list.
 const line = (about) => (/^[^.]*\.$/.test(about) ? about.slice(0, -1) : about);
 // `note`: why the tools are not there, that a list without them would not say.
-const groupOf = (make, note = "") => ({ id, items }) => `<section class="ok-all-group" aria-labelledby="ok-all-${esc(id)}" data-ok-all-group><h2 class="ok-group" id="ok-all-${esc(id)}">${esc(T.all.groups[id] ?? id)}</h2>
-${id === "tools" ? note : ""}<ul>${items.map(({ label, href, icon, about = "", out = false, health = "" }) => `<li><a href="${esc(href)}"${health ? ` data-ok-health="${esc(health)}"` : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span><b>${esc(label)}</b>${about ? `<small>${esc(line(about))}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
+const kindOf = kind => T.all.kinds[kind] ? ` <span class="ok-app-kind" title="${esc(T.all.access[kind])}">${esc(T.all.kinds[kind])}</span>` : "";
+const groupOf = (make, notes) => ({ id, items }) => `<section class="ok-all-group" aria-labelledby="ok-all-${esc(id)}" data-ok-all-group><h2 class="ok-group" id="ok-all-${esc(id)}">${esc(T.all.groups[id] ?? id)}</h2>
+${notes[id] ?? ""}<ul>${items.map(({ label, href, icon, kind, about = "", out = false, health = "" }) => `<li><a href="${esc(href)}"${health ? ` data-ok-health="${esc(health)}"` : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span><b>${esc(label)}</b>${kindOf(kind)}${about ? `<small>${esc(line(about))}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
 
 /**
  * The frame of a module (moduleFrame, render-layout.mjs) with the entry it marks and its name, which is the title. `current` is the
@@ -54,8 +55,11 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
   const catalogue = data.catalogue ?? [], make = data.can?.includes("tools") ? PAGES.guias + "?abrir=crear" : null;
   const late = data.partial?.includes("tools"), without = make && !catalogue.some((group) => group.id === "tools" && group.items.length);
   const note = late ? `${esc(T.all.toolsDown)} <a href="${esc(all?.href ?? "")}">${esc(T.all.toolsAgain)}</a>` : without ? esc(T.all.noTools) : "";
+  const paragraph = text => text && `<p class="ok-all-note">${text}</p>\n`;
+  const notes = { tools: paragraph(note), applications: data.partial?.includes("links")
+    ? paragraph(`${esc(T.all.linksDown)} <a href="${esc(all?.href ?? "")}">${esc(T.all.toolsAgain)}</a>`) : "" };
   const marks = {
-    catalogue: catalogue.filter((group) => group.items.length || (group.id === "tools" && (make || note))).map(groupOf(make, note && `<p class="ok-all-note">${note}</p>\n`)).join(""),
+    catalogue: catalogue.filter((group) => group.items.length || notes[group.id] || (group.id === "tools" && make)).map(groupOf(make, notes)).join(""),
     menu: entries(side, current), foot: entries(foot, underAll ? "all" : current), tabs: entries(tabs, tab, inLines),
     name: esc(person.name), role: esc(person.role), initials: esc(initialsOf(person.name)),
     // Data, not a script: the browser never runs this type, and «<» cannot close it.

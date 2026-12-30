@@ -207,7 +207,7 @@ test("Plane sections require a link after authentication and permission checks",
   await f.db.run("INSERT INTO identities VALUES ($1, 'Person', false)", [PLANE]);
   await f.db.run("INSERT INTO role_assignments VALUES ($1, 'admin', $2, $3)", [PLANE, OWNER, Date.now()]);
   const cookie = f.sessionCookie(await (await f.login()).callback());
-  const paths = ['results?project_id='+PLANE+'&from=2026-01-01&to=2026-01-02&compare_from=2025-01-01&compare_to=2025-01-02','studio','paid','inbox','notifications','notices','plan','planner'].map(s => '/api/sections/' + s);
+  const paths = ['paid','inbox','notifications','notices','plan'].map(s => '/api/sections/' + s);
   for (const path of paths) {
     assert.equal((await f.request(path)).status, 401, path);
     for (let i = 0; i < 2; i++) {
@@ -281,7 +281,7 @@ test('Connected sections retain their responses and a lost link cannot serve cac
   const original = await store.get(cookie.split('=')[1]);
   f.planeAs.expiresIn = 3600;
   assert.equal((await f.connect(cookie)).status,303);
-  const paths = ['results?project_id='+PLANE+'&from=2026-01-01&to=2026-01-02&compare_from=2025-01-01&compare_to=2025-01-02','studio','paid','inbox','notifications','notices','plan','planner'].map(s=>'/api/sections/'+s);
+  const paths = ['paid','inbox','notifications','notices','plan'].map(s=>'/api/sections/'+s);
   const snapshot = [];
   for (const path of paths) {
     const r = await f.request(path,{headers:{cookie}});
@@ -295,7 +295,7 @@ test('Connected sections retain their responses and a lost link cannot serve cac
   const plan = snapshot.find(({ path }) => path === '/api/sections/plan');
   assert.deepEqual(plan.body.areas, ['hoy', 'ofertas', 'recepcion']);
   // The snapshot includes every section response and excludes variable durations and transport dates. The CSP in it names the example installation's Vista.
-  assert.equal(createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'), 'da69e231dde3d4dd5295c46f10feb9ad1af9dbda14a7819d4e708d470e5c3ed2');
+  assert.equal(createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'), '662a22411418368565f9f85b0df0c809f4a4dbf16a4f33d2dc9f6bf7d4250e40');
   await store.update(original.id, original.tokens);
   const before = f.plane.length;
   for (const path of paths) {
@@ -737,7 +737,7 @@ test("a key of Webs from before the update waits for whoever made it to connect 
     const [, query] = /```sql\n([\s\S]*?)```/.exec(await readFile(new URL("../docs/install.md", import.meta.url), "utf8"));
     assert.deepEqual(await db.query(query), [{ web: "owner", made_by: "Propietaria", in_a_project: false },
       { web: "project", made_by: "Publica", in_a_project: true }, { web: "workspace", made_by: "Publica", in_a_project: false }]);
-    assert.deepEqual(await migrate(db), [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54]);
+    assert.deepEqual(await migrate(db), [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55]);
     return db;
   } });
   let n = 0;

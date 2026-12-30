@@ -13,7 +13,7 @@ An installation application's optional `agent_operations` contains at most 16 cl
 [The Tareas manifest](../../deploy/plane-tasks/oiksys-modulo.json) shows every field. The kit checks the following.
 
 - `id` starts with the application's name and a dot. Together with a positive string `version` it is unique.
-  `dueno` is the same application. `tipo` is `lectura`, `purpose` is a short plain description for the person.
+  `dueno` is the same application. `tipo` is `lectura` (with `accion` it is [a change that an agent prepares](oiksys-proposals-v1.md#1-the-card)), `purpose` is a short plain description for the person.
   `por_cliente` is true and `datos_personales` is boolean. `permisos` names exactly the owner's declared `leer` action.
 - `method` is GET. The fixed `path` belongs to the application's API. The portal selects its installed gateway.
   `input` is empty or requires one `client` string of at most 200 characters. No other input is accepted.

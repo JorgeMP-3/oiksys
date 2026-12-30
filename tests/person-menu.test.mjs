@@ -28,12 +28,12 @@ test("an order may name only installed destinations, clients and published tool 
   for (const is_guest of [true, null, undefined]) assert.equal(personMenu({ user: { is_guest } }), null);
 });
 
-test("views and tools share one deadline and can fail independently", async () => {
+test("views, team links and tools share one deadline and can fail independently", async () => {
   const never = () => new Promise(() => {}), fails = () => { throw new Error("unavailable"); };
-  assert.deepEqual(await preferences(never, () => ["home"], 10), { order: ["home"], tools: [], partial: ["tools"] });
-  assert.deepEqual(await preferences(() => [1], fails, 10), { order: undefined, tools: [1], partial: ["order"] });
-  assert.deepEqual(await preferences(fails, never, 10), { order: undefined, tools: [], partial: ["tools", "order"] });
-  assert.deepEqual(await preferences(() => [], () => undefined, 10), { order: undefined, tools: [], partial: [] }, "nothing of their own is not something missing");
+  assert.deepEqual(await preferences(never, () => ["home"], () => [2], 10), { links: [2], order: ["home"], tools: [], partial: ["tools"] });
+  assert.deepEqual(await preferences(() => [1], fails, never, 10), { links: [], order: undefined, tools: [1], partial: ["order", "links"] });
+  assert.deepEqual(await preferences(fails, never, fails, 10), { links: [], order: undefined, tools: [], partial: ["tools", "order", "links"] });
+  assert.deepEqual(await preferences(() => [], () => undefined, () => [], 10), { links: [], order: undefined, tools: [], partial: [] }, "nothing of their own is not something missing");
 });
 
 test("every icon the frame asks for has its own drawing", async () => {
@@ -55,20 +55,21 @@ test("a page that is in no list of the menu is under «Menú», on a computer an
 });
 
 test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {
-  const sources = (more, sees = () => true) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), workspace: "demo", events: true, approve: true, tools: [], ...more }).data;
-  assert.deepEqual(sources({ connected: true }).sources, ["tasks", "pieces", "reception", "requests", "context", "unconfirmed", "signals", "notifications", "agents", "clients"]);
+  const sources = (more, sees = () => true) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), workspace: "demo", events: true, tools: [], ...more }).data;
+  assert.deepEqual(sources({ connected: true }).sources, ["tasks", "reception", "requests", "context", "unconfirmed", "signals", "notifications", "agents", "clients"]);
   const ADMIN = { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, lists = (more) => sources(more).catalogue[0].items.some((item) => item.href === "/next/herramientas/");
   assert.deepEqual([lists({ handedIn: true, user: ADMIN }), lists({ handedIn: true }), lists({ user: ADMIN })], [true, false, false], "only whoever administers, and only in a company with a collector");
   assert.equal(sources({ connected: true, handedIn: true }).sources[1], "handed", "only in a company with a collector, and before what is long");
   const without = sources({ connected: false });
   assert.deepEqual([without.sources, without.notes], [["reception", "requests", "context", "unconfirmed", "agents", "clients"], ["connect_plane"]]);
-  assert.deepEqual(sources({ connected: true }, id => id !== "home").sources, ["pieces", "signals"], "whoever does not have Inicio has none of its lists");
+  assert.deepEqual(sources({ connected: true }, id => id !== "home").sources, ["signals"], "whoever does not have Inicio has none of its lists");
 });
 
 test("Plane, the mail and the passwords are in Menú completo for everybody of the team, also before connecting an account", () => {
   const page = connected => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: null }, see: () => false, readable: new Set(), connected, workspace: "demo", tools: [] }).data;
   for (const connected of [true, false]) {
     const outside = page(connected).catalogue.find(group => group.id === "applications").items.filter(item => item.out);
+    assert.ok(outside.every(item => item.kind === "link"));
     assert.deepEqual(outside.map(item => item.id), ["plane", "correo", "vault"]);
     assert.ok(outside.every(item => item.href.startsWith("https://") && item.about && ICONS[item.icon]), "each with its address, its words and its drawing");
   }
@@ -78,6 +79,9 @@ test("Menú completo says which module does not answer and why the tools are not
   const person = { name: "Ana", role: "Admin" }, foot = [{ id: "all", label: "Menú completo", href: "/next/todo/", icon: "all" }, { id: "help", label: "Ayuda", href: "/next/guias/", icon: "help" }];
   const items = [{ id: "crm", label: "CRM", href: "/crm/", icon: "crm", health: "crm" }, { id: "boards", label: "Tableros", href: "/tableros/", icon: "boards" }];
   const page = current => writeFrame(`<body data-ok-current="${current}"><nav><!--ok:menu--></nav><footer><!--ok:foot--></footer><main><!--ok:catalogue--></main></body>`, { person, menu: [], foot, data: { catalogue: [{ id: "applications", items }] } });
+  const missing = writeFrame("<main><!--ok:catalogue--></main>", { person, menu: [], foot,
+    data: { catalogue: [{ id: "applications", items: [] }], partial: ["links"] } });
+  assert.match(missing, /enlaces del equipo.*Reintentar/);
   const main = page("all").split("<main>")[1];
   assert.match(main, /href="\/crm\/" data-ok-health="crm"/);
   assert.equal(main.match(/data-ok-health/g).length, 1);
@@ -91,9 +95,9 @@ test("Menú completo says which module does not answer and why the tools are not
 });
 
 test("Todo lists first what a person uses, and last the administration and their account", () => {
-  const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["home", "clients", "studio"] });
+  const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["clients", "home"] });
   const [pages] = page.data.catalogue;
-  assert.deepEqual(pages.items.slice(0, 3).map(item => item.id), ["home", "clients", "studio"]);
+  assert.deepEqual(pages.items.slice(0, 2).map(item => item.id), ["clients", "home"]);
   assert.deepEqual(pages.items.slice(-2).map(item => item.id), ["administration", "perfil"]);
   assert.equal(page.data.guides, true, "this company has the sheets and the written guides");
   assert.equal(page.data.news, true, "and it has published news");
@@ -188,23 +192,24 @@ test("the first document uses this session and the current panel, even with a ch
     return res.text();
   }
   const first = await open(ana);
-  assert.deepEqual(links(first), ["/next/", "/next/resultados/", "/anuncios/", "/next/estudio/", "/next/clientes/", "/next/planificador/"]);
+  assert.deepEqual(links(first), ["/next/", "/anuncios/", "/next/clientes/"]);
   assert.equal(data(first).person.name, name);
   assert.equal(data(first).search, true);
   assert.ok(ids(first).includes("tool:propia"));
   assert.doesNotMatch(first, /<img src=x>|<!--ok:|administration/);
   assert.match(first, /Ana &lt;\/script&gt;/);
   assert.ok(!first.includes(tool));
-  const { view } = await write(ana, "/api/views/v1", "POST", { name: "Mine", menu: ["home", "clients", "studio", "tool:" + tool, "ads"] });
+  const { view } = await write(ana, "/api/views/v1", "POST", { name: "Mine", menu: ["home", "clients", "tool:" + tool, "ads"] });
   await write(ana, "/api/views/v1/active", "PUT", { view_id: view.id });
-  assert.deepEqual(links(await open(ana)), ["/next/", "/next/clientes/", "/next/estudio/", "/m/propia/", "/anuncios/"]);
-  await write(admin, "/api/admin/access", "PUT", { version: 0, changes: [{ role: "paid", section: "studio", level: "none" }] });
+  assert.deepEqual(links(await open(ana)), ["/next/", "/next/clientes/", "/m/propia/", "/anuncios/"]);
+  await write(admin, "/api/admin/access", "PUT", { version: 0, changes: [{ role: "paid", section: "paid", level: "none" }] });
   await db.run("UPDATE permisos_herramientas_persona SET permitido=false WHERE user_id=$1", [ANA]);
   await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer','[]',$2,0)", [ANA, OWNER]);
   const closed = await open(ana, "/next/clientes/", { headers: { range: "bytes=0-9", "if-none-match": "*" } });
   assert.deepEqual(links(closed), ["/next/", "/next/clientes/"]);
+  assert.ok(!data(closed).sources.includes("signals"));
   assert.doesNotMatch(closed, /"studio"|"ads"|tool:propia/);
-  assert.equal((await f.request("/api/sections/studio", ana)).status, 403);
+  assert.equal((await f.request("/api/sections/paid", ana)).status, 403);
   const query = db.query.bind(db);
   const failLevels = t.mock.method(db, "query", (sql, ...args) => {
     if (sql.includes("FROM role_access")) throw new Error("Cannot read the current levels");
@@ -216,7 +221,7 @@ test("the first document uses this session and the current panel, even with a ch
   failLevels.mock.restore();
   const own = await open(bea);
   assert.equal(data(own).person.id, BEA);
-  assert.deepEqual(links(own), ["/next/", "/next/resultados/", "/crm/", "/next/estudio/", "/next/webs/", "/next/clientes/"]);
+  assert.deepEqual(links(own), ["/next/", "/crm/", "/next/webs/", "/next/clientes/"]);
   assert.doesNotMatch(own, /Ana|propia|administration|"ads"|"boards"/);
   const { permissions } = await f.server.websStore.settings();
   permissions.read = { all_internal: false, roles: [], user_ids: [] };
