@@ -37,6 +37,12 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
     const { status, letters } = await response.json();
     return { operation: OPERATION, status, items: letters.map(itemOf) };
   }
+  // The program never supplies the recipient, the letter or the text to the way out.
+  async function reply(req, pass, path) {
+    if (pass.operation !== "mail.reply@1" || pass.canal !== "agent" || req.method !== "POST" || path !== "/api/buzon/v1/propuesta") refuse(403, "forbidden");
+    const response = await fetch(new URL("/reply", mail), { method: "POST", headers: { "X-Oiksys-Identity": req.headers["x-oiksys-identity"] }, redirect: "error", signal: AbortSignal.timeout(READ) });
+    return [response.status, await response.json()];
+  }
   return async (req, res) => {
     const [path] = req.url.split("?"), json = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body));
     try {
@@ -46,6 +52,7 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
         return json(portal ? 200 : 503, { ok: portal });
       }
       const pass = passOf(req.headers["x-oiksys-identity"]);
+      if (pass.operation === "mail.reply@1") return json(...await reply(req, pass, path));
       if (!["GET", "HEAD"].includes(req.method)) refuse(405, "method_not_allowed");
       if (path === LETTERS && req.method === "GET") return json(200, await letters(req, pass));
       if (pass.canal !== undefined || pass.herramienta !== undefined) refuse(403, "forbidden");
