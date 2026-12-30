@@ -5,8 +5,13 @@ import { createHanded, handedRows } from "../public/_frame/v1/handed-in-home.js"
 import { listsOf } from "../public/_frame/v1/home-model.js";
 import T from "../public/_frame/v1/es-handed-in.js";
 
-const D = "a".repeat(64), tool = { repository: 7, name: "gasto", state: "new", title: "Gasto", text: "…", owner: "Nora Ejemplo", arrived: 1798600000000, digest: D, open: `/m/gasto/~${D}/`, reads: [], everybody: false, roles: [{ id: "paid", label: "Paid Media" }], reader: { state: "one", id: "x", name: "Nora" }, version: "0.1.0" };
+const D = "a".repeat(64), tool = { repository: 7, name: "gasto", state: "new", title: "Gasto", text: "…", owner: "Nora Ejemplo", arrived: 1798600000000, digest: D, open: `/m/~${D}/`, reads: [], everybody: false, roles: [{ id: "paid", label: "Paid Media" }], reader: { state: "one", id: "x", name: "Nora" }, version: "0.1.0" };
 const body = (arrived, returned = []) => ({ schema_version: "oiksys-handed-in.v1", arrived, returned });
+
+test("what a tool reads is said the same on its card and in its panel, and a thing with an «y» goes after a comma", () => {
+  assert.equal(T.reads(["la lista de clientes", "el gasto y los leads de los anuncios"]), "Lee la lista de clientes, el gasto y los leads de los anuncios.");
+  assert.equal(T.reads(["la lista de clientes", "sus herramientas"]), "Lee la lista de clientes y sus herramientas.");
+});
 
 test("both kinds wait in «Te toca», for today", () => {
   const rows = handedRows(body([tool], [{ id: "b".repeat(64), version: "0.1.0", title: "Otra", reason: "Falta el mes", at: 1798600000000, by: null }]));

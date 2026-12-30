@@ -1,4 +1,6 @@
 // OikSys frame v1 · the Spanish text of «Entregadas», the tools the team has handed in, for whoever administers.
+// What a tool reads. One that already says «y» goes after a comma: «la lista de clientes, el gasto y los leads».
+const things = (what) => (what.some((one) => one.includes(" y ")) ? what.join(", ") : list(what));
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
 
 export default {
@@ -43,7 +45,7 @@ export default {
     more_versions: () => "Tiene más de 300 versiones y no caben todas: puede faltar la última.",
     archived: () => "Su repositorio está archivado.",
   },
-  reads: (what) => (what.length ? `Lee ${list(what)}.` : "No lee nada de OikSys."),
+  things, reads: (what) => (what.length ? `Lee ${things(what)}.` : "No lee nada de OikSys."),
   what: {
     "anuncios.totales": "el gasto y los leads de los anuncios", "crm.resultados": "los leads, las citas y las ventas del CRM", "plane.encargos": "los encargos de cada cliente", "plane.encargo": "un encargo",
     "bff.clientes": "la lista de clientes", "bff.my-clients": "los clientes de cada persona", "bff.my-tools": "sus herramientas", "bff.my-permissions": "sus permisos", "bff.my-pieces": "sus piezas",

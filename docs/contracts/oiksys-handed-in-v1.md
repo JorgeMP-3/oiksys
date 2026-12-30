@@ -89,7 +89,7 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 | `GET /auth/github/created` and `GET /auth/github/installed` | The two returns from the pages of GitHub. They answer 303 with another address, always |
 | `GET /api/bff/v1/handed-in` | [What waits in Inicio](#in-inicio), for each person of the team |
 | `GET /api/admin/handed-in/<digest>` | `{"schema_version": "oiksys-herramientas.acceso.v1", id, nombre, version}`, with the digest as `id`: the page of a trial asks before each read |
-| `GET /m/<name>/~<digest>/` | That version, open in [the box](oiksys-caja-v1.md) before it is published. `?como=vera` or `?como=leo`: [as an invented person](#as-an-invented-person) |
+| `GET /m/~<digest>/` | That version, open in [the box](oiksys-caja-v1.md) before it is published. `?como=vera` or `?como=leo`: [as an invented person](#as-an-invented-person) |
 | `GET /api/bff/v1/handed-in/<digest>/<person>/<capability>` | What that version reads there: the invented answer |
 
 ```json
@@ -100,7 +100,7 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
   "more": false,
   "tools": [{
     "repository": 773900570, "name": "gasto-por-cliente", "version": "0.2.0", "moved": false, "notices": [], "state": "update",
-    "title": "Gasto por cliente", "text": "…", "owner": "Nora Ejemplo", "arrived": 1798541990000, "digest": "<64 hex>", "open": "/m/gasto-por-cliente/~<64 hex>/",
+    "title": "Gasto por cliente", "text": "…", "owner": "Nora Ejemplo", "arrived": 1798541990000, "digest": "<64 hex>", "open": "/m/~<64 hex>/",
     "reads": ["anuncios.totales"], "everybody": false, "roles": [{"id": "studio", "label": "Estudio"}],
     "published": {"version": "0.1.0"}, "twins": [], "reader": {"state": "one", "id": "…", "name": "Nora Ejemplo"}, "returned": null,
     "stops": {"roles": [{"id": "paid", "label": "Paid Media"}], "people": []},
@@ -133,6 +133,9 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 
 The box, its policies and its guard are the ones of a published tool. What changes:
 
+- **Its address is its own, `/m/~<digest>/`,** and never below the one of a tool. The policy of a published page lets it load whatever is
+  below `/m/<name>/`, so only the files of the version in use are served there. The policy of a trial covers only that trial. The address
+  of before, `/m/<name>/~<digest>/`, answers 404 and does not lead to the new one: a browser does not look at the path of a policy again after a redirect.
 - **Only whoever administers opens it,** and it reads with their permissions, also once it is published: publishing a tool
   does not give them the permission to use it. It has no actions.
 - **Its files are the kept copy.** The build writes in them the address the tool will have, `/m/<name>/`. The portal
