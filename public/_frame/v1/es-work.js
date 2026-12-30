@@ -130,7 +130,7 @@ export default catalogue({
       proposalUnknown: "Sin confirmar. Comprueba en Plane cómo está la tarea antes de hacer nada más",
       proposalOff: "La empresa ha desactivado Plane para los agentes. La propuesta sigue pendiente",
       proposalGone: "Esta propuesta ya no está disponible", discardUnknown: "No se pudo confirmar el descarte",
-      seen: "Visto", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", decided: "Ya estaba decidido antes de tu respuesta", sent: "Pregunta enviada", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado",
+      seen: "Visto", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", decided: "Ya estaba decidido antes de tu respuesta", sent: "Pregunta enviada", said: "Mensaje enviado", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado",
       toolPublished: "Publicada", toolReturned: "Devuelta", toolAlready: "Ya estaba publicada" },
   },
   // The name of an agent, that comes between quotes, and what tells it apart from another one of the same person with the same name (agent-reads.js).

@@ -3,6 +3,7 @@
 import { data, drafts, read, send, session, band, startFrame, T } from "./work-frame.js";
 import A from "./es-admin.js";
 import { createAdmin } from "./admin-state.js";
+import { createLooks } from "./agent-record-looks.js";
 import { createCompany } from "./company-state.js";
 import { mountAdmin } from "./admin-view.js";
 
@@ -36,4 +37,4 @@ addEventListener("popstate", admin.moved);
 addEventListener("hashchange", admin.turned);
 addEventListener("pageshow", (event) => { if (event.persisted) admin.github.back(); });
 admin.start();
-mountAdmin(place, { admin, company: createCompany({ read, send, kept: drafts, saved: () => location.reload() }), data });
+mountAdmin(place, { admin, company: createCompany({ read, send, kept: drafts, saved: () => location.reload() }), data, looksOf: (redraw) => createLooks({ read, redraw }) });

@@ -30,7 +30,7 @@ startFrame();
 // fingerprint, so it opens at once, and nothing else (/sw.js). A browser tab does not need it.
 if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => { /* it opens without it */ });
 const may = (what) => (data.can ?? []).includes(what);
-const { sources } = homeReads({ data, read, pages: PAGES });
+const { sources } = homeReads({ data, read, pages: PAGES, held: () => answers?.held() ?? null });
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 let calm = true;
 for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "scroll"]) addEventListener(type, () => { calm = false; }, { once: true, capture: true, passive: true });
@@ -65,7 +65,7 @@ if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close 
 const me = data.person?.id ?? "";
 const kept = { read, send, drafts, finished: (id, what) => home.finished(OWN + id, what), left: () => home.load("requests") };
 sending = createSending(kept);
-answers = createAnswers({ ...kept, told: (id) => answersRead(me).add(id) && home.load("requests") });
+answers = createAnswers({ ...kept, stays: (id) => { home.go({ open: OWN + id }, { replace: true }); return home.load("requests"); }, told: (id) => answersRead(me).add(id) && home.load("requests") });
 // What somebody else changed of what they wrote opens in its own panel too, and having it in front is having seen it.
 const changed = createChanged({ read, seen: (one) => changesSeen(me).add(one) && home.load("context"), left: () => home.load("context") });
 // So does what nobody has confirmed. Confirming it ends the notice of that change too.
@@ -74,7 +74,7 @@ const handed = createHanded({ send, finished: (id, what) => home.finished("hande
 // A list of changes with one yes: it is followed until it is done, whatever is open.
 const changes = createChanges({ send, home, away: () => document.hidden });
 home.subscribe(() => { const { open } = home.state(); for (const [own, one] of [[OWN, answers], [OWN, sending], ["context:", changed], ["unconfirmed:", pending]]) if (one.state() && open !== own + one.state().id) one.leave(); });
-const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, ...o }), toSend = sendingView({ sending, ...o });
+const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, name: data.person?.name, ...o }), toSend = sendingView({ sending, ...o });
 const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
   handed: handedView({ handed, ...o }),
   changes: changesView({ changes, ...o }),
@@ -89,6 +89,8 @@ returned((sure) => Promise.all([home.fresh(sure), shown.again(sure), ...[answers
 // A page left open goes on saying what is true: somebody else may have done, or undone, what is on it. It is read again a
 // while after the last time, or after the last thing done here, and not in front of a question that is being answered.
 const EVERY = 120_000;
+// Somebody may be writing at the other end of the question that is open.
+setInterval(() => { const now = answers.state(); if (now?.request && !now.busy && !document.hidden && !document.querySelector(".ok-ask")) answers.look(); }, 15_000);
 let since = Date.now(), did = null;
 setInterval(() => {
   const { done } = home.state();
