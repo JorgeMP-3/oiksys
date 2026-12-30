@@ -3,7 +3,7 @@
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place.
 import T from "./es-work.js";
 import { about, cannotWait, isAbsent, listsOf, flat, nextTo, onlyOf, placeOf, addressOf } from "./home-model.js";
-import { onTheWay, perform, LEAVES, TOGETHER } from "./work-actions.js";
+import { onTheWay, perform, pressOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
  * @param {object} o
@@ -71,9 +71,9 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   // `isAbsent`: this person or this company does not have that source, and nothing is said about it. A 401 that
   // arrives here is of that module alone (`read` in work-frame.js has seen that the session is open): it is missing.
   const failed = (error, rows) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows });
-  // An application that cannot finish a row from here says it once too.
-  const inside = new Set(), without = (row, action) => ({ ...row, actions: row.actions.filter((one) => one !== action) });
-  const known = (rows) => rows.map((row) => (inside.has(row.key) ? without(row, "finish") : row));
+  // An application that cannot finish a row from here, or take its answer, says it once too.
+  const inside = new Set(), outside = (row) => ({ ...row, actions: row.actions.filter((one) => one !== "finish"), answering: undefined });
+  const known = (rows) => rows.map((row) => (inside.has(row.key) ? outside(row) : row));
   // `beyond`: how many wait there and have not come, when the source says how many there are in all.
   const answered = (found, before = []) => {
     const { total, ...rest } = about(found), rows = [...before, ...known(found.filter((row) => !before.some((one) => one.key === row.key)))];
@@ -177,7 +177,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   }
   /**
    * Does an action on a row. The row stays, waiting, until the server says yes; if it says no, it stays with the reason.
-   * `seen`: what they said yes to, when the row may have been read again since: how it is finished.
+   * `seen`: what they said yes to, when the row may have been read again since: how it is finished, or the answer that they gave
+   * (`press`). An application that says no may be right about more than that row: it is read again.
    */
   async function act(action, key, seen) {
     const row = find(key);
@@ -185,21 +186,23 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     // Nobody knows whether the last one was saved: it is looked at before anything else is sent.
     if (state.problems.get(key)?.kind === "unknown") { await check(key); return false; }
     set({ busy: new Set([...state.busy, key]), problems: with_(state.problems, key, null), done: null, gone: null });
-    const result = await perform(send, action, seen ? { ...row, finish: seen } : row), busy = new Set(state.busy);
+    const ofApplication = ["finish", "answer"].includes(action);
+    if (action === "answer") pressed.set(key, seen);
+    const result = await perform(send, action, action === "answer" ? { ...row, press: seen } : seen ? { ...row, finish: seen } : row), busy = new Set(state.busy);
     busy.delete(key);
     if (!result.ok) {
       const { problem } = result;
       set({ busy, problems: with_(state.problems, key, { ...problem, action }) });
       // Somebody was first: it is read again.
-      if (["changed", "gone"].includes(problem.kind)) {
+      if (["changed", "gone", "newer", "answered"].includes(problem.kind)) {
         await load(sourceOf(key));
         if (!find(key)) set({ problems: with_(state.problems, key, null), gone: {}, done: null });
-        if (action === "finish") leftBy(row);
+        if (ofApplication) leftBy(row, problem.kind === "answered" ? "decided" : "left");
       }
-      if (problem.kind === "inside" && find(key)) { inside.add(key); put(key, without(row, "finish")); }
+      if (problem.kind === "inside" && find(key)) { inside.add(key); put(key, outside(row)); }
       // What the server refuses is not offered again, and whether they may still see the row is asked again.
       if (problem.kind === "denied") {
-        const refuse = () => find(key) && put(key, { actions: row.actions.filter((one) => one !== action) });
+        const refuse = () => find(key) && put(key, { actions: row.actions.filter((one) => one !== action), ...(action === "answer" ? { answering: undefined } : {}) });
         refuse();
         const source = sourceOf(key);
         await load(source);
@@ -209,13 +212,13 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
           put(key, null);
           if (state.open === key) go({ open: null }, { replace: true });
           set({ problems: with_(state.problems, key, null), gone: { unsure: true }, done: null });
-        } else if (action === "finish") leftBy(row);
+        } else if (ofApplication) leftBy(row);
       }
       return false;
     }
     finishedOf.set(sourceOf(key), (finishedOf.get(sourceOf(key)) ?? 0) + 1);
     const leaves = LEAVES.has(action), focus = leaves ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key;
-    set({ busy, focus: { key: focus, at: Date.now() }, done: { key, action, title: row.title, ...(action === "finish" ? { past: (seen ?? row.finish).past } : {}) }, gone: null });
+    set({ busy, focus: { key: focus, at: Date.now() }, done: { key, action, title: row.title, ...(ofApplication ? { past: (seen ?? row.finish).past } : {}) }, gone: null });
     // What has been seen stays, among the ones already read.
     if (action === "seen") put(key, { unread: false, actions: row.actions.filter((one) => one !== "seen") });
     else put(key, null);
@@ -223,7 +226,11 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     return true;
   }
   /** An application no longer sends a row that somebody had in front. */
-  function leftBy({ key, title }) { if (!find(key)) set({ problems: with_(state.problems, key, null), gone: null, done: { key, action: "left", title } }); }
+  function leftBy({ key, title }, action = "left") { if (!find(key)) set({ problems: with_(state.problems, key, null), gone: null, done: { key, action, title } }); }
+  // The last answer that was sent about each row: the same one again is not another.
+  const pressed = new Map();
+  /** An answer about a row as it is in front of them now, or what it lacks (pressOf). `seen`: the address of the picture that has loaded there. */
+  const press = (key, answer, { words, seen } = {}) => pressOf(find(key), answer, { words, seen, last: pressed.get(key) });
   /** After an answer that never came: it reads again, and says whether it was saved. */
   async function check(key) {
     const row = find(key), problem = state.problems.get(key);
@@ -240,7 +247,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     // A row that is no longer here may have gone for another reason: only that is known, and only that is said.
     // One that an application still sends may be saved outside a little later.
     const said = saved ? "checked" : now_ ? null : "left";
-    set({ problems: with_(state.problems, key, said ? null : { kind: action === "finish" ? "notYet" : "notSaved", action }), ...(said ? { gone: null, done: { key, action: said, title: row.title } } : {}) });
+    set({ problems: with_(state.problems, key, said ? null : { kind: ["finish", "answer"].includes(action) ? "notYet" : "notSaved", action }), ...(said ? { gone: null, done: { key, action: said, title: row.title } } : {}) });
   }
 
   /** A row that has been finished in a panel of its own (requests.js): it leaves as the ones that are finished here, and what is left is read again. */
@@ -256,7 +263,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   }
 
   return {
-    finished: track(finished),
+    finished: track(finished), press,
     start: track(start), load: track(load), fresh, go, act: track(act), check: track(check), reach: track(reach), find,
     state: () => state, waits,
     /** The two lists, with what is of one client when somebody has asked for it, or `whole`. */
@@ -276,6 +283,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     /** How many things are left in this view. Null when there may be more that is not here. */
     left: () => (state.only || lacks().again.length || lacking().length || (state.view === "mine" && told().some(isShort)) ? null : flat(lists, state.view).length),
     lacks, lacking,
+    /** What was done since yesterday, of every application that says it, the last one first. */
+    recent: () => Object.values(state.sources).flatMap((source) => source.recent ?? []).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
     /** How many more wait in each view and have not come: conversations and texts without confirming in «Te toca», what is unread in Plane in «Avisos». */
     beyond: () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "notifications" ? "arrived" : "mine"] += beyond; return all; }, { mine: 0, arrived: 0 }),
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
