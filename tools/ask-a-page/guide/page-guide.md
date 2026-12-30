@@ -86,7 +86,7 @@ The judge is a person who looks for three seconds. **The page you would make wit
 
 The page comes with tests that already pass. Keep them passing instead of writing them again: with clients, leave `View({ state })` exported from `App.tsx` and the texts `none`, `noAccess` and `down` of `es.ts`. Add only one, for what the page works out.
 
-**`steps.mjs` is somebody using it,** in every page, also in one that keeps nothing. Five or ten lines: choose, write, press, see what comes of it. `./show` does them on a copy of the data, so nothing of yours stays, and takes the pictures afterwards. A change of the page changes its steps too.
+**`steps.mjs` is somebody using it,** in every page, also in one that keeps nothing. Five or ten lines: choose, write, press, see what comes of it. `./show` does them on a copy of the data, so nothing of yours stays, and takes the pictures afterwards. The copy has what people have already written, and tomorrow it has more: write with names of your own, look only for those, and never count on an empty page or on a total. A change of the page changes its steps too.
 
 ```js
 export default async function (page, as) {   // Playwright. as("luis") opens it as another person
