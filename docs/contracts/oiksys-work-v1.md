@@ -57,7 +57,7 @@ a role can also receive personal grants. The foot and the full catalogue are ind
 In Menú completo, each group has first what is in the menu of the person, in their order, then the rest, and last Administración
 and Mi perfil.
 
-The optional reads (tools, active view, team links) have a time limit of 1 second between them. Without them the menu comes out with the rest,
+The optional reads (tools, active view, team links, the photo) have a time limit of 1 second between them. Without them the menu comes out with the rest,
 and `data.partial` names what is missing. A page with something missing is not a sign that this person may now open less.
 
 ### `data`
@@ -65,11 +65,11 @@ and `data.partial` names what is missing. A page with something missing is not a
 ```json
 {
   "schema_version": "oiksys-page.v1",
-  "person": { "id": "…", "name": "Olga Ejemplo" },
+  "person": { "id": "…", "name": "Olga Ejemplo", "photo": { "src": "/api/bff/v1/people/…/photo/….png", "width": 256, "height": 256 } },
   "plane": "https://plane.example.test",
   "workspace": "demo",
   "time_zone": "Europe/Madrid",
-  "sources": ["tasks", "reception", "requests", "context", "unconfirmed", "signals", "notifications", "agents"],
+  "sources": ["tasks", "reception", "requests", "proposed", "context", "unconfirmed", "signals", "notifications", "agents"],
   "can": ["clients"],
   "blocks": [{ "id": "ads", "label": "Anuncios", "href": "/anuncios/" }],
   "notes": ["connect_plane"],
@@ -80,6 +80,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 | Field | What it is | In which page |
 |---|---|---|
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
+| `person` | Who is looking. `photo`, only when they [have put one](oiksys-photos-v1.md): the frame has it already in the place of their initials | All |
 | `time_zone` | The one of the company, `installation.timeZone` of its [site.json](../../deploy/example/README.md#sitejson). **Today is the day it is there**, and not where the browser is: by it a row of Inicio with a day goes in its group and says «hoy» or «mañana», also beside its client in the list of Clientes. A source that says its own day, as the plan of Plane does, keeps it. The hour at which something arrived is the one of the browser | Inicio, Clientes |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
 | `can` | What this person may do that does not depend on a row: `clients` (the registry: create, rename, archive), `tools` (creating a tool), `own_permissions` (changing the exceptions of their own: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
@@ -87,7 +88,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
-| `partial` | Only when something of this page did not arrive in time: `tools`, `order`, `links`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools and team links, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
+| `partial` | Only when something of this page did not arrive in time: `tools`, `order`, `links`, `photo`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools and team links, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
@@ -135,7 +136,7 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   | `incomplete` | When the application sends it | What is said |
   |---|---|---|
   | Missing, `false` or an empty list | The answer is whole | Nothing |
-  | `true` | It could not read everything **now**, and «Reintentar» may solve it | Inicio, over the list, «Puede faltar algo de Tareas» and «Reintentar», also with one client chosen and when the answer comes late. The page of each client, on its first line, «Falta por leer: Tareas», and not that nothing is pending. The list of Clientes, over the names |
+  | `true` | It could not read everything **now**, and «Reintentar» may solve it | Inicio, over the list, «Puede faltar algo de Tareas» and «Reintentar», also when the answer comes late. The page of each client, on its first line, «Falta por leer: Tareas», and not that nothing is pending. The list of Clientes, over the names |
   | A list of clients, `["cl_…"]` | Asking again would bring the same: this person is not in that project outside, or has something to do first | **Only the page of those clients:** the same line, with «Abrir», to the application, instead of «Reintentar». Inicio adds no line over its rows and the list of Clientes says nothing: a line that is there every day is not believed on the day that it is true |
 
   With anything else the answer is not believed. A client of the list that this person does not see is passed over, and the list still counts as one that is not empty: Inicio does not look for whose it is. The name is the one of the
@@ -256,18 +257,18 @@ The block of `interfaz.cliente` can bring, beside `items`, the pieces of that cl
   "more": 3 }
 ```
 
-- Each one has an `id`, a `title` and a `state`: how it is, in 1 to 40 characters. `picture`, `person`, `since` and `time` are the ones above, `due` is a day,
-  and `text` one line of up to 200 characters. It opens with `?item=<id>`, as a row.
+- Each one has an `id`, a `title` and a `state`: how it is, in 1 to 40 characters. `picture`, `since` and `time` are the ones above, `person` is
+  who did what the `state` says (who approved it, who asked for changes, who uploaded what waits), `due` is a day, and `text` one line of up to 200 characters. It opens with `?item=<id>`, as a row.
 - **`done: true`**: nothing waits in it, and its day is never late.
 - They come in the order in which they are shown. `more` is how many there are besides.
 - **`items` says the same in words,** for a portal of before, and never comes empty when there is `work`. A page that draws `work` does not draw `items` too.
-- With one that has no `id`, `title` or `state`, or two with the same `id`, none of `work` counts, and the block is `items`.
+- One that has no `id`, `title` or `state`, or that repeats an `id`, is left out, and the others stay. With none left, the block is `items`.
 - What waits for this person in one of them is in its row of Inicio, with the same `id`.
 
 [Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour and who noted it.
 
-**What is drawn today:** Inicio and the page of a client read all of this, and their pages still show the words. The ones that draw it come with
-the new Inicio.
+**What is drawn today:** Inicio draws all of it: the item that leads and the list with their picture, their hour or their day, the hours of today, and what was
+done since yesterday. The page of a client draws its lead, its pieces with who did what came last, and what comes next. An item whose hour is still to come does not wait for anybody: it is in the day, and it is not counted.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
@@ -342,6 +343,7 @@ about it. Any other failure is named above the list.
 | `tasks` | `GET /api/sections/plan` (`nexo-plan.v1`): [every item](#the-plan-and-what-is-not-whole), under the name of its section | Who has Inicio and a link with Plane | Open in Plane |
 | `reception` | `GET /api/reception/v1/summary`, with an optional `client` (`{ id, name }`): without it, `client_name` is a proposal, the row says «Propuesta» and somebody still has to say yes in Recepción; the name counts only when one client alone is called so. `forwarded`: who sent it on. `pending_total`: how many wait, with those that did not come. When its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes | Who has Inicio, in a company with Plane, also without the link | Open where it is: in Recepción, only at `/reception/#<rcp_…>` |
 | `requests` | `GET /api/bff/v1/requests` ([`oiksys.requests.v1`](oiksys-requests-v1.md)): the ones that their agent prepared and they have not sent (`to_send`), the ones of theirs where they were asked back (`to_reply`) and the questions of `to_answer` with `your_turn`, in «Te toca», and the answers to one's own of the last seven days, in «Avisos» | Who has Inicio | Its panel is its own: send, correct or throw away what their agent prepared; read what was said and what is written, say something, «Visto», answer, approve. It has no other button in the list |
+| `proposed` | `GET /api/bff/v1/proposed-texts` ([`oiksys.proposed-texts.v1`](oiksys-proposed-texts-v1.md)): of which clients the agents of this person propose something to be known, in «Te toca», one row for each client, with how many and never which ones | Who has Inicio | Open the page of the client where each one is decided. In the page of that client too |
 | `context` | `GET /api/bff/v1/context-changes` ([`oiksys.context.v1`](oiksys-context-v1.md#telling-whoever-wrote-it)): what somebody else changed of what this person wrote in «Lo que sabemos», in «Avisos» | Who has Inicio | Its panel is its own, and only reads: what the text says now, who changed it and the last thing confirmed. Opening it is having seen it |
 | `unconfirmed` | `GET /api/bff/v1/context-unconfirmed` ([`oiksys.context.v1`](oiksys-context-v1.md#what-nobody-has-confirmed)): the texts whose last version nobody has confirmed, in «Te toca» of whoever may confirm them, the oldest first. `total`: how many there are | Who has Inicio | Its panel is its own: read it with the last thing confirmed, «Confirmar» that version, or «Corregir», which opens its form in the page of the client |
 | `signals` | `GET /api/sections/paid` (`nexo-paid.v1`): offers that ended with adverts running, adverts that go badly, and pieces ready to publish, each with an optional `client` | Who has Paid | Read the list in Inicio and open the client if there is just one. The former summary link redirects to Inicio |
@@ -356,30 +358,30 @@ The older conversations are asked for with `cursor` (or `cursor_items` in the in
 These fields are used when they come, and nothing is said without them: `client` (`{ id, name }`, the one of the registry), `text`,
 `format`, `note`, `author`, `since`. A link that is not of the person's Plane, or of the application, is not shown.
 
-**Where nothing sends rows**, because the company has none of those applications, Inicio lists the clients of the person. While
+**Where nothing sends rows**, because the company has none of those applications, Inicio shows the clients of the person. While
 they could not be read it says so, with «Reintentar», and not that there is nothing. Whoever may register clients and sees none is
 offered to add the first one **only when the registry has no active client**. When it has some, Inicio says the same as Clientes
 ([below](#4-clientes)): how many there are, that this person sees none, and who gives the permission and where. While the registry
 cannot be read, it says that their clients could not be read. Where something else sends rows, the list of Inicio comes first, and
 this is said only with nothing in it.
 
-**«Lo primero» goes on top:** what is past its day, the oldest first, and then what somebody marked as urgent, whatever its day is.
-After it, «Hoy», «Esta semana», «Más adelante», «Sin confirmar» and «Sin fecha». A row that is late says «Con retraso», in words and not only in red.
+**The order is one rule, in one place** (`inOrder`, `home-model.js`). First what somebody waits for from this person: what is past its day, today, tomorrow, and
+what has no day. Then what is only theirs: late or urgent, today and what goes wrong, the rest by day, «Sin confirmar» and what has no day. With the same turn, the
+nearest day first, then what is marked as urgent, then what comes back with a change that was asked for (`before`), and then whoever has waited longest. A row of an
+application is of the first kind when it names who asks or takes an answer: any other one, and an appointment, is their own work. The first one leads the page, large, until another one is chosen. Nothing leads until the list is shown: every source has answered, or two seconds have gone. Once somebody has moved or pressed
+anything, it does not change by itself: what comes late waits behind a line at the foot of the list, with how many there are. What is late says «Venció ayer», in words and not only in red.
 **«Sin confirmar» shows five,** so that some old answers do not bury what has a day, nor are they lost under the tasks that have none. Its
 number is of all of them. «Ver más» says how many are left and shows them; when more than 50 wait, the rest come as the first ones are
 confirmed, and it is said there. With six, the six are shown.
 
-**The list can be only of one client**, once every source has answered, when it has more than six things of two clients or more.
-What is also of other clients goes apart, «Con otros clientes». The number of «Te toca» is then of what is seen. A client is its
-identifier: two with the same name are two, and each says the end of its reference («ref. 2081»), here, in the list of Clientes and
-on its page. What a source sends with only that name is of neither, and says that nobody knows of which. For that Inicio reads
-[their clients](oiksys-bff-my-clients-v1.md), whoever they are; while it does not have them, what comes with only a name is not given to a client with that name.
-The client is in the address, `?cliente=cl_…`: Back, from its page too, a refresh and a copied link lead to the same list. One that is known only by
-its name is chosen all the same and is not in the address. With nothing left of that client the whole list comes back, but not while
-something could not be read: the list stays of that client, without rows if it has none, and says what is missing. While a source has not answered, the same
-place says «Leyendo el resto…».
+**A client is its identifier.** Two with the same name are two, and each says the end of its reference («ref. 2081») in Inicio, in the list of Clientes and on its
+page. What a source sends with only that name is of neither, and says that nobody knows of which. Inicio reads [their clients](oiksys-bff-my-clients-v1.md) for its
+logos and for «Tus clientes», after the rows are in sight.
 
-**On a phone a row is its title and one line**, and the whole row opens. Only what is done there, «Visto», has a button.
+**A row is its picture, its face or its day, its name and one line**, and the whole row opens: the one that is open leads the page. On a phone it takes the place of the list.
+
+**«Más tarde» leaves a row for another moment,** this afternoon, tomorrow at nine or on Monday, never after the day it is for. It goes to the end, apart, is not counted, and can be brought back. It is only of this person
+in this browser (`localStorage`, `ok:later:<person>`), and nothing is said to the application. A row that changes meanwhile, another version or another day, comes back at once.
 
 **A page left open is read again** two minutes after the last time, while it is in sight: what somebody else has done or undone does not stay.
 
@@ -408,8 +410,8 @@ place says «Leyendo el resto…».
   `notes`) is one of those cases: nothing asks Plane and nothing fails, and its things are missing all the same. Inicio says it
   in its line, with an empty list also in «Avisos».
 - **A source that answers late moves nothing.** The rows it brings wait behind a line, «Hay 3 pendientes más», with «Ver». When some
-  of them are late or urgent the line says how many, in red the late ones: «Hay 3 pendientes más, 1 con retraso y 1 urgente». While nobody has touched the page, what
-  cannot wait does not stay behind that line: it goes to its place by itself, with the rest of what came with it.
+  of them are late or urgent the line says how many, in red the late ones: «Hay 3 pendientes más, 1 con retraso y 1 urgente». While nobody has touched the page, on a
+  computer it goes to its place by itself. On a phone it always waits: a finger gives no notice before it presses.
 - `/next/#por-clasificar`, an address of the previous home, puts the focus on the first conversation without a client.
 
 ## 3. What a button asks for
@@ -448,7 +450,7 @@ An application offers it on each item that **this person may finish now**, and o
 |---|---|
 | `completion.label` | What the button says, 1 to 40 characters |
 | `completion.past` | What is said once it is done, 1 to 60 characters |
-| `completion.about` | Optional: what finishing does, and for whom, 1 to 160 characters. Only the application knows it. It is said in the question |
+| `completion.about` | Optional: what finishing does, and for whom, 1 to 160 characters. Only the application knows it. It is said by the button |
 | `revision` | How the application knows that the row is still the one this person saw: a text of 1 to 200 characters or a whole number. Inicio does not look inside, and gives it back as it came. `0` is one |
 
 `revision` alone offers nothing. A `completion` without a `revision`, or of another shape, and the answer is not believed, as with any other field.
@@ -456,9 +458,10 @@ An application offers it on each item that **this person may finish now**, and o
 **What is asked.** Inicio sends a `POST` to the address of `interfaz.inicio`, the one that it reads, with `{ "id", "revision", "done": true }`. The manifest does not
 change, so an installed application can start to offer it with an [`update-app`](../install.md#update-an-application). Done, the answer is a `200` with `"done": true`; what else it brings is not looked at.
 
-**A finger that slips finishes nothing.** The row never has this button, neither on a phone nor on a wide screen: it is in the row once open. It asks before it sends: «¿Terminar
-«Revisar el presupuesto»?», what `about` says, «Desde Inicio no se puede deshacer.», and the same button again, or «Cancelar».
-**What is sent is the `id` and the `revision` that the row had when the question was opened.** The list reads itself again meanwhile, and what changed underneath is not finished unseen.
+**A finger that slips can be taken back.** The row never has this button, neither on a phone nor on a wide screen: it is in what leads, once open. Pressed, the row leaves the list and
+«Deshacer» is there for six seconds; only then is it sent. The next decision, closing the page or signing out send it at once.
+**What is sent is the `id` and the `revision` that the row had when it was pressed.** The list reads itself again meanwhile, and what changed underneath is not finished unseen. **Nobody is told that
+it is done before the application says so,** and when it says no the row comes back with the reason.
 
 **Who checks what.** What the page shows gives no permission:
 
@@ -480,7 +483,7 @@ change, so an installed application can start to offer it with an [`update-app`]
 | `result_unknown`, a failure without a code, or no answer | «No se sabe si se ha guardado», with «Comprobar», which reads again. If the row has gone, «Ya no está en tu lista». If it is still there, «Todavía no consta que se haya guardado», with «Comprobar» again, and the button can be pressed: a slow outside may save it later, so nobody says no |
 | Any other `4xx` | «No se ha guardado» |
 
-A row of an application that goes by itself while somebody has it open is said in the same way, «Ya no está en tu lista» with its title, also when they say yes to its question afterwards. Nothing is sent then.
+A row of an application that goes by itself while somebody has it open is said in the same way, «Ya no está en tu lista» with its title. Nothing is sent then.
 
 **What the application promises** when it offers it:
 
@@ -491,8 +494,8 @@ A row of an application that goes by itself while somebody has it open is said i
 
 The page does its part: it does not use a reading of that application that began before the answer.
 
-*Proved:* (T) each row of the tables, with an invented application; the list read again with the question open; a reading that ends after the answer; two people at once, one write; two presses; the answer that never comes. In a real browser, on a phone and on a wide screen: finishing one, the question closed without an
-answer, and somebody without the permission, who has no button and gets a `403` asking directly.
+*Proved:* (T) each row of the tables, with an invented application; the list read again while it could be taken back; a reading that ends after the answer; two people at once, one write; two presses; the answer that never comes. In a real browser, on a phone and on a wide screen: finishing one, taking it back, and somebody without the
+permission, who has no button and gets a `403` asking directly.
 
 ### Answering a row of an application
 
@@ -520,7 +523,7 @@ application of before may have sent something with this name. With `answers`, th
 answer is a `200` with `"done": true`.
 
 - **Nobody answers about what they have not seen.** If the item has a `picture`, its answers wait until that one, whole, has loaded in front of the person. `revision` is the one that came
-  with it. If the list is read again meanwhile and it is another one, it has to be seen too.
+  with it. If the list is read again meanwhile and it is another one, it has to be seen too. A `picture` that is not right takes the answers with it: nobody could see what they are about.
 - **`key` is the press.** The same answer, about the same revision and with the same words, has the same `key`, also when it is sent again because nobody knows
   whether it arrived. The application keeps it with what it writes, and answers the second one as the first: the same press twice is one decision.
 - **What is recorded is what would be recorded in the application,** by the same write: with the same author, the same version and the same words.
@@ -536,7 +539,7 @@ The page says the same as when a row is finished, and tells apart two ways of be
 | `409` `already_answered` | «Ya estaba decidido antes de tu respuesta». It does not say who: it may have been this person, in another window |
 | Any other `409` | «Alguien lo ha cambiado antes», or «Ya no está en tu lista» |
 
-[Campañas](../../deploy/campaigns) offers it. **No page has these buttons yet:** they come with the new Inicio, and until then the row opens in Campañas.
+[Campañas](../../deploy/campaigns) offers it. The buttons are in [the piece in large](oiksys-frame-v1.md#a-piece-in-large), beside its picture. An answer waits six seconds there too, and can be taken back with its words.
 
 *Proved:* (T) the two answers with the real Campañas and the state of Inicio; a newer version, one already decided, the same press twice, whoever uploaded it and whoever loses the permission or the client meanwhile; an answer
 that is not right; the picture that has not loaded, or is another one.
@@ -559,22 +562,32 @@ the order of Inicio, and how many more there are: what is theirs to do and, last
 A source that fails, whole or in part, is said once above the list, with «Reintentar»; one that has more than what is here, with a link to Inicio.
 While one has not answered, a line at the foot says that something may be missing beside a name; it moves none of them.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
-next page does not wait for them, also with a client open, because its page begins with it. The figures of the list are not
-asked for then: the list has only the names. What it said is still there when the client is closed, while it is read again. After
+next page does not wait for them, also with a client open. The figures of the list are not
+asked for then. What it said is still there when the client is closed, while it is read again. After
 more than a minute away it is not: it starts empty.
 
-**The page of a client begins with what waits for this person about it**, «Te toca», with everything Inicio has, in its order: five
-things and «Ver N más», and under them what has arrived. Each one opens in Inicio, and a text without confirming, where it is in this page. Whoever has no source of rows has no such part; with
-only `requests`, `context` and `unconfirmed`, it is there when there is something in it.
-After it come what the company knows of the client (the block `context`, when the server gives it), what is of some days
-(`ads`, `crm`), under the choice of its period, and the rest in the order of `blocks`. With three parts or more, an index leads to each one, and on a phone it stays in sight.
+**The page of a client has it all at once:** who they are, what waits, the work, what is left to do and what is known.
 
-**What is missing is said on the first line of that page**, whichever part it is of, because a phone shows little of a long page:
-«Leyendo el resto…» while something has not answered, and «Falta por leer: tus tareas y CRM», with one «Reintentar» for all of it,
-when something could not be read, whole or in part. The index marks those parts too, and each block says it in its place. That line
-has the same height with it and without it: what is under it does not move. «No tienes nada pendiente de este cliente» is only said
-when every source has answered whole and none has more, and never without the link with Plane: the first line of «Te toca» says then
-that what is there is missing, with «Conectar con Plane», or whom to ask, instead of «Reintentar».
+| Part | What is in it |
+|---|---|
+| Who they are | The logo or the initial, the name, the line and the contacts, with their telephone and their mail, of the [card](oiksys-client-card-v1.md); and the next three visits, or the last one. What can be done with the client is in its menu, `···` |
+| What waits | The first row that Inicio has for this person about it with a picture, or the first of all, in words. «Verlo en grande» opens the piece over the page, with the answers that its application takes ([`oiksys-frame-v1`](oiksys-frame-v1.md)). The other ones that wait are first in the work or, without a picture, in a line |
+| El trabajo | The pieces of [`work`](#the-pieces-of-a-client), 24 and «Ver más», in what is going on and what is finished |
+| Lo que te falta por hacer | The rows of the tasks (`tasks`, `app:plane-tasks`): **only the ones of whoever looks**. OikSys has nobody else's: «Las de todos, en Plane» leads to them. Without any, only that link |
+| What applications say only in words, `ads` and `crm` | Under it, with the choice of the period |
+| Lo que sabemos | The [context](oiksys-context-v1.md), when the server gives it, with who said each thing and which day. Something new is written at its foot |
+
+- **Nobody is said to be in charge of a client:** OikSys does not know it.
+- **A question whose prepared answer comes from a note** ([`draft.source`](oiksys-requests-v1.md#the-source-of-a-draft)) is under that note, for whoever
+  may answer it. «Enviárselo a Luis» answers with the note as it is, `still_right`, and only while the version in front is the one of the source. If
+  the prepared words are other ones they are shown, and approving them is in Inicio.
+- **What is sent waits six seconds, with «Deshacer»:** that answer, and taking a contact away. Whoever leaves the page sends it.
+- `?cliente=<cl_…>&contacto=<uuid>` opens the page with that person in sight, marked for a moment.
+
+**What is missing is said once,** whichever part it is of: «Leyendo el resto…» at the foot of the window while something has not
+answered, and over the work «Falta por leer: tus tareas y CRM», with one «Reintentar» for all of it,
+when something could not be read, whole or in part, and each block says it in its place. **The page never says that nothing
+is left to do.** Without the link with Plane it says that what is there is missing, with «Conectar con Plane», or whom to ask, instead of «Reintentar».
 **What the list leaves out is said above it:** that Anuncios did not answer, with «Reintentar»; that, because the account
 has no link with Plane, what waits there is not beside the names and some client may be missing, with «Conectar con Plane» for whoever can do it (`plane_connectable` in the session);
 and which clients also have figures in another currency or counted in another way, which are on their page. The filter is there

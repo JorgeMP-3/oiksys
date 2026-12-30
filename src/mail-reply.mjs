@@ -1,6 +1,7 @@
 // The one personal change. The agent chooses a reference and supplies the draft. Only the mailbox supplies the addresses.
 import { exact } from "./app-read-schema.mjs";
 import { legible } from "./characters.mjs";
+import { UUID } from "./roles.mjs";
 import { fail, invalid } from "./context.mjs";
 
 export const REPLY = "mail.reply@1", LETTERS = "mail.written-by@1";
@@ -16,12 +17,13 @@ export function replyInput(input) {
 
 export function replyOf(body, { ref, text }) {
   const address = value => typeof value === "string" && value.length <= 254 && /^[a-z0-9_+-][a-z0-9._+-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value);
-  if (!exact(body, ["from", "to", "subject", "check", "stamp", "send"]) || !address(body.from) || !address(body.to)
+  if (!exact(body, ["from", "to", "subject", "check", "received_at", "stamp", "send"]) || !address(body.from) || !address(body.to)
+    || typeof body.received_at !== "string" || !Number.isFinite(Date.parse(body.received_at)) || new Date(body.received_at).toISOString() !== body.received_at
     || typeof body.subject !== "string" || body.subject.length > 610 || !legible(body.subject) || /\p{Cf}/u.test(body.subject)
     || !["passed", "failed", "unknown"].includes(body.check) || typeof body.stamp !== "string" || !/^[a-f0-9]{64}$/.test(body.stamp)
-    || body.send !== null) fail(503, "unavailable");
-  const { from, to, subject, check } = body;
+    || body.send !== null && (typeof body.send !== "string" || !UUID.test(body.send))) fail(503, "unavailable");
+  const { from, to, subject, check, received_at } = body;
   // The text is sealed only on approval. The agent gets no view of that seal or of subsequent edits.
-  return { subject, parts: [{ client: { id: null }, do: {}, text, without: [], reply: { from, to, check, ready: false },
+  return { subject, parts: [{ client: { id: null }, do: {}, text, without: [], reply: { from, to, check, received_at, ready: body.send !== null },
     items: [{ title: to, who: [], due: null, labels: [], seal: { ...body, ref } }] }] };
 }

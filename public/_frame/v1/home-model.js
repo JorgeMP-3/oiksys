@@ -8,8 +8,6 @@
 //   signal    something is going wrong; the row goes when its cause ends, so it only opens
 //   notice    somebody said something; «Visto» takes it off this person's list and nobody else's
 import { displayDate } from "../../display-dates.js";
-import { programName } from "./agents-model.js";
-import { CLIENT_ID, refsOf } from "./client-id.js";
 import { answersOf, recentOf, shownOf } from "./application-work.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
 import { placeOfProblem } from "./problems-model.js";
@@ -61,32 +59,14 @@ const invalid = (source) => { throw Object.assign(new Error(`${source}_invalid`)
 /** What the address says: the view and the open row. Anything it does not know is «Te toca» with nothing open. */
 export function placeOf(search) {
   const params = new URLSearchParams(search), asked = params.get("ver") ?? "";
-  return { view: VIEWS.find((view) => VIEW_IN_ADDRESS[view] === asked) ?? "mine", open: params.get("abre") || null, only: inAddress(params.get("cliente")) };
+  return { view: VIEWS.find((view) => VIEW_IN_ADDRESS[view] === asked) ?? "mine", open: params.get("abre") || null };
 }
-// The client whose things are seen: an identifier. Without one a client is only a name, and no name goes in an address.
-const inAddress = (only) => (CLIENT_ID.test(only ?? "") ? only : "");
-/** The query string of a place, with the rest of the address as it was: also the client, unless `only` says another one or none. */
-export function addressOf(search, { view, open = null, only }) {
+/** The query string of a place, with the rest of the address as it was. */
+export function addressOf(search, { view, open = null }) {
   const params = new URLSearchParams(search);
-  for (const [name, value] of [["ver", VIEW_IN_ADDRESS[view]], ["abre", open], ...(only === undefined ? [] : [["cliente", inAddress(only)]])]) value ? params.set(name, value) : params.delete(name);
+  for (const [name, value] of [["ver", VIEW_IN_ADDRESS[view]], ["abre", open]]) value ? params.set(name, value) : params.delete(name);
   const query = params.toString();
   return query ? "?" + query : "";
-}
-
-// The prepared change has its own row. Neither the title nor the connector chooses a link or an action.
-export function proposalRows({ proposals }) {
-  const clean = s => s.replace(/[\p{Cc}\p{Cf}]/gu, " ");
-  return proposals.map(one => {
-    const { id, client, program, at, title, state, revision } = one;
-    const hand = one.action === "plane-tasks.handover@1";
-    if (one.result !== "prepared" || !instant(at) || (hand ? !text(one.receiver) : one.action !== "plane-tasks.finish@1")
-        || ![id, client?.id, client?.name, program, title, state, revision].every(text)) throw new Error("invalid proposal");
-    const label = one.disabled ? T.proposal.paused : hand ? T.proposal.handover : T.proposal.label;
-    const agent = T.proposal.agent(programName(program, 60), one.verified === true);
-    return row("proposals", id, "decision", { title: clean(title), at, waits: true, client, actions: ["review"], label, icon: "task",
-      context: [label, client.name].join(" · "), proposal: { program: agent, state: clean(state), revision, ...(one.disabled ? { disabled: true } : {}),
-        receiver: hand ? clean(one.receiver) : null } });
-  });
 }
 
 const base = { client: null, context: "", due: null, at: null, href: null, out: false, body: "", facts: [], people: [], actions: [], unread: false, urgent: false, shared: false };
@@ -256,10 +236,11 @@ export function applicationRows(value, app) {
   const rows = value.items.map((item) => {
     if (!item || !right(item) || !finishes(item)) invalid(source);
     seen.add(item.id);
-    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item, answers = answersOf(item);
+    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item, shows = shownOf(item, app.home ?? "");
+    // Nobody decides about a picture that they cannot see: with one that was left out, it is answered in its application.
+    const answers = item.picture != null && !shows.picture ? [] : answersOf(item);
     return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, client, context: cut(item.context, LONG.context), due: day(item.due), body: cut(item.text, LONG.text),
-      // What the page of each day will draw of it (application-work.js). The list of today does not.
-      shows: shownOf(item, app.home ?? ""), href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
+      shows, href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
       ...(completion ? { finish: { url: app.home, revision: item.revision, label: text(completion.label), past: text(completion.past), about: text(completion.about) } } : {}),
       ...(answers.length ? { answering: { url: app.home, revision: item.revision, answers } } : {}) });
   });
@@ -275,7 +256,9 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * toca»: what cannot wait, and then by day. What waits for a person and has no day is for today.
  * @param {object[]} all  the rows of every source that answered, in any order
  * @param {{ now?: Date, timeZone?: string }} [o]  `timeZone`, the company's: today is its day, wherever this browser is. A row with a `today` of its own keeps it
- * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[] }}
+ * What has an hour that has not come yet, today or another day, waits for nobody: it is what the day brings (`coming`), by its hour.
+ * Once it has come, it is one more of «Te toca».
+ * @returns {{ mine: { id: string, rows: object[] }[], coming: object[], arrived: object[], seen: object[] }}
  */
 export function listsOf(all, { now = new Date(), timeZone } = {}) {
   // What the plan brings from the offers or from the conversations is said by their own source when it has it too, which
@@ -285,11 +268,13 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
   const rows = all.filter((one) => !(one.from && one.href && told.has(`${one.from} ${one.href}`))).map((one) => (inPlan(one) ? { ...one, urgent: inPlan(one).urgent, shared: inPlan(one).shared } : one));
   // Each row carries the day it was compared with: whoever writes «hoy» beside it says the same as its group.
   const companyDay = localDay(now, timeZone);
-  const mine = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : one.source === "unconfirmed" ? "unconfirmed" : "undated" }; });
+  const hourNow = inZone(timeZone, { hour: "2-digit", minute: "2-digit" }).format(now), ahead = ({ due, today, shows }) => Boolean(shows?.hour && due) && (due > today || (due === today && shows.hour > hourNow));
+  const all_ = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : one.source === "unconfirmed" ? "unconfirmed" : "undated" }; }), mine = all_.filter((one) => !ahead(one));
   const byDay = (id) => mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0), days = DAYS.map((id) => ({ id, rows: byDay(id) }));
   return {
     // The oldest of what is late is the first of all.
     mine: [{ id: "first", rows: days.flatMap(({ rows }) => rows.filter(cannotWait)) }, ...days.map(({ id, rows }) => ({ id, rows: rows.filter((one) => !cannotWait(one)) }))].filter((group) => group.rows.length),
+    coming: all_.filter(ahead).sort((a, b) => `${a.due} ${a.shows.hour}` < `${b.due} ${b.shows.hour}` ? -1 : 1),
     arrived: newest(rows.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rows.filter((one) => one.kind === "notice" && !one.unread)),
   };
 }
@@ -297,40 +282,32 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
 /** What goes first: a row past its day, or that somebody marked as urgent. */
 export const cannotWait = (one) => one.urgency === "late" || one.urgent;
 
+const DAY_MS = 86_400_000, daysTo = ({ due, today }) => (due ? Math.round((Date.parse(due + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / DAY_MS) : null);
+/**
+ * Whether somebody waits for this person: a question, a proposal, or a piece that they have to answer. A row of an application that
+ * names nobody and asks for no answer is their own work, and so is an appointment, whoever comes.
+ */
+export const asksOf = (row) => row.kind === "decision" && row.source !== "unconfirmed" && (!row.source.startsWith("app:") || (!row.shows?.hour && Boolean(row.answering || row.shows?.person || row.shows?.asks)));
+/**
+ * **The order of what waits, and the only place where it is.** First, what somebody cannot go on with until this person answers:
+ * what is late, for today or for tomorrow, by its day, and then what has no day. After it, their own work: what cannot wait, what
+ * is for today or goes wrong, and the rest by its day. Between two that are equal, first what comes back with a change that somebody asked for, and
+ * then the one that has waited longer.
+ */
+function turnOf(row) {
+  const days = daysTo(row), asked = asksOf(row);
+  if (asked && days !== null && days <= 1) return days < 0 ? 0 : 1 + days;
+  if (asked && days === null) return 3;
+  if (cannotWait(row)) return 4;
+  if (days === 0 || row.kind === "signal") return 5;
+  return days !== null ? 6 : row.source === "unconfirmed" ? 7 : 8;
+}
+const waitsSince = (row) => { const at = Date.parse(row.shows?.since ?? row.since ?? row.at ?? ""); return Number.isFinite(at) ? at : Infinity; };
+export const inOrder = (rows) => rows.map((row, i) => ({ row, i, turn: turnOf(row), due: row.due ?? "9", urgent: row.urgent ? 0 : 1, back: row.shows?.before ? 0 : 1, since: waitsSince(row) }))
+  .sort((a, b) => a.turn - b.turn || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) || a.urgent - b.urgent || a.back - b.back || (a.since === b.since ? 0 : a.since - b.since) || a.i - b.i).map(({ row }) => row);
+
 // Whose a row is: its client, or the ones of everything it brings together.
 const ownersOf = (row) => (row.client ? [row.client] : (row.ads ?? []).map((ad) => ad.client)).filter((one) => one?.id || one?.name);
-/**
- * Which client each row is of, by one key. Not every source knows the identifier of OikSys: a name alone is of the client
- * that has it, and when two have it, of neither: `unsure`, which is said, and not given to one of them. Without the list of
- * their clients (`null`) nobody knows whether two have it.
- */
-function whose(groups, clients) {
-  const names = new Map(), called = new Map(), known = ({ id }) => CLIENT_ID.test(id ?? "");
-  for (const one of [...clients ?? [], ...groups.flatMap(({ rows }) => rows.flatMap(ownersOf))]) if (known(one) && one.name) { names.set(one.id, one.name); called.set(one.name, new Set(called.get(one.name)).add(one.id)); }
-  const keyOf = (one) => { const same = called.get(one.name); return known(one) ? one.id : clients && same?.size === 1 ? [...same][0] : one.name; };
-  return { names, unsure: (key) => called.get(key)?.size > (clients ? 1 : 0), keysOf: (row) => new Set(ownersOf(row).map(keyOf).filter(Boolean)) };
-}
-/**
- * The clients there is something of in «Te toca», by name, and how many things. Two with the same name come with `ref`,
- * the end of their reference; what may be of either of them comes apart, `unsure`.
- * @param {{ id: string, name: string }[] | null} [clients]  the ones of this person, or null when they are not known: another one with the same name may have nothing here
- * @returns {{ id: string, name: string, n: number, ref: string, unsure: boolean }[]}
- */
-export function clientsIn(groups, clients = []) {
-  const { names, unsure, keysOf } = whose(groups, clients), many = new Map();
-  for (const row of groups.flatMap(({ rows }) => rows)) for (const key of keysOf(row)) many.set(key, (many.get(key) ?? 0) + 1);
-  const all = [...many].map(([id, n]) => ({ id, name: names.get(id) ?? id, n, unsure: unsure(id) })).filter(({ name }) => !CLIENT_ID.test(name)), refs = refsOf([...all, ...(clients ?? []).filter(({ id }) => !many.has(id))]);
-  return all.map((one) => ({ ...one, ref: refs.get(one.id) ?? "" })).sort((a, b) => a.name.localeCompare(b.name, "es") || Number(a.unsure) - Number(b.unsure) || (a.id < b.id ? -1 : 1));
-}
-/**
- * The same groups with what is of one client. A row that is also of others goes apart (`shared`): its number is not of
- * this one alone. It is on top, after what cannot wait, when it cannot wait either.
- */
-export function onlyOf(groups, id, clients = []) {
-  const { keysOf } = whose(groups, clients), own = groups.map((group) => ({ ...group, rows: group.rows.filter((row) => keysOf(row).has(id)) })), alone = (row) => keysOf(row).size === 1;
-  const shared = { id: "shared", rows: own.flatMap((group) => group.rows.filter((row) => !alone(row))) }, theirs = own.map((group) => ({ ...group, rows: group.rows.filter(alone) })), top = (group) => group.id === "first";
-  return (shared.rows.some(cannotWait) ? [...theirs.filter(top), shared, ...theirs.filter((group) => !top(group))] : [...theirs, shared]).filter((group) => group.rows.length);
-}
 
 /**
  * The same lists by client, for the list of Clientes: what Inicio has for this person about each one, in the order of
@@ -347,7 +324,7 @@ export function byClient(lists, clients) {
     const each = row.client ? [idOf(row.client)] : (row.ads ?? []).map((ad) => idOf(ad.client));
     for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), label: row.label ?? t.sources[row.source], due: row.due, today: row.today, late: row.urgency === "late", urgent: row.urgent, place, href: row.inClient ?? null }]);
   };
-  for (const { rows } of lists.mine) for (const row of rows) say(row, "mine");
+  for (const row of [...flat(lists, "mine"), ...lists.coming ?? []]) say(row, "mine");
   for (const row of lists.arrived) say(row, "arrived");
   return out;
 }
@@ -366,8 +343,8 @@ export const pageOf = ({ catalogue = [], person, can }, id) => {
   if (!mine || !href) return href;
   return can?.includes("own_permissions") ? href + (person?.id ? `?abre=${person.id}` : "") : null;
 };
-/** The rows of a view one after the other, as the arrows walk them. */
-export const flat = (lists, view) => (view === "mine" ? lists.mine.flatMap((group) => group.rows) : lists[view]);
+/** The rows of a view one after the other, as they are read and as the arrows walk them. */
+export const flat = (lists, view) => (view === "mine" ? inOrder(lists.mine.flatMap((group) => group.rows)) : lists[view]);
 
 /** The row the focus goes to when `key` leaves: the next one, the one before if it was the last, or null. */
 export function nextTo(rows, key) {

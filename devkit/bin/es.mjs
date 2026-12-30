@@ -182,9 +182,9 @@ Todavía no se ha subido nada. Enseña la lista a quien ha hecho la herramienta 
   notUploaded: "No se ha subido nada.",
   otherCode: "Han cambiado los archivos, el destino o el código de la propuesta. Ejecuta otra vez ./devkit proponer <carpeta>, que enseña lo que se sube y da el código.",
   handedIn: (m, url, who, page, forwarded) => `${forwarded ? claims(m) + "\n\nHerramienta entregada." : `Entregada: ${m.titulo}, versión ${m.version}.`}
-Todavía no la usa nadie. ${who ? `${who.name}, que administra vuestro OikSys,` : "Quien administra vuestro OikSys"} la tendrá en unos minutos en su Inicio, en «Te toca», y desde ahí la prueba, la publica o la devuelve: ${page}
+Todavía no la usa nadie. ${who ? `${who.name}, que administra vuestro OikSys,` : "Quien administra vuestro OikSys"} la tendrá en unos minutos en su Inicio, y desde ahí la prueba, la publica o la devuelve: ${page}
 Está guardada en ${url}`,
-  handedInAlready: (m, url, page, forwarded) => `${forwarded ? claims(m) + "\n\nEsta versión" : `La versión ${m.version}`} ya estaba entregada, igual que esta. Quien administra la tiene en su Inicio, en «Te toca», y si ya la publicó o la devolvió, en Herramientas: ${page}
+  handedInAlready: (m, url, page, forwarded) => `${forwarded ? claims(m) + "\n\nEsta versión" : `La versión ${m.version}`} ya estaba entregada, igual que esta. Quien administra la tiene en su Inicio, y si ya la publicó o la devolvió, en Herramientas: ${page}
 Está guardada en ${url}`,
   notHandedIn: "No se ha entregado.",
   forwardingFailed: {

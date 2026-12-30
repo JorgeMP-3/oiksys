@@ -1,0 +1,149 @@
+/* OikSys frame v1 · what an agent proposes to be known of a client (proposed-texts-view.js), in the page of that client: one sentence leads, on the night of
+   the agents in both modes. The rest, in the column of who the client is, and in a very wide window beside it, whole. Only tokens (tokens.css). */
+
+.ok-work { --night: var(--ok-fg); --on-night: var(--ok-surface); --mark: var(--ok-marker); }
+[data-ok-mode="dark"] .ok-work { --night: var(--ok-bg); --on-night: var(--ok-fg); --mark: var(--ok-accent); }
+.ok-pt { --ok-around: var(--night); --ok-focus: var(--mark); container: ok-pt / inline-size; display: flex; flex-direction: column; min-width: 0; min-height: var(--full); padding: 1.125rem var(--pad) 5rem; background: var(--night); color: var(--on-night); }
+.ok-work .ok-pt :is(b, h3, p, small, label, s) { color: inherit; outline: none; }
+.ok-pt > header { display: flex; gap: 1.25rem; align-items: center; font-size: 1.125rem; line-height: 1.3; }
+.ok-pt > header b { font-weight: 650; }
+.ok-pt > header small { display: block; margin-top: 0.125rem; font-size: 0.9375rem; opacity: 0.82; }
+.ok-work .ok-pt > header > .ok-btn { margin-left: auto; }
+.ok-work .ok-pt .ok-btn { border: 1.5px solid color-mix(in srgb, var(--on-night) 80%, transparent); background: transparent; color: inherit; }
+.ok-work .ok-pt .ok-btn.is-quiet { border-color: transparent; }
+.ok-work .ok-pt .ok-btn:hover { background: color-mix(in srgb, var(--on-night) 13%, transparent); }
+.ok-work .ok-pt .ok-btn.is-primary { border-color: var(--mark); color: var(--mark); }
+.ok-work .ok-pt .ok-face { background: color-mix(in srgb, var(--on-night) 18%, var(--night)); color: inherit; }
+
+/* ── The one that is decided ────────────────────────────────────────────── */
+.ok-pt-large { min-width: 0; margin: auto 0; padding: 1.625rem 0; }
+.ok-work .ok-pt-large h3 { color: var(--mark); font: var(--ok-head-weight) 1.5625rem / 1.1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); overflow-wrap: anywhere; }
+.ok-work .ok-pt-large .ok-pt-text { --size: clamp(2.125rem, min(6.1cqi, 7vh), 4rem); margin: 0.75rem 0 1.5rem; font: 860 var(--size) / 1.03 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; white-space: pre-line; }
+.ok-work .ok-pt-large[data-long] .ok-pt-text { --size: clamp(1.875rem, min(4.7cqi, 5.6vh), 3.125rem); line-height: 1.08; }
+.ok-work .ok-pt-large[data-long="very"] .ok-pt-text { font: 500 1.25rem / 1.4 var(--ok-font); letter-spacing: 0; text-wrap: pretty; }
+/* What there is now, crossed out, and beside it what there would be. */
+.ok-pt-large.is-over { display: grid; grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr); gap: 0 2rem; }
+.ok-pt-large.is-over > :not(.ok-pt-over, .ok-pt-new) { grid-column: 1 / -1; }
+.ok-pt-large.is-over small { display: block; margin-top: 0.875rem; font-size: 1.0625rem; opacity: 0.86; }
+.ok-work .ok-pt-large.is-over:not([data-long="very"]) .ok-pt-text { --size: clamp(1.75rem, min(4.9cqi, 6vh), 3.125rem); margin-top: 0.375rem; }
+.ok-pt-over s { opacity: 0.62; text-decoration-thickness: 3px; }
+.ok-pt-said { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.875rem; align-items: center; font-size: 1.125rem; line-height: 1.35; }
+.ok-pt-said > span:only-child { grid-column: 1 / -1; }
+.ok-pt-doubt { width: fit-content; margin-top: 1.625rem !important; padding: 0.875rem 1.25rem; border-left: 4px solid var(--mark); background: color-mix(in srgb, var(--on-night) 9%, transparent); font-size: 1.1875rem; font-weight: 620; line-height: 1.35; }
+.ok-work .ok-pt .ok-problem { width: fit-content; margin-top: 1.25rem; padding: 0.75rem 1rem; color: var(--ok-fg); font-size: 1.0625rem; }
+.ok-pt-do { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.ok-work .ok-pt-do .ok-btn { gap: 0.75rem; min-height: 3.125rem; padding-inline: 1.25rem; font-size: 1.0625rem; font-weight: 650; }
+.ok-pt-do kbd { display: inline-grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 0.3125rem; border: 1.5px solid currentColor; border-radius: var(--ok-r-ctl); font: 600 0.8125rem / 1 var(--ok-font-num); }
+.ok-pt-readers { min-height: 1.5rem; margin-top: 1rem !important; font-size: var(--ok-t-lead); opacity: 0.82; }
+/* Until a new sentence has been there for a moment, none of its answers is heard. */
+@keyframes ok-pt-new { 0%, 90% { opacity: 0.4; } }
+.ok-pt-do.is-new { animation: ok-pt-new 900ms; }
+
+/* ── To correct it, where it is ─────────────────────────────────────────── */
+.ok-work .ok-pt-form .ok-pt-text { display: block; width: calc(100% + 0.75rem); min-height: 2lh; max-height: 46vh; padding: 0.25rem 0.75rem 0.5rem; margin-left: -0.75rem; border: 0; border-bottom: 3px solid var(--mark); border-radius: 0; background: color-mix(in srgb, var(--on-night) 9%, transparent); color: inherit; resize: none; field-sizing: content; }
+.ok-work .ok-pt-form .ok-pt-text:focus-visible { outline: none; background: color-mix(in srgb, var(--on-night) 14%, transparent); }
+.ok-pt-more { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 11.5rem; gap: 1rem; margin-bottom: 1.5rem; }
+.ok-pt-more label { display: grid; gap: 0.375rem; font-size: 0.9375rem; }
+.ok-work .ok-pt-more input { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid color-mix(in srgb, var(--on-night) 45%, transparent); border-radius: var(--ok-r-ctl); background: transparent; color: inherit; font: 500 1.0625rem / 1.2 var(--ok-font); color-scheme: dark; }
+.ok-work .ok-pt :is(input, textarea)[aria-invalid] { border-color: var(--mark); outline: 2px solid var(--mark); }
+.ok-work .ok-pt-more input:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+.is-over .ok-pt-more { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ok-pt-form .ok-problem { margin-bottom: 1.25rem; }
+
+/* ── The end ────────────────────────────────────────────────────────────── */
+.ok-work .ok-pt-large:not([data-proposed]) h3 { color: inherit; font: 860 clamp(2.75rem, min(9cqi, 11vh), 5.5rem) / 1 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; text-wrap: balance; }
+.ok-pt-lack label { display: block; margin: 1.375rem 0 1.125rem; font-size: 1.1875rem; }
+.ok-pt-why { margin-top: 1.375rem !important; font-size: 1.1875rem; }
+.ok-work .ok-pt-lack input { display: block; width: 100%; height: 4.25rem; margin-top: 0.875rem; padding: 0 1.25rem; border: 0; border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg); font: 600 1.5rem / 1.2 var(--ok-font); color-scheme: var(--ok-scheme); }
+.ok-work .ok-pt-lack input::placeholder { color: var(--ok-fg-3); opacity: 1; }
+.ok-work .ok-pt-lack input:focus-visible { outline: 4px solid var(--mark); }
+.ok-pt-thrown { display: grid; gap: 0.25rem; font-size: 1.0625rem; list-style: none; }
+.ok-pt-thrown li { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: center; min-height: 2.75rem; }
+.ok-pt-thrown span { overflow-wrap: anywhere; }
+.ok-work .ok-pt-thrown .ok-btn { padding-inline: 0; color: var(--mark); font-weight: 650; }
+
+/* ── The rest, each one in its place ────────────────────────────────────── */
+.ok-work .ok-pt-list { display: grid; margin: auto calc(var(--pad) * -1) 0; padding: 1.5rem 0 0; list-style: none; }
+.ok-work .ok-pt-list button { position: relative; display: grid; grid-template-columns: 1.625rem minmax(0, 1fr) auto; gap: 0.625rem; align-items: center; width: 100%; min-height: 2.25rem; padding: 0.3125rem var(--pad); border: 0; background: none; color: inherit; font: 600 var(--ok-t-lead) / 1.2 var(--ok-font); text-align: start; cursor: pointer; }
+.ok-work .ok-pt-list button:not(:disabled):hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.ok-work .ok-pt-list button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.ok-work .ok-pt-list button:disabled { cursor: default; }
+.ok-pt-list i { font: 600 0.875rem / 1 var(--ok-font-num); }
+.ok-pt-list b { font-weight: inherit; overflow-wrap: anywhere; }
+.ok-pt-list button > span { font-size: 0.9375rem; font-weight: 500; }
+.ok-pt-list [data-is="going"] > span { text-decoration: underline; text-underline-offset: 0.2em; }
+/* What a person sees that they left as it was is not thrown away. */
+.ok-pt-list [data-is="thrown"]:not([data-over]) > b { font-weight: 500; text-decoration: line-through; }
+.ok-work .ok-pt-list button[aria-current] { background: var(--night); color: var(--on-night); box-shadow: inset 4px 0 0 var(--mark); }
+.ok-pt-whole { display: none; }
+
+/* ── In «Lo que sabemos» ────────────────────────────────────────────────── */
+.ok-pt-here { display: grid; gap: 0.25rem; margin: 0.875rem 0 0.5rem; padding: 0.875rem 1rem; border: 2px dashed var(--ok-fg-3); overflow-wrap: anywhere; }
+.ok-work :is(.ok-pt-here, .ok-pt-lacks, .ok-pt-thrown) :is(h4, p, ul), .ok-work .ok-pt-thrown { margin: 0; padding: 0; }
+.ok-work .ok-pt-here h4 { font: 720 1.15625rem / 1.25 var(--ok-font); letter-spacing: -0.012em; }
+.ok-pt-here p { font-size: 1.0625rem; line-height: 1.36; }
+.ok-pt-here small { margin-top: 0.25rem; color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok-pt-lacks { display: grid; gap: 0.625rem; min-width: 0; margin-top: 1.75rem; line-height: 1.4; overflow-wrap: anywhere; }
+.ok-work .ok-pt-lacks h4 { color: var(--ok-fg-2); font: 600 var(--ok-t-lead) / 1.3 var(--ok-font); }
+.ok-pt-lacks ul { display: grid; gap: 0.5rem; list-style: none; }
+.ok-work .ok-pt-lacks li > button { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; min-height: 3.25rem; padding: 0.5rem 1rem; border: 2px dashed var(--ok-fg-3); border-radius: 0; background: none; color: var(--ok-fg); font: 400 1.0625rem / 1.2 var(--ok-font); text-align: start; cursor: pointer; }
+.ok-pt-lacks li b { font-weight: 720; }
+.ok-pt-lacks li span { display: flex; align-items: center; gap: 0.5rem; color: var(--ok-link); font-weight: 620; }
+.ok-pt-lacks li span .ok-ic { width: 1.125rem; height: 1.125rem; }
+.ok-pt-lacks li > button:hover { border-style: solid; }
+.ok-pt-lacks li > button:focus-visible { outline: 2px solid var(--ok-focus); outline-offset: 2px; }
+.ok-pt-lacks > p { color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok-pt-lacks q { color: var(--ok-fg); }
+
+/* The bar over it is of the same night. */
+@media (min-width: 60rem) {
+  .ok-work:has(.ok-pt) .ok-topbar-main { background: linear-gradient(to right, var(--ok-hero) var(--cl-1), var(--night) 0); }
+  .ok-work:has(.ok-pt) .ok-topnav :is(a, button, summary) { color: var(--on-night); }
+}
+/* What can be taken back is said under the one that is decided, and the list stays in sight. */
+@media (min-width: 51.25rem) { .ok-work .is-clients > .ok-cl:has(.ok-pt) ~ .ok-done-place { left: var(--cl-1); } }
+@media (max-height: 51.875rem) and (min-width: 51.25rem) {
+  .ok-work .ok-pt-list button { min-height: 1.8125rem; padding-block: 0.125rem; font-size: 0.9375rem; }
+  .ok-pt-large { padding: 1rem 0; }
+}
+/* In a very wide window, all of them beside it, with their words. */
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-cl-main:has(> .ok-pt) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(40rem, 24vw, 53.75rem); }
+  .ok-work .ok-cl-who > .ok-pt-list { display: none; }
+  .ok-pt-whole { display: flex; flex-direction: column; min-height: 0; max-height: var(--full); overflow: auto; scrollbar-width: thin; background: var(--ok-surface); color: var(--ok-fg); }
+  .ok-work .ok-pt-whole > .ok-cl-h { padding: 1.75rem 2.5rem 1rem; }
+  .ok-work .ok-pt-list.is-whole { align-content: start; margin: 0; padding: 0; }
+  .ok-work .ok-pt-list.is-whole button { grid-template-columns: 2.75rem minmax(0, 1fr) auto; gap: 0.25rem 0.875rem; align-content: center; min-height: 6.625rem; padding: 0.875rem 2.5rem; border-bottom: 1px solid var(--ok-line); font-size: 1.25rem; }
+  .ok-pt-list.is-whole p { grid-column: 2 / -1; color: var(--ok-fg-2); font-size: 1.125rem; font-weight: 400; line-height: 1.32; overflow-wrap: anywhere; }
+  .ok-work .ok-pt-list.is-whole [aria-current] p { color: inherit; opacity: 0.86; }
+  .ok-pt { padding: 1.25rem 7% 5.5rem; }
+  .ok-pt > header { font-size: 1.375rem; }
+  .ok-pt > header small { font-size: 1.125rem; }
+  .ok-work .ok-pt-large[data-proposed] h3 { font-size: 2.375rem; }
+  .ok-work .ok-pt-large .ok-pt-text { --size: clamp(4rem, 7.4cqi, 7rem); margin: 1.375rem 0 2.75rem; }
+  .ok-work .ok-pt-form .ok-pt-text { margin-left: -0.75rem; }
+  .ok-work .ok-pt-large[data-long] .ok-pt-text { --size: clamp(3.25rem, 5.4cqi, 5.125rem); }
+  .ok-work .ok-pt-large[data-long="very"] .ok-pt-text { font-size: 1.75rem; }
+  .ok-work .ok-pt-large.is-over:not([data-long="very"]) .ok-pt-text { --size: clamp(3.25rem, 5.4cqi, 5.125rem); }
+  .ok-pt-large.is-over small, .ok-pt-readers { font-size: 1.25rem; }
+  .ok-pt-said { font-size: 1.4375rem; }
+  .ok-work .ok-pt-do .ok-btn { min-height: 4rem; padding-inline: 1.75rem; font-size: 1.3125rem; }
+}
+@media (max-width: 51.24rem) {
+  .ok-pt { min-height: 0; padding: 1.125rem 1.25rem 1.75rem; }
+  .ok-pt > header { gap: 0.875rem; align-items: start; font-size: 1.0625rem; }
+  .ok-work .ok-pt > header > .ok-btn { padding-inline: 0.5rem; margin-right: -0.5rem; }
+  .ok-work .ok-pt-list { margin-top: 0; }
+  /* Only the open one: what is above it does not grow, and what can be taken back is said at the foot. */
+  .ok-cl-who > .ok-pt-list li:not(:has([aria-current])) { display: none; }
+  .ok-work .ok-pt-list button { min-height: 2.75rem; }
+  .ok-work .ok-pt-large .ok-pt-text, .ok-work .ok-pt-large.is-over:not([data-long="very"]) .ok-pt-text { --size: 2rem; }
+  .ok-work .ok-pt-large[data-long] .ok-pt-text { --size: 1.625rem; }
+  .ok-pt-large.is-over { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .ok-work .ok-pt-over .ok-pt-text { --size: 1.375rem !important; margin-bottom: 0.75rem; }
+  .ok-work .ok-pt .ok-pt-form textarea.ok-pt-text { font-size: 1.5rem; }
+  .ok-pt-more, .is-over .ok-pt-more { grid-template-columns: minmax(0, 1fr); }
+  .ok-work .ok-pt-do .ok-btn { flex: 1 1 auto; }
+}
+@media (hover: none), (max-width: 51.24rem) { .ok-pt-do kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ok-pt-do.is-new { animation-timing-function: steps(1); } }

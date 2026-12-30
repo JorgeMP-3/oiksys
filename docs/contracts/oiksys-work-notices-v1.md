@@ -9,12 +9,35 @@ opened or sent. There is no copy of an address, question or permission in the qu
 - A [question](oiksys-requests-v1.md) for the area that can take it further, a message back to
   the asker, or a draft answer waiting for somebody else to approve it. A new message or draft is
   a new turn. Unsent questions and messages, one's own drafts and finished answers do not count.
+- A new version of a piece in Campañas that this person may approve. They must still have read
+  and approval access to that active client. The uploader, read-only viewers and requests for changes
+  do not count. A successful visit to the detail or the full picture counts, a thumbnail does not.
 - A successful detail read by a person marks only the turn it returned, only for that person.
   Listing it or reading it through the connector marks nothing.
 - When the first unopened turn has waited ten minutes, all current turns for that person go together.
   The portal checks membership, role, the active client, current permissions, the linked active
   account, its [verified address](oiksys-directorio-v1.md) and the preference again on each attempt.
   Nothing predating verification or re-enabling is sent.
+
+## Campañas 1.3 and later
+
+The portal alone asks `GET http://gateway-campaigns:8080/internal/work-notices`. The usual signed
+header has its own type `oiksys.work-notices.v1+jwt`, the installed portal issuer, audience
+`campaigns`, `iat = nbf`, a 15 second lifetime and a boolean `history`. It carries no person or session
+and grants no other read or action. A person's assertion fails here, including an agent's.
+Campañas returns only pending latest versions, newest first, from the last hour or, for the destination
+of a link (`history`), the last week. The array contains at most 2,000 objects of the following shape.
+
+```json
+{ "id": "00000000-0000-4000-8000-000000000001", "client": "cl_00000000000000000000000001", "n": 2,
+  "made_by": "00000000-0000-4000-8000-000000000002", "made_at": 1780000000000, "opened": [] }
+```
+
+`made_at` is in milliseconds. `opened` holds the identifiers of people who opened that version in Campañas.
+Reading its picture does not count: Inicio draws it by itself.
+Campañas removes those marks with the picture and on hourly cleanup once a version is a week old.
+The portal takes no destination from the application. It derives the local path from the UUID, after
+checking access. A missing application or a failed read leaves question notices working.
 
 ## Mi perfil
 
@@ -29,7 +52,8 @@ The [accounts gateway](oiksys-invitaciones-v1.md#the-accounts-gateway) alone has
 `POST /notice` takes exactly the linked subject UUID and the verified email. It checks the account and
 address again and supplies both the fixed Spanish subject and the HTTPS link to `/pendiente/`.
 No redirect is followed. The link carries no identifier or credential. After sign-in it opens one of
-that person's still actionable notified rows from the last week in Inicio or falls back to Inicio. A forwarded link does
+that person's still actionable items from the last week in Inicio (question) or Campañas (poster).
+With none it opens Inicio. A forwarded link does
 the same for whoever opened it.
 
 The portal commits a mark per person, item and turn before calling the gateway. No network call
@@ -39,4 +63,4 @@ expires for mail, even across a day offline. A lost reply, an interruption after
 ambiguous SMTP result can cost one notice. It cannot cause a second one. The gateway has 90 seconds
 for this call and handles account commands separately.
 
-Checked by `tests/work-notices.test.mjs` and `python3 deploy/server/test/work_mail_test.py`.
+Checked by `tests/work-notices.test.mjs`, `tests/poster-notices.test.mjs`, the Campañas tests and `python3 deploy/server/test/work_mail_test.py`.

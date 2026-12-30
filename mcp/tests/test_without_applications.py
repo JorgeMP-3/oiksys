@@ -74,7 +74,7 @@ def test_the_whole_way_without_naming_what_the_company_does_not_have(client, com
     hello = company.rpc(token, 'initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name': 'x', 'version': '1'})
     assert 'whoami' in hello['instructions'] and installation.COMPANY in hello['instructions']
     listed = company.rpc(token, 'tools/list')
-    assert sorted(tool['name'] for tool in listed['tools']) == ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'read_app', 'whoami']
+    assert sorted(tool['name'] for tool in listed['tools']) == ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'whoami']
     answers = [hello, listed, company.rpc(token, 'resources/list'), company.rpc(token, 'resources/templates/list'), company.rpc(token, 'prompts/list')]
     who = company.rpc(token, 'tools/call', name='whoami', arguments={})
     assert (who['isError'], who['structuredContent']['display_name']) == (False, 'Marta')
@@ -180,11 +180,10 @@ def test_write_connection_can_prepare_but_never_approve(company, monkeypatch):
     assert accepted.status_code == 200
     token = company.exchange(accepted)['access_token']
     tools = {t['name']: t for t in company.rpc(token, 'tools/list')['tools']}
-    for name in ('prepare_task_finish', 'prepare_task_handover', 'prepare_change'):
-        assert tools[name]['annotations']['readOnlyHint'] is False
+    assert tools['prepare_change']['annotations']['readOnlyHint'] is False
     assert not any('approve' in name for name in tools)
     del company.permissions['mcp']['editar']
-    assert not {'prepare_task_finish', 'prepare_task_handover', 'prepare_change'} & {t['name'] for t in company.rpc(token, 'tools/list')['tools']}
+    assert 'prepare_change' not in {t['name'] for t in company.rpc(token, 'tools/list')['tools']}
 
 
 def test_a_full_door_keeps_a_consent_in_progress_and_a_working_connection(client, company, monkeypatch):

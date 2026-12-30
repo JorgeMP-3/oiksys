@@ -8,7 +8,6 @@ import { shortName, uuid } from "../test-support/invented-plane.mjs";
 import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), KEY = "/tareas/_key/";
-const { momentOf } = await import("../public/_frame/v1/clients-context.js");
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_owner" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_member" }];
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -57,7 +56,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       } finally { account.email = email; }
     });
 
-    open("allow this agent to see my open tasks from Inicio, then stop it", async ({ page, wire, company, owner, name, connect, go }) => {
+    open("allow this agent to see my open tasks from Inicio, then stop it", async ({ page, wire, company, owner, name, connect, go, api }) => {
       const mine = await wire.connect(company.db, owner);
       await name(owner, people[0].email);
       await connect(people[0].key);
@@ -66,11 +65,22 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await allow.click();
       const stop = page.getByRole("button", { name: "Quitar permiso · Ver mis tareas abiertas con cliente, estado y fecha" });
       await stop.waitFor();
+      const notice = page.getByRole("group", { name: "La empresa ha desactivado Plane para agentes." });
+      const change = async enabled => {
+        const path = "/api/admin/config", { version } = (await api(path)).body;
+        assert.equal((await api(path, "PUT", { version, values: { "agent_program.plane-tasks": enabled } })).status, 200);
+        await go("/next/perfil/?ver=agente");
+        await stop.waitFor();
+      };
+      await change(false);
+      await notice.getByRole("button", { name: /Quitar permiso · Ver mis tareas abiertas/ }).waitFor();
       assert.equal(await wide(page), 0);
       if (process.env.AGENTS_SCREENSHOTS) for (const colorScheme of ["light", "dark"]) {
         await page.emulateMedia({ colorScheme });
         await page.screenshot({ path: `${process.env.AGENTS_SCREENSHOTS}/tasks-${computer ? "computer" : "phone"}-${colorScheme}.png` });
       }
+      await change(true);
+      assert.equal(await notice.count(), 0);
       const result = await company.readApp(mine);
       assert.equal(result.body.status, "complete");
       assert.equal(result.body.items.length, 5);
@@ -80,122 +90,6 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await stop.click();
       await allow.waitFor();
       assert.equal((await company.readApp(mine)).status, 404);
-    }, true);
-
-    open("review a prepared finish in Te toca, discard it, then approve a fresh one", async ({ page, wire, company, api, grant, owner, name, connect, go }) => {
-      const mine = await wire.connect(company.db, owner);
-      mine.areas.mcp = "write";
-      const { version } = (await api("/api/admin/permisos")).body;
-      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [
-        { ...grant(owner, "*"), action: "terminar" }, { ...grant(owner, "*"), app: "mcp", action: "editar" }] })).status, 200);
-      await name(owner, people[0].email);
-      await connect(people[0].key);
-      await go("/next/perfil/?ver=agente");
-      for (const purpose of ["Ver mis tareas abiertas con cliente, estado y fecha", "Preparar el cierre de una tarea para que yo lo apruebe"]) {
-        await press(page, "Permitir · " + purpose);
-        await page.getByRole("button", { name: "Quitar permiso · " + purpose }).waitFor();
-      }
-      assert.equal(await wide(page), 0);
-      const { id: item, revision, title: task } = (await company.readApp(mine)).body.items.find(one => one.title === "Factura de noviembre");
-      let height;
-      for (const [label, result] of [["Descartar", "Propuesta descartada"], ["Terminar la tarea", "Tarea terminada en Plane"]]) {
-        mine.program = height ? "W".repeat(300) : "Mateo Lino";
-        const agent = height ? "W".repeat(59) + "…" : mine.program;
-        const { body } = await company.propose(mine, { item, revision, task });
-        assert.equal(body.result, "prepared");
-        await go("/next/");
-        const row = page.locator('[data-key="proposals:' + body.id + '"]');
-        await row.waitFor();
-        if (!height) {
-          const toggle = async enabled => {
-            const { version } = (await api("/api/admin/config")).body;
-            assert.equal((await api("/api/admin/config", "PUT", { version, values: { "agent_program.plane-tasks": enabled } })).status, 200);
-            await go("/next/");
-            await row.waitFor();
-          };
-          await toggle(false);
-          await row.getByText(/Plane desactivado para agentes/).first().waitFor();
-          await row.locator(".ok-row-main").click();
-          const paused = page.locator(".ok-panel");
-          await paused.getByText(/La empresa ha desactivado Plane/).waitFor();
-          assert.ok(await paused.getByRole("button", { name: "Terminar la tarea" }).isDisabled());
-          assert.ok(await paused.getByRole("button", { name: "Descartar" }).isEnabled());
-          assert.equal(await wide(page), 0);
-          await toggle(true);
-        }
-        const mark = "Agente · Nombre sin comprobar · «" + agent + "»";
-        assert.ok((await said(row)).includes(mark));
-        height ??= (await row.boundingBox()).height;
-        assert.equal((await row.boundingBox()).height, height);
-        const capture = async place => {
-          if (!process.env.AGENTS_SCREENSHOTS) return;
-          for (const colorScheme of ["light", "dark"]) {
-            await page.emulateMedia({ colorScheme });
-            await page.screenshot({ path: process.env.AGENTS_SCREENSHOTS + "/proposal-" + [computer ? "computer" : "phone", place, colorScheme, agent.length].join("-") + ".png" });
-          }
-        };
-        await capture("row");
-        await row.locator(".ok-row-main").click();
-        const panel = page.locator(".ok-panel");
-        await panel.getByText(task, { exact: true }).waitFor();
-        const text = await said(panel);
-        for (const what of [mark, body.client.name, "Última modificación", momentOf(revision, Date.now(), "Europe/Madrid"), body.state, "a terminada"]) assert.ok(text.includes(what), text);
-        await capture("panel");
-        assert.equal(await wide(page), 0);
-        assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 0);
-        await press(panel, label);
-        await page.getByText(result, { exact: false }).first().waitFor();
-      }
-      assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 1);
-      assert.ok(!(await company.readApp(mine)).body.items.some(one => one.id === item));
-    }, true);
-
-    open("review a prepared handover, then see the open task as the other person", async ({ page, wire, company, api, grant, owner, member, name, connect, enter, go }) => {
-      const mine = await wire.connect(company.db, owner);
-      mine.areas.mcp = "write";
-      const { version } = (await api("/api/admin/permisos")).body;
-      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [
-        { ...grant(owner, "*"), action: "pasar" }, { ...grant(owner, "*"), app: "mcp", action: "editar" }] })).status, 200);
-      await name(owner, people[0].email);
-      await name(member, people[1].email);
-      await connect(people[0].key);
-      await enter("empleado");
-      await connect(people[1].key);
-      await enter("dueno");
-      await go("/next/perfil/?ver=agente");
-      for (const purpose of ["Ver mis tareas abiertas con cliente, estado y fecha", "Preparar el traspaso de una tarea para que yo lo apruebe"]) {
-        await press(page, "Permitir · " + purpose);
-        await page.getByRole("button", { name: "Quitar permiso · " + purpose }).waitFor();
-      }
-      const { id: item, revision, title: task } = (await company.readApp(mine)).body.items.find(one => one.title === "Factura de noviembre");
-      const to = "Mateo Lino";
-      const hand = () => company.propose(mine, { item, revision, task, to }, "handover");
-      const first = await hand();
-      assert.equal(first.body.result, "prepared");
-      await go("/next/");
-      await page.locator('[data-key="proposals:' + first.body.id + '"] .ok-row-main').click();
-      company.plane.fault = ({ path }) => path.endsWith("/project-members-lite/") ? 503 : null;
-      await press(page.locator(".ok-panel"), "Pasar la tarea");
-      await page.getByText("No hemos cambiado la tarea. Puedes pedir al agente que vuelva a prepararla", { exact: false }).first().waitFor();
-      assert.equal(company.written.prepare("SELECT COUNT(*) AS n FROM changes").get().n, 0);
-      company.plane.fault = () => null;
-      const { body } = await hand();
-      assert.equal(body.result, "prepared");
-      await go("/next/");
-      await page.locator('[data-key="proposals:' + body.id + '"] .ok-row-main').click();
-      const panel = page.locator(".ok-panel");
-      await panel.getByText(task, { exact: true }).waitFor();
-      const text = await said(panel);
-      for (const what of [mine.program, body.client.name, "Última modificación", momentOf(revision, Date.now(), "Europe/Madrid"), to, "Seguirá abierta"]) assert.ok(text.includes(what), text);
-      assert.equal(await wide(page), 0);
-      assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 0);
-      await press(panel, "Pasar la tarea");
-      await page.getByText("Tarea traspasada en Plane", { exact: false }).first().waitFor();
-      assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 1);
-      assert.ok(!(await company.readApp(mine)).body.items.some(one => one.id === item));
-      await enter("empleado");
-      await go("/next/");
-      await page.locator(".ok-row", { hasText: task }).first().waitFor();
     }, true);
 
     open("the owner says who is who, connects, and opens a task from Inicio", async ({ page, company, go }) => {
@@ -230,7 +124,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
 
       await go("/next/");
       await page.locator(".ok-row", { hasText: "Factura de noviembre" }).locator(".ok-row-main").click();
-      await page.locator(".ok-panel").getByRole("link", { name: "Abrir", exact: true }).click();
+      await page.locator(".ok-lead").getByRole("link", { name: "Abrir", exact: true }).click();
       await page.locator(".tar-one").waitFor();
       assert.match(await said(page.locator(".tar-one")), /Factura de noviembre Cliente Librería Papel de Río Fecha Venció el .* Estado Por hacer Prioridad Urgente/);
       assert.equal(await page.getByRole("link", { name: "Abrir en Plane" }).getAttribute("href"), `${company.plane.address}/demo/browse/${shortName(bookshop)}-${company.plane.projects[bookshop].tasks[3].created}/`);
@@ -312,8 +206,9 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     // Where a window has just opened or closed, a second press in the same place does nothing for half a second (twice.js).
     const moment = (page) => page.waitForTimeout(600);
     // The list takes no touch for a quarter of a second after a row has left it (`settling`, work-controls.js).
-    const rowOf = (page, title) => page.locator(".ok-row", { hasText: title }), panel = (page) => page.locator(".ok-panel"), openRow = async (page, title) => { await page.waitForTimeout(300); await rowOf(page, title).locator(".ok-row-main").click(); await panel(page).getByText(title).first().waitFor(); };
-    const finish = async (page) => { await panel(page).getByRole("button", { name: "Terminar", exact: true }).click(); await page.getByRole("dialog").getByRole("button", { name: "Terminar", exact: true }).click(); };
+    const rowOf = (page, title) => page.locator(".ok-row", { hasText: title }), panel = (page) => page.locator(".ok-lead"), openRow = async (page, title) => { await page.waitForTimeout(300); await rowOf(page, title).locator(".ok-row-main").click(); await panel(page).getByRole("heading", { name: title }).first().waitFor(); };
+    /** It waits six seconds, with «Deshacer». Closing that line sends it at once. */
+    const finish = async (page) => { await panel(page).getByRole("button", { name: "Terminar", exact: true }).click(); await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).waitFor(); await page.locator(".ok-done-close").click(); };
 
     open("a piece is created with its steps, is opened from Tareas, and is copied to another client", async ({ page, company, api, owner, name, connect, go }) => {
       const { version } = (await api("/api/admin/permisos")).body, inPlane = (project) => company.plane.projects[project].tasks.filter(({ created_by }) => created_by === ownerThere).map((one) => [one.name, one.assignees, one.target_date, one.labels]);
@@ -468,21 +363,25 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     // A folder where its record should be: it cannot be opened.
     }, false, [], import.meta.dirname);
 
-    open("a task is finished from Inicio, asking first, and it does not come back", async (tools) => {
+    open("a task is finished from Inicio with time to take it back, and it does not come back", async (tools) => {
       const { page, company, api, go } = tools, title = "Revisar el presupuesto de la estantería", sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;
       await finishes(tools);
       await go("/next/");
       await rowOf(page, title).waitFor();
       assert.equal(await page.locator(".ok-rows").getByRole("button", { name: /Terminar/ }).count(), 0, "a finger that slips on the list finishes nothing");
       await openRow(page, title);
-      await panel(page).getByRole("button", { name: "Terminar", exact: true }).click();
-      const question = page.getByRole("dialog");
-      assert.match(await said(question), /¿Terminar «Revisar el presupuesto de la estantería»\? Queda terminada en Plane para todo el equipo, con tu nombre\. Desde Inicio no se puede deshacer\./);
+      const button = panel(page).getByRole("button", { name: "Terminar", exact: true });
+      assert.equal(await button.getAttribute("title"), "Queda terminada en Plane para todo el equipo, con tu nombre.");
+      await button.click();
+      await page.locator(".ok-done").getByText(title).waitFor();
+      assert.deepEqual([await rowOf(page, title).count(), sent()], [0, 0], "it leaves the list at once, and nothing has been sent");
+      assert.equal(await page.getByText("Terminada").count(), 0, "nobody is told that it is done");
+      await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
+      await rowOf(page, title).waitFor();
+      await panel(page).getByRole("heading", { name: title }).first().waitFor();
       assert.equal(await wide(page), 0);
       await moment(page);
-      await question.getByRole("button", { name: "Cancelar" }).click();
-      assert.deepEqual([await question.count(), sent()], [0, 0]);
-      await moment(page);
+      assert.equal(sent(), 0);
       await finish(page);
       await page.locator(".ok-done", { hasText: "Terminada" }).getByText(title).waitFor();
       assert.deepEqual([await rowOf(page, title).count(), sent(), company.plane.projects[bookshop].tasks[0].state], [0, 1, "Hecha"]);
@@ -498,7 +397,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
 
     /** Two quick presses in the middle of a button, as many people do, with so many milliseconds between them. */
     const twice = async (page, button, between) => { const { x, y, width, height } = await button.boundingBox(), at = [x + width / 2, y + height / 2], press = () => (computer ? page.mouse.click(...at) : page.touchscreen.tap(...at)); await press(); if (between) await page.waitForTimeout(between); await press(); };
-    open("two quick presses on «Terminar» open the question and leave it there; two in it finish the task once, and open nothing of what was under it", async (tools) => {
+    open("two quick presses on «Terminar» finish the task once, and do nothing with the one that takes its place", async (tools) => {
       const { page, company, go } = tools, sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;
       await finishes(tools);
       await go("/next/");
@@ -506,22 +405,22 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         await openRow(page, title);
         await twice(page, panel(page).getByRole("button", { name: "Terminar", exact: true }), between);
         await moment(page);
-        assert.deepEqual([await page.getByRole("dialog").count(), sent()], [1, n - 1], `${between} ms`);
-        await twice(page, page.getByRole("dialog").getByRole("button", { name: "Terminar", exact: true }), between);
+        assert.deepEqual([await rowOf(page, title).count(), sent()], [0, n - 1], `${between} ms`);
+        await page.locator(".ok-done", { hasText: title }).waitFor();
+        await page.locator(".ok-done-close").click();
         await page.locator(".ok-done", { hasText: "Terminada" }).getByText(title).waitFor();
         assert.deepEqual([new URL(page.url()).pathname, sent()], ["/next/", n], `${between} ms`);
       }
-      // One that is not in the same moment is for what is there.
+      // Whoever leaves the page has decided: it is sent then.
       await openRow(page, "Revisar el presupuesto de la estantería");
       await panel(page).getByRole("button", { name: "Terminar", exact: true }).click();
-      await moment(page);
-      await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
-      await moment(page);
-      await panel(page).getByRole("link", { name: "Abrir", exact: true }).click();
-      await page.waitForURL(/\/tareas\//);
+      await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).waitFor();
+      await page.goto("about:blank");
+      for (let i = 0; i < 50 && sent() < 3; i++) await new Promise((done) => setTimeout(done, 100));
+      assert.equal(sent(), 3);
     });
 
-    open("a task that is handed over in Plane while it is open here is only no longer in the list, also after a yes to the question", async (tools) => {
+    open("a task that is handed over in Plane while it is open here is only no longer in the list, also once somebody has said that it is finished", async (tools) => {
       const { page, company, api, go } = tools, tasks = company.plane.projects[bookshop].tasks, sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length, line = page.locator(".ok-done");
       await finishes(tools);
       await go("/next/");
@@ -533,16 +432,13 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.match(await said(line), /Factura de noviembre/);
       await openRow(page, "Pedir las fotos nuevas");
       await panel(page).getByRole("button", { name: "Terminar", exact: true }).click();
-      const question = page.getByRole("dialog");
-      await question.waitFor();
+      await line.getByRole("button", { name: "Deshacer" }).waitFor();
       await away(tasks[1]);
-      await panel(page).waitFor({ state: "detached" });
       await moment(page);
-      await question.getByRole("button", { name: "Terminar", exact: true }).click();
-      await question.waitFor({ state: "detached" });
+      await page.locator(".ok-done-close").click();
       await line.getByText("Ya no está en tu lista").waitFor();
       assert.match(await said(line), /Pedir las fotos nuevas/);
-      assert.deepEqual([await page.getByText("Esto ya no está pendiente").count(), sent()], [0, 0]);
+      assert.deepEqual([await page.getByText("Esto ya no está pendiente").count(), tasks[1].state], [0, "Por hacer"]);
     });
 
     open("a task that could not be finished says why, and what nobody knows is looked at", async (tools) => {

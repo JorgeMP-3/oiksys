@@ -2,60 +2,101 @@
 import { agree, catalogue, phrase } from "./client-words.js";
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// A few are said in words, as a person would.
+const FEW = ["", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"], few = (n) => FEW[n] || String(n);
+const first = (text) => text.replace(/^./, (letter) => letter.toUpperCase());
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
 const called = (name, other) => (name ? `«${name}»` : other);
 
 // What each change is called. One that is not here has the last ones: any program can declare its own.
+// `title(name, clients, n, people)`: the clients and the people by their names. `outcomes`: what became of each thing, and what to do about it.
 const KINDS = {
+  // `each`: one thing in each part, so the ones of a client are one list, and each one says what became of it.
+  "plane-tasks.finish": {
+    each: true, label: "Tareas para terminar",
+    title: (name, _clients, n) => (n === 1 ? `Terminar ${called(name, "una tarea")}` : `Terminar ${few(n)} tareas`),
+    asks: (n, where) => `Tu agente propone terminar ${n === 1 ? "una tarea" : `${few(n)} tareas`}${where}`,
+    things: (n) => count(n, "tarea", "tareas"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "tarea terminada", "tareas terminadas"),
+    yes: (n) => (n === 1 ? "Terminar la tarea" : `Terminar las ${few(n)} tareas`),
+    will: (n, where) => (n === 1 ? `Queda terminada${where} para todo el equipo, con tu nombre. Si hace falta, se vuelve a abrir allí.` : `Quedan terminadas${where} para todo el equipo, con tu nombre. Si hace falta, se vuelven a abrir allí.`),
+    doing: (made, all, where) => (made ? `${made} de ${all} tareas ya están terminadas` : `Terminando ${all === 1 ? "la tarea" : `las ${few(all)} tareas`}${where}`),
+    done: (n) => (n === 1 ? "La tarea está terminada" : `Las ${few(n)} tareas están terminadas`),
+    part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} tareas` : `No se ha terminado ninguna tarea`),
+    outcomes: { done: ["Terminada"], differs: ["Terminada"], unknown: ["No se sabe", "Míralo antes de repetirla"], none: ["Sin terminar"] },
+  },
+  "plane-tasks.handover": {
+    each: true, label: "Tareas para pasar", to: (name) => `Para ${name}`,
+    title: (name, _clients, n, people) => `Pasar ${n === 1 ? called(name, "una tarea") : `${few(n)} tareas`}${people.length === 1 ? ` a ${people[0]}` : ""}`,
+    asks: (n, where) => `Tu agente propone pasar ${n === 1 ? "una tarea tuya" : `${few(n)} tareas tuyas`}${where}`,
+    things: (n) => count(n, "tarea", "tareas"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "tarea pasada", "tareas pasadas"),
+    yes: (n) => (n === 1 ? "Pasar la tarea" : `Pasar las ${few(n)} tareas`),
+    will: (n, where) => (n === 1 ? `Deja de ser tuya y pasa${where} a quien ves aquí, con tu nombre.` : `Dejan de ser tuyas y pasan${where} a quien ves aquí, con tu nombre.`),
+    doing: (made, all, where) => (made ? `${made} de ${all} tareas ya están pasadas` : `Pasando ${all === 1 ? "la tarea" : `las ${few(all)} tareas`}${where}`),
+    done: (n) => (n === 1 ? "La tarea ya no es tuya" : `Las ${few(n)} tareas ya no son tuyas`),
+    part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} tareas` : "No se ha pasado ninguna tarea"),
+    outcomes: { done: ["Pasada"], differs: ["Pasada"], unknown: ["No se sabe", "Míralo antes de repetirla"], none: ["Sigue siendo tuya"] },
+  },
   "mail.reply": {
     app: "Buzón", icon: "mail", label: "Respuesta preparada", title: subject => subject,
     to: "Para", from: "Desde", words: "Tu respuesta", check: { passed: "Firma válida del dominio", failed: "La firma no es válida", unknown: "Remitente sin comprobar" },
-    will: () => "Tu buzón solo permite leer. Esta respuesta no se enviará.",
+    yes: () => "Enviar respuesta", will: () => "Solo se enviará a esta dirección, sin copias ni adjuntos.",
+    received: "Mensaje recibido el",
+    offline: reply => reply.received ? "El envío no estaba conectado al preparar esta respuesta. Descártala, conecta el envío en Buzón y pide otra."
+      : "Falta la fecha del mensaje original. Descarta esta respuesta y pide otra.",
+    doing: () => "Enviando la respuesta…", done: () => "Tu servidor de correo ha aceptado la respuesta.",
+    part: () => "No se ha enviado la respuesta.",
+    unknown: "No sabemos si salió. No se volverá a enviar. Compruébalo en tu correo.",
+    changed: "El mensaje o la conexión del buzón han cambiado.", access: "Ya no tienes acceso o tu agente se ha desconectado.",
+    stopped: "Comprueba la conexión en Buzón.",
   },
   "appointments.move": {
     app: "Citas", icon: "calendar", label: "Cambio de cita propuesto", title: (when) => when ? `Mover la cita ${when}` : "Mover una cita",
+    asks: () => "Tu agente propone mover una cita",
     things: () => "Citas", made: (n) => n ? "Cita movida" : "Cambio de cita", yes: () => "Mover la cita",
     will: () => "El cambio quedará a tu nombre. Puedes volver a mover la cita en Citas.",
-    doing: () => "Moviendo la cita…", done: () => "Cita movida.", part: (n) => n ? "Cita movida." : "No se ha podido mover la cita.", again: "",
-    outcomes: { done: "Movida", differs: "La cita ha cambiado", unknown: "Comprueba en Citas si se ha movido", none: "Sin mover" },
+    doing: () => "Moviendo la cita", done: () => "Cita movida", part: (n) => n ? "Cita movida" : "No se ha podido mover la cita",
+    outcomes: { done: ["Movida"], differs: ["La cita ha cambiado"], unknown: ["No se sabe", "Comprueba en Citas si se ha movido"], none: ["Sin mover"] },
   },
   "plane-tasks.copy": {
-    label: "Copia preparada",
-    title: (name, n) => phrase`Copiar ${called(name, "una pieza")} a ${n} ${n === 1 ? phrase`cliente` : phrase`clientes`}`,
+    label: "Copia preparada", compares: true,
+    starts: "Las copias empiezan de cero: no llevan la fecha del original, ni su estado, su prioridad, sus archivos, sus comentarios o el texto de sus pasos.",
+    title: (name, clients) => (clients.length === 1 ? [name || "Una pieza", clients[0]].filter(Boolean).join(", para ") : phrase`${name || "Una pieza"}, para ${few(clients.length)} clientes más`),
+    asks: (n, where) => `Tu agente propone crear ${n === 1 ? "una tarea" : `${few(n)} tareas`}${where}`,
     things: (n) => count(n, "tarea", "tareas"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "tarea creada", "tareas creadas"),
-    yes: (n) => (n === 1 ? "Crear la tarea" : `Crear las ${n} tareas`),
-    will: (n, where) => `Al decir que sí, OikSys crea ${n === 1 ? "esta tarea" : `estas ${n} tareas`}${where}, con tu nombre. No puede deshacerlo: si luego te sobra algo, lo borras allí.`,
-    doing: (made, all) => `Creando las tareas: ${made} de ${all}.`,
-    done: (n, where) => (n === 1 ? `Hecho. La tarea está${where}.` : `Hecho. Las ${n} tareas están${where}.`),
-    part: (made, all) => (made ? `Se ${made === 1 ? "ha creado 1 tarea" : `han creado ${made} tareas`} de ${all}. Aquí ves cuáles.` : "No se ha creado ninguna tarea."),
-    outcomes: { done: "Creada", differs: "Creada, pero no la llevan esas personas. Revísala", unknown: "No se sabe si se creó. Búscala antes de repetirla", none: "No creada" },
+    yes: (n) => (n === 1 ? "Crear la tarea" : `Crear las ${few(n)} tareas`),
+    will: (n, where) => `Se ${n === 1 ? "crea" : "crean"}${where} con tu nombre. OikSys no puede deshacerlo después: lo que sobre se borra allí.`,
+    doing: (made, all, where) => (made ? `${made} de ${all} tareas ya están${where || " creadas"}` : `Creando ${all === 1 ? "la tarea" : `las ${few(all)} tareas`}${where}`),
+    done: (n, where) => (n === 1 ? `La tarea está${where || " creada"}` : `Las ${few(n)} tareas están${where || " creadas"}`),
+    part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} tareas` : "No se ha creado ninguna tarea"),
+    outcomes: { done: ["Creada"], differs: ["Creada", "No la llevan esas personas. Revísala"], unknown: ["No se sabe", "Búscala antes de repetirla"], none: ["No está"] },
   },
 };
 const OTHER = {
   label: "Cambios preparados",
-  title: (name, n) => phrase`${called(name, "Cambios")} en ${n} ${n === 1 ? phrase`cliente` : phrase`clientes`}`,
+  title: (name, clients) => (clients.length === 1 ? [name || "Cambios", clients[0]].filter(Boolean).join(", en ") : phrase`${name || "Cambios"}, en ${few(clients.length)} clientes`),
+  asks: (n, where) => `Tu agente propone ${n === 1 ? "un cambio" : `${few(n)} cambios`}${where}`,
   things: (n) => count(n, "cambio", "cambios"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "cambio hecho", "cambios hechos"),
-  yes: (n) => (n === 1 ? "Hacer el cambio" : `Hacer los ${n} cambios`),
-  will: (n, where) => `Al decir que sí, OikSys hace ${n === 1 ? "este cambio" : `estos ${n} cambios`}${where}, con tu nombre. No puede deshacerlo.`,
-  doing: (made, all) => `Haciendo los cambios: ${made} de ${all}.`,
-  done: (n) => (n === 1 ? "Hecho." : `Hecho. Están los ${n} cambios.`),
-  part: (made, all) => (made ? `Se ${made === 1 ? "ha hecho 1 cambio" : `han hecho ${made} cambios`} de ${all}. Aquí ves cuáles.` : "No se ha hecho ningún cambio."),
-  outcomes: { done: "Hecho", differs: "Hecho, pero no como estaba previsto. Revísalo", unknown: "No se sabe si se hizo. Míralo antes de repetirlo", none: "No hecho" },
+  yes: (n) => (n === 1 ? "Hacer el cambio" : `Hacer los ${few(n)} cambios`),
+  will: (n, where) => `Se ${n === 1 ? "hace" : "hacen"}${where} con tu nombre. OikSys no puede deshacerlo después.`,
+  doing: (made, all) => (made ? `${made} de ${all} cambios ya están hechos` : `Haciendo ${all === 1 ? "el cambio" : `los ${few(all)} cambios`}`),
+  done: (n) => (n === 1 ? "El cambio está hecho" : `Los ${few(n)} cambios están hechos`),
+  part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} cambios` : "No se ha hecho ningún cambio"),
+  outcomes: { done: ["Hecho"], differs: ["Hecho", "No como estaba previsto. Revísalo"], unknown: ["No se sabe", "Míralo antes de repetirlo"], none: ["No hecho"] },
 };
 
 export const kindOf = (operation) => KINDS[operation.split("@")[0]] ?? OTHER;
 export default catalogue({
   list,
   where: (program) => (program ? ` en ${program}` : ""),
-  by: "Lo preparó", when: (who, at) => `${who} · ${at}`,
   running: "En marcha", over: "Terminado", half: "Sin terminar",
-  progress: (made, all) => `${made} de ${all}`,
+  many: (n, things) => (FEW[n] ? first(things.replace(String(n), n === 1 && things.endsWith("o") ? "un" : FEW[n])) : things),
   nobody: "Sin nadie", noDay: "Sin fecha", until: (day) => `Para ${day}`,
-  words: "Texto", hidden: phrase`${agree("Un", "Una")} cliente que ya no ves`,
+  labelled: (names) => (names.length === 1 ? `Etiqueta «${names[0]}»` : `Etiquetas ${list(names.map((name) => `«${name}»`))}`), hidden: phrase`${agree("Un", "Una")} cliente que ya no ves`,
+  compared: phrase`Lo subrayado cambia de ${agree("un", "una")} cliente a ${agree("otro", "otra")}.`,
   // What does not go to the other side.
   without: {
-    name: "Lo que no va",
-    person: (who, title, alone) => (title ? `${who} no está en ese proyecto: «${title}» queda ${alone ? "sin nadie" : "con las demás personas"}.` : `${who} no está en ese proyecto.`),
+    name: "No se copia", other: "No va",
+    person: (who) => `${who} no está en ese proyecto`,
     label: (name) => `La etiqueta «${name}» no existe allí.`,
     pictures: (n) => (n === 1 ? "La imagen del texto." : `Las ${n} imágenes del texto.`),
     mentions: (n) => (n === 1 ? "Una mención a alguien que no está allí." : `${n} menciones a personas que no están allí.`),
@@ -63,22 +104,34 @@ export default catalogue({
   },
   // The company can turn a program off for every agent. What was prepared is seen, and nobody can say yes to it.
   off: { label: (program) => `${program ?? "Programa"} desactivado para agentes`, note: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes. La lista queda pendiente hasta que caduque.` },
-  alone: "Puedes cerrar esta página: sigue sin ti.",
-  states: { done: "Hecho", stopped: "Parado", stopping: "Comprobando", waiting: "En marcha", next: "En espera" },
-  // Why it waits, and it goes on by itself.
-  waits: { program_off: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes. Seguirá sin que hagas nada cuando lo active.`, no_key: (program) => `Falta tu cuenta${program ? ` de ${program}` : ""}. Conéctala en «Tareas» y seguirá sin que digas nada más.`, unavailable: (program) => `${program ?? "El programa"} no responde. Se vuelve a intentar sin que hagas nada.` },
+  // The yes is already kept. For a few seconds nothing begins, and it can be taken back.
+  held: "Has dicho que sí", soon: "Empieza dentro de un momento.", heldNote: "Aún no se ha tocado nada.", undo: "Deshacer",
+  alone: "Puedes cerrar OikSys: sigue sin ti, y aquí verás cómo ha acabado.",
+  accepted: (at) => `Lo aceptaste ${at}`, both: (at) => `Lo preparó tu agente y lo aceptaste tú ${at}`,
+  states: { stopping: "Comprobando", waiting: "Ahora", next: "Después", missing: "Falta" },
+  // Why it waits, and until when it goes on by itself.
+  waits: { program_off: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes`, no_key: (program) => `Falta tu cuenta${program ? ` de ${program}` : ""}`, unavailable: (program) => `${program ?? "El programa"} no responde` },
+  meanwhile: { program_off: (until) => `Seguirá sin que hagas nada si lo activa antes de ${until}`, no_key: (until) => `Conéctala en «Tareas» antes de ${until} y seguirá sin que digas nada más`, unavailable: (until) => `Se vuelve a intentar sin ti, hasta ${until}` },
+  // What is left, client by client: how many are not there, and of how many it is not known.
+  left: (name, none, unknown) => (none ? `En ${name} ${none === 1 ? "falta una" : `faltan ${few(none)}`}${unknown ? `, y de ${unknown === 1 ? "otra" : `otras ${few(unknown)}`} no se sabe` : ""}` : `En ${name} no se sabe de ${unknown === 1 ? "una" : few(unknown)}`),
+  // For the agent of this person, in the words of a person: only what is not there.
+  errand: { name: "Copiar el encargo para tu agente", done: "Copiado. Pégaselo a tu agente", note: "El encargo pide solo lo que no está.",
+    says: (what, lines) => [`De «${what}» no está todo.`, ...lines, "Prepara solo lo que no esté."].join("\n"),
+    none: (name, titles) => `En ${name} falta: ${titles.map((title) => `«${title}»`).join(", ")}.`, unknown: (name, titles) => `En ${name} no se sabe si está: ${titles.map((title) => `«${title}»`).join(", ")}. Compruébalo antes.` },
   // Why it stopped.
   stops: {
     appointment_moved: "Alguien ya ha cambiado el día o la hora de la cita.", appointment_cancelled: "Alguien ha anulado la cita.",
     appointment_arrived: "Ya se ha apuntado la llegada.", past_slot: "La hora propuesta ya ha pasado.",
+    slot_taken: "Alguien ha apuntado otra cita a esa hora. Pide a tu agente que prepare el cambio de nuevo si quieres que coincidan.",
     client: phrase`Ya no tienes permiso para esto en ${agree("este", "esta")} cliente, así que no se ha seguido.`, access: "Ya no tienes el permiso, o el agente ya no está conectado, así que no se ha seguido.",
     program_off: (program) => `La empresa desactivó ${program ?? "este programa"} para los agentes y no se ha podido terminar en un día.`, late: "No se ha podido terminar en un día.", unavailable: (program) => `${program ?? "El programa"} no ha respondido en un día.`, no_key: (program) => `Tu cuenta${program ? ` de ${program}` : ""} ha estado un día sin conectar.`,
-    changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,
+    cannot_receive: "Esa persona ya no puede recibirla.", changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,
   },
-  again: "Para lo que falta, pide a tu agente que lo prepare otra vez solo con eso.",
   discard: "Descartar", understood: "Entendido", busy: "Un momento…",
   problems: {
+    reply: "Escribe la respuesta en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
     changed: "Algo ha cambiado desde que lo abriste, y no se ha hecho nada. Esto es lo que hay ahora: míralo antes de decidir.",
+    begun: "Ya había empezado, así que no se ha podido deshacer. Esto es lo que hay.",
     unsent: "No se sabe si ha llegado tu respuesta. Puedes repetirla: nada se hace dos veces.",
   },
 });

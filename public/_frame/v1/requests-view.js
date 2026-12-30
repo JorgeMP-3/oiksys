@@ -3,11 +3,14 @@
 import { html, nothing } from "./lib/lit-html.js";
 import T from "./es-work.js";
 import Q from "./es-requests.js";
+import L from "./es-talk.js";
 import PAGES from "./pages.js";
 import { ask, askEnd, button, closeButton, facts, icon, linkButton, loading, problemLine } from "./work-controls.js";
 import { clientPageOf } from "./client-id.js";
 import { momentOf } from "./clients-context.js";
-import { frontOf, lineOf } from "./requests.js";
+import { frontOf, lineOf, titleOf } from "./requests.js";
+import { lastOf } from "./talk.js";
+import { talkView } from "./talk-view.js";
 
 export const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const box = (name, { title, text }, more = nothing) => html`<div class="ok-known-before">${name ? html`<span class="ok-quiet">${name}</span>` : nothing}<b>${title}</b><span class="ok-known-text">${text}</span>${more}</div>`;
@@ -41,21 +44,23 @@ export function dialog({ form, title, fields, closed }) {
 }
 const saidIn = (text, changed = false) => html`<div class=${changed ? "ok-changed" : nothing} data-ok-said tabindex="-1">${problemLine(text, nothing, "ok-said")}</div>`;
 // What they had in front is another thing: the second of two quick presses is not for it either (`ok-changed`, twice.js).
-const CHANGED = ["draft", "written", "dropped", "context"];
+const CHANGED = ["draft", "written", "dropped", "context", "said"];
 const NOTHING = { draft: false, discard: false, approve: { new: false, replaces: false, still_right: false } };
 
 /**
  * The panel of a question in Inicio.
- * @param {{ answers: ReturnType<typeof import("./requests.js").createAnswers>, me: string, timeZone?: string, close: () => void }} o
- * @returns {{ panel: (row: object) => unknown, follow: () => void }}  `follow`, after drawing the page
+ * @param {{ answers: ReturnType<typeof import("./requests.js").createAnswers>, me: string, name?: string, timeZone?: string, people?: object, close: () => void }} o  `people`: who has a photo
+ * @returns {{ panel: (row: object) => unknown, inside: (row: object) => unknown, talk: ReturnType<typeof talkView>, turn: (row: object) => [unknown, string, string] | null, follow: () => void }}  `inside`: without its name nor whose turn it is. `follow`, after drawing the page
  */
-export function answersView({ answers, me, timeZone, close }) {
-  const when = (iso) => momentOf(iso, Date.now(), timeZone), whoOf = (person) => person?.display_name || Q.someone;
+export function answersView({ answers, me, name, timeZone, people, close }) {
+  const when = (iso) => momentOf(iso, Date.now(), timeZone), whoOf = (person) => person?.display_name || Q.someone, talk = talkView({ answers, me, name, timeZone, people,
+    // What was said is what will be kept, to be corrected before anybody reads it.
+    end: (text) => { const { request, front } = answers.state(); answers.write(front, { title: titleOf(request.question), text }); } });
 
   /** What has changed since they had it in front, and the way to say that they have read it. It is above all of it, far from where they pressed: whoever goes on pressing there says nothing, and approves nothing. */
   function differs({ request, problem, changed }) {
     if (!CHANGED.includes(problem)) return nothing;
-    const words = Q.acted[problem], mine = request.drafted_by?.id === me;
+    const words = problem === "said" ? L.changed(talk.call(lastOf(request)?.by, request)) : Q.acted[problem], mine = request.drafted_by?.id === me;
     return html`<div class="ok-changed" id="ok-changed" tabindex="-1">${problemLine(typeof words !== "function" ? words : !mine ? words() : request.drafted_program ? words(Q.acted.agent) : Q.acted.own)}
       ${changed ? html`<div class="ok-known-do">${button({ label: Q.kept.read, variant: "primary", click: () => answers.accept(frontOf(request)) })}</div>` : nothing}</div>`;
   }
@@ -70,30 +75,47 @@ export function answersView({ answers, me, timeZone, close }) {
       ${texts.map((one) => box("", one, may.approve.still_right ? html`<span class="ok-known-do">${button({ label: doing === one.id ? Q.kept.approving : Q.known.answers, about: one.title, disabled: busy, click: () => answers.approve({ choice: "still_right", text_id: one.id }, front) })}</span>` : nothing))}
       ${may.draft ? nothing : quiet(Q.known.only)}</section>`;
   }
+  /** The note that the answer comes from, as it is now, and who confirmed it. Without one nothing is said. */
+  function from(client, source) {
+    const text = source?.text;
+    if (!text?.id) return nothing;
+    const { by, at } = text.confirmed ?? {};
+    return html`<p class="ok-kept-from">${Q.kept.from} <a href=${clientPageOf(client.id, PAGES.clients, text)}>${text.title}</a>. ${!at ? Q.kept.unsure : by?.id === me ? Q.kept.yourself(when(at)) : Q.kept.sure(whoOf(by), when(at))}${source.changed ? html` <b>${Q.kept.moved}</b>` : nothing}</p>`;
+  }
   /** What will be kept, word by word, whose it is, who will read it and what is already there: all of it before the button. */
-  function drafted({ client, draft, drafted_by: author, drafted_at: at, drafted_program: program, may: could, review }, state) {
+  function drafted(request, state) {
+    const { client, draft, drafted_by: author, drafted_at: at, drafted_program: program, may: could, review } = request, said = Boolean(request.messages?.length);
     const { busy, place, front, changed } = state, may = changed ? NOTHING : could, texts = review?.texts ?? [], several = texts.length > 0 && may.approve.replaces, on = (choice, id = null) => place?.choice === choice && place.text_id === id;
     const pick = (choice, one, words) => html`<label class="ok-pick"><input type="radio" name="ok-where" .checked=${on(choice, one?.id)} ?disabled=${Boolean(busy)} @change=${() => answers.choose(choice, one?.id, front)}><span>${words}${one ? html`<small class="ok-known-text">${Q.kept.now} ${one.text}</small>` : nothing}</span></label>`;
     const acts = [
-      (may.approve.new || may.approve.replaces) && button({ label: busy === "approving" ? Q.kept.approving : Q.kept.approve, variant: "primary", disabled: Boolean(busy), click: () => answers.approve(undefined, front) }),
-      may.draft && button({ label: answers.half(answers.state().id) ? Q.resume : Q.kept.change, disabled: Boolean(busy), click: () => answers.write(front) }),
+      (may.approve.new || may.approve.replaces) && button({ label: said ? (busy === "approving" ? L.kept.approving : L.kept.approve) : busy === "approving" ? Q.kept.approving : Q.kept.approve, variant: "primary", disabled: Boolean(busy), click: () => answers.approve(undefined, front) }),
+      may.draft && button({ label: answers.half(answers.state().id) ? Q.resume : said ? L.change : Q.kept.change, disabled: Boolean(busy), click: () => answers.write(front) }),
       may.discard && button({ label: busy === "discarding" ? Q.kept.discarding : Q.kept.discard, variant: "quiet", disabled: Boolean(busy), click: () => askDiscard(draft, front) }),
+      talk.opens(request, state, "quiet"),
     ].filter(Boolean);
-    return html`<section class="ok-kept" aria-labelledby="ok-kept"><h3 id="ok-kept" tabindex="-1">${Q.kept.name}</h3>
+    const kept = said ? html`${talk.keeps(request)}${from(client, draft.source)}` : html`<h3 id="ok-kept" tabindex="-1">${Q.kept.name}</h3>
         <div class="ok-kept-text"><b>${draft.title}</b><p class="ok-known-text">${draft.text}</p></div>
         ${quiet(author?.id === me ? Q.kept.yours(when(at), program) : Q.kept.wrote(whoOf(author), when(at), program))}
-        ${review ? html`<p>${Q.kept.where(client.name, review.readers)}</p>` : nothing}</section>
+        ${from(client, draft.source)}
+        ${review ? html`<p>${Q.kept.where(client.name, review.readers)}</p>` : nothing}`, rest = html`
       ${several ? html`<div class="ok-fill"><fieldset><legend>${Q.kept.place}</legend>${may.approve.new ? pick("new", null, Q.kept.another) : nothing}${texts.map((one) => pick("replaces", one, Q.kept.instead(one.title)))}</fieldset></div>` : known({ review, may: { ...may, draft: true } }, state)}
       ${could.approve.new || could.approve.replaces ? nothing : quiet(Q.kept.stuck)}
       ${told(state)}
       ${acts.length ? html`<div class="ok-known-do">${acts}</div>` : nothing}`;
+    return said ? html`<section class="ok-talk-paper is-kept" aria-labelledby="ok-kept">${kept}${rest}</section>` : html`<section class="ok-kept" aria-labelledby="ok-kept">${kept}</section>${rest}`;
   }
   const askDiscard = (draft, front) => ask({ title: Q.discard.title, text: Q.discard.text, body: (shut) => html`${box("", draft)}${askEnd(shut, button({ label: Q.discard.yes, variant: "primary", click: () => { shut(); answers.discard(front); } }))}` });
   function waiting(request, state) {
-    const { busy, front, changed } = state, may = changed ? { ...NOTHING, draft: request.may.draft } : request.may;
-    return html`${known({ ...request, may }, state)}
+    const { busy, front, changed, box } = state, may = changed ? { ...NOTHING, draft: request.may.draft } : request.may;
+    const said = Boolean(request.messages?.length), ready = Boolean(box?.ready && !box.beside), ends = talk.closes(request, state);
+    // What their agent wrote goes before the answer, and from their own reply it is kept with its words (talk-view.js).
+    const acts = [may.draft && !changed && !(said && (ready || ends) && !answers.half(request.id)) && button({ label: answers.half(request.id) ? Q.resume : said ? L.keep : Q.write, variant: ready || said ? undefined : "primary", disabled: Boolean(busy), click: () => answers.write(front) }), talk.opens(request, state)].filter(Boolean);
+    if (!said) return html`${known({ ...request, may }, state)}
       ${told(state)}
-      ${may.draft && !changed ? html`<div class="ok-panel-do">${button({ label: answers.half(request.id) ? Q.resume : Q.write, variant: "primary", disabled: Boolean(busy), click: () => answers.write(front) })}</div>` : nothing}`;
+      ${acts.length ? html`<div class="ok-panel-do">${acts}</div>` : nothing}`;
+    // After a conversation, what is already written is looked at only by whoever wants to.
+    const there = request.review?.texts.length ? html`<details class="ok-talk-known"><summary>${Q.known.name}</summary>${known({ ...request, may }, state)}</details>` : nothing, wrong = told(state);
+    return acts.length || there !== nothing || wrong !== nothing ? html`${wrong}${acts.length ? html`<div class="ok-talk-do">${acts}</div>` : nothing}${there}` : nothing;
   }
   function answered({ client, answer: { by, at, choice, text, deleted } }) {
     const href = clientPageOf(client.id, PAGES.clients);
@@ -102,15 +124,26 @@ export function answersView({ answers, me, timeZone, close }) {
       ${deleted ? quiet(Q.answer.deleted(whoOf(deleted.by), when(deleted.at))) : nothing}
       ${href ? html`<div class="ok-panel-do">${linkButton({ label: Q.answer.open(client.name), href, variant: "primary" })}</div>` : nothing}`;
   }
+  /** What there is of it, under its name: what was said, what waits to be sent, and the answer. */
+  function inside(state) {
+    const { kind, request } = state;
+    if (kind === "loading") return loading();
+    if (kind === "gone") return html`${quiet(Q.gone)}${talk.lost(state, L.away)}`;
+    if (!request) return problemLine(Q.down, retry(() => answers.look()));
+    const said = talk.thread(request, state), talked = Boolean(request.messages?.length), drafts = Boolean(request.draft);
+    if (request.state === "answered") return html`${talk.lost(state, L.over)}${answered(request)}${said}`;
+    // What their agent prepared to say goes before the answer. Without it, the answer there is goes first.
+    return html`${differs(state)}${said}${drafts && !state.box?.ready ? html`${drafted(request, state)}${talk.box(request, state)}` : talked && !drafts ? talk.box(request, state, waiting(request, state)) : html`${talk.box(request, state)}${drafts ? drafted(request, state) : waiting(request, state)}`}`;
+  }
   function panel(row) {
-    const state = answers.open(row.id), { kind, request } = state, href = clientPageOf(row.client.id, PAGES.clients);
-    return html`<article class="ok-panel is-request" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
+    const state = answers.open(row.id), { request } = state, href = clientPageOf(row.client.id, PAGES.clients), talked = Boolean(request?.messages?.length);
+    return html`<article class="ok-panel is-request" ?data-talk=${talked} aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
+      ${talked && request.state !== "answered" ? talk.turn(request) : nothing}
       ${request && lineOf(request.question) !== request.question.trim() ? html`<p class="ok-panel-text">${request.question}</p>` : nothing}
-      ${facts([[T.home.facts.client, href ? html`<a href=${href}>${row.client.name}</a>` : row.client.name], [Q.by, request && row.kind !== "notice" && Q.asked(whoOf(request.asked_by), when(request.asked_at), request.asked_program)]])}
-      ${kind === "loading" ? loading() : kind === "gone" ? quiet(Q.gone) : !request ? problemLine(Q.down, retry(() => answers.look()))
-        : request.state === "answered" ? answered(request) : html`${differs(state)}${request.draft ? drafted(request, state) : waiting(request, state)}`}
+      ${facts([[T.home.facts.client, href ? html`<a href=${href}>${row.client.name}</a>` : row.client.name], [Q.by, request && row.kind !== "notice" && !talked && Q.asked(whoOf(request.asked_by), when(request.asked_at), request.asked_program)]])}
+      ${inside(state)}
     </article>`;
   }
 
@@ -118,7 +151,7 @@ export function answersView({ answers, me, timeZone, close }) {
   function fields({ request, form: { title, text, problem, changed }, busy }, shut) {
     const saving = busy === "drafting", bad = (...kinds) => (kinds.includes(problem?.kind) ? "true" : nothing), next = (event) => { if (event.key !== "Enter" || event.isComposing) return; event.preventDefault(); event.target.form.querySelector("textarea").focus(); };
     return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); answers.draft(); }}>
-      <blockquote class="ok-said-text">${request.question}</blockquote>
+      ${request.messages?.length ? talk.whole(request) : html`<blockquote class="ok-said-text">${request.question}</blockquote>`}
       <label><span>${Q.form.name}</span><input type="text" autocomplete="off" enterkeyhint="next" ?autofocus=${!title} ?readonly=${saving} .value=${title} aria-invalid=${bad("noTitle", "longTitle")} aria-describedby=${problem ? "ok-said" : nothing} @keydown=${next} @input=${(event) => answers.type({ title: event.target.value })}></label>
       <label><span>${Q.form.text}</span><textarea rows="6" ?autofocus=${Boolean(title)} ?readonly=${saving} .value=${text} placeholder=${Q.form.example} aria-invalid=${bad("noText", "longText")} aria-describedby=${problem ? "ok-said" : nothing} @input=${(event) => answers.type({ text: event.target.value })}></textarea></label>
       ${problem ? saidIn(problem.kind === "draft" ? (request.drafted_by?.id !== me ? Q.problems.draft(whoOf(request.drafted_by)) : request.drafted_program ? Q.problems.draft(Q.agent) : Q.problems.own) : wordsOf(Q.problems[problem.kind] ?? Q.problems.down, problem.over), CHANGED.includes(problem.kind)) : nothing}
@@ -129,7 +162,10 @@ export function answersView({ answers, me, timeZone, close }) {
   }
   // `request` stays while the form closes: it was in front.
   const form = dialog({ form: () => { const now = answers.state(); return now?.form && now.request ? { ...now, problem: now.form.problem } : null; }, title: ({ request }) => Q.form.title(whoOf(request.asked_by)), fields, closed: answers.close });
-  return { panel, follow: () => { form(); lookAt(answers.eyes()); } };
+  return { panel, inside: ({ id }) => inside(answers.open(id)), talk,
+    /** Of the one that is open, once something was said: the face of whom they speak with, whose turn it is and since when. For whoever draws its name. */
+    turn({ id }) { const { request } = answers.state() ?? {}; return request?.id === id && request.turn && request.messages.length ? [talk.faceOf(talk.otherOf(request), "l"), ...talk.turnOf(request)] : null; },
+    follow: () => { form(); lookAt(answers.eyes()); talk.follow(); } };
 }
 
 export const namesOf = (people, nobody) => Q.ask.names(people.map(({ display_name: name }) => name), nobody);
@@ -153,13 +189,37 @@ export const questionForm = (acts, words) => ({ question, areas, area, busy, pro
 
 /**
  * Asking from the page of a client, and what became of what one asked.
- * @param {{ asking: ReturnType<typeof import("./requests.js").createAsking>, timeZone?: string, nameOf: (client: string) => string, alone: () => string, administration?: string | null }} o
+ * @param {{ asking: ReturnType<typeof import("./requests.js").createAsking>, me?: string, name?: string, timeZone?: string, people?: object, nameOf: (client: string) => string, alone: () => string, administration?: string | null }} o
  *   alone: how it is solved that nobody else can answer, in words. administration: where, for the owner
  */
-export function askingView({ asking, timeZone, nameOf, alone, administration = null }) {
-  const when = (iso) => momentOf(iso, Date.now(), timeZone);
-  /** Which question of theirs a text answers, under it. */
-  const under = (text, client) => asking.of(client).answered.filter(({ answered }) => answered.text_id === text.id).map(({ question }) => quiet(Q.own.answers(lineOf(question))));
+export function askingView({ asking, me = "", name = "", timeZone, people, nameOf, alone, administration = null }) {
+  const when = (iso) => momentOf(iso, Date.now(), timeZone), whoOf = (person) => person?.display_name || Q.someone;
+  // The same question as in Inicio, open here in its place.
+  const here = answersView({ answers: asking.answers, me, name, timeZone, people, close: () => {} }), C = L.client;
+  const under = (text, client) => asking.of(client).answered.filter(({ answered }) => answered.text_id === text.id).map((one) => (one.last ? recalled(client, one) : quiet(Q.own.answers(lineOf(one.question)))));
+  /** What was said before that text was kept, folded under it. It is read when somebody opens it. */
+  function recalled(client, one) {
+    const { kind, request } = asking.recalled(one.id) ?? {}, who = one.answered.by;
+    return html`<details class="ok-talk-recalled" @toggle=${(event) => { if (event.target.open) asking.recall(one.id); }}><summary>${who ? C.with(here.talk.call(who, one)) : C.of}</summary>
+      ${kind === "ready" ? html`${here.talk.whole(request)}${quiet(C.who)}` : kind === "down" ? problemLine(C.down, retry(() => asking.recall(one.id, true))) : quiet(C.reading)}</details>`;
+  }
+  const taken = (client, one) => { const busy = asking.busy(one.id); return button({ label: busy ? Q.own.withdrawing : Q.own.withdraw, about: lineOf(one.question), variant: "quiet", disabled: busy, click: () => withdraw(client, one) }); };
+  /** What is being talked about that client: before what is known, because what is agreed ends there. Whole the one that is open, and of the others the last thing said. */
+  function talks(client) {
+    const { talks: all = [], open, lost } = asking.of(client);
+    if (!all.length && !lost) return nothing;
+    return html`<div class="ok-saids">${all.map((one) => {
+      const own = one.asked_by.id === me, whole = open === one.id, read = whole ? asking.answers.state()?.request : null, now = read?.turn ? read : one, other = here.talk.otherOf(now), [whose, more] = here.talk.turnOf(now, true), problem = asking.problem(one.id), seeing = asking.busy(one.id) === "seen";
+      const turns = one.turn === "asker" ? own : one.your_turn, sees = own && turns && one.last, shut = button({ label: C.shut, about: lineOf(one.question), variant: "quiet", click: () => asking.show(client, one.id) });
+      const opens = (label, variant) => button({ label, about: lineOf(one.question), variant, click: () => asking.show(client, one.id, true) });
+      return html`<section class="ok-said" ?data-mine=${turns} aria-labelledby="ok-q-${one.id}" aria-busy=${asking.busy(one.id) ? "true" : nothing}>
+        <header>${here.talk.faceOf(other, "l")}<div><h4 id="ok-q-${one.id}" tabindex="-1">${one.question}</h4><p class="ok-talk-turn"><strong>${whose}.</strong> <small>${more}</small></p></div></header>
+        ${whole ? html`<div class="ok-said-whole">${here.inside(one)}</div>` : one.last && one.last.by.id !== me ? html`<p class="ok-talk-answer">${one.last.text}</p>` : nothing}
+        ${problem ? problemLine(Q.own.acted[problem] ?? L.problems[problem]) : nothing}
+        <div class="ok-known-do">${whole ? shut : sees ? html`${button({ label: seeing ? L.seeing : L.saw, about: lineOf(one.question), variant: here.talk.asksBack(one.last) ? undefined : "primary", disabled: seeing, click: () => asking.saw(client, one) })}${opens(C.answer, here.talk.asksBack(one.last) ? "primary" : undefined)}` : opens(turns ? C.answer : C.read, turns ? "primary" : undefined)}${own && whole ? taken(client, one) : nothing}</div>
+      </section>`; })}
+      ${lost ? html`<section class="ok-said"><div class="ok-said-whole">${here.inside({ id: lost })}</div><div class="ok-known-do">${button({ label: C.shut, variant: "quiet", click: () => asking.show(client, lost) })}</div></section>` : nothing}</div>`;
+  }
   function own(client) {
     const { kind, more, waiting, answered } = asking.of(client), gone = answered.filter(({ answered: { text_id: id } }) => id === null);
     if (answered.length) asking.told(answered.map(({ id }) => id));
@@ -168,7 +228,7 @@ export function askingView({ asking, timeZone, nameOf, alone, administration = n
         <header><h4 id="ok-q-${one.id}" tabindex="-1">${one.question}</h4><span class="ok-known-state">${icon("waits")}${one.state === "drafted" ? Q.own.drafted : Q.own.waiting}</span></header>
         ${quiet(`${Q.own.said(when(one.asked_at), one.asked_program)} ${!one.can_answer ? "" : one.can_answer.length ? Q.own.who(namesOf(one.can_answer)) : Q.own.nobody}`)}
         ${problem ? problemLine(Q.own.acted[problem]) : nothing}
-        <div class="ok-known-do">${button({ label: busy ? Q.own.withdrawing : Q.own.withdraw, about: lineOf(one.question), variant: "quiet", disabled: busy, click: () => withdraw(client, one) })}</div>
+        <div class="ok-known-do">${button({ label: L.add, about: lineOf(one.question), variant: "quiet", click: () => asking.show(client, one.id, true) })}${taken(client, one)}</div>
       </article>`; })}
       ${gone.map(({ question, answered: { by } }) => quiet(Q.own.deleted(lineOf(question), by?.display_name || Q.someone)))}
       ${more ? quiet(Q.own.more(more)) : nothing}`;
@@ -178,9 +238,9 @@ export function askingView({ asking, timeZone, nameOf, alone, administration = n
   // ── The form ──
   const fields = questionForm(asking, { problems: Q.ask.problems, send: Q.ask.send, sending: Q.ask.sending });
   const form = dialog({ form: asking.form, title: ({ client }) => Q.ask.title(nameOf(client)), fields, closed: asking.close });
-  return { under, own, waits: (client) => asking.of(client).waiting.length > 0, follow: () => { form(); lookAt(asking.eyes()); },
+  return { under, own, talks, waits: (client) => { const { waiting, talks: all } = asking.of(client); return waiting.length + all.length > 0; }, follow: () => { form(); lookAt(asking.eyes()); here.follow(); },
     /** `first`: there is nothing else to do there. With nobody else to answer there is no button, but for what was already half written. */
-    button: (client, first = false) => asking.alone(client) && !asking.half(client) ? null : button({ label: asking.half(client) ? Q.resume : asking.of(client).waiting.length ? Q.ask.more : Q.ask.open, variant: first ? "primary" : undefined, click: () => asking.ask(client) }),
+    button: (client, first = false) => asking.alone(client) && !asking.half(client) ? null : button({ label: asking.half(client) ? Q.resume : asking.of(client).waiting.length + asking.of(client).talks.length ? Q.ask.more : Q.ask.open, variant: first ? "primary" : undefined, click: () => asking.ask(client) }),
     /** Said where they would press, before they write: that nobody else can answer, and how it is solved. */
-    alone: (client) => !asking.alone(client) ? nothing : html`<div class="ok-known-alone">${quiet(alone())}${administration ? linkButton({ label: Q.alone.open, href: administration }) : nothing}</div>` };
+    alone: (client) => !asking.alone(client) ? nothing : html`<details class="ok-known-alone"><summary>${Q.alone.name}</summary>${quiet(alone())}${administration ? linkButton({ label: Q.alone.open, href: administration }) : nothing}</details>` };
 }

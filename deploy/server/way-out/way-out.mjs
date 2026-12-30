@@ -39,12 +39,12 @@ function gate(most) {
 }
 /**
  * Looks for a key in what the outside answers: as it is, or as a program writes a text (in an address, in JSON, in base64). A piece of
- * sixteen characters is enough, or all of a key that has fewer than 32. Capitals are the same. It is given the answer in pieces, in order.
+ * sixteen characters is enough, or all of a key that has fewer than 32. Capitals are the same, and a letter such as «ñ» is found in Latin 1 and in UTF-8. It is given the answer in pieces, in order.
  */
 export function repeated(key) {
   // In base64 it reads in three ways, by what is before it. The characters at both ends that share something else are left out.
   const coded = (before) => Buffer.from(" ".repeat(before) + key).toString("base64").slice([0, 2, 3][before], Math.floor((before + key.length) * 4 / 3));
-  const written = [key, encodeURIComponent(key), JSON.stringify(key).slice(1, -1), coded(0), coded(1), coded(2)].map((text) => text.toLowerCase());
+  const written = [key, encodeURIComponent(key), JSON.stringify(key).slice(1, -1), coded(0), coded(1), coded(2)].flatMap((text) => [text, Buffer.from(text).toString("latin1")].map((one) => one.toLowerCase()));
   const every = (text, size, step) => Array.from({ length: Math.floor((text.length - size) / step) + 1 }, (_, n) => text.slice(n * step, n * step + size));
   // Sixteen in a row always have one of these eights whole. It is looked for in one pass, and only then the sixteen, as the start of a key is public.
   const long = key.length >= 32, eights = new RegExp([...new Set(written.flatMap((text) => (long ? every(text, 8, 8) : [text])))].map(RegExp.escape).join("|"));
@@ -113,9 +113,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       const does = claims.canal === "approved", list = !does && claims.operation === TASKS;
       if (!(list ? permitsList && application === "plane-tasks" : cards.has(claims.operation)) || audience !== application
           || !UUID.test(claims.connection_id) || !UUID.test(claims.jti) || claims.herramienta !== undefined || claims.intento !== undefined
-          || claims.approved_item !== undefined || claims.approved_receiver !== undefined
           || (does ? !UUID.test(claims.approval) || !UUID.test(claims.approved_part) : claims.approval !== undefined || claims.approved_part !== undefined)
-          || !(req.method === "GET" && req.url === "/_account" || req.url.startsWith("/out/") && (does || req.method === "GET"))) no(403, "forbidden");
+          || !(req.method === "GET" && (req.url === "/_account" || !list && req.url === "/_accounts") || req.url.startsWith("/out/") && (does || req.method === "GET"))) no(403, "forbidden");
       // A single budget per live call, even if the same signature is written another way.
       if (claims.exp * 1000 <= now()) no(401, "authentication_required");
       const prior = calls.get(claims.jti);
@@ -126,17 +125,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       calls.set(claims.jti, pass);
       return pass;
     }
-    if (claims.approval !== undefined || claims.approved_item !== undefined || claims.approved_receiver !== undefined) {
-      const pair = typeof claims.approved_item === "string" ? claims.approved_item.split(".") : [];
-      if (claims.canal !== undefined || claims.herramienta !== undefined || claims.intento !== undefined
-          || application !== "plane-tasks" || audience !== application || !UUID.test(claims.approval)
-          || claims.approved_receiver !== undefined && (!UUID.test(claims.approved_receiver) || claims.approved_receiver === claims.sub)
-          || pair.length !== 2 || !pair.every(id => UUID.test(id)) || claims.exp * 1000 <= now()) no(403, "forbidden");
-      pass.until = claims.exp * 1000;
-      pass.project = pair[0];
-      pass.task = pair[1];
-    }
-    if (claims.canal !== undefined) no(403, "forbidden");
+    if (claims.canal !== undefined || claims.approval !== undefined) no(403, "forbidden");
     if (!keyPage) known.set(token, pass);
     return pass;
   }
@@ -289,24 +278,11 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   }
   async function agentAccount(pass) {
     const me = await live(pass), id = pass.claims.sub, row = keep.row(id);
-    // The portal alone chooses this recipient. A missing account must be indistinguishable
-    // from an absent person, before reading any project or revealing a directory.
-    if (me.preparing?.receiver) {
-      const target = keep.row(me.preparing.receiver);
-      if (target?.state !== "connected" || target.until <= now() || !UUID.test(target.account)) no(403, "forbidden");
-      pass.destination ??= target.account;
-      if (target.account !== pass.destination) no(403, "forbidden");
-    }
     if (!row || row.generation !== me.agents_generation) return { user_id: id, state: "not_named" };
     if (row.state !== "connected" || row.until <= now()) return { user_id: id, state: row.state === "connected" ? "ended" : row.state };
     pass.account ??= row.account;
     if (pass.account !== row.account) no(403, "forbidden");
     return { user_id: id, state: row.state, account: row.account, until: new Date(row.until).toISOString() };
-  }
-  async function liveApproval(pass) {
-    const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
-    if (me?.approval?.id !== pass.claims.approval) no(403, "forbidden");
-    return me;
   }
   async function account(pass, check = true) {
     if (pass.claims.canal !== undefined) return agentAccount(pass);
@@ -316,7 +292,6 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (check && row?.state === "connected") {
       // Each request starts here, including a list that Tareas can serve from memory with a reused pass.
       await room(async () => {
-        if (pass.claims.approval) await liveApproval(pass);
         if (!same(row, keep.row(id))) no(409, "no_key");
         const key = keep.keyOf(row);
         if (key === null) erase(row, "unreadable");
@@ -325,31 +300,18 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       row = keep.row(id);
     }
     const state = row?.state ?? "not_named";
-    if (pass.claims.approval && state === "connected") pass.account ??= row.account;
     // One that was refused is tried again, for the next request: a fault outside mends itself.
-    if (state === "refused" && !pass.claims.approval) { const key = keep.keyOf(row); if (key !== null) looked(row, key); }
+    if (state === "refused") { const key = keep.keyOf(row); if (key !== null) looked(row, key); }
     return { user_id: id, account: row?.account ?? null, state, until: row?.until ? new Date(row.until).toISOString() : null };
   }
   /** Everybody who has connected their account and whose access goes on, each with it and with their name here: who may be given something of this program. */
   async function accounts(pass) {
-    // Who else is connected is for a person with the page in front.
-    if (pass.claims.canal !== undefined) no(403, "forbidden");
-    if (pass.claims.approval) {
-      // Only the recipient bound to this decision. A second lookup cannot replace their account.
-      const id = pass.claims.approved_receiver;
-      if (!id) no(403, "forbidden");
-      const { may, generation, name } = await person(id), row = may ? alive(id, generation) : null;
-      const prepared = keep.prepared(pass.claims.approval);
-      if (row?.state !== "connected" || !row.account || row.until <= now()
-          || prepared?.receiver !== id || prepared.destination !== row.account) return { accounts: [] };
-      pass.receiver ??= { account: row.account, generation };
-      if (pass.receiver.account !== row.account || pass.receiver.generation !== generation) no(403, "forbidden");
-      return { accounts: [{ user_id: id, account: row.account, name }] };
-    }
-    await account(pass, false);
+    // While a change is prepared or done nobody is in front. The program needs it to say who each account is, and only their person reads it.
+    if (pass.claims.canal !== undefined) { if (!pass.card) no(403, "forbidden"); await live(pass); }
+    else await account(pass, false);
     const some = gate(AT_ONCE), all = await Promise.all(keep.rows().filter(({ state }) => state === "connected").map(({ person: id }) => some(async () => {
       const { may, generation, name } = await person(id), row = may ? alive(id, generation) : null;
-      return row?.state === "connected" ? [{ user_id: id, account: row.account, name }] : [];
+      return row?.state === "connected" && row.until > now() ? [{ user_id: id, account: row.account, name }] : [];
     })));
     return { accounts: all.flat() };
   }
@@ -366,61 +328,26 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (!names.length || !names.every((name) => Object.hasOwn(fields, name))) no(403, "not_declared");
     return { text: JSON.stringify(body), actions: [...new Set(names.map((name) => fields[name]))] };
   }
-  // A fresh pass of the approving session is narrower than a normal page pass. Only the exact
-  // task and the one approved change checked against Plane may leave with it.
-  function approvalRoute(pass, method, target) {
-    const prefix = "/api/v1/workspaces/" + accepted.pathname.slice(1) + "/projects/" + pass.project + "/";
-    const task = prefix + "work-items/" + pass.task + "/";
-    const hand = Boolean(pass.claims.approved_receiver);
-    if (method === "PATCH" && target === task) return "change";
-    if (method === "GET" && hand && target === prefix + "project-members-lite/?per_page=1000") return "members";
-    if (method === "GET" && !hand && target === prefix + "states/") return "states";
-    if (method === "GET" && target === task + "?expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent") return "task";
-    if (method === "GET" && target === task + "?fields=state,assignees") return "after";
-    no(403, "not_declared");
-  }
-  // Bind the proposal to the exact row of the existing list. No extra Plane
-  // request, task text or account identifier goes back to the connector.
-  function prepare(pass, { id, item, receiver }, project, answer) {
-    if (answer.status !== 200 || !item.startsWith(project + ".")) return;
-    const task = JSON.parse(answer.body).results?.find(one => project + "." + one.id === item);
-    if (!Array.isArray(task?.assignees) || !task.assignees.includes(pass.account) || ["completed", "cancelled"].includes(task.state?.group)) return;
-    const target = receiver && keep.row(receiver);
-    if (!UUID.test(id) || !UUID.test(task.state?.id) || pass.until <= now()
-        || receiver && (target?.state !== "connected" || target.until <= now() || target.account !== pass.destination)
-        || !keep.prepare({ id, item, state: task.state.id, account: pass.account, receiver, destination: target?.account }))
-      no(403, "forbidden");
-  }
-  async function approved(pass, change) {
-    const me = await liveApproval(pass);
-    const row = keep.row(pass.claims.sub), approval = me.approval, body = JSON.parse(change.text);
-    const id = pass.claims.approved_receiver, prepared = keep.prepared(pass.claims.approval);
-    if (!prepared || prepared.item !== pass.claims.approved_item || prepared.state !== pass.state
-        || prepared.account !== pass.account || prepared.receiver !== (id ?? null)
-        || !approval || approval.id !== pass.claims.approval || approval.item !== pass.claims.approved_item
-        || approval.receiver !== id || !pass.revision || approval.revision !== pass.revision
-        || me.user?.id !== pass.claims.sub || me.user.member_type !== "team" || me.authorization_version !== pass.claims.authorization_version
-        || !row?.account || pass.account !== row.account || row.generation !== approval.generation || row.until <= now()
-        || Object.keys(body).length !== 1) no(403, "forbidden");
-    if (id) {
-      const receiver = keep.row(id);
-      if (approval.action !== "plane-tasks.handover@1" || receiver?.state !== "connected" || receiver.until <= now()
-          || prepared.destination !== receiver.account || receiver.account !== pass.receiver?.account
-          || receiver.generation !== pass.receiver?.generation
-          || !pass.members?.has(receiver.account) || !Array.isArray(body.assignees)
-          || body.assignees.length !== 1 || body.assignees[0] !== receiver.account) no(403, "forbidden");
-    } else if (approval.action !== "plane-tasks.finish@1" || !UUID.test(pass.completed) || body.state !== pass.completed) no(403, "forbidden");
-    if (!keep.consume(approval.id, pass.until)) no(403, "forbidden");
-  }
   /**
    * One change of a part that its person approved (docs/contracts/oiksys-proposals-v1.md, section 4), compared with what they saw just before it leaves. A task is
    * created with the identifier that this part gives it, with the same words, day and labels, and for the same people or for nobody yet; a step, inside its piece.
-   * Then only the people of a step that was created here can be set, and only those. It gives which thing of the part it is.
+   * Then only the people of a step that was created here can be set, and only those. A task that was already there is changed only in what they saw, and only while it
+   * is as it was seen: `task`, `revision`, `state` and `people` of the seal, with `change`, and `to`, who receives it. It gives which thing of the part it is.
    */
   function asSeen(pass, method, project, target, { text }, approval) {
     const body = JSON.parse(text), { sub, approval: list, approved_part: part, operation } = pass.claims, wrong = () => no(403, "forbidden");
     if (approval?.id !== list || approval.part !== part || approval.operation !== operation || approval.project !== project || !Array.isArray(approval.seal)) wrong();
     const same_ = (people, those) => Array.isArray(people) && JSON.stringify([...people].sort()) === JSON.stringify(those), task = target.split("/work-items/")[1].split("/")[0];
+    const there = method === "PATCH" ? approval.seal.findIndex((one) => one?.change && one.task === task) : -1;
+    if (there >= 0) {
+      const { change, revision, state, people, to } = approval.seal[there], now_ = pass.looked?.get(task), [field, ...more] = Object.keys(body);
+      if (more.length || Object.keys(change).join() !== field || !now_ || now_.revision !== revision || now_.state !== state || !same_(now_.people, people) || !people.includes(pass.account)) wrong();
+      if (field === "state") { if (!UUID.test(body.state) || body.state !== change.state) wrong(); return there; }
+      // It leaves only for the account that the person chosen by its owner has connected now, and nobody else can lose it.
+      const receiver = field === "assignees" && to !== sub && approval.people?.includes(to) ? keep.row(to) : null;
+      if (people.length !== 1 || receiver?.state !== "connected" || receiver.until <= now() || !same_(body.assignees, change.assignees) || !same_(body.assignees, [receiver.account])) wrong();
+      return there;
+    }
     if (method === "PATCH") {
       const n = keep.created(part).findIndex((one) => one === task);
       if (n < 1 || !same_(body.assignees, approval.seal[n]?.people)) wrong();
@@ -440,7 +367,6 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     const found = routes.filter(({ method }) => method === req.method).map((one) => ({ ...one, match: one.path.exec(route) })).find(({ match }) => match) ?? no(403, "not_declared");
     // `agent`: nobody is in front, so everything is asked again each time. `card`: only what a change declares, while it is prepared or done.
     const agent = pass.claims.canal !== undefined, does = pass.claims.canal === "approved";
-    const step = !agent && pass.claims.approval && approvalRoute(pass, req.method, target);
     let external = null;
     if (pass.card) {
       const query = target.slice(route.length + 1), one = pass.card.find((each) => each.method === req.method && each.path.test(route) && each.query.test(query));
@@ -468,11 +394,11 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (!may || !lists.every((projects) => projects.has(found.match.groups.project))) no(403, "forbidden");
       alive(id, generation);
     }
-    let row, key, preparing, thing = null;
+    let row, key, thing = null;
     if (!change && !agent) {
       await allowed([found.action], (name, work) => once(pass, name, work));
       [row, key] = usable("connected", "refused");
-      if (row.state === "refused" && (step || await looked(row, key) !== "connected")) no(409, "no_key");
+      if (row.state === "refused" && await looked(row, key) !== "connected") no(409, "no_key");
     }
     const answer = await room(async () => {
       // The last thing before a change leaves is the question about it, and its yes is for nothing else.
@@ -480,13 +406,10 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (!agent) {
         [row, key] = usable("connected");
         if (change || !same(pass.owner, row)) {
-          if (step) await liveApproval(pass);
           if (await owner(row, key) !== "connected") no(409, "no_key");
           if (change) await allowed(change.actions, (name, work) => work());
         }
       }
-      if (step === "change") await approved(pass, change);
-      else if (step) await liveApproval(pass);
       if (agent) {
         let me = await live(pass);
         if (!pass.owner) {
@@ -499,7 +422,6 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
           });
           me = await live(pass);
         }
-        preparing = me.preparing;
         if (!me.clientes?.some(({ id }) => me.proyectos?.[id] === found.match.groups.project)) no(403, "forbidden");
         row = keep.row(id);
         if (!same(pass.owner, row) || row.state !== "connected" || row.generation !== me.agents_generation || row.account !== pass.account
@@ -531,24 +453,10 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       const made = JSON.parse(answer.body)?.id;
       if (UUID.test(made)) keep.creates(pass.claims.approved_part, thing ?? Number(external.split(":")[1]), made);
     }
-    if (preparing) prepare(pass, preparing, found.match.groups.project, answer);
-    if (step === "members") {
-      const data = answer.status === 200 && JSON.parse(answer.body);
-      const full = data && !data.next_page_results && Array.isArray(data.results);
-      pass.members = full ? new Set(data.results.filter(one => one.is_active === true && one.is_bot === false && one.role >= 15)
-        .map(one => one.id)) : null;
-    }
-    if (step === "states") {
-      const data = answer.status === 200 && JSON.parse(answer.body);
-      const states = data && !data.next_page_results && data.results?.filter(one => one.group === "completed");
-      pass.completed = states?.length === 1 ? states[0].id : null;
-    }
-    if (step === "task") {
-      const task = answer.status === 200 && JSON.parse(answer.body);
-      pass.state = task.state?.id;
-      pass.revision = task.id === pass.task && Array.isArray(task.assignees) && task.assignees.includes(pass.account)
-        && (!pass.claims.approved_receiver || task.assignees.length === 1)
-        && !["completed", "cancelled"].includes(task.state?.group) ? task.updated_at : null;
+    // How a task was the last time that this part looked at it: what is changed has to be still what its person saw.
+    if (does && req.method === "GET" && answer.status === 200 && route.includes("/work-items/")) {
+      const { id: task, updated_at: revision, state, assignees } = JSON.parse(answer.body);
+      if (task && revision !== undefined) (pass.looked ??= new Map()).set(task, { revision, state: state?.id, people: assignees });
     }
     return answer;
   }

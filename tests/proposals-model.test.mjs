@@ -2,18 +2,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { listsOf } from "../public/_frame/v1/home-model.js";
-import { changeRows, createChanges, PROPOSALS } from "../public/_frame/v1/proposals-model.js";
+import { apartIn, changeRows, createChanges, PROPOSALS } from "../public/_frame/v1/proposals-model.js";
 
-const item = (title, who = ["Mateo"]) => ({ title, who, due: null, labels: [] });
+const person = (name, id = null, photo = null) => ({ name, id, photo });
+const item = (title, who = [person("Mateo")]) => ({ title, who, due: null, labels: [] });
 const part = (id, name, own = {}) => ({ client: { id, name }, things: 2, items: [item("Cartel"), item("Guion · Cartel", [])], text: null, without: [{ kind: "person", name: "Iria", item: 1 }], ...own });
 const waiting = (own = {}) => ({ id: "l1", operation: "plane-tasks.copy@1", purpose: "x", program: "Claude Code", verified: true, at: "2026-12-30T10:00:00Z", state: "prepared", leaves: "Plane", undo: false, subject: "Cartel", seen: "s1", parts: [part("a", "Benimar"), part("b", "Cierzo")], ...own });
-const over = (first, second, state = "ended") => ({ ...waiting({ state }), seen: undefined, parts: [part("a", "Benimar", first), part("b", "Cierzo", second)] });
+const begun = { yes_at: "2026-12-30T10:20:00Z", begins_at: "2026-12-30T10:20:06Z" };
+const over = (first, second, state = "ended") => ({ ...waiting({ state }), ...begun, seen: undefined, parts: [part("a", "Benimar", first), part("b", "Cierzo", second)] });
 const done = { state: "done", made: 2, outcome: ["done", "done"], reason: null };
 const rowsOf = (...lists) => changeRows({ proposals: lists });
 
+test("a list says which agent prepared it, marks a name that nobody has checked and bounds what is drawn", () => {
+  const agent = (program, verified) => rowsOf(waiting({ program, verified }))[0].proposal.program;
+  assert.equal(agent("Mateo Lino"), "Agente · Nombre sin comprobar · «Mateo Lino»");
+  assert.equal(agent("Mateo Lino", true), "Agente · «Mateo Lino»");
+  assert.equal(agent("A" + "\u0303".repeat(270) + "\u202e", false), "Agente · Nombre sin comprobar · «A\u0303\u0303»");
+  assert.equal(agent("W".repeat(300), false), "Agente · Nombre sin comprobar · «" + "W".repeat(59) + "…»");
+});
+
 test("a list waits in «Te toca» while there is something to say or to do, and once it is whole it is a notice", () => {
   const said = (one) => { const { mine, arrived } = listsOf(rowsOf(one)); return [mine.map(({ id }) => id).join() || (arrived.length ? "arrived" : ""), ...[...mine.flatMap(({ rows }) => rows), ...arrived].map(({ label, title, context, actions }) => [label, title, context, actions.join()])]; };
-  const title = "Copiar «Cartel» a 2 clientes";
+  const title = "Cartel, para dos clientes más";
   assert.deepEqual(said(waiting()), ["today", ["Copia preparada", title, "4 tareas · Benimar y Cierzo", "review"]]);
   assert.deepEqual(said(over(done, { state: "waiting", made: 1, outcome: ["done", "none"], reason: null }, "approved")), ["today", ["En marcha", title, "3 de 4 tareas creadas · Benimar y Cierzo", "see"]]);
   assert.deepEqual(said(over(done, { state: "stopped", made: 0, outcome: ["none", "none"], reason: "changed" })), ["today", ["Sin terminar", title, "2 de 4 tareas creadas · Benimar y Cierzo", "see"]]);
@@ -22,16 +32,21 @@ test("a list waits in «Te toca» while there is something to say or to do, and 
   for (const what of ["differs", "unknown"]) assert.equal(said(over(done, { ...done, outcome: ["done", what] }))[0], "today");
   assert.deepEqual(said(waiting({ disabled: true }))[1].slice(0, 2), ["Plane desactivado para agentes", title]);
   // A client that they no longer have, and a change that no word here knows.
-  assert.deepEqual(said({ ...over(done, { client: null, items: null, state: "stopped", made: 1, outcome: ["done", "none"], reason: "client" }), subject: null })[1].slice(1, 3), ["Copiar una pieza a 2 clientes", "3 de 4 tareas creadas · Benimar"]);
-  assert.deepEqual(said(waiting({ operation: "otra.cosa@1", parts: [part("a", "Benimar")] }))[1].slice(0, 3), ["Cambios preparados", "«Cartel» en 1 cliente", "2 cambios · Benimar"]);
+  assert.deepEqual(said({ ...over(done, { client: null, items: null, state: "stopped", made: 1, outcome: ["done", "none"], reason: "client" }), subject: null })[1].slice(1, 3), ["Una pieza, para dos clientes más", "3 de 4 tareas creadas · Benimar"]);
+  // Many tasks of one client: each one is a part, and the client is said once.
+  const each = (operation) => said(waiting({ operation, subject: "Medir el alero", parts: ["Medir el alero", "Pedir la chapa"].map((title) => part("a", "Benimar", { things: 1, items: [item(title)], without: [] })) }))[1].slice(0, 3);
+  assert.deepEqual(each("plane-tasks.finish@2"), ["Tareas para terminar", "Terminar dos tareas", "2 tareas · Benimar"]);
+  assert.deepEqual(each("plane-tasks.handover@2"), ["Tareas para pasar", "Pasar dos tareas a Mateo", "2 tareas · Benimar"]);
+  assert.deepEqual(said(waiting({ operation: "otra.cosa@1", parts: [part("a", "Benimar")] }))[1].slice(0, 3), ["Cambios preparados", "Cartel, en Benimar", "2 cambios · Benimar"]);
 });
 
 test("nothing is believed of an answer that is not one, and a character that is not seen does not reach the page", () => {
   for (const wrong of [null, {}, { proposals: [null] }, { proposals: [waiting({ seen: undefined })] }, { proposals: [waiting({ parts: [] })] }, { proposals: [waiting({ parts: [part("a", "B", { items: [item("one")] })] })] },
-    { proposals: [waiting({ parts: [part("a", "B", { client: null })] })] }, { proposals: [over(done, { ...done, outcome: ["yes", "done"] })] }]) assert.throws(() => changeRows(wrong), { message: "proposals_invalid" });
-  const [row] = rowsOf(waiting({ subject: "Car\u202Etel\nx", parts: [part("a", "Benimar", { text: "uno\ndos\u200B\u0007", items: [item("a\u2066b", ["Ma\u200Dteo"]), item("c")] })] }));
-  assert.equal(row.title, "Copiar «Car tel x» a 1 cliente");
-  assert.deepEqual([row.list.parts[0].text, row.list.parts[0].items[0].title, row.list.parts[0].items[0].who], ["uno\ndos  ", "a b", ["Ma teo"]]);
+    { proposals: [waiting({ parts: [part("a", "B", { client: null })] })] }, { proposals: [over(done, { ...done, outcome: ["yes", "done"] })] },
+    { proposals: [waiting({ parts: [part("a", "B", { items: [item("one", ["Mateo"]), item("two")] })] })] }, { proposals: [{ ...over(done, done), yes_at: undefined }] }, { proposals: [{ ...over(done, done), begins_at: "soon" }] }]) assert.throws(() => changeRows(wrong), { message: "proposals_invalid" });
+  const [row] = rowsOf(waiting({ subject: "Car\u202Etel\nx", parts: [part("a", "Benimar", { text: "uno\ndos\u200B\u0007", items: [item("a\u2066b", [person("Ma\u200Dteo", "p1", { src: "/photo", version: 2 })]), item("c")] })] }));
+  assert.equal(row.title, "Car tel x, para Benimar");
+  assert.deepEqual([row.list.parts[0].text, row.list.parts[0].items[0].title, row.list.parts[0].items[0].who], ["uno\ndos  ", "a b", [{ name: "Ma teo", id: "p1", photo: { src: "/photo", version: 2 } }]]);
 });
 
 /** Inicio with one list, whose state is what the server says each time it is read. */
@@ -83,4 +98,35 @@ test("two presses send one, and what is being done is read again until it ends",
   one.turn(over(done, done));
   await one.waits[1][0]();
   assert.deepEqual([one.waits.length, one.fresh()], [2, 1], "there may be new tasks of theirs");
+});
+
+test("for some seconds the yes can be taken back, and a page that is late is told that it has begun", async () => {
+  const running = over({ state: "waiting", made: 0, outcome: null, reason: null }, { state: "waiting", made: 0, outcome: null, reason: null }, "approved"), key = "changes:l1";
+  const one = page({ status: 200, body: { result: "undone" } }, running);
+  assert.equal(one.changes.holds(one.row()), false, "nothing to take back yet");
+  await one.changes.decide(one.row(), "approve");
+  const [{ list }] = [one.row()];
+  assert.deepEqual([list.yes, list.begins, one.changes.holds(one.row()), one.changes.holds({ list: { ...list, begins: new Date(5).toISOString() } })], [begun.yes_at, begun.begins_at, true, false]);
+  one.turn(waiting({ seen: "s2" }));
+  await one.changes.decide(one.row(), "undo");
+  assert.deepEqual([one.sent[1][1], one.row().list.state, one.row().list.seen, one.changes.problem(key)], [{ id: "l1", decision: "undo" }, "prepared", "s2", null]);
+  for (const [answer, what] of [[{ status: 409, body: {} }, "begun"], [null, "unsent"]]) {
+    const late = page(answer, running);
+    await late.changes.decide(late.row(), "approve");
+    await late.changes.decide(late.row(), "undo");
+    assert.deepEqual([late.changes.problem(key), late.row().list.state], [what, "approved"]);
+  }
+});
+
+test("what is not the same for the other clients is marked, a price whole and nothing else", () => {
+  const said = (text, ...others) => apartIn(text, others).map((one) => (one.apart ? `[${one.text}]` : one.text)).join("");
+  assert.equal(said("Diseño · Desayunos a 3,50 €", "Diseño · Desayunos a 4 €"), "Diseño · Desayunos a [3,50 €]");
+  assert.equal(said("Un taller desde 39 €. Se reserva.", "Un taller desde 45 €. Se reserva.", "Un taller desde 39 €. Se reserva."), "Un taller desde [39 €]. Se reserva.");
+  assert.equal(said("Fotos de Benimar y el logo nuevo", "Fotos de Cierzo y el logo nuevo de siempre"), "Fotos de [Benimar] y el logo nuevo");
+  assert.equal(said("Ven el sábado por la tarde", "Ven el viernes por la mañana"), "Ven el [sábado] por la [tarde]");
+  assert.equal(said("Dos palabras juntas aquí", "Otra cosa aquí"), "[Dos palabras juntas] aquí");
+  assert.deepEqual([said("igual", "igual"), said("solo"), said("", "algo"), said("algo", "")], ["igual", "solo", "", "[algo]"]);
+  const long = (word) => `${word} `.repeat(20_000), began = performance.now();
+  assert.equal(apartIn(long("uno"), [long("dos")]).filter(({ apart }) => apart).length, 1, "two long texts that share nothing");
+  assert.ok(performance.now() - began < 1000);
 });

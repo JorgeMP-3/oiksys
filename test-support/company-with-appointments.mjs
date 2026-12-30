@@ -53,7 +53,7 @@ export async function withAppointments(start) {
     const fetchImpl = (url, options) => url.startsWith("http://gateway-appointments:8080/")
       ? (wire.gateway ?? fetch)(url.replace("http://gateway-appointments:8080", own), options) : wire.fetch(url, options);
     const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}),
-      config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
+      config: { proposalHold: 0, ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
     return { ...company, visits, close: async () => { await company.close(); server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } };
   };
 }

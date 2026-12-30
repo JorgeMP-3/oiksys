@@ -397,7 +397,7 @@ Appointments of more than 730 days ago are deleted. To take the application away
 **What Citas does not do**, to know it before a company counts on it:
 
 - **It does not say that two appointments clash.** It knows the client, the day and the time, and not who attends, where or for
-  how long. Two at the same time are saved without a warning.
+  how long. Two at the same time are saved without a warning. Only [a move that an agent prepares](contracts/oiksys-proposals-v1.md#moving-an-appointment) warns its person.
 - **It does not repeat an appointment.** A weekly class is noted once for each week.
 - **It does not divide a client.** Whoever sees the appointments of a client sees all of them, with what each one is for, and
   «Ha llegado» is also for all. For a part that not everybody may see, register another client.
@@ -454,7 +454,7 @@ sudo deploy/server/oiksys status
    Paste only the fixture's invented word, 16–255 letters, digits, underscores or hyphens.
    Press **Leer ahora** or wait for the first hourly round from 02:00 in the company time zone.
    The page distinguishes the last successful read, last night and the manual attempt.
-3. In `/panel-de-anuncios/` find **El pan de la madrugada** or **Canta con nosotros los martes**
+3. In `/panel-de-anuncios/` find **«El pan de la madrugada»** or **«Canta con nosotros los martes»**
    and open its picture. Someone without access to the assigned client must see neither the card
    nor its figures. The panel and the 30-day block on the client's
    page check access again on every request. The panel refreshes on return and every five minutes.
@@ -576,11 +576,11 @@ An installation that already has Tareas gets the one of a new release in this or
 
 ### Buzón, what somebody has written to a person
 
-The release also brings **Buzón**, in `deploy/mail`: each person connects their own mailbox in `/buzon/`, and then asks their agent «¿Qué me ha escrito Luis?».
-**It only reads.** Nothing is marked as read, and no letter is kept. Its identifier is `mail`. It needs [the door for agents](#the-door-for-agents) open.
+The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me ha escrito Luis?» and «Dile que sí».
+IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Buzón needs [the door for agents](#the-door-for-agents) open.
 **It has been tested with an invented mail server and never with a real account.**
 
-It goes out to one mail server by IMAP with encryption, the one that whoever installs it accepts:
+It reads through IMAP over TLS. Replies use the same host and login on SMTP port 465 with implicit TLS and AUTH PLAIN. This is separate from the invitation relay. Use a provider that allows both on that host for replies.
 
 ```sh
 deploy/server/oiksys review-app deploy/mail
@@ -600,11 +600,11 @@ Then, in this order:
 1. In **Administración**, whoever is going to use it needs **Buzón → Conectar mi correo y leerlo con mi agente**.
 2. Each person opens **Buzón**, makes a key in their mail with the steps it shows, and pastes it.
 3. In **Mi perfil → Tu agente** they allow their agent to read it. Without that yes, the agent reads nothing.
-4. For draft replies, also grant **Buzón → Responder desde mi buzón tras revisar cada respuesta** and writing through the connector. On a writing connection allow preparing replies in **Mi perfil → Tu agente**. A draft can be read and discarded in Inicio. Sending is not connected yet.
+4. For draft replies, also grant **Buzón → Responder desde mi buzón tras revisar cada respuesta** and writing through the connector. On a writing connection allow preparing replies in **Mi perfil → Tu agente**. To send, open **Buzón → Conectar el envío**. This checks the same key separately. Only replies prepared after that can be sent. Review both addresses and edit the full text in Inicio, then press **Enviar respuesta**. Acceptance by the mail server does not prove delivery. An uncertain submission is never repeated. A Sent copy depends on the provider.
 5. For a mailbox that several people read, such as `info`, whoever administers connects it at the end of the same page and says who reads it.
 
 **Nobody else reads the mailbox of a person,** and neither does whoever administers. It ends at once when the person presses **Desconectar**, when their agent is cut or when they lose the permission.
-What nobody can promise from here: a key of IMAP opens the whole mailbox. That OikSys only reads is a limit of OikSys, and the page says so. Taken away here, the key still works in the mail until it is deleted there.
+What nobody can promise from here: a key of IMAP opens the whole mailbox. OikSys limits how it is used. Turning off submission leaves reading connected. Taken away here, the key still works in the mail until it is deleted there.
 
 The keys are in `/var/lib/oiksys-keys/mail`, outside the installation, and **no copy has them**: after restoring on another server everybody connects again.
 A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail` comes first.
@@ -631,8 +631,12 @@ Then, in **Administración**, give each one what they need, for the same clients
 | Approve a version, or ask for changes | Also **Campañas → Aprobar o pedir cambios** |
 
 **Whoever uploaded a version does not decide on it**, even with that permission: there have to be two people. A version that waits is in the Inicio of
-everybody who may approve it, and a change that was asked for, in the one of whoever uploaded it. They open Campañas and are not finished from
-Inicio: «Aprobar» waits until the picture of that version has loaded.
+everybody who may approve it, and a change that was asked for, in the one of whoever uploaded it. A version is approved, or sent back
+with what has to change, in Campañas or in Inicio: in both, «Aprobar» waits until the picture of that version has loaded.
+
+Starting with Campañas 1.3, the portal includes unopened versions awaiting approval in the same
+[work email](contracts/oiksys-work-notices-v1.md) as questions. Each person can turn it off in «Mi perfil».
+Opening it in Campañas stops the notice for that version. Its picture in a list or in Inicio leaves it waiting.
 
 **What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
 taken. The server takes it apart and writes it again with only what draws it. The browser also draws the small one of the list. Somebody who may upload and does it by hand
@@ -654,7 +658,6 @@ sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs IDENTIFIER
 
 **What Campañas does not do**, to know it before a company counts on it:
 
-- **It does not say who.** An application does not receive the names of people yet: it says «tú» or «otra persona», and keeps the identifier.
 - **An approval is not taken back**, and nobody deletes a piece from the page nor gives it another name. If something is wrong, another version is uploaded.
 - **It takes pictures only.** Of a PDF or a video, a picture of it is uploaded.
 - **It is for the team.** A client who signs in as a guest does not open it.
@@ -796,8 +799,8 @@ warns that nobody has verified the name. Then ask the agent who it is in the com
 
 **What the company knows of a client** is the first thing worth asking: «¿cómo paga la panadería?». The agent answers with
 [the text of the portal](contracts/oiksys-context-v1.md), who confirmed it and when, or says that nobody has. The person needs that
-client in **Clientes → Ver** and in **Lo que sabemos → Leer**. Afterwards the person sees in **Mi perfil → Tu agente** of which client it
-read and when, and whoever administers, in **Administración → Registro**, [everybody's](contracts/oiksys-agent-reads-v1.md). Which text it was, only
+client in **Clientes → Ver** and in **Lo que sabemos → Leer**. Afterwards the person sees in **Mi perfil → Tu agente** what it
+read, what it asked the applications for and what became of each change that it proposed, of which client and when, and whoever administers, in **Administración → Registro**, [everybody's](contracts/oiksys-agent-reads-v1.md). Which text it was, only
 the portal's database keeps:
 
 ```sh
@@ -823,10 +826,11 @@ The agent may remember earlier answers.
 for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
 contains the date and time in the company zone. The reason remains private.
 
-**Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.0 or later. Give the person **Agentes → Editar**
+**Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.2 or later. Give the person **Agentes → Editar**
 and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora
 de una cita» in **Mi perfil**. Ask «Pasa la cita de la panadería al martes a las doce». Check the client, reason and both times
 in **Inicio**. Only «Mover la cita» there [changes the appointment](contracts/oiksys-proposals-v1.md#moving-an-appointment).
+If another appointment takes that time after preparation, the move stops. Ask for a fresh proposal to review the overlap.
 
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that
@@ -933,6 +937,8 @@ sudo deploy/server/oiksys update
 
 - An unopened link with less than 15 minutes left can stop working in an update too. Resend it.
 - Whoever finishes during a rollback can read that the link no longer works when their account is already complete. They go in from the portal, with what they have just chosen.
+
+**How long it is closed.** Under two minutes for the portal, and then half a minute to a minute for each application that you update, because each one starts the portal again. Measured on 30 December 2026 in an invented company with three applications: 104 seconds, and then 36, 54 and 31. Whoever is inside reads «502» meanwhile, and nothing that was saved is lost.
 
 The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous portal image tags. Docker's shared build cache is left alone.
 

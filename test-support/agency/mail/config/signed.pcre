@@ -1,0 +1,2 @@
+# What the mail of a company writes above a letter of one of its own, once they have signed in. Here nobody can ask the DNS for the signature.
+/^([a-z]+@tejado\.test)$/ PREPEND Authentication-Results: correo.tejado.test; dkim=pass header.d=tejado.test; auth=pass smtp.auth=$1

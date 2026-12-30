@@ -21,7 +21,7 @@ export async function givePermission(page, thing, clients = null, actions = []) 
  * @param {{ origin: string, name: string, step?: (label: string) => void, capture?: (page: object, kind: string) => Promise<void> }} o
  */
 export async function firstClient(page, { origin, name, step = () => {}, capture }) {
-  const start = page.locator("#ok-g-start + ul"), none = page.locator(".ok-none"), seen = page.locator(".ok-client").getByText(name, { exact: true });
+  const start = page.locator("#ok-g-start + ul"), none = page.locator(".ok-none"), seen = page.locator(".ok-client, .ok-theirs li").getByText(name, { exact: true }); // In Clientes and in Inicio.
   const go = async (path, ready) => { await page.goto(origin + path); await ready.waitFor(); };
   step("add the first client from Inicio");
   await start.waitFor();
@@ -43,14 +43,13 @@ export async function firstClient(page, { origin, name, step = () => {}, capture
   await capture?.(page, "first-home");
   await seen.click();
   step("write and confirm the first thing known of the client");
-  const block = page.locator('[data-block="context"]'), ask = page.locator(".ok-ask");
-  await block.getByRole("button", { name: "Escribir", exact: true }).click();
-  await ask.locator("input").fill("Cómo paga");
-  await ask.locator("textarea").fill("A 30 días.");
-  await ask.getByRole("button", { name: "Guardar", exact: true }).click();
-  await ask.waitFor({ state: "detached" });
+  const block = page.locator('[data-block="context"]'), fresh = block.locator(".ok-known-new");
+  await fresh.locator("textarea").fill("A 30 días.");
+  await fresh.locator("input").fill("Cómo paga");
+  await fresh.getByRole("button", { name: "Guardar", exact: true }).click();
+  await fresh.locator("input").waitFor({ state: "detached" });
   await block.getByRole("button", { name: "Confirmar: Cómo paga", exact: true }).click();
-  const confirmed = block.getByText("Confirmado", { exact: true });
+  const confirmed = block.getByText("Lo confirmaste hoy", { exact: true });
   await confirmed.waitFor();
   await page.reload();
   await confirmed.waitFor();

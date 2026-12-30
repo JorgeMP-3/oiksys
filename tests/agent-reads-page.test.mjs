@@ -1,12 +1,12 @@
 // What the agents have read of a client, in the example company (docs/contracts/oiksys-agent-reads-v1.md): Bea, of Cuentas, finds it in Mi perfil
-// and in the page of the client, and Olga, who administers, in the record of Administración, by agent and by client. On a phone and on a computer. Who has which lines is
-// in tests/agent-reads.test.mjs. AGENTS_SCREENSHOTS=<dir> saves how it looks.
+// and in the page of the client, and Olga, who administers, in the record of Administración. On a phone and on a computer. Who has which lines is
+// in tests/agent-reads.test.mjs, and what the agents did in the applications in tests/agent-record-page.test.mjs. AGENTS_SCREENSHOTS=<dir> saves how it looks.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { startExample } from "../deploy/example/server.mjs";
-import { readSentence } from "../public/_frame/v1/admin-record.js";
+import D from "../public/_frame/v1/es-agent-record.js";
 import K from "../public/_frame/v1/es-context.js";
 import W from "../public/_frame/v1/es-work.js";
 import { everybodysAt, quoted, readsOf, twins } from "../public/_frame/v1/agent-reads.js";
@@ -30,30 +30,35 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
   };
 
   open("Bea finds what her agent read, of which client and when, and that whoever administers sees it too", "/next/perfil/?rol=accounts", ".ok-list-area:not([aria-busy]) .ok-row-main", async ({ page, origin }) => {
-    await page.locator(".ok-row-main", { hasText: "Tu agente" }).filter({ hasText: "1 conectado" }).click();
-    const part = page.getByRole("region", { name: "Lo último que ha leído" });
+    await page.locator(".ok-row-main", { hasText: "Tu agente" }).filter({ hasText: "1 conectado" }).waitFor();
+    await page.locator(".ok-row-main", { hasText: "Lo que ha hecho tu agente" }).filter({ hasText: /La última vez, hoy/ }).click();
+    const part = page.locator(".ok-panel .ok-rec"), logos = part.locator(".ok-rec-read td button"), said = part.getByRole("status");
     await part.waitFor();
-    const lines = (await part.locator("li").allInnerTexts()).map(flat);
+    const lines = await logos.evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")).reverse());
     assert.equal(lines.length, 3);
-    assert.match(lines[0], /^Panadería Calamiga Lo que sabemos, 3 veces «Claude Code» la última vez, hoy, \d{2}:\d{2}$/);
-    assert.match(lines[1], /^Óptica Nortelia Lo que sabemos Una pregunta «Claude Code» la última vez, el .+, 11:24$/);
-    assert.match(lines[2], /^Hotel Cala Surna Lo que sabemos, 2 veces/);
-    assert.match(await part.innerText(), /Quien administra también lo ve\./);
+    assert.match(lines[0], /^Panadería Calamiga, hoy, la última vez a las \d{2}:\d{2}$/);
+    assert.match(lines[1], /^Óptica Nortelia, .+, la última vez a las 11:24$/);
+    assert.match(lines[2], /^Hotel Cala Surna, .+, la última vez a las \d{2}:\d{2}$/);
+    assert.match(flat(await said.innerText()), /^Tu agente, en Panadería Calamiga, hoy\. Lo que sabemos, 3 veces, la última a las \d{2}:\d{2}\.$/, "the last one is told without asking");
+    await part.getByRole("button", { name: /^Óptica Nortelia/ }).click();
+    assert.match(flat(await said.innerText()), /^Tu agente, en Óptica Nortelia, .+\. Lo que sabemos y una pregunta, la última vez a las 11:24\.$/);
+    assert.deepEqual((await part.locator(".ok-rec-read tbody th .ok-rec-who > span:last-child").allInnerTexts()).map(flat), ["Tu agente"], "with one agent its name is not needed");
+    assert.match(await part.innerText(), /Quien administra ve esto mismo\./);
     await look(page, "bea");
     // It is of the portal: with the connector down it is there, and a failure of its own does not say that nothing was read.
     await page.route("**/api/bff/v1/agents", (route) => route.fulfill({ status: 503, json: { error: { code: "agents_unavailable" } } }));
     await page.reload();
-    await part.locator("li").first().waitFor();
+    await logos.first().waitFor();
     await page.route("**/api/bff/v1/agent-reads", (route) => route.fulfill({ status: 503, json: { error: "request_failed" } }));
     await page.reload();
-    await part.getByText("No se ha podido leer qué ha leído tu agente.").waitFor();
+    await page.getByText("No se ha podido leer qué ha hecho tu agente.").waitFor();
     await page.unrouteAll();
-    await part.getByRole("button", { name: "Reintentar" }).click();
-    await part.locator("li").nth(2).waitFor();
+    await page.locator(".ok-panel").getByRole("button", { name: "Reintentar" }).click();
+    await logos.nth(2).waitFor();
     // Somebody of Estudio, who has no agent and reads nothing of a client, is told nothing.
     await page.goto(origin + "/next/perfil/?ver=agente&rol=studio");
     await page.locator(".ok-panel .ok-note").first().waitFor();
-    assert.equal(await part.count(), 0);
+    assert.equal(await page.locator(".ok-row-main", { hasText: "Lo que ha hecho tu agente" }).count(), 0);
   });
 
   open("in the page of the bakery, under what is known of it, Bea sees that her agent read it today and at what time", "/next/clientes/?rol=accounts", ".ok-client", async ({ page, origin }) => {
@@ -62,7 +67,7 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     await line.waitFor();
     // Nobody has written of it in this company yet.
     assert.match(flat(await line.innerText()), /^Tu agente «Claude Code» miró aquí hoy a las \d{2}:\d{2}\. Todo lo que ha leído$/);
-    assert.equal(await known.locator(":scope > *").last().innerText(), await line.innerText(), "it goes under what is known");
+    assert.equal(await known.locator(".ok-cl-scroll > *").last().innerText(), await line.innerText(), "it goes under what is known");
     const address = page.url();
     await look(page, "bakery");
     // What fails is said in its own line, and what is known stays.
@@ -75,7 +80,7 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     await known.getByRole("button", { name: "Reintentar" }).click();
     await line.waitFor();
     await known.getByRole("link", { name: "Todo lo que ha leído" }).click();
-    await page.getByRole("region", { name: "Lo último que ha leído" }).locator("li").first().waitFor();
+    await page.locator(".ok-panel .ok-rec-read td button").first().waitFor();
     // Olga reads the same page, and her agents have read nothing: whose agent it was is only in the record.
     await page.goto(origin + "/next/clientes/" + new URL(address).search + "&rol=admin");
     await known.locator(".ok-known-first").waitFor();
@@ -83,35 +88,35 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     assert.equal(await line.count(), 0);
   });
 
-  open("Olga finds everybody's apart from the changes, chooses an agent and a client, and comes back", "/equipo/?ver=registro&rol=admin", ".adm-entry", async ({ page }) => {
-    const list = page.locator(".ok-list-area"), lines = async () => (await list.locator(".adm-entry > span").allInnerTexts()).map(flat), pressed = () => list.locator('.adm-lists [aria-pressed="true"]').innerText();
+  open("Olga finds everybody's apart from the changes, opens the agent of one and comes back", "/equipo/?ver=registro&rol=admin", ".adm-entry", async ({ page }) => {
+    const list = page.locator(".ok-list-area"), whose = list.locator(".ok-rec-read tbody th"), pressed = () => list.locator('.adm-lists [aria-pressed="true"]').innerText();
+    const read = async () => Object.fromEntries(await list.locator(".ok-rec-read tbody tr").evaluateAll((all) => all.map((one) => [one.querySelector("th .ok-rec-who > span:last-child").innerText.replace(/\s+/g, " ").trim(), [...one.querySelectorAll("td button")].map((logo) => logo.getAttribute("aria-label").split(",")[0]).reverse()])));
     assert.equal(await pressed(), "Cambios");
-    assert.ok((await lines()).every((one) => !/ leyó /.test(one)), "the changes are alone");
-    await list.getByRole("button", { name: "Lo que leen los agentes" }).click();
-    await list.getByRole("combobox", { name: "Agente", exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Lo que leen los agentes", "the button keeps the focus");
-    assert.deepEqual(await lines(), ["Un agente de Bea Ejemplo leyó lo que sabemos de Panadería Calamiga, 3 veces «Claude Code»", "Un agente de Luis Pardo leyó lo que sabemos de Hotel Cala Surna, 2 veces «ChatGPT»",
-      "Un agente de Bea Ejemplo leyó lo que sabemos de Óptica Nortelia y una pregunta «Claude Code»", "Un agente de Bea Ejemplo leyó lo que sabemos de Hotel Cala Surna, 2 veces «Claude Code»", "Un agente de Luis Pardo leyó lo que sabemos de Panadería Calamiga «Codex»"]);
-    assert.match(await list.locator("h2").first().innerText(), /^Hoy, /);
-    assert.match(await list.innerText(), /Un cliente solo sale si en su página puedes leer «Lo que sabemos»/);
+    assert.equal(await list.locator(".ok-rec").count(), 0, "the changes are alone");
+    await list.getByRole("button", { name: "Lo que hacen los agentes" }).click();
+    await whose.nth(2).waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Lo que hacen los agentes", "the button keeps the focus");
+    // The two agents of Luis have their own name, and the only one of Bea does not need it.
+    assert.deepEqual(await read(), { "El agente de Bea Ejemplo": ["Panadería Calamiga", "Óptica Nortelia", "Hotel Cala Surna"], "El agente de Luis Pardo «ChatGPT»": ["Hotel Cala Surna"], "El agente de Luis Pardo «Codex»": ["Panadería Calamiga"] });
+    assert.match(await list.innerText(), /Solo salen los clientes que tú puedes ver\./);
     await look(page, "olga");
-    await list.getByRole("combobox", { name: "Cliente", exact: true }).selectOption({ label: "Panadería Calamiga" });
-    await list.locator(".adm-entry").nth(2).waitFor({ state: "detached" });
-    assert.deepEqual((await lines()).map((one) => one.match(/«.+»$/)[0]), ["«Claude Code»", "«Codex»"]);
-    await list.getByRole("combobox", { name: "Agente", exact: true }).selectOption({ label: "Luis Pardo: «ChatGPT»" });
-    await list.getByText("Nada de eso en los últimos 30 días.").waitFor();
-    await list.getByRole("combobox", { name: "Cliente", exact: true }).selectOption({ label: "Cualquier cliente" });
-    await list.locator(".adm-entry", { hasText: "Hotel Cala Surna" }).waitFor();
+    await whose.getByRole("button").nth(1).click();
+    await list.getByRole("button", { name: "Todos los agentes" }).waitFor();
+    await whose.nth(1).waitFor({ state: "detached" });
+    assert.deepEqual(await read(), { "El agente de Luis Pardo «ChatGPT»": ["Hotel Cala Surna"] });
     await page.reload();
-    await list.locator(".adm-entry").nth(4).waitFor();
-    assert.equal(await pressed(), "Lo que leen los agentes", "a refresh leads to the same list");
-    await list.getByRole("button", { name: "Cambios" }).click();
-    await list.getByRole("combobox", { name: "Agente", exact: true }).waitFor({ state: "detached" });
+    await list.getByRole("button", { name: "Todos los agentes" }).waitFor();
+    assert.equal(await pressed(), "Lo que hacen los agentes", "a refresh leads to the same agent");
+    await look(page, "luis");
     await page.goBack();
-    await list.getByRole("combobox", { name: "Agente", exact: true }).waitFor();
+    await whose.nth(2).waitFor();
+    await list.getByRole("button", { name: "Cambios" }).click();
+    await whose.first().waitFor({ state: "detached" });
+    await page.goBack();
+    await whose.nth(2).waitFor();
     await page.route("**/api/admin/agent-reads*", (route) => route.fulfill({ status: 503, json: { error: "request_failed" } }));
     await page.reload();
-    await list.getByText("No se ha podido leer qué han leído los agentes.").waitFor();
+    await list.getByText("No se ha podido leer qué han hecho los agentes.").waitFor();
   });
 });
 
@@ -125,14 +130,12 @@ test("an answer that is not understood is not that nobody has read anything", ()
   for (const status of [403, 404]) assert.equal(readsOf({ status }).kind, "hidden");
 });
 
-test("a line says which of the two things was read, how many times, and whose agent it was, with none of the words of the agent", () => {
-  const says = (own) => readSentence(readsOf({ status: 200, body: body({ lines: [line(own)] }) }).lines[0]);
-  assert.equal(says({}), "Un agente de Bea leyó lo que sabemos de La oficina");
-  assert.equal(says({ known: 3, questions: 1 }), "Un agente de Bea leyó lo que sabemos de La oficina, 3 veces, y una pregunta");
-  assert.equal(says({ known: 1, questions: 2 }), "Un agente de Bea leyó lo que sabemos de La oficina y preguntas, 2 veces");
-  assert.equal(says({ known: 0, questions: 1 }), "Un agente de Bea leyó una pregunta sobre La oficina");
-  assert.equal(says({ known: 0, questions: 4, person: { id: "p", display_name: "" } }), "Un agente de alguien sin nombre leyó preguntas sobre La oficina, 4 veces");
-  assert.equal(says({ agent: { id: "a", program: "Codex, de Luis, leyó" } }), says({}));
+test("of a logo it says which of the two things was read and how many times", () => {
+  const p = D.picked;
+  assert.equal(p.at(p.known, 1, "09:26"), "Lo que sabemos, a las 09:26.");
+  assert.equal(p.both(3, 1, "09:26"), "Lo que sabemos, 3 veces, y una pregunta, la última vez a las 09:26.");
+  assert.equal(p.both(1, 2, "09:26"), "Lo que sabemos y preguntas, 2 veces, la última vez a las 09:26.");
+  assert.equal(D.whose(""), "El agente de alguien sin nombre");
 });
 
 test("a name cannot close its quotes, and one that nobody can see says so", () => {
