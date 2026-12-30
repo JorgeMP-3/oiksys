@@ -735,7 +735,7 @@ test("Webs keys and decisions survive the migration but no longer allow publicat
     const [, query] = /```sql\n([\s\S]*?)```/.exec(await readFile(new URL("../docs/install.md", import.meta.url), "utf8"));
     assert.deepEqual(await db.query(query), [{ web: "owner", made_by: "Propietaria", in_a_project: false },
       { web: "project", made_by: "Publica", in_a_project: true }, { web: "workspace", made_by: "Publica", in_a_project: false }]);
-    assert.deepEqual(await migrate(db), [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55]);
+    assert.deepEqual(await migrate(db), [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]);
     return db;
   } });
   await f.db.run("INSERT INTO webs_versions VALUES ('version','project','v1','{}','2026-01-01','aprobada',10,'digest')");

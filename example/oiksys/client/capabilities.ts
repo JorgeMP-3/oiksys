@@ -205,6 +205,24 @@ export interface CapabilityAnswers {
     directory_only?: boolean;
     /** Only when the caller is a member of the current linked project; otherwise null */
     plane_project_id: string | null;
+    /** Absent when it has none. The picture is a PNG that only a session of the portal opens, while its person sees the client */
+    logo?: {
+      src: string;
+      width: number;
+      height: number;
+      /** The ground over which it is seen */
+      on: "any" | "light" | "dark";
+    };
+    /** Absent when it has none */
+    colour?: {
+      value: string;
+      /** What is read over it */
+      ink: string;
+      /** The same one, as a text or a line over a light ground of the portal */
+      on_light: string;
+      /** The same, over a dark one */
+      on_dark: string;
+    };
   })[];
 };
   "bff.my-pieces": {
