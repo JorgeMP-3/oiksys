@@ -538,6 +538,25 @@ def test_agent_can_only_leave_a_list_of_changes_for_its_person(client, ask, monk
     assert sent == [{'person_id': MARTA, 'connection_id': ask.connection, 'agents_generation': FIRST, 'program': 'Claude Code', 'operation': COPY, 'input': COPIES}] * 5
 
 
+def test_moving_an_appointment_waits_for_the_person_and_only_sends_the_slot(client, ask, monkeypatch):
+    operation = 'appointments.move@1'
+    fields = {'client': 'Obrador Lumbre', 'date': '2030-01-15', 'time': '12:00'}
+    sent = []
+
+    def route(request):
+        assert (request.method, request.url.path) == ('POST', '/internal/proposals/v1/prepare')
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={**PREPARED, 'operation': operation, 'things': 1, 'subject': '10:00 → 12:00',
+                                         'clients': [{'name': fields['client'], 'things': 1, 'without': False}]})
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+    allow(ask.connection, mcp='write')
+    arguments = {'operation': operation, 'input': fields}
+    result = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']['structuredContent']
+    assert result['subject'] == '10:00 → 12:00' and 'NOT moved' in result['message'] and 'Te toca' in result['message']
+    assert sent == [{**arguments, 'person_id': MARTA, 'connection_id': ask.connection, 'agents_generation': FIRST, 'program': 'Claude Code'}]
+
+
 def test_a_refused_list_says_what_the_person_can_do_and_never_which_client_is_hidden(client, ask, monkeypatch):
     allow(ask.connection, mcp='write')
     answers = []

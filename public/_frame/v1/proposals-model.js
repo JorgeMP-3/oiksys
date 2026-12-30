@@ -34,7 +34,7 @@ export function changeRows(body) {
     const over = one.state === "ended", good = over && parts.every((part) => part.state === "done" && part.outcome?.every((what) => what === "done")), running = one.state === "approved";
     const names = [...new Set(parts.map(({ client }) => client?.name).filter(Boolean))], ids = new Set(parts.map(({ client }) => client?.id ?? null));
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true;
-    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), ids.size), at: one.at, icon: "task", label: disabled ? T.off.label(leaves) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
+    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), ids.size), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
       context: [waits ? kind.things(all) : kind.made(made, all), T.list(names)].filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },

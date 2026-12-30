@@ -6,7 +6,7 @@ was cut without asking again. An agent never says yes, by any way.
 
 Finishing a task and handing one over still follow [their own contract](oiksys-task-proposals-v1.md). They move here later.
 
-**State:** Tareas 1.8.0 offers the first change, copying a piece with its steps. (T) marks what a test proves, in
+**State:** Tareas 1.8.0 offers copying a piece with its steps. Citas 1.4.0 offers [moving an appointment](#moving-an-appointment). (T) marks what a test proves, in
 `tests/proposals-company.test.mjs` unless another one is named.
 
 ## 1. The card
@@ -160,10 +160,34 @@ asked for, and every request asks `/me` again. There the portal gives `approval`
 each thing was when it was seen. The program works it out again from what there is now, and **the
 [way out](oiksys-way-out-v1.md#who-asks-and-for-what) compares each change with it just before it leaves,** whatever the program asks for.
 
+With `leaves: false`, the portal asks for no project, even for a client with a link to Plane. In both passes `proyectos` is empty,
+`approval.project` is null, and the program checks the seal itself before changing its own data.
+
 When a part stops the portal asks the program, with `GET` and `?id=` in `check`, what is there. The program answers `items` from what it wrote
 down: nothing leaves, and it needs no permission that may be gone. If after 48 hours nobody has answered, everything of that part is `unknown`.
 Inicio says which things are done, which are not, and which nobody knows about. It stays until the person has read it, or for a week.
 Of a client that they no longer have it only says how many things there were and what became of them (T).
+
+### Moving an appointment
+
+[`appointments.move@1`](../../deploy/appointments/oiksys-modulo.json) needs `appointments:editar` and its own consent.
+An agent calls `prepare_change` with that operation and e.g. `{"client":"Obrador Lumbre","date":"2030-01-15","time":"12:00"}`.
+The new date and time are in the company's zone, in YYYY-MM-DD and 24-hour HH:MM. Without an original date and time,
+Citas chooses the [next appointment](oiksys-app-reads-v1.md) at preparation. To name another upcoming appointment, give both
+`from_date` and `from_time`. A malformed slot (`invalid_slot`), a destination that has passed (`past_slot`), no match
+(`no_appointment`), two at that time (`ambiguous_slot`) or the same destination (`same_slot`) give 409 `refused`
+after the portal has checked the input and the client. This operation never makes or cancels an appointment.
+
+Only the agent's live pass may post to `/api/citas/v1/propuesta`. Citas supplies both slots in `subject`.
+The reason is the single item's title, for the person alone. The approval binds the client, appointment, revision,
+original slot, reason and destination. Only its approved pass may post to `/api/citas/v1/aprobada`. A move, a cancellation
+or a recorded arrival since preparation stops the part with `appointment_moved`, `appointment_cancelled` or
+`appointment_arrived`. Even a move to the proposed destination by someone else is a conflict.
+
+Citas saves the move and its receipt (part, person, appointment and time of writing) in one SQLite transaction.
+It keeps the receipt for 730 days, independently of later edits or cancellation. Repeating the approved request
+returns the original success. `GET /api/citas/v1/hecha?id=…` accepts only a signed pass for that part and returns
+only `{"items":["done"]}` or `{"items":[]}` (T, `tests/appointment-proposals.test.mjs`, `tests/appointments-application.test.mjs`).
 
 ## 5. What is kept
 
