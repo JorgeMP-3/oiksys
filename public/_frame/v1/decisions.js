@@ -5,11 +5,23 @@
 export const WAIT = 6_000;
 
 /**
+ * Whether a write can leave at once, also with a page that is being left: what it needs (`ready`) has been read. The first who
+ * asks has it read, and `tell` says that it is there. When it cannot be read it is a yes too: the sending asks again and says why.
+ */
+export function prepared(ready, tell) {
+  let is = !ready, asked = false;
+  return () => {
+    if (!is && !asked) { asked = true; Promise.resolve().then(ready).catch(() => {}).then(() => { is = true; tell(); }); }
+    return is;
+  };
+}
+
+/**
  * @param {object} o
  * @param {(one: { key: string }) => Promise<{ ok: boolean, problem?: { kind: string } }>} o.run  sends it; the same one again is the same decision
- * @param {() => unknown} [o.ready]  what the sending needs, asked for while there is time
+ * @param {() => unknown} [o.ready]  what the sending needs: until it has been read nothing is held (`can`)
  */
-export function createDecisions({ run, ready = () => {}, wait = WAIT, later = setTimeout, stop = clearTimeout }) {
+export function createDecisions({ run, ready, wait = WAIT, later = setTimeout, stop = clearTimeout }) {
   const listeners = new Set(), all = new Map(), tell = () => { for (const one of listeners) one(); };
   let held = null, timer, last = null;
   const note = (one, kind, more = {}) => { last = { ...one, ...more, kind }; all.set(one.key, last); tell(); return last; };
@@ -18,6 +30,7 @@ export function createDecisions({ run, ready = () => {}, wait = WAIT, later = se
     const result = await Promise.resolve(run(one)).catch(() => ({ ok: false, problem: { kind: "unknown" } }));
     return result.ok ? note(one, "done") : note(one, "refused", { problem: result.problem ?? { kind: "down" } });
   }
+  const can = prepared(ready, tell);
   const isGoing = (key) => ["held", "sending"].includes(all.get(key)?.kind);
   function flush() {
     if (!held) return Promise.resolve(null);
@@ -27,13 +40,14 @@ export function createDecisions({ run, ready = () => {}, wait = WAIT, later = se
     return send(one);
   }
   return {
-    /** @param {{ key: string, title: string, past: string }} one  false: that one is already on its way, as with a double click */
+    /** Whether something can be decided now. The buttons that decide are off until then: whoever presses and leaves loses nothing. */
+    can,
+    /** @param {{ key: string, title: string, past: string }} one  false: that one is already on its way, as with a double click, or it is too soon */
     hold(one) {
-      if (isGoing(one.key)) return false;
+      if (!can() || isGoing(one.key)) return false;
       flush();
       held = one;
       timer = later(flush, wait);
-      Promise.resolve(ready()).catch(() => { /* it is asked for again when it is sent */ });
       note(one, "held");
       return true;
     },
@@ -49,6 +63,8 @@ export function createDecisions({ run, ready = () => {}, wait = WAIT, later = se
       return one;
     },
     flush,
+    /** Their session has ended: what waited is not sent with the one of somebody else, nor without any. */
+    drop() { if (!held) return; stop(timer); all.delete(held.key); held = last = null; },
     /** The one that was refused, or that nobody knows about, once more. */
     again: (key) => { const one = all.get(key); return one?.kind === "refused" ? send(one) : Promise.resolve(null); },
     forget: (key) => { if (!isGoing(key) && all.delete(key)) tell(); },
@@ -58,9 +74,13 @@ export function createDecisions({ run, ready = () => {}, wait = WAIT, later = se
   };
 }
 
-/** The decision is sent when its page goes, or when nobody sees it: on a phone nothing else is told. `out`: what has to end before signing out (work-frame.js). */
+/**
+ * What waits is sent when its page goes, or when nobody sees it: on a phone nothing else is told. `out`: where the page looks when
+ * they sign out, to send it before, and when their session has ended somewhere else, to drop it (work-frame.js).
+ * @param {{ flush: () => unknown, drop: () => void }} decisions
+ */
 export function sentOnLeaving(decisions, { out } = {}) {
   addEventListener("pagehide", decisions.flush);
   document.addEventListener("visibilitychange", () => document.hidden && decisions.flush());
-  out?.add(decisions.flush);
+  out?.add(decisions);
 }

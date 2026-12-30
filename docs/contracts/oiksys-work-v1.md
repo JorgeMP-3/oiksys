@@ -491,7 +491,7 @@ An application offers it on each item that **this person may finish now**, and o
 change, so an installed application can start to offer it with an [`update-app`](../install.md#update-an-application). Done, the answer is a `200` with `"done": true`; what else it brings is not looked at.
 
 **A finger that slips can be taken back.** The row never has this button, neither on a phone nor on a wide screen: it is in what leads, once open. Pressed, the row leaves the list and
-«Deshacer» is there for six seconds; only then is it sent. The next decision, closing the page or signing out send it at once.
+«Deshacer» is there for six seconds; only then is it sent. The next decision, closing the page or signing out send it at once, [as in a piece in large](oiksys-frame-v1.md#a-piece-in-large).
 **What is sent is the `id` and the `revision` that the row had when it was pressed.** The list reads itself again meanwhile, and what changed underneath is not finished unseen. **Nobody is told that
 it is done before the application says so,** and when it says no the row comes back with the reason.
 
@@ -613,7 +613,7 @@ more than a minute away it is not: it starts empty.
 - **A question whose prepared answer comes from a note** ([`draft.source`](oiksys-requests-v1.md#the-source-of-a-draft)) is under that note, for whoever
   may answer it. «Enviárselo a Luis» answers with the note as it is, `still_right`, and only while the version in front is the one of the source. If
   the prepared words are other ones they are shown, and approving them is in Inicio.
-- **What is sent waits six seconds, with «Deshacer»:** that answer, and taking a contact away. Whoever leaves the page sends it.
+- **What is sent waits six seconds, with «Deshacer»:** that answer, and taking a contact away. Whoever leaves the page or signs out sends it, [as in a piece in large](oiksys-frame-v1.md#a-piece-in-large).
 - `?cliente=<cl_…>&contacto=<uuid>` opens the page with that person in sight, marked for a moment.
 
 **What is missing is said once,** whichever part it is of: «Leyendo el resto…» at the foot of the window while something has not
@@ -625,7 +625,8 @@ has no link with Plane, what waits there is not beside the names and some client
 and which clients also have figures in another currency or counted in another way, which are on their page. The filter is there
 with more than four clients, and with any number while the address has `buscar`.
 
-**Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, and when they see no client.
+**Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, when they see no client, and, in the page of one, when what is known and every
+application answer 403 or 404: «De este cliente solo puedes ver quién es». A client with nothing yet is another thing, and says that.
 The names are the ones of [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), without the person who is looking;
 until they come, and without them, «quien administra», or «un propietario» for whoever administers too. A role without the block of Anuncios is told nothing.
 

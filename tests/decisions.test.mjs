@@ -63,6 +63,37 @@ test("what is refused says why, and the same decision can be sent again", async 
   assert.equal(sent.length, 2, "what is done is not sent again");
 });
 
+test("nothing can be decided until what its sending needs has been read, once, and then whoever leaves loses nothing", async () => {
+  let read, asked = 0;
+  const sent = [], told = [], decisions = createDecisions({ ready: () => { asked++; return new Promise((resolve) => { read = resolve; }); }, run: async ({ key }) => { sent.push(key); return { ok: true }; }, later: () => 0, stop: () => {} });
+  decisions.subscribe(() => told.push(decisions.can()));
+  assert.deepEqual([decisions.can(), decisions.hold(one), decisions.held(), told], [false, false, null, []], "a press that comes too soon holds nothing, and says nothing");
+  await pause();
+  read();
+  await pause();
+  assert.deepEqual([[...told], decisions.hold(one), asked], [[true], true, 1], "the page is told, and draws its buttons");
+  await decisions.flush();
+  assert.deepEqual(sent, [one.key]);
+});
+
+test("when what it needs cannot be read it can be decided all the same, and the sending says why", async () => {
+  const decisions = createDecisions({ ready: () => Promise.reject(Error("cut")), run: async () => ({ ok: false, problem: { kind: "down" } }), later: () => 0, stop: () => {} });
+  assert.equal(decisions.can(), false);
+  await pause();
+  assert.equal(decisions.hold(one), true);
+  await decisions.flush();
+  assert.equal(decisions.of(one.key).problem.kind, "down");
+});
+
+test("with the session ended somewhere else, what waited is never sent", async () => {
+  const { decisions, sent, timers, ring } = start();
+  decisions.hold(one);
+  decisions.drop();
+  assert.deepEqual([timers.size, decisions.held(), decisions.of(one.key), await decisions.flush()], [0, null, null, null]);
+  await ring();
+  assert.deepEqual(sent, []);
+});
+
 test("nobody is told that it is done when it is not known", async () => {
   const { decisions, ring } = start(async () => { throw Error("cut"); });
   decisions.hold(one);

@@ -6,6 +6,7 @@
 import { colourOf, goodEmail, goodPhone, MOST } from "./client-card-model.js";
 import { clean } from "./typed.js";
 import { changeProblem } from "./work-actions.js";
+import { prepared } from "./decisions.js";
 
 const SCHEMA = "oiksys.client-card.v1", base = (client) => `/api/bff/v1/clients/${encodeURIComponent(client)}`;
 const yes = (answer) => answer?.status >= 200 && answer.status < 300;
@@ -30,13 +31,14 @@ const same = (one, two) => Object.keys(two).every((name) => clean(one[name]) ===
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} o.drafts
  * @param {{ get: (client: string) => any, put: (client: string, answer: object) => void, gone: () => unknown }} o.block  the card of a client: what it says now, what it says from now on, and that this person may no longer see it
  * @param {(action: string, title: string, client: string) => void} o.tell
- * @param {() => unknown} [o.ready]  what a write needs is read before: whoever leaves the page does not wait for it
+ * @param {() => unknown} [o.ready]  what a write needs: until it has been read no contact is taken away (`can`)
+ * @param {() => unknown} [o.first]  what else waited to be sent: there is one at a time
  * @param {number} [o.wait]  how long a contact that has been removed can be brought back
  */
-export function createCard({ read, send, drafts, block, tell, ready = () => {}, wait = 6_000, uuid = () => crypto.randomUUID() }) {
+export function createCard({ read, send, drafts, block, tell, ready, first = () => {}, wait = 6_000, uuid = () => crypto.randomUUID() }) {
   const listeners = new Set(), leaving = new Map();
   let form = null;
-  const set = () => { for (const heard of listeners) heard(); };
+  const set = () => { for (const heard of listeners) heard(); }, can = prepared(ready, set);
   const keyOf = ({ client, kind, id }) => `card:${client}:${kind === "card" ? "card" : id}`, NEW = "new";
   const worth = (own) => own.newLogo !== undefined || !same(own.fields, own.was);
   /** A new contact is kept under one name, whatever its identifier: there is one at a time. */
@@ -122,8 +124,8 @@ export function createCard({ read, send, drafts, block, tell, ready = () => {}, 
 
   /** It leaves the page at once and the server after a moment: until then it can come back, and there is nothing to ask before. */
   function remove(client, contact) {
-    if (leaving.has(contact.id)) return;
-    ready();
+    if (!can() || leaving.has(contact.id)) return;
+    first();
     const go = async () => {
       leaving.set(contact.id, { ...leaving.get(contact.id), sent: true });
       set();
@@ -141,10 +143,12 @@ export function createCard({ read, send, drafts, block, tell, ready = () => {}, 
     for (const [id, { sent, timer }] of leaving) if (!sent) { clearTimeout(timer); leaving.delete(id); }
     set();
   }
-  return { open, type, choose, close, save, remove, undo, say,
+  return { open, type, choose, close, save, remove, undo, say, can,
     form: () => form,
-    /** Whoever leaves the page does not change their mind: what was removed goes. */
-    leave: () => { for (const { sent, timer, go } of leaving.values()) if (!sent) { clearTimeout(timer); go(); } },
+    /** Whoever leaves the page does not change their mind: what was removed goes. It ends when the server has said so. */
+    flush: () => Promise.all([...leaving.values()].map(({ sent, timer, go }) => (sent ? null : (clearTimeout(timer), go())))),
+    /** Their session has ended: nothing of it is sent any more. */
+    drop() { for (const { timer } of leaving.values()) clearTimeout(timer); leaving.clear(); },
     /** The contacts of a client without the ones that are leaving, and the last one that can still come back. */
     contacts: (client) => (block.get(client)?.contacts ?? []).filter(({ id }) => !leaving.has(id)),
     leaving: (client) => [...leaving.values()].filter((one) => one.client === client && !one.sent).at(-1)?.contact ?? null,
