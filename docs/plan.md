@@ -36,7 +36,7 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **[An agent reads the tasks of Plane](agents-read-applications.md)** of its person, the same list as in Inicio, and the next appointment of a client in Citas. It reads from when they allow it in Mi perfil until they withdraw it.
 - **[Handing in a tool](tools-from-github.md#the-first-slice-8-hours),** the whole story, in the example company: the agent hands it in and it appears by itself in «Te toca» of whoever administers. They try it as two invented people, and publish it for a colleague or return it with a reason. They can withdraw it later. The agent also keeps a copy of one half made, and somebody without an account hands theirs in through a colleague. All but the first part was joined on 30 December.
 - **[An agent changes a task of Plane](agents-read-applications.md#version-2--16-more-hours):** it proposes to finish it or to hand it over, and it is done once, after its person says yes in «Te toca».
-- **The applications look like the rest of OikSys:** on a phone, Tareas, Citas, Campañas and Anuncios have the same tabs below as Inicio.
+- **The applications look like the rest of OikSys:** on a phone, Tareas, Citas, Campañas and Anuncios have the same tabs below as Inicio. If one does not load because the network goes, its page [says so](https://github.com/JorgeMP-3/oiksys/pull/359) and lets the person try again.
 - **[The tools a team hands in](tools-from-github.md)** also on an installed company, and an update and a restored copy keep them. The server builds each one again and refuses a page that does not come from its own code.
 - **Entering with the face or the fingerprint.** Codes stay for whoever cannot. The owner has still to try it on a real iPhone.
 - **[What could hurt somebody](https://github.com/JorgeMP-3/oiksys/issues/292) before real people come in,** as the reviews left it: ten points corrected. What is left there waits for the owner, for the day of the installation or has a date.
@@ -46,7 +46,6 @@ Under way. A limit is when the work stops and what there is gets shown:
 | What | Ends when | Limit |
 |---|---|---|
 | **The day of the installation, rehearsed whole** | Somebody who does not know OikSys goes from an empty machine to the owner signed in, with one page in hand. Then every application, and a copy recovered | 30 December, 15:00 |
-| **An application that loses its script says so** | On a phone that changes network, the page says it in one line and lets the person try again, instead of staying empty | 30 December, 13:00 |
 | **Plane ready for the company's own server** | Its first half is done: it installs from zero with one order, connected to OikSys, and a copy is restored in an empty place. Now version 1.5.3 is put on, and taken back once | 4 January, 18:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
