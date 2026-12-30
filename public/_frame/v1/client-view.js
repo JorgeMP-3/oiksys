@@ -28,9 +28,10 @@ const dial = (phone) => "tel:" + phone.replace(/[^+0-9]/g, "");
  * @param {{ clients: object, data: object, blocks: object[], known: object, card: object, people: ReturnType<typeof import("./people.js").createPeople>, manages: boolean,
  *   blockOf: (block: object, one: object) => unknown, period: () => unknown, away: () => unknown, refOf: (id: string) => unknown, notRead: (said: string, again: () => void) => unknown,
  *   names: (ids: string[], more?: string[]) => string, fits: (block: object, one: object) => boolean, acts: (one: object) => object[], draw: () => void,
- *   open: (series: object[], key: string, find: (key: string) => object | null) => unknown }} o  `open`: a piece, large, over the page. `find`: that piece as it waits now
+ *   decided: (key: string) => boolean, open: (series: object[], key: string, find: (key: string) => object | null, back?: object) => unknown }} o  `open`: a piece, large, over the page. `find`: that piece as it waits now.
+ *   `decided`: whether this person has just answered about it
  */
-export function clientView({ clients, data, blocks, known, card, people, blockOf, period, away, refOf, notRead, names, fits, acts, draw, open }) {
+export function clientView({ clients, data, blocks, known, card, people, decided, blockOf, period, away, refOf, notRead, names, fits, acts, draw, open }) {
   const ui = { shows: "all", all: new Set() }, moment = (iso) => momentOf(iso, Date.now(), data.time_zone), today = () => dayOf(new Date(), data.time_zone);
   const app = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id);
   const more = (id) => { ui.all.add(id); draw(); };
@@ -67,7 +68,11 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
   const rowOf = (id, key) => clients.rowsOf(id).find((one) => one.key === key && one.place === "mine")?.row ?? null;
   /** The pieces that can be seen large, one after the other: what leads, and the wall. */
   const seriesOf = (one, page) => [...(page.lead?.row.shows?.picture ? [page.lead.row] : []), ...page.pieces.filter(({ picture }) => picture).map((piece) => rowOf(one.id, piece.key) ?? { ...piece, client: { id: one.id, name: one.name }, label: piece.app })];
-  const see = (one, page, key) => open(seriesOf(one, page), key, (which) => rowOf(one.id, which));
+  async function see(one, page, key, back) {
+    await open(seriesOf(one, page), key, (which) => rowOf(one.id, which), back);
+    // What had the focus may have gone with what was decided.
+    if (document.activeElement === document.body) document.getElementById("ok-client-title")?.focus({ preventScroll: true });
+  }
   const large = (one, page, key) => (event) => { if (plain(event)) { event.preventDefault(); see(one, page, key); } };
   function waiting(one, page) {
     const { lead } = page;
@@ -112,10 +117,16 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
     return unseen.length ? html`<p class="ok-now is-lacking"><span>${t.lacks(names(unseen))}</span><a href=${app(unseen[0].slice(4))?.href}>${W.actions.open}</a></p>` : nothing;
   }
 
+  const ownOf = (one) => blocks.filter((block) => fits(block, one));
+  /** What there is now. A piece that has just been decided is still in the work, and says that it is on its way. */
+  function nowOf(one) {
+    const now = clientPage({ rows: clients.rowsOf(one.id).filter(({ key }) => !decided(key)), today: today(), timeZone: data.time_zone, blocks: ownOf(one).filter(({ id }) => id.startsWith("app:")).map((block) => ({ ...block, answer: clients.answer(block.id) })) });
+    return { ...now, pieces: now.pieces.map((piece) => (decided(piece.key) ? { ...piece, line: T.decided.sending } : piece)) };
+  }
   /** @param {boolean} whole  whether what there is can be seen already: until then each part keeps its place */
   function page(one, whole) {
-    const own = blocks.filter((block) => fits(block, one)), context = own.find(({ id }) => id === "context"), said = context && clients.answer("context");
-    const now = clientPage({ rows: clients.rowsOf(one.id), today: today(), timeZone: data.time_zone, blocks: own.filter(({ id }) => id.startsWith("app:")).map((block) => ({ ...block, answer: clients.answer(block.id) })) });
+    const own = ownOf(one), context = own.find(({ id }) => id === "context"), said = context && clients.answer("context");
+    const now = nowOf(one);
     // What an application says only in words, and the figures of some days.
     const others = own.filter(({ id }) => { const answer = clients.answer(id); return !["context", "reads", "card"].includes(id) && !["omit", "link"].includes(answer?.kind) && !answer?.work && answer; }), dated = others.filter(({ id }) => ["ads", "attention", "crm"].includes(id));
     const sees = context && !["omit", "link"].includes(said?.kind), unclear = clients.workUnclear(one), tell = clients.workMore();
@@ -153,5 +164,7 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
     place.scrollIntoView({ block: "center" });
     glow(place);
   }
-  return { page, follow, opened: () => { ui.shows = "all"; ui.all.clear(); } };
+  /** A piece in large once more, with the words that were taken back. */
+  const again = (one, { key, ...back }) => see(one, nowOf(one), key, back);
+  return { page, follow, again, opened: () => { ui.shows = "all"; ui.all.clear(); } };
 }

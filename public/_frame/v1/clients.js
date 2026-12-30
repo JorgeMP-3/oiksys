@@ -8,6 +8,7 @@ import { createCard } from "./client-card.js";
 import { createPeople } from "./people.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { createNoteAnswers, sendAnswer } from "./note-answers.js";
+import { perform, problemText, wayOut } from "./work-actions.js";
 import { plain } from "./work-controls.js";
 import { answersRead, createAsking } from "./requests.js";
 import { homeReads } from "./home-reads.js";
@@ -28,30 +29,42 @@ const clients = createClients({ reads, blocks, send, address, manages, figures: 
 const context = createContext({ read, send, drafts, me: data.person?.id ?? "", tell: (...did) => { clients.tell(...did); clients.ended("context", "unconfirmed"); },
   block: { get: (id) => clients.said(id, "context"), put: (id, answer) => clients.say(id, "context", answer), again: async (id) => clients.client()?.id === id && clients.retry("context"), gone: () => clients.fresh() } });
 // Its logo, its colour, what it is and who to talk to there. The list has the first two: it is read again with them.
-const card = createCard({ read, send, drafts, ready: () => session().catch(() => {}), tell: (what, title, id) => { clients.tell(what, title, id); if (what === "card") clients.fresh(); },
+const card = createCard({ read, send, drafts, ready: () => { decisions.flush(); session().catch(() => {}); }, tell: (what, title, id) => { clients.tell(what, title, id); if (what === "card") clients.fresh(); },
   block: { get: (id) => clients.said(id, "card"), put: (id, answer) => clients.say(id, "card", answer), gone: () => clients.fresh() } });
 addEventListener("pagehide", card.leave);
 const people = createPeople({ read });
 // What this person asks about a client, from its page.
 const asking = createAsking({ read, send, drafts, done: (...did) => clients.tell(...did), told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
 
-/** A piece in large, over the page. When its application takes an answer, what it says of the client and what waits are read again. */
-const openPiece = async (series, at, find) => (await import("./layer.js")).openLayer({ series, at, find, changed(key) {
-  const app = blocks.find(({ id }) => id.startsWith("app:") && key.startsWith(id + ":"))?.id;
-  if (app && clients.client()) clients.retry(app);
-  if (app) clients.ended(app);
-} });
-
 let drawn = () => {};
-// The answers that come from a note of the client: they wait six seconds, as every decision, and then the question goes from both places.
-const notes = createNoteAnswers({ read, tell: () => drawn() }), decisions = createDecisions({ run: sendAnswer(send), ready: session });
+// What is decided here waits six seconds, one thing at a time: the answers that come from a note of the client, and the ones about a
+// piece in large (`action`), which can still be taken back once it is closed.
+const notes = createNoteAnswers({ read, tell: () => drawn() }), answer = sendAnswer(send), settled = new Set();
+const decisions = createDecisions({ ready: session, run: (one) => (one.action === "answer" ? perform(send, "answer", one) : answer(one)) });
 sentOnLeaving(decisions, { out: leaving });
+/** A piece that has just been decided does not wait any more, until its application has been read again and says what it does. */
+const decided = (key) => { const one = decisions.of(key); return one?.action === "answer" && (["held", "sending"].includes(one.kind) || (one.kind === "done" && !settled.has(one.press.key))); };
+/** What an application says of the client, and what waits, once it has taken an answer or has said why not. */
+async function readAgain({ key, press }) {
+  const app = blocks.find(({ id }) => id.startsWith("app:") && key.startsWith(id + ":"))?.id;
+  if (app) await Promise.all([clients.client() && clients.retry(app), clients.ended(app)]);
+  settled.add(press.key);
+  drawn();
+}
 decisions.subscribe(() => {
   const last = decisions.last(), one = clients.client();
+  if (last?.action === "answer") {
+    if (last.kind === "held") card.leave();
+    if (last.kind === "done") { if (last.words) drafts.set(`layer:${last.key}:${last.answer}`, ""); clients.tell("answered", last.title, one?.id, last.past); readAgain(last); }
+    if (last.kind === "refused") { clients.tell("answered", last.title, one?.id, problemText(last.problem)); if (!wayOut(last.problem)) readAgain(last); }
+    return;
+  }
   if (last?.kind === "done") { decisions.dismiss(); if (one) clients.retry("context"); clients.tell("noteSent", last.title); clients.ended("requests", "context", "unconfirmed"); }
   if (last?.kind === "refused" && !["unknown", "down"].includes(last.problem.kind)) { notes.again(last.key); if (last.problem.kind === "context" && one) clients.retry("context"); }
 });
 clients.subscribe(() => { const one = clients.client(); if (one) notes.seen(clients.rowsOf(one.id)); });
+/** A piece in large, over the page. `back`: what was being answered, when somebody has taken it back. */
+const openPiece = async (series, at, find, back) => (await import("./layer.js")).openLayer({ series, at, find, back, decisions });
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
 const show = () => {
@@ -79,7 +92,7 @@ returned(clients.fresh);
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
-drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, notes, decisions, context, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
+drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, notes, decisions, decided, context, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),
   // Whether they can connect their account by themselves, only the session knows.

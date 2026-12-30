@@ -48,6 +48,6 @@ export function createNoteAnswers({ read, tell }) {
 
 /** Sends the answer: what `createDecisions` runs when the six seconds are over. */
 export const sendAnswer = (send) => async ({ press }) => {
-  const answer = await send(press.url, press.body, "POST").catch(() => null);
+  const answer = await send(press.url, press.body, "POST", { keepalive: true }).catch(() => null);
   return yes(answer) ? { ok: true } : { ok: false, problem: { kind: problemOf(answer) } };
 };

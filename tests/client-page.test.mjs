@@ -28,6 +28,41 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "nothing goes out at the side");
   }));
 
+  open("an answer can be taken back with the piece already closed, and then the piece waits again with what was written", "bea", async ({ page, go, named, lead, wall, writes, calm }) => {
+    const layer = page.locator(".ok-layer[open]"), title = lead.getByRole("heading", { name: `${PIECE}, para mañana` }), done = page.locator(".ok-done"), WORDS = "El precio, más grande", close = async () => { await page.keyboard.press("Escape"); await layer.waitFor({ state: "detached" }); };
+    await title.waitFor();
+    await named("Verlo en grande").click();
+    await named("Aprobar", layer).click();
+    await layer.getByRole("button", { name: "Deshacer" }).waitFor();
+    await close();
+    // It does not lead any more, and it is not said to be done.
+    assert.match((await done.innerText()).replace(/\s+/g, " "), new RegExp(`^Enviando tu respuesta… ${PIECE} Deshacer`));
+    assert.equal(await title.count(), 0);
+    assert.match(await wall.filter({ hasText: PIECE }).innerText(), /Enviando tu respuesta/);
+    await named("Deshacer", done).click();
+    await title.waitFor();
+    await done.getByText("Te sigue esperando").waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), "Verlo en grande");
+    await calm();
+    // With words, they come back too.
+    await named("Verlo en grande").click();
+    await named("Pedir un cambio", layer).click();
+    await layer.locator("textarea").fill(WORDS);
+    await calm();
+    await layer.getByRole("button", { name: /^Enviar a Nora/ }).click();
+    await close();
+    await named("Deshacer", done).click();
+    await layer.waitFor();
+    assert.equal(await layer.locator("textarea").inputValue(), WORDS);
+    await layer.getByRole("button", { name: /^Volver/ }).click();
+    await close();
+    await page.waitForTimeout(6_500);
+    assert.deepEqual(writes.filter((path) => path.startsWith("/api/campanas/")), [], "nothing was sent");
+    // Whoever does not take it back has answered, and it is said there.
+    await go();
+    await title.waitFor();
+  });
+
   open("what waits is approved in large from the page of its client, once, and then it is in the work", "bea", async ({ page, go, named, lead, wall, writes, calm }) => {
     await lead.getByRole("heading", { name: `${PIECE}, para mañana` }).waitFor();
     await named("Verlo en grande").click();
