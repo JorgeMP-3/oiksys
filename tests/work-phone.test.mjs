@@ -53,13 +53,13 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await own.waitFor({ state: "detached" });
   });
 
-  open("the last result of a search is reached with the keyboard open, and closing it leaves the results", "/next/?rol=admin", ".ok-row", async ({ page }) => {
-    const clients = Array.from({ length: 9 }, (_, i) => ({ tipo: "cliente", id: `c${i}`, titulo: `Cliente inventado ${i + 1}`, url: `/anuncios/?cliente=c${i}` }));
+  open("the search takes the whole phone, its last result is reached with the keyboard open, and closing the keyboard leaves it there", "/next/?rol=admin", ".ok-row", async ({ page }) => {
+    const clients = Array.from({ length: 6 }, (_, i) => ({ tipo: "cliente", id: `c${i}`, titulo: `Cliente inventado ${i + 1}`, url: `/anuncios/?cliente=c${i}` }));
     await page.route("**/api/bff/v1/buscar?*", (route) => route.fulfill({ json: { schema_version: "oiksys-busqueda.v1", fuentes: [{ fuente: "clientes", estado: "ok", resultados: clients }, { fuente: "herramientas", estado: "ok", resultados: [] }] } }));
     await page.locator("[data-ok-search-open]").click();
     const panel = page.locator("[data-ok-search-panel]"), box = page.locator("[data-ok-search-input]"), options = panel.locator(".ok-search-option");
     await box.fill("inventado");
-    await options.filter({ hasText: "Cliente inventado 9" }).waitFor({ state: "attached" });
+    await options.filter({ hasText: "Cliente inventado 6" }).waitFor({ state: "attached" });
     for (const top of [0, DRAGGED]) {
       await keyboard(page, SEEN, top);
       await options.last().evaluate((node) => node.closest("[data-ok-search-panel]").scrollTo(0, 99_999));
@@ -68,8 +68,10 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await keyboard(page);
     await box.evaluate((node) => node.blur());
     assert.equal(await panel.isVisible(), true, "the keyboard has gone and the results are still there");
-    await page.locator(".ok-crown").dispatchEvent("pointerdown");
-    assert.equal(await panel.isVisible(), false, "a finger outside closes them");
+    const { x, y, width, height } = await page.locator("[data-ok-search-layer]").boundingBox(), screen = page.viewportSize();
+    assert.deepEqual([x, y, width, height], [0, 0, screen.width, screen.height]);
+    await page.locator("[data-ok-search-close]").click();
+    assert.equal(await panel.isVisible(), false, "its button closes it");
   });
 
   open("in the application installed on a phone, the title does not go under the clock when the page moves", "/next/", ".ok-row", async ({ page }) => {
@@ -92,7 +94,8 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     if (!name.startsWith("chromium")) return; // Only Chromium can be told how much the camera and the clock take.
     const own = await page.context().newCDPSession(page), { top: clock = 0, left = 0, right = 0 } = insets;
     await own.send("Emulation.setSafeAreaInsetsOverride", { insets });
-    if (opened) { await page.locator(".ok-row-main").first().click(); await page.waitForSelector("[data-ok-open] .ok-lead"); await page.evaluate(() => scrollTo(0, 0)); }
+    // A press just as the list moves does nothing (`settling`): it is given once everything is in its place.
+    if (opened) { await page.waitForLoadState("networkidle"); await page.waitForTimeout(400); await page.locator(".ok-row-main").first().click(); await page.waitForSelector("[data-ok-open] .ok-lead"); await page.evaluate(() => scrollTo(0, 0)); }
     const parts = { logo: ".ok-brand-mark", name: ".ok-brandset", company: ".ok-brand-company", account: ".ok-avatar" };
     const look = (y) => page.evaluate(([y, parts, clock]) => {
       scrollTo(0, y);
@@ -112,7 +115,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
 
   open("a long name in the bar stays inside it, no word of it is broken, each line that does not fit ends in «…», and it is still said whole", "/next/", ".ok-row", async ({ page }) => {
     const link = page.locator(".ok-bar a").nth(1), bar = await page.locator(".ok-bar").boundingBox(), one = await link.locator("> span").boundingBox();
-    for (const [name, lines, cut] of [["Clientes", 1, [false]], ["Comercializadoras", 1, [true]], ["Explotaciones agrarias", 2, [false, false]], ["Comercializadoras de productos médicos", 2, [true, true]]]) {
+    for (const [name, lines, cut] of [["Reservas", 1, [false]], ["Comercializadoras", 1, [true]], ["Explotaciones agrarias", 2, [false, false]], ["Comercializadoras de productos médicos", 2, [true, true]]]) {
       await link.locator("> span").evaluate((node, inside) => { node.innerHTML = inside; }, inLines(name));
       const seen = await link.locator("> span > span").evaluateAll((all) => all.map((node) => { const { textOverflow, whiteSpace } = getComputedStyle(node), { top } = node.getBoundingClientRect(); return { top, cut: node.scrollWidth > node.clientWidth, dots: textOverflow === "ellipsis" && whiteSpace === "nowrap" }; }));
       assert.equal(new Set(seen.map(({ top }) => top)).size, lines, `the lines of «${name}»`);

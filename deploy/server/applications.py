@@ -332,7 +332,9 @@ def describe_change(key, op, manifest):
     for name, said in input_help(op["input"]):
         way_out.package_line(text["changeHelp"].format(name=name, help=visible(said)))
     way_out.package_line(text["changeShows"].format(shows=", ".join(text["shows"][what] for what in op["shows"]), count=op["maxItems"]))
-    if op["leaves"]:
+    if key == "mail.reply@1":
+        way_out.package_line(text["mailReply" if op.get("smtp") == 465 else "mailDraft"])
+    elif op["leaves"]:
         way_out.package_line(text["changeLeaves"].format(program=visible(manifest["servidor"]["salida"]["programa"])))
         for when, title in (("prepare", "changePrepare"), ("do", "changeDo")):
             way_out.package_line(text[title])

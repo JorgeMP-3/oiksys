@@ -238,8 +238,10 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
     INSTALLED.set(APP, { ...app, readInstances: { [id]: "a".repeat(32) } });
     assert.equal((await afterRestart()).allowed, false);
   } finally { INSTALLED.set(APP, app); }
-  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [
-    { id: "plane-tasks.mine@1", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", inputs: [] }], changes: [] } });
+  const { missing_permissions, ...listed } = (await listReads(mine)).body;
+  assert.deepEqual(listed, { operations: [
+    { id: "plane-tasks.mine@1", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", inputs: [] }], changes: [] });
+  assert.ok(missing_permissions.some(row => row.permission === "Crear y copiar tareas"));
   assert.deepEqual((await listReads(other)).body.operations, []);
   assert.deepEqual(await readApp(other), hidden);
   assert.deepEqual(await readApp(theirs), hidden);
@@ -615,6 +617,58 @@ async function switchProgram(actor, enabled, program = APP) {
   assert.equal(response.status, 200);
 }
 
+test("the agent can explain a missing permission only for a program this person lets it use", async t => {
+  const wire = connector();
+  const { owner, member, company: { db, plane, listReads, prepare }, set } = await opened(t, wire);
+  const [a, b] = await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  const mine = await wire.connect(db, member.id), other = await wire.connect(db, member.id);
+  const theirs = await wire.connect(db, owner.id);
+  const path = await taskConsent(member, mine);
+  const list = async agent => (await listReads(agent)).body;
+  const empty = { operations: [], changes: [] };
+  assert.deepEqual(await list(mine), empty);
+  await member.api(path, "PUT");
+  await set([grant(member.id, "*", "terminar"), grant(member.id, "*", "pasar")]);
+  const before = plane.asked.length, { action_labels } = (await owner.api("/api/admin/permisos")).body;
+  const required = { app: "Tareas", purpose: "Preparar copias de una pieza para otros clientes",
+    permission: action_labels[APP].crear };
+  const known = await list(mine);
+  assert.deepEqual(known.missing_permissions, [required]);
+  assert.deepEqual(known.changes, []);
+  assert.deepEqual(await list(other), empty);
+  assert.deepEqual(await list(theirs), empty);
+  assert.equal(plane.asked.length, before);
+  await switchProgram(owner, false);
+  assert.deepEqual(await list(mine), { ...empty, disabled: ["Plane"] });
+  await switchProgram(owner, true);
+  // Neither a read-only connection nor withholding consent means the person lacks an application permission.
+  await set([grant(member.id, [a], "crear"), { ...grant(member.id, "*", "editar"), app: "mcp" }]);
+  assert.equal((await list(mine)).missing_permissions, undefined);
+  mine.areas.mcp = "write";
+  assert.equal((await list(mine)).missing_permissions, undefined);
+  assert.deepEqual((await list(mine)).changes, []);
+  const choices = async () => (await member.api("/api/bff/v1/agents")).body.agents.find(one => one.id === mine.id);
+  const copy = (await choices()).proposals.find(one => one.id === "plane-tasks.copy@1");
+  assert.equal((await member.api("/api/bff/v1/agents/" + mine.id + "/proposals/" + copy.stamp, "PUT")).status, 200);
+  assert.deepEqual((await list(mine)).changes.map(op => op.id), [copy.id]);
+  await switchProgram(owner, false);
+  const paused = await choices();
+  assert.deepEqual(paused.proposals.find(one => one.id === copy.id), { ...copy, allowed: true, disabled: "Plane" });
+  await switchProgram(owner, true);
+  await set([grant(member.id, [], "crear")]);
+  assert.deepEqual(await list(mine), known);
+  assert.equal((await prepare(mine, { item: bookshop + "." + randomUUID(), copies: [{ client: b }] })).status, 404);
+  await switchProgram(owner, false);
+  // The saved consent is still shown under Plane until the person withdraws it, even if they can only read now.
+  assert.equal((await choices()).proposals.find(one => one.id === copy.id).disabled, "Plane");
+  await set([grant(member.id, [])]);
+  assert.deepEqual(await list(mine), empty);
+  const revoked = await choices();
+  assert.ok(revoked.reads[0].allowed);
+  assert.equal(revoked.reads[0].disabled, undefined);
+  assert.equal(revoked.proposals[0].disabled, undefined);
+});
+
 test("company switches apply to every connection, spare the portal and never revive consent", async t => {
   const { store, wire, db, owner, member, b, mine, paths, next, readApp } = await readingBoth(t);
   const { preparePrograms, programState } = await import("../src/agent-programs.mjs");
@@ -628,7 +682,10 @@ test("company switches apply to every connection, spare the portal and never rev
   const other = await wire.connect(db, owner.id);
   const pending = await wire.connect(db, member.id, { program: "Codex" });
   await owner.api(await taskConsent(owner, other), "PUT");
+  const choices = async () => (await member.api("/api/bff/v1/agents")).body.agents.find(one => one.id === mine.id).reads;
+  const original = await choices();
   await switchProgram(owner, false);
+  assert.deepEqual(await choices(), original.map(row => row.id === MINE ? { ...row, disabled: "Plane" } : row));
   assert.equal((await owner.api(settingsPath, "PUT", body)).status, 409);
   const before = (await db.query("SELECT count(*) AS n FROM oiksys_app_reads"))[0].n;
   for (const agent of [mine, other]) {
@@ -649,6 +706,7 @@ test("company switches apply to every connection, spare the portal and never rev
   assert.equal((await member.api(paths[MINE], "DELETE")).status, 200);
   assert.deepEqual((await readApp(mine, null)).body, { operations: [], changes: [], disabled: ["Citas"] });
   await switchProgram(owner, true);
+  assert.deepEqual(await choices(), original.map(row => row.id === MINE ? { ...row, allowed: false } : { ...row, disabled: "Citas" }));
   assert.deepEqual(await readApp(mine), missing);
   assert.equal((await readApp(other)).status, 200);
   const audit = (await owner.api("/api/admin/audit")).body.entries.filter(e => e.key === "agent_program." + APP);

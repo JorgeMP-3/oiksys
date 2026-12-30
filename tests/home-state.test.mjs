@@ -379,13 +379,14 @@ test("what has been answered leaves the list at once, and comes back when it is 
   const { home, rows } = await setup({ sources: { cards: async () => [task("a", "2026-12-26"), task("b", "2026-12-27")] } }), first = home.front();
   home.aside(first, true);
   assert.deepEqual([rows(), home.find(home.front()).id, home.row(first).id], [["b"], "b", "a"], "whoever has it open still finds it");
+  assert.equal(home.late(), 0, "nothing has come: it is on its way");
   home.aside(first, false);
   assert.deepEqual([rows(), home.front() !== first], [["a", "b"], true]);
 });
 
 test("what is left for later is apart, is not counted and does not lead", async () => {
   const left = new Set(["b"]), { home, rows } = await setup({ later: (row) => left.has(row.id), sources: { cards: async () => [task("a", "2026-12-26"), task("b", "2026-12-27")] } });
-  assert.deepEqual([rows(), home.later().map(({ id }) => id), home.left()], [["a"], ["b"], 1]);
+  assert.deepEqual([rows(), home.later().map(({ id }) => id), home.left(), home.late()], [["a"], ["b"], 1, 0], "and it is not one that has just come");
   left.clear();
   home.again();
   assert.deepEqual([rows(), home.later()], [["a", "b"], []]);

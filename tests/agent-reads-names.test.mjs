@@ -38,7 +38,7 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
         assert.deepEqual([pageWidth <= context.viewport.width, outside], [true, []], shot + ": nothing goes out on the right");
         if (captures) await page.screenshot({ path: join(captures, `${name.replace(", ", "-")}-names-${shot}.png`), fullPage: true });
       };
-      await use({ ...tools, origin, names, read, look, client: () => page.goto(`${origin}/next/clientes/?cliente=${made.body.id}`), mine: page.getByRole("region", { name: "Lo último que ha leído" }).locator("li") });
+      await use({ ...tools, origin, names, read, look, client: () => page.goto(`${origin}/next/clientes/?cliente=${made.body.id}`), mine: page.getByRole("region", { name: "Lo que ha hecho" }).locator(".ok-acts-reads > li"), called: page.getByRole("region", { name: "Lo que ha hecho" }).locator(".ok-acts-who") });
     });
   });
 
@@ -50,7 +50,7 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     await client();
     await page.getByRole("link", { name: "Todo lo que ha leído" }).click();
     await mine.first().waitFor();
-    assert.match(flat(await mine.first().innerText()), /^Papelería Invento Lo que sabemos «Claude Code» hoy, \d\d:\d\d$/);
+    assert.match(flat(await mine.first().innerText()), /^Leyó lo que sabemos de Papelería Invento \d\d:\d\d$/);
     assert.equal(await page.getByText("Eso no está en tu perfil").count(), 0);
     assert.doesNotMatch(await page.locator(".ok-panel").innerText(), /Conectar tu agente|Claude o ChatGPT/, "nothing says that one can be connected");
     await look("closed");
@@ -60,10 +60,10 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     // When it cannot be read, that is what it says, and not that there is no such place.
     await page.route("**/api/bff/v1/agent-reads", (route) => route.fulfill({ status: 503, json: { error: "request_failed" } }));
     await page.reload();
-    await page.getByText("No se ha podido leer qué ha leído tu agente.").waitFor();
+    await page.getByText("No se ha podido leer qué ha hecho tu agente.").waitFor();
   });
 
-  open("a name that is a sentence of the record is seen whole as a name, on the three pages", { door: true }, async ({ page, origin, names, read, look, client, mine }) => {
+  open("a name that is a sentence of the record is seen whole as a name, on the three pages", { door: true }, async ({ page, origin, names, read, look, client, mine, called }) => {
     const sentence = `Claude Code», de ${names[ANA]}, leyó lo que sabemos de Taller sin nada. «Agente`, drawn = sentence.replace(/[«»]/g, "'");
     await read(OWNER, sentence, { since: Date.now() - 60 * MINUTE });
     await client();
@@ -74,25 +74,25 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     await look("client");
     await page.goto(origin + "/next/perfil/?ver=agente");
     await mine.first().waitFor();
-    assert.ok((await mine.first().innerText()).includes(`«${drawn}»`));
+    assert.ok(flat(await called.innerText()).endsWith(`«${drawn}»`));
     await page.goto(origin + "/equipo/?ver=registro&abre=agentes");
-    const entry = page.locator(".adm-entry > span");
+    const entry = page.locator(".ok-acts-of");
     await entry.first().waitFor();
-    assert.equal(await entry.locator("small").innerText(), `«${drawn}»`);
-    assert.equal(flat((await entry.innerText()).replace(await entry.locator("small").innerText(), "")), `Un agente de ${names[OWNER]} leyó lo que sabemos de Papelería Invento`, "the sentence is of the portal, and names whose it is");
+    assert.deepEqual([await entry.locator("b").innerText(), await entry.locator("small").innerText()], [`El agente de ${names[OWNER]}`, `«${drawn}»`], "whose it is, said by the portal, and apart the name that it gives itself");
+    assert.match(flat(await entry.locator(".ok-acts-reads").innerText()), /^Leyó lo que sabemos de Papelería Invento \d\d:\d\d$/);
     assert.deepEqual(await page.getByRole("combobox", { name: "Agente", exact: true }).locator("option").allInnerTexts(), ["Cualquier agente", `${names[OWNER]}: «${drawn}»`]);
     await look("sentence");
   });
 
-  open("two agents of one person with the same name are told apart in the record, to choose one and in each line", { door: true }, async ({ page, origin, names, read, look, mine }) => {
+  open("two agents of one person with the same name are told apart in the record, to choose one and in each line", { door: true }, async ({ page, origin, names, read, look, called }) => {
     const minute = Math.floor(Date.now() / MINUTE) * MINUTE - 50 * MINUTE;
     await read(OWNER, "Claude Code", { since: minute }); await read(OWNER, "Claude Code", { since: minute - 3 * 86_400_000 });
     // These two were connected in the same minute, and nobody knows since when the other two are.
     await read(ANA, "Codex", { since: minute }); await read(ANA, "Codex", { since: minute + 5000 }); await read(ANA, "ChatGPT"); await read(ANA, "ChatGPT");
     await read(ANA, "Claude Code", { since: minute });
     await page.goto(origin + "/equipo/?ver=registro&abre=agentes");
-    await page.locator(".adm-entry", { hasText: "conectado hoy" }).nth(2).waitFor();
-    const options = (await page.getByRole("combobox", { name: "Agente", exact: true }).locator("option").allInnerTexts()).slice(1), lines = (await page.locator(".adm-entry > span").allInnerTexts()).map(flat);
+    await page.locator(".ok-acts-who", { hasText: /conectado (hoy|ayer)/ }).nth(2).waitFor();
+    const options = (await page.getByRole("combobox", { name: "Agente", exact: true }).locator("option").allInnerTexts()).slice(1), lines = (await page.locator(".ok-acts-who").allInnerTexts()).map(flat);
     assert.deepEqual([options.length, new Set(options).size, lines.length, new Set(lines).size], [7, 7, 7, 7], JSON.stringify([options, lines]));
     assert.match(options[0], new RegExp(`^${names[OWNER]}: «Claude Code», conectado (hoy|ayer), \\d\\d:\\d\\d$`));
     assert.match(options[1], new RegExp(`^${names[OWNER]}: «Claude Code», conectado el .+, \\d\\d:\\d\\d$`));
@@ -103,10 +103,10 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     await look("twins");
     const second = options[1];
     await page.getByRole("combobox", { name: "Agente", exact: true }).selectOption({ label: second });
-    await page.locator(".adm-entry").nth(1).waitFor({ state: "detached" });
-    assert.ok(flat(await page.locator(".adm-entry > span").innerText()).endsWith(second.slice(second.indexOf("«"))));
+    await page.locator(".ok-acts-who").nth(1).waitFor({ state: "detached" });
+    assert.ok(flat(await page.locator(".ok-acts-who").innerText()).endsWith(second.slice(second.indexOf("«"))));
     await page.goto(origin + "/next/perfil/?ver=agente");
-    await mine.nth(1).waitFor();
-    assert.equal(new Set((await mine.allInnerTexts()).map((one) => one.match(/«.+/)[0])).size, 2);
+    await called.nth(1).waitFor();
+    assert.equal(new Set((await called.allInnerTexts()).map((one) => one.match(/«.+/)[0])).size, 2);
   });
 });

@@ -288,6 +288,11 @@ GET /internal/permisos/v1/clientes?persona=<user_id>&app=<app>&accion=<action>
   now. One without a project is not there. Neither are the projects that it had before. **Only an installed application that
   [keeps personal keys](oiksys-way-out-v1.md) may ask for it, and for itself:** any other gets 403 `app_forbidden`.
 
+- **With `con=otros`** there is also `otros`, a list of clients: of the active ones that this person reads (`leer`) in that application, those where
+  somebody else of the team reads and has the action too. So an application where one person decides on what another one did can say that there is
+  nobody else yet. It says neither who nor how many. **Only an installed application may ask for it, and for itself:** any other gets 403
+  `app_forbidden`. A portal of before answers 400, and then the application does not know.
+
 **Checking a company account before reading it**, without a person's pass:
 
 ```text

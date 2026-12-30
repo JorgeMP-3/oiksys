@@ -22,7 +22,8 @@ for (const { name, wide, launch, context } of browsers()) {
 
     // What leads: large on a computer, beside the list; on a phone, over it, and alone once something has been opened.
     const title = (page, text) => page.locator("#ok-lead-title", text === undefined ? {} : { hasText: text }), act = (page, name) => page.locator(".ok-lead-do").getByRole("button", { name });
-    const choose = async (page, key) => { await page.locator(`${row(key)} .ok-row-main`).click(); await page.waitForFunction((key) => new URLSearchParams(location.search).get("abre") === key, key); };
+    // A press on the one that leads already does what its large button does.
+    const choose = async (page, key) => { const one = page.locator(`${row(key)} .ok-row-main`); if (wide && (await one.getAttribute("aria-current")) === "true") return; await one.click(); await page.waitForFunction((key) => new URLSearchParams(location.search).get("abre") === key, key); };
     /** Out of what is open. On a computer the list has not gone anywhere. */
     const back = async (page) => { if (wide) return; await page.goBack(); await page.waitForSelector(".ok-home[data-open]", { state: "detached" }); };
 
@@ -166,6 +167,8 @@ for (const { name, wide, launch, context } of browsers()) {
       const own = page.locator(row(AGENT)), others = await page.locator(".ok-turn").count();
       let answer; const held = new Promise((done) => { answer = done; });
       await page.route("**/notices/*/read", async (route) => { await held; await route.continue(); }, { times: 1 });
+      // Two quick presses on its row open it, and are not its «Visto».
+      if (wide) { await own.locator(".ok-row-main").dblclick(); await act(page, "Visto").waitFor(); await page.waitForTimeout(300); assert.equal(await own.getAttribute("data-busy"), null); }
       await choose(page, AGENT);
       await act(page, "Visto").click();
       await page.waitForSelector(`${row(AGENT)}[data-busy]`, { state: "attached" });
@@ -174,6 +177,8 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.locator(".ok-turn").count(), others - 1);
       assert.equal(writes.length, 1);
       await page.getByRole("button", { name: /^Vistos/ }).click();
+      // It comes where that button was, and a second press there in half a second would be for the button (`settling`).
+      await page.waitForTimeout(600);
       await choose(page, AGENT);
       assert.equal(await act(page, "Visto").count(), 0);
       await back(page);
@@ -185,8 +190,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await nothingBut(page, { plan: () => ({ items }) });
       await page.reload();
       await page.waitForSelector(row("tasks:tc"));
-      await page.locator(".ok-lead-later > button").click();
-      const box = await page.locator(".ok-lead-later .dropdown-menu button").first().boundingBox(), at = [box.x + box.width / 2, box.y + box.height / 2], opened = [];
+      await page.locator(".ok-lead-later button").first().click();
+      const box = await page.locator(wide ? ".ok-lead-later [role=menuitem]" : ".ok-choices-list button").first().boundingBox(), at = [box.x + box.width / 2, box.y + box.height / 2], opened = [];
       page.context().on("page", (one) => opened.push(one.url()));
       await page.mouse.dblclick(...at);
       await page.waitForTimeout(700);
@@ -198,8 +203,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await nothingBut(page, { plan: () => ({ items }) });
       await page.reload();
       await title(page, "Tarea a").waitFor();
-      await page.locator(".ok-lead-later > button").click();
-      await page.getByRole("button", { name: /^Mañana/ }).click();
+      await page.locator(".ok-lead-later button").first().click();
+      await page.getByRole(wide ? "menuitem" : "button", { name: /^Mañana/ }).click();
       await title(page, "Tarea b").waitFor();
       assert.deepEqual([await waits.allInnerTexts(), await apart.locator("b").allInnerTexts(), writes], [["Tarea b"], ["Tarea a"], []]);
       assert.match(await apart.innerText(), /Vuelve mañana, a las 9:00/);
@@ -273,7 +278,7 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("a signal says whose it is, and leads to that client", "agency", "/next/", async ({ page }) => {
-      const links = () => page.locator(".ok-lead-do").getByRole("link").evaluateAll((all) => all.map((link) => [link.childNodes[0].textContent.trim() || link.firstChild.nextSibling.textContent.trim(), link.getAttribute("href").replace(/cl_\w+/, "cl_")]));
+      const links = () => page.locator(".ok-lead-do").getByRole("link").evaluateAll((all) => all.map((link) => [[...link.childNodes].filter((one) => one.nodeType === 3).map((one) => one.data).join("").trim(), link.getAttribute("href").replace(/cl_\w+/, "cl_")]));
       await choose(page, "offers:o1");
       assert.deepEqual(await links(), [["Abrir el cliente", "/next/clientes/?cliente=cl_"]]);
       // Several clients in one row: no single client to open.
@@ -327,7 +332,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.reload();
       await page.waitForSelector(row("tasks:c"));
       const said = (id) => page.locator(`${row("tasks:" + id)} .ok-row-context > span`).first().innerText();
-      assert.deepEqual([await said("a"), await said("b"), await said("c")], ["Venció ayer", "Urgente · Para hoy", "Para hoy"]);
+      assert.deepEqual([await said("a"), await said("b"), await said("c")], ["Venció ayer, en Plane", "Urgente · Para hoy", "Para hoy"]);
       assert.deepEqual(await page.locator(".ok-turn b").allInnerTexts(), ["Tarde", "Hoy mismo", "Tranquila"]);
       assert.equal(await title(page).innerText(), "Tarde, era para ayer");
       const colours = await page.locator(`${row("tasks:b")} .ok-row-context`).evaluate((one) => [one.querySelector("em"), one].map((part) => getComputedStyle(part).color));
@@ -357,8 +362,9 @@ for (const { name, wide, launch, context } of browsers()) {
       arrive();
       await page.waitForSelector(".is-late");
       assert.equal((await first()).y, before.y);
+      // It is at the foot of the window: on a phone, where the list begins low, the words of the first row are over it.
       const line = await page.locator(".is-late").boundingBox();
-      assert.ok(line.y + line.height <= before.y + 1 || line.y >= before.y + before.height, `it is not over the first row: ${JSON.stringify(line)} and ${JSON.stringify(before)}`);
+      assert.ok(line.y >= before.y + (wide ? before.height : 44), `it is not over the first row: ${JSON.stringify(line)} and ${JSON.stringify(before)}`);
       // Each notice, where its text begins and in its button or its link: what is seen there is the notice itself.
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ok-list-area > :is(.ok-problem, .ok-own-note):not(.is-late)")].map((one) => [one.innerText.slice(0, 24),
         ...[one.querySelector("span"), one.querySelector("button, a")].map((part) => { const { left, top, height } = part.getBoundingClientRect(); return one.contains(document.elementFromPoint(left + 8, top + height / 2)); })])),
@@ -382,13 +388,13 @@ for (const { name, wide, launch, context } of browsers()) {
         await line.waitFor();
         assert.deepEqual([await line.innerText(), await line.evaluate((one) => one.hasAttribute("data-late"))], [said, /retraso/.test(said)]);
       }
-      // And with nobody there yet, it is the first thing they see.
+      // And with nobody there yet, it goes to its place: after what somebody asks, and before what is for another day.
       items = [task("t0", -3), task("t1", 2)];
       await page.reload();
       await page.waitForSelector(".ok-row");
       arrive();
       await page.locator(row("tasks:t0")).waitFor();
-      assert.deepEqual([await page.locator(".ok-row b").first().innerText(), await line.count()], ["Tarea t0", 0]);
+      assert.deepEqual([await page.locator(".ok-row b").allInnerTexts(), await line.count()], [["Pregunta uno", "Tarea t0", "Tarea t1"], 0]);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     });
 
@@ -427,7 +433,7 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("the address of the conversations without a client leads to the first one", "agency", "/next/#por-clasificar", async ({ page, focused }) => {
       await page.waitForFunction(() => document.activeElement?.closest("[data-key^='reception:']"));
-      assert.match(await page.locator(row(await focused())).textContent(), /Sin cliente/);
+      assert.match(await page.locator(row(await focused())).textContent(), /Sin cliente|Propuesta: /, "nobody has said of which client it is");
       assert.equal(await page.locator(".ok-home[data-open]").count(), 0);
     });
 
@@ -436,8 +442,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await nothingBut(page, { summary: () => ({ items: [talk], next_cursor: "c", pending_total: 13 }) });
       await page.reload();
       await page.getByRole("button", { name: "Ver 12 conversaciones más antiguas" }).waitFor();
-      assert.match(await page.locator("[data-ok-view=mine]").innerText(), /13/);
-      await page.locator(`${row("reception:" + id)} .ok-row-main`).click();
+      assert.match(await page.locator(wide ? "#ok-turns" : "[data-ok-view=mine]").innerText(), /13/);
+      await choose(page, "reception:" + id);
       const panel = page.locator(".ok-lead");
       await page.waitForSelector(".ok-lead .ok-panel");
       assert.match(await panel.innerText(), /Correo[\s\S]*Reenviado por el equipo|Reenviado por el equipo[\s\S]*Correo/);

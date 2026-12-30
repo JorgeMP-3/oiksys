@@ -8,8 +8,9 @@ import PAGES from "../public/_frame/v1/pages.js";
 import { INTERFACE_GUIDE } from "./frame-entry.mjs";
 import { glyph } from "./frame-person.mjs";
 import { installation } from "./render-frame.mjs";
+import { searchBox } from "./render-search.mjs";
 
-const t = T.frame, s = F.search;
+const t = T.frame;
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // The icon of the tab goes with the look the installation opens with, as in the rest of the pages (render-frame.mjs).
@@ -33,21 +34,6 @@ const head = ({ title, theme, logo, script, styles = [] }, icons = logo && theme
 ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 <script type="module" src="${script}"></script>
 </head>`;
-
-// The search box: the markup search.js gives life to (oiksys-frame.v1, «Search»).
-const search = () => `<div class="ok-search-box" data-ok-search>
-<button class="ok-btn is-quiet is-icon ok-search-open" type="button" aria-expanded="false" data-ok-search-open>${glyph("search")}<span class="ok-sr">${esc(s.open)}</span></button>
-<div class="ok-search">
-${glyph("search")}
-<input class="ok-search-input" type="text" role="combobox" aria-label="${esc(s.hint)}" placeholder="${esc(t.search)}" aria-expanded="false" aria-controls="ok-search-list" aria-autocomplete="list" aria-keyshortcuts="Control+K Meta+K /" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" enterkeyhint="search" data-ok-search-input>
-<kbd aria-hidden="true" data-ok-search-keys>Ctrl K</kbd>
-<button class="ok-btn is-quiet is-icon is-sm ok-search-close" type="button" data-ok-search-close>${glyph("close")}<span class="ok-sr">${esc(s.close)}</span></button>
-</div>
-<div class="ok-search-panel" data-ok-search-panel hidden>
-<div class="ok-search-list" role="listbox" id="ok-search-list" aria-label="${esc(s.results)}" data-ok-search-list></div>
-<p class="ok-search-note" role="status" data-ok-search-note></p>
-</div>
-</div>`;
 
 // The person: their name, light or dark, their profile and the way out. A <details>, so it opens without a script. In the bar at the
 // top it has what the menu at the side has at its foot too.
@@ -76,7 +62,7 @@ export function workDocument({ site, lockup, current, title, script, styles, mai
   const band = `<header class="ok-band">
 <a class="ok-band-back" href="?" data-ok-back hidden>${glyph("back")}<span>${esc(title)}</span></a>
 ${fresh ? `<h1 class="ok-band-title" tabindex="-1">${esc(title)}</h1>` : `<p class="ok-band-title" aria-hidden="true">${esc(title)}</p>`}<span class="ok-band-count" data-ok-count></span>
-<div class="ok-band-end">${search()}${action ? `<button class="ok-btn is-primary ok-band-action" type="button" data-ok-action="${esc(action.id)}" hidden>${glyph("plus")}<span>${esc(action.label)}</span></button>` : ""}</div>
+<div class="ok-band-end">${searchBox(F.search)}${action ? `<button class="ok-btn is-primary ok-band-action" type="button" data-ok-action="${esc(action.id)}" hidden>${glyph("plus")}<span>${esc(action.label)}</span></button>` : ""}</div>
 </header>`;
   return `${head({ title: `${title} · OikSys`, theme, logo, script, styles })}
 <body class="ok ok-work" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}">

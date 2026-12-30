@@ -66,7 +66,7 @@ test("Marta writes the card of the bakery, whoever sees the bakery sees all of i
   // Ana only has the client in her list.
   const page = await f.card(READER, bakery), logo = await f.look(READER, src);
   assert.deepEqual([page.body.may_write, page.body.card, page.body.contacts.map(({ name, phone }) => [name, phone]), page.stored], [false, card, [[BAKER.name, BAKER.phone]], "private, no-store"]);
-  assert.deepEqual(await f.mine(READER), [{ id: bakery, name: "Panadería Calamiga", plane_project_id: null, directory_only: true, logo: card.logo, colour: card.colour }]);
+  assert.deepEqual(await f.mine(READER), [{ id: bakery, name: "Panadería Calamiga", plane_project_id: null, directory_only: true, line: card.line, logo: card.logo, colour: card.colour }]);
   assert.deepEqual([logo.status, ...["content-type", "cache-control", "x-content-type-options", "cross-origin-resource-policy"].map(name => logo.headers.get(name))], [200, "image/png", "private, no-store", "nosniff", "same-origin"]);
   assert.deepEqual([...PNG.sync.read(logo.bytes).data.subarray(0, 4)], [178, 60, 20, 255]);
   assert.deepEqual([(await f.look(null, src)).status, (await f.look(GUEST, src)).status, (await f.card(GUEST, bakery)).status], [401, 403, 403]);

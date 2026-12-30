@@ -34,7 +34,7 @@ test("only readable answers affect results, order and the eleventh match, even f
   };
   await write(f.here, id);
   const first = await f.find("direccion");
-  assert.deepEqual(first, { ...NONE, resultados: [{ tipo: "respuesta", id, titulo: "Óptica del Río · Envíos", contexto: "La dirección está en el albarán.",
+  assert.deepEqual(first, { ...NONE, resultados: [{ tipo: "respuesta", id, titulo: "Óptica del Río · Envíos", asunto: "Envíos", contexto: "La dirección está en el albarán.", cliente: { id: f.here, nombre: "Óptica del Río" },
     url: `/next/clientes/?cliente=${f.here}&texto=${id}&version=1&desde=3&hasta=12` }] });
   for (let i = 0; i < 10; i++) await write(f.there);
   assert.deepEqual(await f.find("direccion"), first);
@@ -151,5 +151,5 @@ test("an unreadable permission fails only the answers, and a box opened before t
   const path = "/api/bff/v1/buscar?q=rio%20optica";
   const old = (await f.as(READER, "GET", path + "&fuentes=clientes,herramientas")).body.fuentes;
   assert.deepEqual(old.map(source => [source.estado, source.resultados.length]), [["ok", 1], ["ok", 0]]);
-  assert.deepEqual((await f.as(READER, "GET", path)).body.fuentes, [...old, { ...NONE, estado: "error" }]);
+  assert.deepEqual((await f.as(READER, "GET", path)).body.fuentes, [old[0], { ...NONE, fuente: "contactos" }, old[1], { ...NONE, estado: "error" }, { ...NONE, fuente: "personas" }]);
 });

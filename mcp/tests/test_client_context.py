@@ -253,6 +253,7 @@ def test_the_instructions_begin_with_when_to_call_it():
             said = mcp_server.instructions()
         assert said.startswith('For live data always call `list_app_reads`, then `read_app(operation, client?, who?)`.')
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:600]), said[:600]
+        assert 'whoami mismatch once per user per chat' in said[:800]
         assert all(name in said[:1200] for name in ('ask_area', 'my_requests', 'draft_answer')), said[:1200]
         assert 'promotional offer, also call get_client_context()' in said
         assert 'exact name «La oficina»' in said and 'get_client_context with its id' in said
@@ -394,6 +395,31 @@ def test_a_refused_proposal_gives_possibilities_without_naming_a_cause(action, c
     assert 'open task of yours' in text and 'or permission is missing' in text and '«Tareas»' in text
     assert 'Clara Ruiz' not in text and 'Mateo Lino' not in text and 'Mi perfil' not in text
     assert ('full name' in text) == (action == 'handover')
+
+
+def test_missing_permissions_explain_a_change_without_offering_it_or_naming_anyone(client, ask, monkeypatch):
+    labels = {'app': 'Tareas', 'purpose': 'Preparar copias de una pieza para otros clientes',
+              'permission': 'Crear y copiar tareas'}
+    result = {'operations': [{'id': 'plane-tasks.mine@1', 'purpose': 'Read', 'inputs': []}], 'changes': [],
+              'disabled': ['Citas'], 'missing_permissions': [{**labels, 'client': HIDDEN, 'person': MARTA, 'input': {}}]}
+
+    def route(request):
+        assert request.url.path == '/internal/app-reads/v1/list'
+        return httpx.Response(200, json=result)
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+
+    def discovery():
+        return rpc(client, ask.pair, 'tools/call', name='list_app_reads', arguments={}).json()['result']
+
+    answer = discovery()['structuredContent']
+    assert answer['missing_permissions'] == [labels] and answer['changes'] == []
+    assert 'administrator' in answer['message'] and 'company has disabled' in answer['message']
+    assert HIDDEN not in str(answer) and MARTA not in str(answer)
+    result['missing_permissions'] = [{**labels, 'permission': {'client': HIDDEN}}]
+    assert discovery()['isError']
+    del result['missing_permissions']
+    assert 'missing_permissions' not in discovery()['structuredContent']
 
 
 def test_company_switch_is_an_answer_for_discovery_reads_and_proposals(client, ask, monkeypatch):
@@ -567,6 +593,20 @@ def test_agent_can_only_leave_a_list_of_changes_for_its_person(client, ask, monk
         lost = call()
         assert lost['isError'] and 'Te toca' in lost['content'][0]['text'] and 'ask you again' in lost['content'][0]['text']
     assert sent == [{'person_id': MARTA, 'connection_id': ask.connection, 'agents_generation': FIRST, 'program': 'Claude Code', 'operation': COPY, 'input': COPIES}] * 5
+
+
+def test_a_mail_reply_is_just_a_draft_and_no_outside_words_come_back(client, ask, monkeypatch):
+    allow(ask.connection, mcp='write')
+    arguments = {'operation': 'mail.reply@1', 'input': {'ref': 'letter', 'text': 'Yes, at twelve.'}}
+
+    def route(request):
+        assert request.url.path == '/internal/proposals/v1/prepare'
+        assert json.loads(request.content)['input'] == arguments['input']
+        return httpx.Response(200, json={**PREPARED, 'operation': arguments['operation'], 'things': 1, 'subject': 'outside', 'clients': []})
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+    result = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']['structuredContent']
+    assert 'Nothing sent' in result['message'] and 'Inicio' in result['message'] and 'outside' not in str(result)
 
 
 def test_moving_an_appointment_waits_for_the_person_and_only_sends_the_slot(client, ask, monkeypatch):

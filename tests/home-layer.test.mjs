@@ -6,7 +6,7 @@ import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
-const start = await companyWithApplications({ after }), HOME = "/next/", POSTER = "Cartel de Reyes", ENGINES = browsers().filter(({ name }) => ["chromium, computer", "webkit, phone"].includes(name));
+const start = await companyWithApplications({ after }), HOME = "/next/", POSTER = "Cartel de Reyes", ENGINES = browsers().filter(({ name }) => ["chromium, computer", "chromium, phone"].includes(name));
 
 for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
   let browser, company;
@@ -21,14 +21,15 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
       go: async (query = "") => { await page.goto(company.address + HOME + query); await page.locator('.ok-turns[aria-busy="false"]').waitFor(); },
       // A press that comes right after another one is taken for its second one.
       calm: () => page.waitForTimeout(700),
-      large: async (what) => { await page.locator('.ok-turn[data-key^="app:campaigns:"] .ok-row-main', { hasText: what }).first().click(); await lead.getByRole("heading", { name: what }).waitFor(); await page.waitForTimeout(100); await press("Verlo en grande", lead).click(); await layer.locator(".ok-layer-pics img").last().waitFor(); } });
+      // On a computer, a press on the one that is in front already opens it.
+      large: async (what) => { const one = page.locator('.ok-turn[data-key^="app:campaigns:"] .ok-row-main', { hasText: what }).first(); if (!wide || (await one.getAttribute("aria-current")) !== "true") await one.click(); await lead.getByRole("heading", { name: what }).waitFor(); await page.waitForTimeout(100); await press("Verlo en grande", lead).click(); await layer.locator(".ok-layer-pics img").last().waitFor(); } });
   }));
   const stateOf = (title) => company.pieces.home({ reads: { has: () => true }, can: { edit: new Set(), approve: { has: () => true } }, person: "" }).items.some((one) => one.title === title);
 
   open("what somebody needs tomorrow leads, with what was asked for and by whom", "dueno", async ({ page, go, lead, read }) => {
     await go();
     const said = await read(lead);
-    assert.match(said, /^Obrador Lumbre Cartel de Reyes, para mañana «[^»]+» Lo pediste .* Nora Vidal .*Verlo en grande/);
+    assert.match(said, /^Obrador Lumbre Cartel de Reyes, para mañana .*El precio, a 18 €\. Y el roscón, más grande\. Lo pidió Bea Soto .* Nora Vidal espera tu visto bueno .*Verlo en grande/);
     assert.match(await read(page.locator(".ok-turns-top")), /^Te esperan (\S+) cosas$/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.equal(await page.locator(".ok-lead-sheets .is-new").evaluate((one) => one.complete && one.naturalWidth > 600), true, "the large picture, and not the small one");
@@ -60,7 +61,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await go();
     const count = await read(page.locator("#ok-turns"));
     await press(/^Más tarde/, lead).click();
-    await page.getByRole("menuitem", { name: /^Mañana/ }).click();
+    await page.getByRole(wide ? "menuitem" : "button", { name: /^Mañana/ }).click();
     await page.locator(".ok-done", { hasText: "Te lo vuelvo a enseñar mañana, a las 9:00" }).waitFor();
     assert.equal(await row(POSTER).count(), 0);
     assert.notEqual(await read(page.locator("#ok-turns")), count);

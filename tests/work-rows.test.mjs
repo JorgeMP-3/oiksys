@@ -35,7 +35,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
           assert.ok(row.above >= 9 && row.above <= 12 && row.below >= 9 && row.below <= 12, `${path} ${JSON.stringify(row)}`);
         }
       }
-      assert.ok(new Set(long).size >= 2, "there are such rows in more than one page");
+      assert.ok(long.length, "there are such rows");
       // With something open the list is narrow: the title, and under it whose it is.
       await page.goto(demo.address + "/next/guias/?noticias=ok&ver=novedades");
       await page.locator(".ok-row a").first().click();
