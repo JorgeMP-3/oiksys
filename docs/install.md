@@ -606,7 +606,7 @@ Inicio: «Aprobar» waits until the picture of that version has loaded.
 
 Starting with Campañas 1.3, the portal includes unopened versions awaiting approval in the same
 [work email](contracts/oiksys-work-notices-v1.md) as questions. Each person can turn it off in «Mi perfil».
-Opening the picture or its detail stops the notice for that version. A thumbnail leaves it waiting.
+Opening it in Campañas stops the notice for that version. Its picture in a list or in Inicio leaves it waiting.
 
 **What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
 taken. The server takes it apart and writes it again with only what draws it. The browser also draws the small one of the list. Somebody who may upload and does it by hand

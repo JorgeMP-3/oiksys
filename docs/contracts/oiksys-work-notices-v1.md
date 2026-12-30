@@ -33,7 +33,8 @@ of a link (`history`), the last week. The array contains at most 2,000 objects o
   "made_by": "00000000-0000-4000-8000-000000000002", "made_at": 1780000000000, "opened": [] }
 ```
 
-`made_at` is in milliseconds. `opened` holds the identifiers of people who opened that version.
+`made_at` is in milliseconds. `opened` holds the identifiers of people who opened that version in Campañas.
+Reading its picture does not count: Inicio draws it by itself.
 Campañas removes those marks with the picture and on hourly cleanup once a version is a week old.
 The portal takes no destination from the application. It derives the local path from the UUID, after
 checking access. A missing application or a failed read leaves question notices working.
