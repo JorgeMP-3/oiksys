@@ -548,6 +548,7 @@ def start():
     config = json.loads(SETTINGS.read_text())
     build()
     if tools.enabled(STATE):
+        tools.prepare(STATE)
         tools.check(STATE, RELEASE)
         build_tools(RELEASE)
         if (STATE / "maintenance").is_file() and (STATE / "maintenance").read_text() == "tools":
@@ -588,6 +589,10 @@ def start():
 
 
 def enable_tools(name):
+    """With a token for that organisation or, without a name, for an owner to connect GitHub from Administración."""
+    if name is None and tools.enabled(STATE):
+        print(tools.TEXT["already"])
+        return
     key = tools.read_key(STATE, RELEASE, name, json.loads(SETTINGS.read_text())["LAB"] == "1")
     detach()
     build_tools(RELEASE)
@@ -598,7 +603,7 @@ def enable_tools(name):
     start()
     marker.unlink()
     flush_directory(STATE)
-    print(tools.TEXT["ready"].format(name=name))
+    print(tools.TEXT["ready"].format(name=name) if name else tools.TEXT["readyApp"])
 
 
 def change_door(name):
@@ -1033,7 +1038,8 @@ def main():
         action.add_argument("--sender")
     for action in ("backup", "restore"):
         commands.add_parser(action).add_argument("archive", type=Path)
-    commands.add_parser("tools", help="enable handed-in tools or replace the read-only key").add_argument("organization", type=str.lower)
+    commands.add_parser("tools", help="enable handed-in tools, or replace the read-only key of an organisation").add_argument(
+        "organization", type=str.lower, nargs="?", help="only to read it with a token. Without it, an owner connects GitHub from Administración")
     commands.add_parser("recover").add_argument("email")
     commands.add_parser("open-agents", help="let people connect their agents at a name of its own").add_argument("name")
     commands.add_parser("close-agents", help="close that door and end every connection")

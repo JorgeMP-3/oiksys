@@ -64,12 +64,14 @@ services:
       OIKSYS_COLLECTOR_DIR: /incoming
       OIKSYS_COLLECTOR_SOCKET: /run/collector/portal.sock
       OIKSYS_COLLECTOR_KEY_FILE: /run/secrets/reader
+      OIKSYS_COLLECTOR_APP_DIR: /connection
       OIKSYS_GIT_SOCKET: /api/git.sock
     secrets: [reader]
     volumes:
       - ${STATE}/site:/site:ro
       - ${STATE}/tools/published/.handed-in:/incoming
       - ${STATE}/tools/collector:/run/collector
+      - ${STATE}/tools/app:/connection
       - ${STATE}/tools/api:/api:ro
       - build-socket:/run/rebuild:ro
     healthcheck:

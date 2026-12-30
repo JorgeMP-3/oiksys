@@ -44,6 +44,53 @@ class ToolInstallation(unittest.TestCase):
         self.assertEqual(files, ["-f", "tools.yaml", "-f", "git-api.yaml"])
         self.assertEqual(config, {"TOOLS_ADDRESS": "https://github.com/workshop"})
 
+    @unittest.skipUnless(os.getuid() == 0, "root assigns the folders to the service account")
+    def test_without_a_token_an_owner_connects_it_and_every_release_still_starts(self):
+        with redirect_stdout(StringIO()) as output:
+            key = tools.read_key(self.state, self.release, None, False)
+        self.assertIn("datos inventados", output.getvalue())
+        tools.save(self.state, None, key)
+        tools.check(self.state, self.release)
+        root, config = self.state / "tools", {}
+        tools.compose(self.state, config, [], False)
+        # What a release that only knows tokens asks for: a name, and a key of the right size and shape.
+        self.assertRegex(config["TOOLS_ADDRESS"], r"^https://github\.com/[a-z0-9-]+$")
+        self.assertIn(f'const NOBODY = "{tools.NOBODY}"', (self.release / "deploy/herramientas/collector.mjs").read_text())
+        self.assertRegex((root / "key").read_bytes(), rb"^[A-Za-z0-9_-]{16,512}$")
+        info = (root / "app").stat()
+        self.assertEqual((info.st_uid, info.st_mode & 0o777), (1000, 0o700))
+        # A token for an organisation comes after: it counts, and what was connected goes.
+        for file in ("connection.json", "pending.json"):
+            (root / "app" / file).write_text("synthetic")
+        tools.save(self.state, "workshop", self.key)
+        self.assertEqual(tools.organization(self.state), "workshop")
+        self.assertEqual(((root / "key").read_bytes(), list((root / "app").iterdir())), (self.key, []))
+        with tempfile.TemporaryDirectory() as older:
+            older = Path(older)
+            for file in ("deploy/rebuild/server.mjs", "deploy/server/tools.yaml", "deploy/server/git-api.yaml"):
+                (older / file).parent.mkdir(parents=True, exist_ok=True)
+                (older / file).touch()
+            tools.check(self.state, older)
+            with self.assertRaisesRegex(ValueError, tools.TEXT["first"]):
+                tools.read_key(self.state, older, None, False)
+
+    @unittest.skipUnless(os.getuid() == 0, "root assigns the folders to the service account")
+    def test_an_installation_from_before_gets_the_folder_when_it_starts(self):
+        tools.prepare(self.state)
+        self.assertEqual(list(self.state.iterdir()), [])
+        tools.save(self.state, "workshop", self.key)
+        app = self.state / "tools/app"
+        app.rmdir()
+        tools.check(self.state, self.release)
+        tools.prepare(self.state)
+        (app / "connection.json").write_text("synthetic")
+        tools.prepare(self.state)
+        self.assertEqual((app.stat().st_uid, (app / "connection.json").read_text()), (1000, "synthetic"))
+        tools.check(self.state, self.release)
+        app.chmod(0o755)
+        with self.assertRaises(ValueError):
+            tools.check(self.state, self.release)
+
     def test_status_counts_the_private_trials_only_when_enabled(self):
         with redirect_stdout(StringIO()) as output:
             tools.status(self.state)

@@ -119,7 +119,7 @@ export async function gitHost({ dir, port = 0, host = "127.0.0.1", socket, reade
   else server.listen(port, host);
   await once(server, "listening");
   const origin = socket ? "http://localhost" : `http://localhost:${server.address().port}`;
-  return { address: `${origin}/${ORGANISATION}`, origin, repositories, apps, asked, create, folder: (name) => folder(repositories.get(name)),
+  return { address: `${origin}/${ORGANISATION}`, origin, socket, repositories, apps, asked, create, folder: (name) => folder(repositories.get(name)),
     close: () => new Promise((done) => { server.close(done); server.closeAllConnections(); }) };
 }
 

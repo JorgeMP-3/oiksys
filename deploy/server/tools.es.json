@@ -5,6 +5,7 @@
   "different": "La organización ya está elegida. Para renovar la clave usa la misma organización.",
   "invalid": "Indica solo el nombre de la organización de GitHub.",
   "warning": "Solo para datos inventados. El servidor comprueba que la página se pueda generar con el código entregado. Esta comprobación no garantiza que el código sea seguro. Usa una organización dedicada a herramientas privadas y una clave de solo lectura que caduque en 30 días.",
+  "warningApp": "Solo para datos inventados. El servidor comprueba que la página se pueda generar con el código entregado. Esta comprobación no garantiza que el código sea seguro. Usa una organización de GitHub dedicada a herramientas privadas.",
   "lab": "Este laboratorio solo usa el simulador local. Introduce una clave de prueba.",
   "prompt": "Clave de lectura de la organización (no se mostrará): ",
   "private": "Introduce la clave en un terminal privado.",
@@ -12,5 +13,7 @@
   "incomplete": "Faltan archivos de las herramientas o sus permisos no son seguros. Comprueba la instalación y la copia.",
   "build": "Preparando el servicio de herramientas",
   "ready": "Herramientas activadas para {name}. Comprueba la conexión en Herramientas, en «Mirar ahora».",
+  "readyApp": "Herramientas activadas. Un propietario conecta GitHub en Administración, en «Ajustes», «GitHub».",
+  "already": "Las herramientas ya están activadas. Un propietario conecta GitHub en Administración, en «Ajustes», «GitHub». Para leer con una clave, añade el nombre de la organización.",
   "failed": "No se han iniciado todos los servicios de herramientas. El portal sigue disponible. Comprueba el estado y ejecuta oiksys start."
 }

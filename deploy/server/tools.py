@@ -14,6 +14,11 @@ from durable import flush_directory, flush_filesystem, store
 TEXT = json.loads(Path(__file__).with_name("tools.es.json").read_text())
 IMAGE = "oiksys-tools"
 BUILDER = "oiksys-rebuilder"
+# Until an owner connects GitHub from Administración there is no token. The two files stay valid, with a key that is not
+# one, so that a release that only knows tokens still starts after a rollback. collector.mjs knows this name.
+NOBODY = "oiksys-not-connected"
+NO_KEY = b"there-is-no-token-here"
+FOLDERS = ("published", "published/.handed-in", "collector", "publisher", "api", "app")
 NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?")
 MANIFEST = "tools.yaml"
 EXIT = "git-api.yaml"
@@ -43,11 +48,30 @@ def organization(state):
     return name
 
 
+def connects(release):
+    """Whether an owner can connect GitHub from Administración in that release."""
+    return (release / "deploy/herramientas/connection.mjs").is_file()
+
+
+def prepare(state):
+    """The private folder of the connection, in an installation from before it. Docker would create it for root."""
+    folder = state / "tools/app"
+    if enabled(state) and not folder.exists():
+        folder.mkdir(mode=0o700)
+        os.chown(folder, 1000, 1000)
+        flush_directory(state / "tools")
+
+
 def read_key(state, release, name, lab):
     require_support(release)
+    if name is None:
+        if not connects(release):
+            raise ValueError(TEXT["first"])
+        print(TEXT["warningApp"], flush=True)
+        return NO_KEY
     if not NAME.fullmatch(name):
         raise ValueError(TEXT["invalid"])
-    if enabled(state) and organization(state) != name:
+    if enabled(state) and organization(state) not in (name, NOBODY):
         raise ValueError(TEXT["different"])
     print(TEXT["warning"], flush=True)
     if lab:
@@ -77,6 +101,7 @@ def discard_staging(state):
 
 
 def save(state, name, key):
+    name = name or NOBODY
     # The maintenance marker prevents a backup until start has recovered any interrupted change.
     target, fresh = state / "tools", state / ".tools-incoming"
     discard_staging(state)
@@ -85,10 +110,17 @@ def save(state, name, key):
         store(fresh / "key", key, private=True)
         if enabled(state):
             (fresh / "key").replace(target / "key")
+            if organization(state) != name:
+                store(target / "organization", name.encode())
             flush_directory(target)
+            # The last decision counts: this token, and not the application that somebody connected before.
+            for file in ("connection.json", "pending.json"):
+                (target / "app" / file).unlink(missing_ok=True)
+            if (target / "app").exists():
+                flush_directory(target / "app")
             return
         store(fresh / "organization", name.encode())
-        for folder in ("published", "published/.handed-in", "collector", "publisher", "api"):
+        for folder in FOLDERS:
             path = fresh / folder
             path.mkdir(mode=0o700)
             os.chown(path, 1000, 1000)
@@ -109,7 +141,10 @@ def check(state, release):
     if not (stat.S_ISREG(key.st_mode) and key.st_uid == 1000 and stat.S_IMODE(key.st_mode) == 0o400
             and 16 <= key.st_size <= 512 and key.st_nlink == 1):
         raise ValueError(TEXT["incomplete"])
-    for folder in ("published", "published/.handed-in", "collector", "publisher", "api"):
+    for folder in FOLDERS:
+        # An installation or a copy from before the connection has no folder for it until it starts (`prepare`).
+        if folder == "app" and not (root / folder).exists():
+            continue
         info = (root / folder).lstat()
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != 1000 or stat.S_IMODE(info.st_mode) != 0o700:
             raise ValueError(TEXT["incomplete"])

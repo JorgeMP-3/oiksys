@@ -6,12 +6,13 @@ import { chmodSync, chownSync, existsSync, mkdtempSync, readFileSync, renameSync
 import { pathToFileURL } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
 import { gitHost, ORGANISATION } from "../../../test-support/git-host.mjs";
+import { createApp, installApp } from "../../../test-support/press-git-pages.mjs";
 import { apiOf } from "../../../test-support/work-browser.mjs";
 
 const state = "/var/lib/oiksys", cli = "deploy/server/oiksys", socket = state + "/tools/api/git.sock";
 const run = (file, ...args) => execFileSync(file, args, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" }).trim();
 const docker = (...args) => run("docker", ...args);
-const api = "/api/admin/handed-in", menu = "/api/herramientas/v1", tool = "/m/resumen/";
+const api = "/api/admin/handed-in", connection = api + "/connection", menu = "/api/herramientas/v1", tool = "/m/resumen/";
 const revision = () => readFileSync(state + "/release/revision", "utf8").trim();
 
 function author(host, scratch) {
@@ -37,12 +38,14 @@ function author(host, scratch) {
   };
 }
 
+const secrets = key => [key, "PRIVATE KEY", "ghs_"];
 function isolated(key) {
   for (const service of ["portal", "publisher", "collector", "rebuilder"]) {
     const name = "oiksys-" + service + "-1";
     const mounts = JSON.parse(docker("inspect", "-f", "{{json .Mounts}}", name));
     const has = (path, writable) => mounts.some(m => m.Destination === path && m.RW === writable);
     assert.equal(has("/run/secrets/reader", false), service === "collector");
+    assert.equal(has("/connection", true), service === "collector");
     if (service !== "portal") assert.equal(docker("inspect", "-f", "{{.HostConfig.NetworkMode}}", name), "none");
     if (service === "portal") assert.ok(has("/tools", false) && has("/run/collector", false) && has("/run/publisher", false));
     if (service === "publisher") assert.ok(has("/tools", true) && has("/tools/.handed-in", false));
@@ -54,10 +57,13 @@ function isolated(key) {
       assert.equal(docker("exec", name, "ls", "-A", "/work"), "");
     }
     const { stdout, stderr } = spawnSync("docker", ["logs", name], { encoding: "utf8" });
-    assert.ok(!(stdout + stderr).includes(key));
+    for (const secret of secrets(key)) assert.ok(!(stdout + stderr).includes(secret));
   }
+  const app = statSync(state + "/tools/app");
+  assert.deepEqual([app.mode & 0o777, app.uid], [0o700, 1000]);
   assert.equal(statSync(state + "/tools/key").mode & 0o777, 0o400);
-  assert.ok(!readFileSync(state + "/tools/published/.handed-in/index.json", "utf8").includes(key));
+  const index = readFileSync(state + "/tools/published/.handed-in/index.json", "utf8");
+  for (const secret of secrets(key)) assert.ok(!index.includes(secret));
   assert.equal(docker("ps", "-aq", "--filter", "name=^/oiksys-git-api-1$"), "");
 }
 
@@ -84,12 +90,13 @@ export async function toolsWalk({ admin, employee, origin, step }) {
   at("Enable tools, confirm isolation and hand in a private repository");
   await park();
   const scratch = mkdtempSync("/var/lib/oiksys-test-"), original = revision();
+  let connected = false;
   const key = randomBytes(32).toString("base64url");
-  const enable = spawnSync(cli, ["tools", ORGANISATION], { input: key + "\n", encoding: "utf8" });
+  const readers = [key], enable = spawnSync(cli, ["tools", ORGANISATION], { input: key + "\n", encoding: "utf8" });
   assert.ok(!(enable.stdout + enable.stderr).includes(key));
   assert.ok(enable.stdout.includes("datos inventados"));
   assert.equal(enable.status, 0);
-  const host = await gitHost({ dir: scratch + "/host", socket, readers: [key], members: [] });
+  const host = await gitHost({ dir: scratch + "/host", socket, readers, members: [] });
   try {
     chownSync(socket, 1000, 1000);
     chmodSync(socket, 0o600);
@@ -151,10 +158,41 @@ export async function toolsWalk({ admin, employee, origin, step }) {
       await employee.locator('a[href="' + tool + '"]:visible').first().click({ timeout: 15_000 });
       await rendered(employee);
       isolated(key);
-      assert.ok(host.asked.length && host.asked.every(path => path.startsWith("GET /api/v3/")));
+      // It reads, and as an application it also exchanges its code and asks for its passes. The rest are the pages that a person presses.
+      assert.ok(host.asked.length && host.asked.every(path => /^GET \/api\/v3\/|^POST \/api\/v3\/app(?:-manifests\/[^/]+\/conversions|\/installations\/\d+\/access_tokens)$|^(?:GET|POST) \/(?:organizations|apps)\//.test(path)));
+      const { body } = await owner(connection);
+      assert.deepEqual([body.by, body.organisation, body.state, body.pending], [connected ? "app" : "server", ORGANISATION, "ok", null]);
       await park();
     }
     await verify("Published", original);
+
+    // From here on the token is worth nothing: what is read is read with the application that the owner connects.
+    at("Connect GitHub from Administración, and leave the token without effect");
+    await home(admin);
+    await home(employee);
+    assert.equal((await member(connection)).status, 403);
+    assert.equal((await member(connection + "/begin", "POST", { organisation: ORGANISATION })).status, 403);
+    const begun = await owner(connection + "/begin", "POST", { organisation: ORGANISATION });
+    assert.equal(begun.status, 200);
+    const { back, code, slug } = await createApp(host, { manifest: JSON.parse(begun.body.manifest), state: new URL(begun.body.action).searchParams.get("state") });
+    assert.equal(back.origin, origin);
+    // The lab does not go out, so the browser does not follow the return to the pages of GitHub.
+    const returned = await admin.context().request.get(back.href, { maxRedirects: 0 });
+    assert.deepEqual([returned.status(), returned.headers().location, await returned.text()], [303, `https://github.com/apps/${slug}/installations/new`, ""]);
+    assert.equal((await owner(connection)).body.by, "server");
+    readers.length = 0;
+    await installApp(host, slug);
+    await admin.goto(origin + "/auth/github/installed?installation_id=1&setup_action=install");
+    await admin.getByText(ORGANISATION + " está conectada.").waitFor({ timeout: 30_000 });
+    assert.equal(new URL(admin.url()).search, "?ver=ajustes&abre=github");
+    const saved = statSync(state + "/tools/app/connection.json");
+    assert.deepEqual([saved.mode & 0o777, saved.uid], [0o600, 1000]);
+    for (const service of ["proxy", "portal", "collector"]) {
+      const { stdout, stderr } = spawnSync("docker", ["logs", "oiksys-" + service + "-1"], { encoding: "utf8" });
+      assert.ok(!(stdout + stderr).includes(code) && !(stdout + stderr).includes(back.searchParams.get("state")), service);
+    }
+    connected = true;
+    await verify("Connected", original);
 
     // Keep the installed version as the rollback target. Give the same sources a different local commit.
     at("Update the installation");
@@ -179,6 +217,14 @@ export async function toolsWalk({ admin, employee, origin, step }) {
     at("Go back to the original release");
     run(cli, "rollback");
     await verify("Rolled back", original);
+    at("Go back to a token");
+    readers.push(key);
+    await park();
+    const token = spawnSync(cli, ["tools", ORGANISATION], { input: key + "\n", encoding: "utf8" });
+    assert.equal(token.status, 0);
+    assert.ok(!existsSync(state + "/tools/app/connection.json"));
+    connected = false;
+    await verify("With the token again", original);
     console.log("The colleague kept the published tool, the permission and the collector's connection through update, restore and rollback");
   } finally { await host.close(); }
 }
