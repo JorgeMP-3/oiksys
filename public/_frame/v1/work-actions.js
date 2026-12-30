@@ -82,7 +82,8 @@ const SAID = { finish: isDone, answer: isDone };
 export async function perform(send, action, row) {
   const [url, body] = REQUESTS[action](row);
   let answer;
-  try { answer = await send(url, body); } catch { return { ok: false, problem: { kind: "unknown" } }; }
+  // What somebody decided a moment ago arrives also when they leave the page before it has answered.
+  try { answer = await send(url, body, "POST", ...(SAID[action] ? [{ keepalive: true }] : [])); } catch { return { ok: false, problem: { kind: "unknown" } }; }
   const problem = answer.status >= 200 && answer.status < 300 ? (SAID[action]?.(answer) ?? null) : changeProblem(answer);
   return problem ? { ok: false, problem } : { ok: true, body: answer.body };
 }
@@ -92,8 +93,8 @@ export const wayOut = (problem) => ({ down: "retry", notSaved: "retry", unknown:
 export const problemText = (problem) => problem.text ?? T.problems[problem.kind] ?? T.problems.down;
 
 /** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. */
-export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST", { timeout: own = timeout } = {}) => {
-  const response = await ask(url, { method, signal: AbortSignal.timeout(own),
+export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST", { timeout: own = timeout, keepalive = false } = {}) => {
+  const response = await ask(url, { method, keepalive, signal: AbortSignal.timeout(own),
     headers: { "content-type": "application/json", "x-csrf-token": await csrf() }, body: JSON.stringify(body) });
   return { status: response.status, body: await response.json().catch(() => null) };
 };

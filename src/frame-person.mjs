@@ -5,6 +5,7 @@
 import PAGES from "../public/_frame/v1/pages.js";
 import { halves } from "../public/_frame/v1/menu-model.js";
 import T from "../public/_frame/v1/es-work.js";
+import { todayParts } from "../public/_frame/v1/work-dates.js";
 import ICONS from "./work-icons.mjs";
 
 const t = T.frame, IN_MENU = 6, IN_TABS = 4;
@@ -28,6 +29,21 @@ const groupOf = (make, notes) => ({ id, items }) => `<section class="ok-all-grou
 ${notes[id] ?? ""}<ul>${items.map(({ label, href, icon, kind, about = "", out = false, health = "" }) => `<li><a href="${esc(href)}"${health ? ` data-ok-health="${esc(health)}"` : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span><b>${esc(label)}</b>${kindOf(kind)}${about ? `<small>${esc(line(about))}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
 
 /**
+ * The bar at the top: Inicio, Clientes and, in one list that opens, each application and tool of this person, in their order, and
+ * «Menú completo» with the rest. A page that is none of them is in that list.
+ */
+function pagesOf(catalogue, all, current) {
+  const of = (id) => catalogue.find((group) => group.id === id)?.items ?? [], pages = ["home", "clients"].flatMap((id) => of("pages").find((item) => item.id === id) ?? []), apps = [...of("applications"), ...of("tools")];
+  const link = ({ id, label, href }) => `<li><a href="${esc(href)}"${id === current ? ' aria-current="page"' : ""}>${esc(label)}</a></li>`;
+  return `<ul>${pages.map(link).join("")}<li><details class="ok-topnav-more" data-ok-drop><summary${pages.some(({ id }) => id === current) ? "" : ' data-current'}>${esc(t.applications)}</summary><div class="ok-topnav-list"><ul>${[...apps, ...(all ? [{ ...all, icon: "apps" }] : [])].map(entry(current)).join("")}</ul></div></details></li></ul>`;
+}
+/** What is of this person in the bar: the notices, which are in Inicio, and their agent, which is in Mi perfil. */
+function ownOf(catalogue) {
+  const has = (id) => catalogue.some((group) => group.items.some((item) => item.id === id));
+  return `${has("home") ? `<a class="ok-topbar-own" href="${PAGES.home}?ver=llegado" data-ok-view="arrived" title="${esc(T.home.views.arrived)}">${glyph("notice")}<span class="ok-sr">${esc(T.home.views.arrived)}</span><span class="ok-views-n" data-ok-view-count></span></a>` : ""}<a class="ok-topbar-own is-agent" href="${PAGES.perfil}?ver=agente" title="${esc(t.agent)}">${glyph("agent")}<span class="ok-sr">${esc(t.agent)}</span></a>`;
+}
+
+/**
  * The frame of a module (moduleFrame, render-layout.mjs) with the entry it marks and its name, which is the title. `current` is the
  * entry that page names; one that names none is the one its address starts with. An entry this person does not have gives no
  * name: the page then says its own.
@@ -45,7 +61,7 @@ export function aroundModule(html, { data }, { current = "", at = "" }) {
  *   menu: the entries of this person in their order (the first six are the menu and the first four, the bar of the
  *   phone); foot: Todo, Ayuda and, for who administers, Administración; data: what the scripts of the page read.
  */
-export function writeFrame(html, { person, menu, foot, search = false, data = {} }) {
+export function writeFrame(html, { person, menu, foot, search = false, data = {}, now = new Date() }) {
   // The written guides, the sheets of the applications and their map are under Ayuda, which opens them.
   const named = /data-ok-current="([^"]*)"/.exec(html)?.[1] ?? "", current = ["guias", "aplicaciones", "conexiones"].includes(named) ? "help" : named, all = foot.find((item) => item.id === "all");
   // A page that is in neither list of the menu is under «Menú», on a computer too.
@@ -58,7 +74,9 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
   const paragraph = text => text && `<p class="ok-all-note">${text}</p>\n`;
   const notes = { tools: paragraph(note), applications: data.partial?.includes("links")
     ? paragraph(`${esc(T.all.linksDown)} <a href="${esc(all?.href ?? "")}">${esc(T.all.toolsAgain)}</a>`) : "" };
+  const { date, name: weekday, day } = todayParts(now, data.time_zone);
   const marks = {
+    pages: pagesOf(catalogue, all, current), own: ownOf(catalogue), day: `<time class="ok-topbar-day" datetime="${date}" data-ok-day><b>${esc(weekday)}</b> <span>${esc(day)}</span></time>`,
     catalogue: catalogue.filter((group) => group.items.length || notes[group.id] || (group.id === "tools" && make)).map(groupOf(make, notes)).join(""),
     menu: entries(side, current), foot: entries(foot, underAll ? "all" : current), tabs: entries(tabs, tab, inLines),
     name: esc(person.name), role: esc(person.role), initials: esc(initialsOf(person.name)),

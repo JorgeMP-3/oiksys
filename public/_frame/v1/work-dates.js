@@ -60,3 +60,10 @@ export function agoMoment(iso, now = new Date()) {
   if (days === 0 || days === -1) return `${days ? "ayer" : "hoy"} a las ${hour}`;
   return days < 0 && days > -7 ? `el ${format(day, { weekday: "long" })} a las ${hour}` : `el ${format(day, { day: "numeric", month: "long", ...(day.slice(0, 4) === today(now).slice(0, 4) ? {} : { year: "numeric" }) })}`;
 }
+/** Today, as the bar at the top says it: its date, the day of the week and the day of the month. `timeZone`: the one of the company. */
+export function todayParts(now = new Date(), timeZone) {
+  let date;
+  try { date = new Intl.DateTimeFormat("sv-SE", { timeZone }).format(now); } catch { date = local(now); }
+  const name = format(date, { weekday: "long" });
+  return { date, name: name[0].toUpperCase() + name.slice(1), day: format(date, { day: "numeric", month: "long" }) };
+}

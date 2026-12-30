@@ -49,13 +49,14 @@ ${glyph("search")}
 </div>
 </div>`;
 
-// The person: their name, light or dark, their profile and the way out. A <details>, so it opens without a script.
+// The person: their name, light or dark, their profile and the way out. A <details>, so it opens without a script. In the bar at the
+// top it has what the menu at the side has at its foot too.
 const person = (place) => `<details class="ok-who is-${place}" data-ok-who>
 <summary><span class="ok-avatar" aria-hidden="true"><!--ok:initials--></span><span class="ok-who-name"><b><!--ok:name--></b><small><!--ok:role--></small></span><span class="ok-sr">${esc(t.person)}</span></summary>
 <div class="ok-who-menu">
 <div class="ok-modes" role="group" aria-label="${esc(t.mode)}"><button type="button" data-ok-mode-set="light" aria-pressed="false">${glyph("sun")}${esc(t.light)}</button><button type="button" data-ok-mode-set="dark" aria-pressed="false">${glyph("moon")}${esc(t.dark)}</button></div>
 <a href="${PAGES.perfil}">${esc(t.profile)}</a>
-<button type="button" data-ok-logout>${esc(t.logout)}</button>
+${place === "bar" ? "<!--ok:foot-->\n" : ""}<button type="button" data-ok-logout>${esc(t.logout)}</button>
 </div>
 </details>`;
 
@@ -66,30 +67,42 @@ const person = (place) => `<details class="ok-who is-${place}" data-ok-who>
  * @param {{ id: string, label: string, href: string }[]} [o.views]  the second band, only where there are views
  * @param {{ id: string, label: string }} [o.action]  the main action; hidden until the page says this person has it
  * @param {boolean} [o.fresh]  false on a page of before inside the frame, which brings its own heading
+ * @param {boolean} [o.bar]  the bar at the top in the place of the menu at the side (oiksys-frame-v1.md, «The bar at the top»). On a phone the frame is the same
+ * @param {"hero"} [o.ground]  what the page puts under the first part of the bar, which has none of its own
  * @param {string} o.main  the content, already escaped; of a page of before, its whole <main>
  */
-export function workDocument({ site, lockup, current, title, script, styles, main, views = [], action = null, fresh = true }) {
-  const { name, theme, logo } = installation(site), home = esc(t.home(name));
-  return `${head({ title: `${title} · OikSys`, theme, logo, script, styles })}
-<body class="ok ok-work" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}">
-<div class="ok-frame">
-<aside class="ok-side" id="ok-rail">
-<a class="ok-skip ok-btn is-primary is-sm" href="#ok-main">${esc(t.skip)}</a>
-<a class="ok-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>
-<nav class="ok-menu" aria-label="${esc(t.nav)}"><!--ok:menu--></nav>
-<nav class="ok-menu is-foot" aria-label="${esc(t.more)}"><!--ok:foot--></nav>
-${person("side")}
-</aside>
-<div class="ok-page">
-<section class="ok-crown" aria-label="${esc(t.crown)}">
-<a class="ok-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>
-${person("top")}
-</section>
-<header class="ok-band">
+export function workDocument({ site, lockup, current, title, script, styles, main, views = [], action = null, fresh = true, bar = false, ground = null }) {
+  const { name, theme, logo } = installation(site), home = esc(t.home(name)), brand = `<a class="ok-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>`, skip = `<a class="ok-skip ok-btn is-primary is-sm" href="#ok-main">${esc(t.skip)}</a>`;
+  const band = `<header class="ok-band">
 <a class="ok-band-back" href="?" data-ok-back hidden>${glyph("back")}<span>${esc(title)}</span></a>
 ${fresh ? `<h1 class="ok-band-title" tabindex="-1">${esc(title)}</h1>` : `<p class="ok-band-title" aria-hidden="true">${esc(title)}</p>`}<span class="ok-band-count" data-ok-count></span>
 <div class="ok-band-end">${search()}${action ? `<button class="ok-btn is-primary ok-band-action" type="button" data-ok-action="${esc(action.id)}" hidden>${glyph("plus")}<span>${esc(action.label)}</span></button>` : ""}</div>
-</header>
+</header>`;
+  return `${head({ title: `${title} · OikSys`, theme, logo, script, styles })}
+<body class="ok ok-work" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}">
+<div class="ok-frame${bar ? " is-bar" : ""}">
+${bar ? skip : `<aside class="ok-side" id="ok-rail">
+${skip}
+${brand}
+<nav class="ok-menu" aria-label="${esc(t.nav)}"><!--ok:menu--></nav>
+<nav class="ok-menu is-foot" aria-label="${esc(t.more)}"><!--ok:foot--></nav>
+${person("side")}
+</aside>`}
+<div class="ok-page">
+<section class="ok-crown" aria-label="${esc(t.crown)}">
+${brand}
+${person("top")}
+</section>
+${bar ? `<div class="ok-topbar"${ground ? ` data-ok-ground="${ground}"` : ""}>
+<div class="ok-topbar-main">
+${brand}
+<nav class="ok-topnav" aria-label="${esc(t.nav)}"><!--ok:pages--></nav>
+${band}
+</div>
+<div class="ok-topbar-me"><!--ok:day--><!--ok:own-->
+${person("bar")}
+</div>
+</div>` : band}
 ${views.length ? `<nav class="ok-views" aria-label="${esc(t.views)}">${views.map(({ id, label, href }, i) => `<a href="${esc(href)}" data-ok-view="${esc(id)}"${i ? "" : ' aria-current="true"'}>${esc(label)}<span class="ok-views-n" data-ok-view-count></span></a>`).join("")}</nav>` : ""}
 ${fresh ? `<main class="ok-stage" id="ok-main" tabindex="-1">
 ${main}
@@ -111,7 +124,7 @@ const VIEWS = [["mine", "?"], ["arrived", "?ver=llegado"]];
  * the day the installation says, the line of the first days (new-interface.js). `guide`: where the change is explained.
  * Without that page there is nowhere to send anybody, and there is no line.
  */
-export const homePage = ({ guide = INTERFACE_GUIDE, ...o }) => workDocument({ ...o, current: "home", title: T.titles.home, script: "/_frame/v1/home.js", styles: ["/_frame/v1/pieces.css"],
+export const homePage = ({ guide = INTERFACE_GUIDE, ...o }) => workDocument({ ...o, bar: true, ground: "hero", current: "home", title: T.titles.home, script: "/_frame/v1/home.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/home.css"],
   views: VIEWS.map(([id, href]) => ({ id, label: T.home.views[id], href })), main: `<div class="ok-app-root" data-ok-home${guide && installation(o.site).newInterfaceUntil ? ` data-ok-new-interface="${installation(o.site).newInterfaceUntil}" data-ok-new-guide="${esc(guide)}"` : ""}></div>` });
 /** Clientes: the list, and beside it the open one (clients-view.js). */
 export const clientsPage = (o) => workDocument({ ...o, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/client.css"],

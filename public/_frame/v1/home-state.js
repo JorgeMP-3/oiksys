@@ -25,7 +25,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     // `lead`: the row that is in front while nobody has chosen another one. `aside`: the ones that have been answered and are about to be sent.
     came: 0, clients: null, lead: null, aside: new Set() };
   let whole_ = listsOf([], { now: now(), timeZone }), lists = whole_;
-  const ofOne = (all) => (state.only ? { ...all, mine: onlyOf(all.mine, state.only, state.clients) } : all);
+  const ofOne = (all) => (state.only ? { ...all, mine: onlyOf(all.mine, state.only, state.clients), coming: all.coming.filter(({ client }) => client?.id === state.only) } : all);
   /** Whether a source has not answered yet: the list is not whole. */
   const waits = () => Object.values(state.sources).some((source) => source.kind === "loading");
   // `last`: the row that is open, or the last one that was, as it was seen: once it has gone, only here is its title.
@@ -71,6 +71,11 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   const readOf = (key) => { const id = /^(app:)?[^:]*/.exec(key)[0]; return ["offers", "ads", "ready"].includes(id) ? "signals" : id; };
   const partly = (key) => told().some((one) => one[0] === readOf(key) && (isShort(one) || one[1].lacking?.length > 0));
   const find = (key) => rows().find((row) => row.key === key) ?? null;
+  /** A row with what the list knows of it: the day it was compared with, and how near it is. Also one that is not in the list now. */
+  const dressed = (key) => {
+    const row = key && find(key), of = (all) => [...all.mine.flatMap((group) => group.rows), ...all.coming].find((one) => one.key === key);
+    return row ? of(whole_) ?? of(listsOf([row], { now: now(), timeZone })) ?? row : null;
+  };
   // The read a row came from: a row of Anuncios is `offers:…` or `ads:…`, and both come from `signals`.
   const sourceOf = (key) => { const id = key.slice(0, key.indexOf(":")); return state.sources[id] ? id : Object.keys(state.sources).find((one) => state.sources[one].rows.some((row) => row.key === key)); };
   const put = (key, change) => {
@@ -229,11 +234,13 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
       return false;
     }
     finishedOf.set(sourceOf(key), (finishedOf.get(sourceOf(key)) ?? 0) + 1);
-    const leaves = LEAVES.has(action), focus = leaves ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key;
-    set({ busy, focus: { key: focus, at: Date.now() }, done: { key, action, title: row.title, ...(ofApplication ? { past: (seen ?? row.finish).past } : {}) }, gone: null });
+    // One that had already left the list, while it could be undone, moves nothing now.
+    const leaves = LEAVES.has(action), away = state.aside.has(key), focus = leaves ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key;
+    set({ busy, ...(away ? {} : { focus: { key: focus, at: Date.now() } }), done: { key, action, title: row.shows?.name ?? row.title, ...(ofApplication ? { past: (seen ?? row.finish).past } : {}) }, gone: null });
     // What has been seen stays, among the ones already read.
     if (action === "seen") put(key, { unread: false, actions: row.actions.filter((one) => one !== "seen") });
     else put(key, null);
+    if (away) set({ aside: new Set([...state.aside].filter((one) => one !== key)) });
     if (wasOpen && leaves) { go({ open: null }, { replace: true }); set({ focus: { key: focus, at: Date.now() } }); }
     return true;
   }
@@ -275,7 +282,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   }
 
   return {
-    finished: track(finished), press, front,
+    finished: track(finished), press, front, row: dressed,
     /** The rows that this person has left for later: they are not counted, and they can be brought back. */
     later: () => rows().filter((row) => row.kind !== "notice" && !state.aside.has(row.key) && later(row)),
     /** What has been answered is not in the list while it can still be undone; `again`, what was left for later has changed. */
