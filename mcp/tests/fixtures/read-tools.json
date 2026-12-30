@@ -4000,7 +4000,7 @@
   },
   {
     "name": "my_requests",
-    "description": "The questions between areas about clients: what this person asked, what was prepared and they have not sent yet, and what others asked their area and waits for an answer. Without `id`, the lists. With one, that request: the question, its draft or its answer. Call it when the person asks what waits for them, or what became of a question.",
+    "description": "The questions between areas about clients: what this person asked, what was prepared and they have not sent yet, and what others asked their area and waits for an answer. Without `id`, the lists. With one, that request: the question, what was said about it, whose turn it is, its draft or its answer. Call it when the person asks what waits for them, or what became of a question.",
     "inputSchema": {
       "properties": {
         "id": {
@@ -4030,6 +4030,57 @@
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "prepare_message",
+    "description": "Prepare what this person will say about a question between areas: what is missing before it can be answered, or the reply to what they were asked back. It sends nothing. Only the person sends it, in «Te toca» of the portal. Read my_requests with that `id` first. Write one short thing, in the language of the person and in their name, only from what they told you or what is known of this client. Never prepare one only to thank or to say that it is understood: they have the button «Visto». The answer that is kept is not a message: that is draft_answer. After preparing one, stop: never wait for a reply or prepare the next one. `message_id` is that of a prepared message to replace, and only when the person says so.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "message_id": {
+          "anyOf": [
+            {
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Id"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "prepare_messageArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "prepare_messageDictOutput",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
       "openWorldHint": false
     }
   },

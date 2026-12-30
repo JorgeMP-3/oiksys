@@ -185,7 +185,7 @@ def test_a_message_is_prepared_once_and_only_its_person_sends_it(use, desk):
     desk.says['message'] = no(409, 'message_waiting', message={'id': SECOND, 'text': 'La de roscones.', 'at': READY['at']})
     waits = use('prepare_message', id=FIRST, text='¿Y tú qué dices?')
     assert (waits['result'], waits['waiting_message']) == ('message_waiting', {'message_id': SECOND, 'text': 'La de roscones.', 'at': READY['at']})
-    assert 'Never replace it by yourself' in waits['message'] and 'Only if the person' in waits['message']
+    assert 'Never replace it by yourself' in waits['message'] and 'Only if they want yours' in waits['message']
     desk.says['message'] = ok(request=request(turn='asker', prepared_message={**READY, 'text': 'La de desayunos.'}), replaced={'text': 'La de roscones.'})
     again = use('prepare_message', id=FIRST, text='La de desayunos.', message_id=SECOND)
     assert (again['replaced'], desk.did('message')[-1]['message_id']) == ({'text': 'La de roscones.'}, SECOND) and '"replaced"' in again['message']
