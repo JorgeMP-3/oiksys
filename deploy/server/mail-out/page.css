@@ -1,0 +1,24 @@
+/* The page where a mailbox is connected (oiksys.mail.v1, section 6). Colours, type and controls are those of the frame. */
+.mail-two { display: grid; grid-template-columns: minmax(0, 38rem) minmax(0, 26rem); gap: var(--ok-sp-6) 4rem; align-items: start; }
+.mail p, .mail li { overflow-wrap: anywhere; }
+.mail h2 { margin: 0 0 var(--ok-sp-3); }
+.mail .ok-alert { max-width: 38rem; margin: 0 0 var(--ok-sp-4); }
+.mail ol { margin: 0 0 var(--ok-sp-5); padding-inline-start: 1.25rem; }
+.mail li { margin: var(--ok-sp-2) 0; }
+.mail form { display: grid; gap: var(--ok-sp-4); }
+.mail-state { margin: 0 0 var(--ok-sp-2); font-size: var(--ok-t-lead); }
+.mail-ask { margin: var(--ok-sp-5) 0; padding: var(--ok-sp-5); background: var(--ok-surface-2); font-size: var(--ok-t-lead); }
+.mail-ask b { display: block; }
+.mail-do { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2); }
+.mail-side ul { margin: 0; padding: 0; list-style: none; }
+/* It is not a password field: the browser would offer to keep the key. */
+.mail-key { -webkit-text-security: disc; }
+.mail-company { max-width: 68rem; margin-top: 3rem; }
+.mail-box { padding: var(--ok-sp-5) 0; border-top: 1px solid var(--ok-line); }
+.mail-box > p { margin: 0 0 var(--ok-sp-3); }
+.mail-readers { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2) var(--ok-sp-5); margin: 0 0 var(--ok-sp-4); padding: 0; border: 0; }
+.mail-readers legend { margin-bottom: var(--ok-sp-2); }
+.mail-readers label { display: inline-flex; align-items: center; gap: var(--ok-sp-2); min-height: 2.75rem; }
+.mail-add { max-width: 38rem; margin-top: var(--ok-sp-4); }
+@media (max-width: 60rem) { .mail-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 37.5rem) { .mail-do .ok-btn { width: 100%; } }
