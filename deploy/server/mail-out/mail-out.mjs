@@ -1,7 +1,7 @@
 // The way out of the mail (docs/contracts/oiksys-mail-v1.md): the only program that signs in to the mailboxes of the company, in the server that whoever
 // installed it accepted. It keeps their keys and gives them to nobody. It is apart from the way out of the other programs (oiksys.way-out.v1), whose
 // keys go in a header and whose routes have a project. Nothing of a letter, a key or an error of the outside goes to the output.
-import { createCipheriv, createDecipheriv, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { repeated } from "../way-out/way-out.mjs";
 import { Failure } from "./failure.mjs";
@@ -10,6 +10,8 @@ class Refused extends Error { constructor(status, code) { super(code); Object.as
 const no = (status, code) => { throw new Refused(status, code); };
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, EMAIL = /^[^\s@"<>(),:;\\]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/, KEY = /^[^\p{Cc}\p{Cf}]{1,255}$/u;
+const mailAddress = value => typeof value === "string" && value.length <= 254 && !value.includes("..")
+  && /^[a-z0-9_+-][a-z0-9._+-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value);
 export const READS = "mail.written-by@1";
 /** How far back an agent reads, and how many letters each time. The person is told both. */
 export const DAYS = 90, MOST = 10;
@@ -74,7 +76,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   async function person(id) {
     const said = await portal("permisos/v1/personas/" + id, { authorization });
     if (said?.user_id !== id || !["team", "client", null].includes(said.member_type) || !said.permisos || !(said.agents_generation === null || UUID.test(said.agents_generation))) no(503, "unavailable");
-    return { generation: said.agents_generation, team: said.member_type === "team", may: said.member_type === "team" && Object.keys(said.permisos[application] ?? {}).length > 0 };
+    return { generation: said.agents_generation, team: said.member_type === "team", may: said.member_type === "team" && said.permisos[application]?.leer === "*" };
   }
 
   // ---- How a connection ends
@@ -153,13 +155,16 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (recent.length >= PER_MINUTE) throw new Failure("try_later");
     spent.set(id, [...recent, at]);
   }
+  function once(pass) {
+    for (const [one, until] of used) if (until <= now()) used.delete(one);
+    if (!UUID.test(pass.jti) || used.has(pass.jti)) no(403, "forbidden");
+    used.set(pass.jti, pass.exp * 1000);
+  }
   async function letters(req, closed) {
     const pass = passOf(req, application), id = pass.sub, began = performance.now(), left = () => Math.max(1, Math.round(wait.read - (performance.now() - began)));
     if (pass.canal !== "agent" || pass.operation !== READS || !UUID.test(pass.connection_id) || !UUID.test(pass.jti) || pass.herramienta !== undefined || pass.intento !== undefined) no(403, "forbidden");
     // One pass reads once.
-    for (const [one, until] of used) if (until <= now()) used.delete(one);
-    if (used.has(pass.jti)) no(403, "forbidden");
-    used.set(pass.jti, pass.exp * 1000);
+    once(pass);
     const me = await live(pass), who = me.input?.who;
     if (typeof who !== "string" || !who.trim()) no(403, "forbidden");
     const boxes = readable(id, me.agents_generation);
@@ -180,6 +185,37 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const fine = said.filter(({ failure }, n) => !failure && still.has(boxes[n].id)), all = fine.flatMap(({ found }) => found).sort((a, b) => b.at.localeCompare(a.at));
     if (!fine.length) return { status: said.find(({ failure }) => failure)?.failure ?? "reconnect", letters: [] };
     return { status: fine.length === said.length && all.length <= MOST && fine.every(({ whole }) => whole) ? "complete" : "incomplete", letters: all.slice(0, MOST) };
+  }
+
+  // ---- An answer to one letter. Neither an address nor the contents of a letter are ever inputs.
+  async function original(pass, generation, reference, closed) {
+    const { id, ref } = refersTo(pass.sub, reference), one = alive(pass.sub, generation);
+    if (!one || id !== one.id) no(404, "not_found");
+    const letter = await room(() => inside(one, wait.read, closed, box => box.read(ref, true)));
+    if (letter.secret || !letter.thread || !mailAddress(letter.from.address) || !mailAddress(one.address)
+      || Date.parse(letter.at) < now() - DAYS * 86400_000) no(409, "cannot_reply");
+    const { subject, sender_check: check, thread } = letter;
+    const visible = { from: one.address, to: letter.from.address, subject: /^re:/i.test(subject) ? subject : "Re:" + (subject ? " " + subject : ""), check };
+    // A stable identity for two different opaque references to the same letter. Message-ID alone is not unique.
+    const stamp = createHmac("sha256", hide).update(JSON.stringify([id, ref, letter.at, thread, visible])).digest("hex");
+    return { one, thread, preview: { ...visible, stamp, send: null } };
+  }
+  async function reply(req, closed) {
+    const pass = passOf(req, application);
+    if (pass.operation !== "mail.reply@1" || !UUID.test(pass.connection_id) || pass.canal !== "agent") no(403, "forbidden");
+    once(pass);
+    const me = await live(pass);
+    try {
+      charge(pass.sub);
+      const { one, preview } = await original(pass, me.agents_generation, me.input?.ref, closed);
+      const after = await live(pass);
+      if (alive(pass.sub, after.agents_generation)?.id !== one.id) no(404, "not_found");
+      return preview;
+    } catch (error) {
+      if (!(error instanceof Failure)) throw error;
+      if (error.code === "gone") no(404, "not_found");
+      no(409, error.code);
+    }
   }
 
   // ---- The page of the key
@@ -280,6 +316,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     res.on("close", () => closed.abort());
     try {
       if (route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`)) out = await keyPage(req, route);
+      else if (req.url === "/reply" && req.method === "POST") out = json(200, await reply(req, closed.signal));
       else if (req.url === "/letters" && req.method === "GET") out = json(200, await letters(req, closed.signal));
       // The installer looks for this answer after a change (oiksys.way-out.v1): nobody without a pass is let in.
       else { passOf(req, application); no(404, "not_found"); }

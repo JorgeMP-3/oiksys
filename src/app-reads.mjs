@@ -1,4 +1,5 @@
 // Reads by the agent of a person. Neither end of the call takes an address from the agent.
+import { LETTERS, REPLY } from "./mail-reply.mjs";
 import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
 import { programs, programState, requireProgram } from "./agent-programs.mjs";
@@ -210,6 +211,7 @@ export class AppReads {
     if (this.#calls.get(claims.jti) !== call) hidden();
     return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" },
       authorization_version: claims.authorization_version, valid_until: new Date(claims.exp * 1000).toISOString(),
+      ...(call.replyRef ? { input: { ref: call.replyRef } } : {}),
       ...(call.preparing ? { preparing: call.preparing } : {}),
       // Of whom the person asks. The program hears it from here, and neither from the agent nor in an address.
       ...(call.given.who === undefined ? {} : { input: { who: call.given.who } }),
@@ -227,6 +229,7 @@ export class AppReads {
           WHERE person_id=$1 AND connection_id=$2 AND generation=$3`, [given.person_id, given.connection_id, given.agents_generation]);
         const changes = this.changes();
         const allowed = [...this.reads.values(), ...changes].filter(op => permitted(who, op) && mayPropose(who, op, one)
+          && (op.id !== REPLY || grants.some(g => g.operation === LETTERS && g.stamp === this.reads.get(LETTERS)?.stamp))
           && grants.some(g => g.operation === op.id && g.stamp === op.stamp));
         const ids = new Set(allowed.map(op => op.dueno));
         const visible = await this.#visiblePrograms(tx, given.person_id, ids);

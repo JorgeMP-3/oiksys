@@ -18928,7 +18928,10 @@
           "disabled": { "const": true, "description": "Only while it waits for a yes and the company has its program turned off for agents" },
           "parts": { "type": "array", "minItems": 1, "items": {
             "type": "object", "required": ["client", "things", "items", "text", "without"], "properties": {
-              "client": { "type": ["object", "null"], "description": "null when the person no longer has it, and then nothing else of it is said than how many things and what became of them", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+              "reply": { "type": "object", "description": "Only for mail.reply, a personal part without a client", "required": ["from", "to", "check", "ready"], "properties": {
+                "from": { "type": "string" }, "to": { "type": "string" }, "check": { "enum": ["passed", "failed", "unknown"] }, "ready": { "type": "boolean" }
+              } },
+              "client": { "type": ["object", "null"], "description": "null for a personal reply, or when the person no longer has it, and then nothing else of it is said than how many things and what became of them", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
               "things": { "type": "integer", "minimum": 1 },
               "items": { "type": ["array", "null"], "items": { "type": "object", "required": ["title", "who", "due", "labels"], "properties": {
                 "title": { "type": "string" }, "who": { "type": "array", "items": { "type": "string" } }, "due": { "type": ["string", "null"], "format": "date" }, "labels": { "type": "array", "items": { "type": "string" } } } } },
