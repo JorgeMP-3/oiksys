@@ -270,8 +270,8 @@ test("until the company says which kinds of piece it has nobody copies, and nobo
   assert.deepEqual(await said(b), [200, undefined, undefined]);
 });
 
-test("what cannot be prepared is said with its reason, and a person is not buried in lists", { timeout: 90_000 }, async (t) => {
-  const { company, owner, member, a, b, c, agent, lists, decide } = await agency(t, start), ask = (copies, item = PIECE) => company.prepare(agent, { item, copies });
+test("what cannot be prepared is said with its reason", { timeout: 90_000 }, async (t) => {
+  const { company, owner, a, b, agent } = await agency(t, start), ask = (copies, item = PIECE) => company.prepare(agent, { item, copies });
   const none = (await owner.api("/api/admin/client-registry", "POST", { name: "Sin proyecto" })).body.id;
   const said = async (...o) => { const { status, body: { error, reason, field } } = await ask(...o); return [status, error.code, reason ?? field]; };
   for (const [copies, item, ...expected] of [
@@ -282,6 +282,12 @@ test("what cannot be prepared is said with its reason, and a person is not burie
     [[], PIECE, 400, "invalid_request", "copies"], [Array.from({ length: 11 }, () => ({ client: b })), PIECE, 400, "invalid_request", "copies"], [[{ client: b, due: "2027-02-30" }], PIECE, 400, "invalid_request", "copies.0.due"], [[{ client: b, who: "Lucía" }], PIECE, 400, "invalid_request", "copies.0.who"], [[{ client: b }], "x", 400, "invalid_request", "item"],
   ]) assert.deepEqual(await said(copies, item), expected);
   assert.equal(company.plane.asked.some(({ method }) => method !== "GET"), false);
+});
+
+// Apart from the one before: what an agent may ask of Plane in a minute has an end (way-out.mjs), and that one comes near it.
+test("a person is not buried in lists, and what waits already is not prepared twice", { timeout: 90_000 }, async (t) => {
+  const { company, member, b, c, agent, lists, decide } = await agency(t, start), ask = (copies) => company.prepare(agent, { item: PIECE, copies });
+  const said = async (...o) => { const { status, body: { error, reason } } = await ask(...o); return [status, error?.code, reason]; };
   assert.equal((await ask([{ client: b }])).status, 200);
   // The same one, also by its name or with the clients the other way round, waits already. Three of one connection are enough to read.
   assert.deepEqual(await said([{ client: "Cubiertas Benimar" }]), [409, "already_proposed", undefined]);
