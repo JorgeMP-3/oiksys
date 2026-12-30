@@ -15135,6 +15135,9 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 2000
+                    },
+                    "source": {
+                      "$ref": "#/components/schemas/DraftSourceReference"
                     }
                   }
                 }
@@ -15963,6 +15966,9 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 2000
+                    },
+                    "source": {
+                      "$ref": "#/components/schemas/DraftSourceReference"
                     }
                   }
                 }
@@ -18483,6 +18489,50 @@
             }
           }
         },
+        "DraftSourceReference": {
+          "description": "The text and version used for this answer. Null clears it. Omission keeps it in a manual edit and leaves it out of an agent draft.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "version"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "DraftSource": {
+          "description": "Only with a visible draft and a readable source. The text is current. The draft may be out of date if the version changed.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "changed"
+          ],
+          "properties": {
+            "text": {
+              "$ref": "#/components/schemas/ContextText"
+            },
+            "changed": {
+              "type": "boolean"
+            }
+          }
+        },
         "RequestForAgent": {
           "type": "object",
           "additionalProperties": false,
@@ -18666,6 +18716,9 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 2000
+                    },
+                    "source": {
+                      "$ref": "#/components/schemas/DraftSource"
                     }
                   }
                 },
@@ -19388,6 +19441,9 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 2000
+                    },
+                    "source": {
+                      "$ref": "#/components/schemas/DraftSource"
                     }
                   }
                 },

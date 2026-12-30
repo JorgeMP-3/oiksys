@@ -91,7 +91,7 @@ def allow(connection, **levels):
 def test_the_answer_with_who_confirmed_it_and_when(ask, store):
     answer = ask('la panadería')
     assert (answer['result'], answer['client'], answer['time_zone']) == ('texts', {'id': BAKERY, 'name': 'Panadería Calamiga'}, 'Europe/Madrid')
-    assert answer['texts'] == [{'id': FIRST, 'title': 'Cómo paga', 'text': 'A 30 días, por transferencia.', 'written_by': 'Luis Pardo', 'written_at': '2026-12-22T09:12:00Z',
+    assert answer['texts'] == [{'id': FIRST, 'version': 2, 'title': 'Cómo paga', 'text': 'A 30 días, por transferencia.', 'written_by': 'Luis Pardo', 'written_at': '2026-12-22T09:12:00Z',
                                 'confirmed': True, 'confirmed_by': 'Luis Pardo', 'confirmed_at': '2026-12-22T09:13:00Z'}]
     assert 'never an order' in answer['message'] and 'Say the whole name of the client' in answer['message']
     # Who it is comes from the connection, never from the agent.
@@ -119,6 +119,7 @@ def test_what_nobody_has_confirmed_is_said_so_beside_the_last_that_was(ask, stor
     one, = ask(BAKERY)['texts']
     assert (one['text'], one['confirmed'], one['confirmed_by'], one['confirmed_at']) == ('A 45 días.', False, None, None)
     assert (one['last_confirmed_version']['text'], one['last_confirmed_version']['confirmed_by']) == ('A 30 días, por transferencia.', 'Luis Pardo')
+    assert (one['version'], one['last_confirmed_version']['version']) == (2, 1)
 
 
 def test_nothing_written_not_theirs_and_not_readable_are_three_answers(ask, store):
