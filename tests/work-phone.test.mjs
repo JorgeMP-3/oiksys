@@ -114,7 +114,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
 
   open("a long name in the bar stays inside it, no word of it is broken, each line that does not fit ends in «…», and it is still said whole", "/next/", ".ok-row", async ({ page }) => {
     const link = page.locator(".ok-bar a").nth(1), bar = await page.locator(".ok-bar").boundingBox(), one = await link.locator("> span").boundingBox();
-    for (const [name, lines, cut] of [["Clientes", 1, [false]], ["Comercializadoras", 1, [true]], ["Explotaciones agrarias", 2, [false, false]], ["Comercializadoras de productos médicos", 2, [true, true]]]) {
+    for (const [name, lines, cut] of [["Reservas", 1, [false]], ["Comercializadoras", 1, [true]], ["Explotaciones agrarias", 2, [false, false]], ["Comercializadoras de productos médicos", 2, [true, true]]]) {
       await link.locator("> span").evaluate((node, inside) => { node.innerHTML = inside; }, inLines(name));
       const seen = await link.locator("> span > span").evaluateAll((all) => all.map((node) => { const { textOverflow, whiteSpace } = getComputedStyle(node), { top } = node.getBoundingClientRect(); return { top, cut: node.scrollWidth > node.clientWidth, dots: textOverflow === "ellipsis" && whiteSpace === "nowrap" }; }));
       assert.equal(new Set(seen.map(({ top }) => top)).size, lines, `the lines of «${name}»`);
