@@ -329,6 +329,8 @@ The classic limits are [0.1, 1 and 10 seconds](https://www.nngroup.com/articles/
 
 ## 8. What makes it look cared for
 
+> **Since 30 December 2026 the [design guide](../.agents/skills/oiksys-design/SKILL.md) decides how a screen looks.** The owner approved it that day. Where the proposal of this section says something else (text of 14 px, titles of 18, a white sheet with lines between rows of 40), follow the guide. What others do stays as evidence.
+
 ### What others do
 
 **Few sizes, each with its job.**
@@ -399,7 +401,9 @@ Today with the theme `oiksys`, on the left, and the sketch: **1** what waits for
 
 The approved look (blue `#0047ff`, Archivo, JetBrains Mono, square corners, light and dark) is that of a public website, which is read once. An application is looked at all day.
 
-**Two things are not open.** The portal uses the theme `oiksys`, confirmed again by the owner on 2026-12-25, and OikSys goes at the top left with the company under it, decided the same day. **The rest of this table is a proposal and needs the owner's yes**, seen on a real page:
+**Two things are not open.** The portal uses the theme `oiksys`, confirmed again by the owner on 2026-12-25, and OikSys goes at the top left with the company under it, decided the same day. **The rest of this table is a proposal and needs the owner's yes**, seen on a real page.
+
+> No such yes is on record. What the owner approved, on 30 December 2026, is the [design guide](../.agents/skills/oiksys-design/SKILL.md): the heavy headings stay for the name of the page and what leads it, and the blue is large, once in each screen.
 
 | Approved | Proposed for the application | Why |
 |---|---|---|

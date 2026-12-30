@@ -18,7 +18,7 @@ Below is how that is carried out. Another agent [tried to prove the first versio
 **The Core is what every company needs and what the applications rest on.** If a company can work without it, it is an application, also when we make it.
 
 - **Applications:** Plane, ClickUp, Citas, Anuncios, sales programs, and what anybody builds with the kit.
-- **To move out of the portal:** Piezas, Resultados, Plan and Webs. They serve an agency.
+- **No longer in the portal:** Piezas, Resultados, Plan and Webs, [retired on 30 December 2026](out-of-the-portal.md). They served an agency.
 - **Neither:** the installer, the backups and the kit. They put the Core in a company, keep it safe and build on it.
 
 ### Three kinds of application
@@ -54,7 +54,7 @@ On 30 December 2026 Citas, Campañas and the panel of adverts meet 1, 2, 3 and 5
 
 | Piece | What it does | What it does not do | Today |
 |---|---|---|---|
-| **Portal** | Shows and manages the other eight, on a computer first and also on a phone | Work that belongs to an application | It works, and the owner finds it poor: nothing says what goes first, and the work itself is not seen. Block 2 of the plan makes Inicio and the page of a client again. Piezas, Plan, Resultados and Webs leave it in block 1 |
+| **Portal** | Shows and manages the other eight, on a computer first and also on a phone | Work that belongs to an application | It works, and the owner finds it poor: nothing says what goes first, and the work itself is not seen. Block 2 of the plan makes Inicio and the page of a client again. Piezas, Plan, Resultados and Webs left it on 30 December |
 | **People and permissions** | One account each. Who may do what, on which clients | Trust a check made by somebody else | Built. Taking a client away from «Clientes» takes it from every application. Only owners appoint administrators and change their permissions |
 | **Clients** | One list, with the company's own word, that every application uses | Be a sales program | Built. Without applications, the page of a client is blank |
 | **Context** | What the company knows, who confirmed it and when | Copy the data of an application | Built for one client at a time: the page and the agents give the same answer |

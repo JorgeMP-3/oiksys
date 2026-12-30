@@ -57,6 +57,8 @@ import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from 
 import { TaskProposals, createProposalService, handleProposal, proposalRoute, proposalsFor } from "./task-proposals.mjs";
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
+import { CARD_BODY, ClientCards, cardRoute, handleCard } from "./client-card.mjs";
+import { PHOTO_BODY, handlePhoto, photoRoute } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { AgentReads, agentReadsRoute, handleAgentReads } from "./agent-reads.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
@@ -221,11 +223,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const permissionsService = createPermissionsService({ store: permissions, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
-  const context = new ContextStore(db, permissions, now);
+  const context = new ContextStore(db, permissions, now), cards = new ClientCards(context);
   const requests = new RequestStore(db, permissions, context, permissions.editable, now);
   const agentReads = new AgentReads(context, TIME_ZONE);
   const problems = problemStore(db, now);
-  const contextService = createContextService({ store: context, services: config.permissions?.services ?? null,
+  const contextService = createContextService({ store: context, cards, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const requestsService = createRequestsService({ store: new AgentRequests(requests), services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
@@ -1434,6 +1436,23 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             return json(res, 200, await handle(store, { path, search: url.search, method: req.method, identity, body: () => requestBody(req),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) }));
           } catch (error) {
+            if (error instanceof ContextError || (error instanceof OAuthError && [400, 413, 415].includes(error.status)))
+              return json(res, error.status, { error: { code: error instanceof ContextError ? error.code : error.status === 400 ? "invalid_request" : error.code }, ...error.extra });
+            throw error;
+          }
+        }
+        // What a client looks like and who to talk to there (oiksys.client-card.v1), and the photo of each person (oiksys.photos.v1).
+        if (cardRoute(path) || photoRoute(path)) {
+          if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          try {
+            const [handle, store, most] = cardRoute(path) ? [handleCard, cards, CARD_BODY] : [handlePhoto, { db, permissions, now }, PHOTO_BODY];
+            const result = await handle(store, { path, search: url.search, method: req.method, identity, planeKnown: session.planeIdentity === true, body: () => requestBody(req, most),
+              authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) });
+            if (!result.image) return json(res, 200, result);
+            return res.writeHead(200, { "content-type": "image/png", "content-security-policy": "default-src 'none'; sandbox", "cross-origin-resource-policy": "same-origin" }).end(result.image);
+          } catch (error) {
+            // A body that is too large is left half read and its connection ends: said here, so that nobody asks the next thing through it.
+            if (error.status === 413) res.setHeader("connection", "close");
             if (error instanceof ContextError || (error instanceof OAuthError && [400, 413, 415].includes(error.status)))
               return json(res, error.status, { error: { code: error instanceof ContextError ? error.code : error.status === 400 ? "invalid_request" : error.code }, ...error.extra });
             throw error;

@@ -1,0 +1,97 @@
+# The card of a client: `oiksys.client-card.v1`
+
+What a client looks like, what it is and who to talk to there: its logo, its colour, one line («Panadería con tres tiendas») and
+the people of that company whom the team calls or writes to. The portal's server keeps it and decides on every request.
+
+- **All of it is as private as the client.** That includes the colour, the logo and its address. For whoever does not see the
+  client, every route answers as for one that does not exist, also when they lose it with the page open.
+- **A contact is a person outside, with their data.** Only the last version is kept. When it is removed, its row is deleted, and
+  what stays is its identifier, which says nothing of anybody. No log has a name, a telephone or an address.
+- An archived client gives nothing to anybody. Its card stays kept.
+
+## Who may
+
+| To | It takes |
+|---|---|
+| Read all of it | Seeing the client: being given it in [`my-clients`](oiksys-bff-my-clients-v1.md), for whatever reason |
+| Write the card, and write or remove a contact | Seeing it, and `context · leer` and `context · editar` on it: the same as for [what is known of the client](oiksys-context-v1.md#who-may) |
+
+Administering gives nothing by itself. No new permission exists for this. Whoever could already write what is known of a client can
+write its card too.
+
+## In the portal
+
+With the session of the portal, for the team. The writes carry `Origin` and `X-CSRF-Token`, and a JSON body with exactly the
+fields shown.
+
+| Route | Body | What it does |
+|---|---|---|
+| `GET /api/bff/v1/clients/<client>/card` | | The card and its contacts |
+| `PUT /api/bff/v1/clients/<client>/card` | `{"version", "line", "colour", "logo"}` | Writes the three |
+| `PUT /api/bff/v1/clients/<client>/contacts/<id>` | `{"version", "name", "role", "phone", "email"}` | Writes a new contact, with `version: 0`, or changes one |
+| `DELETE /api/bff/v1/clients/<client>/contacts/<id>` | `{"version"}` | Removes it. It cannot be undone |
+| `GET /api/bff/v1/clients/<client>/logo/<id>.png` | | The picture. Its address comes in the card and in `my-clients`: nobody builds it |
+
+```json
+{"schema_version": "oiksys.client-card.v1",
+ "client": {"id": "cl_…", "name": "Panadería Calamiga"},
+ "may_write": true,
+ "card": {"version": 2, "line": "Panadería con tres tiendas",
+  "logo": {"src": "/api/bff/v1/clients/cl_…/logo/<uuid>.png", "width": 320, "height": 320, "on": "any"},
+  "colour": {"value": "#b23c14", "ink": "#ffffff", "on_light": "#b23c14", "on_dark": "#ce8269"},
+  "changed": {"by": {"id": "<uuid>", "display_name": "Marta Gil"}, "at": "2026-12-30T18:40:00.000Z"}},
+ "contacts": [{"id": "<uuid>", "version": 1, "name": "Rosa Calamiga", "role": "la dueña", "phone": "+34 600 000 000",
+  "email": "rosa@calamiga.example", "changed": {"by": {"id": "<uuid>", "display_name": "Marta Gil"}, "at": "2026-12-30T18:41:00.000Z"}}]}
+```
+
+| Field | Meaning |
+|---|---|
+| `line`, `logo`, `colour` | `null` when it has none. Then the page writes the initials of the client, and uses the colour of OikSys |
+| `logo.on` | Over which ground it is seen: `light`, `dark` or `any`. A white logo without a ground of its own is lost on a white page |
+| `colour.value` | The one that somebody chose |
+| `colour.ink` | What is read over it: white or black |
+| `colour.on_light`, `colour.on_dark` | The same colour as a text or a line over the grounds of the portal, moved only as much as it needs. All three reach 4.5 to 1 |
+| `version` | The last one. `0` in a card that nobody has written |
+| `changed` | Who left it as it is, and when. The name can be empty, and is never an address |
+| `contacts` | In the order in which they were first written. Only `name` is always there; the others are `null` when nobody wrote them |
+| `may_write` | What this person may do now, to show a button or not. The server checks it again on each write |
+
+**What is sent as `logo`:** `null`, for none; `{"id": "<uuid>"}`, the one it has, to keep it; or `{"png": "<base64>"}`, a new one. The
+browser draws it first (`readLogo`, `/_frame/v1/company-logo.js`): 640 × 320 at most and 300,000 bytes. **The file is never served
+as it came:** the server decodes it and writes another from its pixels. Each new logo has another address, and the one before stops
+existing. A `src` opens only in a page of the portal, with the session.
+
+**What is written:** `line` has up to 100 characters, `name` and `role` up to 80, in one line, and what cannot be seen is refused, as
+[in a text](oiksys-context-v1.md#in-the-portal). An empty one is `null`, and `name` cannot be. `colour` is `#rrggbb`. `phone` has from 3 to
+20 digits, with spaces, `+`, `(`, `)`, `.`, `/` and `-`, 40 characters at most. `email` is one address, without what would add something to
+a `mailto:`. The page makes the `<id>` of a new contact, once for each form (`crypto.randomUUID()`).
+
+**Two people at once.** `version` is the last one that the person has seen. If there is a later one nothing is written: 409, with the number of the
+last one. A save whose answer was lost is sent again as it was and answers 200, without writing. A contact that was removed does not come
+back with a late retry: 404. The card has one version, and each contact its own, so writing a telephone does not clash with changing the logo.
+
+Writing answers 200 with `{"schema_version", "card"}` or `{"schema_version", "contact"}`, as it is now. Removing, with
+`{"schema_version", "removed": "<uuid>"}`.
+
+| Answer | When |
+|---|---|
+| 400 `invalid_request`, with `field` | That field is not valid. Without `field`: parameters, a field missing or extra, or an `<id>` that is not a UUID |
+| 400 `picture_invalid` | The logo is not a PNG of those sizes |
+| 401 | No session |
+| 403 `forbidden` | A guest, a write without its origin or its CSRF, or whoever sees the client and may not write |
+| 404 `not_found` | The client does not exist, is archived or is not for this person, without saying which. The contact or the logo does not exist, or is of another client |
+| 405, 413, 415 | Another method, a body that is too large, a body that is not JSON |
+| 409 `version_conflict`, with `version` | There is a later version. Read it again before writing |
+| 503 | It cannot be read or kept. It never means that there is nothing |
+
+## For the agent of a person
+
+It gets the line and the contacts with [what is known of the client](oiksys-context-v1.md#for-the-agent-of-a-person), in the same answer
+and with the same permission, and never the logo or the colour. So the agent of somebody who sees the client and may not read what is
+known of it gets nothing, although the page of that person has the contacts. The record keeps the identifier and the version of
+each contact given, and never its words.
+
+## What removing does not reach
+
+The backups made before still carry the contact, and what a person or an agent had already read, copied or sent is theirs
+([the same as with a text](oiksys-context-v1.md#what-deleting-does-not-reach)).
