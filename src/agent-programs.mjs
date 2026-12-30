@@ -5,7 +5,7 @@ import { fail } from "./context.mjs";
 
 export const programs = new Map([...INSTALLED.values()]
   .filter(app => app.manifest.agent_operations?.some(op => app.readInstances[op.id + "@" + op.version]))
-  .map(app => [app.id, { key: "agent_program." + app.id, label: app.wayOut?.programa ?? app.label }]));
+  .map(app => [app.id, { key: "agent_program." + app.id, label: app.program ?? app.label }]));
 
 // Keep existing installations working on their first start. Never silently recreate a lost decision.
 export async function preparePrograms(db, now) {
