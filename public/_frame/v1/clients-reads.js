@@ -2,6 +2,7 @@
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
 import { batchAnswers, batchMissing } from "./inicio-model.js";
 import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, everyDenied, listFigures, myClientsOf, membershipNotice, periodOf, publishedWebOf, totalsOf } from "./clients-model.js";
+import { namePeople, worksOf } from "./application-work.js";
 import { AGENT_READS, readsOf } from "./agent-reads.js";
 import { readContext } from "./clients-context.js";
 
@@ -60,12 +61,16 @@ export function clientReads({ read, blocks = [], work = { sources: {} }, session
     crm: { periodic: true, read: async (client, period) => { const body = await read(`${ADS}/clients/${id(client)}/crm?${period.query}`); return { ...crmBlockOf(body), body, dates: periodOf(body?.from, body?.to) }; } },
     webs: { plane: true, read: webs },
   };
-  for (const { id: key, endpoint } of blocks) {
+  for (const { id: key, endpoint, href } of blocks) {
     if (!key.startsWith("app:") || !endpoint) continue;
     BLOCKS[key] = { read: async (client) => {
       const body = await read(`${endpoint}?client=${id(client)}`);
       if (body?.schema_version !== "oiksys-work.v1" || body.client_id !== client.id || !Array.isArray(body.items) || body.items.some((item) => typeof item?.label !== "string" || typeof item.text !== "string")) throw failed(502, "application_invalid");
-      return body.items.length ? { kind: "ready", items: body.items } : { kind: "omit" };
+      if (!body.items.length) return { kind: "omit" };
+      // `items`, in words, is what every application sends. `work`, the same with its picture, only the ones that have learnt it.
+      const seen = worksOf(body, { endpoint, href });
+      await namePeople(read, seen.work);
+      return { kind: "ready", items: body.items, ...(seen.work.length ? seen : {}) };
     } };
   }
   return {

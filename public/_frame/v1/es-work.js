@@ -74,6 +74,9 @@ export default catalogue({
     clients: "Tus clientes", noClients: "No se han podido leer tus clientes.",
   },
   all: { filter: "Filtrar", none: "Nada con ese nombre", groups: { pages: "OikSys", applications: "Aplicaciones", tools: "Herramientas del equipo" }, tool: "Crear una herramienta", handed: ["Herramientas", "Lo que ha entregado el equipo: publicarlo y retirarlo"],
+    kinds: { integrated: "Integrada", connected: "Conectada", link: "Enlace" },
+    access: { integrated: "OikSys decide quién entra.", connected: "El otro programa decide quién entra y comparte datos con OikSys.", link: "OikSys solo abre el programa." },
+    linksDown: "No se han podido leer los enlaces del equipo.",
     noTools: "Todavía no tienes ninguna. Quien administra da el permiso de usar cada una.", toolsDown: "Tus herramientas no se han podido leer ahora.", toolsAgain: "Reintentar" },
   clients: {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",

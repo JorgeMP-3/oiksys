@@ -24,6 +24,7 @@ function catalogue(signer) {
   for (const app of INSTALLED.values()) {
     if (!signer?.allowsMember(app.id, "team")) continue;
     for (const op of app.manifest.agent_operations ?? []) {
+      if (op.tipo !== "lectura") continue;
       const id = op.id + "@" + op.version, instance = app.readInstances[id];
       if (!instance) continue;
       const stamp = version([instance, ordered(op), app.outside]);

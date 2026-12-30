@@ -10,6 +10,7 @@
 import { displayDate } from "../../display-dates.js";
 import { programName } from "./agents-model.js";
 import { CLIENT_ID, refsOf } from "./client-id.js";
+import { shownOf } from "./application-work.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
 import { placeOfProblem } from "./problems-model.js";
 import T from "./es-work.js";
@@ -256,7 +257,8 @@ export function applicationRows(value, app) {
     seen.add(item.id);
     const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item;
     return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, client, context: cut(item.context, LONG.context), due: day(item.due), body: cut(item.text, LONG.text),
-      href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
+      // What the page of each day will draw of it (application-work.js). The list of today does not.
+      shows: shownOf(item, app.home ?? ""), href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
       ...(completion ? { finish: { url: app.home, revision: item.revision, label: text(completion.label), past: text(completion.past), about: text(completion.about) } } : {}) });
   });
   return Object.assign(rows, about({ partial: value.incomplete === true ? [source] : [], lacking: some ?? [] }));
