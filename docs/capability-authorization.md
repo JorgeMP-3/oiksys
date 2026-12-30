@@ -51,6 +51,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
 | `GET /api/admin/people`, `GET /api/admin/clients` | Names, never addresses | scope, `bff-oauth` |
 | `GET /api/admin/audit`, `GET /api/admin/csp-informes`, `GET /api/admin/jev` | Read only | scope, `bff-oauth`, `jev` |
+| `GET /api/admin/departures`, `POST /api/admin/departures` | Live administrator session. Plane also requires the administrator’s current account and a signed check for this departure | `departures` |
 | `GET /api/admin/identities`, `POST /api/admin/identities` | Nobody can disable or unlink themselves or an owner. Only an owner links the account of an owner. Only host recovery can reclaim a missing first owner link | scope, `bff-oidc`, `without-plane`, `account-recovery` |
 | `GET /api/admin/mfa`, `PUT /api/admin/mfa` | | scope, `mfa-sync` |
 | `GET /api/company/v1`, `PUT /api/company/v1`, `POST /api/company/v1/back` | Whoever administers, checked again under the settings lock | `bff-oidc`, `company-store` |
