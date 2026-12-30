@@ -18,7 +18,7 @@
 /* One or two things do not need a sheet as high as the window: it ends with them, and the buttons follow. */
 .ok-changes-sheets:not(:has(li:nth-child(3), .ok-changes-text)) { flex-grow: 0; }
 .ok-changes-sheet { --ok-around: var(--ok-raised); --on-lead: var(--ok-fg); display: flex; flex-direction: column; min-width: 0; padding: 1.125rem 1.375rem; background: var(--ok-raised); color: var(--ok-fg); }
-.ok-changes-sheet > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding-bottom: 0.75rem; }
+.ok-changes-sheet > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; align-items: start; padding-bottom: 0.75rem; }
 .ok-work .ok-changes-sheet > header .ok-logo { --s: 3.5rem; }
 .ok-work .ok-changes-sheet > header .ok-logo.is-none { background: color-mix(in srgb, var(--ok-fg) 12%, transparent); color: var(--ok-fg); }
 .ok-changes-sheet h3 { margin: 0; font: 820 1.5625rem / 1.08 var(--ok-font-head); font-stretch: 112%; letter-spacing: -0.03em; overflow-wrap: anywhere; }
@@ -99,7 +99,7 @@
 }
 /* A very wide window, as the owner's (3440 × 1409). */
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
-  .ok-lead.is-whole:has(> .ok-changes) { height: 100%; }
+  .ok-lead.is-whole:has(> .ok-changes) { height: calc(var(--full) - var(--ok-topbar-h)); }
   .ok-lead.is-whole > .ok-changes { --face: 3.75rem; }
   .ok-work .ok-changes .ok-panel-title { font-size: clamp(3.5rem, 5.9cqi, 7rem); }
   .ok-work .ok-changes[data-long] .ok-panel-title { font-size: clamp(3rem, 4.8cqi, 5.5rem); }
@@ -108,7 +108,7 @@
   .ok-work .ok-changes-by .ok-agent { --s: 3.625rem; }
   .ok-changes-by small, .ok-changes-note { font-size: 1.125rem; }
   .ok-changes-note { margin-bottom: 1.75rem; }
-  .ok-changes-sheets { gap: 1.75rem; }
+  .ok-changes-sheets { grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: 1.75rem; }
   .ok-changes-sheet { padding: 2rem 2.25rem 1.875rem; }
   .ok-changes-sheet > header { gap: 1.375rem; padding-bottom: 1.375rem; }
   .ok-work .ok-changes-sheet > header .ok-logo { --s: 5.25rem; }
@@ -119,6 +119,12 @@
   .ok-changes-sheet li small, .ok-changes-left, .ok-changes-left h4, .ok-changes-foot > p { font-size: 1.125rem; }
   .ok-changes-text { padding-top: 1.5rem; font-size: 1.5rem; }
   .ok-changes-how, .ok-changes-why { font-size: 1.25rem; }
+  /* Three or more side by side: the name of each client in its line. */
+  .ok-changes-sheets:has(> :nth-child(3)) > .ok-changes-sheet { padding: 1.5rem 1.625rem; }
+  .ok-changes-sheets:has(> :nth-child(3)) h3 { font-size: 1.75rem; }
+  .ok-changes-sheets:has(> :nth-child(3)) > .ok-changes-sheet > header { gap: 1rem; }
+  .ok-changes-sheets:has(> :nth-child(3)) > .ok-changes-sheet > header p { font-size: 1.125rem; }
+  .ok-work .ok-changes-sheets:has(> :nth-child(3)) > .ok-changes-sheet > header .ok-logo { --s: 3.75rem; }
   .ok-changes-foot { padding-block: 1.5rem 2.25rem; }
   .ok-work .ok-changes-do .ok-btn { min-height: 3.75rem; padding: 0.75rem 1.625rem; font-size: 1.25rem; }
 }
