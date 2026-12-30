@@ -7,13 +7,13 @@ const some = (n) => NUMBERS[n] ?? String(n), first = (text) => text[0].toUpperCa
 export default catalogue({
   waits: (n) => (!n ? "No te espera nada" : n === 1 ? "Te espera una cosa" : `Te esperan ${some(n)} cosas`), reading: "Leyendo lo que te espera…",
   arrived: (n) => (!n ? "Avisos" : n === 1 ? "Un aviso sin leer" : `${n} avisos sin leer`), back: "Volver a lo que te espera",
-  choose: "Elige uno para leerlo", none: ["No ha llegado nada nuevo", "Aquí verás lo que te digan otras personas y tus agentes."],
+  choose: "Elige uno para leerlo",
   walk: "para pasar de una a otra",
   // The line under each thing.
   needs: (name, days, day) => `${name} lo ${days < 0 ? "necesitaba" : "necesita"} ${day.replace(/^(era )?para /, "")}`,
   given: (name) => name.trim().split(/\s+/)[0],
   asks: (name, asks) => `${name} ${asks}`, expired: (day) => `Venció ${day.replace(/^era para /, "")}`, for: (day) => day[0].toUpperCase() + day.slice(1), at: (day, hour) => `${day}, a las ${hour}`,
-  lateIn: (said, app) => (app ? `${said}, en ${app}` : said), urgent: "Urgente",
+  urgent: "Urgente",
   // The one that leads: its name as it was written, and the day. One that ends its own sentence keeps it.
   lead: (name, day) => (!day ? name : /[.!?…]$/.test(name) ? `${name} ${day[0].toUpperCase()}${day.slice(1)}` : `${name}, ${day}`),
   yourWords: (day) => `Lo pediste ${day}`, theirWords: (name, day) => (name ? `Lo pidió ${name} ${day}` : `Se pidió ${day}`), since: (at) => (at ? at[0].toUpperCase() + at.slice(1) : ""),
@@ -21,8 +21,7 @@ export default catalogue({
   // «Más tarde»: when it comes back.
   when: "¿Cuándo te lo vuelvo a enseñar?", moments: { afternoon: ["Esta tarde", "16:00"], tomorrow: ["Mañana", "9:00"], monday: ["El lunes", "9:00"] },
   laterName: "Más tarde", comesBack: (day, hour) => `Vuelve ${day}, a las ${hour}`, put: (day, hour) => `Te lo vuelvo a enseñar ${day}, a las ${hour}`, brought: "Vuelve a estar en la lista",
-  sending: "Enviando tu respuesta…", sendingDone: "Enviando…", still: "Te sigue esperando", refused: (title) => `«${title}» vuelve a estar en la lista`,
-  next: "Lo siguiente",
+  sending: "Enviando tu respuesta…", sendingDone: "Enviando…", still: "Te sigue esperando",
   day: "Hoy", dates: (n) => (n === 1 ? "Una cita" : `${first(some(n))} citas`),
   clients: phrase`Tus clientes`, allClients: (n) => `Ver los ${n}`,
   // What there is of a client, the first that is true.

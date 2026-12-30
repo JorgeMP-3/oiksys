@@ -26,9 +26,8 @@ export default catalogue({
   },
   home: {
     views: { mine: "Te toca", arrived: "Avisos" },
-    groups: { first: "Lo primero", today: "Hoy", week: "Esta semana", later: "Más adelante", unconfirmed: "Sin confirmar", undated: "Sin fecha", shared: "Con otros clientes" },
-    // Whose things are seen. Two with the same name are told apart by the end of their reference.
-    reading: "Leyendo el resto…", which: { one: "Lo de un cliente", unread: phrase`El cliente ${agree("elegido", "elegida")}`, all: "Todos los clientes", label: "Ver lo de un cliente", ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
+    // Two clients with the same name are told apart by the end of their reference.
+    which: { ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
     sources: { tasks: "Tarea", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Para publicar", requests: "Pregunta", problems: "Problema", handed: "Herramienta" }, aTool: "Herramienta",
     told: { told: (who) => `Lo cuenta ${who}`, asked: (who) => `La pide ${who}`, answered: (who) => `${who} te ha contestado`, solved: (who) => `${who} lo da por resuelto`, reopened: (who) => `${who} lo ha abierto otra vez` },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", code: "En Plane" },
