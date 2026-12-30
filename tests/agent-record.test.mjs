@@ -2,15 +2,21 @@
 // company with the two applications and an invented Plane, over HTTP. The pages are in tests/agent-record-page.test.mjs.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { after, test } from "node:test";
 import { agency, COPY, grant as inTasks, PIECE } from "../test-support/agency.mjs";
 import { agentsOffice, ALL, APP, BOOKS, CAFE, FINISH, grant, HANDOVER, NEXT, OWN } from "../test-support/agents-office.mjs";
+import { validate } from "../devkit/tests/schema.mjs";
 import { companyWithTasks } from "../test-support/company-with-tasks.mjs";
 
 const start = await companyWithTasks({ after }, { beside: "appointments" }), office = t => agentsOffice(t, start);
 const { folded } = await import("../src/agent-record.mjs");
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const askedOf = body => body.asked.lines.map(one => [one.app.name, one.clients.map(client => client.name), one.times]);
+const { paths } = JSON.parse(await readFile(new URL("../openapi/bff.v1.json", import.meta.url), "utf8"));
+/** What the answer has that the OpenAPI does not say, and the other way round. */
+const apart = (path, body) => validate(body, closed(paths[path].get.responses[200].content["application/json"].schema));
+const closed = schema => schema?.type === "object" ? { ...schema, additionalProperties: { enum: [] }, properties: Object.fromEntries(Object.entries(schema.properties).map(([name, one]) => [name, closed(one)])) } : schema?.items ? { ...schema, items: closed(schema.items) } : schema;
 const statesOf = body => body.changes.lines.map(one => one.state);
 
 test("an agent asks for the tasks, finishes one and has another refused: its person and whoever administers find each thing as it was", async t => {
@@ -36,6 +42,7 @@ test("an agent asks for the tasks, finishes one and has another refused: its per
   assert.deepEqual(all.changes.lines.map(({ person, ...one }) => one), body.changes.lines);
   assert.deepEqual([...all.asked.lines, ...all.changes.lines].map(one => one.person), Array(4).fill({ id: f.memberId, display_name: "Mateo Lino" }));
   assert.deepEqual([all.agents.map(one => [one.id, one.program]), all.clients.map(one => one.name)], [[[f.mine.id, "Claude Code"]], [CAFE, BOOKS]]);
+  assert.deepEqual([apart(OWN, body), apart(ALL, all), apart(OWN, { ...body, more: 1 }).length], [[], [], 1]);
   assert.doesNotMatch(JSON.stringify([body, all]), /transportista|Cartel|moldes/, "never a word of a task");
   // Lucía has no agent, and what the one of Mateo did is not hers.
   const hers = await f.ok(f.owner(OWN));
