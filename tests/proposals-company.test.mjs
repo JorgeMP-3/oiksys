@@ -259,17 +259,21 @@ test("«en ese, a 45»: the only price is changed without saying which one it wa
   assert.deepEqual(await said(PIECE, "44 €"), [409, "price_several"]);
 });
 
+test("until the company says which kinds of piece it has nobody copies, and nobody looks for the fault in a name", { timeout: 60_000 }, async (t) => {
+  const { company, b, agent } = await agency(t, start), file = company.kinds();
+  const said = async (client) => { const { status, body: { error, reason } } = await company.prepare(agent, { item: PIECE, copies: [{ client }] }); return [status, error?.code, reason]; };
+  company.kinds(null);
+  assert.deepEqual([await said(b), await said("Nadie")], [[409, "refused", "no_kinds"], [404, "not_found", undefined]]);
+  company.kinds(() => { throw Error("kinds: it is not JSON"); });
+  assert.deepEqual(await said(b), [409, "refused", "kinds_unreadable"]);
+  company.kinds(file);
+  assert.deepEqual(await said(b), [200, undefined, undefined]);
+});
+
 test("what cannot be prepared is said with its reason, and a person is not buried in lists", { timeout: 90_000 }, async (t) => {
   const { company, owner, member, a, b, c, agent, lists, decide } = await agency(t, start), ask = (copies, item = PIECE) => company.prepare(agent, { item, copies });
   const none = (await owner.api("/api/admin/client-registry", "POST", { name: "Sin proyecto" })).body.id;
   const said = async (...o) => { const { status, body: { error, reason, field } } = await ask(...o); return [status, error.code, reason ?? field]; };
-  // Until the company says which kinds of piece it has nobody copies, and nobody looks for the fault in a name.
-  const file = company.kinds();
-  company.kinds(null);
-  assert.deepEqual([await said([{ client: b }]), await said([{ client: "Nadie" }])], [[409, "refused", "no_kinds"], [404, "not_found", undefined]]);
-  company.kinds(() => { throw Error("kinds: it is not JSON"); });
-  assert.deepEqual(await said([{ client: b }]), [409, "refused", "kinds_unreadable"]);
-  company.kinds(file);
   for (const [copies, item, ...expected] of [
     [[{ client: b }], `${bookshop}.${uuid(7, 52)}`, 409, "refused", "not_theirs"], [[{ client: b }], `${bookshop}.${uuid(7, 999)}`, 409, "refused", "not_theirs"],
     [[{ client: a }], PIECE, 409, "refused", "same_client"], [[{ client: b }, { client: b }], PIECE, 409, "refused", "repeated"], [[{ client: b }], `${bookshop}.${uuid(7, 51)}`, 409, "refused", "is_a_step"], [[{ client: none }], PIECE, 409, "refused", "no_project"],

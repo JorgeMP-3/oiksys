@@ -103,6 +103,12 @@ export function createIdentitySigner({ privateKey, kid, modules = IDENTITY_MODUL
   return {
     modules: audiences,
     allowsMember: (module, type) => policies.get(module)?.includes(type) === true,
+    // The portal itself, never a person. Accepted only for pending versions in Campañas.
+    posterNotices(history = false, now = Date.now()) {
+      check(policies.get('campaigns')?.includes('team'));
+      const at = Math.floor(now / 1000);
+      return signed({ iss: IDENTITY_ISSUER, aud: 'campaigns', iat: at, nbf: at, exp: at + 15, history }, 'oiksys.work-notices.v1+jwt');
+    },
     jwk: { ...publicKey.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' },
     issue({ user, authorization_version, audience, startedAt, now = Date.now(), canal, herramienta: tool, intento, personalTokenExpires, connection_id, operation, approval, part, membershipCheck }) {
       const claims = { iss: IDENTITY_ISSUER, aud: audience, sub: user.id, member_type: user.member_type,

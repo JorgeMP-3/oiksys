@@ -122,7 +122,8 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
   open("Mi perfil says which menu is in use, and what a saved one is for", "/next/perfil/?rol=admin&ver=menu", ".ok-order", async ({ page }) => {
     const panel = page.locator(".ok-panel"), dialog = page.locator(".ok-ask");
     await panel.getByText("Es el de tu puesto.").waitFor();
-    await panel.locator("[data-key=down]:enabled").first().click();
+    // Without the old pages, whoever administers this company has one page to order: it is taken out, because there is nowhere to move it.
+    await panel.locator("[data-key=drop]").first().click();
     await panel.getByRole("button", { name: "Guardar", exact: true }).click();
     await panel.getByText("Usas «Mi menú».").waitFor();
     const saved = panel.locator(".ok-more-of");

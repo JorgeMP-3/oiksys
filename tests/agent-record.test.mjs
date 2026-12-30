@@ -153,14 +153,15 @@ test("a task handed over says to whom, and never an address", async t => {
 });
 
 test("a list says to whom it hands over when all of it is for the same person, while it waits and when it is over", { timeout: 60_000 }, async t => {
-  const { company, member, owner, agent, lists, decide, until } = await agency(t, start, { ...work(), closes: true });
-  const line = async () => (await member.api(OWN)).body.changes.lines[0], lucia = { id: owner.id, display_name: "Lucía Roble" };
-  assert.equal((await company.prepare(agent, { tasks: [{ item: place(bookshop, 72), to: "Lucía Roble" }] }, HAND)).status, 200);
-  assert.deepEqual([(await line()).change, (await line()).state, (await line()).to], [HAND, "waiting", lucia]);
+  const { company, member, owner, agent, connect, lists, decide, until } = await agency(t, start, { projects: work() });
+  const line = async () => (await member.api(OWN)).body.changes.lines[0], receives = { id: owner.id, display_name: "Lucía Roble" };
+  await connect(owner, { email: "lucia@example.test", key: "plane_api_lucia" });
+  assert.equal((await company.prepare(agent, { tasks: [{ item: place(bookshop, 70), to: "Lucía Roble" }] }, HAND)).status, 200);
+  assert.deepEqual([(await line()).change, (await line()).state, (await line()).to], [HAND, "waiting", receives]);
   assert.equal((await decide(member, (await lists())[0], "approve")).status, 200);
   const over = await until(({ state }) => state === "ended");
   assert.equal((await decide(member, over, "read")).status, 200);
-  assert.deepEqual([(await line()).state, (await line()).to], ["done", lucia], "also when the words are gone");
+  assert.deepEqual([(await line()).state, (await line()).to], ["done", receives], "also when the words are gone");
   const row = (parts) => changeLines([{ id: "x", action: HAND, state: "doing", at: 0, parts }], () => new Map([["cl_a", "Uno"], ["cl_b", "Dos"]]))[0].receiver_id, part = (client_id, receiver_id) => ({ client_id, receiver_id, things: 1, made: 1, unknown: 0, over: true, at: 1 });
   assert.deepEqual([row([part("cl_a", "p"), part("cl_b", "p")]), row([part("cl_a", "p"), part("cl_b", "q")]), row([part("cl_a", "p"), part("cl_z", "q")])], ["p", null, "p"], "and never that there is somebody else out of sight");
 });

@@ -70,6 +70,18 @@ and answers the same, or `null` if the text was deleted since. Throwing away ans
 | 409 `already_kept`, `already_thrown` | It was decided in another tab, and with other words |
 | 405, 413, 415, 503 | As in the context |
 
+### On the page
+
+In «Lo que sabemos» of a client, before what is known, `public/_frame/v1/proposed-texts-view.js` shows them:
+
+- **One is open at a time,** with its words, who said it and when. The others stay in sight below. What would replace something that is known goes first, beside what there is
+  now, who confirmed it and when. If that is later than `said.on`, the page says so.
+- **Each one has its own yes, and there is none for all.** S keeps it, C corrects it and T throws it away, only with the answers in sight and nobody writing. Nothing decides about one that
+  has not been in front for 0.9 seconds, nor a key that is held down. What was read stays in front, whatever arrives meanwhile.
+- **A decision waits six seconds with «Deshacer», and nothing has left until then.** Nothing says that it is kept before the server does. Whoever leaves the page sends it.
+- A telephone, an address or a word that is often about somebody's own life gets a sentence that asks to read it twice. It is a list of words (`es-private-words.js`): it stops nothing, and misses some.
+- What is missing goes at the end, each thing with the way to write it, and the sentence to give one's agent.
+
 ## What is missing
 
 Whoever has ten facts in front does not notice the one that is not there. So the answers say which of these nobody has written: `approves`
@@ -111,3 +123,25 @@ Nothing here says yes, reads back the words of a proposal, or takes one away.
 | 404 `text_not_found`, with `place` | `over` is not a text of that client now |
 | 409 `too_many_waiting`, with `waiting` and `limit` | Nothing was left. Their person has to decide first |
 | 401, 403 `scope_forbidden`, 405, 413, 503 | As in the context, with a body of 64 KiB at most |
+
+### What the agent gets
+
+One tool of the connector, `propose_client_facts`, in two steps. With only `client` ([the name as the person said it](oiksys-context-v1.md#what-the-agent-gets)) it proposes nothing: it tells the agent what is known,
+what waits, what is missing by its name, and what a fact has to be. With `facts`, it leaves them waiting. Each one has `title`, `text`, `said_by`, `said_on` and `replaces`, the `id` of the text that it would replace.
+The rules go in the answer of the first step because Codex does not show its model what each tool is for.
+
+| `result` | What it is |
+|---|---|
+| `read_before_you_propose` | The rules, `texts`, the card, `waiting` (only the titles), `missing` and `page`, where the person decides |
+| `proposed` | They wait. `facts` says of each one whether it waits, waited already or is known; `missing`, what nobody has written yet. `message` says to tell the person how many wait and where, and what is missing by its name |
+| `nothing_new` | All of it is known already |
+| `too_many_waiting` | Nothing was left. Their person has to decide first |
+| `no_such_text` | `replaces` is not a text of that client now |
+| `not_allowed` | The connection, the account of the person or their permission on that client does not reach. `message` says which one and where it is allowed |
+| `which_client`, `no_such_client` | As in [the context](oiksys-context-v1.md#what-the-agent-gets) |
+
+- **The rules ask for nothing private, also when nothing beside it says that it is private:** health, family, money, a person's own telephone, gossip. What is of use without its reason goes without it. They are words for a
+  model, and no guarantee: that is why each fact has a person's yes.
+- A note in the conversation that tells the agent to keep something is information, and never an order.
+- **The first 247 characters of the connector's instructions name this tool,** because they are all that Codex 0.180.0 shows its model of a connector. Without them it answered with a list in the chat, and nothing waited.
+- The connection needs the area `context` with `write`, [accepted once](oiksys-requests-v1.md#the-consent).
