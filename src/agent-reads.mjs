@@ -36,15 +36,16 @@ export class AgentReads {
       ORDER BY max(g.at) DESC, g.agent, g.client_id`, [await this.context.reads(tx, looking), since, person, this.timeZone, first]);
   }
   /** What was asked of the applications and what was proposed, by the same rule: only of the clients that `looking` may read now in each application.
-   * `lines`: the ones of the texts. The reads of the applications did not keep the name of the agent until December 2026: another row of the same one has it. */
+   * `lines`: the ones of the texts. The reads of the applications did not keep the name of the agent until December 2026: another row of the same one that is in sight has it. */
   async acts(tx, looking, person, lines) {
     const { since, first } = this.days(), day = at => this.context.day(at);
     const asked = (await askedRows(tx, { since, person, timeZone: this.timeZone })).filter(row => row.day >= first);
     const changes = folded(await changeRows(tx, { since, person }), this.now()).filter(row => day(row.at) >= first);
-    const named = new Map([...lines, ...changes, ...asked].filter(row => row.program).map(row => [row.agent, row.program]));
+    const sees = await sight(tx, this.permissions, looking, appsIn(asked, changes)), acts = { asked: client => askedLines(asked, sees, client), changes: client => changeLines(changes, sees, client) };
+    // Only from what is in sight: the name in a line of another client would say something of what is not.
+    const named = new Map([...lines, ...acts.changes(null), ...acts.asked(null)].filter(row => row.program).map(row => [row.agent, row.program]));
     for (const row of asked) row.program ??= named.get(row.agent) ?? null;
-    const sees = await sight(tx, this.permissions, looking, appsIn(asked, changes));
-    return { asked: client => askedLines(asked, sees, client), changes: client => changeLines(changes, sees, client) };
+    return acts;
   }
   /** The two lists of the answer. `whose(row)`: what goes with each line. */
   acted(acts, { agent, client }, who, whose = () => ({})) {
