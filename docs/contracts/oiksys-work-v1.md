@@ -201,7 +201,11 @@ these names, that nobody read. A portal of before does not know them, so the app
 | `time` | Its hour on the day of `due`, where the company is | `HH:MM`, of 24 hours. A title that begins with it and « · », as «17:30 · Clase de piano», is for a portal of before: this one takes it off |
 | `before` | The version before of a piece that comes back, so that whoever looks sees what the new one answers. Only the last one, and only when a change was asked for in it | [Below](#the-version-before) |
 
-A `person` without `asks` is who made it or noted it, and nobody waits. What the application may not say of this person it does not
+A `person` without `asks` is who made it or noted it, and nobody waits. With a `time`, and when it is not whoever looks, the row, its page and
+«Hoy» say whose it is, «La apuntó Luis», and it never leads by itself: one person may note the appointments of all.
+
+**With `asks` and `text` and nothing to answer** (neither `answers` nor `completion`), it comes back to whoever looks to be changed: the `text` is what that person asked for. Inicio
+says it as their words, «Luis pide cambios: «El precio, a 18 €»», and puts it with what somebody waits for now, whatever its day is. What the application may not say of this person it does not
 send: an item is only of a client that they read, and `asks` is only for who can do it now.
 
 ##### The address of a picture
@@ -399,7 +403,7 @@ cannot be read, it says that their clients could not be read. Where something el
 this is said only with nothing in it.
 
 **The order is one rule, in one place** (`inOrder`, `home-model.js`). First what somebody waits for from this person: what is past its day, today, tomorrow, and
-what has no day. Then what is only theirs: late or urgent, today and what goes wrong, the rest by day, «Sin confirmar» and what has no day. Last of all, whatever day it has,
+what comes back to be changed, whatever its day, with what has no day. Then what is only theirs: late or urgent, today and what goes wrong, the rest by day, «Sin confirmar» and what has no day. Last of all, whatever day it has,
 what an application asks to connect or to repair: an item whose `id` begins with `aviso.`, as «Conecta tu cuenta de Plane». It is nobody's work, and it leads only when there is nothing else. With the same turn, the
 nearest day first, then what is marked as urgent, then what comes back with a change that was asked for (`before`), and then whoever has waited longest. A row of an
 application is of the first kind when it names who asks or takes an answer: any other one is their own work. What has an hour is in neither: it waits for nobody. The first one leads the page, large, until another one is chosen. Nothing leads until the list is shown: every source has answered, or two seconds have gone. Once somebody has moved or pressed

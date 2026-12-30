@@ -7,7 +7,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import I from "./es-home.js";
 import { asking } from "./admins-model.js";
-import { activeIn, countOf, flat, addressOf, pageOf } from "./home-model.js";
+import { activeIn, countOf, flat, addressOf, notedBy, pageOf } from "./home-model.js";
 import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
@@ -80,10 +80,14 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
 
   // ── What each one says ────────────────────────────────────────────────────
   const dayOf = (row) => (row.due ? forDay(row.due, row.today) : ""), isPast = (row) => home.lists().past.some((one) => one.key === row.key);
+  /** Whose an appointment is, when it is not of whoever looks. */
+  const noted = (row) => { const name = notedBy(row, data.person)?.name; return name ? I.noted(I.given(name)) : ""; };
   /** The line under its name: who is waiting and for when, or what is known of it. */
   function lineOf(row) {
-    const { person, asks, hour } = row.shows ?? {}, day = dayOf(row), days = row.due ? daysTo(row) : 0, late = row.urgency === "late", app = row.out ? T.home.sources.notifications : "";
-    if (hour && day) return (isPast(row) ? I.wasAt : I.at)(I.for(namedDay(row.due, row.today) || day), hour);
+    const { person, asks, hour, back } = row.shows ?? {}, day = dayOf(row), days = row.due ? daysTo(row) : 0, late = row.urgency === "late", app = row.out ? T.home.sources.notifications : "";
+    if (hour && day) return [(isPast(row) ? I.wasAt : I.at)(I.for(namedDay(row.due, row.today) || day), hour), noted(row)].filter(Boolean).join(" · ");
+    // What has to be changed, and not only that something has.
+    if (back) return I.words(I.asks(person?.name ? I.given(person.name) : "", asks), back);
     if (person?.name && asks) return row.due ? I.needs(I.given(person.name), days, day) : I.asks(I.given(person.name), asks);
     if (late) return html`<em data-late>${I.expired(day)}</em>${app ? `, en ${app}` : ""}`;
     const said = [row.urgent ? I.urgent : "", day && row.source !== "handed" ? I.for(day) : "", row.kind === "work" ? "" : besides(row), row.kind === "notice" ? agoMoment(row.at) : "", row.shared ? t.team : ""].filter(Boolean);
@@ -220,9 +224,11 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const line = (sign, words, small) => html`<li>${sign}<p>${words}${small ? html`<small>${small}</small>` : nothing}</p></li>`;
   /** Who has said what, as a person would tell it. */
   function talk(row) {
-    const { person, asks, since, before } = row.shows ?? {}, me = data.person ?? {}, out = [];
+    const { person, asks, since, before, back } = row.shows ?? {}, me = data.person ?? {}, out = [];
     if (before) out.push(line(face(before.person ?? null, "l"), html`<q>${before.text}</q>`, before.person?.id === me.id ? I.yourWords(agoMoment(before.at)) : I.theirWords(before.person?.name, agoMoment(before.at))));
-    if (person?.name && asks) out.push(line(face(person, "l"), I.asks(person.name, asks), since ? I.since(agoMoment(since)) : ""));
+    if (back) out.push(line(face(person, "l"), html`<q>${back}</q>`, [I.asks(person?.name ?? "", asks), agoMoment(since)].filter(Boolean).join(" · ")));
+    else if (person?.name && asks) out.push(line(face(person, "l"), I.asks(person.name, asks), since ? I.since(agoMoment(since)) : ""));
+    if (noted(row)) out.push(line(face(person, "l"), I.noted(person.name), ""));
     if (row.proposal) out.push(line(agentFace(me, "l"), row.proposal.program, row.at ? I.since(agoMoment(row.at)) : ""));
     // Whose turn it is in a question that is being talked about.
     else if (panels[row.source]?.turn?.(row)) { const [sign, whose, more] = panels[row.source].turn(row); out.push(line(sign, html`<strong>${whose}</strong>`, more)); }
@@ -299,7 +305,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   }
   /** Nothing waits, or nothing has been chosen: what comes next, and otherwise one quiet sentence. */
   function calmLead(view, state) {
-    const [next] = home.lists().coming;
+    // The appointment that somebody else noted leads for them, and not for whoever only sees it.
+    const next = home.lists().coming.find((row) => !notedBy(row, data.person));
     if (!state.together) return html`<div class="ok-lead is-quiet is-coming"><p class="ok-lead-text">${I.reading}</p></div>`;
     if (view === "mine" && next) return lead(home.row(next.key));
     // The list says the rest: here is only the first line of it.
