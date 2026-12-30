@@ -124,7 +124,6 @@ export function taskRows(value, { link, plane = null }) {
   return Object.assign(rows, about({ missing: named("unavailable"), partial: [...named("partial"), ...(unsaid ? ["tasks"] : [])], more: value.more === true ? [{ id: "tasks", href: plane }] : [] }));
 }
 
-
 // The address of a conversation in its application: any other one is not a link.
 const CONVERSATION = /^\/reception\/#rcp_[0-9a-hjkmnp-tv-z]{26}$/;
 // Who writes, and whether somebody of the team passed it on.

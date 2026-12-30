@@ -170,7 +170,7 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
 
   // ── The open client ───────────────────────────────────────────────────────
   /** Whether a block can say anything of this client: some need it to be in Plane. */
-  const fits = ({ id }, one) => (!one.directoryOnly || ofAnyClient(id)) && (one.plane || !["webs"].includes(id));
+  const fits = ({ id }, one) => (!one.directoryOnly || ofAnyClient(id)) && (one.plane || id !== "webs");
   const kindOf = ({ id }) => clients.answer(id)?.kind ?? "loading";
   /** Whether a block, or a part of it, could not be read. */
   const failed = (block) => { const answer = clients.answer(block.id); return answer?.kind === "down"; };
@@ -227,7 +227,7 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
     const answer = clients.answer(block.id), { id } = block, app = id.startsWith("app:");
     const kind = answer?.kind ?? "loading";
     const ready = !["loading", "down", "big"].includes(kind);
-    const href = block.href && (app ? `${block.href}?client=${encodeURIComponent(one.id)}` : ["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
+    const href = block.href && (app ? `${block.href}?client=${encodeURIComponent(one.id)}` : ["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), part = id === "attention", name = part ? t.attention.name : block.label;
     const said = () => kind === "loading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`
       : kind === "down" ? problemLine(id === "context" ? K.down : t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
       : id === "context" ? known.block(answer, one.id)

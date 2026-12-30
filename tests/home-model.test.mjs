@@ -224,6 +224,7 @@ test("a list comes alone or as items, and with another page its count is «at le
   assert.equal(byClient(listsOf(several, { now }), [{ id: "cl_1", name: "Uno" }]).get("cl_1")[0].title, "Al menos un anuncio necesita que lo mires");
 });
 
+const VISITS = { id: "visits", label: "Citas", icon: "apps", href: "/visits/", home: "/api/visits/v1/home" }, sentBy = (...items) => applicationRows({ schema_version: "oiksys-work.v1", items }, VISITS);
 test("a row of an application opens in it, goes with its day and is beside its client with the identifier alone", () => {
   const rows = sentBy({ id: "a/b", title: "09:15 · Clase", due: "2026-12-25", client: { id: "cl_1" }, href: "https://evil.example/", revision: 0 }, { id: "c", title: "Taller", due: null, client: null });
   assert.deepEqual(rows.map(({ key, label, href, actions, client, due }) => [key, label, href, actions, client, due]), [["app:visits:a/b", "Citas", "/visits/?item=a%2Fb", ["open"], { id: "cl_1", name: "" }, "2026-12-25"], ["app:visits:c", "Citas", "/visits/?item=c", ["open"], null, null]], "a revision alone offers nothing");

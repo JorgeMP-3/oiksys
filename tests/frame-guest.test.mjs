@@ -51,7 +51,7 @@ test("a session or a permission that cannot be read shows no project", () => {
 
 test("the BFF serves the page of a guest at any address, and to nobody else", async (t) => {
   const f = await bff(t, { buildPages: true }), guest = await f.signIn(GUEST), team = await f.signIn(ANA);
-  for (const path of ["/", "/next/", "/next/planificador/", "/tu-proyecto/", "/noticias/", "/guias/", "/_shell/sin-acceso/nada/"]) {
+  for (const path of ["/", "/next/", "/next/clientes/", "/tu-proyecto/", "/noticias/", "/guias/", "/_shell/sin-acceso/nada/"]) {
     let response = await f.request(path, guest);
     // An address of before goes first to its page of the frame, as for anybody.
     // Noticias goes one step further, to Ayuda (src/frame-entry.mjs).

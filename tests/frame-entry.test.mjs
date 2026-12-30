@@ -52,7 +52,7 @@ test("the menu follows the role matrix for each role, with no role and for a gue
     assert.deepEqual(menu.foot, [], `without the word of the BFF, ${user.role} does not see Administración`);
     assert.deepEqual(menu.top.filter((i) => i.id === "clients").map((i) => i.href), user.is_guest ? [] : ["/next/clientes/"], `«Clientes» of ${user.role}`);
     assert.ok(!matrix.sections.some((s) => s.id === "clients"));
-    assert.deepEqual(shown.map((i) => i.id).sort(), mine.filter(id => id !== "paid").sort(), `sections of ${user.role}`);
+    assert.deepEqual(shown.map((i) => i.id).sort(), mine.filter(id => !["results", "plan", "studio", "paid"].includes(id)).sort(), `sections of ${user.role}`);
     assert.deepEqual(menu.help.map((i) => i.id), ["aplicaciones", "guias", "noticias", "incidencias", "conexiones"], `help of ${user.role}`);
     for (const item of shown.filter((i) => i.id !== "home")) {
       const section = matrix.sections.find((s) => s.id === item.id);
@@ -69,12 +69,12 @@ test("the tools have their group, with a guard on the path", () => {
   assert.deepEqual(menuFor({ matrix, user: { role: "paid" }, tools: "no" }).tools, []);
 });
 
-test("the menu goes by areas: Inicio and Plan above, and each area with its applications and their names", () => {
+test("the menu goes by areas: Inicio above, and each area with its applications and their names", () => {
   const labels = { ...ES.frame.entries, ...ES.frame.help };
   const menu = menuFor({ matrix, user: { role: "admin", can_manage_roles: true }, labels, pages: PAGES, plane: "https://plane.ejemplo.invalid/demo/" });
   const names = (items) => items.map((item) => item.label);
-  // Clientes goes right after Inicio and Plan, with its own icon; without its page (pages.js), it is not there.
-  assert.deepEqual(names(menu.top), ["Inicio", "Plan", "Clientes"]);
+  // Clientes goes right after Inicio, with its own icon; without its page (pages.js), it is not there.
+  assert.deepEqual(names(menu.top), ["Inicio", "Clientes"]);
   assert.deepEqual(menu.top.at(-1), { id: "clients", label: "Clientes", href: "/next/clientes/", icon: "clients" });
   assert.deepEqual(menuFor({ matrix, user: { role: "admin" }, labels }).top.map((item) => item.id), ["home"]);
   assert.deepEqual(menu.areas.map((area) => [ES.frame.groups[area.id], names(area.items)]), [
@@ -204,7 +204,7 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   assert.match(entryHtml, /data-ok-theme-default="oiksys"/);
   assert.equal((await f.request("/next")).headers.get("location"), "/next/");
   const viewer = await f.signIn(ANA);
-  for (const path of ["/next/bandeja/", "/next/paid-media/"]) {
+  for (const path of ["/next/bandeja/", "/next/paid-media/", "/next/estudio/", "/next/planificador/", "/next/resultados/"]) {
     for (const session of [undefined, viewer]) for (const address of [path, path.slice(0, -1), path + "index.html?ver=todo"]) {
       const result = await f.request(address, session);
       assert.deepEqual([result.status, result.headers.get("location")], [302, "/next/"], address);

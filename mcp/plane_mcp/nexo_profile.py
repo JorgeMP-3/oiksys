@@ -54,7 +54,7 @@ def valid_scope(value):
 
 
 def token_scope(value):
-    return SCOPE + (' ' + APPROVE_SCOPE if APPROVE_SCOPE in value.split() else '')
+    return SCOPE
 
 
 def supported_scopes():
@@ -62,8 +62,7 @@ def supported_scopes():
 
 
 def native_levels(scope):
-    levels = {area: 'read' for area in ('work', 'structure', 'analysis', LEGACY_APPROVAL_FIELD)}
-    return levels
+    return {area: 'read' for area in ('work', 'structure', 'analysis', LEGACY_APPROVAL_FIELD)}
 
 
 def internal(request):

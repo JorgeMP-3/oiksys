@@ -174,9 +174,8 @@ async def check_grant(form, *, profile=nexo_profile):
                 return None
         else:
             native = await plane.service_call('nexo/check', payload)
-        if (profile.PURPOSE == 'nexo' and native.get('user_id') == user_id and (nexo_profile.APPROVE_SCOPE not in grant.scope.split()
-                or native.get('can_approve') is True)):
-            return None
+            if native.get('user_id') == user_id:
+                return None
     except plane.PlaneError as exc:
         if exc.status_code not in (401, 403):
             return _oauth_error('server_error', 'Plane connection unavailable', 503)

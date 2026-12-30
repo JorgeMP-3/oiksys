@@ -1,4 +1,4 @@
-// Inicio as the panel: the rules of «Mi organización», the urgency groups of «Te toca hoy» and quick
+// Inicio as the panel: the urgency groups of «Te toca hoy» and quick
 // access, decided without DOM.
 import { test } from "node:test";
 import assert from "node:assert/strict";

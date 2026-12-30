@@ -7,8 +7,6 @@ import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { startExample } from "../deploy/example/server.mjs";
-import { planBlockOf } from "../public/_frame/v1/clients-model.js";
-import { areas } from "../public/_frame/v1/plan-model.js";
 import { INSTALLATION, SITE } from "../src/installation.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 

@@ -134,7 +134,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(`${row("tasks:t1")} .ok-row-main`).focus();
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("ArrowDown");
-      const next = await page.evaluate(() => document.activeElement.closest("[data-key]").nextElementSibling?.dataset.key);
+      const next = await page.evaluate(() => [...document.querySelectorAll(".ok-row[data-key]")].at(3).dataset.key);
       await page.keyboard.press("j");
       assert.equal(await focused(), next);
       await page.keyboard.press("Enter");

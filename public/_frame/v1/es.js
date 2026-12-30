@@ -76,7 +76,7 @@ export default catalogue({
     changes: [
       ["Un menú corto, el de tu trabajo", "Tu menú tiene las páginas que más usa tu puesto: seis en el ordenador y cuatro en la barra del móvil. Lo demás que puedes abrir está en «{all}», por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
       ["El menú ya no se agrupa por áreas", "Las áreas que tenía el menú se guardan, pero no se ven. Tu menú va en el orden de tu puesto, o en el tuyo si lo has cambiado."],
-      ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las piezas por aprobar, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
+      ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
       ["En {home} ya no se eligen los bloques", "{home} es la misma lista para todo el equipo, y cada persona ve en ella lo suyo. Los bloques que había elegido cada una se guardan, pero no se ven."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],
       ["Hay un buscador arriba", "Encuentra {found}. Escribe al menos dos letras, muévete con las flechas y pulsa Intro para abrir. En el móvil se abre con la lupa.", "search"],
@@ -598,7 +598,6 @@ export default catalogue({
       nothing: ["Nada que enseñar de este cliente", "Ninguna aplicación tiene algo suyo que puedas ver ahora."],
     },
     list: "Ver todos los clientes",
-    noPlane: "Este cliente no tiene un proyecto de Plane en el que estés: aquí no salen su plan ni sus piezas.",
     ads: { title: "Anuncios", source: "Según Anuncios, frente al periodo anterior equivalente", open: "Abrir en Anuncios",
       spend: "Gasto", leads: "Leads", cpl: "Coste por lead", empty: "Sin gasto en anuncios en este periodo.", down: "Anuncios no responde ahora.",
       // One block of figures per currency, when there are several.

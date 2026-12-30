@@ -1434,7 +1434,7 @@ test("Menu reads include duration-only timings on success and authentication fai
 
 test("Frame section read timings", async t => {
   const f = await fixture(t), { cookie } = await f.login();
-  for (const path of ["/api/sections/paid", "/api/sections/plan"]) {
+  for (const path of ["/api/sections/paid", "/api/sections/inbox"]) {
     const samples = [];
     for (let i = 0; i < 31; i++) {
       const start = performance.now(), response = await f.authenticated(cookie, path);
@@ -1483,7 +1483,7 @@ test("Section hourly timing writes route literals and numbers only, and nothing 
   assert.deepEqual(lines, [], "nothing is written inside the hour");
   f.advance(3_600_000);
   await (await f.authenticated(cookie, "/api/sections/inbox")).arrayBuffer();
-  assert.equal(lines.length, 3);
+  assert.equal(lines.length, 2);
   const line = JSON.parse(lines[0]);
   assert.deepEqual(Object.keys(line), ["event", "hour", "route", "n", "total_ms", "plane_ms", "plane_n", "plane_none", "cache_hit", "status", "sampled"]);
   assert.equal(line.route, "/api/sections/notices");

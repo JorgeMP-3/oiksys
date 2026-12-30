@@ -17,7 +17,6 @@ export default {
     quick: "Accesos rápidos",
     today: "Te toca hoy",
     notifications: "Notificaciones",
-    organisation: "Mi organización",
     clients: "Tus clientes",
     unsorted: "Por clasificar",
   },

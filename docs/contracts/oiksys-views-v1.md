@@ -41,7 +41,6 @@ company without Plane has them too.
   | `quick.access` | «Accesos rápidos»: the first six entries of the view after `home` | `home` |
   | `work.today` | «Te toca hoy» | `home` |
   | `plane.notifications` | «Notificaciones» | `home` |
-  | `org.work` | «Mi organización» | `studio` |
   | `ads.clients` | «Tus clientes» | `ads` |
   | `reception.inbox` | «Por clasificar» | `home` |
 
@@ -98,3 +97,5 @@ The errors of a view are `{"error": {"code": "…"}}`. A body has 16 KiB at most
 - A view that is made private stops applying to whoever followed it.
 - When a person leaves the team, their private views and their choice are deleted. The shared ones stay without an author,
   and whoever administers can change or delete them.
+
+The retired `org.work` block and former menu entries are ignored on read and cannot be selected. Existing views remain stored.

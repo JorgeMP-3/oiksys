@@ -74,7 +74,7 @@ test("nobody sees in the menu a section their role has as «none», and «Sin ac
   for (const role of matrix.roles) {
     const menu = shown(menuOf(role.id));
     for (const section of matrix.sections) {
-      if (section.status === "soon" || section.id === "paid") { assert.ok(!menu.has(section.id), `${role.id} · ${section.id}: in preparation`); continue; }
+      if (section.status === "soon" || ["paid", "studio", "plan", "results"].includes(section.id)) { assert.ok(!menu.has(section.id), `${role.id} · ${section.id}: in preparation`); continue; }
       // Administración is for who administers, whatever level the row gives («partial» for Cuentas and Agile Coach).
       if (section.id === "administration") assert.equal(menu.has("administration"), ADMINISTER.includes(role.id), `${role.id} · administration`);
       else assert.equal(menu.has(section.id), ["full", "partial"].includes(role.access[section.id]), `${role.id} · ${section.id} (${role.access[section.id]})`);

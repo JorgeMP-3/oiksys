@@ -91,9 +91,9 @@ test("Menú completo says which module does not answer and why the tools are not
 });
 
 test("Todo lists first what a person uses, and last the administration and their account", () => {
-  const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["home", "clients", "guias"] });
+  const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["clients", "home"] });
   const [pages] = page.data.catalogue;
-  assert.deepEqual(pages.items.slice(0, 3).map(item => item.id), ["home", "clients", "guias"]);
+  assert.deepEqual(pages.items.slice(0, 2).map(item => item.id), ["clients", "home"]);
   assert.deepEqual(pages.items.slice(-2).map(item => item.id), ["administration", "perfil"]);
   assert.equal(page.data.guides, true, "this company has the sheets and the written guides");
   assert.equal(page.data.news, true, "and it has published news");

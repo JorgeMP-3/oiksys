@@ -1,4 +1,4 @@
-// Contract nexo-oauth-v1: no request of the browser decides any destination.
+// Contract nexo-oauth-v2: no request of the browser decides any destination.
 import { INSTALLATION } from "./installation.mjs";
 export const INTERNAL_ORIGIN = "http://plane-mcp:8000";
 export const ISSUER = INSTALLATION.mcp;
@@ -51,7 +51,7 @@ export class OAuthClient {
       const value = text ? JSON.parse(text) : {};
       if (!response.ok) {
         const code=typeof value.error === "string" ? value.error : value.error?.code;
-        throw new OAuthError(response.status,["invalid_grant","invalid_token","read_limit","read_conflict","forbidden","rate_limited","invalid_request","insufficient_scope","not_found","section_unavailable","approval_unavailable"].includes(code)?code:"upstream_unavailable");
+        throw new OAuthError(response.status,["invalid_grant","invalid_token","read_limit","read_conflict","forbidden","rate_limited","invalid_request","insufficient_scope","not_found","section_unavailable"].includes(code)?code:"upstream_unavailable");
       }
       return value;
     } catch (error) {

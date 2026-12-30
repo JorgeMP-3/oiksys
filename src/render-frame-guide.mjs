@@ -26,7 +26,7 @@ const BEFORE = { general: "General", departments: "Departamentos", applications:
  * Ayuda and what is at the foot of the menu. Which ones each person has in their menu depends on their role, so they are said to
  * be in «Menú completo», where everybody finds what they may open.
  * @returns {{ id: string, before: string[], place: string, label: string, href: string, out?: boolean }[]}
- *   `before` is the steps of a path («General», «Planificador»); `label` is the linked name.
+ *   `before` is the steps of a path («General», «CRM»); `label` is the linked name.
  */
 export function interfaceRows({ matrix, site }) {
   const t = T.interfaceGuide, f = T.frame, all = W.frame.all, plane = installation(site).plane;

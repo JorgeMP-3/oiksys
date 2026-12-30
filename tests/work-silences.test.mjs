@@ -34,13 +34,12 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     await once(page, /Anuncios no responde.*Puede faltar/s, () => page.waitForSelector(".ok-client-n"), answers);
   });
 
-  open("Inicio: there is more of several things", "/next/?rol=admin", async ({ page }) => {
+  open("Inicio: there are more tasks", "/next/?rol=admin", async ({ page }) => {
     await page.route("**/api/sections/plan*", async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json(), more: true } }); });
-    await page.route("**/api/sections/paid*", async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json(), next_cursor: { offer_alerts: "c" } } }); });
     await page.reload();
     const line = page.locator(".ok-own-note", { hasText: "que no salen aquí." });
     await line.waitFor();
-    await page.getByText("Hay más tareas y ofertas que no salen aquí.").waitFor();
+    await page.getByText("Hay más tareas que no salen aquí.").waitFor();
     assert.equal(await line.count(), 1);
     assert.deepEqual(await line.getByRole("link").allInnerTexts(), ["Abrir Plane"]);
   });
