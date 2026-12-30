@@ -13,7 +13,7 @@ services:
     volumes: ["./data/mail:/var/mail", "./data/state:/var/mail-state", "./data/config:/tmp/docker-mailserver", "./data/cert:/cert:ro"]
     networks: { default: { aliases: [correo.tejado.test] } }
   web:
-    image: docker.io/roundcube/roundcubemail:1.7.7-apache-nonroot@sha256:5e9012161b16d30aca2bd426bfbceb618e4ee20743f655f21ef1a0ab0a037204
+    image: docker.io/roundcube/roundcubemail:1.7.6-apache-nonroot@sha256:667ad186e000b37156cc7f7f78f8ac5e172109ded2fdc998a587c0514790173e
     restart: unless-stopped
     environment: { TZ: Europe/Madrid, ROUNDCUBEMAIL_DEFAULT_HOST: "ssl://correo.tejado.test", ROUNDCUBEMAIL_DEFAULT_PORT: "993", ROUNDCUBEMAIL_SMTP_SERVER: "ssl://correo.tejado.test", ROUNDCUBEMAIL_SMTP_PORT: "465",
       ROUNDCUBEMAIL_PLUGINS: "agency", ROUNDCUBEMAIL_SKIN: elastic }

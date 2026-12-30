@@ -13,3 +13,7 @@ The command prints 28 lines for two personal permissions, six texts, three appoi
 The portal, Citas and Campañas each prepare one transaction before any of them commits. A failure during preparation rolls all three back. They have separate databases. If a connection fails during the final commits, run the same command again. The permission history, text IDs and deletion records, and a single `agency_day` receipt in each sample SQLite file keep a repeat from undoing later work.
 
 For a fresh company, run `node test-support/company-with-applications.mjs`. Open [Bea](http://localhost:4400/__entrar?quien=bea) for three decisions or [Nora](http://localhost:4400/__entrar?quien=nora) for the requested change. The checkout includes all eighteen small JPEGs and both versions of the poster and the other two pieces awaiting a decision at full size. The installed agency gets every full-size picture.
+
+## Its mail
+
+[`mail/`](mail/README.md) is a mail server for its people, so that Buzón has something to read. One command puts it in the agency or in a copy: `test-support/agency-mail.sh <incus-container> <port>`.
