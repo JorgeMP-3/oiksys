@@ -9,14 +9,14 @@ flowchart LR
   core["<b>The Core</b><br>accounts, permissions, clients,<br>what the company knows,<br>who did what"]
   people(["People"]) --> core
   agents(["Their AI agents"]) --> core
-  core --> made["<b>Applications made for OikSys</b>"]
+  core --> made["<b>Applications joined whole</b>"]
   core --> joined["<b>Programs the company already has</b>"]
 ```
 
 | Part | What it is |
 |---|---|
 | **The Core** | The base that every company needs, in nine pieces |
-| **The applications** | What a company can work without. It installs the ones it wants: made for OikSys, or programs it already has, connected |
+| **The applications** | What a company can work without. It installs the ones it wants: joined whole, connected or only linked |
 | **What goes round them** | The installer, the backups, and the kit with which a person and their agent make an application |
 
 **State: in development. No company uses it yet.** Seven of the nine pieces of the Core work, with invented data. See [what works today and what does not](docs/idea.md#what-works-today).
