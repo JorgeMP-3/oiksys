@@ -12,7 +12,9 @@
 
 .ok-layer-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.875rem; padding: 0 0.625rem 0 1.25rem; background: #0b0b0f; }
 .ok-layer-app { display: flex; align-items: center; gap: 0.75rem; min-width: 0; margin-right: auto; font-size: 1.0625rem; }
-.ok-layer-app .ok-ic { width: 1.375rem; height: 1.375rem; }
+.ok-layer-app .ok-ic { width: 1.375rem; height: 1.375rem; color: #19e3f0; }
+/* The second of two quick presses is not to mark the words of the button that has come under it. */
+.ok-layer button { user-select: none; }
 .ok-layer-app b { overflow: hidden; font-weight: 680; text-overflow: ellipsis; white-space: nowrap; }
 .ok-layer-go { display: flex; align-items: center; gap: 0.25rem; }
 .ok-layer-go > span { font: 500 0.9375rem / 1.4 var(--ok-font-num); white-space: nowrap; }
@@ -35,7 +37,8 @@
 
 .ok-layer-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--ok-surface); color: var(--ok-fg); }
 .ok-layer-text { flex: 1; min-height: 0; padding: 1.625rem 1.75rem; overflow: auto; overflow-wrap: anywhere; }
-.ok-layer-client { display: inline-block; margin-bottom: 0.5rem !important; color: var(--ok-fg); font-weight: 560; text-decoration-thickness: 1px; text-underline-offset: 0.3em; }
+.ok-layer-client { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; font-weight: 560; }
+.ok-layer-client a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.3em; }
 .ok-layer h2 { font: var(--ok-head-weight) 1.9375rem / 1.04 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
 .ok-layer-due { margin-top: 0.625rem !important; font-size: 1.125rem; }
 .ok-layer-words { margin-top: 1rem !important; color: var(--ok-fg-2); white-space: pre-line; }

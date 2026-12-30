@@ -164,7 +164,7 @@
 .ok-work .ok-programs-sign .ok-ic { width: 1.625rem; height: 1.625rem; }
 .ok-work .ok-programs-sign.is-all { background: var(--ok-surface-2); color: var(--ok-fg); }
 .ok-programs b { display: block; font-size: 1rem; font-weight: 660; }
-.ok-programs small { display: -webkit-box; margin-top: 0.125rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ok-programs small { display: -webkit-box; overflow-wrap: anywhere; margin-top: 0.125rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
 /* ── A computer ─────────────────────────────────────────────────────────── */
 @media (min-width: 60rem) {
@@ -294,6 +294,8 @@
   .ok-theirs-see { height: 11.25rem; }
   .ok-work[data-ok-open] :is(.ok-turns, .ok-home-under) { display: none; }
   .ok-work[data-ok-open] .ok-home-lead { flex: 1; }
+  /* The bar of the phone is not there, and neither is its place. */
+  .ok-work[data-ok-open] .ok-page { padding-bottom: 0; }
 }
 @media (max-width: 59.99rem) and (min-width: 45rem) {
   .ok-lead:not(.is-whole) { grid-template-columns: minmax(0, 1fr) auto; }

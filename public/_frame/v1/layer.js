@@ -9,7 +9,7 @@ import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { agoMoment, forDay } from "./work-dates.js";
 import { clientPageOf } from "./client-id.js";
 import { data, drafts, leaving, send, session, PAGES } from "./work-frame.js";
-import { face } from "./faces.js";
+import { face, logo } from "./faces.js";
 import L from "./es-layer.js";
 import T from "./es-work.js";
 
@@ -84,7 +84,7 @@ export async function openLayer({ series, at, changed = () => {}, find = null, b
     const field = box.querySelector("textarea"), words = answer.words ? field?.value ?? "" : "", { picture } = shown(piece);
     const { press, lacks: missing } = pressOf({ ...piece, shows: shown(piece) }, answer.id, { words, seen: picture && seen.has(picture.src) ? picture.src : null, last: decisions.of(piece.key)?.press });
     if (!press) { lacks = missing === "words" ? { over: words.trim().length - answer.words.most } : null; draw(); return field?.focus(); }
-    if (!decisions.hold({ key: piece.key, id: piece.id, title: nameOf(piece), past: answer.past, words: press.words, action: "answer", answer: answer.id, press })) return;
+    if (!decisions.hold({ key: piece.key, id: piece.id, title: nameOf(piece), label: answer.label, past: answer.past, words: press.words, action: "answer", answer: answer.id, press })) return;
     calm = performance.now() + CALM;
     writing = null; lacks = null;
     draw();
@@ -111,17 +111,19 @@ export async function openLayer({ series, at, changed = () => {}, find = null, b
       ${was && !two ? html`<div class="ok-layer-vs" role="group" aria-label=${L.versions}><button type="button" aria-pressed=${String(old)} @click=${() => { old = true; draw(); }}>${L.was}${old ? nothing : key(L.space)}</button><button type="button" aria-pressed=${String(!old)} @click=${() => { old = false; draw(); }}>${L.is}</button></div>` : nothing}
     </section>`;
   }
-  const line = (person, words, at, now = false) => html`<li ?data-now=${now}>${face(person, "l")}<div>${words}${at ? html`<small><time datetime=${at}>${start(agoMoment(at))}</time></small>` : now ? html`<small>${L.now}</small>` : nothing}</div></li>`;
+  const line = (person, words, at, now = "") => html`<li ?data-now=${Boolean(now)}>${face(person, "l")}<div>${words}${at ? html`<small><time datetime=${at}>${start(agoMoment(at))}</time></small>` : now ? html`<small>${now}</small>` : nothing}</div></li>`;
+  /** Its words are not said where its picture and its answers are in front: they are how to get here. */
   function side(piece) {
-    const { person, asks, since, before } = shown(piece), decision = decisions.of(piece.key), page = clientPageOf(piece.client?.id, PAGES.clients), day = piece.due ? forDay(piece.due, piece.today) : "", hist = [];
-    if (decision && decision.kind !== "refused") hist.push(line(me, html`<b>${decision.past}</b>${decision.words ? html`<q>${decision.words}</q>` : nothing}`, null, true));
+    const { person, asks, since, before } = shown(piece), decision = decisions.of(piece.key), page = clientPageOf(piece.client?.id, PAGES.clients), own = series[n], day = piece.due ? forDay(piece.due, piece.today) : "", hist = [];
+    // What has been pressed is not done until its application says so: until then it is what was asked for, on its way.
+    if (decision && decision.kind !== "refused") hist.push(line(me, html`<b>${decision.kind === "done" ? decision.past : decision.label}</b>${decision.words ? html`<q>${decision.words}</q>` : nothing}`, null, decision.kind === "done" ? L.now : L.onItsWay));
     if (person?.name && asks) hist.push(line(person, html`<b>${person.name}</b> ${asks}`, since));
     if (before) hist.push(line(before.person, html`<b>${before.person?.id && before.person.id === me.id ? L.yours : before.person?.name ? L.theirs(before.person.name) : L.someone}</b><q>${before.text}</q>`, before.at));
     return html`<div class="ok-layer-text">
-      ${piece.client?.name ? (page ? html`<a class="ok-layer-client" href=${page}>${piece.client.name}</a>` : html`<p class="ok-layer-client">${piece.client.name}</p>`) : nothing}
+      ${piece.client?.name ? html`<div class="ok-layer-client">${logo({ ...own.client, ...piece.client }, "s")}${page ? html`<a href=${page}>${piece.client.name}</a>` : html`<span>${piece.client.name}</span>`}</div>` : nothing}
       <h2 id="ok-layer-title">${nameOf(piece)}</h2>
       ${day ? html`<p class="ok-layer-due">${day.startsWith("era") ? L.wasFor(day) : L.for(day)}</p>` : piece.state ? html`<p class="ok-layer-due">${piece.state}</p>` : nothing}
-      ${piece.text || piece.body ? html`<p class="ok-layer-words">${piece.text || piece.body}</p>` : nothing}
+      ${(piece.text || piece.body) && !(own.answering && shown(piece).picture) ? html`<p class="ok-layer-words">${piece.text || piece.body}</p>` : nothing}
       ${hist.length ? html`<ul class="ok-layer-hist">${hist}</ul>` : nothing}
     </div>`;
   }

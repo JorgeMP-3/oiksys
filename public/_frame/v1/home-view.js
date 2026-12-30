@@ -39,7 +39,7 @@ const nameOf = (row) => row.shows?.name || row.title;
  *   decisions: ReturnType<typeof import("./decisions.js").createDecisions>, later: ReturnType<typeof import("./later.js").createLater>, open: (series: object[], key: string) => unknown }} o
  *   panels: the sources whose rows have a panel of their own, on a sheet beside the name or, with `whole`, in all the place of the lead; `open`: a piece in large
  */
-export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, open: openPieces }) {
+export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, open }) {
   const left = settling(place), at = heights();
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
   const ofPlane = ({ id }) => ["connect_plane", "connect_ask"].includes(id), unlinked = notes.some(ofPlane);
@@ -104,7 +104,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   // Two clients with the same name are told apart by the end of their reference. What comes with only that name is of neither.
   const refOf = ({ id, name }) => { if (!id) return ui.clients?.filter((one) => one.name === name).length > 1 ? t.which.unsure : nothing; const ref = refsOf(ui.clients ?? []).get(id); return ref ? html` <small class="ok-ref">${t.which.ref(ref)}</small>` : nothing; };
   // Its logo, when it has one, is with the clients of this person: until they are read, its first letter.
-  const mark = (client) => (client?.name ? clientMark({ ...client, logo: ui.clients?.find(({ id }) => id === client.id)?.logo }) : nothing);
+  const logoOf = (client) => ui.clients?.find(({ id }) => id === client?.id)?.logo ?? null;
+  const mark = (client) => (client?.name ? clientMark({ ...client, logo: logoOf(client) }) : nothing);
 
   // ── The list ──────────────────────────────────────────────────────────────
   function problemOfRow(row, problem) {
@@ -202,6 +203,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   function say(one) { clearTimeout(hush); set({ said: one }); if (one) hush = setTimeout(() => set({ said: null }), 6_000); }
 
   const series = () => flat(home.lists(), home.state().view).filter((row) => row.shows?.picture);
+  const openPieces = (list, key, back) => open(list.map((one) => (one.client ? { ...one, client: { ...one.client, logo: logoOf(one.client) } } : one)), key, back);
   const line = (sign, words, small) => html`<li>${sign}<p>${words}${small ? html`<small>${small}</small>` : nothing}</p></li>`;
   /** Who has said what, as a person would tell it. */
   function talk(row) {

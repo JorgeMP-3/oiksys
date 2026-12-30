@@ -205,9 +205,11 @@ await openWork(row, { changed });           // one alone, also one that waits fo
 ```
 
 - **Each one** is what `application-work.js` gives, with `key`, its client, `label` (the application) and `href`: a row of Inicio, or a work of a client.
+  Its client may bring its `logo`, as `GET /api/bff/v1/my-clients` gives it; without one it is the first letter of its name. Its words are not said beside its
+  picture and its answers: in a list they say how to get here.
 - **`changed(key)`** is called when the application has said yes, and never before. The promise ends when the layer closes, with the focus where it was.
 - **Six seconds.** An answer is held for six seconds with «Deshacer», and then it is sent. The next answer, closing the page or signing out send it at once.
-  Until its application says yes, nobody is told «Aprobada». When it says no, the piece takes answers again and the reason is beside them.
+  Until its application says yes, nobody is told «Aprobada»: what was pressed is there, with «Enviando…». When it says no, the piece takes answers again and the reason is beside them.
 - **Once decided, it stays in front** and the next one that waits is a button: it does not come by itself, so a double click decides once.
 - **Nobody answers about what they have not seen:** the buttons wait until the whole picture has loaded. If another version comes meanwhile, it is said, and it has to be seen too.
 - **A text half written** stays with its piece when somebody passes to another one, closes the layer or loads the page again, as [every draft](oiksys-work-v1.md#the-frame-around-it).

@@ -11,6 +11,18 @@
 .ok-work .ok-agent > svg { height: 72%; fill: currentColor; }
 .ok-work .ok-agent > .ok-face { position: absolute; right: -0.4rem; bottom: -0.4rem; --s: 1.25rem; box-shadow: 0 0 0 2px var(--ok-around, var(--ok-surface)); }
 
+/* ── The logo of a client, or its initial over its colour ───────────────── */
+.ok-work .ok-logo { display: inline-grid; flex: none; place-items: center; width: var(--s); height: var(--s); overflow: hidden; }
+.ok-work .ok-logo.is-s { --s: 1.75rem; }
+.ok-work .ok-logo.is-m { --s: 3rem; }
+.ok-work .ok-logo.is-l { --s: 5.25rem; }
+.ok-work .ok-logo > img { width: 100%; height: 100%; object-fit: contain; }
+/* One without a ground of its own that is only seen over a light one, or over a dark one. */
+.ok-work .ok-logo[data-on="light"] { padding: 8%; background: var(--ok-logo-ground); }
+.ok-work .ok-logo[data-on="dark"] { padding: 8%; background: var(--ok-fg); }
+[data-ok-mode="dark"] .ok-work .ok-logo[data-on="dark"] { padding: 0; background: none; }
+.ok-work .ok-logo.is-none { background: var(--c, var(--ok-accent)); color: var(--i, var(--ok-on-accent)); font: 780 calc(var(--s) * 0.56) / 1 var(--ok-font); letter-spacing: -0.02em; word-spacing: 0; }
+
 /* ── The work: whole, in rows of one height that fill the width ─────────── */
 .ok-work .ok-shot { display: block; width: 100%; height: auto; background: var(--ok-surface-2); object-fit: contain; }
 .ok-work .ok-shot.is-none { display: grid; align-content: end; padding: 0.75rem; color: var(--ok-fg-2); font-size: var(--ok-t-body); }
@@ -21,6 +33,9 @@
 .ok-work .ok-wall .ok-shot { aspect-ratio: var(--r); height: auto; }
 .ok-work .ok-wall b { display: block; margin-top: 0.625rem; font-size: var(--ok-t-lead); font-weight: 660; line-height: 1.25; letter-spacing: -0.008em; overflow-wrap: anywhere; }
 .ok-work .ok-wall small { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.1875rem; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.3; }
+/* In a very narrow one there is only room for the words. */
+.ok-work .ok-wall > li { container: ok-tile / inline-size; }
+@container ok-tile (max-width: 6.5rem) { .ok-work .ok-wall small > .ok-face { display: none; } }
 .ok-work .ok-wall a:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
 .ok-work .ok-wall a:hover .ok-shot { outline: 2px solid var(--ok-accent); outline-offset: 2px; }
 @media (min-width: 105rem) { .ok-work .ok-wall { --rh: 14.6875rem; } .ok-work .ok-wall small { font-size: var(--ok-t-lead); } }
