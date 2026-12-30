@@ -18,18 +18,6 @@ export function permitValues(permits, { target, thing: id, actions, scope, clien
   return thing ? actions.map((action) => ({ thing, action, value: give ? union(valueOf(permits, target, thing, action).value, chosen) : chosen })) : [];
 }
 
-/** What stops being possible in Plane is asked in three steps, so an answer that is lost can be checked afterwards. */
-async function leave(send, { person, me, local }) {
-  const off = () => send(...order("desactivar", { user_id: person.id }));
-  if (local) return off();
-  const ready = await send(URLS.departures, { user_id: person.id });
-  if (!good(ready)) return ready;
-  if (ready.body?.baja?.estado !== "preparada" || ready.body.baja.actor !== me.id) return wrong("departure");
-  const done = await off();
-  if (!good(done) || typeof done.body?.resultado !== "boolean") return done;
-  const sent = await send(`${URLS.departures}/${ready.body.baja.id}/confirmar`, {}).catch(() => null);
-  return { ...done, note: good(sent) && sent.body?.baja?.estado === "hecha" ? null : "departure" };
-}
 async function comeBack(send, { person }) {
   const open = person.departures.find((row) => person.blocked && ["preparada", "enviando", "desconocida", "no_aplicada", "rechazada"].includes(row.estado));
   if (open) {
@@ -78,7 +66,7 @@ export const ACTIONS = {
   factor: { ask: ({ person, required }) => [URLS.factor, { user_id: person.id, required }, "PUT"], undo: ({ person, required }) => ["factor", { person, required: !required }],
     needs: "factor", left: ({ person, required }) => ({ people }) => people.find((one) => one.id === person.id)?.required === required },
   type: { ask: ({ person, type }) => [URLS.membership, { user_id: person.id, member_type: type }, "PUT"], missing: ({ person, type }) => (!type ? "type" : type === person.type ? "same" : null) },
-  off: { run: leave, left: ({ person }) => ({ people }) => people.find((one) => one.id === person.id)?.status === "out" }, on: { run: comeBack, left: ({ person }) => ({ people }) => ["in", "waiting", "none"].includes(people.find((one) => one.id === person.id)?.status) },
+  off: { ask: ({ person }) => order("desactivar", { user_id: person.id }), left: ({ person }) => ({ people }) => people.find((one) => one.id === person.id)?.status === "out" }, on: { run: comeBack, left: ({ person }) => ({ people }) => ["in", "waiting", "none"].includes(people.find((one) => one.id === person.id)?.status) },
   departure: { ask: ({ row, me }) => [`${URLS.departures}/${row.id}/${{ reactivada: "recuperada", verificar_bff: "comprobar" }[row.estado] ?? (row.estado === "preparada" && row.actor === me.id ? "confirmar" : "reintentar")}`, {}] },
   link: { ask: ({ person, subject, issuer }) => order("enlazar", { issuer, subject: subject.trim().toLowerCase(), plane_user_id: person.id, nombre: person.name }), missing: ({ subject }) => (isUuid(subject?.trim().toLowerCase()) ? null : "subject") },
   unlink: { ask: ({ person }) => order("retirar", { issuer: person.link.issuer, subject: person.link.subject, user_id: person.id, generation: person.link.generation }) },

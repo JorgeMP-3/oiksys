@@ -29,7 +29,7 @@ export function largeProject(size, mine = [], open = size) {
 export async function inventedPlane(t, { workspace = "demo", people = [], projects, perMinute = 60, now = Date.now, builds = null }) {
   const asked = [], dead = new Set(), counted = new Map();
   /** `fault(request)`: for one request, a status, `hang` or `garbage` instead of its answer; `lost`, it does what it is asked and does not answer. `before(request)`: something that happens in Plane just before it, and `after(request)`, between what it does or reads and its answer. */
-  const plane = { asked, projects, dead, fault: () => null, before: () => {}, after: () => {}, most: 0, workspace };
+  const plane = { asked, projects, people, dead, fault: () => null, before: () => {}, after: () => {}, most: 0, workspace };
   let open = 0;
   let changes = 0;
   function answer(path, query, key, change, method) {
@@ -40,6 +40,10 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     counted.set(key, [...recent, now()]);
     if (recent.length >= perMinute) return [429, { detail: "Request was throttled.", error_code: 5900 }];
     if (path === "/api/v1/users/me/") return [200, { id: person.id, email: person.email, display_name: person.name }];
+    if (path === "/api/v1/workspaces/" + workspace + "/members-lite/" && method === "GET") {
+      const results = people.map(({ id, email, active = true }) => ({ id, email, is_active: active }));
+      return [200, { results, next_page_results: false, total_count: results.length }];
+    }
     const [, , built, part] = builds ? /^\/api\/v1\/workspaces\/([^/]+)\/projects\/(?:([^/]+)\/(labels\/)?)?$/.exec(path) ?? [] : [];
     if (builds && method === "POST" && path.endsWith("/projects/")) { const id = uuid(5, ++changes); projects[id] = { members: { [person.id]: 20 }, tasks: [], labels: {}, short: change.identifier }; return [201, { id, ...change }]; }
     if (built && part && method === "POST") { const id = uuid(6, ++changes); projects[built].labels[change.name] = id; return [201, { id }]; }
