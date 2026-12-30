@@ -11,16 +11,18 @@ const whole = (value) => Number.isSafeInteger(value) && value >= 0, moment = (va
 const words = (value) => typeof value === "string" && value.trim() !== "";
 // A character that is not seen, or that turns the line round, could make a text say something else.
 const clean = (value) => value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim(), lines = (value) => value.replace(/[^\P{Cc}\n]|\p{Cf}/gu, " ");
+/** A name of the program, and who it is here, for their face: `{ name, id, photo }`. */
+const whoOf = (one) => ({ name: clean(one.name), id: words(one.id) ? one.id : null, photo: words(one.photo?.src) ? one.photo : null });
 const invalid = () => { throw Object.assign(new Error("proposals_invalid"), { status: 502 }); };
 
 function partOf(part, waits) {
   const { client, things, items, text, without, state, made, outcome, reason } = part ?? {};
   if (client !== null && !(words(client?.id) && words(client.name)) || !whole(things) || !things
-    || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && Array.isArray(one.labels) && (one.due === null || words(one.due))))
+    || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due))))
     || without !== null && !Array.isArray(without) || text !== null && typeof text !== "string"
     || (waits ? !client || !items : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
   return { client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
-    items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(clean), labels: one.labels.map(clean), due: one.due })) ?? null,
+    items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due })) ?? null,
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
 
@@ -29,16 +31,16 @@ export function changeRows(body) {
   if (!Array.isArray(body?.proposals)) invalid();
   return body.proposals.map((one) => {
     const waits = one?.state === "prepared";
-    if (!words(one?.id) || !words(one.operation) || !words(one.program) || !STATES.includes(one.state) || !moment(one.at) || waits && !words(one.seen) || !Array.isArray(one.parts) || !one.parts.length) invalid();
-    const parts = one.parts.map((part) => partOf(part, waits)), kind = kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
+    if (!words(one?.id) || !words(one.operation) || !words(one.program) || !STATES.includes(one.state) || !moment(one.at) || waits && !words(one.seen) || !Array.isArray(one.parts) || !one.parts.length || !waits && !(moment(one.yes_at) && moment(one.begins_at))) invalid();
+    const parts = one.parts.map((part, n) => ({ n, ...partOf(part, waits) })), kind = kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
     const over = one.state === "ended", good = over && parts.every((part) => part.state === "done" && part.outcome?.every((what) => what === "done")), running = one.state === "approved";
     const names = [...new Set(parts.map(({ client }) => client?.name).filter(Boolean))], ids = new Set(parts.map(({ client }) => client?.id ?? null));
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true;
-    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), ids.size), at: one.at, icon: "task", label: disabled ? T.off.label(leaves) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
+    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), ids.size, all), at: one.at, icon: "task", label: disabled ? T.off.label(leaves) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
       context: [waits ? kind.things(all) : kind.made(made, all), T.list(names)].filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
-      list: { state: one.state, seen: one.seen ?? null, operation: one.operation, leaves, disabled, parts, all, made, good } });
+      list: { state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, leaves, disabled, parts, all, made, good } });
   });
 }
 
@@ -54,6 +56,8 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
   const listeners = new Set(), busy = new Set(), problems = new Map(), tell = () => { for (const one of listeners) one(); };
   let timer = null, since = 0, before = false;
   const load = () => home.load("changes"), stateOf = (key) => home.find(key)?.list.state;
+  /** Until it begins, its person can take the yes back. The page only shows it: who decides is the server. */
+  const holds = ({ list }) => list.state === "approved" && Date.parse(list.begins) > now();
   /** The yes is for what is on the screen (`seen`). Whatever is answered, or nothing, the list is read again, and that is what is shown. */
   async function decide({ key, id, list }, decision) {
     if (busy.has(key)) return;
@@ -65,6 +69,9 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
         await load();
         // If the company has turned the program off, the list that has just been read says it.
         if (!good && stateOf(key) === "prepared" && !home.find(key).list.disabled) problems.set(key, answer?.status === 409 ? "changed" : "unsent");
+      } else if (decision === "undo") {
+        await load();
+        if (!good && stateOf(key) === "approved") problems.set(key, answer?.status === 409 ? "begun" : "unsent");
       } else if (good || answer?.status === 404) await home.finished(key, decision === "read" ? "seen" : good ? "proposalDiscarded" : "proposalGone");
       else problems.set(key, "unsent");
     } finally { busy.delete(key); tell(); }
@@ -78,5 +85,5 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
     since ||= now();
     timer = wait(async () => { if (!away()) await Promise.resolve(load()).catch(() => {}); timer = null; follow(); }, now() - since < FIRST ? SOON : CALM);
   }
-  return { decide, follow, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
+  return { decide, follow, holds, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
 }

@@ -4,7 +4,6 @@ import { agentDoor, connected, ContextError, fail } from "./context.mjs";
 import { programs, programState, requireProgram } from "./agent-programs.mjs";
 import { INSTALLED } from "./modules.mjs";
 import { clientCalled, inputOf, resultOf } from "./app-read-schema.mjs";
-import { proposalsFor, mayPropose } from "./task-proposals.mjs";
 
 const LIST = "/internal/app-reads/v1/list";
 const READ = "/internal/app-reads/v1/read";
@@ -19,6 +18,12 @@ export function ordered(value) {
 }
 
 const permitted = (who, op) => who?.role && who.permisos[op.dueno]?.leer && who.permisos.clientes?.leer;
+/** Whether this person may leave this change prepared with this connection: the permission for it, and a connection that can write. A read needs neither. */
+export function mayPropose(who, op, one) {
+  if (op.tipo !== "accion") return true;
+  const grant = who?.permisos[op.dueno]?.[op.permission];
+  return one.areas.mcp === "write" && who?.permisos.mcp?.editar === "*" && (grant === "*" || Array.isArray(grant) && grant.length > 0);
+}
 
 // What each installed program offers to the agent of a person: what it reads (`reads`) and the changes that it only prepares (`actions`).
 function catalogue(signer) {
@@ -51,9 +56,6 @@ export class AppReads {
     Object.assign(this, catalogue(signer));
   }
 
-  /** Every change that can be prepared: the two of a task, which are written here, and the ones that each program declares. */
-  changes() { return [...proposalsFor(this.reads), ...this.actions.values()]; }
-
   // The portal is updated before its applications. While the installed declarations
   // still have their original order, carry over only exact matches from that portal.
   async prepare() {
@@ -73,7 +75,7 @@ export class AppReads {
     return this.context.permissions.snapshot(async tx => {
       const who = await this.context.permissions.person(person, tx);
       const grants = await tx.query("SELECT connection_id, generation, stamp FROM oiksys_app_read_grants WHERE person_id=$1", [person]);
-      const choices = [...this.reads.values(), ...this.changes()];
+      const choices = [...this.reads.values(), ...this.actions.values()];
       return (one, may) => choices.flatMap(op => {
         const allowed = grants.some(g => g.connection_id === one.id && g.generation === one.agents_generation && g.stamp === op.stamp);
         const available = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op) && mayPropose(who, op, one);
@@ -120,7 +122,7 @@ export class AppReads {
 
   async consent(personId, attempt, allow) {
     const { id, stamp } = attempt;
-    const choices = attempt.proposal ? this.changes() : [...this.reads.values()];
+    const choices = [...(attempt.proposal ? this.actions : this.reads).values()];
     const op = choices.find(one => one.stamp === stamp) ?? hidden();
     const person = await personId() ?? fail(403, "forbidden");
     if (!allow) {
@@ -187,7 +189,6 @@ export class AppReads {
     if (this.#calls.get(claims.jti) !== call) hidden();
     return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" },
       authorization_version: claims.authorization_version, valid_until: new Date(claims.exp * 1000).toISOString(),
-      ...(call.preparing ? { preparing: call.preparing } : {}),
       agents_generation: call.given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
   }
@@ -213,7 +214,7 @@ export class AppReads {
           }
           return listed;
         };
-        return { operations: await available(this.reads.values()), changes: await available(this.changes()) };
+        return { operations: await available(this.reads.values()), changes: await available(this.actions.values()) };
       });
       this.check({ given });
       return disabled.size ? { ...found, disabled: [...disabled] } : found;
@@ -242,26 +243,18 @@ export class AppReads {
     } finally { this.#calls.delete(claims.jti); }
   }
 
-  async read(given, preparing, previousVersion) {
+  async read(given) {
     await this.active({ given });
-    const op = this.reads.get(given.operation);
-    // Only the portal's proposal path supplies preparation details, never an agent input.
-    const call = { given, op, preparing };
+    const op = this.reads.get(given.operation), call = { given, op };
     const clients = await this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
       const allowed = await this.access(tx, call);
       if (!allowed.length) hidden();
-      call.programVersion = await requireProgram(tx, op.dueno, previousVersion);
+      call.programVersion = await requireProgram(tx, op.dueno);
       return allowed;
     });
     this.check(call);
-    const result = await this.ask(call, clients, op.url, null, async response => {
-      if (preparing && response.status === 403) {
-        await response.body?.cancel();
-        hidden();
-      }
-      return resultOf(response, op, clients);
-    });
+    const result = await this.ask(call, clients, op.url, null, response => resultOf(response, op, clients));
     await this.active(call);
     await this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);

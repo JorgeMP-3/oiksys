@@ -7,6 +7,29 @@ const called = (name, other) => (name ? `«${name}»` : other);
 
 // What each change is called. One that is not here has the last ones: any program can declare its own.
 const KINDS = {
+  // `each`: one thing in each part, so the ones of a client are one list, and each one says what became of it.
+  "plane-tasks.finish": {
+    each: true, label: "Tareas para terminar",
+    title: (name, _clients, n) => (n === 1 ? `Terminar ${called(name, "una tarea")}` : `Terminar ${n} tareas`),
+    things: (n) => count(n, "tarea", "tareas"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "tarea terminada", "tareas terminadas"),
+    yes: (n) => (n === 1 ? "Terminar la tarea" : `Terminar las ${n} tareas`),
+    will: (n, where) => `Al decir que sí, ${n === 1 ? "la tarea queda terminada" : `las ${n} tareas quedan terminadas`}${where} para todo el equipo, con tu nombre. Si hace falta, se ${n === 1 ? "vuelve" : "vuelven"} a abrir allí.`,
+    doing: (made, all) => `Terminando las tareas: ${made} de ${all}.`,
+    done: (n, where) => (n === 1 ? `Hecho. La tarea está terminada${where}.` : `Hecho. Las ${n} tareas están terminadas${where}.`),
+    part: (made, all) => (made ? `${made === 1 ? "Se ha terminado 1 tarea" : `Se han terminado ${made} tareas`} de ${all}. Aquí ves cuáles.` : "No se ha terminado ninguna tarea."),
+    outcomes: { done: "Terminada", differs: "Terminada", unknown: "No se sabe si se terminó. Míralo antes de repetirla", none: "Sin terminar" },
+  },
+  "plane-tasks.handover": {
+    each: true, label: "Tareas para pasar", to: (name) => `Para ${name}`,
+    title: (name, _clients, n) => (n === 1 ? `Pasar ${called(name, "una tarea")}` : `Pasar ${n} tareas`),
+    things: (n) => count(n, "tarea", "tareas"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "tarea pasada", "tareas pasadas"),
+    yes: (n) => (n === 1 ? "Pasar la tarea" : `Pasar las ${n} tareas`),
+    will: (n, where) => `Al decir que sí, ${n === 1 ? "la tarea deja de ser tuya y pasa" : `las ${n} tareas dejan de ser tuyas y pasan`}${where} a quien ves aquí, con tu nombre.`,
+    doing: (made, all) => `Pasando las tareas: ${made} de ${all}.`,
+    done: (n, where) => (n === 1 ? `Hecho. La tarea ya es de esa persona${where}.` : `Hecho. Las ${n} tareas ya son de quien ves aquí${where}.`),
+    part: (made, all) => (made ? `${made === 1 ? "Se ha pasado 1 tarea" : `Se han pasado ${made} tareas`} de ${all}. Aquí ves cuáles.` : "No se ha pasado ninguna tarea."),
+    outcomes: { done: "Pasada", differs: "Pasada", unknown: "No se sabe si se pasó. Míralo antes de repetirla", none: "Sigue siendo tuya" },
+  },
   "plane-tasks.copy": {
     label: "Copia preparada",
     title: (name, n) => phrase`Copiar ${called(name, "una pieza")} a ${n} ${n === 1 ? phrase`cliente` : phrase`clientes`}`,
@@ -51,6 +74,8 @@ export default catalogue({
   },
   // The company can turn a program off for every agent. What was prepared is seen, and nobody can say yes to it.
   off: { label: (program) => `${program ?? "Programa"} desactivado para agentes`, note: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes. La lista queda pendiente hasta que caduque.` },
+  // The yes is already kept. For a few seconds nothing begins, and it can be taken back.
+  held: "Has dicho que sí. Empieza dentro de un momento.", undo: "Deshacer",
   alone: "Puedes cerrar esta página: sigue sin ti.",
   states: { done: "Hecho", stopped: "Parado", stopping: "Comprobando", waiting: "En marcha", next: "En espera" },
   // Why it waits, and it goes on by itself.
@@ -59,12 +84,13 @@ export default catalogue({
   stops: {
     client: phrase`Ya no tienes permiso para esto en ${agree("este", "esta")} cliente, así que no se ha seguido.`, access: "Ya no tienes el permiso, o el agente ya no está conectado, así que no se ha seguido.",
     program_off: (program) => `La empresa desactivó ${program ?? "este programa"} para los agentes y no se ha podido terminar en un día.`, late: "No se ha podido terminar en un día.", unavailable: (program) => `${program ?? "El programa"} no ha respondido en un día.`, no_key: (program) => `Tu cuenta${program ? ` de ${program}` : ""} ha estado un día sin conectar.`,
-    changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,
+    cannot_receive: "Esa persona ya no puede recibirla.", changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,
   },
   again: "Para lo que falta, pide a tu agente que lo prepare otra vez solo con eso.",
   discard: "Descartar", understood: "Entendido", busy: "Un momento…",
   problems: {
     changed: "Algo ha cambiado desde que lo abriste, y no se ha hecho nada. Esto es lo que hay ahora: míralo antes de decidir.",
+    begun: "Ya había empezado, así que no se ha podido deshacer. Esto es lo que hay.",
     unsent: "No se sabe si ha llegado tu respuesta. Puedes repetirla: nada se hace dos veces.",
   },
 });

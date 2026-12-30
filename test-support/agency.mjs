@@ -5,7 +5,7 @@ import { cafe, bookshop, memberThere, ownerThere } from "./company-with-tasks.mj
 import { connector } from "./connected-agents.mjs";
 import { task, uuid } from "./invented-plane.mjs";
 
-export const APP = "plane-tasks", COPY = "plane-tasks.copy@1", workshop = uuid(3, 3), stranger = uuid(2, 9);
+export const APP = "plane-tasks", COPY = "plane-tasks.copy@1", FINISH = "plane-tasks.finish@2", HAND = "plane-tasks.handover@2", workshop = uuid(3, 3), stranger = uuid(2, 9);
 export const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_mateo" }, { id: stranger, name: "Iria", email: "iria@example.test", key: "plane_api_iria" }];
 export const PIECE = `${bookshop}.${uuid(7, 50)}`;
 const labels = (kind) => ({ "Sale en: web": uuid(kind, 2), "Sale en: escaparate": uuid(kind, 3) });
@@ -40,15 +40,15 @@ export async function agency(t, start, options = {}) {
   const set = async (changes) => { const { version } = yes(await owner.api("/api/admin/permisos")); yes(await owner.api("/api/admin/permisos", "PUT", { version, changes })); };
   const client = async (name, plane_project_id) => yes(await owner.api("/api/admin/client-registry", "POST", { name, plane_project_id })).id;
   const [a, b, c] = [await client("Tejados Alameda", bookshop), await client("Cubiertas Benimar", cafe), await client("Canalones Cierzo", workshop)];
-  await set([owner, member].flatMap(({ id }) => [grant(id, "*"), grant(id, "*", "leer", "clientes"), grant(id, "*", "crear"), grant(id, "*", "pasar"), grant(id, "*", "editar", "mcp")]));
-  /** Connects the Plane of somebody and an agent of theirs, and allows both the list and the copies. */
+  await set([owner, member].flatMap(({ id }) => [grant(id, "*"), grant(id, "*", "leer", "clientes"), grant(id, "*", "crear"), grant(id, "*", "pasar"), grant(id, "*", "terminar"), grant(id, "*", "editar", "mcp")]));
+  /** Connects the Plane of somebody and an agent of theirs, and allows the list and every change. */
   const connect = async (who, person) => {
     yes(await owner.api(`/api/tareas/_key/people/${who.id}`, "PUT", { account: person.email }));
     yes(await who.api("/api/tareas/_key/me", "PUT", { key: person.key }));
     const agent = await wire.connect(company.db, who.id);
     agent.areas.mcp = "write";
     const { reads, proposals } = yes(await who.api("/api/bff/v1/agents")).agents.find(({ id }) => id === agent.id), copy = proposals.find(({ id }) => id === COPY);
-    for (const [kind, one] of [["reads", reads.find(({ id }) => id === "plane-tasks.mine@1")], ["proposals", copy]]) yes(await who.api(`/api/bff/v1/agents/${agent.id}/${kind}/${one.stamp}`, "PUT"));
+    for (const [kind, one] of [["reads", reads.find(({ id }) => id === "plane-tasks.mine@1")], ...proposals.map((one) => ["proposals", one])]) yes(await who.api(`/api/bff/v1/agents/${agent.id}/${kind}/${one.stamp}`, "PUT"));
     return Object.assign(agent, { consent: `/api/bff/v1/agents/${agent.id}/proposals/${copy.stamp}` });
   };
   const agent = await connect(member, people[1]);
