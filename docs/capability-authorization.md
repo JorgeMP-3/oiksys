@@ -85,6 +85,8 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `PUT /api/bff/v1/agents/{id}/proposals/{stamp}`, `DELETE /api/bff/v1/agents/{id}/proposals/{stamp}` | Own session, origin and CSRF. Separate consent per proposal type and connection | `agents` |
 | `GET /api/bff/v1/task-proposals` | Own pending proposals with live access | `task-proposals` |
 | `POST /api/bff/v1/task-proposals` | Own session, origin and CSRF. Approval needs both grants and current task permissions | `task-proposals` |
+| `GET /api/bff/v1/proposals` | **Own data**: the lists that one's own agents prepared. One that waits is only there while every client, permission and consent it needs is live. Of one that was approved, nothing of a client that the person no longer has | `proposals-company` |
+| `POST /api/bff/v1/proposals` | Own session, origin and CSRF. The yes asks for all of it again, and for what was on the screen | `proposals-company` |
 | `GET /api/bff/v1/agents`, `DELETE /api/bff/v1/agents/{id}` | **Own data**. The connector refuses one that is not of that person | `agents` |
 | `GET /api/bff/v1/clients/{client}/context`, `PUT /api/bff/v1/clients/{client}/context/{id}`, `POST /api/bff/v1/clients/{client}/context/{id}/confirm`, `DELETE /api/bff/v1/clients/{client}/context/{id}` | **Team**, with `clientes · leer` and `context · leer` on that client. Writing, confirming and deleting ask for more, again inside the transaction ([who may](contracts/oiksys-context-v1.md#who-may)) | `context` |
 | `GET /api/bff/v1/context-changes` | **Own data**, for the team: the texts that this person wrote and somebody else changed, only of the clients where they have the two permissions of the row above now | `context` |
@@ -108,6 +110,7 @@ All need **service**. The scopes are written in the private file of `OIKSYS_PERM
 | `GET /internal/permisos/v1/agentes/{agent_id}` | `apps`, the same | `permissions` |
 | `PUT /internal/permisos/v1/agentes/{agent_id}` | `agent_subjects: "write"`, only for the service `agente` | `permissions` |
 | `POST /internal/app-reads/v1/list` | Only `mcp` with `apps:read`. Only operations permitted now for that connection | `app-reads` |
+| `POST /internal/proposals/v1/prepare` | Only `mcp` with `apps:propose`, a write connection, the consent for that change, and its person with every permission that its card asks for in each client that is named | `proposals-company` |
 | `POST /internal/task-proposals/v1/finish` | Only `mcp` with `apps:propose`, a write connection, both consents and access to finish that task | `task-proposals` |
 | `POST /internal/task-proposals/v1/handover` | Only `mcp` with `apps:propose`, a write connection, both consents and permission to hand that task to the named person | `task-proposals` |
 | `POST /internal/app-reads/v1/read` | Only `mcp` with `apps:read`. Live connection and consent, team, role, `mcp`, `clientes` and application read permissions. Recorded before delivery | `app-reads` |

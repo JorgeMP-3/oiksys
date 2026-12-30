@@ -84,6 +84,8 @@ async function withTasks(t, start, beside) {
       const { pathname, search } = new URL(url);
       return wire.gateway ? wire.gateway(app.own + pathname + search, options) : fetch(app.own + pathname + search, options);
     };
+    // To the program directly, as only its gateway can.
+    if (wire) wire.gate = (path, options) => fetch(app.own + path, options);
     /** What the connector asks for when an agent prepares a change that a program declares. */
     const prepare = async (connection, input, operation = "plane-tasks.copy@1") => {
       const response = await fetch(portal + "/internal/proposals/v1/prepare", { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },

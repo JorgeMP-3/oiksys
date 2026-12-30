@@ -123,10 +123,10 @@ export class Proposals {
     const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id", [reads.clientes.filter(id => listed.has(id))]);
     return rows.map(row => ({ ...row, project: reads.proyectos?.[row.id] ?? null, does: does.has(row.id) }));
   }
-  /** The clients of a list as they are now, by identifier, only if each one is still as it was when it was prepared. */
-  async still(tx, person, op, named) {
+  /** The clients of a list as they are now, by identifier, only if each one is still as it was when it was prepared. With `reading`, also where they may only read. */
+  async still(tx, person, op, named, reading = false) {
     const now = new Map((await this.clients(tx, person, op)).map(one => [one.id, one]));
-    return new Map(named.flatMap(({ id, project, does }) => (now.has(id) && now.get(id).project === project && (now.get(id).does || !does) ? [[id, now.get(id)]] : [])));
+    return new Map(named.flatMap(({ id, project, does }) => (now.has(id) && now.get(id).project === project && (reading || now.get(id).does || !does) ? [[id, now.get(id)]] : [])));
   }
 
   // ---- Preparing
@@ -244,7 +244,7 @@ export class Proposals {
     const parts = await tx.query("SELECT * FROM oiksys_proposal_parts WHERE proposal_id=$1 ORDER BY n", [row.id]), waits = row.result === "prepared";
     const open = waits ? await this.#open(tx, active, row) : null, op = this.reads.actions.get(row.operation);
     if (waits && !open) return null;
-    const clients = open?.clients ?? (op ? await this.still(tx, row.person_id, op, JSON.parse(row.named)) : new Map()), one = active.find(({ id }) => id === row.connection_id);
+    const clients = open?.clients ?? (op ? await this.still(tx, row.person_id, op, JSON.parse(row.named), true) : new Map()), one = active.find(({ id }) => id === row.connection_id);
     const shown = { id: row.id, operation: row.operation, purpose: op?.purpose ?? null, program: row.program, verified: Boolean(one?.verified) && one.program === row.program,
       at: iso(row.made), state: row.result, leaves: op?.program ?? null, undo: op?.undo ?? false,
       parts: parts.map(part => {

@@ -58,6 +58,8 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const response = await fetch(url, { headers, signal });
     // Of the credential of this application, it is a fault. Of the pass, it ran out on the way.
     if ([401, 403].includes(response.status)) throw new Refused(response.status, response.status === 403 ? "forbidden" : headers.authorization ? "authentication_required" : "expired");
+    // Only an agent is told that it has asked too much.
+    if (response.status === 429) throw new Refused(429, "try_later");
     if (!response.ok) throw Error();
     return response.json();
   }
@@ -287,8 +289,9 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const from = { ...taskNamed(item, who), ask: asker(who.token), end: AbortSignal.timeout(READ) }, may = await canCreate(who);
     if (copies.some(({ client }) => client === from.client)) throw new Refused(409, "same_client");
     if (copies.some(({ client }) => !may.has(client))) throw new Refused(404, "not_found");
-    const first = await making.original(from, account.account).catch(busy);
-    const all = await Promise.all(copies.map((copy) => making.planned(copy, first, { from, item, account: account.account, place: { client: copy.client, project: may.get(copy.client), ask: from.ask, end: from.end } }))).catch(busy);
+    // An agent is not told to wait here, as a page is: it asks its person, and that needs to know why.
+    const later = (error) => { throw error.busy ? new Refused(429, "try_later") : error; }, first = await making.original(from, account.account).catch(later);
+    const all = await Promise.all(copies.map((copy) => making.planned(copy, first, { from, item, account: account.account, place: { client: copy.client, project: may.get(copy.client), ask: from.ask, end: from.end } }))).catch(later);
     return { operation: COPY, subject: all[0].subject, parts: all.map(({ parts: items, text, without }, n) => ({ client: { id: copies[n].client }, do: { item, ...copies[n] }, items, text, without })) };
   }
   const busy = (error) => { throw error.busy ? new Refused(503, "too_many") : error; };

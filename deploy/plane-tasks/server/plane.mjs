@@ -44,10 +44,10 @@ const endOf = ({ id, name, state, completed_at: at }) => ({ id, name: String(nam
 
 /** What Plane answered, once it is known that it was Plane. `code`, only when the way out answered instead of it. */
 function bodyOf({ status, code, body }) {
+  // `busy`: with this key nothing else is admitted for a while, neither by Plane nor by the way out.
+  if (status === 429) throw Object.assign(new Missing("unread"), { busy: true });
   if (code) missing(["no_key", "forbidden"].includes(code) ? code : "unread");
   if ([401, 403, 404].includes(status)) missing("outside");
-  // `busy`: with this key nothing else is admitted for a while.
-  if (status === 429) throw Object.assign(new Missing("unread"), { busy: true });
   if (status !== 200) missing("unread");
   return body;
 }

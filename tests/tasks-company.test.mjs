@@ -214,7 +214,7 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
   const path = await taskConsent(member, mine);
   const hidden = { status: 404, body: { error: { code: "not_found" } } };
   assert.deepEqual(await readApp(mine), hidden);
-  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [] } });
+  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [], changes: [] } });
   assert.equal((await owner.api(path, "PUT")).status, 404);
   assert.equal((await member.api(path, "PUT", undefined, { "x-csrf-token": "bad" })).status, 403);
   assert.equal((await member.api(path.slice(0, -2) + "xx", "PUT")).status, 404);
@@ -239,7 +239,7 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
     assert.equal((await afterRestart()).allowed, false);
   } finally { INSTALLED.set(APP, app); }
   assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [
-    { id: "plane-tasks.mine@1", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", inputs: [] }] } });
+    { id: "plane-tasks.mine@1", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", inputs: [] }], changes: [] } });
   assert.deepEqual((await listReads(other)).body.operations, []);
   assert.deepEqual(await readApp(other), hidden);
   assert.deepEqual(await readApp(theirs), hidden);
@@ -271,7 +271,7 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
   await db.run("ALTER TABLE oiksys_app_reads DROP CONSTRAINT full_disk");
   assert.equal((await member.api(path, "DELETE")).status, 200);
   assert.deepEqual(await readApp(mine), hidden);
-  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [] } });
+  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [], changes: [] } });
 });
 
 test("a withdrawal while waiting for Plane stops the whole answer, even its size", async t => {
