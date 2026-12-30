@@ -2,13 +2,14 @@
 // says what each one is; here it is only drawn (pieces.css).
 import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
-import { face, given } from "./faces.js";
+import { face } from "./faces.js";
+import { vars } from "./set-vars.js";
 import { plain } from "./work-controls.js";
 import T from "./es-work.js";
 
 // Nothing is so wide or so tall that it takes a row alone or cannot be seen: beyond this it has ground at its sides.
 const LEAST = 0.45, MOST = 2.6, SQUARE = 1;
-const ratio = (picture) => given({ "--r": (picture ? Math.min(MOST, Math.max(LEAST, picture.width / picture.height)) : SQUARE).toFixed(4) });
+const ratio = (picture) => vars({ "--r": (picture ? Math.min(MOST, Math.max(LEAST, picture.width / picture.height)) : SQUARE).toFixed(4) });
 
 /** A picture, or its frame when it has none. `whole`: the large file, where it is what leads. */
 export const shot = (picture, { whole = false } = {}) => (picture

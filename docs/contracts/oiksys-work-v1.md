@@ -268,7 +268,7 @@ The block of `interfaz.cliente` can bring, beside `items`, the pieces of that cl
 [Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour and who noted it.
 
 **What is drawn today:** Inicio draws all of it: the item that leads and the list with their picture, their hour or their day, the hours of today, and what was
-done since yesterday. An item whose hour is still to come does not wait for anybody: it is in the day, and it is not counted.
+done since yesterday. The page of a client draws its lead, its pieces with who did what came last, and what comes next. An item whose hour is still to come does not wait for anybody: it is in the day, and it is not counted.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
