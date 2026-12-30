@@ -1,7 +1,7 @@
 // The way out of one installed application (docs/contracts/oiksys-way-out-v1.md): the only program that goes to the address that
 // whoever installed it accepted, with the key of the person who is asking. The application asks here and never has a key.
 // Nothing of a request goes to the output, and neither does an error of the outside.
-import { createPublicKey, verify } from "node:crypto";
+import { createHash, createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { companyReader } from "./company.mjs";
 
@@ -21,6 +21,12 @@ const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 function routesOf(declared, workspace) {
   return declared.map(({ metodo, ruta, accion, campos }) => ({ method: metodo, action: accion, fields: campos, path: new RegExp("^" + ruta.split("/").map((piece) =>
     piece === "{espacio}" ? workspace : piece === "{proyecto}" ? "(?<project>[A-Za-z0-9_-]{1,64})" : piece === "*" ? "[A-Za-z0-9_-]{1,64}" : piece.replace(/[^\w-]/g, "\\$&")).join("/") + "$") }));
+}
+/** What a declared change may ask outside while it is prepared and while it is done (docs/contracts/oiksys-proposals-v1.md): the whole route and the whole query. */
+function cardOf({ salida }, workspace) {
+  const query = (text) => new RegExp("^" + text.split(/(\{n\}|\{id\})/).map((piece) => (piece === "{n}" ? "(?:[0-9]|[1-3][0-9])" : piece === "{id}" ? "(?<id>[0-9a-f]{32}(?::|%3A)[0-9]{1,3})" : RegExp.escape(piece))).join("") + "$");
+  const some = (when) => routesOf(salida[when], workspace).map((one, n) => ({ ...one, query: query(salida[when][n].query ?? ""), fields: salida[when][n].campos }));
+  return { prepare: some("prepare"), do: some("do") };
 }
 /** So many at a time; the rest wait in the order they came. */
 function gate(most) {
@@ -70,6 +76,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   const taskRead = operations.find(op => op.id + "@" + op.version === TASKS)?.salida;
   const permitsList = taskRead?.metodo === "GET" && taskRead.accion === "leer" && taskRead.maxPages === 40
     && taskRead.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + taskRead.query === LIST;
+  const cards = new Map(operations.filter((op) => op.tipo === "accion" && op.salida).map((op) => [op.id + "@" + op.version, cardOf(op, new URL(address).pathname.slice(1))]));
   const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), accepted = new URL(address), own = salida.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
   const origin = accepted.origin, routes = routesOf(salida.rutas, own ? accepted.pathname.slice(1) : ""), { cabecera, quien, crear, pasos } = salida.clave;
   const files = new Map(FILES.map(([name, type, body]) => [name === "page.html" ? "" : name, { type, body: body.replace("{{application}}", application) }]));
@@ -101,6 +108,24 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       no(401, "authentication_required");
     }
     if (claims.member_type !== "team") no(403, "forbidden");
+    if (["agent", "approved"].includes(claims.canal)) {
+      // An agent reads its list or prepares a change. What its person approved is asked for by the portal, one part with each pass.
+      const does = claims.canal === "approved", list = !does && claims.operation === TASKS;
+      if (!(list ? permitsList && application === "plane-tasks" : cards.has(claims.operation)) || audience !== application
+          || !UUID.test(claims.connection_id) || !UUID.test(claims.jti) || claims.herramienta !== undefined || claims.intento !== undefined
+          || claims.approved_item !== undefined || claims.approved_receiver !== undefined
+          || (does ? !UUID.test(claims.approval) || !UUID.test(claims.approved_part) : claims.approval !== undefined || claims.approved_part !== undefined)
+          || !(req.method === "GET" && req.url === "/_account" || req.url.startsWith("/out/") && (does || req.method === "GET"))) no(403, "forbidden");
+      // A single budget per live call, even if the same signature is written another way.
+      if (claims.exp * 1000 <= now()) no(401, "authentication_required");
+      const prior = calls.get(claims.jti);
+      if (prior) return prior;
+      pass.until = claims.exp * 1000;
+      pass.remaining = does ? 120 : 40;
+      pass.card = list ? null : cards.get(claims.operation)[does ? "do" : "prepare"];
+      calls.set(claims.jti, pass);
+      return pass;
+    }
     if (claims.approval !== undefined || claims.approved_item !== undefined || claims.approved_receiver !== undefined) {
       const pair = typeof claims.approved_item === "string" ? claims.approved_item.split(".") : [];
       if (claims.canal !== undefined || claims.herramienta !== undefined || claims.intento !== undefined
@@ -110,19 +135,6 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       pass.until = claims.exp * 1000;
       pass.project = pair[0];
       pass.task = pair[1];
-    }
-    if (claims.canal === "agent") {
-      if (!permitsList || application !== "plane-tasks" || audience !== application || claims.operation !== TASKS
-          || !UUID.test(claims.connection_id) || !UUID.test(claims.jti) || claims.herramienta !== undefined || claims.intento !== undefined
-          || req.method !== "GET" || !(req.url === "/_account" || req.url.startsWith("/out/"))) no(403, "forbidden");
-      // A single budget per live call, even if the same signature is written another way.
-      if (claims.exp * 1000 <= now()) no(401, "authentication_required");
-      const prior = calls.get(claims.jti);
-      if (prior) return prior;
-      pass.until = claims.exp * 1000;
-      pass.remaining = 40;
-      calls.set(claims.jti, pass);
-      return pass;
     }
     if (claims.canal !== undefined) no(403, "forbidden");
     if (!keyPage) known.set(token, pass);
@@ -292,7 +304,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     return { user_id: id, state: row.state, account: row.account, until: new Date(row.until).toISOString() };
   }
   async function account(pass, check = true) {
-    if (pass.claims.canal === "agent") return agentAccount(pass);
+    if (pass.claims.canal !== undefined) return agentAccount(pass);
     const id = pass.claims.sub, { may, generation } = await once(pass, "person", () => person(id));
     if (!may) no(403, "forbidden");
     let row = alive(id, generation);
@@ -314,6 +326,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   }
   /** Everybody who has connected their account and whose access goes on, each with it and with their name here: who may be given something of this program. */
   async function accounts(pass) {
+    // Who else is connected is for a person with the page in front.
+    if (pass.claims.canal !== undefined) no(403, "forbidden");
     if (pass.claims.approval) {
       // Only the recipient bound to this decision. A second lookup cannot replace their account.
       const id = pass.claims.approved_receiver;
@@ -392,13 +406,43 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     } else if (approval.action !== "plane-tasks.finish@1" || !UUID.test(pass.completed) || body.state !== pass.completed) no(403, "forbidden");
     if (!keep.consume(approval.id, pass.until)) no(403, "forbidden");
   }
+  /**
+   * One change of a part that its person approved (docs/contracts/oiksys-proposals-v1.md, section 4), compared with what they saw just before it leaves. A task is
+   * created with the identifier that this part gives it, with the same words, day and labels, and for the same people or for nobody yet; a step, inside its piece.
+   * Then only the people of a step that was created here can be set, and only those. It gives which thing of the part it is.
+   */
+  function asSeen(pass, method, project, target, { text }, approval) {
+    const body = JSON.parse(text), { sub, approval: list, approved_part: part, operation } = pass.claims, wrong = () => no(403, "forbidden");
+    if (approval?.id !== list || approval.part !== part || approval.operation !== operation || approval.project !== project || !Array.isArray(approval.seal)) wrong();
+    const same_ = (people, those) => Array.isArray(people) && JSON.stringify([...people].sort()) === JSON.stringify(those), task = target.split("/work-items/")[1].split("/")[0];
+    if (method === "PATCH") {
+      const n = keep.created(part).findIndex((one) => one === task);
+      if (n < 1 || !same_(body.assignees, approval.seal[n]?.people)) wrong();
+      return n;
+    }
+    const [own_, at] = String(body.external_id).split(":"), n = Number(at), seen = approval.seal[n];
+    if (method !== "POST" || task || body.external_source !== "oiksys" || own_ !== nameOf(sub, part) || String(n) !== at || !seen
+        || createHash("sha256").update(JSON.stringify([body.name, body.description_html ?? null, body.target_date ?? null, [...body.labels ?? []].sort()])).digest("hex") !== seen.digest
+        || !(same_(body.assignees, seen.people) || n > 0 && same_(body.assignees, []))
+        || (n ? !body.parent || body.parent !== keep.created(part)[0] : body.parent !== undefined)) wrong();
+    return n;
+  }
+  const nameOf = (person, part) => createHash("sha256").update(`${person} ${part}`).digest("hex").slice(0, 32);
   /** `gone`: whoever asks has closed the request, and nobody waits for the answer. */
   async function goOut(req, pass, gone) {
     const began = now(), id = pass.claims.sub, target = req.url.slice("/out".length), [route] = target.split("?");
     const found = routes.filter(({ method }) => method === req.method).map((one) => ({ ...one, match: one.path.exec(route) })).find(({ match }) => match) ?? no(403, "not_declared");
-    const agent = pass.claims.canal === "agent";
-    const step = pass.claims.approval && approvalRoute(pass, req.method, target);
-    if (agent) {
+    // `agent`: nobody is in front, so everything is asked again each time. `card`: only what a change declares, while it is prepared or done.
+    const agent = pass.claims.canal !== undefined, does = pass.claims.canal === "approved";
+    const step = !agent && pass.claims.approval && approvalRoute(pass, req.method, target);
+    let external = null;
+    if (pass.card) {
+      const query = target.slice(route.length + 1), one = pass.card.find((each) => each.method === req.method && each.path.test(route) && each.query.test(query));
+      if (!one || !UUID.test(found.match.groups.project) || !pass.account || pass.remaining-- <= 0) no(403, "not_declared");
+      external = decodeURIComponent(one.query.exec(query).groups?.id ?? "") || null;
+      if (external && external.split(":")[0] !== nameOf(id, pass.claims.approved_part)) no(403, "not_declared");
+      if (one.fields) found.fields = Object.fromEntries(one.fields.map((name) => [name, found.fields[name]]));
+    } else if (agent) {
       const project = found.match.groups.project;
       const list = "/api/v1/workspaces/" + accepted.pathname.slice(1) + "/projects/" + project + "/work-items/" + LIST;
       if (found.action !== "leer" || found.fields || !UUID.test(project) || !target.startsWith(list)
@@ -418,7 +462,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (!may || !lists.every((projects) => projects.has(found.match.groups.project))) no(403, "forbidden");
       alive(id, generation);
     }
-    let row, key, preparing;
+    let row, key, preparing, thing = null;
     if (!change && !agent) {
       await allowed([found.action], (name, work) => once(pass, name, work));
       [row, key] = usable("connected", "refused");
@@ -442,7 +486,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
           await once(pass, "owner", async () => {
             const [one, secret] = usable("connected");
             if (one.generation !== me.agents_generation || one.account !== pass.account || one.until <= now()
-                || await owner(one, secret, true) !== "connected") no(409, "no_key");
+                || await owner(one, secret, !does) !== "connected") no(409, "no_key");
             pass.owner = one;
           });
           me = await live(pass);
@@ -452,6 +496,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
         row = keep.row(id);
         if (!same(pass.owner, row) || row.state !== "connected" || row.generation !== me.agents_generation || row.account !== pass.account
             || row.until <= now() || gone.aborted) no(409, "no_key");
+        if (change) thing = asSeen(pass, req.method, found.match.groups.project, route, change, me.approval);
       }
       const left = wait - (now() - began);
       // Nobody waits for it any more, or there is no time to know what became of it: it has not left, and that is known.
@@ -465,7 +510,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
         const [current, secret] = usable("connected");
         if (!same(row, current) || key !== secret) no(409, "no_key");
       }
-      charge(id, agent);
+      charge(id, agent && !does);
       return outside(target, key, left, { accept: agent ? "application/json" : req.headers.accept, method: req.method, body: change?.text, signal: gone }).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
     });
     // The outside says the same of a dead key and of a project where this person is not. Only it knows which one it is.
@@ -473,6 +518,11 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (!agent && [401, 403].includes(answer.status) && await looked(row, key) !== "connected") no(409, "no_key");
     // An outside that repeats what it receives would give the key to the application.
     if (answer.repeats) no(502, "outside_failed");
+    // Which task each thing is, for what comes after it. Also after a cut: the outside says it to whoever asks by its identifier.
+    if (does && (req.method === "POST" || external) && [200, 201, 409].includes(answer.status)) {
+      const made = JSON.parse(answer.body)?.id;
+      if (UUID.test(made)) keep.creates(pass.claims.approved_part, thing ?? Number(external.split(":")[1]), made);
+    }
     if (preparing) prepare(pass, preparing, found.match.groups.project, answer);
     if (step === "members") {
       const data = answer.status === 200 && JSON.parse(answer.body);

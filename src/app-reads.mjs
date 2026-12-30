@@ -2,16 +2,16 @@
 import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
 import { INSTALLED } from "./modules.mjs";
-import { inputOf, resultOf } from "./app-read-schema.mjs";
+import { clientCalled, inputOf, resultOf } from "./app-read-schema.mjs";
 import { proposalsFor, mayPropose } from "./task-proposals.mjs";
 
 const LIST = "/internal/app-reads/v1/list";
 const READ = "/internal/app-reads/v1/read";
 const hidden = () => fail(404, "not_found");
-const version = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+export const version = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 // Manifest objects have no key order. Arrays, including the list of statuses, do.
-function ordered(value) {
+export function ordered(value) {
   if (Array.isArray(value)) return value.map(ordered);
   if (value === null || typeof value !== "object") return value;
   return Object.fromEntries(Object.keys(value).sort().map(key => [key, ordered(value[key])]));
@@ -19,21 +19,26 @@ function ordered(value) {
 
 const permitted = (who, op) => who?.role && who.permisos[op.dueno]?.leer && who.permisos.clientes?.leer;
 
+// What each installed program offers to the agent of a person: what it reads (`reads`) and the changes that it only prepares (`actions`).
 function catalogue(signer) {
-  const reads = new Map();
+  const reads = new Map(), actions = new Map();
   for (const app of INSTALLED.values()) {
     if (!signer?.allowsMember(app.id, "team")) continue;
     for (const op of app.manifest.agent_operations ?? []) {
-      if (op.tipo !== "lectura") continue;
       const id = op.id + "@" + op.version, instance = app.readInstances[id];
       if (!instance) continue;
-      const stamp = version([instance, ordered(op), app.outside]);
+      const stamp = version([instance, ordered(op), app.outside]), gateway = "http://gateway-" + app.id + ":8080";
+      if (op.tipo === "accion") {
+        actions.set(id, { ...op, id, stamp, gateway, program: app.wayOut?.programa ?? null, permission: op.permisos[0].split(":")[1],
+          listed: { id, purpose: op.purpose, app: app.label, input: op.input } });
+        continue;
+      }
       const previousStamp = version([instance, op, app.outside]);
-      reads.set(id, { ...op, id, stamp, previousStamp, url: "http://gateway-" + app.id + ":8080" + op.path,
+      reads.set(id, { ...op, id, stamp, previousStamp, url: gateway + op.path,
         listed: { id, purpose: op.purpose, inputs: Object.keys(op.input) } });
     }
   }
-  return reads;
+  return { reads, actions };
 }
 
 export class AppReads {
@@ -42,8 +47,11 @@ export class AppReads {
 
   constructor({ context, agents, signer, fetchImpl, noun = () => null }) {
     Object.assign(this, { context, agents, signer, fetchImpl, noun });
-    this.reads = catalogue(signer);
+    Object.assign(this, catalogue(signer));
   }
+
+  /** Every change that can be prepared: the two of a task, which are written here, and the ones that each program declares. */
+  changes() { return [...proposalsFor(this.reads), ...this.actions.values()]; }
 
   // The portal is updated before its applications. While the installed declarations
   // still have their original order, carry over only exact matches from that portal.
@@ -60,11 +68,11 @@ export class AppReads {
 
   // Even if a permission was lost, its person can still remove a stored consent.
   async offered(person) {
-    if (!this.reads.size) return () => [];
+    if (!this.reads.size && !this.actions.size) return () => [];
     return this.context.permissions.snapshot(async tx => {
       const who = await this.context.permissions.person(person, tx);
       const grants = await tx.query("SELECT connection_id, generation, stamp FROM oiksys_app_read_grants WHERE person_id=$1", [person]);
-      const choices = [...this.reads.values(), ...proposalsFor(this.reads)];
+      const choices = [...this.reads.values(), ...this.changes()];
       return (one, may) => choices.flatMap(op => {
         const allowed = grants.some(g => g.connection_id === one.id && g.generation === one.agents_generation && g.stamp === op.stamp);
         const available = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op) && mayPropose(who, op, one);
@@ -104,20 +112,14 @@ export class AppReads {
     const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id",
       [clientes.filter(id => open.has(id))]);
     if (given.client !== undefined) {
-      const name = s => s.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
-      const plain = s => name(s).normalize("NFKD").replace(/\p{M}/gu, "");
-      const requested = name(given.client);
-      const exact = rows.filter(row => row.id === given.client || name(row.name) === requested);
-      const matches = exact.length ? exact : rows.filter(row => plain(row.name) === plain(requested));
-      if (matches.length !== 1) hidden();
-      return matches;
+      return [clientCalled(rows, given.client) ?? hidden()];
     }
     return rows.map(row => ({ ...row, project: proyectos?.[row.id] ?? null }));
   }
 
   async consent(personId, attempt, allow) {
     const { id, stamp } = attempt;
-    const choices = attempt.proposal ? proposalsFor(this.reads) : [...this.reads.values()];
+    const choices = attempt.proposal ? this.changes() : [...this.reads.values()];
     const op = choices.find(one => one.stamp === stamp) ?? hidden();
     const person = await personId() ?? fail(403, "forbidden");
     if (!allow) {
@@ -160,10 +162,11 @@ export class AppReads {
     this.check(call);
     const one = await this.connection(call.given.person_id, call.given.connection_id);
     if (one.agents_generation !== call.given.agents_generation) hidden();
+    return one;
   }
 
   async current(tx, call) {
-    const clients = await this.access(tx, call);
+    const clients = await (call.access ? call.access(tx) : this.access(tx, call));
     this.check(call);
     if (version(clients) !== call.claims.authorization_version) hidden();
     return clients;
@@ -186,20 +189,35 @@ export class AppReads {
 
   async list(given) {
     try {
-      await this.active({ given });
-      const operations = await this.context.permissions.snapshot(async tx => {
+      const one = await this.active({ given });
+      const found = await this.context.permissions.snapshot(async tx => {
         const who = await this.holder(tx, given);
         const grants = await tx.query(`SELECT operation, stamp FROM oiksys_app_read_grants
           WHERE person_id=$1 AND connection_id=$2 AND generation=$3`, [given.person_id, given.connection_id, given.agents_generation]);
-        return [...this.reads.values()].filter(op => permitted(who, op)
-          && grants.some(g => g.operation === op.id && g.stamp === op.stamp)).map(op => op.listed);
+        const allowed = op => permitted(who, op) && grants.some(g => g.operation === op.id && g.stamp === op.stamp);
+        return { operations: [...this.reads.values()].filter(allowed).map(op => op.listed),
+          changes: this.changes().filter(op => allowed(op) && mayPropose(who, op, one)).map(op => op.listed) };
       });
       this.check({ given });
-      return { operations };
+      return found;
     } catch (error) {
-      if (error instanceof ContextError && error.status === 404) return { operations: [] };
+      if (error instanceof ContextError && error.status === 404) return { operations: [], changes: [] };
       throw error;
     }
+  }
+
+  // One live call to a program, with a pass of the agent that is good only until its answer has been read.
+  async ask(call, clients, url, body, read) {
+    const { given, op } = call, now = this.context.now();
+    const { token, claims } = this.signer.issue({ user: { id: given.person_id, member_type: "team", email: null, email_verified: false, language: "es" },
+      authorization_version: version(clients), audience: op.dueno, canal: "agent", connection_id: given.connection_id, operation: op.id, startedAt: now, now });
+    call.claims = claims;
+    this.#calls.set(claims.jti, call);
+    try {
+      return await read(await this.fetchImpl(url, { method: body ? "POST" : "GET", redirect: "manual", signal: AbortSignal.timeout(12_000),
+        headers: { "X-Oiksys-Identity": token, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}) }));
+    } finally { this.#calls.delete(claims.jti); }
   }
 
   async read(given, preparing) {
@@ -209,21 +227,13 @@ export class AppReads {
     const call = { given, op, preparing };
     const clients = await this.context.permissions.snapshot(tx => this.access(tx, call));
     this.check(call);
-    const now = this.context.now();
-    const { token, claims } = this.signer.issue({ user: { id: given.person_id, member_type: "team", email: null, email_verified: false, language: "es" },
-      authorization_version: version(clients), audience: op.dueno, canal: "agent", connection_id: given.connection_id, operation: op.id, startedAt: now, now });
-    call.claims = claims;
-    this.#calls.set(claims.jti, call);
-    let result;
-    try {
-      const response = await this.fetchImpl(op.url, { method: "GET", redirect: "manual",
-        headers: { "X-Oiksys-Identity": token, accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
+    const result = await this.ask(call, clients, op.url, null, async response => {
       if (preparing && response.status === 403) {
         await response.body?.cancel();
         hidden();
       }
-      result = await resultOf(response, op, clients);
-    } finally { this.#calls.delete(claims.jti); }
+      return resultOf(response, op, clients);
+    });
     await this.active(call);
     await this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
@@ -238,5 +248,5 @@ export class AppReads {
 }
 
 export const createAppReadService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 4096,
-  routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [] }
+  routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [], changes: [] }
     : path === READ && (body => store ? store.read(connected(body, "operation", ...Object.hasOwn(body ?? {}, "client") ? ["client"] : [])) : hidden()) });

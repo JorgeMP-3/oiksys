@@ -43,13 +43,20 @@ function claimsValid(claims, now, audiences) {
       && claims.approval === undefined && UUID.test(target?.person) && target.person !== claims.sub && UUID.test(target.generation)
       && (target.project === undefined || UUID.test(target.project)));
   }
-  if (claims.approval !== undefined || claims.approved_item !== undefined || claims.approved_receiver !== undefined) {
+  // One piece of a list that its person approved (oiksys.proposals.v1). The portal asks for it by itself, without a session.
+  if (claims.canal === 'approved') {
+    check(claims.member_type === 'team' && UUID.test(claims.approval) && UUID.test(claims.approved_part) && UUID.test(claims.connection_id)
+      && claims.approved_item === undefined && claims.approved_receiver === undefined && claims.herramienta === undefined && claims.intento === undefined
+      && INSTALLED.get(claims.aud)?.manifest.agent_operations?.some(op => op.tipo === 'accion' && op.id + '@' + op.version === claims.operation));
+  } else if (claims.approved_part !== undefined) check(false);
+  else if (claims.approval !== undefined || claims.approved_item !== undefined || claims.approved_receiver !== undefined) {
     check(claims.canal === undefined && claims.aud === 'plane-tasks' && claims.member_type === 'team'
       && (claims.approved_receiver === undefined || UUID.test(claims.approved_receiver) && claims.approved_receiver !== claims.sub)
       && UUID.test(claims.approval) && typeof claims.approved_item === 'string'
       && claims.approved_item.split('.').length === 2 && claims.approved_item.split('.').every(id => UUID.test(id)));
   }
-  if (claims.canal === 'agent') {
+  if (claims.canal === 'approved') { /* above */ }
+  else if (claims.canal === 'agent') {
     check(claims.member_type === 'team' && INSTALLED.get(claims.aud)?.manifest.agent_operations?.some(op => op.id + '@' + op.version === claims.operation)
       && UUID.test(claims.connection_id) && claims.herramienta === undefined && claims.intento === undefined);
   } else if (claims.canal === 'token_personal') {
@@ -104,16 +111,17 @@ export function createIdentitySigner({ privateKey, kid, modules = IDENTITY_MODUL
     modules: audiences,
     allowsMember: (module, type) => policies.get(module)?.includes(type) === true,
     jwk: { ...publicKey.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' },
-    issue({ user, authorization_version, audience, startedAt, now = Date.now(), canal, herramienta: tool, intento, personalTokenExpires, connection_id, operation, approval, membershipCheck }) {
+    issue({ user, authorization_version, audience, startedAt, now = Date.now(), canal, herramienta: tool, intento, personalTokenExpires, connection_id, operation, approval, part, membershipCheck }) {
       const claims = { iss: IDENTITY_ISSUER, aud: audience, sub: user.id, member_type: user.member_type,
         email: user.email, email_verified: user.email_verified, language: user.language,
         authorization_version, iat: Math.floor(startedAt / 1000), nbf: Math.floor(startedAt / 1000),
         exp: Math.floor(startedAt / 1000) + IDENTITY_TTL, jti: randomUUID() };
       if (canal !== undefined || tool !== undefined) Object.assign(claims, { canal, herramienta: tool });
-      if (canal === 'agent') Object.assign(claims, { connection_id, operation });
+      if (canal === 'agent' || canal === 'approved') Object.assign(claims, { connection_id, operation });
+      if (canal === 'approved') Object.assign(claims, { approval, approved_part: part });
       if (membershipCheck) claims.membership_check = membershipCheck;
-      if (approval) Object.assign(claims, { approval: approval.id, approved_item: approval.item });
-      if (approval?.receiver_id) claims.approved_receiver = approval.receiver_id;
+      if (approval && canal === undefined) Object.assign(claims, { approval: approval.id, approved_item: approval.item });
+      if (canal === undefined && approval?.receiver_id) claims.approved_receiver = approval.receiver_id;
       if (intento !== undefined) claims.intento = intento;
       if (personalTokenExpires !== undefined) {
         check(canal === undefined && tool === undefined && intento === undefined);
