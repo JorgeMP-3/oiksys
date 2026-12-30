@@ -169,7 +169,7 @@ for (const { name, wide, launch, context } of browsers()) {
 
     if (!wide) open("what an application keeps at the foot of a phone is over the tabs, and what is written in one is over the keyboard", async ({ page, to }) => {
       await to("/citas/");
-      await framed(page).waitFor();
+      await framed(page).locator(".cit-day li").first().waitFor();
       // In one look: the application paints itself again when each of its answers comes.
       const over = () => page.waitForFunction(() => { const own = document.querySelector(".cit > [data-foot]")?.getBoundingClientRect(), bar = document.querySelector(".ok-bar").getBoundingClientRect(); return own?.height > 0 && bar.height > 0 && own.bottom <= bar.top + 1; });
       await page.route("**/api/citas/v1/lista?*", (route) => route.abort());
