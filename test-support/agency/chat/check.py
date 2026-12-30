@@ -60,7 +60,7 @@ def login(client, person):
     return data
 
 
-def invoke(client, access, name=None, **args):
+def invoke(client, access, name=None, /, **args):
     request = dict(jsonrpc="2.0", id=1, method="tools/list")
     if name:
         request.update(method="tools/call", params=dict(name=name, arguments=args))
@@ -110,6 +110,11 @@ def rehearse(client):
         for key in ["D01", "C04", "C05", "missing"]:
             assert result(invoke(client, luis, action, channel_id=key, **args)) == dict(error="channel_not_found")
     assert client.get(PAGE + "/?as=luis&channel=D01").text == client.get(PAGE + "/?as=luis&channel=missing").text
+    key = result(invoke(client, access, "slack_create_channel", name="General"))["channel"]["id"]
+    assert result(invoke(client, luis, READ, channel_id=key)) == dict(error="channel_not_found")
+    sent = result(invoke(client, access, SEND, channel_id=key, message="x" * 4000))["message"]["ts"]
+    assert result(invoke(client, access, "slack_delete_message", channel_id=key, ts=sent))["deleted"] == sent
+    assert result(invoke(client, access, SEND, channel_id=key, message="x" * 4001)) == dict(error="invalid_arguments")
     control("description", READ, "Changed")
     control("schema", SEND)
     tools = {t["name"]: t for t in invoke(client, access).json()["result"]["tools"]}
