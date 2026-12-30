@@ -241,9 +241,15 @@ export class PermissionsStore {
         return { status: 403, body: { error: "agent_grant_out_of_scope" } };
       const templates = await this.templates(tx), { tree: exceptions, invalid: unreadable } = await this.exceptionRows(tx);
       const mfa = this.roles?.mfa ? await this.mfaBefore(tx, clean) : null;
-      const before = await beforeRemoval(tx, this, clean);
+      // A disabled person has no access, but an edit still changes the list they will have on return.
+      // Only the withdrawal record compares stored lists. No permission check sees a disabled person's grants.
+      const assigned = async id => {
+        const person = await this.#assignment(id, tx, true);
+        return allowedClients(person?.permisos.clientes?.leer, await tx.query(REGISTRY)).clientes;
+      };
+      const before = await beforeRemoval(assigned, clean);
       await this.write(tx, actor.id, clean.filter(c => !c.herramienta && c.kind !== "agente"), templates, exceptions, unreadable);
-      await rememberRemoval(tx, this, before, this.now());
+      await rememberRemoval(tx, assigned, before, this.now());
       await this.writeAgents(tx, actor.id, grants);
       await this.writeTools(tx, actor.id, clean.filter(c => c.herramienta));
       if (mfa) await this.mfaAfter(tx, mfa);
@@ -439,7 +445,8 @@ export class PermissionsStore {
   }
 
   // Effective permissions of a person, with the source of each one. null: unknown, removed or a guest.
-  async person(userId, handle = this.db) {
+  async person(userId, handle = this.db) { return this.#assignment(userId, handle, false); }
+  async #assignment(userId, handle, includeDisabled) {
     if (typeof userId !== "string" || !UUID.test(userId)) return null;
     const id = userId.toLowerCase();
     const [synthetic] = await handle.query("SELECT cliente, concedido, expires FROM sonda_principales WHERE id=$1", [id]);
@@ -461,7 +468,7 @@ export class PermissionsStore {
     if (guest === null) return null;
     if (guest) return { member_type: "client", role: "client", permisos: {}, sources: {} };
     // A removal in the own login closes their permissions too, even if a module still has an assertion of theirs.
-    if ((await handle.query("SELECT 1 FROM oiksys_users WHERE (id=$1 OR plane_user_id=$1) AND status='disabled'", [id])).length) return null;
+    if (!includeDisabled && (await handle.query("SELECT 1 FROM oiksys_users WHERE (id=$1 OR plane_user_id=$1) AND status='disabled'", [id])).length) return null;
     const { role } = await this.roles.effective({ id, is_guest: false }, handle);
     const template = role ? (await this.templates(handle, role))[role] ?? {} : TEAM_DEFAULT, own = (await this.exceptions(handle, id))[id] ?? {};
     const permissions = {}, sources = {};

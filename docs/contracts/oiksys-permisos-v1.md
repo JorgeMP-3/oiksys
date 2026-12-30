@@ -335,7 +335,8 @@ the ones of the installation that admit agents.
 ## Taking one client away
 
 When a person’s own `clientes.leer` grant changes, the same local transaction compares their effective clients before
-and after, including the role and wildcard. For each active client lost with a current Plane link it records the person,
-generation, client, project, link version, workspace and time for [administrator follow-up](oiksys-team-v1.md#taking-one-client-away).
+and after, including the role and wildcard. During a suspension only this comparison uses the assigned list the
+person would have on return. All access checks still deny the suspended person. For each active client lost with
+a current or former Plane link it records the person, generation, client, last linked project, link version, workspace and time for [administrator follow-up](oiksys-team-v1.md#taking-one-client-away).
 Restoring a grant removes its pending check. Repeating a withdrawal after a return starts a new check. This does not
 change any grant, write to Plane, or call another service. It does not record bulk role edits or application-only changes.

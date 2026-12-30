@@ -7211,8 +7211,10 @@
                             "type": "string"
                           },
                           "manage": {
-                            "type": "string"
+                            "type": ["string", "null"],
+                            "description": "Original project URL, null without Tareas access"
                           },
+                          "previous": { "const": true, "description": "The original project is no longer linked" },
                           "checked": {
                             "type": [
                               "integer",

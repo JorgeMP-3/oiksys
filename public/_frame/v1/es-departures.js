@@ -1,4 +1,6 @@
 export default {
+  needsTasks: "Para revisarlo hace falta acceso a este cliente en Tareas.",
+  previousProject: "El enlace lleva al último proyecto conocido de este cliente.",
   projects: "Proyectos de Plane por revisar", manageProject: "Gestionar miembros en Plane",
   before: name => `Sigue en el proyecto de ${name} en Plane. Al guardar perderá el acceso en OikSys. Quítaselo también en Plane.`,
   after: when => "Ya no lo ve en OikSys. Sigue en el proyecto de Plane · " + when,
@@ -7,6 +9,7 @@ export default {
   out: (names) => "Fuera de " + names + ".", own: "Sus agentes personales ya no pueden entrar.",
   company: "Los agentes de empresa conservan sus propios permisos. Revisa cuáles estaban a su cargo.",
   applications: "Aplicaciones y responsables de las bajas", detail: "El equipo verá los enlaces en Menú completo. Los cambios de responsables se aplican a las próximas bajas.",
+  remover: name => "Lo quita " + name,
   responsible: "Quién quita el acceso", admin: "Administración", account: "Contraseñas", mail: "Correo",
   name: "Nombre del programa", url: "Enlace para el equipo", manage: "Enlace para quitar el acceso",
   add: "Añadir programa", edit: "Editar", save: "Guardar", cancel: "Cancelar", remove: "Quitar de la lista",
