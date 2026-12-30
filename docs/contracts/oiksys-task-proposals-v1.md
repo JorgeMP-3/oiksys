@@ -91,6 +91,17 @@ The check uses the normal agent read budget. Timing can still vary with access c
 Plane membership and sole assignment are checked when the person approves. Preparation uses the existing list read,
 which gives the agent neither assignments nor project membership. A proposal can therefore be refused at approval.
 
+## Company switches
+
+The [company switch](oiksys-app-reads-v1.md#company-switches) applies before preparing, before storing,
+on approval and at every live approval check. An otherwise permitted preparation or approval gets 409
+`program_off` when stopped. A visible pending proposal carries `disabled: true` while off. Its person may
+discard it, or approve it again when enabled, subject to all live grants and the original expiry.
+
+The signed program version makes a previous approval unusable even after reactivation. If a switch interrupts
+an approval before a write is possible, the portal logs `paused` and restores the same waiting proposal.
+A sent change with a lost reply remains uncertain and cannot be sent again. Turning a program on sends nothing.
+
 ## Decision and recovery
 
 - `GET /api/bff/v1/task-proposals` returns the person's visible pending changes in preparation order, after
@@ -99,7 +110,7 @@ which gives the agent neither assignments nor project membership. A proposal can
   A discard is final and calls no application. Approval rechecks the connection, grants, client, project and permissions.
   An atomic change from `prepared` to `approved` and its log entry commit before issuing a pass. Two sessions
   cannot claim the same decision. An unavailable or already decided proposal returns 404.
-- A fresh, uncached [session pass](oiksys-identity-v1.md) carries `approval` and `approved_item` and expires within
+- A fresh, uncached [session pass](oiksys-identity-v1.md) carries `approval`, `approved_item` and `program_version` and expires within
   15 seconds. It has no `canal`. The portal sends the stored item, revision and `done: true` to the ordinary
   [finish endpoint](oiksys-plane-tasks-v1.md#finishing-step-2). Tareas rechecks the assignment, open state,
   revision and permission. A proposal requires **one** completed state even if the page can choose among several.

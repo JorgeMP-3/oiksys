@@ -604,8 +604,132 @@ async function canPrepare(t) {
   const prepare = (body = input) => propose(mine, body);
   const decide = (id, decision = "approve", as = member, extra) => as.api(PROPOSALS, "POST", { id, decision, ...extra });
   const list = async (as = member) => (await as.api(PROPOSALS)).body.proposals;
-  return { owner, member, as, store, db, plane, wire, keep: company.keep, written: company.written, a, b, set, mine, task, input, tasks, path, own, allow, choices, prepare, propose, writes, decide, list };
+  return { owner, member, as, store, db, plane, wire, readApp, keep: company.keep, written: company.written, a, b, set, mine, task, input, tasks, path, own, allow, choices, prepare, propose, writes, decide, list };
 }
+
+const settingsPath = "/api/admin/config";
+const off = { status: 409, body: { error: { code: "program_off" } } };
+async function switchProgram(actor, enabled, program = APP) {
+  const { version } = (await actor.api(settingsPath)).body;
+  const response = await actor.api(settingsPath, "PUT", { version, values: { ["agent_program." + program]: enabled } });
+  assert.equal(response.status, 200);
+}
+
+test("company switches apply to every connection, spare the portal and never revive consent", async t => {
+  const { store, wire, db, owner, member, b, mine, paths, next, readApp } = await readingBoth(t);
+  const { preparePrograms, programState } = await import("../src/agent-programs.mjs");
+  const key = "agent_program.appointments";
+  const config = (await owner.api(settingsPath)).body;
+  assert.deepEqual(config.settings.filter(s => s.group === "agent_programs").map(s => [s.label, s.value]).sort(),
+    [["Citas", true], ["Plane", true]]);
+  const body = { version: config.version, values: { [key]: false } };
+  assert.equal((await member.api(settingsPath, "PUT", body)).status, 403);
+  assert.equal((await owner.api(settingsPath, "PUT", body, { "x-csrf-token": "" })).status, 403);
+  const other = await wire.connect(db, owner.id);
+  const pending = await wire.connect(db, member.id, { program: "Codex" });
+  await owner.api(await taskConsent(owner, other), "PUT");
+  await switchProgram(owner, false);
+  assert.equal((await owner.api(settingsPath, "PUT", body)).status, 409);
+  const before = (await db.query("SELECT count(*) AS n FROM oiksys_app_reads"))[0].n;
+  for (const agent of [mine, other]) {
+    assert.deepEqual(await readApp(agent), off);
+    const listed = (await readApp(agent, null)).body;
+    assert.deepEqual(listed.disabled, ["Plane"]);
+    assert.ok(!listed.operations.some(op => op.id === MINE));
+  }
+  assert.deepEqual(await readApp(pending), missing);
+  assert.deepEqual((await readApp(pending, null)).body, { operations: [] });
+  assert.equal((await db.query("SELECT count(*) AS n FROM oiksys_app_reads"))[0].n, before);
+  assert.equal((await next(mine)).body.items.length, 1);
+  assert.ok((await member.api("/api/tareas/v1/inicio")).body.items.length);
+  await switchProgram(owner, false, BESIDE);
+  await preparePrograms(db, Date.now);
+  assert.deepEqual(await next(mine), off);
+  assert.equal((await member.api("/api/citas/v1/cliente?client=" + b)).status, 200);
+  assert.equal((await member.api(paths[MINE], "DELETE")).status, 200);
+  assert.deepEqual((await readApp(mine, null)).body, { operations: [], disabled: ["Citas"] });
+  await switchProgram(owner, true);
+  assert.deepEqual(await readApp(mine), missing);
+  assert.equal((await readApp(other)).status, 200);
+  const audit = (await owner.api("/api/admin/audit")).body.entries.filter(e => e.key === "agent_program." + APP);
+  assert.deepEqual(audit.map(e => e.after), [true, false]);
+  assert.ok(audit.every(e => e.at > 0 && e.actor.id === owner.id));
+  // A deleted or unreadable decision never restores access, even at startup.
+  await db.run("DELETE FROM settings WHERE key=$1", [key]);
+  await preparePrograms(db, Date.now);
+  assert.deepEqual(await next(mine), off);
+  await switchProgram(owner, true, BESIDE);
+  await db.run("UPDATE settings SET value='broken' WHERE key=$1", [key]);
+  assert.deepEqual(await next(mine), off);
+  assert.equal((await programState(db, "missing")).enabled, false);
+  assert.equal((await programState({ query: async () => { throw Error("offline"); } }, BESIDE)).enabled, false);
+  await switchProgram(owner, true, BESIDE);
+  const gateway = store.fetchImpl;
+  t.mock.method(store, "fetchImpl", async (...args) => {
+    const response = await gateway(...args);
+    assert.equal((await response.clone().json()).items.length, 1);
+    await switchProgram(owner, false, BESIDE);
+    await switchProgram(owner, true, BESIDE);
+    return response;
+  }, { times: 1 });
+  assert.deepEqual(await next(mine), off);
+  assert.equal((await next(mine)).body.items.length, 1);
+  await db.run("UPDATE role_assignments SET role='admin' WHERE user_id=$1", [member.id]);
+  await switchProgram(member, false, BESIDE);
+  assert.deepEqual(await next(mine), off);
+  await switchProgram(member, true, BESIDE);
+  assert.equal((await next(mine)).body.items.length, 1);
+});
+
+test("a switch during a proposal or a yes pauses only that program, with no change in Plane", async t => {
+  const { owner, member, plane, mine, readApp, allow, prepare, writes, decide, list } = await canPrepare(t);
+  await member.api(allow, "PUT");
+  const cut = suffix => {
+    plane.after = async ({ path }) => {
+      if (!path.endsWith(suffix)) return;
+      plane.after = () => {};
+      await switchProgram(owner, false);
+    };
+  };
+  cut("/work-items/");
+  assert.deepEqual(await readApp(mine), off);
+  await switchProgram(owner, true);
+  cut("/work-items/");
+  assert.deepEqual(await prepare(), off);
+  assert.deepEqual(await list(), []);
+  await switchProgram(owner, true);
+  const { body: waiting } = await prepare();
+  assert.ok(waiting.id);
+  await switchProgram(owner, false);
+  const count = plane.asked.length;
+  assert.deepEqual(await prepare(), off);
+  assert.deepEqual((await decide(waiting.id)).body, off.body);
+  assert.deepEqual(await list(), [{ ...waiting, disabled: true }]);
+  assert.equal(plane.asked.length, count);
+  await switchProgram(owner, true);
+  cut("/states/");
+  const result = await decide(waiting.id);
+  assert.equal(result.status, 409);
+  assert.deepEqual(result.body, off.body);
+  assert.equal(writes(), 0);
+  assert.deepEqual(await list(), [{ ...waiting, disabled: true }]);
+  await switchProgram(owner, true);
+  assert.deepEqual(await list(), [waiting]);
+  assert.equal((await decide(waiting.id)).body.result, "done");
+  assert.equal(writes(), 1);
+});
+
+test("a company switch does not stop a person finishing the task from home", async t => {
+  const { owner, member, input, allow, prepare, writes, decide, list } = await canPrepare(t);
+  await member.api(allow, "PUT");
+  const { id } = (await prepare()).body;
+  await switchProgram(owner, false);
+  assert.equal((await decide(id, "discard")).body.result, "discarded");
+  assert.deepEqual(await list(), []);
+  const done = await member.api("/api/tareas/v1/inicio", "POST", { id: input.item, revision: input.revision, done: true });
+  assert.equal(done.body.done, true);
+  assert.equal(writes(), 1);
+});
 
 test("a prepared finish waits for its person and only one of two approvals reaches Plane", async t => {
   const { owner, member, as, db, plane, mine, task, path, allow, choices, prepare, writes, decide, list } = await canPrepare(t);

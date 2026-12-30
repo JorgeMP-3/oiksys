@@ -20,6 +20,14 @@ test("a task proposal identifies its agent, marks an unverified name and bounds 
   assert.equal(agent("W".repeat(300), false), "Agente · Nombre sin comprobar · «" + "W".repeat(59) + "…»");
 });
 
+test("a stopped proposal shows the reason and remains open for its person", () => {
+  const [waiting] = proposalRows({ proposals: [{ id: "p", at: now.toISOString(), program: "Assistant", disabled: true,
+    client: { id: "c", name: "Escuela" }, title: "Llamar", revision: "r", state: "Pendiente", result: "prepared", action: "plane-tasks.finish@1" }] });
+  assert.equal(waiting.proposal.disabled, true);
+  assert.match(waiting.label, /Plane desactivado/);
+  assert.equal(waiting.waits, true);
+});
+
 test("a task opens where it lives, whatever its answer says: OikSys changes nothing in Plane", () => {
   assert.deepEqual(tasks({}, { id: "t1", revision: 1, can: ["done", "assign"] }).map((row) => [row.actions, row.href]), [[["openPlane"], "https://plane.example/demo/1"], [["openPlane"], "https://plane.example/demo/1"]]);
 });

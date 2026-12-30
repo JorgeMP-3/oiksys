@@ -122,7 +122,10 @@ export default catalogue({
 
   // ── Settings ──
   // The name of each one, what it is for and, where its row has no value to say, the same in fewer words.
+  programsOff: names => names.length ? "Sin acceso a " + list(names) : "Todos activados",
+  agentProgram: name => name + " para los agentes",
   settings: {
+    programs: ["Programas para agentes", "Si desmarcas un programa, ningún agente podrá usarlo. Las personas mantienen el acceso. Las propuestas esperan hasta que caduquen."],
     admins: ["Quién administra", "Los puestos que invitan, dan permisos y cambian estos ajustes. Los propietarios administran siempre."], factor: ["Segundo factor", "Los puestos que tienen que confirmar cada entrada con el móvil o una llave. A quien administra se le pide siempre."],
     guests: ["Personas de fuera del equipo", "Lo que pueden hacer las personas invitadas de fuera del equipo."], guestsPlane: "Con Plane, el cambio vale cuando Plane dice quién es cada persona.", entry: ["Página de entrada", "Qué botones ve quien va a entrar."], jev: ["Análisis de anuncios", "Qué se mira cada mañana y cada tarde, y cuánto lleva gastado."],
     tokens: ["Accesos temporales", "Los que crea cada persona para sus programas. Duran unas horas y puedes retirarlos.", "Los de los programas de cada persona"], github: ["GitHub", "De la organización que conectes aquí llegan las herramientas que hace el equipo.", "De dónde llegan las herramientas del equipo"], connected: ["Agentes conectados", "Los programas, como Claude Code o Codex, que cada persona ha conectado para que trabajen por ella. Ninguno puede hacer más de lo que puede su persona.", "Los de cada persona: qué pueden hacer y cómo se desconectan"], agents: ["Agentes", "Crear, pausar y configurar los agentes de la empresa."], adoption: ["Unir cuentas de Plane", "Para la mudanza: une de una vez las cuentas de Plane con las de OikSys, con el plan que prepara quien la hace.", "De una vez, para la mudanza"],
