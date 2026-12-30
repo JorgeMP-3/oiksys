@@ -59,7 +59,7 @@ saw it, or `null`. If that text was changed or deleted since, nothing is written
 `null`. `said_on` is a day that has come (`2026-12-14`), or `null`.
 
 It answers `{"schema_version", "text"}`, with the text as [the context](oiksys-context-v1.md#in-the-portal) gives it. **A yes whose answer was lost is sent again as it was**
-and answers the same, or `null` if the text was deleted since. Throwing away answers `{"schema_version", "thrown": true}`, also the second time.
+and answers the same, unless the text was deleted since: then nobody can tell which yes it was, and it is 409 `already_kept`. Throwing away answers `{"schema_version", "thrown": true}`, also the second time.
 
 | Answer | When |
 |---|---|
@@ -67,7 +67,7 @@ and answers the same, or `null` if the text was deleted since. Throwing away ans
 | 401, 403 `forbidden` | No session. A guest, a write without its origin or its CSRF, or without the permission for it |
 | 404 `not_found` | The client or the proposal does not exist or is not for this person, without saying which |
 | 409 `context_changed` | The text that it would replace is not the one they saw. Read it again |
-| 409 `already_kept`, `already_thrown` | It was decided in another tab, and with other words |
+| 409 `already_kept`, `already_thrown` | It was decided in another tab, and with other words, or with another who said it or which day |
 | 405, 413, 415, 503 | As in the context |
 
 ### On the page
@@ -98,7 +98,7 @@ get the same list, made by the server.
 
 - **The words of a proposal are erased when it is decided.** What stays is that there was one: the person, the connection, the program, when, and
   what became of it: `kept`, `corrected` (kept with other words), `thrown` or `expired`, and which version of which text it made. No page gives it.
-- **What nobody decides in 30 days is given to nobody,** and its words are erased with the next write of anybody.
+- **What nobody decides in 30 days is given to nobody,** and its words are erased by the timer of the portal, every 30 seconds, also when nobody comes any more.
 - **At most 10 in one call, 20 that wait for a person about one client and 100 in all.** There is no limit for a day: only their person makes room.
 - What [deleting does not reach](oiksys-context-v1.md#what-deleting-does-not-reach) is the same here.
 
