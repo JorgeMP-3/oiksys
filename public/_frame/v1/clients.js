@@ -25,8 +25,6 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 const work = homeReads({ data, read, pages: PAGES });
 delete work.sources.agents;
 delete work.sources.problems;
-// What an agent proposes of a client is in the page of that client already, whole.
-delete work.sources.proposed;
 const reads = clientReads({ read, blocks, work, manages, session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
 const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
 const context = createContext({ read, send, drafts, me: data.person?.id ?? "", tell: (...did) => { clients.tell(...did); clients.ended("context", "unconfirmed"); proposed.again(did[2]); },
@@ -35,6 +33,7 @@ const context = createContext({ read, send, drafts, me: data.person?.id ?? "", t
 const known = (id) => clients.client()?.id === id && clients.retry("context");
 const proposed = createProposed({ read, send, drafts, ready: () => session().catch(() => {}), stale: known, kept: (id, text) => { clients.tell("written", text.title, id); known(id); clients.ended("context", "unconfirmed"); } });
 sentOnLeaving(proposed.decisions);
+proposed.decisions.subscribe(() => { if (proposed.decisions.last()?.kind === "done") clients.ended("proposed"); });
 // Its logo, its colour, what it is and who to talk to there. The list has the first two: it is read again with them.
 const card = createCard({ read, send, drafts, ready: () => { decisions.flush(); session().catch(() => {}); }, tell: (what, title, id) => { clients.tell(what, title, id); if (what === "card") clients.fresh(); },
   block: { get: (id) => clients.said(id, "card"), put: (id, answer) => clients.say(id, "card", answer), gone: () => clients.fresh() } });

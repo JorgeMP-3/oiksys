@@ -12,6 +12,6 @@ const ALL = "/api/bff/v1/proposed-texts";
 export function proposedRows(body, { page }) {
   if (body?.schema_version !== "oiksys.proposed-texts.v1" || !Array.isArray(body.clients)) throw Object.assign(new Error("proposed_invalid"), { status: 502 });
   return body.clients.map(({ client, waiting, program, at }) => row("proposed", client.id, "decision", { title: P.row.title(waiting, client.name), label: P.row.label, icon: "waits", at, waits: true,
-    client: { id: client.id, name: client.name }, context: P.row.alone, proposal: { program: T.proposal.agent(programName(program, 60), true) }, href: clientPageOf(client.id, page), actions: ["open"] }));
+    client: { id: client.id, name: client.name }, context: P.row.alone, proposal: { program: T.proposal.agent(programName(program, 60), true) }, href: `${clientPageOf(client.id, page)}&propuestas=1`, actions: ["open"] }));
 }
 export const readProposed = async (read, o) => proposedRows(await read(ALL), o);
