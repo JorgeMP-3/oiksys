@@ -34,7 +34,9 @@ const KINDS = {
     app: "Buzón", icon: "mail", label: "Respuesta preparada", title: subject => subject,
     to: "Para", from: "Desde", words: "Tu respuesta", check: { passed: "Firma válida del dominio", failed: "La firma no es válida", unknown: "Remitente sin comprobar" },
     yes: () => "Enviar respuesta", will: () => "Solo se enviará a esta dirección, sin copias ni adjuntos.",
-    offline: "El envío no estaba conectado al preparar esta respuesta. Descártala, conecta el envío en Buzón y pide otra.",
+    received: "Mensaje recibido el",
+    offline: reply => reply.received ? "El envío no estaba conectado al preparar esta respuesta. Descártala, conecta el envío en Buzón y pide otra."
+      : "Falta la fecha del mensaje original. Descarta esta respuesta y pide otra.",
     doing: () => "Enviando la respuesta…", done: () => "Tu servidor de correo ha aceptado la respuesta.",
     part: () => "No se ha enviado la respuesta.", again: "",
     unknown: "No sabemos si salió. No se volverá a enviar. Compruébalo en tu correo.",

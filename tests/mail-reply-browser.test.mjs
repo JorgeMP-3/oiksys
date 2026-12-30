@@ -2,17 +2,17 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { companyWithMail } from "../test-support/company-with-mail.mjs";
-import { ANSWER, mailAgency } from "../test-support/mail-agency.mjs";
+import { ANSWER, mailAgency, twoQuotes } from "../test-support/mail-agency.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS;
 for (const { name, launch, context, wide } of browsers().filter(one => one.name.startsWith("chromium"))) {
   test("Marta reads the whole answer on " + name, { skip: !launch, timeout: 100_000 }, async t => {
-    const { address, prepare, list, smtp } = await mailAgency(t, start);
+    const agency = await mailAgency(t, start), { address, prepare, list, smtp } = agency;
     assert.equal((await prepare()).status, 200);
     const browser = await launch();
     t.after(() => browser.close());
-    await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page }) => {
+    await openOn(t, { browser, context: { ...context, timezoneId: "America/New_York" }, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page }) => {
       const row = page.locator('[data-key^="changes:"] .ok-row-main'), panel = page.locator(".ok-panel.is-changes");
       await row.press("Enter");
       const reply = panel.locator(".ok-mail-reply");
@@ -44,11 +44,24 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       assert.ok((await connect.boundingBox()).height >= 44);
       await connect.press("Enter");
       await page.getByText("Puedes responder desde este buzón").waitFor();
-      assert.equal((await prepare()).status, 200);
+      const [low, high] = await twoQuotes(agency);
       await page.goto(address + "/");
-      await row.press("Enter");
-      const field = reply.getByRole("textbox"), corrected = "Hola, Luis.\n\nSí, el martes a las doce.\nGracias, Marta.";
-      assert.equal(await field.inputValue(), ANSWER);
+      const field = reply.getByRole("textbox"), corrected = "Hola, Luis.\n\nSí, adelante.\nGracias, Marta.";
+      // The company clock, even when Marta is abroad. Open both, then approve only the earlier quote.
+      for (const { at, proposal } of [high, low]) {
+        const entry = page.locator(`[data-key="changes:${proposal.id}"] .ok-row-main`);
+        const when = dateStyle => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", dateStyle, timeStyle: "short" }).format(at);
+        assert.ok((await entry.textContent()).includes(when("short")));
+        await entry.press("Enter");
+        const time = reply.locator("time");
+        assert.equal(await time.getAttribute("datetime"), at.toISOString());
+        assert.equal(await time.innerText(), when("long"));
+        assert.equal(await field.inputValue(), "Sí, adelante.");
+        if (proposal.id === high.proposal.id) {
+          await field.press("Escape");
+          await panel.waitFor({ state: "detached" });
+        }
+      }
       await field.fill("Una línea larga con el texto entero. ".repeat(55));
       assert.ok(await field.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "the whole draft is in the page");
       await field.fill(corrected);
@@ -66,8 +79,16 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       }
       smtp.cut = !wide;
       await send.press("Enter");
+      if (wide) {
+        await panel.getByRole("button", { name: "Deshacer" }).press("Enter");
+        assert.equal(await field.inputValue(), corrected);
+        assert.equal(await reply.locator("time").getAttribute("datetime"), low.at.toISOString());
+        assert.deepEqual(smtp.received, []);
+        await send.press("Enter");
+      }
       await panel.getByText(wide ? /ha aceptado la respuesta/ : /No sabemos si salió/).waitFor();
       assert.deepEqual(smtp.received.map(one => one.text), [corrected]);
+      assert.match(smtp.received[0].headers, /In-Reply-To: <low@post\.example>/);
     });
   });
 }

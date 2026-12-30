@@ -345,6 +345,8 @@ export class Proposals {
       ...(waits ? {} : { yes_at: iso(row.decided), begins_at: iso(row.decided + this.hold) }),
       parts: parts.map(part => {
         const client = clients.get(part.client_id), words = texts.get(part.id), outcome = part.outcome ? JSON.parse(part.outcome) : null;
+        // A draft from before the receipt time was shown can still be discarded, never approved.
+        if (words?.reply && !words.reply.received_at) words.reply = { ...words.reply, received_at: null, ready: false };
         return { client: client ? { id: client.id, name: client.name } : null, things: part.things, items: words?.items.map(itemOf) ?? null, text: words?.text ?? null, without: words?.without ?? null,
           ...(words?.reply ? { reply: words.reply } : {}),
           ...(waits ? {} : { state: part.state, made: outcome ? madeOf(outcome) : 0, outcome, reason: part.reason }) };
@@ -414,6 +416,7 @@ export class Proposals {
         const text = replyText(input.text);
         const [part] = await tx.query("SELECT shown, seals FROM oiksys_proposal_parts WHERE proposal_id=$1", [row.id]);
         const [seal] = JSON.parse(part.seals);
+        if (seal.received_at !== shown.parts[0].reply.received_at) fail(409, "changed");
         // The text and the yes commit together. Undo leaves this exact text on the screen.
         await tx.run("UPDATE oiksys_proposal_parts SET shown=$2, seals=$3 WHERE proposal_id=$1",
           [row.id, JSON.stringify({ ...JSON.parse(part.shown), text }), JSON.stringify([{ ...seal, text }])]);
