@@ -58,6 +58,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const id = await client(page, called);
     await block(page).getByRole("button", { name: /^(Preguntar|Preguntar otra cosa|Seguir escribiendo)$/ }).click();
     await form(page).locator("textarea").fill(question);
+    // Where the button was: a press there in half a second would be the second one of that button (twice.js).
+    await calm(page);
     await form(page).getByRole("radio", { name: whom }).check();
     await calm(page);
     await button(form(page), "Preguntar").click();

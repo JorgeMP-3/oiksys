@@ -249,9 +249,9 @@ The standalone server reserves the page path `/source/` for the release archive.
 - The installer names each new place (`inicio` or `cliente`), its address and the read permission that applies.
   It warns that the place must stay. For Inicio it explains when a person can finish a row there, and for
   Tareas that enabled agent proposals appear there too. The current client limits still apply.
-  Changing or removing a place, changing `menu` or `busqueda`, and changes to
-  `datos_propios`, including starting to keep data, are refused.
-- The installer shows the old and new wording for `titulo`, `descripcion`, labels in `acceso.acciones` and
+  Changing or removing a place, changing `menu` or `busqueda`, and changes to `datos_propios` other than the
+  words of its `que`, including starting to keep data, are refused.
+- The installer shows the old and new wording for `titulo`, `descripcion`, `datos_propios.que`, labels in `acceso.acciones` and
   instructions in `servidor.salida.clave.pasos`. A changed title cannot match another installed application's title.
   For a label change it shows the action key too. The same grants still apply to that key.
   On installation and update, action labels must be distinct within the application, ignoring case, equivalent Unicode

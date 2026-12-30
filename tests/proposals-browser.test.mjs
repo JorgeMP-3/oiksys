@@ -35,12 +35,12 @@ for (const { name, wide, launch, context } of browsers()) {
         await shot("1-list");
         await row.locator(".ok-row-main").click();
         const text = await said(panel);
-        for (const what of ["Tu agente propone crear ocho tareas en Plane", "Cubiertas Benimar 4 tareas, sin fecha", "Canalones Cierzo 4 tareas, para el lunes 1 de febrero de 2027", "Cartel de otoño Mateo · Etiqueta «Sale en: web»", "Guion · Cartel de otoño Mateo", "Diseño · Cartel de otoño Lucía", "Tejados desde 39 € el metro.", "Tejados desde 45 € el metro.",
-          "Revisión · Cartel de otoño Sin nadie. Iria no está en ese proyecto", "La etiqueta «Urgente» no existe allí.", "La imagen del texto.", "Las copias empiezan de cero: no llevan la fecha del original", "Lo subrayado cambia de un cliente a otro.", `Está aquí (${folder}).`, "No puede deshacerlo"]) assert.ok(text.includes(what), `${what}\n${text}`);
+        for (const what of ["Tu agente propone crear ocho tareas en Plane", "Cubiertas Benimar Cuatro tareas, sin fecha", "Canalones Cierzo Cuatro tareas, para el lunes 1 de febrero de 2027", "Cartel de otoño Mateo · Etiqueta «Sale en: web»", "Guion · Cartel de otoño Mateo", "Diseño · Cartel de otoño Lucía", "Tejados desde 39 € el metro.", "Tejados desde 45 € el metro.",
+          "Revisión · Cartel de otoño Sin nadie. Iria no está en ese proyecto", "La etiqueta «Urgente» no existe allí.", "La imagen del texto.", "Las copias empiezan de cero: no llevan la fecha del original", "Lo subrayado cambia de un cliente a otro.", `Está aquí (${folder}).`, "OikSys no puede deshacerlo después"]) assert.ok(text.includes(what), `${what}\n${text}`);
         const marked = await panel.locator(".ok-apart").allInnerTexts();
         assert.deepEqual([...new Set(marked)], ["sin fecha", "39 €", "para el lunes 1 de febrero de 2027", "45 €"], "what is not the same for both");
         const inSight = (what) => what.evaluate((one) => { const { top, bottom } = one.getBoundingClientRect(), at = document.elementFromPoint(one.getBoundingClientRect().x + 4, (top + bottom) / 2); return top >= 0 && bottom <= innerHeight && one.contains(at); });
-        for (const label of ["Crear las 8 tareas", "Descartar"]) assert.equal(await inSight(panel.getByRole("button", { name: label, exact: true })), true, label + " is in sight without going down");
+        for (const label of ["Crear las ocho tareas", "Descartar"]) assert.equal(await inSight(panel.getByRole("button", { name: label, exact: true })), true, label + " is in sight without going down");
         const foot = await panel.getByRole("button", { name: "Descartar", exact: true }).evaluate((one) => { const { x, bottom } = one.getBoundingClientRect(); for (let y = bottom + 24; y < innerHeight; y += 8) if (document.elementFromPoint(x, y)?.closest(".ok-changes-sheet")) return false; return true; });
         assert.equal(foot, true, "nothing of the list goes on under the buttons");
         await shot("2-read");
@@ -51,13 +51,13 @@ for (const { name, wide, launch, context } of browsers()) {
         // The second client is no longer as it was seen: somebody has taken Lucía out of its project.
         const before = plane.projects[cafe].members;
         plane.projects[cafe].members = Object.fromEntries(Object.entries(before).slice(1));
-        await press("Crear las 8 tareas");
+        await press("Crear las ocho tareas");
         await panel.getByText("Se ha quedado en 4 de 8 tareas").waitFor();
         assert.deepEqual(sent(), ["/api/bff/v1/proposals"]);
         assert.equal(await panel.locator(".ok-panel-title").evaluate((title) => { const { top, bottom } = title.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), true, "what became of it is in sight, and not under the button they pressed");
         const over = await said(panel);
-        assert.match(over, /En Cubiertas Benimar faltan cuatro.*Cubiertas Benimar 0 de 4 .*Algo ha cambiado después de prepararlo\./);
-        assert.match(over, /Canalones Cierzo Las cuatro, hechas/);
+        assert.match(over, /En Cubiertas Benimar faltan cuatro.*Cubiertas Benimar 0 de 4 tareas creadas .*Algo ha cambiado después de prepararlo\./);
+        assert.match(over, /Canalones Cierzo 4 tareas creadas/);
         assert.equal((over.match(/No está/g) ?? []).length, 4);
         await shot("3-half");
         plane.projects[cafe].members = before;
@@ -68,7 +68,7 @@ for (const { name, wide, launch, context } of browsers()) {
         assert.equal((await company.prepare(agent, { item: PIECE, copies: COPIES.slice(0, 1) }, COPY)).status, 200);
         await page.reload();
         await row.locator(".ok-row-main").click();
-        await press("Crear las 4 tareas");
+        await press("Crear las cuatro tareas");
         await panel.getByText("Las cuatro tareas están en Plane").waitFor();
         await shot("4-done");
         await until(({ state }) => state === "ended");
@@ -89,14 +89,14 @@ for (const { name, wide, launch, context } of browsers()) {
         await row.waitFor();
         has(await said(row), "Terminar dos tareas 2 tareas");
         await row.locator(".ok-row-main").click();
-        has(await said(panel), "Tu agente propone terminar dos tareas en Plane", "Tejados Alameda 2 tareas", "Medir el alero Para el viernes 8 de enero", "Pedir la chapa Sin fecha", "Al decir que sí, las 2 tareas quedan terminadas en Plane para todo el equipo, con tu nombre.");
+        has(await said(panel), "Tu agente propone terminar dos tareas en Plane", "Tejados Alameda Dos tareas", "Medir el alero Para el viernes 8 de enero", "Pedir la chapa Sin fecha", "Quedan terminadas en Plane para todo el equipo, con tu nombre.");
         await shot("5-finish");
         // The second press of a double click is not for «Deshacer», which comes to the same place.
-        await panel.getByRole("button", { name: "Terminar las 2 tareas", exact: true }).dblclick();
+        await panel.getByRole("button", { name: "Terminar las dos tareas", exact: true }).dblclick();
         await panel.getByText("Empieza dentro de un momento.").waitFor();
         await shot("6-held");
         await press("Deshacer");
-        await panel.getByRole("button", { name: "Terminar las 2 tareas", exact: true }).waitFor();
+        await panel.getByRole("button", { name: "Terminar las dos tareas", exact: true }).waitFor();
         assert.equal(changed(), 0);
         // Intro says yes from anywhere in the page, once: held down it does not say it again, nor take it back. On a phone there is no such key.
         if (wide) {
@@ -107,7 +107,7 @@ for (const { name, wide, launch, context } of browsers()) {
           for (let i = 0; i < 4; i++) await page.keyboard.down("Enter");
           await page.keyboard.up("Enter");
           assert.deepEqual(writes.slice(before).filter((path) => path === "/api/bff/v1/proposals"), ["/api/bff/v1/proposals"]);
-        } else await press("Terminar las 2 tareas");
+        } else await press("Terminar las dos tareas");
         await panel.getByText("Las dos tareas están terminadas").waitFor({ timeout: 30_000 });
         assert.equal(changed(), 2);
         await press("Entendido");
@@ -117,9 +117,9 @@ for (const { name, wide, launch, context } of browsers()) {
         await prepare(HAND, items.slice(1).map((item) => ({ item, to: "Lucía" })));
         await page.reload();
         await row.locator(".ok-row-main").click();
-        has(await said(panel), "Pasar dos tareas a Lucía Roble", "Tejados Alameda 1 tarea, sin fecha", "Pedir la chapa Para Lucía Roble", "Cubiertas Benimar 1 tarea, sin fecha", "Llamar al perito Para Lucía Roble", "dejan de ser tuyas y pasan en Plane a quien ves aquí, con tu nombre.");
+        has(await said(panel), "Pasar dos tareas a Lucía Roble", "Tejados Alameda 1 tarea, sin fecha", "Pedir la chapa Para Lucía Roble", "Cubiertas Benimar 1 tarea, sin fecha", "Llamar al perito Para Lucía Roble", "Dejan de ser tuyas y pasan en Plane a quien ves aquí, con tu nombre.");
         await shot("7-hand");
-        await press("Pasar las 2 tareas");
+        await press("Pasar las dos tareas");
         Object.assign(plane.projects[cafe].tasks.find(({ name: title }) => title === "Llamar al perito"), { name: "Llamar a otro perito", updated_at: "2026-12-29T09:00:00.000000Z" });
         await until(({ state }) => state === "ended");
         await panel.getByText("Se ha quedado en 1 de 2 tareas").waitFor();

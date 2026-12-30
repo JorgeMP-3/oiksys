@@ -12,8 +12,8 @@ const covered = (page) => page.evaluate(() => {
   return bar && !bar.contains(own) ? `«${(own.ariaLabel || own.innerText).trim().slice(0, 40)}» under ${bar.className}` : null;
 });
 const PAGES = ["/next/", "/next/clientes/"];
-// Every page that says what has just been done, with its list and with something open. `do`: with buttons at the foot of a phone.
-const SAY = [["/next/"], ["/next/", ".ok-row-main"], ["/next/clientes/"], ["/next/clientes/", ".ok-client a"], ["/next/guias/?ver=problemas"], ["/next/guias/?ver=problemas", ".ok-row-main"]];
+// Every page that says what has just been done, with its list and with something open. In Inicio the first row leads already, and a press on it opens it where it is. `do`: with buttons at the foot of a phone.
+const SAY = [["/next/"], ["/next/", ".ok-turn:nth-child(2) .ok-row-main"], ["/next/clientes/"], ["/next/clientes/", ".ok-client a"], ["/next/guias/?ver=problemas"], ["/next/guias/?ver=problemas", ".ok-row-main"]];
 const LONG = "¿Les podemos ofrecer un 10 % de descuento si adelantan el pago de los tres primeros meses, o eso lo tiene que decidir antes la gerencia, co…";
 /** With that line on the page, how much of the end of each part stays under it when somebody goes to the end. */
 const under = (page, title) => page.evaluate(async (title) => {

@@ -3,7 +3,8 @@ import { agree, catalogue, phrase } from "./client-words.js";
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // A few are said in words, as a person would.
-const FEW = ["", "", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"], few = (n) => FEW[n] || String(n);
+const FEW = ["", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"], few = (n) => FEW[n] || String(n);
+const first = (text) => text.replace(/^./, (letter) => letter.toUpperCase());
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
 const called = (name, other) => (name ? `«${name}»` : other);
 
@@ -16,8 +17,8 @@ const KINDS = {
     title: (name, _clients, n) => (n === 1 ? `Terminar ${called(name, "una tarea")}` : `Terminar ${few(n)} tareas`),
     asks: (n, where) => `Tu agente propone terminar ${n === 1 ? "una tarea" : `${few(n)} tareas`}${where}`,
     things: (n) => count(n, "tarea", "tareas"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "tarea terminada", "tareas terminadas"),
-    yes: (n) => (n === 1 ? "Terminar la tarea" : `Terminar las ${n} tareas`),
-    will: (n, where) => `Al decir que sí, ${n === 1 ? "la tarea queda terminada" : `las ${n} tareas quedan terminadas`}${where} para todo el equipo, con tu nombre. Si hace falta, se ${n === 1 ? "vuelve" : "vuelven"} a abrir allí.`,
+    yes: (n) => (n === 1 ? "Terminar la tarea" : `Terminar las ${few(n)} tareas`),
+    will: (n, where) => (n === 1 ? `Queda terminada${where} para todo el equipo, con tu nombre. Si hace falta, se vuelve a abrir allí.` : `Quedan terminadas${where} para todo el equipo, con tu nombre. Si hace falta, se vuelven a abrir allí.`),
     doing: (made, all, where) => (made ? `${made} de ${all} tareas ya están terminadas` : `Terminando ${all === 1 ? "la tarea" : `las ${few(all)} tareas`}${where}`),
     done: (n) => (n === 1 ? "La tarea está terminada" : `Las ${few(n)} tareas están terminadas`),
     part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} tareas` : `No se ha terminado ninguna tarea`),
@@ -28,8 +29,8 @@ const KINDS = {
     title: (name, _clients, n, people) => `Pasar ${n === 1 ? called(name, "una tarea") : `${few(n)} tareas`}${people.length === 1 ? ` a ${people[0]}` : ""}`,
     asks: (n, where) => `Tu agente propone pasar ${n === 1 ? "una tarea tuya" : `${few(n)} tareas tuyas`}${where}`,
     things: (n) => count(n, "tarea", "tareas"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "tarea pasada", "tareas pasadas"),
-    yes: (n) => (n === 1 ? "Pasar la tarea" : `Pasar las ${n} tareas`),
-    will: (n, where) => `Al decir que sí, ${n === 1 ? "la tarea deja de ser tuya y pasa" : `las ${n} tareas dejan de ser tuyas y pasan`}${where} a quien ves aquí, con tu nombre.`,
+    yes: (n) => (n === 1 ? "Pasar la tarea" : `Pasar las ${few(n)} tareas`),
+    will: (n, where) => (n === 1 ? `Deja de ser tuya y pasa${where} a quien ves aquí, con tu nombre.` : `Dejan de ser tuyas y pasan${where} a quien ves aquí, con tu nombre.`),
     doing: (made, all, where) => (made ? `${made} de ${all} tareas ya están pasadas` : `Pasando ${all === 1 ? "la tarea" : `las ${few(all)} tareas`}${where}`),
     done: (n) => (n === 1 ? "La tarea ya no es tuya" : `Las ${few(n)} tareas ya no son tuyas`),
     part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} tareas` : "No se ha pasado ninguna tarea"),
@@ -60,8 +61,8 @@ const KINDS = {
     title: (name, clients) => (clients.length === 1 ? [name || "Una pieza", clients[0]].filter(Boolean).join(", para ") : phrase`${name || "Una pieza"}, para ${few(clients.length)} clientes más`),
     asks: (n, where) => `Tu agente propone crear ${n === 1 ? "una tarea" : `${few(n)} tareas`}${where}`,
     things: (n) => count(n, "tarea", "tareas"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "tarea creada", "tareas creadas"),
-    yes: (n) => (n === 1 ? "Crear la tarea" : `Crear las ${n} tareas`),
-    will: (n, where) => `Al decir que sí, OikSys crea ${n === 1 ? "esta tarea" : `estas ${n} tareas`}${where}, con tu nombre. No puede deshacerlo: si luego te sobra algo, lo borras allí.`,
+    yes: (n) => (n === 1 ? "Crear la tarea" : `Crear las ${few(n)} tareas`),
+    will: (n, where) => `Se ${n === 1 ? "crea" : "crean"}${where} con tu nombre. OikSys no puede deshacerlo después: lo que sobre se borra allí.`,
     doing: (made, all, where) => (made ? `${made} de ${all} tareas ya están${where || " creadas"}` : `Creando ${all === 1 ? "la tarea" : `las ${few(all)} tareas`}${where}`),
     done: (n, where) => (n === 1 ? `La tarea está${where || " creada"}` : `Las ${few(n)} tareas están${where || " creadas"}`),
     part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} tareas` : "No se ha creado ninguna tarea"),
@@ -73,8 +74,8 @@ const OTHER = {
   title: (name, clients) => (clients.length === 1 ? [name || "Cambios", clients[0]].filter(Boolean).join(", en ") : phrase`${name || "Cambios"}, en ${few(clients.length)} clientes`),
   asks: (n, where) => `Tu agente propone ${n === 1 ? "un cambio" : `${few(n)} cambios`}${where}`,
   things: (n) => count(n, "cambio", "cambios"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "cambio hecho", "cambios hechos"),
-  yes: (n) => (n === 1 ? "Hacer el cambio" : `Hacer los ${n} cambios`),
-  will: (n, where) => `Al decir que sí, OikSys hace ${n === 1 ? "este cambio" : `estos ${n} cambios`}${where}, con tu nombre. No puede deshacerlo.`,
+  yes: (n) => (n === 1 ? "Hacer el cambio" : `Hacer los ${few(n)} cambios`),
+  will: (n, where) => `Se ${n === 1 ? "hace" : "hacen"}${where} con tu nombre. OikSys no puede deshacerlo después.`,
   doing: (made, all) => (made ? `${made} de ${all} cambios ya están hechos` : `Haciendo ${all === 1 ? "el cambio" : `los ${few(all)} cambios`}`),
   done: (n) => (n === 1 ? "El cambio está hecho" : `Los ${few(n)} cambios están hechos`),
   part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} cambios` : "No se ha hecho ningún cambio"),
@@ -87,7 +88,7 @@ export default catalogue({
   where: (program) => (program ? ` en ${program}` : ""),
   by: "Lo preparó", when: (who, at) => `${who} · ${at}`,
   running: "En marcha", over: "Terminado", half: "Sin terminar",
-  progress: (made, all) => `${made} de ${all}`, whole: (n) => (n === 1 ? "Hecha" : `Las ${few(n)}, hechas`),
+  progress: (made, all) => `${made} de ${all}`, many: (n, things) => (n > 1 && FEW[n] ? first(things.replace(String(n), FEW[n])) : things),
   nobody: "Sin nadie", noDay: "Sin fecha", until: (day) => `Para ${day}`, sheet: (things, day) => (day ? `${things}, para ${day}` : things),
   words: "Texto", labelled: (names) => (names.length === 1 ? `Etiqueta «${names[0]}»` : `Etiquetas ${list(names.map((name) => `«${name}»`))}`), hidden: phrase`${agree("Un", "Una")} cliente que ya no ves`,
   compared: phrase`Lo subrayado cambia de ${agree("un", "una")} cliente a ${agree("otro", "otra")}.`,

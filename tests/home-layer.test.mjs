@@ -45,7 +45,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await press("Seguir con tu cambio").waitFor();
     await press(/^Cerrar/).click();
     await layer.waitFor({ state: "detached" });
-    await page.reload();
+    // The address without what is open: on a phone, that covers the list.
+    await go();
     await large(POSTER);
     await press("Seguir con tu cambio").click();
     assert.equal(await layer.locator("textarea").inputValue(), "El precio, más grande");
@@ -70,6 +71,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.match(await read(away), /Vuelve mañana, a las 9:00/);
     await away.locator(".ok-row-main").click();
     await press("Traerlo de vuelta", lead).click();
+    if (!wide) await page.locator("[data-ok-back]").click();
     await row(POSTER).waitFor();
     assert.equal(await read(page.locator("#ok-turns")), count);
   });

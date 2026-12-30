@@ -14,7 +14,7 @@ const dayOf = (due) => { const year = due.slice(0, 4); return longDay(due) + (ye
 const said = (one, program) => (typeof one === "function" ? one(program) : one);
 const monthOf = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UTC" });
 const DAY = 86_400_000;
-// A key that was already down, or meant for what was there before, is not a yes to what has just come. Nor is the second press of a double click.
+// Intro from another place of the page, that was meant for what was there before, is not a yes to what has just come. Nor is the second press of a double click.
 const NEW = 900;
 
 /** A text with the words that are not the same for the other clients marked: nobody has to compare eight lines by eye. */
@@ -27,7 +27,7 @@ const compared = (text, others) => (others.length ? apartIn(text, others).map((o
 export function changesView({ changes, me = null, timeZone, close }) {
   const copied = new Set();
   let fresh = { what: "", since: 0 };
-  const press = (run) => (event) => { if (event.detail > 1 || !event.detail && performance.now() - fresh.since < NEW) return; run(); };
+  const press = (run) => (event) => { if (event.detail > 1 || !event.detail && document.activeElement !== event.currentTarget && performance.now() - fresh.since < NEW) return; run(); };
   const key = (name) => html`<kbd aria-hidden="true">${name}</kbd>`;
   /** The button that leads: Intro presses it from anywhere in the page (home-view.js). */
   const main = (label, run, disabled = false) => html`<button type="button" class="ok-btn is-primary" data-ok-main="does" ?disabled=${disabled} @click=${press(run)}>${label}${key("Intro")}</button>`;
@@ -56,13 +56,13 @@ export function changesView({ changes, me = null, timeZone, close }) {
     return html`<b><bdi>${cut === null ? compared(title, others) : html`${title.slice(0, cut)}<i>${title.slice(cut)}</i>`}</bdi></b>`;
   }
 
-  /** Everything of one client. `list` is the whole one, and `others` what the rest of the clients would have. */
-  function sheet(parts, list, { waits, going, others, logoOf }) {
+  /** Everything of one client. `list` is the whole one, and `others` what the rest of the clients would have. `reads`: nothing has begun, and what would be done is read. */
+  function sheet(parts, list, { reads: waits, going, others, logoOf }) {
     const kind = kindOf(list.operation), [{ client, text, without }] = parts, rows = rowsOf(parts), things = parts.reduce((n, one) => n + one.things, 0), made = parts.reduce((n, one) => n + one.made, 0), whole = !waits && made === things && parts.every(({ state, outcome }) => state === "done" && outcome?.every((what) => what === "done"));
     const days = new Set(rows.map(({ item }) => item.due)), [due] = days.size === 1 ? days : [null], alike = others.filter((one) => one.length === rows.length), piece = rows[0]?.item.title;
     const apart = (n, of) => alike.map((one) => of(one[n].item)), changed = (n) => apart(n, (item) => item.due).some((day) => day !== rows[n].item.due), marked = (what, is) => (is ? html`<mark class="ok-apart">${what}</mark>` : what);
     const stopped = !kind.each && parts.find((one) => ["stopped", "stopping"].includes(one.state)), rest = without.filter((one) => one.kind !== "person" || !rows[one.item]);
-    const said_ = !waits ? (whole ? T.whole(things) : T.progress(made, things)) : due ? html`${kind.things(things)}, ${marked(`para ${dayOf(due)}`, changed(0))}` : kind.app ? "" : html`${kind.things(things)}${days.size === 1 ? html`, ${marked(T.noDay.toLowerCase(), changed(0))}` : nothing}`;
+    const many = T.many(things, kind.things(things)), said_ = !waits ? kind.made(made, things) : due ? html`${many}, ${marked(`para ${dayOf(due)}`, changed(0))}` : kind.app ? "" : html`${many}${days.size === 1 ? html`, ${marked(T.noDay.toLowerCase(), changed(0))}` : nothing}`;
     return html`<section class="ok-changes-sheet" data-state=${waits ? "prepared" : whole ? "done" : stopped ? "stopped" : "waiting"}>
       <header>${client ? logo({ name: client.name, logo: logoOf(client) }) : html`<span class="ok-changes-empty" aria-hidden="true"></span>`}<div><h3>${client ? html`<bdi>${client.name}</bdi>` : kind.app ?? T.hidden}</h3>${said_ === "" ? nothing : html`<p>${said_}</p>`}</div>${due ? leaf(due) : nothing}</header>
       ${rows.length ? html`<ol>${rows.map((one, i) => {
@@ -82,7 +82,9 @@ export function changesView({ changes, me = null, timeZone, close }) {
   const byClient = (parts) => parts.reduce((all, one) => { const last = all.at(-1); if (last && last[0].client?.id === one.client?.id) last.push(one); else all.push([one]); return all; }, []);
   /** How many are not there, and what a person would tell their agent so that it prepares only those. */
   function missing(row) {
-    const { list } = row, titles = (parts, which) => rowsOf(parts).filter(({ what }) => (what ?? "none") === which).map(({ item }) => item.title), of = byClient(list.parts.filter(({ client }) => client)).map((parts) => ({ name: parts[0].client.name, none: titles(parts, "none"), unknown: titles(parts, "unknown") })).filter(({ none, unknown }) => none.length || unknown.length);
+    const { list } = row;
+    if (kindOf(list.operation).app) return { said: "", errand: "" };
+    const titles = (parts, which) => rowsOf(parts).filter(({ what }) => (what ?? "none") === which).map(({ item }) => item.title), of = byClient(list.parts.filter(({ client }) => client)).map((parts) => ({ name: parts[0].client.name, none: titles(parts, "none"), unknown: titles(parts, "unknown") })).filter(({ none, unknown }) => none.length || unknown.length);
     return { said: of.map(({ name, none, unknown }) => T.left(name, none.length, unknown.length)).join(". "),
       errand: of.length ? T.errand.says(row.title, of.flatMap(({ name, none, unknown }) => [none.length && T.errand.none(name, none), unknown.length && T.errand.unknown(name, unknown)].filter(Boolean))) : "" };
   }
@@ -108,7 +110,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
     if (parts[0].reply) return letter(row, { waits, held, doing, off, wrong, does, closes, where });
     const going = held || state !== "approved" ? null : parts.find((one) => ["waiting", "stopping"].includes(one.state)), lacks = state === "ended" && !list.good ? missing(row) : { said: "", errand: "" };
     const [title, who, small] = saying(row, { held, waits, going, lacks }), sheets = byClient(parts), rows = sheets.map(rowsOf);
-    const compares = waits && kind.compares && sheets.length > 1, note = waits && kind.starts ? kind.starts + (compares && new Set(parts.map(({ text, items }) => JSON.stringify([text, items?.map(({ title: name, due }) => [name, due])]))).size > 1 ? " " + T.compared : "") : "";
+    const reads = waits || held, compares = reads && kind.compares && sheets.length > 1, note = reads && kind.starts ? kind.starts + (compares && new Set(parts.map(({ text, items }) => JSON.stringify([text, items?.map(({ title: name, due }) => [name, due])]))).size > 1 ? " " + T.compared : "") : "";
     const [buttons, about] = waits ? [html`${main(doing ? T.busy : kind.yes(all), does("approve"), doing || off)}${second(T.discard, does("discard"), doing)}${later}`, off ? T.off.note(leaves ?? kind.app) : kind.will(all, where)]
       : held ? [second(T.undo, does("undo"), doing), T.heldNote]
       : state === "approved" ? [nothing, T.alone]
@@ -118,7 +120,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${title}</bdi></h2>
       <div class="ok-changes-by">${agentFace(me, "l")}<p role="status"><b>${who}</b><small>${small}</small></p></div>
       ${note ? html`<p class="ok-changes-note">${note}</p>` : nothing}
-      <div class="ok-changes-sheets">${sheets.map((those, i) => sheet(those, list, { waits, going, others: compares ? rows.filter((_, n) => n !== i) : [], logoOf }))}</div>
+      <div class="ok-changes-sheets">${sheets.map((those, i) => sheet(those, list, { reads, going, others: compares ? rows.filter((_, n) => n !== i) : [], logoOf }))}</div>
       ${wrong}
       <footer class="ok-changes-foot">${buttons === nothing ? nothing : html`<div class="ok-changes-do">${buttons}</div>`}${about ? html`<p>${about}</p>` : nothing}</footer>
     </article>`;

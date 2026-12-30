@@ -4,6 +4,7 @@ import { SERVICES } from './installation.mjs';
 import { LOOK, lookOf, seenClients } from './my-clients.mjs';
 import { teamNow } from './administrators.mjs';
 import { photosOf } from './photos.mjs';
+import { UNSEEN } from './characters.mjs';
 import { clientPageOf } from '../public/_frame/v1/client-id.js';
 import PAGES from '../public/_frame/v1/pages.js';
 
@@ -12,7 +13,12 @@ export const SEARCH_TIMEOUT_MS = 1000;
 export const SEARCH_SOURCES = ['clientes', 'contactos', 'herramientas', 'respuestas', 'personas'];
 
 const fold = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const wordsOf = query => fold(query).split(/\s+/).filter(Boolean);
+const wordsOf = query => fold(query.replace(UNSEEN, '')).split(/\s+/).filter(Boolean);
+const digitsOf = text => text.replace(/[^0-9]/g, '').replace(/^00(?=[1-9])/, '');
+/** The digits of what is written only with digits and the signs of a telephone, or null. All together: `600 000 000` is one number, not three. */
+const numberIn = query => /^[\d\s+().\/\p{Pd}\p{Cf}]+$/u.test(query) && digitsOf(query).length > 1 ? digitsOf(query) : null;
+/** The same telephone, or a part of it, with the prefix of the country (three digits at most) in one of the two, in both or in none. */
+const sameNumber = (asked, kept) => kept.includes(asked) || (kept.length > 6 && asked.length - kept.length <= 3 && asked.endsWith(kept));
 const matches = (words, text) => words.length > 0 && words.every(word => text.includes(word));
 // What is called so goes before what only says it: of many, those are the ones that are left.
 const byName = (words, found, name) => found.map(one => ({one, named:matches(words, fold(name(one)))})).sort((a, b) => b.named - a.named).map(({one}) => one);
@@ -113,11 +119,11 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
     })},
     // Who to call at a client. Whoever sees the client sees its card, by the same rule (docs/contracts/oiksys-client-card-v1.md).
     { fuente: 'contactos', capability: null, search: async asking => ofSomebody(asking) ? permissions.snapshot(async tx => {
-      const {identity, session, query} = asking, words = wordsOf(query);
+      const {identity, session, query} = asking, words = wordsOf(query), number = numberIn(query);
       const clients = new Map((await seenClients(permissions, identity, session?.planeIdentity === true, tx)).map(client => [client.id, client]));
       const rows = await tx.query('SELECT id, client_id, name, role, phone, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY lower(name), id', [[...clients.keys()]]);
       const found = byName(words, rows.filter(({client_id, name, role, phone, email}) =>
-        matches(words, fold([name, role, clients.get(client_id).name, phone, phone?.replace(/[^0-9]/g, ''), email].filter(Boolean).join(' ')))), row => row.name).slice(0, SEARCH_LIMIT + 1);
+        (number && phone && sameNumber(number, digitsOf(phone))) || matches(words, fold([name, role, clients.get(client_id).name, ...(number ? [] : [phone, phone?.replace(/[^0-9]/g, '')]), email].filter(Boolean).join(' ')))), row => row.name).slice(0, SEARCH_LIMIT + 1);
       const cards = await cardsOf(tx, found.map(({client_id}) => ({id:client_id})));
       return found.map(({id, client_id, name, role, phone}) => ({tipo:'contacto', id, titulo:name, ...(role ? {contexto:role} : {}), ...(phone ? {telefono:phone} : {}),
         cliente:ofClient(client_id, clients.get(client_id).name, cards.get(client_id)), url:`${PAGES.clients}?cliente=${encodeURIComponent(client_id)}&contacto=${id}`}));

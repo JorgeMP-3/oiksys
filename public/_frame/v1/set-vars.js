@@ -2,8 +2,8 @@
 import { nothing } from "./lib/lit-html.js";
 import { Directive, directive } from "./lib/directive.js";
 
-/** `<li ${vars({ "--at": "40%" })}>` */
+/** `<li ${vars({ "--at": "40%" })}>`. One without a value is taken away, and the styles have their own. */
 export const vars = directive(class extends Directive {
   render() { return nothing; }
-  update({ element }, [values]) { for (const [name, value] of Object.entries(values)) element.style.setProperty(name, String(value)); return nothing; }
+  update({ element }, [values]) { for (const [name, value] of Object.entries(values)) value == null ? element.style.removeProperty(name) : element.style.setProperty(name, String(value)); return nothing; }
 });

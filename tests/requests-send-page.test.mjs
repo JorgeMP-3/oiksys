@@ -74,7 +74,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
 
     await opens(GONE);
     await button(panel(page), "Descartar").click();
-    await form(page).getByText("No la ha visto nadie. Se borra y no se puede recuperar.").waitFor();
+    await form(page).getByText("No la ha visto nadie. Se borra y no se puede recuperar.").waitFor(); await calm(page);
     await button(form(page), "Cancelar").click(); await form(page).waitFor({ state: "detached" }); await calm(page);
     await button(panel(page), "Descartar").click(); await calm(page);
     await button(form(page), "Descartar").click();

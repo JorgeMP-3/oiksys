@@ -177,22 +177,26 @@ test("a list with one yes is one line, with how many things of each client are t
   assert.equal((await decide(member, (await lists())[0], "approve")).status, 200);
   await until(({ state }) => state === "ended");
   const done = await only();
-  assert.deepEqual([done.id, done.state, counts(done)], [waiting.id, "done", names.map(name => [name, 4, 4, 0])]);
+  assert.deepEqual([done.id, done.state, counts(done), done.href], [waiting.id, "done", names.map(name => [name, 4, 4, 0]), null]);
   assert.ok(Date.parse(done.prepared_at) <= Date.parse(done.yes_at) && Date.parse(done.yes_at) <= Date.parse(done.at));
   // As if the second one had stopped half way, without an answer about one of its tasks.
   const became = (client, outcome, state = "stopped") => company.db.run("UPDATE oiksys_proposal_parts SET state=$3, outcome=$2 WHERE client_id=$1", [client, JSON.stringify(outcome), state]);
   await became(c, ["done", "differs", "unknown", "none"]);
   const partly = await only();
   assert.deepEqual([partly.state, counts(partly)], ["partly", [[names[0], 4, 4, 0], [names[1], 4, 2, 1]]]);
+  // It leads to the tasks of the one client of which something is not known.
+  const [{ project_id: project }] = await company.db.query("SELECT project_id FROM oiksys_client_plane_links WHERE client_id=$1 AND valid_to IS NULL", [c]);
+  assert.match(partly.href, new RegExp(`^https://[^/]+/[^/]+/projects/${project}/issues$`));
   await set([inTasks(member.id, [a, b])]);
   const left = await only();
-  assert.deepEqual([left.state, counts(left)], ["done", [[names[0], 4, 4, 0]]], "how it ended comes from what is in sight");
+  assert.deepEqual([left.state, counts(left), left.href], ["done", [[names[0], 4, 4, 0]], null], "how it ended, and where to look, come from what is in sight");
   assert.ok(!JSON.stringify(left).includes("Cierzo") && !JSON.stringify(left).includes(c));
   assert.equal((await member.api(OWN + "?client=" + c)).body.changes.total, 0);
   await set([inTasks(member.id, "*")]);
   for (const [outcome, state] of [[["unknown", "none", "none", "none"], "unknown"], [Array(4).fill("none"), "refused"]]) {
     await became(b, outcome); await became(c, outcome);
-    assert.equal((await only()).state, state);
+    const { state: now, href } = await only();
+    assert.deepEqual([now, href], [state, null], "with two clients to look in there is no one place");
   }
   assert.doesNotMatch(JSON.stringify(await only()), /otoño|Guion|Mateo/, "never a word of what was made");
 });

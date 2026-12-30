@@ -15,9 +15,10 @@
 
 /* ── One client ─────────────────────────────────────────────────────────── */
 .ok-changes-sheets { display: grid; flex: 1 0 auto; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23.75rem), 1fr)); gap: 1rem; }
-.ok-changes-sheet { --ok-around: var(--ok-raised); display: flex; flex-direction: column; min-width: 0; padding: 1.125rem 1.375rem; background: var(--ok-raised); color: var(--ok-fg); }
+.ok-changes-sheet { --ok-around: var(--ok-raised); --on-lead: var(--ok-fg); display: flex; flex-direction: column; min-width: 0; padding: 1.125rem 1.375rem; background: var(--ok-raised); color: var(--ok-fg); }
 .ok-changes-sheet > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding-bottom: 0.75rem; }
 .ok-work .ok-changes-sheet > header .ok-logo { --s: 3.5rem; }
+.ok-work .ok-changes-sheet > header .ok-logo.is-none { background: color-mix(in srgb, var(--ok-fg) 12%, transparent); color: var(--ok-fg); }
 .ok-changes-sheet h3 { margin: 0; font: 820 1.5625rem / 1.08 var(--ok-font-head); font-stretch: 112%; letter-spacing: -0.03em; overflow-wrap: anywhere; }
 .ok-changes-sheet > header p { margin-top: 0.1875rem; color: var(--ok-fg-2); }
 .ok-changes-sheet ol { display: grid; margin: 0; padding: 0; list-style: none; }
@@ -67,10 +68,13 @@
 .ok-work .ok-changes-do .ok-btn.is-primary:hover { background: color-mix(in srgb, var(--on-lead) 88%, var(--lead)); }
 .ok-work .ok-changes-do .ok-btn:disabled { opacity: 0.55; }
 .ok-changes-foot :focus-visible { outline-color: currentColor; }
+/* What has just been done is said over the foot of the page (work.css): the buttons stay above it, and nothing of the list goes on under them. */
+.ok-work .ok-home:has(.ok-done) > .ok-home-lead > .ok-lead.is-whole:has(> .ok-changes) { padding-bottom: 0; }
+.ok-home:has(.ok-done) .ok-changes-foot { padding-bottom: 5rem; }
 
 @media (min-width: 60rem) {
   /* All of it has to be read before the yes: this lead has the height of the window, and what there is under it is reached by going down. */
-  .ok-home-lead:has(> * > .ok-changes) { height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); }
+  .ok-lead.is-whole:has(> .ok-changes) { height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); }
 }
 @media (min-width: 60rem) and (max-height: 51.875rem) {
   .ok-lead.is-whole > .ok-changes { --face: 2.375rem; }
@@ -84,7 +88,7 @@
 }
 /* A very wide window, as the owner's (3440 × 1409). */
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
-  .ok-home-lead:has(> * > .ok-changes) { height: auto; }
+  .ok-lead.is-whole:has(> .ok-changes) { height: 100%; }
   .ok-lead.is-whole > .ok-changes { --face: 3.75rem; }
   .ok-work .ok-changes .ok-panel-title { font-size: clamp(3.5rem, 5.9cqi, 7rem); }
   .ok-work .ok-changes[data-long] .ok-panel-title { font-size: clamp(3rem, 4.8cqi, 5.5rem); }
@@ -109,6 +113,8 @@
 }
 /* A phone, and a narrow window: a sheet under the other, and only the buttons at the foot. */
 @media (max-width: 59.99rem) {
+  /* Here the page scrolls, and not the lead: that is what the foot has to stay over. */
+  .ok-lead.is-whole:has(> .ok-changes) { height: auto; overflow: visible; }
   .ok-lead.is-whole > .ok-changes { --face: 2.5rem; padding-top: 1rem; }
   .ok-work .ok-changes .ok-panel-title { font-size: min(9.6vw, 2.5rem); }
   .ok-work .ok-changes[data-long] .ok-panel-title { font-size: min(8vw, 2.125rem); }

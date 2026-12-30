@@ -174,8 +174,10 @@
   .ok-topbar[data-ok-ground="hero"] { transition: none; }
   .ok-work[data-ok-current="home"] .ok-topbar-main { color: var(--on-lead); }
   .ok-home { display: grid; grid-template-columns: minmax(0, 1fr) var(--beside); grid-template-rows: auto 1fr; align-items: start; }
-  .ok-home-lead { grid-area: 1 / 1; height: var(--stage); --ph: calc(var(--stage) - 4rem); overflow: hidden; }
-  .ok-lead:not(.is-whole) { height: 100%; padding: 0.5rem var(--pad) 2.75rem; }
+  /* It grows with a long name or many words: cut, on a low screen nobody would reach its buttons. */
+  .ok-home-lead { grid-area: 1 / 1; min-height: var(--stage); --ph: calc(var(--stage) - 4rem); overflow: clip; }
+  .ok-lead.is-whole { height: var(--stage); }
+  .ok-lead:not(.is-whole) { min-height: var(--stage); padding: 0.5rem var(--pad) 2.75rem; }
   .ok-lead[data-kind="panel"] { align-items: stretch; }
   .ok-lead[data-kind="panel"] > * { align-self: center; }
   .ok-home .ok-turns { grid-area: 1 / 2 / 3 / 3; position: sticky; top: var(--ok-topbar-h); height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); padding: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -217,7 +219,9 @@
   .ok-work[data-ok-current="home"] { --beside: clamp(28.75rem, 15.2vw, 33.75rem); --around-w: 34.5vw; --ok-topbar-cols: minmax(0, 1fr) var(--beside) var(--around-w); --ok-topbar-me-ground: var(--ok-bg); --full: calc(100dvh - var(--ok-strip, 0px)); }
   .ok-topbar-me { padding-left: var(--ok-topbar-pad); }
   .ok-home { grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--beside) var(--around-w); height: var(--full); margin-top: calc(-1 * var(--ok-topbar-h)); align-items: stretch; }
-  .ok-home-lead { grid-area: 1 / 1; height: auto; padding-top: var(--ok-topbar-h); --ph: calc(var(--full) - 14.375rem); }
+  .ok-home-lead { grid-area: 1 / 1; min-height: 0; padding-top: var(--ok-topbar-h); --ph: calc(var(--full) - 14.375rem); overflow: auto; scrollbar-width: thin; }
+  .ok-lead.is-whole { height: 100%; }
+  .ok-lead:not(.is-whole) { min-height: 100%; }
   .ok-home .ok-turns { grid-area: 1 / 2; position: static; height: auto; padding-top: calc(var(--ok-topbar-h) - 1.125rem); }
   .ok-home-under { grid-area: 1 / 3; padding: var(--ok-topbar-h) 0 2.25rem; overflow: auto; scrollbar-width: thin; }
   .ok-home-under > section { padding-top: 2.875rem; }
