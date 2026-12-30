@@ -1,18 +1,20 @@
 // The box of any page finds the work of the four applications, for whom it is and while it is theirs.
 import assert from "node:assert/strict";
-import { after, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
-const start = await companyWithApplications({ after });
+// Closed at the end of all: what is registered from the hook that starts a company would be closed when that hook ends, its Plane too.
+const closers = [];
+after(async () => { for (const close of closers.reverse()) await close(); });
+const start = await companyWithApplications({ after: (close) => closers.push(close) });
 
-for (const { name, launch, context, wide } of browsers()) test(`${name}: «factura» leads to the late task of its person, and what is taken from somebody is not found`,
-  { skip: launch ? false : "the engine is not installed", timeout: 150_000 }, async (t) => {
-    const company = await start();
-    t.after(company.close);
-    await firstWeek(company);
-    const browser = await launch();
-    t.after(() => browser.close());
+for (const { name, launch, context, wide } of browsers()) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+  // Of the whole group: a test that runs out of time while they start would leave them open, and the file would never end.
+  let browser, company;
+  before(async () => { [browser, company] = await Promise.all([launch(), start()]); await firstWeek(company); });
+  after(async () => { await browser?.close(); await company?.close(); });
+  test("«factura» leads to the late task of its person, and what is taken from somebody is not found", { timeout: 90_000 }, async (t) => {
     const as = (who, use) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=" + who, ready: "main" }, async ({ page, api }) => {
       const input = page.locator("[data-ok-search-input]"), option = page.locator(".ok-search-option"), note = page.locator("[data-ok-search-note]");
       const find = async (text) => {
@@ -29,10 +31,10 @@ for (const { name, launch, context, wide } of browsers()) test(`${name}: «factu
 
     const whose = (text) => text.split(/\s*\n\s*/)[1].split(" · ")[0];
     let allowed;
-    await as("dueno", async ({ page, api, find, input, option }) => {
+    await as("dueno", async ({ page, api, find, input, option, note }) => {
       await page.goto(company.address + "/next/clientes/");
       const found = await find("FACTURA");
-      assert.equal(found.length, 1);
+      assert.equal(found.length, 1, await note.textContent());
       assert.match(found[0], /^Factura de noviembre\s+Librería Papel de Río · Por hacer · .+, con retraso$/);
       assert.equal(await page.locator(".ok-search-group").innerText(), "Tareas");
       // The same poster is a piece for one client and a task for another: each says which.
@@ -67,3 +69,4 @@ for (const { name, launch, context, wide } of browsers()) test(`${name}: «factu
       assert.ok(![/presupuesto/i, new RegExp(client)].some((said) => said.test(panel)), "not even its title");
     });
   });
+});
