@@ -130,7 +130,7 @@ export async function toolsWalk({ admin, employee, origin, step }) {
     assert.equal(rejected.tools[0]?.reason, "build_mismatch");
     assert.equal(rejected.tools[0].state, "refused");
     assert.ok(!rejected.tools[0].open && !rejected.tools[0].digest);
-    await admin.getByText(/La página entregada no coincide/).waitFor({ timeout: 5000 });
+    await admin.getByText(/La página entregada no es la que sale de su código/).waitFor({ timeout: 5000 });
     assert.equal(await admin.getByRole("button", { name: /Publicar para/ }).count(), 0);
     await admin.setViewportSize(viewport);
     at("Open the unmodified kit build as the owner");
@@ -205,7 +205,11 @@ export async function toolsWalk({ admin, employee, origin, step }) {
     await verify("Connected", original);
 
     // Keep the installed version as the rollback target. Give the same sources a different local commit.
-    at("Update the installation");
+    at("Withdraw the tool and update the installation");
+    await home(admin);
+    const [{ holds }] = (await owner(api)).body.tools;
+    assert.equal((await owner(api + "/withdraw", "POST", { repository, version: "0.2.0", ...(holds ? { holds } : {}) })).status, 200);
+    await park();
     const next = scratch + "/next";
     run("git", "init", "-q", next);
     run("tar", "-xzf", state + "/release/source.tar.gz", "-C", next);
@@ -213,6 +217,11 @@ export async function toolsWalk({ admin, employee, origin, step }) {
     run("git", "-C", next, "-c", "user.name=Workshop", "-c", "user.email=build@workshop.test", "commit", "-qm", "Exercise a local upgrade");
     const updated = run("git", "-C", next, "rev-parse", "HEAD");
     run(next + "/" + cli, "update");
+    await home(admin);
+    await home(employee);
+    assert.equal((await owner(api)).body.tools[0].state, "withdrawn");
+    assert.deepEqual((await member(menu)).body.herramientas, []);
+    assert.equal((await owner(api + "/publish", "POST", { repository, digest })).body.id, id);
     await verify("Updated", updated);
     at("Copy and restore on an empty installation");
     const archive = scratch + "/copy.tar.gz";
