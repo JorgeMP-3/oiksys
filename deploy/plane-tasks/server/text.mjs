@@ -118,6 +118,11 @@ export function readable(html) {
   const lines = html.replace(/<li[^>]*>/g, "\n• ").replace(/<input[^>]*>/g, "☐ ").replace(/<mention-component[^>]*>/g, "@…").replace(/<(?:br|hr|p|div|h[1-6]|tr|blockquote|pre|ul|ol)(?: [^>]*)?>/g, "\n").replace(/<\/t[dh]>/g, "  ").replace(/<[^>]*>/g, "");
   return read(lines).replace(/\n• \n+/g, "\n• ").replace(/[^\S\n]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
+const AMOUNT = "(?:\\d{1,3}(?:[. \\u00a0\\u202f]\\d{3})+(?:,\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)", PRICE = new RegExp(`(?<![\\p{L}\\p{N}]|\\p{N}[.,])(?:€\\s?${AMOUNT}|${AMOUNT}\\s?(?:€|eur(?:os?)?(?!\\p{L})))`, "giu");
+/** The prices in euros of some texts, each one once, as they are written there. */
+export const pricesIn = (texts) => [...new Set(texts.flatMap((one) => [...one.matchAll(PRICE)].map(([price]) => price.replace(/\s+/g, " "))))];
+/** Another price in the place of one. A number alone keeps the euros as they were written. */
+export const priceLike = (price, other) => (/^\d[\d.,\s]*$/.test(other.trim()) ? price.replace(/\d[\d.,\s]*\d|\d/, () => other.trim()) : other);
 /** What changes some words for others, wherever they are whole: «39 €» is not in «139 €», and it is in «39&nbsp;€». `count`, how many times each one has been found. */
 export function swapping(pairs) {
   const count = pairs.map(() => 0), whole = pairs.map(({ text }) => {
