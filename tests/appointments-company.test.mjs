@@ -555,7 +555,7 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual([await page.locator("#ok-turns").innerText(), await lead.count(), await page.getByText("Cita hoy").count()], ["No te espera nada", 0, 0]);
       await page.clock.setFixedTime(new Date("2026-12-27T23:30:00Z"));
       await enter("empleado", "/next/clientes/");
-      const beside = page.locator(".ok-client-next", { hasText: "Primera clase" });
+      const beside = page.locator(".ok-client-next", { hasText: "Ensayo" });
       await beside.waitFor();
       assert.equal(await beside.locator("small").innerText(), "hoy");
     }, { timezoneId: "America/Los_Angeles" });
