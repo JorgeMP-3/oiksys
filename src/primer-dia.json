@@ -1,0 +1,59 @@
+[
+  {
+    "titulo": "El correo que recibe Nuria",
+    "cambia": "Lo firma Marta, saluda por su nombre, dice hasta qué hora vale y a quién preguntar si duda.",
+    "hoy": "hoy/correo-d.png",
+    "abre": "correo.html"
+  },
+  {
+    "titulo": "Abrir la cuenta",
+    "cambia": "Ve quién la ha invitado, entra con la cara, la huella o el PIN, y la página se parece a OikSys.",
+    "hoy": "hoy/activar-d.png",
+    "abre": "cuenta.html"
+  },
+  {
+    "titulo": "El enlace ya no sirve",
+    "cambia": "Sabe por dónde entrar si ya tenía cuenta, y qué pedir si es la primera vez.",
+    "hoy": null,
+    "por_que": "Hoy es una frase en la misma página. Nadie la ha fotografiado.",
+    "abre": "cuenta.html#usado"
+  },
+  {
+    "titulo": "Su ordenador no puede",
+    "cambia": "Lee qué tiene que instalar en el móvil antes de que empiecen a contar los 15 minutos.",
+    "hoy": null,
+    "por_que": "Hoy es la misma página de abrir la cuenta, con otro texto. Nadie la ha fotografiado.",
+    "abre": "cuenta.html#sin-cara"
+  },
+  {
+    "titulo": "Su primer Inicio",
+    "cambia": "Ve sus cuatro clientes por su último trabajo, y las caras de con quién va a trabajar.",
+    "hoy": "hoy/inicio-d.png",
+    "abre": "primer-dia.html"
+  },
+  {
+    "titulo": "Un cliente sin nada",
+    "cambia": "Marta le da una conversación a su agente, o escribe a quién llamar, y elige quién más lo lleva.",
+    "hoy": "~/oiksys/notes/plan-2026-12-30/portal/direcciones/img/pc-light-cliente.png",
+    "abre": "cliente-nuevo.html"
+  },
+  {
+    "titulo": "El mismo cliente, para quien no tiene agente",
+    "cambia": "Escribe lo primero que le contaron, en el centro de la página.",
+    "hoy": "~/oiksys/notes/plan-2026-12-30/portal/direcciones/img/pc-light-cliente.png",
+    "abre": "cliente-nuevo.html#sin-agente"
+  },
+  {
+    "titulo": "Clientes, cuando no te han dado ninguno",
+    "cambia": "Se lo pide a Marta desde ahí, con el mensaje ya escrito.",
+    "hoy": null,
+    "por_que": "Hoy es una frase: «Todavía no ves ningún cliente. Aparecen aquí cuando alguien te da acceso. Si falta alguno, pídeselo a Marta Roble». Nadie la ha fotografiado.",
+    "abre": "clientes-vacio.html"
+  },
+  {
+    "titulo": "Buscar algo que no está",
+    "cambia": "Lee dónde se ha buscado y se lo pregunta al equipo sin salir de ahí.",
+    "hoy": "~/oiksys/notes/plan-2026-12-30/portal/direcciones/img/agencia-05-buscar-una-tarea-sin-resultados.png",
+    "abre": "primer-dia.html#b=plotter"
+  }
+]

@@ -1,0 +1,27 @@
+/* the moments of the list. What the page of verdad reads: parts[].state, made, outcome[] and reason (oiksys-proposals-v1.md, 4) */
+N[7]='siete';count();
+const LI=$('.lista'),TODAS=$$('.hoja li[data-n]'),TIC='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ok"/></svg>';
+const DICE={done:TIC+'En Plane',now:'Ahora',next:'Después',unknown:'No se sabe',none:'No está'},H0=$('h1',LI).textContent,BY0=$('.l1',LI).innerHTML,ES0=$$('.hoja .est').map(x=>x.textContent),SUB0=$('small',row('copia')).innerHTML;
+let reloj=null;
+/* nothing has left until the six seconds are over: `sale` is what is only true from then on */
+function luego(a,b,back,again,sale){send(a,b,back,again);const w=wait,f=w.end;clearTimeout(w.t);w.end=()=>{f();sale()};w.t=setTimeout(w.end,6000)}
+function pon(st,o=[],why=''){
+ clearTimeout(reloj);const n=o.filter(x=>x==='done').length,t=TODAS.length,plane=why==='plane';LI.dataset.state=st;LI.classList.toggle('plane',st!=='leer'&&st!=='espera');
+ TODAS.forEach((li,i)=>{const x=o[i];if(x)li.dataset.o=x;else delete li.dataset.o;$('.st',li).innerHTML=x?(plane&&x==='next'?'Falta':DICE[x]):'';$('.qp',li).textContent=x==='unknown'?'Búscala en Plane antes de repetirla':''});
+ const antes=st==='espera';$$('.hoja').forEach((h,k)=>{const mine=o.slice(k*4,k*4+4),m=mine.filter(x=>x==='done').length,w=$('.why',h);$('.est',h).textContent=st==='leer'||antes?ES0[k]:m===4?'Las 4 están en Plane':`${m} de 4 están en Plane`;
+  const stop=st==='medias'&&m<4,here=plane&&m<4;const ya=st!=='leer'&&m===4;w.hidden=!stop&&!here&&!ya;w.classList.toggle('plane',here);w.classList.toggle('va',ya);w.textContent=stop?'Plane no ha aceptado el resto, así que se ha parado aquí.':here?'Lo que falta se crea en cuanto Plane conteste. Nada se crea dos veces.':'';if(ya)w.innerHTML=`<a href="#" data-say="Aquí se abre Plane, en ${$('h2',h).textContent}.">Abrir en Plane</a>`});
+ $('h1',LI).textContent=st==='leer'||antes?H0:n===t?`Las ${t} tareas están en Plane`:st==='medias'?`Se ha quedado en ${n} de ${t} tareas`:n?`${n} de ${t} tareas ya están en Plane`:`Creando ${t} tareas en Plane`;
+ $('.l1',LI).innerHTML=st==='leer'?BY0:antes?'<b>Has dicho que sí a las ocho tareas</b><small>Se crean dentro de un momento</small>':st==='hecho'?`<b>${H0}</b><small>Lo preparó tu agente y lo aceptaste tú</small>`:st==='medias'?'<b>En Cocinas Brizal falta una, y de otra no se sabe</b><small>Lo aceptaste hoy a las 10:20. Se ha parado hace un minuto</small>':plane?'<b>Plane no responde</b><small>Se vuelve a intentar solo, hasta mañana a las 10:20</small>':`<b>${H0}</b><small>Lo aceptaste hace un momento</small>`;
+ $('small',row('copia')).innerHTML=st==='leer'?SUB0:antes?'Se crean dentro de un momento':st==='medias'?`<em>Sin terminar</em>, ${n}\u00a0de\u00a0${t} en Plane`:st==='hecho'?`Las ${t} están en Plane`:plane?`Plane no responde, van ${n}\u00a0de\u00a0${t}`:`En marcha, ${n}\u00a0de\u00a0${t}`}
+const O=(d,...r)=>[...Array(d).fill('done'),...r];
+function va(n){const t=TODAS.length;if(n>=t)return pon('hecho',O(t));pon('haciendo',O(n,'now',...Array(t-n-1).fill('next')));reloj=setTimeout(()=>va(n+1),n===5?2200:900)}
+LI.addEventListener('click',ev=>{const q=s=>ev.target.closest(s);
+ if(q('[data-si]')){if(twice(ev))return;rest();pon('espera');$('.yes[data-for=espera] button',LI).focus({preventScroll:true});luego('Se van a crear ocho tareas en Plane…','Creando las ocho tareas en Plane.',()=>{pon('leer');$('[data-si]',LI).focus({preventScroll:true})},'No se ha creado nada.',()=>va(0))}
+ if(q('[data-sig]')){if(twice(ev))return;rest();if(LI.dataset.state==='hecho')away('copia');else show('cartel-reyes');up()}
+ if(q('[data-copia]')){navigator.clipboard?.writeText('En Cocinas Brizal falta «Revisión · Cartel del taller». Busca antes en Plane si está «Diseño · Cartel del taller», y prepara solo lo que no esté.').catch(()=>{});say('Copiado. Pégaselo a tu agente.')}});
+/* for later, and marked: the contract has one yes for the whole list, and undo is always false */
+function despues(t){const p=$('.nota',LI);p.hidden=false;p.textContent=t}
+function elige(){const n=TODAS.filter(l=>!l.classList.contains('fuera')).length,b=$('[data-si]',LI);b.disabled=!n;b.firstChild.textContent=n===TODAS.length?'Sí, crear las ocho ':`Sí, crear ${n} de las 8 `}
+function una(){pon('leer');LI.classList.add('elige');despues('Para más adelante. Hoy un sí vale para las ocho, y no se puede dejar una fuera.');TODAS.forEach(l=>{if($('.pon',l))return;const b=document.createElement('button');b.className='pon';b.setAttribute('aria-label','Crear esta tarea');b.setAttribute('aria-pressed','true');b.innerHTML=TIC;b.onclick=()=>{const f=l.classList.toggle('fuera');b.setAttribute('aria-pressed',!f);elige()};l.append(b)});if(!$('.fuera',LI))$('.pon',TODAS[7]).click()}
+const DE={'mas-adelante':una,deshacer:()=>{pon('hecho',O(8));despues('Para más adelante. Hoy OikSys no puede deshacer lo que ya está en Plane.');const y=$('.yes[data-for=hecho]',LI);if(!$('.des',y))y.insertAdjacentHTML('beforeend','<button class="btn g des" data-say="Aquí se borrarían de Plane las ocho tareas que creó tu agente.">Borrar las ocho de Plane</button>')},leer:()=>pon('leer'),espera:()=>pon('espera'),haciendo:()=>pon('haciendo',O(5,'now','next','next')),esperando:()=>pon('haciendo',O(5,'next','next','next'),'plane'),'a-medias':()=>pon('medias',O(6,'unknown','none')),hecho:()=>pon('hecho',O(8))};
+const abre=()=>{const f=DE[location.hash.slice(1)];if(f){show('copia');f()}};abre();addEventListener('hashchange',()=>location.reload());

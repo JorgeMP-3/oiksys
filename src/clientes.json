@@ -1,0 +1,45 @@
+[
+  {
+    "titulo": "Clientes",
+    "cambia": "Ve a la vez los 31 clientes, con cuáles pasa algo y a quién llamar, sin bajar ni abrir nada.",
+    "hoy": "hoy/clientes-d.png",
+    "abre": "clientes.html"
+  },
+  {
+    "titulo": "Te llaman por teléfono",
+    "cambia": "Escribe quién llama, o su número, y sale su cliente con lo que tiene pendiente.",
+    "hoy": "hoy/clientes-d.png",
+    "abre": "clientes.html#q=ines"
+  },
+  {
+    "titulo": "Un cliente nuevo",
+    "cambia": "Marta ve si ya estaba, también entre los archivados, y al crearlo acaba en su página.",
+    "hoy": "hoy/clientes-d.png",
+    "abre": "clientes.html#nuevo=Mes%C3%B3n%20Migas"
+  },
+  {
+    "titulo": "Los archivados",
+    "cambia": "Marta ve quién archivó cada uno y cuándo, y lo recupera con un botón.",
+    "hoy": "hoy/clientes-d.png",
+    "abre": "clientes.html#archivados"
+  },
+  {
+    "titulo": "Aplicaciones",
+    "cambia": "Lee qué pasa hoy en cada aplicación, y solo se le avisa de la cuenta cuando le pide otra.",
+    "hoy": "hoy/menu-d.png",
+    "por_que": "Hoy no hay página de Aplicaciones: salen en Menú completo.",
+    "abre": "aplicaciones.html"
+  },
+  {
+    "titulo": "Aplicaciones, si aún no has conectado Plane",
+    "cambia": "Lee que sus tareas aún no salen ahí y qué tiene que hacer, donde hoy pone «Conectada».",
+    "hoy": "~/oiksys/notes/agency/walk-2030/shots/w-nora-phone-06.png",
+    "abre": "aplicaciones.html#sin-conectar"
+  },
+  {
+    "titulo": "Lo que cuelga de tu cara, en vez de Menú completo",
+    "cambia": "Marta abre su perfil, la ayuda y Administración desde su cara, en cualquier página, y ve si hay algo nuevo.",
+    "hoy": "hoy/menu-d.png",
+    "abre": "aplicaciones.html#m-cara"
+  }
+]

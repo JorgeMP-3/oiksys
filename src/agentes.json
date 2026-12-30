@@ -1,0 +1,122 @@
+[
+ {
+  "titulo": "Ocho tareas, con un solo sí",
+  "cambia": "Bea lee de una vez las ocho tareas que ha preparado su agente, cada cliente en su hoja, y las acepta con un solo botón.",
+  "hoy": "hoy/lista-read-computer-dark.png",
+  "abre": "cambios.html#leer"
+ },
+ {
+  "titulo": "Las ocho tareas, mientras se crean",
+  "cambia": "Ve cuáles están ya en Plane, y si Plane no responde sabe que sigue solo y hasta cuándo.",
+  "hoy": null,
+  "por_que": "Hoy existe, pero no se le hizo foto.",
+  "abre": "cambios.html#esperando"
+ },
+ {
+  "titulo": "Las ocho tareas, a medias",
+  "cambia": "Ve cuál no está y de cuál no se sabe, y copia para su agente un encargo solo con eso.",
+  "hoy": "hoy/lista-half-computer-light.png",
+  "abre": "cambios.html#a-medias"
+ },
+ {
+  "titulo": "Lo primero, el dato que contradice otro",
+  "cambia": "Lo que contradice algo que ya se sabe sale lo primero, con lo que pone ahora al lado de lo que pondría.",
+  "hoy": null,
+  "por_que": "Se está haciendo esta noche.",
+  "abre": "diez-datos.html#primero"
+ },
+ {
+  "titulo": "Si lo de ahora es más reciente",
+  "cambia": "Antes de decir que sí, sabe que lo que ya pone se confirmó después de lo que propone su agente.",
+  "hoy": null,
+  "por_que": "Se está haciendo esta noche.",
+  "abre": "diez-datos.html#reciente"
+ },
+ {
+  "titulo": "Los diez primeros datos de un cliente",
+  "cambia": "Decide uno a uno lo que su agente propone saber de un cliente: sí, corregirlo o tirarlo, también con el teclado.",
+  "hoy": null,
+  "por_que": "Se está haciendo esta noche. Hoy la página de un cliente nuevo está vacía.",
+  "abre": "diez-datos.html#cuarto"
+ },
+ {
+  "titulo": "Lo que falta por saber",
+  "cambia": "Al acabar, la página le dice qué no sabe nadie de ese cliente, como la forma de pago, y lo escribe ahí mismo.",
+  "hoy": null,
+  "por_que": "Se está haciendo esta noche.",
+  "abre": "diez-datos.html#final"
+ },
+ {
+  "titulo": "Los diez datos de un cliente creado hoy",
+  "cambia": "Marta, que de momento es la única que ve ese cliente, decide lo mismo uno a uno, sin nada anterior que cambiar.",
+  "hoy": null,
+  "por_que": "Se está haciendo esta noche.",
+  "abre": "diez-datos-nuevo.html#primero"
+ },
+ {
+  "titulo": "Una pregunta con ida y vuelta, en Inicio",
+  "cambia": "Pregunta a qué se refiere un compañero, ve a quién le toca y envía la respuesta que su agente le ha dejado escrita.",
+  "hoy": null,
+  "por_que": "Se está haciendo esta noche. Hoy una pregunta solo admite una respuesta.",
+  "abre": "conversacion.html#te-toca"
+ },
+ {
+  "titulo": "Guardar en qué habéis quedado",
+  "cambia": "La conversación acaba en una frase que se guarda en ese cliente, con quién la aprobó.",
+  "hoy": null,
+  "por_que": "Se está haciendo esta noche.",
+  "abre": "conversacion.html#guardar"
+ },
+ {
+  "titulo": "Visto",
+  "cambia": "Dice que lo ha leído con un botón, sin escribir un «gracias» que nadie tiene que contestar.",
+  "hoy": null,
+  "por_que": "Se está haciendo esta noche.",
+  "abre": "conversacion.html#visto"
+ },
+ {
+  "titulo": "La misma conversación, en la página del cliente",
+  "cambia": "La sigue donde está lo que se sabe del cliente, sin abrir otra página.",
+  "hoy": null,
+  "por_que": "Se está haciendo esta noche.",
+  "abre": "conversacion-cliente.html#te-toca"
+ },
+ {
+  "titulo": "Lo que ha hecho cada agente",
+  "cambia": "Marta ve qué clientes ha consultado cada agente y cuándo, y de cada cambio quién dijo que sí y si se hizo.",
+  "hoy": "hoy/admin-registro-l.png",
+  "abre": "agentes.html#todos"
+ },
+ {
+  "titulo": "El agente de una persona",
+  "cambia": "Marta abre el agente de Bea, ve dónde entra, qué ha pedido cambiar y qué ha consultado, y lo puede desconectar sin perder lo que hizo.",
+  "hoy": "hoy/admin-registro-l.png",
+  "abre": "agentes.html#bea"
+ },
+ {
+  "titulo": "Lo que ha hecho tu agente",
+  "cambia": "Cada persona ve de su propio agente lo mismo que ve Marta.",
+  "hoy": "hoy/perfil-l.png",
+  "abre": "agentes.html#mio"
+ },
+ {
+  "titulo": "Las herramientas del equipo, apagadas",
+  "cambia": "Marta sabe que están apagadas, qué sigue abierto y qué permiso queda por quitar en GitHub.",
+  "hoy": "hoy/herramientas-l.png",
+  "abre": "agentes.html#apagadas"
+ },
+ {
+  "titulo": "Para más adelante: dejar una tarea fuera",
+  "cambia": "Quitaría una de las ocho antes de decir que sí. OikSys todavía no lo sabe hacer.",
+  "hoy": null,
+  "por_que": "Hoy un sí vale para toda la lista.",
+  "abre": "cambios.html#mas-adelante"
+ },
+ {
+  "titulo": "Para más adelante: deshacer lo que ya está hecho",
+  "cambia": "Borraría de Plane las ocho tareas de una vez. OikSys todavía no lo sabe hacer.",
+  "hoy": null,
+  "por_que": "Hoy se borran una a una en Plane.",
+  "abre": "cambios.html#deshacer"
+ }
+]
