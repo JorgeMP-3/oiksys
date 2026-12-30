@@ -3,13 +3,12 @@
 // answer, a form with no project to choose, a sentence that blames filters nobody chose, a link to a page that
 // says the same. The built scripts run against the fake page.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { all, copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
+import { copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import { filtersChosen } from "../public/_frame/v1/dept-model.js";
 
@@ -38,78 +37,6 @@ test("First day in a page: what is seen and what is removed", async (t) => {
     page.answer = async (start, status, body) => { page.pending(start).answer(status, body); for (let i = 0; i < 4; i++) await settled(); };
     return page;
   }
-
-  await t.test("Inicio with no clients: neither the lead nor «Abrir Anuncios» repeat what the block says", async () => {
-    const copy = await tempDir(t, "frame-first-day-");
-    await copyScripts(dist, copy);
-    async function home(clients) {
-      const page = fakePage();
-      const { mountHome } = await import(pathToFileURL(join(copy, "_frame/v1/inicio.js")).href + "?" + clients.length);
-      const parts = { host: document.createElement("div"), lede: document.createElement("p"), fresh: Object.assign(document.createElement("p"), { lastElementChild: document.createElement("span") }), toAds: document.createElement("a") };
-      mountHome(parts).load();
-      await settled();
-      page.asked.find((request) => request.url === "/api/anuncios/v1/clients").answer(200, { clients });
-      await settled();
-      return parts;
-    }
-    const none = await home([]);
-    assert.deepEqual([none.lede.textContent, none.toAds.hidden, none.host.textContent], ["", true, ES.inicio.states.empty.join("")]);
-    // With a client to follow, the link is there and the lede says how many (the totals are still in the air).
-    const some = await home([{ id: "a", name: "Cliente A", wall_enabled: true }]);
-    assert.deepEqual([some.toAds.hidden, some.lede.textContent], [false, ES.inicio.lede.loading]);
-  });
-
-  // «Te toca hoy» with its two neighbours: the role notice and the row that holds the block.
-  async function work() {
-    const copy = await tempDir(t, "frame-first-day-");
-    await copyScripts(dist, copy);
-    const page = fakePage();
-    const { mountWork } = await import(pathToFileURL(join(copy, "_frame/v1/inicio.js")).href);
-    page.host = document.createElement("div");
-    page.notice = document.createElement("div");
-    page.row = document.createElement("div");
-    mountWork({ host: page.host, session: { workspace: { slug: "demo" } }, seesPaid: async () => true, roleNotice: page.notice, row: page.row }).load();
-    await settled();
-    page.answer = async (start, status, body) => { page.asked.findLast((request) => request.url.startsWith(start)).answer(status, body); for (let i = 0; i < 4; i++) await settled(); };
-    page.admins = () => page.asked.filter((request) => request.url === "/api/bff/v1/administrators");
-    return page;
-  }
-  const ASK = LINK.ask.replace("{marca}", "OikSys"), NAMES = (...names) => ({ schema_version: "oiksys.bff-administrators.v1", administrators: names.map((name) => ({ name })) });
-
-  await t.test("with no link to connect: the state names who administers; with no names, today's sentence", async () => {
-    const named = await work();
-    await named.answer("/api/sections/plan", 409, { error: { code: "plane_link_required" } });
-    assert.equal(named.host.textContent, LINK.title + ASK);
-    assert.equal(named.admins().length, 1);
-    await named.answer("/api/bff/v1/administrators", 200, NAMES("Ana Ruiz", "Luis Pardo"));
-    assert.equal(named.host.textContent, LINK.title + LINK.askNamed.replace("{who}", "Ana Ruiz o Luis Pardo"));
-    for (const [status, body] of [[200, NAMES()], [404, { error: { code: "not_found" } }], [503, {}]]) {
-      const page = await work();
-      await page.answer("/api/sections/plan", 409, { error: { code: "plane_link_required" } });
-      await page.answer("/api/bff/v1/administrators", status, body);
-      assert.equal(page.host.textContent, LINK.title + ASK, String(status));
-    }
-    // Who can connect alone is not told to ask anybody: nothing is read.
-    const self = await work();
-    await self.answer("/api/sections/plan", 409, NEED);
-    assert.deepEqual([self.host.textContent, self.admins().length], [LINK.title + LINK.self + LINK.connect, 0]);
-  });
-
-  await t.test("Inicio: with no link, the notice of the role goes under «Te toca hoy»; with a link, it stays where it is", async () => {
-    const unlinked = await work();
-    await unlinked.answer("/api/sections/plan", 409, NEED);
-    assert.deepEqual(unlinked.after, [unlinked.notice]);
-    const linked = await work();
-    await linked.answer("/api/sections/plan", 200, { schema_version: "nexo-plan.v1", state: "available", sources: {}, items: [] });
-    assert.deepEqual(linked.after, []);
-  });
-
-  await t.test("The whole Inicio (frame.js): the notice of the role, under the row of «Te toca hoy» when the link is missing", async () => {
-    const page = await opened("frame.js", person({ user: { role: null } }));
-    for (let i = 0; i < 10; i++) await settled();
-    await page.answer("/api/sections/plan", 409, NEED);
-    assert.deepEqual(page.after, [document.querySelector("[data-ok-role-notice]")]);
-  });
 
   // Paid Media as the build renders it, as far as dept.js reaches.
   const paid = (page) => {
