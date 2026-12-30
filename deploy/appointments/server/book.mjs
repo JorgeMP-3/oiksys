@@ -19,10 +19,13 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     CREATE TABLE IF NOT EXISTS visits (id TEXT PRIMARY KEY, client TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL,
       reason TEXT NOT NULL, made_by TEXT NOT NULL, made_at INTEGER NOT NULL, arrived_by TEXT, revision INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS visits_by_day ON visits (date, time);
-    CREATE TABLE IF NOT EXISTS cancelled (id TEXT PRIMARY KEY, date TEXT NOT NULL)`);
+    CREATE TABLE IF NOT EXISTS cancelled (id TEXT PRIMARY KEY, date TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS approved_moves (part TEXT PRIMARY KEY, person TEXT NOT NULL, visit TEXT NOT NULL, at INTEGER NOT NULL)`);
   const one = db.prepare("SELECT * FROM visits WHERE id = ?"), wasCancelled = db.prepare("SELECT 1 FROM cancelled WHERE id = ?");
   const between = db.prepare("SELECT * FROM visits WHERE date >= ? AND date <= ? ORDER BY date, time, id");
   const ofClient = db.prepare("SELECT * FROM visits WHERE client = ? ORDER BY date, time, id");
+  const receipt = db.prepare("SELECT 1 FROM approved_moves WHERE part = ? AND person = ?");
+  const moved = (part, person) => Boolean(receipt.get(part, person));
   const work = (items) => ({ schema_version: "oiksys-work.v1", items });
   const known = (id, revision) => {
     const visit = one.get(String(id));
@@ -32,9 +35,12 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   };
   const mayUndo = (visit, person) => !visit.arrived_by || visit.arrived_by === person;
   // The client page, its link and the agent use the same local minute. An unmarked slot is not proof of arrival.
-  function schedule(client) {
+  function clock() {
     const current = new Date(now()), today = day(current), time = current.toTimeString().slice(0, 5);
-    const visits = ofClient.all(client), ahead = v => v.date > today || (v.date === today && v.time > time);
+    return { today, ahead: v => v.date > today || (v.date === today && v.time > time) };
+  }
+  function schedule(client) {
+    const { today, ahead } = clock(), visits = ofClient.all(client);
     return { today, next: visits.find(v => !v.arrived_by && ahead(v)), last: visits.findLast(v => v.arrived_by),
       unmarked: visits.findLast(v => !v.arrived_by && !ahead(v)), latest: visits.at(-1) };
   }
@@ -50,6 +56,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     ofClient(client) { const { next, latest } = schedule(client); return next ?? latest ?? null; },
     forget() {
       const last = addDays(day(), -retention);
+      db.prepare("DELETE FROM approved_moves WHERE at < ?").run(now() - retention * 86400_000);
       db.prepare("DELETE FROM cancelled WHERE date < ?").run(last);
       return db.prepare("DELETE FROM visits WHERE date < ?").run(last).changes;
     },
@@ -91,6 +98,38 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       if (known(id, revision).arrived_by) throw new Refused(409, "version_conflict");
       db.prepare("UPDATE visits SET date = ?, time = ?, revision = revision + 1 WHERE id = ?").run(date, time, id);
       return { revision: revision + 1 };
+    },
+    /** With no original slot, the same next appointment as in the read. Never choose between two at the same time. */
+    prepareMove({ client, date, time, from_date: fromDate, from_time: fromTime }) {
+      const { ahead } = clock(), specified = fromDate !== undefined || fromTime !== undefined;
+      if (!real(date) || !TIME.test(time) || specified && (!real(fromDate) || !TIME.test(fromTime))) throw new Refused(422, "invalid_slot");
+      if (!ahead({ date, time })) throw new Refused(409, "past_slot");
+      const upcoming = ofClient.all(client).filter(v => !v.arrived_by && ahead(v));
+      const visit = specified ? upcoming.find(v => v.date === fromDate && v.time === fromTime) : upcoming[0];
+      if (!visit) throw new Refused(409, "no_appointment");
+      if (upcoming.some(v => v.id !== visit.id && v.date === visit.date && v.time === visit.time)) throw new Refused(409, "ambiguous_slot");
+      if (date === visit.date && time === visit.time) throw new Refused(409, "same_slot");
+      const change = { id: visit.id, revision: visit.revision, date, time };
+      return { change, from: { date: visit.date, time: visit.time, reason: visit.reason } };
+    },
+    moved,
+    /** The receipt survives another move or cancellation. A move by hand to the proposed time is never our receipt. */
+    approvedMove(part, person, client, { change, from }) {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        if (!moved(part, person)) {
+          const visit = one.get(change.id);
+          if (!visit && wasCancelled.get(change.id)) throw new Refused(409, "appointment_cancelled");
+          if (!visit || visit.client !== client) throw new Refused(409, "changed");
+          if (visit.arrived_by) throw new Refused(409, "appointment_arrived");
+          if (visit.date !== from.date || visit.time !== from.time) throw new Refused(409, "appointment_moved");
+          if (visit.revision !== change.revision || visit.reason !== from.reason) throw new Refused(409, "changed");
+          if (!clock().ahead(change)) throw new Refused(409, "past_slot");
+          this.move(change);
+          db.prepare("INSERT INTO approved_moves VALUES (?, ?, ?, ?)").run(part, person, visit.id, now());
+        }
+        db.exec("COMMIT");
+      } catch (error) { db.exec("ROLLBACK"); throw error; }
     },
     arrive({ id, revision, done }, person) {
       if (typeof done !== "boolean" || !Number.isSafeInteger(revision)) throw new Refused(422, "invalid_request");

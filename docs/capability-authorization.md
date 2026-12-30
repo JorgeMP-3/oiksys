@@ -72,6 +72,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `GET /api/bff/v1/people` | **Team**, and not the probe of a tool. Only the names of the identifiers that are asked for, 60 at most. A guest is absent | `peopleOf` |
 | `GET /api/bff/v1/buscar` | **Team**. Clients as above (with Plane, `clientes`, otherwise `my-clients`), tools the person may use, and answers only with both `clientes · leer` and `context · leer` for the same active client | `search`, `search-answers`, `without-plane` |
 | `GET /api/capacidades/v1` | **Team**, and only what their permissions let them read | `capabilities` |
+| `GET /api/herramientas/v1/{nombre}/edicion` | **Tool**. Team member with use of this tool or an administrator. Only an administrator can choose a past publication | `handed-in` |
 | `GET /api/herramientas/v1`, `GET /api/herramientas/v1/{nombre}` | **Tool**. One the person may not use is 404 | `tools`, `permissions-tools` |
 | `GET /api/problems/v1`, `GET /api/problems/v1/home` | Team sessions see their own problems. Current administrators also see the team's problems | `problems-server` |
 | `GET /api/problems/v1/{id}`, `GET /api/problems/v1/{id}/pictures/{message}.png` | The author or a current administrator. The picture must belong to this conversation | `problems-server` |

@@ -1786,6 +1786,9 @@ class Installation(unittest.TestCase):
                     for length in (2048, 300, 100):
                         self.assertIn(f"{length} caracteres", read_text)
                 else:
+                    self.assertIn("appointments.move@1", read_text)
+                    self.assertIn(self.way_out.TEXT["changeStays"], read_text)
+                    self.assertIn("client, date, time, from_date, from_time", read_text)
                     self.assertIn("debe indicar un cliente", read_text)
                     self.assertIn("una fila", read_text)
                     self.assertIn("Sin texto libre", read_text)
@@ -1853,7 +1856,9 @@ class Installation(unittest.TestCase):
             self.assertIn("/api/citas/v1/lista", after)
             for output, part in ((install, before), (review, after)):
                 details = unwrapped(output.getvalue())
-                self.assertIn(details[details.index("Lectura para agentes"):details.index(self.way_out.TEXT["optIn"])], part)
+                # Only the read changed. The unchanged move is shown at installation and review, not at this update.
+                self.assertIn(details[details.index("Lectura para agentes"):details.index("Cambio que un agente")].strip(), part)
+                self.assertNotIn("appointments.move@1", part)
             return "sí"
 
         self.confirm.side_effect = accept

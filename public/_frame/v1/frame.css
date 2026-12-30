@@ -290,6 +290,19 @@
 /* A link that closes a card («Ficha en Aplicaciones») is as wide as its words, not as the card. */
 .ok .ok-app-card > a.ok-link { justify-self: start; }
 /* «Entregadas» (handed-in.js): its button and when it was pressed, over the list. */
+.ok .ok-tools-review { display: grid; gap: var(--ok-sp-6); container-type: inline-size; }
+.ok .ok-tool-decision { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--ok-sp-4); overflow-wrap: anywhere; font-size: var(--ok-t-lead); }
+.ok .ok-tool-history { background: var(--ok-surface-2); padding: 0 var(--ok-sp-4); }
+.ok .ok-tool-history summary { cursor: pointer; font-weight: 650; min-height: 44px; padding-block: var(--ok-sp-3); }
+.ok .ok-tool-history li { padding-block: var(--ok-sp-4); }
+.ok .ok-tool-history p { margin: var(--ok-sp-2) 0; }
+.ok .ok-tool-decision .ok-item-title { font: var(--ok-head-weight) clamp(2rem, 3vw, 3.5rem) / 1.06 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); }
+.ok .ok-tool-history ol:has(li:nth-child(5)) { max-height: 65vh; overflow-y: auto; }
+.ok [data-ok-gallery]:has(.ok-tool-decision) [data-ok-gallery-body]:has(.ok-state):not(:has(button)) { display: none; }
+.ok [data-ok-gallery] .ok-btn { min-height: max(44px, var(--ok-h)); }
+@container (min-width: 48rem) {
+  .ok .ok-tool-decision { grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr); gap: var(--ok-sp-7); }
+}
 .ok [data-ok-handed] > .ok-app-actions { margin-bottom: var(--ok-sp-4); }
 .ok .ok-app-more { display: grid; justify-items: start; }
 .ok .ok-app-more .ok-more { margin: 0; }
