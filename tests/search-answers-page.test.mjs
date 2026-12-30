@@ -60,8 +60,8 @@ for (const { name, launch, context, wide } of browsers()) test(`${name}: one pre
         const option = page.locator(".ok-search-option");
         await option.first().waitFor();
         assert.equal(await option.count(), 1);
-        assert.equal(await option.locator("span").first().innerText(), names[i] + " · Envíos");
-        assert.equal(await option.locator(".ok-meta").innerText(), (i ? "Lo último confirmado · " : "") + line);
+        assert.equal(await option.locator("b").innerText(), "Envíos. " + line);
+        assert.equal(await option.locator("small").innerText(), (i ? "Lo último confirmado de " : "Lo que sabemos de ") + names[i]);
         assert.ok(await page.locator(".ok-search-panel").evaluate(node => node.scrollWidth <= node.clientWidth));
         if (wide) await input.press("Enter");
         else await option.tap();
