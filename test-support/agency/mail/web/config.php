@@ -8,6 +8,7 @@ $config['language'] = 'es_ES';
 $config['timezone'] = 'Europe/Madrid'; // The hours that OikSys says.
 $config['date_format'] = 'd/m/Y';
 $config['date_long'] = 'd/m/Y H:i';
+$config['session_storage'] = 'php'; // In a file. In its database every visit waits for the disk, and with the machine loaded the page took up to fifteen seconds.
 $config['no_save_sent_messages'] = true; // The server keeps the copy (config/sent.pcre).
 $config['default_list_mode'] = 'threads';
 $config['autoexpand_threads'] = 1;

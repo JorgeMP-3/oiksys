@@ -1,0 +1,147 @@
+/* OikSys frame v1 · a list of changes with one yes, when it is what leads Inicio (proposals.js): on the night of the agents, one sheet for each client,
+   side by side, and the yes and the no at the foot, always in sight. Only tokens. It goes after home.css, whose place of the lead it fills. */
+.ok-lead.is-whole:has(> .ok-changes) { background: none; color: inherit; }
+.ok-lead.is-whole > .ok-changes { --face: 2.75rem; --foot: var(--lead); display: flex; flex-direction: column; gap: 0; max-width: none; min-height: 100%; padding: 0.25rem var(--pad, 1.25rem) 0; color: var(--on-lead); }
+[data-ok-mode="dark"] .ok-changes { --foot: var(--ok-bg); }
+.ok-work .ok-changes .ok-panel-title { max-width: 22ch; color: inherit; font: var(--ok-head-weight) clamp(2.125rem, min(4.9cqi, 6.4vh), 5.75rem) / 1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
+.ok-work .ok-changes[data-long] .ok-panel-title { max-width: 30ch; font-size: clamp(1.875rem, min(3.9cqi, 5vh), 4.25rem); }
+.ok-work .ok-changes[data-long="very"] .ok-panel-title { max-width: 40ch; font-size: clamp(1.625rem, min(3cqi, 4.2vh), 3rem); line-height: 1.06; }
+.ok-changes-by { display: flex; gap: 1.25rem; align-items: center; margin: 1rem 0 1.25rem; font-size: 1.125rem; line-height: 1.3; }
+.ok-changes-by .ok-agent { --ok-around: var(--foot); }
+.ok-changes-by b { display: block; font-weight: 650; }
+.ok-changes-by small { display: block; margin-top: 0.125rem; font-size: 0.9375rem; opacity: 0.84; }
+.ok-changes-note { max-width: 62rem; margin: -0.25rem 0 1.25rem; font-size: 1rem; line-height: 1.4; text-wrap: pretty; }
+.ok-changes mark { background: none; color: inherit; }
+
+/* ── One client ─────────────────────────────────────────────────────────── */
+.ok-changes-sheets { display: grid; flex: 1 0 auto; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23.75rem), 1fr)); gap: 1rem; }
+/* One or two things do not need a sheet as high as the window: it ends with them, and the buttons follow. */
+.ok-changes-sheets:not(:has(li:nth-child(3), .ok-changes-text)) { flex-grow: 0; }
+.ok-changes-sheet { --ok-around: var(--ok-raised); --on-lead: var(--ok-fg); display: flex; flex-direction: column; min-width: 0; padding: 1.125rem 1.375rem; background: var(--ok-raised); color: var(--ok-fg); }
+.ok-changes-sheet > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; align-items: start; padding-bottom: 0.75rem; }
+.ok-work .ok-changes-sheet > header .ok-logo { --s: 3.5rem; }
+.ok-work .ok-changes-sheet > header .ok-logo.is-none { background: color-mix(in srgb, var(--ok-fg) 12%, transparent); color: var(--ok-fg); }
+.ok-changes-sheet h3 { margin: 0; font: 820 1.5625rem / 1.08 var(--ok-font-head); font-stretch: 112%; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.ok-changes-sheet > header p { margin-top: 0.1875rem; color: var(--ok-fg-2); }
+.ok-changes-sheet ol { display: grid; margin: 0; padding: 0; list-style: none; }
+.ok-changes-sheet li:where(ol > li) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.875rem; align-items: center; min-height: 3.625rem; padding: 0.4375rem 0; border-top: 1px solid var(--ok-line); }
+.ok-changes-sheet li b { display: block; font-size: 1.0625rem; font-weight: 680; line-height: 1.22; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.ok-changes-sheet li b i { color: var(--ok-fg-2); font-style: normal; font-weight: 400; }
+.ok-changes-sheet li small { display: block; margin-top: 0.0625rem; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.3; overflow-wrap: anywhere; }
+.ok-changes-sheet li small em { color: var(--ok-fg); font-style: normal; font-weight: 700; }
+.ok-changes-who { display: flex; }
+.ok-work .ok-changes-who .ok-face { --s: var(--face); }
+.ok-changes-who .ok-face + .ok-face { margin-left: -0.875rem; box-shadow: 0 0 0 2px var(--ok-around); }
+.ok-changes-empty { width: var(--face); height: var(--face); border: 2px dashed var(--ok-fg-3); border-radius: 50%; }
+.ok-changes-tick { display: grid; place-items: center; width: var(--face); height: var(--face); border: 2px solid var(--ok-line-strong); color: var(--ok-fg-3); }
+.ok-changes-tick[data-on] { border-color: transparent; background: var(--ok-accent); color: var(--ok-on-accent); }
+.ok-changes-tick .ok-ic { width: 1.375rem; height: 1.375rem; }
+
+/* The text of the piece, whole, and what is not the same for another client as what is seen first in it. */
+.ok-changes-text { margin: 0; padding-top: 0.875rem; border-top: 1px solid var(--ok-line); font-size: 1rem; line-height: 1.42; white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty; }
+.ok-changes-text .ok-apart { font-size: 1.25em; font-weight: 800; letter-spacing: -0.02em; text-underline-offset: 0.16em; }
+.ok-changes-left { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.875rem; padding-top: 0.75rem; color: var(--ok-fg-2); font-size: 1rem; line-height: 1.35; }
+.ok-changes-left h4 { margin: 0; color: var(--ok-fg); font: 700 1rem / 1.35 var(--ok-font); }
+.ok-changes-left ul { margin: 0; padding: 0; list-style: none; }
+
+/* ── Being done, and what became of it ──────────────────────────────────── */
+.ok-changes-how { display: flex; gap: 0.5rem; align-items: center; font-size: 1rem; font-weight: 650; white-space: nowrap; }
+.ok-changes-how .ok-ic { width: 1.25rem; height: 1.25rem; }
+.ok-changes li[data-state="done"] .ok-changes-how { color: var(--ok-accent); }
+.ok-changes li:is([data-state="next"], [data-state="none"]) { color: var(--ok-fg-2); }
+.ok-changes li:is([data-state="next"], [data-state="none"]) :is(.ok-face, .ok-changes-tick) { opacity: 0.5; }
+.ok-changes li:is([data-state="next"], [data-state="none"]) b { font-weight: 500; }
+.ok-changes li[data-state="none"] .ok-changes-how { color: var(--ok-bad); }
+.ok-changes li[data-state="now"] .ok-changes-how::before { content: ""; width: 0.75rem; height: 0.75rem; background: var(--ok-accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .ok-changes li[data-state="now"] .ok-changes-how::before { animation: ok-changes-now 1s ease-in-out infinite alternate; }
+  @keyframes ok-changes-now { to { opacity: 0.2; } }
+}
+.ok-changes-why { margin: 0.875rem 0 0; padding: 0.875rem 1rem; background: var(--ok-surface-2); box-shadow: inset 4px 0 0 var(--ok-bad); line-height: 1.38; }
+.ok-changes > .ok-problem { margin: 1rem 0 0; padding: 0.75rem 1rem; background: var(--ok-surface); color: var(--ok-bad); }
+
+/* ── The yes ────────────────────────────────────────────────────────────── */
+.ok-changes-foot { position: sticky; z-index: 3; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; margin-inline: calc(-1 * var(--pad, 1.25rem)); padding: 0.875rem var(--pad, 1.25rem) 1.125rem; background: var(--foot); user-select: none; }
+/* While something of the list is still under the foot, its edge shades it: nobody takes what is cut for the end. When all of it is in sight the foot
+   covers nothing, and it has no ground of its own. A browser that cannot tell keeps the ground. */
+.ok-changes-foot::before { content: ""; position: absolute; inset: auto 0 100%; height: 3rem; background: linear-gradient(transparent, var(--foot)); opacity: 0; pointer-events: none; }
+@supports (animation-timeline: scroll()) {
+  .ok-changes-foot { background: none; animation: ok-changes-over linear both; animation-timeline: scroll(); }
+  .ok-changes-foot::before { animation: ok-changes-more linear both; animation-timeline: scroll(); }
+  @keyframes ok-changes-over { from, to { background: var(--foot); } }
+  @keyframes ok-changes-more { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
+}
+.ok-changes-do { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.ok-changes-foot > p { flex: 1 1 18rem; margin: 0; font-size: 1rem; line-height: 1.35; opacity: 0.88; text-wrap: balance; }
+.ok-work .ok-changes-do .ok-btn { gap: 0.75rem; min-height: 3.125rem; padding: 0.625rem 1.25rem; border: 1.5px solid color-mix(in srgb, var(--on-lead) 80%, transparent); background: transparent; color: var(--on-lead); font-size: 1.0625rem; font-weight: 650; }
+.ok-work .ok-changes-do .ok-btn:hover { background: color-mix(in srgb, var(--on-lead) 13%, transparent); }
+.ok-work .ok-changes-do .ok-btn.is-primary { border-color: transparent; background: var(--on-lead); color: var(--lead); }
+.ok-work .ok-changes-do .ok-btn.is-primary:hover { background: color-mix(in srgb, var(--on-lead) 88%, var(--lead)); }
+.ok-work .ok-changes-do .ok-btn:disabled { opacity: 0.55; }
+.ok-changes-foot :focus-visible { outline-color: currentColor; }
+/* What has just been done is said over the foot of the page (work.css): the buttons stay above it, and nothing of the list goes on under them. */
+.ok-work .ok-home:has(.ok-done) > .ok-home-lead > .ok-lead.is-whole:has(> .ok-changes) { padding-bottom: 0; }
+.ok-home:has(.ok-done) .ok-changes-foot { padding-bottom: 5rem; }
+
+@media (min-width: 60rem) {
+  /* All of it has to be read before the yes: this lead has the height of the window, and what there is under it is reached by going down. */
+  .ok-lead.is-whole:has(> .ok-changes) { height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); }
+}
+@media (min-width: 60rem) and (max-height: 51.875rem) {
+  .ok-lead.is-whole > .ok-changes { --face: 2.375rem; }
+  .ok-work .ok-changes .ok-panel-title { max-width: none; font-size: clamp(1.75rem, 4.1cqi, 3.375rem); }
+  .ok-work .ok-changes[data-long] .ok-panel-title { max-width: none; font-size: clamp(1.625rem, 3.2cqi, 2.75rem); }
+  .ok-changes-by { margin: 0.625rem 0 0.75rem; }
+  .ok-changes-note { margin-bottom: 0.875rem; }
+  .ok-changes-sheet { padding: 0.875rem 1.25rem; }
+  .ok-changes-sheet li:where(ol > li) { min-height: 3.125rem; padding: 0.3125rem 0; }
+  .ok-changes-foot { padding-block: 0.625rem 0.75rem; }
+}
+/* A very wide window, as the owner's (3440 × 1409). */
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-lead.is-whole:has(> .ok-changes) { height: calc(var(--full) - var(--ok-topbar-h)); }
+  .ok-lead.is-whole > .ok-changes { --face: 3.75rem; }
+  .ok-work .ok-changes .ok-panel-title { font-size: clamp(3.5rem, 5.9cqi, 7rem); }
+  .ok-work .ok-changes[data-long] .ok-panel-title { font-size: clamp(3rem, 4.8cqi, 5.5rem); }
+  .ok-work .ok-changes[data-long="very"] .ok-panel-title { font-size: clamp(2.5rem, 3.4cqi, 4rem); }
+  .ok-changes-by { gap: 1.5rem; margin: 1.875rem 0 2rem; font-size: 1.4375rem; }
+  .ok-work .ok-changes-by .ok-agent { --s: 3.625rem; }
+  .ok-changes-by small, .ok-changes-note { font-size: 1.125rem; }
+  .ok-changes-note { margin-bottom: 1.75rem; }
+  .ok-changes-sheets { grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: 1.75rem; }
+  .ok-changes-sheet { padding: 2rem 2.25rem 1.875rem; }
+  .ok-changes-sheet > header { gap: 1.375rem; padding-bottom: 1.375rem; }
+  .ok-work .ok-changes-sheet > header .ok-logo { --s: 5.25rem; }
+  .ok-changes-sheet h3 { font-size: 2.375rem; }
+  .ok-changes-sheet > header p { font-size: 1.3125rem; }
+  .ok-changes-sheet li:where(ol > li) { gap: 1.375rem; min-height: 5.25rem; }
+  .ok-changes-sheet li b { font-size: 1.5rem; }
+  .ok-changes-sheet li small, .ok-changes-left, .ok-changes-left h4, .ok-changes-foot > p { font-size: 1.125rem; }
+  .ok-changes-text { padding-top: 1.5rem; font-size: 1.5rem; }
+  .ok-changes-how, .ok-changes-why { font-size: 1.25rem; }
+  /* Three or more side by side: the name of each client in its line. */
+  .ok-changes-sheets:has(> :nth-child(3)) > .ok-changes-sheet { padding: 1.5rem 1.625rem; }
+  .ok-changes-sheets:has(> :nth-child(3)) h3 { font-size: 1.75rem; }
+  .ok-changes-sheets:has(> :nth-child(3)) > .ok-changes-sheet > header { gap: 1rem; }
+  .ok-changes-sheets:has(> :nth-child(3)) > .ok-changes-sheet > header p { font-size: 1.125rem; }
+  .ok-work .ok-changes-sheets:has(> :nth-child(3)) > .ok-changes-sheet > header .ok-logo { --s: 3.75rem; }
+  .ok-changes-foot { padding-block: 1.5rem 2.25rem; }
+  .ok-work .ok-changes-do .ok-btn { min-height: 3.75rem; padding: 0.75rem 1.625rem; font-size: 1.25rem; }
+}
+/* A phone, and a narrow window: a sheet under the other, and only the buttons at the foot. */
+@media (max-width: 59.99rem) {
+  /* Here the page scrolls, and not the lead: that is what the foot has to stay over. */
+  .ok-lead.is-whole:has(> .ok-changes) { height: auto; overflow: visible; }
+  .ok-lead.is-whole > .ok-changes { --face: 2.5rem; padding-top: 1rem; }
+  .ok-work .ok-changes .ok-panel-title { font-size: min(9.6vw, 2.5rem); }
+  .ok-work .ok-changes[data-long] .ok-panel-title { font-size: min(8vw, 2.125rem); }
+  .ok-work .ok-changes[data-long="very"] .ok-panel-title { font-size: min(6.6vw, 1.75rem); }
+  .ok-changes-by { gap: 1rem; font-size: 1.0625rem; }
+  .ok-changes-sheet { padding: 1rem; }
+  .ok-changes-sheet h3 { font-size: 1.375rem; }
+  .ok-changes-left { grid-template-columns: minmax(0, 1fr); }
+  .ok-changes-foot { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  .ok-changes-foot:has(.ok-changes-do) > p { order: -1; font-size: 0.9375rem; }
+  .ok-changes-do, .ok-changes-do > * { flex: 1 1 auto; }
+  .ok-changes-do > .is-primary { flex-basis: 100%; }
+}

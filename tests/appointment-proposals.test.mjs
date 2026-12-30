@@ -280,7 +280,7 @@ for (const { name, launch, context, wide } of browsers()) test(name + " · the a
       assert.equal(visits.find(id).revision, 0);
       await shot("review");
       await press(panel.getByRole("button", { name: "Mover la cita", exact: true }));
-      await panel.getByText("Cita movida.", { exact: true }).waitFor();
+      await panel.getByRole("heading", { name: "Cita movida", exact: true }).waitFor();
       await page.locator('[data-key^="app:appointments:"]').filter({ hasText: REASON }).waitFor({ state: "detached" });
       assert.equal(writes.filter(path => path === LIST).length, 1);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);

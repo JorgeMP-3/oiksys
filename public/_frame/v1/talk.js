@@ -21,16 +21,17 @@ export function callOf(person, others, nobody) {
 /**
  * Where a question is for this person, from what the server says of it (`turn`) and from who they are. It is one that has been read
  * whole, or a line of a list, that only has the last message.
- * @returns {{ asks: boolean, mine: boolean, keep: boolean, other: object | null, last: object | null, theirs: boolean }}
+ * @returns {{ asks: boolean, mine: boolean, keep: boolean, other: object | null, face: object | null, last: object | null, theirs: boolean }}
  *   `asks`: they asked it. `mine`: it is their turn. `keep`: what is left is to keep what was agreed. `other`: with whom they speak,
- *   or null when nobody of the area has said anything. `theirs`: the last thing was said by the other side
+ *   or null when nobody of the area has said anything, or a list does not say who. `face`: the one that goes beside it, that is of
+ *   whoever asked while there is no other. `theirs`: the last thing was said by the other side
  */
 export function whereOf(request, me) {
   const { asked_by: by, turn, messages, draft, may, can_answer: people } = request, asks = by?.id === me, said = messages ?? [request.last].filter(Boolean), last = said.at(-1) ?? null;
   const area = said.filter((one) => one.by.id !== by?.id).at(-1)?.by ?? (people?.length === 1 ? people[0] : null);
   // In a list there is no draft nor what may be done with it: it says that there is one, and whether they can take it further.
   const keep = !asks && (messages ? Boolean(draft) && Object.values(may?.approve ?? {}).includes(true) && (turn === "area" || !last || Date.parse(request.drafted_at) > Date.parse(last.at)) : request.state === "drafted" && Boolean(request.your_turn) && !request.prepared_message);
-  return { asks, keep, mine: keep || (turn === "asker" ? asks : turn === "area" && !asks), other: asks ? area : by ?? null, last, theirs: Boolean(last) && (last.by.id === by?.id) !== asks };
+  return { asks, keep, mine: keep || (turn === "asker" ? asks : turn === "area" && !asks), other: asks ? area : by ?? null, face: (asks && area) || (by ?? null), last, theirs: Boolean(last) && (last.by.id === by?.id) !== asks };
 }
 
 /**
