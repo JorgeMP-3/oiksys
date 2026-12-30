@@ -5,10 +5,10 @@ import { createClients } from "../public/_frame/v1/clients-state.js";
 import { applicationRows } from "../public/_frame/v1/home-model.js";
 
 const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise((done) => setTimeout(done));
-function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, figures, manages, done } = {}) {
+function setup({ search = "", blocks = ["ads", "context"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, figures, manages, done } = {}) {
   let query = search, list = [{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(2), name: "Dos", plane: null }];
   const asked = [], sent = [], history = [];
-  const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } } };
+  const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, context: { read: async (one) => { asked.push(["context", one.id]); return { kind: "empty" }; } } };
   const clients = createClients({ blocks: blocks.map((id) => ({ id })), figures: Boolean(figures), manages, done,
     reads: { clients: async () => { if (typeof list === "function") return { clients: await list(), missing: null }; if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, registry: async () => { const now = typeof registry === "function" ? registry() : registry; if (now instanceof Error) throw now; return now; }, block: (id) => BLOCKS[id] ?? block[id] ?? null },
     send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
@@ -25,7 +25,7 @@ test("the open client, the filter and the period are in the address, and Back fi
   clients.choosePeriod("last_7_days");
   assert.equal(query(), `?buscar=un&cliente=${ID(1)}&periodo=last_7_days`);
   await tick();
-  assert.deepEqual(asked, [["ads", ID(1), "last_30_days"], ["studio", ID(1)], ["ads", ID(1), "last_7_days"]], "a period asks again only for what has one");
+  assert.deepEqual(asked, [["ads", ID(1), "last_30_days"], ["context", ID(1)], ["ads", ID(1), "last_7_days"]], "a period asks again only for what has one");
   clients.open(null);
   assert.equal(history.length, 3);
   assert.equal(clients.state().focus.key, ID(1), "whoever closes a client goes back to it");
@@ -47,11 +47,11 @@ test("a client that is not of this person is not shown, and nothing is asked abo
   assert.deepEqual(asked, []);
 });
 
-test("a block of Plane is asked only for a client whose project the person is in", async () => {
+test("a client without a Plane project still has adverts and context", async () => {
   const { clients, asked } = setup({ search: "?cliente=" + ID(2) });
   await clients.start();
   await tick();
-  assert.deepEqual(asked, [["ads", ID(2), "last_30_days"]]);
+  assert.deepEqual(asked, [["ads", ID(2), "last_30_days"], ["context", ID(2)]]);
 });
 
 test("a client that is only in the registry has the blocks of the applications, and not the others", async () => {
@@ -67,7 +67,7 @@ test("each block fails alone, and an answer that another one overtook is dropped
   const { clients } = setup({ search: "?cliente=" + ID(1), block: { ads: () => new Promise((done, fail) => waiting.push({ done, fail })) } });
   await clients.start();
   assert.equal(clients.answer("ads").kind, "loading");
-  assert.equal(clients.answer("studio").kind, "empty");
+  assert.equal(clients.answer("context").kind, "empty");
   clients.retry("ads");
   waiting[1].done({ kind: "ready", figures: 2 });
   await tick();

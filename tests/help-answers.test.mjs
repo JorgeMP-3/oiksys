@@ -15,6 +15,9 @@ const COMPANIES = { agency: ["admin", "paid"], workshop: ["admin", "carpentry"],
 const OUTSIDE = ["Añadir a pantalla de inicio", "Añadir", "Instalar aplicación"];
 // Of the application itself, by its guide: its own screens, and the space of the company there.
 const THEIRS = { "app-plane": ["ejemplo", "Elementos de trabajo"], "app-vault": ["Accediendo a", "Autoalojado"] };
+// Of a page that only comes later: the one where the program of the agent asks for a yes, which the terminal opens; and
+// what the sheet of somebody says once they have been taken out, which tests/departures-page.test.mjs follows.
+const LATER = { agente: ["Conectar"], baja: ["Falta quitar el acceso", "Marcar hecho", "Bajas pendientes"] };
 
 /** What a person has to find to follow each answer. `s`: { page, go, see, person, also, found, wide, said }: `see` notes
  * the name it finds, and `also` follows another answer that this one goes through, once for each person. `own` opens the
@@ -81,20 +84,12 @@ const FOLLOW = {
     assert.deepEqual([found.display, found.apple, [...new Set(found.icons)]], ["standalone", 200, [200]]);
   },
   android: (s) => FOLLOW.iphone(s),
-  interfaz: async (s) => {
-    await s.also("inicio");
-    await s.go(HELP);
-    await s.page.locator(".ok-views:visible").getByRole("link", { name: "Guías" }).waitFor();
-    assert.equal(await s.page.locator(".ok-views:visible").getByRole("link", { name: /^Novedades/ }).count(), /noticias/.test(s.said) ? 1 : 0);
-    await s.also("falta");
-  },
   inicio: async (s) => {
     await s.go(HOME);
     await s.see("Te toca", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Te toca/ }));
     await s.see("Avisos", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Avisos/ }), true);
     if (/«Visto»/.test(s.said)) await s.see("Visto", s.page.getByRole("button", { name: /^Visto/ }).first());
   },
-  cliente: async (s) => { await s.go(CLIENTS); await s.page.locator(".ok-row-main").first().click(); await s.see("Abrir", s.page.locator("[data-block] header a").first()); },
   herramienta: async (s) => {
     await s.also("falta");
     await s.go(ALL);
@@ -122,6 +117,16 @@ const FOLLOW = {
   },
   menu: async (s) => { await s.own(); await s.also("falta"); await s.go(PROFILE); await s.see("Tu menú", s.page.locator(".ok-row-main", { hasText: "Tu menú" }), true); await s.page.getByRole("button", { name: /^Bajar / }).first().waitFor(); await s.see("Guardar", s.page.locator(".ok-panel").getByRole("button", { name: "Guardar", exact: true })); },
   "cuenta-plane": async (s) => { await s.go(HOME); await s.see("Conectar", s.page.getByRole("link", { name: "Conectar" })); },
+  agente: async (s) => {
+    const lead = (await s.own()).getByRole("link", { name: "Abrir Tu agente" });
+    await lead.click();
+    await s.page.waitForURL((url) => url.pathname === PROFILE);
+    // Its part of Mi perfil is open, with the programs to choose from and the line to copy.
+    const part = s.page.locator(".ok-panel");
+    await s.see("Tu agente", part.locator(".ok-panel-title", { hasText: "Tu agente" }));
+    await part.getByRole("button", { name: "Copiar" }).first().waitFor();
+    if (/«Conectarlo»/.test(s.said)) await s.see("Conectarlo", part.getByText("Conectarlo", { exact: true }));
+  },
   clave: async (s) => {
     await s.own();
     await s.go(PROFILE);
@@ -139,6 +144,29 @@ const FOLLOW = {
     await s.page.getByLabel("Nombre del cliente").waitFor();
     await s.go(ADMIN);
     await s.person();
+  },
+  // Nobody is taken out here: the companies are the ones of every other answer. It gets as far as the question, and says no.
+  baja: async (s) => {
+    await (await s.own()).locator(`a[href$="${ADMIN}"]`).click();
+    await s.see("Aplicaciones y responsables de las bajas", s.page.getByText("Aplicaciones y responsables de las bajas").first());
+    // Somebody else of the team who can be taken out: nobody takes themselves out, nor an owner (mayDo, admin-model.js).
+    // Each one is opened at their own address, because on a phone the open one takes the whole page.
+    const others = await s.page.locator(".ok-group", { hasText: "Equipo" }).locator("+ ul > li").filter({ hasNotText: /\bTú\b/ }).locator(".ok-row-main").evaluateAll((all) => all.map((one) => new URL(one.href).search));
+    const sheet = s.page.locator(".ok-panel"), more = s.page.locator(".ok-panel-do").getByRole("button", { name: "Más acciones" }), off = s.page.getByText("Quitar el acceso", { exact: true }).last();
+    let offered = false;
+    for (const search of others) {
+      await s.go(ADMIN + search);
+      // What may be done with them is drawn at once: with the first of its buttons there, the rest are too.
+      if (!await sheet.getByRole("button", { name: "Dar un permiso" }).waitFor({ timeout: 5000 }).then(() => true, () => false) || !await more.count()) continue;
+      await more.click();
+      if (await off.waitFor({ timeout: 2500 }).then(() => true, () => false)) { offered = true; break; }
+    }
+    assert.ok(offered, "nobody of the team can be taken out here");
+    s.found.add("Más acciones");
+    await s.see("Quitar el acceso", off, true);
+    const ask = s.page.locator(".ok-ask");
+    await ask.getByText("Se cierran sus sesiones y no podrá volver a entrar. Sus permisos se guardan por si vuelve.", { exact: false }).waitFor();
+    await ask.getByRole("button", { name: "Cancelar" }).click();
   },
   rol: (s) => FOLLOW.persona(s),
   persona: async (s) => {
@@ -197,7 +225,7 @@ for (const { name, wide, launch, context } of browsers().filter(({ name }) => na
         };
         assert.ok(FOLLOW[id] || !Object.hasOwn(T.answers, id), `nobody follows «${id}» here`);
         await (FOLLOW[id] ?? guide)(tools(found, id));
-        const named = [...said.matchAll(/«([^»]+)»/g)].map(([, one]) => one).filter((one) => ![...OUTSIDE, ...(THEIRS[id] ?? [])].includes(one));
+        const named = [...said.matchAll(/«([^»]+)»/g)].map(([, one]) => one).filter((one) => ![...OUTSIDE, ...(THEIRS[id] ?? []), ...(LATER[id] ?? [])].includes(one));
         assert.deepEqual([...new Set(named)].filter((one) => !found.has(one)), [], "it names what nobody has looked for");
         // All of them are followed, also after one that fails: who corrects them sees them together.
       } catch (error) { wrong.push(`«${id}»: ${error.message}`); t.diagnostic(wrong.at(-1)); }

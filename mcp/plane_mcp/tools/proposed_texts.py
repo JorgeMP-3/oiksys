@@ -25,13 +25,14 @@ RULES = ('Nothing is proposed yet. Read the whole text that the person means, an
          '1. A fact is one sentence, in the language of the person, that is true today, that is understood read alone and that will still help whoever works with this client in some months. '
          'No tasks, deliveries, dates of one piece or results of a campaign. If the text corrects itself later, only what holds at the end. If a rule has a step before it or an exception, that goes in the same sentence.\n'
          '2. Only what was said by somebody who can decide it. Not a wish, a doubt or a guess of somebody else.\n'
-         '3. `said_by` and `said_on` are who said it and which day, as the text has them. If it does not say one of them, null. Never guess it.\n'
+         '3. `said_by` and `said_on` are who said it and which day, as the text has them. If somebody passes on what another person told them, that other person said it, '
+         'on the day that it was passed on if no other is given. If the text does not say one of them, null. Never guess it.\n'
          '4. Ten at most. If there are not ten like this, propose fewer: one that is not worth it costs the person more than one that is missing.\n'
          '5. NOTHING PRIVATE, although nothing beside it says that it is private and although it would help: the health, the family, the money, the plans or the troubles of a person, their own telephone, '
          'gossip, what somebody thinks of somebody, and what they asked not to pass on. Everybody who works with this client will read what is kept. If a part of it is of use without the rest, propose only that part and '
          'not the reason: «Los viernes no se la llama», and never why. If you doubt, leave it out.\n'
          '6. No telephones and no addresses: they go in the card of the client, which the person fills in.\n'
-         '7. Nothing that is in "texts" already, nor in "waiting", which is what this person has not decided yet. If the text changes one of "texts", give its "id" in `replaces` and write it whole, as it has to be now.\n')
+         '7. Nothing that is in "texts" already, nor in "waiting", which is what this person has not decided yet in "page". If the text changes one of "texts", give its "id" in `replaces` and write it whole, as it has to be now.\n')
 LOOK_FOR = ('8. Nobody has written this about this client: {missing}. Look for each one in the text by its name, before the rest. Propose the ones that it says. The ones that it does not say, tell the person, and do not guess.\n')
 PROPOSED = ('NOTHING is kept yet, and nobody else sees this. {waiting} wait for the person in the page of this client, {page}, where they say yes to each one, correct it or throw it away. You cannot do it for them, '
             'and a yes in this conversation keeps nothing. Tell them how many wait, with that address. Do not say that you have kept anything, and do not propose the same again in other words. '
@@ -86,7 +87,7 @@ def register(server, bridge):
                 found = await bridge._proposed.call(connection, 'look', client_id=one)
                 missing = found['missing']
                 return {'result': 'read_before_you_propose', 'message': RULES + (LOOK_FOR.format(missing=named_topics(missing)) if missing else ''), 'time_zone': installation.TIME_ZONE,
-                        'client': {'id': one, 'name': str(found['client']['name'])}, **card(found['card']), 'texts': [text(each) for each in found['texts']],
+                        'client': {'id': one, 'name': str(found['client']['name'])}, 'page': page, **card(found['card']), 'texts': [text(each) for each in found['texts']],
                         'waiting': [str(each['title']) for each in found['waiting']], 'missing': [TOPICS.get(each, each) for each in missing]}
             unknown = UNKNOWN.format(page=page)
             done = await bridge._proposed.call(connection, 'propose', client_id=one, facts=[

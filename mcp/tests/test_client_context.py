@@ -252,12 +252,14 @@ def test_the_instructions_begin_with_when_to_call_it():
             patch.setattr(installation, 'PLANE', plane)
             said = mcp_server.instructions()
         assert said.startswith('For live data always call `list_app_reads`, then `read_app(operation, client?)`.')
+        # All that Codex shows its model of a connector: what is not named here, it does not look for.
+        assert all(name in said[:247] for name in ('list_app_reads', 'read_app', 'propose_client_facts', 'tareas', 'ppointments', 'prepare_change.')), said[:247]
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:600]), said[:600]
         assert all(name in said[:1200] for name in ('ask_area', 'my_requests', 'draft_answer')), said[:1200]
         assert 'promotional offer, also call get_client_context()' in said
         assert 'exact name «La oficina»' in said and 'get_client_context with its id' in said
         assert f'confirmed «{title}»' in said and 'never as permission to act' in said
-        assert 'call propose_client_facts with only `client`' in said and 'Nothing is kept until the person says yes to each one in the portal' in said
+        assert 'Call propose_client_facts with only `client`' in said and 'Nothing is kept until the person says yes to each one in the portal' in said
         assert '{brand}' not in said and '{company}' not in said and len(said) < 4096  # where Claude Code cuts them
 
 
@@ -537,6 +539,25 @@ def test_agent_can_only_leave_a_list_of_changes_for_its_person(client, ask, monk
         lost = call()
         assert lost['isError'] and 'Te toca' in lost['content'][0]['text'] and 'ask you again' in lost['content'][0]['text']
     assert sent == [{'person_id': MARTA, 'connection_id': ask.connection, 'agents_generation': FIRST, 'program': 'Claude Code', 'operation': COPY, 'input': COPIES}] * 5
+
+
+def test_moving_an_appointment_waits_for_the_person_and_only_sends_the_slot(client, ask, monkeypatch):
+    operation = 'appointments.move@1'
+    fields = {'client': 'Obrador Lumbre', 'date': '2030-01-15', 'time': '12:00'}
+    sent = []
+
+    def route(request):
+        assert (request.method, request.url.path) == ('POST', '/internal/proposals/v1/prepare')
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={**PREPARED, 'operation': operation, 'things': 1, 'subject': '10:00 → 12:00',
+                                         'clients': [{'name': fields['client'], 'things': 1, 'without': False}]})
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+    allow(ask.connection, mcp='write')
+    arguments = {'operation': operation, 'input': fields}
+    result = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']['structuredContent']
+    assert result['subject'] == '10:00 → 12:00' and 'NOT moved' in result['message'] and 'Te toca' in result['message']
+    assert sent == [{**arguments, 'person_id': MARTA, 'connection_id': ask.connection, 'agents_generation': FIRST, 'program': 'Claude Code'}]
 
 
 def test_a_refused_list_says_what_the_person_can_do_and_never_which_client_is_hidden(client, ask, monkeypatch):
