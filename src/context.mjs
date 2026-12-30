@@ -230,14 +230,14 @@ export class ContextStore {
     if (!(await this.permissions.check(person, "mcp", "leer", null, tx)).permitido) fail(403, "forbidden");
     return person;
   }
-  /** What was given to an agent: the version of each text, and never its words. Without a client, it was the list of the clients. */
+  /** What was given to an agent: the version of each text and each contact, and never its words. Without a client, it was the list of the clients. */
   async record(tx, person, { connection_id: connection, program }, clientId, texts = []) {
     const versions = texts.flatMap(text => [text, text.last_confirmed].filter(Boolean).map(one => [text.id, one.version]));
     await tx.run(`INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, $3, $4, $5, $6)`,
       [person, connection, program, clientId, JSON.stringify(versions), this.now()]);
   }
-  /** For the agent of a person: the connection says who it is, and nothing is answered that is not written down. */
-  async forAgent(given) {
+  /** For the agent of a person: the connection says who it is, and nothing is answered that is not written down. `cards`: the ClientCards. */
+  async forAgent(given, cards) {
     const clientId = given.client_id;
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
@@ -246,9 +246,9 @@ export class ContextStore {
       if (clientId === null) answer = { schema_version: CONTEXT_SCHEMA, clients: await this.readable(tx, person) };
       else {
         const { client, texts } = await this.read(tx, person, clientId);
-        answer = { schema_version: CONTEXT_SCHEMA, client, texts: texts.map(one => one.view) };
+        answer = { schema_version: CONTEXT_SCHEMA, client, card: await cards.forAgent(tx, clientId), texts: texts.map(one => one.view) };
       }
-      await this.record(tx, person, given, clientId, answer.texts);
+      await this.record(tx, person, given, clientId, [...answer.texts ?? [], ...answer.card?.contacts ?? []]);
       return answer;
     });
   }
@@ -324,8 +324,8 @@ export function agentDoor({ services, isProxy, scope, most, routes }) {
 }
 
 const READ = "/internal/context/v1/read";
-export const createContextService = ({ store, ...door }) => agentDoor({ ...door, scope: "context:read", most: 4096, routes: path => path === READ && (body => {
+export const createContextService = ({ store, cards, ...door }) => agentDoor({ ...door, scope: "context:read", most: 4096, routes: path => path === READ && (body => {
   const given = connected(body, "client_id");
   if (!(given.client_id === null || typeof given.client_id === "string" && given.client_id.length <= 64)) invalid();
-  return store.forAgent(given);
+  return store.forAgent(given, cards);
 }) });
