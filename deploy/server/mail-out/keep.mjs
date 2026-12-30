@@ -26,7 +26,10 @@ export function openKeep({ folder, db, credential, address, now = Date.now }) {
     CREATE TABLE IF NOT EXISTS outside (n INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT, email TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS record (at INTEGER NOT NULL, actor TEXT, mailbox TEXT NOT NULL, what TEXT NOT NULL, detail TEXT);
     CREATE TABLE IF NOT EXISTS rounds (one INTEGER PRIMARY KEY CHECK (one = 1), at INTEGER NOT NULL);
-    CREATE VIEW IF NOT EXISTS people AS SELECT m.address AS email, c.since AS since, c.state AS state FROM connections c JOIN mailboxes m ON m.id = c.mailbox;`);
+    BEGIN IMMEDIATE;
+    DROP VIEW IF EXISTS people;
+    CREATE VIEW people AS SELECT m.address AS email, c.since AS since, c.state AS state FROM connections c JOIN mailboxes m ON m.id = c.mailbox WHERE c.does = 'read';
+    COMMIT;`);
   const run = (sql, ...values) => db.prepare(sql).run(...values), all = (sql, ...values) => db.prepare(sql).all(...values);
   const CONNECTED = "SELECT c.*, m.address, m.shared FROM connections c JOIN mailboxes m ON m.id = c.mailbox";
   // The file of one connection is of no use to another one, to another mailbox, or in another server.

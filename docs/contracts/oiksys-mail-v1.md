@@ -14,7 +14,7 @@ It is apart from [the way out of the other programs](oiksys-way-out-v1.md): ther
 
 ## 1. What is declared and accepted
 
-The manifest has `servidor.correo` in the place of `salida`: `{"programa", "pasos"}`, the name that people read and how to make a key, in 1 to 6 steps. Its permissions are not by client, it has a page, and the actions `leer` and `responder`. SMTP uses the accepted IMAP hostname on port 465 with implicit TLS. The installer describes this when reviewing the reply operation.
+The manifest has `servidor.correo` in the place of `salida`: `{"programa", "pasos"}`, the name that people read and how to make a key, in 1 to 6 steps. Its permissions are not by client, it has a page, and the actions `leer` and `responder`. The reply declaration with `smtp: 465` enables submission. Earlier declarations stay read-only. SMTP uses the accepted IMAP hostname on port 465 with implicit TLS. The installer describes this when reviewing the reply operation.
 
 Whoever installs accepts one mail server, `--outside imaps://NAME[:PORT]`, with nothing behind. Without a port, 993. It is a name and not a number, and it cannot be changed later. `imap://`, without encryption, only in a rehearsal (`LAB`). `--private-outside` works as [for the others](oiksys-way-out-v1.md#private-https-destinations), with `imaps://`.
 

@@ -313,7 +313,7 @@ export class Proposals {
       const shown = await this.view(tx, active, row) ?? hidden();
       if (shown.seen !== input.seen) fail(409, "changed");
       if (row.operation === REPLY) {
-        if (!shown.parts[0].reply?.ready) fail(409, "send_not_connected");
+        if (this.reads.actions.get(REPLY)?.smtp !== 465 || !shown.parts[0].reply?.ready) fail(409, "send_not_connected");
         const text = replyText(input.text);
         const [part] = await tx.query("SELECT shown, seals FROM oiksys_proposal_parts WHERE proposal_id=$1", [row.id]);
         const [seal] = JSON.parse(part.seals);

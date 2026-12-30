@@ -35,6 +35,11 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       assert.deepEqual(await list(), []);
       await page.goto(address + "/buzon/");
       await page.getByText("Tu buzón solo permite leer", { exact: true }).waitFor();
+      if (shots) for (const mode of ["dark", "light"]) {
+        await page.evaluate(to => { document.documentElement.dataset.theme = to; document.documentElement.dataset.okMode = to; }, mode);
+        await page.emulateMedia({ colorScheme: mode });
+        await page.screenshot({ path: `${shots}/mail-${wide ? 1440 : 390}-${mode}.png`, fullPage: true });
+      }
       await page.getByRole("button", { name: "Conectar el envío" }).press("Enter");
       await page.getByText("Puedes responder desde este buzón").waitFor();
       assert.equal((await prepare()).status, 200);
@@ -42,6 +47,8 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       await row.press("Enter");
       const field = reply.getByRole("textbox"), corrected = "Hola, Luis.\n\nSí, el martes a las doce.\nGracias, Marta.";
       assert.equal(await field.inputValue(), ANSWER);
+      await field.fill("Una línea larga con el texto entero. ".repeat(55));
+      assert.ok(await field.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "the whole draft is in the page");
       await field.fill(corrected);
       const send = panel.getByRole("button", { name: "Enviar respuesta" });
       assert.deepEqual(smtp.received, []);
