@@ -200,7 +200,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const stamp = createHmac("sha256", hide).update(JSON.stringify([id, ref, letter.at, thread, visible])).digest("hex");
     const outgoing = keep.sending(pass.sub);
     const connected = send && outgoing?.mailbox === one.mailbox && outgoing.generation === generation && shown(outgoing).state === "connected";
-    return { one, thread, preview: { ...visible, stamp, send: connected ? outgoing.id : null } };
+    // IMAP INTERNALDATE, already bound by the stamp. Never trust a Date header or the agent's clock.
+    return { one, thread, preview: { ...visible, received_at: letter.at, stamp, send: connected ? outgoing.id : null } };
   }
   // Once an outside submission is possible, an interrupted request can only look up its receipt.
   function result(pass) {
