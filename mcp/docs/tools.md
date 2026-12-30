@@ -6,7 +6,8 @@ there are and what is not obvious from it.
 ## The person's tools
 
 - `whoami` reads the OikSys profile. `get_client_context` answers from what the team has recorded.
-- `ask_area`, `my_requests` and `draft_answer` prepare and follow requests for the person.
+- `ask_area`, `my_requests`, `prepare_message` and `draft_answer` prepare and follow requests for the person. None of them sends or approves:
+  what each one prepares waits for its person in «Te toca». `prepare_message` is for what is missing before a question can be answered, never for thanks.
 - `propose_client_facts` leaves what is worth knowing of a client waiting for the person, who says yes to each one in the portal. Called with
   only `client`, it answers what is known, what is missing and what a fact has to be; called again with `facts`, ten at most, it leaves them.
   See [what an agent proposes](../../docs/contracts/oiksys-proposed-texts-v1.md).

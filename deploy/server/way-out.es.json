@@ -4,6 +4,7 @@
   "summary": "Permisos nuevos: {actions}  Lugares: {places}  Textos: {texts}  Pasos: {steps}  Lecturas: {reads}  Cambios de agentes: {changes}  Rutas: {routes}",
   "titulo": "  El nombre de la aplicación cambia de «{before}» a «{after}».",
   "descripcion": "  La descripción cambia de «{before}» a «{after}».",
+  "que": "  Lo que guarda cambia de «{before}» a «{after}».",
   "steps": "Instrucciones de la aplicación para crear una clave personal:",
   "oldSteps": "  Instrucciones anteriores para crear una clave personal:",
   "newSteps": "  Instrucciones nuevas para crear una clave personal:",

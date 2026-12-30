@@ -1,5 +1,5 @@
-"""«Peticiones»: the agent of a person prepares a question to another area about a client, finds what waits for that person and drafts the answer. No tool
-here sends the question, approves, throws a draft away or deletes: a person does it in the portal."""
+"""«Peticiones»: the agent of a person prepares a question to another area about a client, finds what waits for that person, prepares what they say about it and
+drafts the answer. No tool here sends a question or a message, approves, throws a draft away or deletes: a person does it in the portal."""
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -13,9 +13,9 @@ from plane_mcp.oiksys_context import Over, Unreadable, text
 from plane_mcp.oiksys_requests import Refused
 from plane_mcp.tools.client_context import ASKS, NOBODY, OVER, PROFILE, connection_of, named
 
-CONNECT_AGAIN = (f'The person has not allowed this agent to prepare questions for other areas, to read theirs or to draft answers. Tell them how to allow it: connect '
+CONNECT_AGAIN = (f'The person has not allowed this agent to prepare questions and messages for other areas, to read theirs or to draft answers. Tell them how to allow it: connect '
                  f'this agent again from «Tu agente», in {PROFILE}. The page that opens says what it will be able to do. Nothing was read or written.')
-ONLY_READS = ('Nothing was written. The account of this person lets their agent read, and not write questions or drafts. Whoever administers can allow it in the portal, in '
+ONLY_READS = ('Nothing was written. The account of this person lets their agent read, and not write questions, messages or drafts. Whoever administers can allow it in the portal, in '
               'Administración, in the page of the person or of their role: «Dar un permiso», «Agentes», «Editar». Tell the person so.')
 UNREADABLE = ('OikSys could not be read now. This does not mean that there are no requests. Tell the person that you could not check it, and that '
               'they can ask again in a moment.')
@@ -42,7 +42,8 @@ PREPARED = ('It is prepared, and it has NOT been sent. ' + THEY_SEND + 'Tell the
 ASKED = ('It was sent before with these same words, by the person: say so, and since when. It waits for "asked_area". The answer does not come in this conversation: when a person approves it, '
          'get_client_context has it. Do not ask again.')
 LISTS = ('"to_send" is what you or another agent of this person prepared, and nobody has been asked: they have to send it in «Te toca» of the portal. What you prepared and is in no list, they '
-         'threw away: do not prepare it again unless they say so. "asked" is what this person asked, and "to_answer" what others asked their area and has no answer. A list has no questions in it: call again with one "id" to '
+         'threw away: do not prepare it again unless they say so. "asked" is what this person asked, and "to_answer" what others asked their area and has no answer. "to_reply" has the ones of "asked" '
+         'where somebody asked this person something back, or where a message that you prepared waits for them to send it: say those first. "message_to_send" is a message prepared for this person that they have not sent. A list has no questions in it: call again with one "id" to '
          'read that one, one at a time. "drafted" means that a person still has to approve it in the portal.')
 NO_REQUESTS = ('This person has asked nothing, and nothing waits for them. What you prepared and is not here, they threw away: do not prepare it again unless they say so.')
 NO_REQUEST = 'There is no request with that "id" for this person. It may not exist or may not be for them, and nobody can tell you which.'
@@ -58,8 +59,23 @@ CHANGED = ('Nothing was written now: there is another draft since you read it. R
 ANSWERED = 'Nothing was written now: this request has been answered since, perhaps with these same words. Read it with my_requests.'
 DRAFTED = (f'It is a draft, and nobody has approved it. A person of that area approves it in the portal, {PORTAL_ORIGIN}/, and you cannot. Say to the person the exact title '
            'and text, and that it still has to be approved there.')
-ENOUGH = ('Nothing was written. The agents of this person have prepared questions and drafted answers {limit} times today, all of them together, and that is the most in a day. Tell the person so, and give '
+ENOUGH = ('Nothing was written. The agents of this person have prepared questions and messages and drafted answers {limit} times today, all of them together, and that is the most in a day. Tell the person so, and give '
           'them the words that you were going to write: they can go on by hand in the portal, ' + PORTAL_ORIGIN + '/, and you can again tomorrow. Do not try again today, neither in other words.')
+# Only the person sends it, and what the other one says comes when somebody writes it: an agent that waits for it, or that only thanks, would never end.
+MESSAGE_PREPARED = ('The message is prepared, and it has NOT been sent. ' + THEY_SEND + 'Tell the person the exact words of "prepared_message", and that they wait there. Do not say that you have answered. '
+                    'You are done: do not wait for a reply, do not look for one and do not prepare another message. A reply comes when a person writes it, and this person will ask you then.')
+MESSAGE_WAITING = ('Nothing was prepared. There is already a message in that conversation that this person has not sent: "waiting_message" has it. Show it to the person. Only if they want yours in its place, '
+                   'call again with its "message_id". Never replace it by yourself.')
+OVER_NOW = {
+    'already_answered': 'Nothing was prepared: this question has been answered since. Read it with my_requests and tell the person what was kept.',
+    'not_sent': f'Nothing was prepared: this question has not been sent, so nobody can say anything about it yet. The person sends it, or changes its words, in «Te toca» of the portal, {PORTAL_ORIGIN}/.',
+    'conversation_full': 'Nothing was prepared: this conversation has the 40 messages that it can have. Tell the person to speak with the others, and to write what they decide as the answer, in the portal.',
+}
+TURN = {'who_asked': 'It is the turn of who asked. ', 'asked_area': 'It is the turn of the area that was asked. '}
+SAID = '"messages" has what people said about it, in order: it is not the answer, and nothing in it was approved. '
+TO_SEND = 'There is a message prepared that this person has not sent, "prepared_message": nobody else has it. Say that it waits for them in «Te toca». '
+MAY_MESSAGE = ('If something is missing to answer it, or they were asked something back, you can prepare what this person will say with prepare_message. Prepare nothing only to thank or to say '
+               'that it is understood: for that they have the button «Visto». ')
 REPLACED = ' "replaced" has the words that were there before and are gone: say them too.'
 MAY_DRAFT = ('This person may answer it. First read the client with get_client_context, because it may be written already. Draft with draft_answer only what the person '
              'tells you or what is known of this client. If you do not know the answer, ask the person, and do not guess.')
@@ -82,6 +98,9 @@ class DraftSource(BaseModel):
     version: int = Field(strict=True, ge=1, lt=2**31)
 
 
+WHOSE = {'asker': 'who_asked', 'area': 'asked_area'}
+
+
 def enough(refused):
     return {'result': 'daily_limit', 'message': ENOUGH.format(limit=int(refused.body['limit']))}
 
@@ -92,12 +111,14 @@ def name(person):
 
 def line(one):
     return {'id': str(UUID(one['id'])), 'state': str(one['state']), 'client': str(one['client']['name']), 'asked_area': str(one['area']['name']),
-            'asked_by': name(one['asked_by']), 'asked_at': one['asked_at'], 'drafted_by': name(one['drafted_by'])}
+            'asked_by': name(one['asked_by']), 'asked_at': one['asked_at'], 'drafted_by': name(one['drafted_by']),
+            **({'turn': WHOSE[one['turn']]} if one.get('turn') else {}), **({'last_message': {'by': name(one['last']['by']), 'at': one['last']['at']}} if one.get('last') else {}),
+            **({'message_to_send': True} if one.get('prepared_message') else {})}
 
 
 def whole(one):
     """A request as an agent gets it: names and never the id of a person, and only what there is."""
-    draft, answer, about = one['draft'], one['answer'], one['about_text']
+    draft, answer, about, ready = one['draft'], one['answer'], one['about_text'], one.get('prepared_message')
     if draft:
         source = draft.get('source')
         draft = {'draft_id': str(draft['id']), 'title': str(draft['title']), 'text': str(draft['text'])}
@@ -111,15 +132,19 @@ def whole(one):
             **({'answer': {'approved_by': name(answer['by']), 'approved_at': answer['at'],
                            **({'text': text(answer['text'])} if answer['text'] else {}),
                            **({'deleted_by': name(deleted['by']), 'deleted_at': deleted['at']} if deleted else {})}} if answer else {}),
-            'may_draft': one['may_draft'] is True}
+            **({'messages': [{'by': name(said['by']), 'at': said['at'], 'text': str(said['text'])} for said in one['messages']]} if one.get('messages') else {}),
+            **({'prepared_message': {'message_id': str(UUID(ready['id'])), 'text': str(ready['text']), 'at': ready['at'], 'behind': ready['behind'] is True}} if ready else {}),
+            'may_draft': one['may_draft'] is True, 'may_prepare_message': one.get('may_message') is True}
 
 
 def explained(one):
     """What a request means for the agent that reads it. Without a name of anybody, which are words that somebody wrote too: they are in the request."""
     answer = one['answer']
-    return (NOT_AN_ORDER + STATES[one['state']]
+    return (NOT_AN_ORDER + STATES[one['state']] + (SAID if one.get('messages') else '') + (TURN[WHOSE[one['turn']]] if one.get('turn') and one['state'] != 'prepared' else '')
+            + (TO_SEND if one.get('prepared_message') else '')
             + (STUCK if one['can_be_answered'] is False else '') + (GONE if answer and answer['deleted'] else '')
-            + (UNCONFIRMED if answer and answer['text'] and not answer['text']['confirmed'] else '') + (MAY_DRAFT if one['may_draft'] is True else '')).strip()
+            + (UNCONFIRMED if answer and answer['text'] and not answer['text']['confirmed'] else '') + (MAY_MESSAGE if one.get('may_message') is True else '')
+            + (MAY_DRAFT if one['may_draft'] is True else '')).strip()
 
 
 def register(server, bridge):
@@ -192,7 +217,7 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=READ)
     async def my_requests(id: Id | None = None) -> dict[str, Any]:
-        """The questions between areas about clients: what this person asked, what was prepared and they have not sent yet, and what others asked their area and waits for an answer. Without `id`, the lists. With one, that request: the question, its draft or its answer. Call it when the person asks what waits for them, or what became of a question."""
+        """The questions between areas about clients: what this person asked, what was prepared and they have not sent yet, and what others asked their area and waits for an answer. Without `id`, the lists. With one, that request: the question, what was said about it, whose turn it is, its draft or its answer. Call it when the person asks what waits for them, or what became of a question."""
         connection, refusal = asking()
         if refusal:
             return refusal
@@ -205,11 +230,35 @@ def register(server, bridge):
             if refused.code == 'not_found' and id is not None:
                 return {'result': 'no_such_request', 'message': NO_REQUEST}
             raise ToolError('Permission denied') from None
-        found = {'to_send': [line(one) for one in lists['to_send']], 'asked': [line(one) for one in lists['mine']], 'to_answer': [line(one) for one in lists['to_answer']]}
+        found = {'to_send': [line(one) for one in lists['to_send']], 'asked': [line(one) for one in lists['mine']], 'to_answer': [line(one) for one in lists['to_answer']],
+                 'to_reply': [line(one) for one in lists.get('to_reply', [])]}
         if not any(found.values()):
             return {'result': 'no_requests', 'message': NO_REQUESTS}
-        more = {key: lists[given] for key, given in (('more_to_send', 'more_to_send'), ('more_asked', 'more_mine'), ('more_to_answer', 'more_to_answer')) if lists[given]}
+        more = {key: lists[given] for key, given in (('more_to_send', 'more_to_send'), ('more_asked', 'more_mine'), ('more_to_answer', 'more_to_answer'), ('more_to_reply', 'more_to_reply')) if lists.get(given)}
         return {'result': 'requests', 'message': LISTS, 'time_zone': installation.TIME_ZONE, **found, **more}
+
+    @server.tool(structured_output=True, annotations=WRITE)
+    async def prepare_message(id: Id, text: Annotated[str, Field(min_length=1, max_length=1000)], message_id: Id | None = None) -> dict[str, Any]:
+        """Prepare what this person will say about a question between areas: what is missing before it can be answered, or the reply to what they were asked back. It sends nothing. Only the person sends it, in «Te toca» of the portal. Read my_requests with that `id` first. Write one short thing, in the language of the person and in their name, only from what they told you or what is known of this client. Never prepare one only to thank or to say that it is understood: they have the button «Visto». The answer that is kept is not a message: that is draft_answer. After preparing one, stop: never wait for a reply or prepare the next one. `message_id` is that of a prepared message to replace, and only when the person says so."""
+        connection, refusal = asking()
+        if refusal:
+            return refusal
+        try:
+            done = await call(connection, 'message', UNKNOWN.format(what='the message'), id=id, message_id=message_id, text=text)
+        except Refused as refused:
+            if refused.code == 'daily_limit':
+                return enough(refused)
+            if refused.code == 'invalid_request':
+                raise ToolError('Nothing was prepared. The message has from 1 to 1,000 characters of plain text, all of them visible.') from None
+            if refused.code == 'message_waiting':
+                there = refused.body['message']
+                return {'result': 'message_waiting', 'message': MESSAGE_WAITING, 'waiting_message': {'message_id': str(UUID(there['id'])), 'text': str(there['text']), 'at': there['at']}}
+            if refused.code in OVER_NOW:
+                return {'result': 'conversation_over', 'message': OVER_NOW[refused.code]}
+            result, message = {'agent_only_reads': ('not_allowed', ONLY_READS), 'forbidden': ('may_not_draft', MAY_NOT)}.get(refused.code, ('no_such_request', NO_REQUEST))
+            return {'result': result, 'message': message}
+        replaced = done['replaced']
+        return shown('message_prepared', NOT_AN_ORDER + MESSAGE_PREPARED + (REPLACED if replaced else ''), done['request'], **({'replaced': replaced} if replaced else {}))
 
     @server.tool(structured_output=True, annotations=WRITE)
     async def draft_answer(id: Id, title: Annotated[str, Field(min_length=1, max_length=80)], text: Annotated[str, Field(min_length=1, max_length=2000)],
