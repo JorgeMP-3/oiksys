@@ -69,11 +69,15 @@ test("the line to paste has nothing that a terminal reads as something else", ()
 });
 
 test("the page writes nothing of the agents, which the session says, and names no tool of any role", () => {
-  const matrix = { roles: [{ id: "studio", label: "Estudio", access: { studio: "full" }, menu: ["home", "clients", "tool:nominas", "studio"] }], sections: [{ id: "home", label: "Inicio" }, { id: "studio", label: "Estudio" }], administrators: [] };
+  const matrix = {
+    roles: [{ id: "studio", label: "Estudio", access: { studio: "full", crm: "full" }, menu: ["home", "clients", "tool:nominas", "studio", "crm"] }],
+    sections: [{ id: "home", label: "Inicio" }, { id: "studio", label: "Piezas" }, { id: "crm", label: "CRM" }],
+    administrators: [],
+  };
   const html = profilePage({ site: { installation: { name: "Taller Veta" }, mcpUrl: "https://agentes.example/mcp" }, lockup: "", local: true, guides: false, matrix });
-  assert.doesNotMatch(html, /agentes\.example|tool:|nominas/);
+  assert.doesNotMatch(html, /agentes\.example|tool:|nominas|Piezas/);
   const about = JSON.parse(html.match(/data-ok-profile="([^"]*)"/)[1].replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&"));
-  assert.deepEqual([about.company, about.guides, about.roles[0].menu], ["Taller Veta", null, ["Inicio", "clients", "Estudio"]]);
+  assert.deepEqual([about.company, about.guides, about.roles[0].menu], ["Taller Veta", null, ["Inicio", "clients", "CRM"]]);
   // What the page says of the agents names nothing that a company without applications does not have.
   const words = JSON.stringify(T.agent.door, (_, value) => (typeof value === "function" ? value("Codex", "ayer") : value));
   assert.doesNotMatch(words, /Plane|WhatsApp|Anuncios|CRM|Tableros|MCP|undefined/);
