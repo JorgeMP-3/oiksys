@@ -164,7 +164,7 @@ async function update(db) {
   await db.run("ALTER TABLE tool_registry DROP COLUMN repository, DROP COLUMN withdrawn_at, DROP COLUMN withdrawn_by");
   await db.run("ALTER TABLE tool_bundles DROP COLUMN source_commit, DROP COLUMN published_by, DROP COLUMN published_at");
   await db.run("DELETE FROM schema_migrations WHERE version >= 40");
-  assert.deepEqual(await migrate(db), [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52]);
+  assert.deepEqual(await migrate(db), [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]);
 }
 
 test("the update does not open what is known of a client to whoever only reached that client in another application", async t => {
