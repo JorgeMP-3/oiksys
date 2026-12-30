@@ -25,6 +25,8 @@
   .ok-work:has(.ok-cl) .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
   .ok-work:has(.ok-cl) .ok-topnav { margin-left: calc(var(--ok-topbar-pad) - 0.875rem); }
   .ok-work:has(.ok-cl) .ok-band-action { display: none; }
+  /* There is no menu at the side of these pages. */
+  .is-clients > .ok-done-place, .ok-work[data-ok-current="clients"] .ok-covered { left: 0; }
   /* How many clients there are goes with the name of the page, which the bar does not write. */
   .ok-work[data-ok-current="clients"] .ok-topbar .ok-band-count { display: none; }
 }
@@ -88,6 +90,13 @@
 .ok-cl-do > :is(.ok-now, .ok-quiet, .ok-wait) { margin-inline: var(--pad); }
 .ok-cl-do > .ok-now { min-height: 2.75rem; margin-top: 0.75rem; font-size: 0.9375rem; }
 .ok-cl-do > .ok-quiet { margin-top: 1.5rem; }
+.ok-cl-do > .is-late[data-foot] { height: auto; min-height: 2.75rem; margin-top: 1.5rem; padding-inline: var(--pad); background: var(--cl-ground); }
+/* What there is to do elsewhere, when nothing is left to do here. */
+.ok-cl-only a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; font-weight: 620; text-underline-offset: 0.2em; }
+/* What has just been done is said under the work: neither whom to call nor what is being written stays behind it. */
+.ok-split:has(.ok-done) .ok-cl-do { padding-bottom: 8rem; }
+@media (min-width: 51.25rem) { .ok-cl ~ .ok-done-place { left: var(--cl-1); } }
+@media (min-width: 64rem) { .ok-cl[data-known] ~ .ok-done-place { right: var(--cl-3); } }
 .ok-cl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem 1.625rem; margin-bottom: 1.375rem; }
 .ok-cl-head > :nth-child(2) { margin-left: auto; }
 .ok-cl-part > .ok-cl-h { margin-bottom: 1rem; }

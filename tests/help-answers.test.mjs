@@ -94,7 +94,14 @@ const FOLLOW = {
     await s.see("Avisos", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Avisos/ }), true);
     if (/«Visto»/.test(s.said)) await s.see("Visto", s.page.getByRole("button", { name: /^Visto/ }).first());
   },
-  cliente: async (s) => { await s.go(CLIENTS); await s.page.locator(".ok-row-main").first().click(); await s.see("Abrir", s.page.locator("[data-block] header a").first()); },
+  cliente: async (s) => {
+    await s.go(CLIENTS);
+    await s.page.locator(".ok-row-main").first().click();
+    await s.page.locator(".ok-cl-who #ok-client-title").waitFor();
+    await s.page.locator(".ok-cl:not(:has([aria-busy=true]))").waitFor();
+    // Who they are goes first, and what is known, last.
+    assert.deepEqual(await s.page.locator(".ok-cl > *").evaluateAll((all) => all.map((one) => /ok-cl-(who|main|known)/.exec(one.className)?.[1]).filter((one) => one !== "known")), ["who", "main"]);
+  },
   herramienta: async (s) => {
     await s.also("falta");
     await s.go(ALL);

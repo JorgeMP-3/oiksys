@@ -21,7 +21,7 @@ const under = (page, title) => page.evaluate(async (title) => {
   render(doneLine({ done: { title }, name: "Preguntado", undo: () => {}, dismiss: () => {} }), own);
   document.querySelector(":is(.ok-split, .ok-home) > .ok-done-place").append(own.querySelector(".ok-done"));
   const line = document.querySelector(".ok-done"), over = [];
-  for (const area of document.querySelectorAll(".ok-split > :is(.ok-list-area, .ok-panel), .ok-home > :is(.ok-list-area, .ok-home-lead, .ok-home-under)")) {
+  for (const area of document.querySelectorAll(".ok-split > :is(.ok-list-area, .ok-panel), .ok-home > :is(.ok-list-area, .ok-home-lead, .ok-home-under), .ok-cl > :is(.ok-cl-who, .ok-cl-main), .ok-cl > .ok-cl-known > *")) {
     if (!area.checkVisibility()) continue;
     for (let box = area; box; box = box.parentElement) box.scrollTop = box.scrollHeight;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -66,7 +66,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       for (const [path, item, acts] of SAY) {
         await page.goto(origin + path);
         if (item) await page.locator(item).first().click();
-        await page.locator(item ? ".ok-panel, .ok-lead" : ".ok-row, .ok-client").first().waitFor();
+        await page.locator(item ? ".ok-panel, .ok-lead, .ok-cl-do" : ".ok-row, .ok-client").first().waitFor();
         await page.waitForLoadState("networkidle");
         assert.deepEqual(await under(page, LONG), { over: [], acts: Boolean(acts) }, `${path} ${item ?? ""}`);
       }

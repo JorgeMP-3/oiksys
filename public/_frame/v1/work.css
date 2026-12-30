@@ -646,8 +646,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-known-half > p { flex: 1 0 100%; color: var(--ok-warn); font-weight: 500; overflow-wrap: anywhere; }
 .ok-known-first > p { max-width: 32rem; color: var(--ok-fg-2); }
 /* Nobody else can answer: what to do is read as what it is, and not as a note. */
-.ok-known-alone { display: grid; justify-items: start; gap: 0.625rem; max-width: 32rem; }
-.ok-known-alone > p { color: var(--ok-fg-2); }
+.ok-known-alone { max-width: 32rem; color: var(--ok-fg-2); }
+.ok-known-alone > summary { min-height: 2.75rem; padding: 0.625rem 0; cursor: pointer; }
+.ok-known-alone > .ok-btn { margin-top: 0.75rem; }
 /* A question about a client: what will be kept is the largest thing of its panel, and it comes before what can be done with it. */
 .ok-kept { display: grid; gap: 0.625rem; min-width: 0; }
 .ok-work .ok-kept h3, .ok-panel.is-request .ok-block-of h3 { margin: 0; color: var(--ok-fg-2); font: var(--ok-strong) var(--ok-t-small) / 1.3 var(--ok-font); outline: none; }

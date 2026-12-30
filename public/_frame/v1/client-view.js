@@ -100,12 +100,13 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
     return html`<section class="ok-cl-part" aria-labelledby="ok-p-tasks"><header class="ok-cl-head"><h3 class="ok-cl-h" id="ok-p-tasks">${T.tasks.name}</h3>${all}</header>
       <ul class="ok-cl-tasks is-own">${repeat(some("tasks", list, TASKS), ({ key }) => key, task)}</ul>${rest("tasks", list, TASKS, T.lead.rest)}${away()}</section>`;
   }
-  /** What could not be read, or has not come: once, and with one button for all of it. */
+  const kindOf = ({ id }) => clients.answer(id)?.kind ?? "loading";
+  /** At the foot, always in sight: over what waits, it would move it when it goes. */
+  const reading = (own) => (clients.workLacks().length || !(clients.workReading() || own.some((block) => kindOf(block) === "loading")) ? nothing : html`<p class="ok-own-note is-late" data-foot role="status"><span>${t.reading}</span></p>`);
+  /** What could not be read: once, and with one button for all of it. */
   function lacking(one, own) {
-    const kindOf = ({ id }) => clients.answer(id)?.kind ?? "loading", down = own.filter((block) => block.id !== "card" && kindOf(block) === "down"), lacks = clients.workLacks(), unseen = clients.workUnseen(one.id), said = names(lacks, down.map(({ label }) => label));
+    const down = own.filter((block) => block.id !== "card" && kindOf(block) === "down"), lacks = clients.workLacks(), unseen = clients.workUnseen(one.id), said = names(lacks, down.map(({ label }) => label));
     if (said) return html`<p class="ok-now is-lacking" role="alert"><span>${t.lacks(said)}</span><button type="button" @click=${() => { clients.readWork(); for (const { id } of down) clients.retry(id); }}>${W.retry}</button></p>`;
-    // At the foot, always in sight: over what waits, it would move it when it goes.
-    if (clients.workReading() || own.some((block) => kindOf(block) === "loading")) return html`<p class="ok-own-note is-late" data-foot role="status"><span>${t.reading}</span></p>`;
     // Asking again would bring the same: the application says why, and who can solve it.
     return unseen.length ? html`<p class="ok-now is-lacking"><span>${t.lacks(names(unseen))}</span><a href=${app(unseen[0].slice(4))?.href}>${W.actions.open}</a></p>` : nothing;
   }
@@ -131,6 +132,7 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
           ${dated.length ? html`<div class="ok-blocks">${period()}${repeat(dated, ({ id }) => id, (block) => blockOf(block, one))}</div>` : nothing}
           ${others.length > dated.length ? html`<div class="ok-blocks">${repeat(others.filter((block) => !dated.includes(block)), ({ id }) => id, (block) => blockOf(block, one))}</div>` : nothing}
           ${one.directoryOnly && blocks.some(({ id }) => ["ads", "crm"].includes(id)) ? quiet(t.directoryOnly) : nothing}
+          ${reading(own)}
         </div>`}
       </div>
       ${!sees ? nothing : html`<aside class="ok-cl-known" data-block="context" aria-labelledby="ok-b-context" aria-busy=${!whole || !said || said.kind === "loading" ? "true" : nothing}>${!whole || !said || said.kind === "loading" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${loading()}</div>`
