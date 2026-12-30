@@ -1,4 +1,6 @@
 // The identity audit is the source. Reading, checking Plane and keeping reminders all happen after the cut.
+import { planeMembership } from "./plane-membership.mjs";
+import { checkProject, projectDepartures, publicProject } from "./project-departures.mjs";
 import { randomUUID } from "node:crypto";
 import { legible } from "./characters.mjs";
 import { INSTALLATION } from "./installation.mjs";
@@ -79,20 +81,7 @@ async function departures(tx, event = null) {
   });
 }
 
-// The gateway handles a pass for the key page itself. Tareas sees neither the request nor its reply.
-export async function planeMembership(issue, fetchImpl, target) {
-  try {
-    const token = await issue(target);
-    const response = await fetchImpl("http://gateway-plane-tasks:8080/api/tareas/_key/membership", {
-      method: "POST", redirect: "manual", signal: AbortSignal.timeout(10000), headers: { "X-Oiksys-Identity": token },
-    });
-    if (response.status !== 200) { await response.body?.cancel(); return null; }
-    const { member } = await response.json();
-    return typeof member === "boolean" ? member : null;
-  } catch { return null; }
-}
-
-export async function handleDepartures({ db, actor, authorized, input, issue, fetchImpl, now }) {
+export async function handleDepartures({ db, permissions, actor, authorized, input, issue, fetchImpl, now }) {
   const transact = work => db.tx(async tx => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
     if (!await authorized(tx)) return { status: 403, body: { error: "forbidden" } };
@@ -101,8 +90,10 @@ export async function handleDepartures({ db, actor, authorized, input, issue, fe
   if (input === undefined) return transact(async tx => {
     const { entries, version } = await readList(tx);
     return ok({ schema_version: "oiksys.departures.v1", version, programs: combined(programs, entries),
+      projects: (await projectDepartures(tx, permissions, actor)).map(publicProject),
       departures: (await departures(tx)).map(({ generation, ...rest }) => rest) });
   });
+  if (["preview", "project"].includes(input?.action)) return checkProject({ input, transact, permissions, actor, now, issue, fetchImpl });
   if (["save", "remove"].includes(input?.action)) return transact(tx => edit(tx, input, actor, now()));
   if (!["check", "done"].includes(input?.action) || typeof input.event !== "string" || !/^\d{1,20}$/.test(input.event)) return invalid;
   const find = async tx => {

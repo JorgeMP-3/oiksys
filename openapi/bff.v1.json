@@ -7182,13 +7182,58 @@
                       "items": {
                         "type": "object"
                       }
+                    },
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "person",
+                          "client",
+                          "name",
+                          "manage",
+                          "checked",
+                          "failed"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "person": {
+                            "type": "string"
+                          },
+                          "client": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "manage": {
+                            "type": "string"
+                          },
+                          "checked": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "failed": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
                     }
                   },
                   "required": [
                     "schema_version",
                     "version",
                     "programs",
-                    "departures"
+                    "departures",
+                    "projects"
                   ]
                 }
               }
@@ -7230,10 +7275,28 @@
                   "properties": {
                     "saved": {
                       "type": "boolean"
+                    },
+                    "member": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "manage": {
+                      "type": "string"
                     }
                   },
-                  "required": [
-                    "saved"
+                  "oneOf": [
+                    {
+                      "required": [
+                        "saved"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "member"
+                      ]
+                    }
                   ]
                 }
               }
@@ -7279,7 +7342,9 @@
                       "save",
                       "remove",
                       "done",
-                      "check"
+                      "check",
+                      "preview",
+                      "project"
                     ]
                   },
                   "version": {
@@ -7304,6 +7369,12 @@
                     "type": "string"
                   },
                   "responsible": {
+                    "type": "string"
+                  },
+                  "person": {
+                    "type": "string"
+                  },
+                  "client": {
                     "type": "string"
                   }
                 }
