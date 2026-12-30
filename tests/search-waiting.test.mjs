@@ -25,15 +25,15 @@ function page(answers, more = {}) {
   return { asked, all, waiting, find: waiting.find, later: (ms) => { at += ms; }, told: () => told };
 }
 const failure = (status) => Object.assign(new Error("http_" + status), { status });
-const titles = (found) => found.groups.map((group) => [group.title, group.items.map((item) => item.title)]);
+const titles = (found) => found.groups.map((group) => [group.id.replace("app:", ""), group.items.map((item) => item.title)]);
 
 test("what waits is found on any page by its name, its client or what is read under it, and leads to its own page", async () => {
   const { find, asked } = page();
   // The first answer of the search is what starts the reading: until then nobody knows with which permissions.
-  assert.deepEqual([find("factura", "m1").groups, find("factura", "m1").pending], [[], [S.mine, "Tareas", "Citas"]]);
+  assert.deepEqual([find("factura", "m1").groups, find("factura", "m1").pending], [[], [S.groups.inicio, "Tareas", "Citas"]]);
   await settled();
-  assert.deepEqual(find("FACTURA", "m1"), { groups: [{ id: "app:tasks", title: "Tareas", items: [{ title: "Factura de noviembre", context: "Cocinas Brizal · En curso · 15 dic, con retraso", url: "/tasks/?item=1" }] }], failed: [], partial: [], more: [], pending: [] });
-  for (const text of ["noviembre factura", "brizal factura", "retraso", "fáctura"]) assert.deepEqual(titles(find(text, "m1")), [["Tareas", ["Factura de noviembre"]]], text);
+  assert.deepEqual(find("FACTURA", "m1"), { groups: [{ id: "app:tasks", items: [{ title: "Factura de noviembre", context: "Tareas. Cocinas Brizal. En curso. Venció el 15 de diciembre", url: "/tasks/?item=1", look: { icon: "tasks" } }] }], failed: [], partial: [], more: [], pending: [] });
+  for (const text of ["noviembre factura", "brizal factura", "vencio", "fáctura"]) assert.deepEqual(titles(find(text, "m1")), [["tasks", ["Factura de noviembre"]]], text);
   assert.deepEqual(find("presupuesto", "m1").groups, []);
   // Twenty keys later nobody has been asked again.
   const before = asked.length;
@@ -71,7 +71,7 @@ test("with other permissions nothing that was read before is looked at, also whi
   own.all["/api/tasks/v1/inicio"] = work([invoice]);
   own.find("factura", "m5");
   await settled();
-  assert.deepEqual(own.find("factura", undefined), { groups: [], failed: [S.mine, "Tareas", "Citas"], partial: [], more: [], pending: [] });
+  assert.deepEqual(own.find("factura", undefined), { groups: [], failed: [S.groups.inicio, "Tareas", "Citas"], partial: [], more: [], pending: [] });
 });
 
 test("what is old is read again when the person comes back to the box, and meanwhile it counts", async () => {
@@ -85,9 +85,9 @@ test("what is old is read again when the person comes back to the box, and meanw
   own.later(1);
   own.all["/api/tasks/v1/inicio"] = work([{ ...invoice, title: "Factura de diciembre" }]);
   own.waiting.refresh();
-  assert.deepEqual([titles(own.find("factura", "m1")), own.find("factura", "m1").pending], [[["Tareas", ["Factura de noviembre"]]], []]);
+  assert.deepEqual([titles(own.find("factura", "m1")), own.find("factura", "m1").pending], [[["tasks", ["Factura de noviembre"]]], []]);
   await settled();
-  assert.deepEqual(titles(own.find("factura", "m1")), [["Tareas", ["Factura de diciembre"]]]);
+  assert.deepEqual(titles(own.find("factura", "m1")), [["tasks", ["Factura de diciembre"]]]);
 });
 
 test("a slow source holds nobody back, and one that fails is not one that has nothing", async () => {
@@ -96,10 +96,10 @@ test("a slow source holds nobody back, and one that fails is not one that has no
   own.find("factura", "m1");
   await settled();
   const some = own.find("factura", "m1");
-  assert.deepEqual([titles(some), some.pending], [[["Citas", ["10:00 · Factura y firma"]]], ["Tareas"]]);
+  assert.deepEqual([titles(some), some.pending], [[["visits", ["10:00 · Factura y firma"]]], ["Tareas"]]);
   arrive(failure(503));
   await settled();
-  assert.deepEqual([titles(own.find("factura", "m1")), own.find("factura", "m1").failed, own.find("factura", "m1").pending], [[["Citas", ["10:00 · Factura y firma"]]], ["Tareas"], []]);
+  assert.deepEqual([titles(own.find("factura", "m1")), own.find("factura", "m1").failed, own.find("factura", "m1").pending], [[["visits", ["10:00 · Factura y firma"]]], ["Tareas"], []]);
   // What is not of this person is not said at all; what was read by halves is.
   for (const status of [403, 404]) {
     const other = page({ "/api/tasks/v1/inicio": failure(status) });
@@ -111,6 +111,19 @@ test("a slow source holds nobody back, and one that fails is not one that has no
   half.find("zzz", "m1");
   await settled();
   assert.deepEqual(half.find("zzz", "m1").partial, ["Tareas"]);
+});
+
+test("each one says what it is, of whom and for when, and shows its picture", async () => {
+  const picture = { src: "/api/campaigns/v1/pictures/big.png", small: "/api/campaigns/v1/pictures/small.png", width: 420, height: 594, alt: "El cartel" }, items = [app("plane-tasks", "Tareas"), app("appointments", "Citas"), app("campaigns", "Campañas")];
+  const own = page({ "/api/plane-tasks/v1/inicio": work([{ ...invoice, title: "Factura de noviembre", due: "2026-12-29" }]), "/api/appointments/v1/inicio": work([{ id: "2", title: "17:15 · Revisar la factura", due: "2027-01-04", time: "17:15", client: { id: "cl_b" } }]),
+    "/api/campaigns/v1/inicio": work([{ id: "3", title: "Cartel de la factura", due: "2026-12-31", client: { id: "cl_b" }, context: "Por aprobar, versión 2", picture, person: { id: "00000000-0000-4000-8000-000000000002" }, asks: "espera tu visto bueno" }]),
+    "/api/bff/v1/people": { people: [] } }, { sources: items.map(({ id }) => "app:" + id), catalogue: [{ id: "applications", items }] });
+  own.find("factura", "m1");
+  await settled();
+  const found = own.find("factura", "m1").groups.map(({ id, items: [{ title, context, look }] }) => [id, title, context, look]);
+  assert.deepEqual(found.slice(0, 2), [["app:plane-tasks", "Factura de noviembre", "Tarea de Cocinas Brizal, en Plane. En curso. Venció ayer", { icon: "plane-tasks" }], ["app:appointments", "Revisar la factura", "Cita de Obrador Lumbre. El lunes 4, a las 17:15", { icon: "appointments" }]]);
+  // Who asks, when their name is known; until then, its state.
+  assert.deepEqual(found[2], ["app:campaigns", "Cartel de la factura", "Obrador Lumbre. Por aprobar, versión 2. Vence mañana", { picture: "/api/campaigns/v1/pictures/small.png" }]);
 });
 
 test("a word that is in everything gives a few of each, with the ones that are called so first, and says that there are more", async () => {
@@ -127,7 +140,7 @@ test("two things with the same name say of which client each one is, and what dr
   own.find("factura", "m1");
   await settled();
   const [{ items }] = own.find("factura", "m1").groups;
-  assert.deepEqual(items.map(({ title, context }) => [title, context.split(" · ")[0]]), [["Factura de noviembre", "Cocinas Brizal"], ["Factura de noviembre", "Obrador Lumbre"], ["Fac\u200btura oculta", "Cocinas Brizal"]]);
+  assert.deepEqual(items.map(({ title, context }) => [title, context.split(". ")[1]]), [["Factura de noviembre", "Cocinas Brizal"], ["Factura de noviembre", "Obrador Lumbre"], ["Fac\u200btura oculta", "Cocinas Brizal"]]);
 });
 
 test("what the portal itself has for them opens in Inicio, and says what it is", async () => {
@@ -136,13 +149,13 @@ test("what the portal itself has for them opens in Inicio, and says what it is",
   own.find("factura", "m1");
   await settled();
   const group = own.find("factura pagan", "m1").groups[0];
-  assert.deepEqual([group.title, group.items.length, group.items[0].url], [S.groups.inicio, 1, `${PAGES.home}?abre=${encodeURIComponent("requests:" + id)}`]);
-  assert.match(group.items[0].context, /^Pregunta · Cocinas Brizal · /);
+  assert.deepEqual([group.id, group.items.length, group.items[0].url], ["inicio", 1, `${PAGES.home}?abre=${encodeURIComponent("requests:" + id)}`]);
+  assert.match(group.items[0].context, /^Pregunta\. Cocinas Brizal/);
 });
 
 test("the box puts what waits after the clients, keeps what is on screen in its place, and its line says what is missing", () => {
   const client = { tipo: "cliente", id: "cl_a", titulo: "Cocinas Brizal", url: "/next/clientes/?cliente=cl_a" }, source = (id, found = [], state = "ok") => ({ fuente: id, estado: state, resultados: found });
-  const answer = resultsOf({ fuentes: [source("clientes", [client]), source("herramientas"), source("respuestas", [{ tipo: "respuesta", id: "r", titulo: "Pago", contexto: "Factura a 30 días", url: "/next/clientes/?cliente=cl_a&texto=r" }])], permisos: "m1" });
+  const answer = resultsOf({ fuentes: [source("clientes", [client]), source("herramientas"), source("respuestas", [{ tipo: "respuesta", id: "r", titulo: "Pago", contexto: "Factura a 30 días", url: "/next/clientes/?cliente=cl_a&texto=r" }])], permisos: "m1" }, {}, S);
   assert.equal(answer.mark, "m1");
   const group = (id, title) => ({ id, title, items: [{ title: "Factura", url: "/x/" + title, context: "" }] }), own = { groups: [group("app:tasks", "Tareas")], failed: [], partial: [], more: [], pending: ["Citas"] };
   const first = withoutPages(together(answer, own), []);
@@ -151,13 +164,13 @@ test("the box puts what waits after the clients, keeps what is on screen in its 
   // Citas answers later: it goes after what somebody may be about to press.
   const later = together(answer, { ...own, groups: [group("app:visits", "Citas"), ...own.groups], pending: [] });
   assert.deepEqual(inPlace(later.groups, first.groups.map((one) => one.id)).map((one) => one.id), ["clientes", "app:tasks", "respuestas", "app:visits"]);
-  const nothing = resultsOf({ fuentes: [source("clientes"), source("herramientas")], permisos: "m1" }), none = { groups: [], failed: [], partial: [], more: [], pending: [] };
+  const nothing = resultsOf({ fuentes: [source("clientes"), source("herramientas")], permisos: "m1" }, {}, S), none = { groups: [], failed: [], partial: [], more: [], pending: [] };
   const say = (more) => noteOf(together(nothing, { ...none, ...more }), S);
   assert.deepEqual(say({}), { text: S.empty, quiet: false });
   // While somebody has not answered, nobody says that there is nothing.
   assert.deepEqual(say({ pending: ["Tareas"] }), { text: `${S.still} Tareas`, quiet: false });
   assert.deepEqual(say({ failed: ["Tareas"], partial: ["Citas"] }), { text: `${S.failedIn} Tareas. ${S.rest}. ${S.partial} Citas.`, quiet: false });
   // The portal could not look anywhere, and Tareas did: what was found is not hidden behind the failure.
-  const down = resultsOf({ fuentes: [source("clientes", [], "error"), source("herramientas", [], "error")], permisos: "m1" });
+  const down = resultsOf({ fuentes: [source("clientes", [], "error"), source("herramientas", [], "error")], permisos: "m1" }, {}, S);
   assert.deepEqual([noteOf(together(down, none), S).text, noteOf(together(down, { ...none, groups: own.groups }), S).text], [S.failed, `1 resultado. ${S.failedIn} Clientes, Herramientas.`]);
 });
