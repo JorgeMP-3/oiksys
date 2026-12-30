@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import t from "./es.mjs";
 import { MARK, Refused } from "./plane.mjs";
-import { nameFor, readable, swapping, textFor } from "./text.mjs";
+import { nameFor, priceLike, pricesIn, readable, swapping, textFor } from "./text.mjs";
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, DAY = /^\d{4}-\d\d-\d\d$/;
 const NAME = 255, STEPS = 20, LABELS = 50, PEOPLE = 20;
@@ -93,7 +93,9 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
    * One copy, decided before it is asked for: `what`, as it will be asked for; `parts`, each task as its person reads it, with its seal; `text`, and
    * `without`, what does not go. `copy`: the client and, if somebody said so, another `title`, a day and some words for others.
    */
-  async function planned({ client, title, due = null, replace = [] }, { source, steps }, { from, item, place, account }) {
+  async function planned({ client, title, due = null, replace: asked_ = [] }, { source, steps }, { from, item, place, account }) {
+    // Whoever says «en ese, a 45 €» does not say which price there is now, and their agent does not see it.
+    const replace = asked_.map((one) => { if (one.text !== undefined) return one; const price = onlyPrice(source, steps); return { text: price, with: priceLike(price, one.with) }; });
     const said = known(), { labels, people } = await placeOf(place, account), { left } = labelsOf(source, labels, said), names = said.kinds.flatMap((one) => one.steps);
     const words = swapping(replace), tally = {}, on = new Set(offered(labels, said, labelsOf(source, labels, said).chosen).flatMap(({ options }) => options.filter((one) => one.on).map(({ id }) => id)));
     const what = asked({ client, from: item, due, labels: [...on], title: title ?? words.swap(nameFor(source.name, { outside })),
@@ -108,6 +110,10 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     return { what, subject: nameFor(source.name, { outside }) || t.untitled, text: readable(html) || null,
       parts: all.map((one) => ({ title: one.name, who: one.assignees.map((id) => who.get(id) || t.nameless), due: one.target_date ?? null, labels: (one.labels ?? []).map((id) => called_.get(id)).sort((a, b) => a.localeCompare(b, "es")), seal: sealOf(one) })),
       without: [...absent.map(({ id, item: n }) => ({ kind: "person", ...(here.get(id)?.name ? { name: here.get(id).name } : {}), item: n })), ...left.map((name) => ({ kind: "label", name })), ...["pictures", "mentions", "links"].filter((kind) => tally[kind]).map((kind) => ({ kind, count: tally[kind] }))] };
+  }
+  function onlyPrice(source, steps) {
+    const [price, ...more] = pricesIn([source.name, ...steps.map((one) => one.name), readable(source.text ?? "")]);
+    return !price ? no(409, "price_missing") : more.length ? no(409, "price_several") : price;
   }
   /** How many times each of these words is changed in the text of a piece. */
   const swapped = (text, people, replace) => { const words = swapping(replace); textFor(text, { outside, people, swap: words.swap }); return words.count; };

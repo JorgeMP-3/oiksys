@@ -42,13 +42,13 @@ Then, from the folder of the tool:
 ../../devkit proponer . --entregar 3f2a91c07b5d
 ```
 
-The code names what was shown. If the folder has changed since, what goes up is still what they saw. In a terminal with a person in front, it asks there instead.
+The code names the source, the checked page, the destination and the starting point. If a file or the audience changes, show the proposal again and get a new yes. In a terminal with a person in front, it asks there instead.
 
 **Then the agent tells the person,** in a few plain sentences and without commands: which tool and which version they handed in, that nobody uses it yet, and that whoever administers has to look at it, with the link that `proponer` prints. That link is only for whoever administers.
 
 - **Each tool is a private repository of the company, and each version is a tag, `v0.1.0`.** The kit creates the repository the first time. It uses Git, and the person never has to.
 - **Only what a tool is made of goes up,** with the page already built (`dist/`): its known files, and `src/`, `public/`, `blocks/` and `oiksys/`. `node_modules/`, hidden files and anything else in the folder stay on your computer, and it names what it left out.
-- **The same number never carries other files.** For a change, raise `version`.
+- **The same number never carries other files.** For a change, raise `version`. A higher number alone cannot replace another delivery. The kit compares the commit you started with to the repository before offering a code for a known copy and again at upload. When someone else has handed in a change, keep both copies. Find out which version was published, combine the changes, try them and ask again. Never remove the local record or move a tag to get past the warning.
 - **It writes `.oiksys-repository.json` in the folder of the tool,** with the number of its repository. That is how it knows the next version is of the same tool. On another computer, go on from a copy of the repository.
 - **Only tools that read** go this way. One with its own server, or that proposes actions, goes in the file.
 
