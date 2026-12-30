@@ -38,7 +38,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
 
   // Where nothing sends rows yet: this company has none of the applications that would.
   // Their agents only bring notices, and what people ask or tell each other comes from no application.
-  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "proposals", "requests", "context", "unconfirmed", "problems"].includes(id) || kind === "absent");
+  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "proposals", "requests", "context", "unconfirmed", "problems", "handed"].includes(id) || kind === "absent");
   // Whether the list can be of one client: with little, one look is enough.
   const several = () => clientsIn(home.lists(true).mine, home.state().clients).length > 1 && countOf(home.lists()) > MANY;
   // With something to list, the clients are asked for by whoever may register the first one, and to choose one of them.

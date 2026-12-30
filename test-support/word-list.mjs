@@ -16,6 +16,7 @@ import { MATRIX } from "../src/installation-roles.mjs";
 
 // What /_shell/v1/marca.js gives the page of a module, and only to a company with a word of its own.
 if (CLIENT_NOUN) globalThis.oiksysWords = { clientText, phrase, agree, invited };
+const { default: reader } = await import("../deploy/server/way-out/es.mjs");
 const { default: appointments } = await import("../deploy/appointments/server/es.mjs"), { default: adverts } = await import("../deploy/adverts/server/es.mjs"), { default: campaigns } = await import("../deploy/campaigns/server/es.mjs");
 
 const phrases = {};
@@ -32,7 +33,7 @@ function collect(path, item) {
     for (const [key, value] of Object.entries(item)) collect(path ? path + "." + key : key, value);
   }
 }
-collect("", { frame, work, help, menu: menu(CLIENT_NOUN), webs, context, requests, admin, profile, appointments, campaigns, adverts,
+collect("", { frame, work, help, menu: menu(CLIENT_NOUN), webs, context, requests, admin, profile, appointments, campaigns, adverts, reader: reader.company,
   settings: Object.fromEntries(descriptor(MATRIX).map(({ key, label, help: why }) => [key.replaceAll(".", "_"), { label, help: why }])) });
 phrases.userInput = frame.clients.clientTitle("Cliente Nuevo");
 console.log(JSON.stringify(phrases));

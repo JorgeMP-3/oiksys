@@ -1,42 +1,44 @@
 // The Spanish text of the page of the key. `program` is the name of the outside program, from the manifest of the application.
+const { clientText = text => text } = globalThis.oiksysWords ?? {};
 const day = (value) => new Date(value).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
 
 const when = at => new Date(at).toLocaleString("es-ES", { dateStyle: "medium", timeStyle: "short" });
 
 export default {
   company: {
-    title: "Lectura de Meta", intro: "Todo es inventado. Cada noche se leen los anuncios hasta ayer, desde las dos de la madrugada.",
-    restricted: "La cuenta está asignada a un cliente al que no tienes acceso. Debe cambiarla alguien que pueda ver ese cliente.",
-    archived: "El cliente de esta cuenta ya no está activo. Puedes retirar la cuenta.",
+    title: "Lectura de Meta", intro: "Las cuentas y las cifras son inventadas. Cada noche, a partir de las dos, se leen los datos hasta ayer.",
+    restricted: clientText("No tienes acceso al cliente de esta cuenta. Debe cambiarla alguien que pueda ver ese cliente."),
+    archived: clientText("El cliente de esta cuenta ya no está en activo. Si la traspasas, se conservan los días ya leídos y se pierden los días sin leer desde la última lectura hasta ayer. El cliente que recibe la cuenta empieza hoy."),
     latest: at => at ? "Última lectura completa · " + when(at) : "Todavía no hay una lectura completa.",
     night: "Lectura nocturna", manual: "Lectura manual", now: "Leer ahora", busy: "Leyendo…", refresh: "Actualizar",
     states: {
       reading: "Leyendo…", read: "Completada", failed: "Falló la lectura. Se conserva la última completa.",
+      limited: "Meta recibió demasiadas peticiones. Se conserva la última lectura completa y se volverá a intentar en la próxima ronda.",
       key_refused: "Meta ya no acepta la clave. Pon otra y pulsa «Leer ahora».",
       cut: "Se interrumpió la lectura. Se conserva la última completa.",
       delivery: "No se pudo guardar la lectura. Se conserva la última completa.",
-      portal: "Falló la consulta de clientes. Se volverá a intentar.",
-      inactive: "El cliente ya no está activo. No se ha leído la cuenta.",
+      portal: clientText("Falló la consulta de clientes. Se volverá a intentar."),
+      inactive: clientText("El cliente ya no está en activo. No se ha leído la cuenta."),
       no_key: "Falta la clave de empresa.", currency: "Solo se admiten cuentas en euros.",
-      tomorrow: "Esta cuenta cambió de cliente hoy. Los primeros datos llegarán mañana.",
+      tomorrow: clientText("Esta cuenta cambió de cliente hoy. Los primeros datos llegarán mañana."),
     },
     result: (kind, at, state) => kind + " · " + when(at) + " · " + state,
-    account: "Cuenta de anuncios", number: "Número de cuenta de Meta", client: "Cliente", choose: "Elige un cliente",
-    tied: (account, client) => "Cuenta " + account + " · " + client, save: "Asignar cuenta", assign: "Cambiar de cliente",
+    account: "Cuenta de anuncios", number: "Número de cuenta de Meta", client: clientText("Cliente"), choose: clientText("Elige un cliente"),
+    tied: (account, client) => "Cuenta " + account + " · " + client, save: "Asignar cuenta", assign: clientText("Cambiar de cliente"),
     done: "Cuenta asignada.", removed: "Asignación y clave retiradas.", reason: "Motivo del cambio",
     chooseReason: "Elige qué ha ocurrido", transfer: "La cuenta cambia de dueño hoy", correction: "Se asignó por error",
-    terms: "En un traspaso, el cliente anterior solo conserva los días ya leídos. Si hoy no se ha leído la cuenta, pulsa antes «Leer ahora». Los días que falten no se recuperarán después. Si fue un error, todas las lecturas de esta asignación pasan al cliente correcto.",
-    untie: "Retirar la cuenta", confirm: "Se borrarán las lecturas y la clave. Si vuelves a asignarla al mismo cliente, podrás leer de nuevo hasta 35 días de su etapa. Con otro cliente se empieza el día de la nueva asignación. ¿Continuar?",
+    terms: clientText("En un traspaso, el cliente anterior solo conserva los días ya leídos. Si hoy no se ha leído la cuenta, pulsa antes «Leer ahora». Los días que falten no se recuperarán después. Si fue un error, todas las lecturas de esta asignación pasan al cliente que corresponda."),
+    untie: "Retirar la cuenta", confirm: clientText("Se borrarán las lecturas y la clave. Si vuelves a asignarla al cliente anterior, podrás recuperar como máximo los últimos 90 días. Con otro cliente se empieza el día de la nueva asignación. ¿Continuar?"),
     key: "Clave de empresa", keyNote: "Usa solo una clave de prueba. Se guarda fuera del panel y de las copias.",
     expires: at => "Conectada hasta el " + day(at) + ".", missing: "Sin conectar. Asigna la cuenta antes de poner la clave.",
     needed: "Falta conectar la clave.", replace: "Sustituir clave", pasted: "Clave comprobada y guardada.",
     pending: at => "La clave retirada el " + when(at) + " puede seguir valiendo en Meta. Bórrala también allí.",
     errors: {
       forbidden: "Sin acceso. Solo quien administra puede configurar la lectura.", key_refused: "No se ha podido comprobar la clave para esa cuenta.",
-      inactive: "Elige un cliente activo.", no_tie: "Asigna una cuenta primero.", currency: "Solo se admiten cuentas en euros.",
-      invalid_request: "Comprueba la cuenta, el cliente y el motivo del cambio.", busy: "Ya hay una operación en curso. Espera un momento.",
+      inactive: clientText("Elige un cliente activo."), no_tie: "Antes tienes que asignar una cuenta.", currency: "Solo se admiten cuentas en euros.",
+      invalid_request: clientText("Comprueba la cuenta, el cliente y el motivo del cambio."), busy: "Ya hay una operación en curso. Espera un momento.",
       correction_failed: "No se pudo trasladar el historial. La asignación sigue como estaba. Si necesitas quitar el acceso de inmediato, retira la cuenta.",
-      changed: "La asignación ha cambiado. Comprueba el cliente y prueba otra vez.",
+      changed: clientText("La asignación ha cambiado. Comprueba el cliente y prueba otra vez."),
     },
   },
   loading: "Cargando tu conexión…", unread: "No se ha podido leer tu conexión.", retry: "Reintentar", back: "Volver",

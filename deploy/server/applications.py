@@ -11,6 +11,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from typing import NamedTuple
 import unicodedata
 import zoneinfo
 import agents
@@ -236,7 +237,8 @@ def review(directory):
     content = manifest_bytes(directory)
     manifest = package_manifest(content)
     print("Application pages share the portal origin and can act with the visitor's session.")
-    print(json.dumps({key: manifest.get(key) for key in ("nombre", "titulo", "version", "dueno")}))
+    print(way_out.TEXT["marked"])
+    way_out.package_line(json.dumps({key: manifest.get(key) for key in ("nombre", "titulo", "version", "dueno")}))
     if "salida" in manifest.get("servidor", {}):
         way_out.describe(manifest)
     try:
@@ -282,9 +284,14 @@ def describe_read(key, op):
     rows = text["oneRow"] if count == 1 else text["rows"].format(count=count)
     limits = [text["fieldLength"].format(field=name, limit=spec["maxLength"])
               for name, spec in fields.items() if spec["type"] == "string"]
-    print(text["read"].format(purpose=visible(op["purpose"]), key=key, scope=scope, rows=rows,
-                              fields=", ".join(fields), limits=", ".join(limits) or text["noText"]))
-    print(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
+    nullable = [name for name, spec in fields.items() if spec.get("nullable")]
+    statuses = [text["statuses"][status] for status in op["output"]["statuses"]]
+    way_out.package_line(text["read"].format(purpose=visible(op["purpose"]), key=key))
+    way_out.package_line(f"  {scope} {rows}")
+    way_out.package_line(text["fields"].format(fields=", ".join(fields), limits=", ".join(limits) or text["noText"]))
+    way_out.package_line(text["nullable"].format(fields=", ".join(nullable)) if nullable else text["required"])
+    way_out.package_line(text["responses"].format(statuses=", ".join(statuses)))
+    way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
 
 
 def describe_reads(reads, previous=None):
@@ -314,16 +321,51 @@ def prepare_reads(policy, manifest, previous=None):
     return changed
 
 
+def label_key(label):
+    return " ".join(unicodedata.normalize("NFKC", label).casefold().split())
+
+
 def distinct_labels(actions):
-    labels = {" ".join(unicodedata.normalize("NFKC", label).casefold().split()) for label in actions.values()}
+    labels = {label_key(label) for label in actions.values()}
     if len(labels) != len(actions):
         raise ValueError(way_out.TEXT["duplicate"])
+
+
+class Presentation(NamedTuple):
+    texts: list[str]
+    places: list[str]
+    steps_changed: bool
+
+
+def presentation_changes(previous, kept):
+    """Set aside only display text and newly declared places. Existing endpoints stay in the comparison."""
+    text, lines = way_out.TEXT, []
+    for field in ("titulo", "descripcion"):
+        if previous[field] != kept[field]:
+            lines.append(text[field].format(before=visible(previous[field]), after=kept[field]))
+            kept[field] = previous[field]
+
+    before = previous["servidor"].get("salida", {}).get("clave", {})
+    after = kept["servidor"].get("salida", {}).get("clave", {})
+    steps_changed = "pasos" in before and "pasos" in after and before["pasos"] != after["pasos"]
+    if steps_changed:
+        after["pasos"] = before["pasos"]
+
+    ui = kept["interfaz"]
+    places = [key for key in ("inicio", "cliente") if key in ui and key not in previous["interfaz"]]
+    if places:
+        if not ui["menu"] or "leer" not in kept["acceso"]["acciones"]:
+            raise ValueError(text["needsPage"])
+        for key in places:
+            del ui[key]
+    return Presentation(lines, places, steps_changed)
 
 
 def additions(previous, manifest):
     """Set aside new requests and wording changes. The remaining declarations must still match in order."""
     kept = deepcopy(manifest)
     kept["version"] = previous["version"]
+    changes = presentation_changes(previous, kept)
     # prepare_reads compares every versioned operation independently, after validation.
     if "agent_operations" in previous:
         kept["agent_operations"] = previous["agent_operations"]
@@ -332,10 +374,12 @@ def additions(previous, manifest):
     actions, old_actions = kept["acceso"]["acciones"], previous["acceso"]["acciones"]
     distinct_labels(actions)
     new = {key: actions.pop(key) for key in list(actions) if key not in old_actions}
-    same = "The package must keep the same manifest apart from version, action labels, new actions, agent reads and new ways out."
+    same = "The package must keep the same manifest apart from version, display text, new places, new actions, agent reads and new ways out."
     if list(actions) != list(old_actions):
         raise ValueError(same)
-    renamed = {key: (old_actions[key], label) for key, label in actions.items() if old_actions[key] != label}
+    for key, label in actions.items():
+        if old_actions[key] != label:
+            changes.texts.append(way_out.TEXT["rename"].format(action=key, before=visible(old_actions[key]), after=label))
     actions.update(old_actions)
     before = previous["servidor"].get("salida")
     routes = []
@@ -357,25 +401,45 @@ def additions(previous, manifest):
             del rules[count:]
     if kept != previous:
         raise ValueError(same)
-    return new, routes, renamed
+    return new, routes, changes
 
 
-def confirm_update(manifest, address, actions, routes, reads, renamed, previous):
+def confirm_update(manifest, address, actions, routes, reads, changes, previous):
     text = way_out.TEXT
-    print(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
-    for key, (before, after) in renamed.items():
-        print(text["rename"].format(action=key, before=visible(before), after=after))
+    way_out.package_line(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
+    for line in changes.texts:
+        way_out.package_line(line)
+    first_outside = "salida" not in previous["servidor"]
+    steps = manifest["servidor"].get("salida", {}).get("clave", {}).get("pasos", [])
+    if changes.steps_changed:
+        print(text["oldSteps"])
+        way_out.describe_steps(map(visible, previous["servidor"]["salida"]["clave"]["pasos"]))
+        print(text["newSteps"])
+        way_out.describe_steps(steps)
+    for place in changes.places:
+        way_out.package_line(text[place].format(path=manifest["interfaz"][place]))
+    if "inicio" in changes.places:
+        print(text["finish"])
+        if manifest["nombre"] == "plane-tasks":
+            print(text["proposals"])
+    if changes.places:
+        way_out.package_line(text["placeAccess"].format(label=manifest["acceso"]["acciones"]["leer"]))
+        print(text["fixedPlace"])
     for key, label in actions.items():
-        print(text["action"].format(label=label, action=key))
+        way_out.package_line(text["action"].format(label=label, action=key))
     if actions:
         print(text["grant"])
     describe_reads(reads, read_keys(previous))
     if routes:
-        way_out.describe(manifest, address, routes)
+        way_out.describe(manifest, address, routes, include_steps=first_outside)
         if any(action not in actions for rule in routes
                for action in ([rule["accion"]] if "accion" in rule else rule["campos"].values())):
             print(text["existing"])
+    print(text["marked"])
     print(text["pause"])
+    print(text["summary"].format(actions=len(actions), places=len(changes.places), texts=len(changes.texts),
+                                 steps=len(steps) if first_outside or changes.steps_changed else 0,
+                                 reads=len(reads), routes=len(routes)))
     try:
         if sys.stdin.isatty() and sys.stdout.isatty() and input(text["confirm"]).strip().casefold() in ("sí", "si"):
             return
@@ -436,12 +500,16 @@ def prepare(state, revision, args):
             store(pending / "original.json", manifest_bytes(module))
             store(module / MANIFEST, content)
             route = next(row for row in catalogue(site, revision, names) if row["id"] == name)
-            actions, routes, renamed = additions(previous, manifest)
+            if previous["titulo"] != manifest["titulo"] and any(
+                    label_key(read(site / "modules" / other / MANIFEST)["titulo"]) == label_key(manifest["titulo"])
+                    for other in names if other != name):
+                raise ValueError(way_out.TEXT["sameTitle"])
+            actions, routes, changes = additions(previous, manifest)
             reads = prepare_reads(policies[name], manifest, previous)
             if reads:
                 store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
-            if actions or routes or reads or renamed:
-                confirm_update(manifest, address, actions, routes, reads, renamed, previous)
+            if actions or routes or reads or any(changes):
+                confirm_update(manifest, address, actions, routes, reads, changes, previous)
                 store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
                 route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
             store(pending / "plan", json.dumps(route).encode())
@@ -469,6 +537,8 @@ def prepare(state, revision, args):
     if adding:
         distinct_labels(manifest["acceso"]["acciones"])
         reads = prepare_reads(policies[name], manifest)
+        if reads or "salida" in manifest["servidor"]:
+            print(way_out.TEXT["marked"])
         if reads:
             store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
             describe_reads(reads)
@@ -592,8 +662,9 @@ def stop_update(state, compose, route, door):
         services.extend(["proxy", "portal"])
         if door:
             services.append("connector")
-        if way_out.service(name) in read(state / OVERLAY)["services"]:
-            services.append(way_out.service(name))
+    # Even a code-only update tries a private copy. No new publication may point at it.
+    if "outside" in route and way_out.service(name) in read(state / OVERLAY)["services"]:
+        services.append(way_out.service(name))
     compose("rm", "-sf", *services)
 
 
@@ -662,6 +733,10 @@ def try_update(state, revision, compose, door):
         # Load the new catalogue while the public listener is still down.
         compose("up", "-d", "--wait", "--wait-timeout", "120", "portal")
         if "outside" in route:
+            # The probe starts the real service, including its startup timer, with the gateway closed.
+            folder = state / way_out.KEEP / name
+            store(folder / ".trial", b"")
+            flush_directory(folder)
             compose("up", "-d", "--no-deps", way_out.service(name))
             # The way out must answer on the private network and refuse an unsigned request.
             probe_service(state, revision, app, "http://way-out:8082/_account", 5, 401)
@@ -703,6 +778,14 @@ def finish_update(state, compose, confirmed, revision, door):
                 way_out.erase(state, name)
             configure(state, revision, door)
         flush_filesystem(state)
+    if "outside" in route and "additions" in route:
+        # A fresh start runs the first due round against the chosen data, also after repair.
+        if confirmed:
+            compose("rm", "-sf", way_out.service(name))
+        folder = state / way_out.KEEP / name
+        if folder.exists():
+            (folder / ".trial").unlink(missing_ok=True)
+            flush_directory(folder)
     compose("up", "-d", "--no-deps", *services(state, name))
     if "additions" in route:
         if door:

@@ -7,17 +7,20 @@ import { lstat, readFile, realpath } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { sameLook } from "./same-look.mjs";
 import { verifiedDigest, ToolRegistry } from "./tool-registry.mjs";
+import { ToolReturns, currentVersion, later, reasonOf } from "./tool-returns.mjs";
+import { UUID } from "./roles.mjs";
 import { MIME_TYPES, SEGMENT, validateManifest } from "./tools.mjs";
 
 export const HANDED_IN = "oiksys-handed-in.v1", FOLDER = ".handed-in";
 export const TRIAL = /^\/~([0-9a-f]{64})(\/.*)?$/;
-const ROUTE = /^\/api\/admin\/handed-in(?:\/(look|publish|[0-9a-f]{64}))?$/, METHODS = { list: "GET", look: "POST", publish: "POST", trial: "GET" };
+const ROUTE = /^\/api\/admin\/handed-in(?:\/(look|publish|return|[0-9a-f]{64}))?$/, METHODS = { list: "GET", look: "POST", publish: "POST", return: "POST", trial: "GET" };
+/** What waits in Inicio of whoever asks: for who administers, what has arrived; for each person, what was returned to them. */
+export const TURN = "/api/bff/v1/handed-in";
 /** Where the page of a version that is being tried asks, before each read, whether it can still be opened. */
 export const accessOf = (digest) => `/api/admin/handed-in/${digest}`;
 export const handedInRoute = (path) => ROUTE.test(path);
 const DIGEST = /^[0-9a-f]{64}$/;
 const sha256 = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const later = (a, b) => { const [x, y] = [a, b].map((v) => v.split(".").map(Number)); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 const fail = (status, error) => ({ status, body: { error } });
 // What the publisher refuses, and is of the tool. Anything else is a fault of the portal.
 const REFUSALS = new Set(["name_in_use", "tool_identity_mismatch", "area_title_conflict", "tool_bundle_collision", "review_digest_mismatch"]);
@@ -29,7 +32,7 @@ export class HandedIn {
    *   collector: { look(): Promise<{ state }>, publish(operation) }: what is beside the portal, and writes
    *   permissions: PermissionsStore · published: PublishedTools · catalogue: () => the reads of the box
    */
-  constructor({ dir, db, collector, permissions, published, now = Date.now }) { Object.assign(this, { dir: join(dir, FOLDER), db, collector, permissions, published, now }); }
+  constructor({ dir, db, collector, permissions, published, now = Date.now }) { Object.assign(this, { dir: join(dir, FOLDER), db, collector, permissions, published, now, returns: new ToolReturns({ db, permissions, now }) }); }
 
   async #index() {
     try {
@@ -55,7 +58,8 @@ export class HandedIn {
       if (!(await lstat(dir)).isDirectory() || await verifiedDigest(dir) !== digest) return null;
       const manifest = validateManifest(JSON.parse(await readFile(join(dir, "oiksys-modulo.json"), "utf8")), { b2: false });
       if (!manifest || manifest.publicacion.nivel === "personal") return null;
-      return { dir, manifest, owner: JSON.parse(await readFile(join(dir, "oiksys-modulo.json"), "utf8")).dueno.nombre };
+      const { nombre: owner, correo: address = null } = JSON.parse(await readFile(join(dir, "oiksys-modulo.json"), "utf8")).dueno;
+      return { dir, manifest, owner, address };
     } catch (error) {
       if (["ENOENT", "ENOTDIR"].includes(error.code) || error instanceof SyntaxError || error.message === "invalid_bundle_entry") return null;
       throw error;
@@ -135,22 +139,24 @@ export class HandedIn {
   }
 
   async read() {
-    const index = await this.#index(), tools = await this.#inUse(), list = [];
+    const index = await this.#index(), tools = await this.#inUse(), returned = await this.returns.all(), list = [];
     for (const repository of index.repositories) {
       if (repository.gone) continue;
-      const versions = Object.keys(repository.versions).sort((a, b) => (later(a, b) ? -1 : 1)), version = versions[0] ?? null, last = repository.versions[version] ?? {};
+      const version = currentVersion(repository), last = repository.versions[version] ?? {};
       const row = { repository: repository.id, name: repository.name, version, moved: last.moved === true, notices: repository.notices ?? [] };
       const mine = tools.find((tool) => tool.repository === String(repository.id)), live = mine?.live ? { version: mine.live.version } : null;
       const reason = repository.public ? "public" : repository.archived ? "archived" : version ? last.refused ?? null : "no_version", bundle = reason ? null : await this.bundle(last.digest);
       if (!bundle) { list.push({ ...row, state: "refused", reason: reason ?? "damaged", published: live }); continue; }
       const { manifest } = bundle, other = tools.some((tool) => tool.name === manifest.nombre && tool !== mine);
-      const about = { title: manifest.titulo, text: manifest.descripcion, owner: bundle.owner, digest: last.digest, open: `${manifest.ruta}~${last.digest}/`,
+      const about = { title: manifest.titulo, text: manifest.descripcion, owner: bundle.owner, arrived: last.at ?? null, digest: last.digest, open: `${manifest.ruta}~${last.digest}/`,
         reads: manifest.capacidades.map((one) => one.id), everybody: manifest.publicacion.nivel === "general", roles: this.#roles(manifest).map(({ id, label }) => ({ id, label })), published: live };
       const before = mine?.live ?? mine?.pending?.manifest;
       const different = before?.version === version && (mine.live ? await this.published.registry.resolve(mine.name, version, last.digest) !== mine.id : mine.pending.digest !== last.digest);
       const clash = other ? "name_in_use" : mine && mine.name !== manifest.nombre ? "renamed" : different ? "other_version" : !about.roles.length ? "nobody" : null;
       const state = clash ? "refused" : before && later(version, before.version) ? "update" : live ? "published" : "new";
       if (state === "update") { const { stops, begins, who } = await this.#change({ id: mine.id, live: before }, manifest); Object.assign(about, { stops, begins, who }); }
+      // Who would read why it is returned, or what was said when it was.
+      if (["new", "update"].includes(state)) Object.assign(about, { reader: await this.returns.reader(bundle.address), returned: returned.get(`${repository.id} ${last.digest}`) ?? null });
       list.push({ ...row, ...about, state, ...(clash ? { reason: clash } : {}) });
     }
     // Two that cannot be told apart by what they say of themselves: each one names the repository of the other.
@@ -162,6 +168,35 @@ export class HandedIn {
   async look() {
     const { state } = await this.collector.look();
     return { ...await this.read(), state };
+  }
+
+  /** What waits in Inicio of this person. What has arrived is only for whoever administers. */
+  async turn(person) {
+    const { repositories } = await this.#index();
+    return { schema_version: HANDED_IN, returned: await this.returns.of(person.id, repositories),
+      arrived: person.can_manage_roles ? (await this.read()).tools.filter((one) => ["new", "update"].includes(one.state) && !one.returned) : [] };
+  }
+
+  /**
+   * Returns the last version of a tool to whoever made it, with the reason. `reader` is who the page said that would read it, or
+   * null: if it is another by now, nothing is sent. It can still be published.
+   */
+  async giveBack(actor, body, authorized) {
+    const { repository: id, digest, reader = null, reason: said, ...rest } = body ?? {}, reason = reasonOf(said);
+    if (!Number.isSafeInteger(id) || typeof digest !== "string" || !DIGEST.test(digest) || !(reader === null || UUID.test(reader)) || Object.keys(rest).length) return fail(400, "invalid_return");
+    if (!reason) return fail(400, "invalid_reason");
+    const tool = (await this.read()).tools.find((one) => one.repository === id), bundle = tool?.digest === digest ? await this.bundle(digest) : null;
+    if (!bundle) return fail(tool ? 409 : 404, tool ? "another_version" : "not_found");
+    return this.db.tx(async (tx) => {
+      // The same lock as a publication: one of the two is first, and the other one sees it.
+      await this.permissions.lock(tx);
+      if (!await authorized(tx)) return fail(403, "forbidden");
+      if (!["new", "update"].includes(tool.state) || (await tx.query("SELECT 1 FROM tool_bundles b JOIN tool_registry r ON r.id=b.tool_id WHERE r.repository=$1 AND b.digest=$2", [id, digest])).length) return fail(409, "already_published");
+      const found = await this.returns.reader(bundle.address, tx);
+      if ((found.id ?? null) !== reader) return fail(409, "reader_changed");
+      if (!await this.returns.save(tx, actor, tool, reason, reader)) return fail(409, "already_returned");
+      return { status: 200, body: { version: tool.version, reader: found.name ?? null } };
+    });
   }
 
   /**
@@ -250,7 +285,7 @@ export class HandedIn {
   }
 }
 
-/** The four addresses of the contract, once the session and, in a write, Origin and CSRF have been checked. */
+/** The addresses of the contract that are for whoever administers, once the session and, in a write, Origin and CSRF have been checked. */
 export async function handleHandedIn(handedIn, person, { path, method, body, authorized }) {
   const [, part = "list"] = ROUTE.exec(path), operation = Object.hasOwn(METHODS, part) ? part : "trial";
   if (!handedIn) return fail(404, "not_found");
@@ -259,6 +294,7 @@ export async function handleHandedIn(handedIn, person, { path, method, body, aut
   if (operation === "list") return { status: 200, body: await handedIn.read() };
   if (operation === "look") return { status: 200, body: await handedIn.look() };
   if (operation === "publish") return handedIn.publish(person, await body(), authorized);
+  if (operation === "return") return handedIn.giveBack(person, await body(), authorized);
   const tried = await handedIn.trial(part);
   return tried ? { status: 200, body: { schema_version: "oiksys-herramientas.acceso.v1", id: part, nombre: tried.manifest.nombre, version: tried.manifest.version } } : fail(404, "not_found");
 }

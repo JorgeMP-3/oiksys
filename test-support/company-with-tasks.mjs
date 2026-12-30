@@ -36,7 +36,8 @@ async function withTasks(t, start, beside) {
   /** `projects`, `people`: the ones of the invented Plane. `kinds`, what its two kinds have of their own. `now`: the clock of the application and of the way out. */
   return async ({ projects = {}, people = [], kinds = [], wire, recordPath, ...more } = {}) => {
     const file = kindsWith(...kinds);
-    const plane = await inventedPlane(t, { projects, people });
+    // What docs/install.md asks of the Plane of a company: with the 60 it comes with, a copy to several clients waits for the next minute.
+    const plane = await inventedPlane(t, { projects, people, perMinute: 300 });
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"], ...(beside ? { [beside]: ["team"] } : {}) } });
     const token = randomBytes(40).toString("hex"), folder = mkdtempSync(join(tmpdir(), "company-keys-")), address = plane.address + "/demo", received = [];
     const keep = openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token, application: APP, address });

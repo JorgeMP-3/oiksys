@@ -41,6 +41,8 @@ const companyReads = [
   ["/act_{cuenta}", "fields=id,account_id,currency"],
   ["/act_{cuenta}/ads", "fields=id,account_id,campaign{id,name},adset_id,effective_status,creative{id,title,body,image_url}&limit=1"],
   ["/act_{cuenta}/insights", "fields=account_id,ad_id,date_start,date_stop,spend,impressions,clicks,actions,action_values&level=ad&time_increment=1&limit=20&time_range={fechas}"],
+  ["/act_{cuenta}/ads", "fields=id,account_id,campaign{id,name},adset_id,adset{start_time,end_time},effective_status,creative{id,title,body,image_url,video_id,object_story_spec}&limit=4"],
+  ["/act_{cuenta}/insights", "fields=account_id,ad_id,date_start,date_stop,spend,impressions,clicks,actions,action_values&level=ad&time_increment=1&limit=100&time_range={fechas}"],
 ];
 function wayOut(out, actions, application) {
   const at = "servidor.salida";
@@ -51,7 +53,8 @@ function wayOut(out, actions, application) {
     fields(out.clave, at + ".clave", ["de", "cabecera", "red", "imagenes"]);
     check(application === "adverts" && actions.includes("leer") && out.clave.cabecera === "Authorization"
       && out.clave.red === "Meta" && out.clave.imagenes === "/pictures/", at + ".clave");
-    check(out.rutas.length === companyReads.length, at + ".rutas");
+    // The portal is updated before the application. Keep the three original queries intact.
+    check(out.rutas.length === 3 || out.rutas.length === companyReads.length, at + ".rutas");
     for (const [i, route] of out.rutas.entries()) {
       fields(route, at + ".rutas", ["metodo", "ruta", "accion", "query"]);
       const [path, query] = companyReads[i];

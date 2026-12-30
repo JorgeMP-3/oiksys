@@ -31,7 +31,8 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **A tool made with the kit** opens for a colleague with its figures, and says so when it cannot.
 - **[Installing in a private network](going-live.md#how-people-get-in)** with real mail, under the Tailscale name of the machine.
 - **An installed application can ask for more** in an update, with the yes of whoever installs. Nobody receives the new permission by it.
-- **[The panel of adverts](adverts.md),** installed: a person sees every advert of their clients, with its picture and its figures, all invented. It only reads. [Reading one advert of an invented Meta](adverts.md#order), at night and with nobody there, is being built for 30 December, 18:00.
+- **[The panel of adverts](adverts.md),** installed: a person sees every advert of their clients, with its picture and its figures, all invented. It only reads. They come [from an invented Meta](contracts/oiksys-adverts-v1.md) with their history, by themselves at night or with «Leer ahora». The first night alone, that of 30 December, went well in two companies.
+- **An update can add the places of an application:** it gains its place in Inicio, and keeps its history and its permissions.
 - **Creating a piece with its steps** in Plane from Tareas, and copying it to one or several clients. A step appears in Inicio when the one it waits for is finished.
 - **[An agent reads the tasks of Plane](agents-read-applications.md)** of its person, the same list as in Inicio, and the next appointment of a client in Citas. It reads from when they allow it in Mi perfil until they withdraw it.
 - **[Handing in a tool](tools-from-github.md#the-first-slice-8-hours),** its first part, in the example company: the agent hands it in, whoever administers opens it and publishes it, and a colleague has it.
@@ -39,13 +40,13 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **The applications look like the rest of OikSys:** on a phone, Tareas, Citas, Campañas and Anuncios have the same tabs below as Inicio.
 - **[The tools a team hands in](tools-from-github.md)** also on an installed company, and an update and a restored copy keep them. The server builds each one again and refuses a page that does not come from its own code.
 - **Entering with the face or the fingerprint.** Codes stay for whoever cannot. The owner has still to try it on a real iPhone.
+- **[What could hurt somebody](https://github.com/JorgeMP-3/oiksys/issues/292) before real people come in,** as the reviews left it: ten points corrected. What is left there waits for the owner, for the day of the installation or has a date.
 
 Under way. A limit is when the work stops and what there is gets shown:
 
 | What | Ends when | Limit |
 |---|---|---|
-| **What has to be closed before real people** | What the reviews left for «before real use» is in one list, and what could hurt somebody is corrected first | 30 December, 18:00 |
-| **[One advert of an invented Meta](adverts.md)** | Read at night with nobody there, with its picture, it is in the panel of whoever has that client and of nobody else | 30 December, 18:00 |
+| **[Handing in a tool](tools-from-github.md), the whole story** | In the example company, a tool handed in appears by itself in «Te toca» of whoever administers, who publishes it or returns it with a reason, and can withdraw it later | 30 December, 14:00 |
 | **Plane ready for the company's own server** | It installs from zero with one order, connected to OikSys, and a copy is restored in an empty place | 31 December, 18:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
@@ -69,7 +70,7 @@ In this order. The hours are of agents, and an estimate.
 ## Waiting for the owner
 
 - **The trial:** how people will connect, who the three people are and when to start.
-- **The school:** whether [the installation](https://github.com/JorgeMP-3/oiksys/issues/89), [the tasks of Plane](https://github.com/JorgeMP-3/oiksys/issues/94), One answer and One request are good. Nothing stops for it.
+- **The school, in one walk:** since 29 December at 20:09 the invented school has what was joined that day, for one account and in five short parts. Whether it is good, together with [the installation](https://github.com/JorgeMP-3/oiksys/issues/89), [the tasks of Plane](https://github.com/JorgeMP-3/oiksys/issues/94), One answer and One request. Nothing stops for it.
 - **Later, each when it comes:** connecting a real account of adverts, a server for Plane, and which account pays for an agent of the company if it needs a model.
 
 ## Not now

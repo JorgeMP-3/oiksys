@@ -3,7 +3,7 @@
 // tests/adverts-company.test.mjs: here, that the page shows no more than what it was given.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { companyWithAdverts, prepareAgency } from "../test-support/company-with-adverts.mjs";
+import { companyWithAdverts, prepareAgency, withBakery } from "../test-support/company-with-adverts.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithAdverts({ after }), BAKERY = "Obrador Lumbre";
@@ -13,8 +13,7 @@ const phone = browsers(["phone"]).reverse().find(({ launch }) => launch);
 test("the example: the bakery, its dearest advert and why, and nothing of it for who does not have it", { skip: phone ? false : "no browser is installed", timeout: 120_000 }, async (t) => {
   const browser = await phone.launch();
   t.after(() => browser.close());
-  const company = await start({ day: () => "2026-12-29" }), { lumbre } = await prepareAgency(company);
-  t.after(company.close);
+  const { company, clients: { lumbre } } = await withBakery(t, start);
   const HOME = "/panel-de-anuncios/", API = "/api/panel-de-anuncios/v1/", ready = ".pan-card", card = (page) => page.locator(".pan-list .pan-card"), html = (page) => page.locator(".pan-page").innerHTML();
   const asked = (page, path) => page.evaluate(async (to) => { const answer = await fetch(to); return { status: answer.status, body: await answer.json().catch(() => null) }; }, API + path);
   const spent = async (page) => Number((await page.locator(".pan-tile b").first().innerText()).replace(/\D/g, ""));
@@ -80,7 +79,7 @@ test("the example: the bakery, its dearest advert and why, and nothing of it for
 test("a client that was taken away goes from an open page, whatever else fails at the same time", { skip: phone ? false : "no browser is installed", timeout: 120_000 }, async (t) => {
   const browser = await phone.launch();
   t.after(() => browser.close());
-  const company = await start({ day: () => "2026-12-29" }), { lumbre, brizal, timon } = await prepareAgency(company);
+  const company = await start({ sampleAgency: true, day: () => "2026-12-29" }), { lumbre, brizal, timon } = await prepareAgency(company);
   t.after(company.close);
   await openOn(t, { browser, context: phone.context, origin: company.address, path: "/panel-de-anuncios/?rol=admin", ready: ".pan-card" }, async ({ page, api }) => {
     const NAMES = "**/api/bff/v1/my-clients", SESSION = "**/auth/session", LIST = "**/api/panel-de-anuncios/v1/adverts*", REGISTRY = "/api/admin/client-registry";

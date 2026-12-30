@@ -54,7 +54,7 @@ export async function exampleRepositories(port, portal) {
       publish: publishCopy(portal),
     },
     async start() {
-      await start(program("../herramientas/collector.mjs"), [], { OIKSYS_COLLECTOR_DIR: join(portal().toolsRoot, FOLDER), OIKSYS_COLLECTOR_ADDRESS: address, OIKSYS_COLLECTOR_KEY_FILE: key, OIKSYS_COLLECTOR_SOCKET: socket }, closers);
+      await start(program("../herramientas/collector.mjs"), [], { OIKSYS_COLLECTOR_DIR: join(portal().toolsRoot, FOLDER), OIKSYS_COLLECTOR_ADDRESS: address, OIKSYS_COLLECTOR_KEY_FILE: key, OIKSYS_COLLECTOR_SOCKET: socket, OIKSYS_COLLECTOR_EVERY_SECONDS: "5" }, closers);
       console.log(`Tools are handed in at ${address} (a stand-in for GitHub)`);
     },
   };

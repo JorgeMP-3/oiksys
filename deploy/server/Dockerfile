@@ -21,6 +21,7 @@ COPY src src
 COPY public public
 COPY content content
 COPY devkit/modules devkit/modules
+COPY devkit/simulator/own.mjs devkit/simulator/ads.mjs devkit/simulator/data.mjs devkit/simulator/es.mjs devkit/simulator/
 COPY devkit/LICENSE devkit/
 COPY deploy/server/bootstrap.mjs .
 COPY deploy/server/build-site.mjs deploy/server/application.mjs deploy/server/company.mjs deploy/server/diagnose.mjs deploy/server/

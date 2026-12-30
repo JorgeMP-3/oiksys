@@ -7,10 +7,13 @@ import { inventedMeta } from "../test-support/invented-meta.mjs";
 const start = await companyWithAdverts({ after });
 const KEY = "/api/panel-de-anuncios/_key/", API = "/api/panel-de-anuncios/v1/";
 
+const stored = db => db.prepare("SELECT * FROM assignments").all();
+const loaf = db => db.prepare("SELECT date,spend,results,views,clicks,sales FROM days WHERE ad='401' ORDER BY date").all().map(row => ({ ...row }));
+
 test("a night without a person, transfers, corrections, gaps, currency and cuts", async t => {
   const { address, key, fixture } = await inventedMeta(t);
   let date = "2026-12-29", hour = 1;
-  const company = await start({ address, day: () => date, now: () => new Date(date + "T00:00:00").setHours(hour) });
+  const company = await start({ address, sampleAgency: true, day: () => date, now: () => new Date(date + "T00:00:00").setHours(hour) });
   t.after(company.close);
   const { night } = company;
   const { lumbre: bakery, timon: school, brizal } = await prepareAgency(company);
@@ -49,17 +52,25 @@ test("a night without a person, transfers, corrections, gaps, currency and cuts"
   await night.round();
   await night.round();
   assert.equal((await admin()).night.state, "read");
-  assert.equal((await fixture()).reads - calls, 8, "one account, one advert and six pages, once");
-  assert.equal((await fixture()).pictures, 1);
-  const panel = await owner.get("adverts"), extra = panel.adverts.find(one => one.id.startsWith("meta-"));
+  const stats = await fixture();
+  assert.ok(stats.reads - calls > 7, "the reader used multiple pages and time ranges");
+  assert.equal(stats.pictures, 11);
+  const panel = await owner.get("adverts"), extra = panel.adverts.find(one => one.id.endsWith("-401"));
   noKey(panel);
-  assert.equal(panel.adverts.length, all.adverts.length + 1);
-  assert.deepEqual([extra.client, extra.spent, extra.results, extra.missing], [bakery, 3585, 30, 0]);
-  assert.equal(panel.now.spent, all.now.spent + 3585);
-  assert.equal(panel.now.results, all.now.results + 30);
+  const meta = await owner.get("adverts?where=Meta&client=" + bakery);
+  assert.equal(panel.adverts.length, 42, "the agency that opted in keeps its cards");
+  assert.deepEqual(panel.adverts.filter(one => !one.id.startsWith("meta-")), all.adverts);
+  assert.deepEqual(panel.adverts.filter(one => one.id.startsWith("meta-")), meta.adverts);
+  assert.equal(panel.adverts.length, all.adverts.length + meta.adverts.length);
+  assert.deepEqual([extra.client, extra.spent, extra.results, extra.missing], [bakery, 3555, 30, 0]);
+  assert.equal(panel.now.spent, all.now.spent + meta.now.spent);
+  assert.equal(panel.now.results, all.now.results + meta.now.results);
+  assert.deepEqual(meta.adverts[0].warning, { of: "campaign", group: "look" });
+  assert.equal(meta.silent, 1);
+  assert.ok(meta.adverts.some(ad => ad.stopped && ad.spent > 0));
   const open = await owner.get("advert?id=" + extra.id);
   assert.equal(open.advert.days.length, 35);
-  assert.deepEqual(open.advert.days.at(-1), { date: "2026-12-28", spend: 134, results: 1 });
+  assert.deepEqual(open.advert.days.at(-1), { date: "2026-12-28", spend: 133, results: 1 });
   const block = await owner.get("cliente?client=" + bakery);
   assert.equal(block.items.length, 3);
   assert.equal(block.client_id, bakery);
@@ -70,13 +81,15 @@ test("a night without a person, transfers, corrections, gaps, currency and cuts"
   for (const path of [picture, "campaign?id=" + open.campaign.id, "advert?id=" + extra.id, "cliente?client=" + bakery])
     assert.equal((await member.api(API + path)).status, 404);
   assert.equal((await member.get(batch))[extra.id], undefined);
-  const saved = () => night.snapshots.prepare("SELECT * FROM snapshots").all();
-  const first = saved()[0], report = JSON.parse(first.report);
+  const saved = () => stored(night.snapshots);
+  const first = saved()[0], record = night.snapshots.prepare("SELECT * FROM adverts WHERE ad='401'").get();
+  const report = JSON.parse(record.report);
   noKey(first);
-  assert.ok(!first.report.includes("pictures/"));
-  assert.deepEqual([first.network, first.account, first.client, report.ad, report.campaign, report.group, report.creative],
+  noKey(record);
+  assert.ok(!record.report.includes("pictures/"));
+  assert.deepEqual([first.network, first.account, first.client, record.ad, report.campaign, report.group, report.creative],
     ["Meta", "100", bakery, "401", "200", "300", "500"]);
-  assert.deepEqual(report.days[0], { date: "2026-11-24", spend: 100, results: 1, views: 500, clicks: 25, sales: 1250 });
+  assert.deepEqual(loaf(night.snapshots)[0], { date: "2026-09-30", spend: 100, results: 1, views: 500, clicks: 25, sales: 1250 });
 
   date = "2026-12-30";
   await fixture({ interrupt: "read" });
@@ -92,16 +105,19 @@ test("a night without a person, transfers, corrections, gaps, currency and cuts"
   const retried = await read();
   assert.equal(retried.manual.state, "read");
   assert.equal(retried.night.state, "failed", "a manual retry does not disguise a failed night");
-  assert.deepEqual((await owner.get("advert?id=" + extra.id)).advert.days[12], { date: "2026-12-07", spend: null, results: null });
+  const kept = open.advert.days.find(day => day.date === "2026-12-07");
+  assert.deepEqual(kept, { date: "2026-12-07", spend: 112, results: 1 });
+  assert.deepEqual((await owner.get("advert?id=" + extra.id)).advert.days[12], kept, "an omitted row keeps its last known figures");
   await fixture({ mode: "complete" });
   // An unacknowledged staging write is invisible. Recovery reports the cut and removes the orphan.
   night.accounts.exec("UPDATE readings SET state='reading' WHERE kind='manual'");
-  night.snapshots.exec("INSERT INTO snapshots SELECT 'orphan',tie,network,account,client,'{}',picture FROM snapshots LIMIT 1");
+  night.snapshots.exec("INSERT INTO batches SELECT 'orphan',tie,network,account,client,since,since,'[]' FROM assignments");
   night.restart();
   assert.equal((await admin()).manual.state, "cut");
-  assert.equal((await owner.get("advert?id=" + extra.id)).advert.days[12].spend, null);
+  assert.deepEqual((await owner.get("advert?id=" + extra.id)).advert.days[12], kept);
   await night.round();
   assert.equal(saved().length, 1);
+  assert.equal(night.snapshots.prepare("SELECT count(*) n FROM batches").get().n, 0);
 
   const changed = await assign(school, tie.id, "transfer");
   assert.equal(changed.tie.first, date);
@@ -110,10 +126,17 @@ test("a night without a person, transfers, corrections, gaps, currency and cuts"
   assert.equal((await owner.api(API + picture)).status, 200, "the previous client keeps its own past");
   date = "2026-12-31";
   await night.round();
-  const current = (await member.get("adverts")).adverts.find(one => one.id.startsWith("meta-"));
+  const current = (await member.get("adverts")).adverts.find(one => one.id.endsWith("-401"));
   assert.equal(current.client, school);
+  const received = await member.get("adverts?where=Meta&client=" + school);
+  assert.equal(received.before, null, "one day must not be compared to a whole month");
+  assert.ok(received.adverts.every(one => one.id.startsWith("meta-")));
+  const ended = "meta-" + changed.tie.id + "-408";
+  for (const path of ["advert?id=", "picture?id="]) assert.equal((await member.api(API + path + ended)).status, 404);
+  const example = before.adverts.find(one => one.client === school && one.where === "Meta" && one.picture);
+  assert.equal((await member.api(API + "picture?id=" + example.id)).status, 404);
   assert.notEqual(current.id, extra.id);
-  assert.deepEqual((await member.get("advert?id=" + current.id)).advert.days, [{ date: "2026-12-30", spend: 134, results: 1 }]);
+  assert.deepEqual((await member.get("advert?id=" + current.id)).advert.days, [{ date: "2026-12-30", spend: 100, results: 1 }]);
   assert.equal((await member.api(API + picture)).status, 404);
   // Take this client away in the same session, then give back the original role.
   const access = clients => owner.give({ kind: "persona", user_id: member.id, app: "adverts", action: "leer", clients });
@@ -127,7 +150,7 @@ test("a night without a person, transfers, corrections, gaps, currency and cuts"
   assert.equal((await owner.api(API + "advert?id=" + current.id)).status, 404);
   assert.equal(saved().some(one => one.client === school), false);
   assert.equal((await read()).manual.state, "read");
-  assert.equal((await owner.get("adverts")).adverts.filter(one => one.id.startsWith("meta-")).length, 2);
+  assert.equal((await owner.get("adverts")).adverts.filter(one => one.id.endsWith("-401")).length, 2);
   assert.equal((await member.get("adverts")).adverts.some(one => one.id.startsWith("meta-")), false);
 
   const registry = "/api/admin/client-registry/" + bakery;
@@ -142,7 +165,16 @@ test("a night without a person, transfers, corrections, gaps, currency and cuts"
   assert.equal(night.accounts.prepare("SELECT state FROM readings WHERE kind='night'").get().state, "inactive");
   assert.equal((await fixture()).reads, reads);
   assert.equal((await owner.api(API + picture)).status, 404);
-  await admin("tie", "DELETE", { previous: fixed.tie.id });
+  const move = { previous: archived.retire, client: school, reason: "transfer" };
+  await admin("tie", "PUT", { ...move, reason: "correction" }, 403);
+  const transferred = await admin("tie", "PUT", move);
+  assert.equal(transferred.tie.first, date);
+  assert.equal((await read()).manual.state, "tomorrow");
+  assert.equal((await member.api(API + picture)).status, 404);
+  assert.equal((await owner.api(registry, "PATCH", { version: 2, state: "active" })).status, 200);
+  assert.equal((await owner.api(API + picture)).status, 200);
+  assert.deepEqual((await owner.get("advert?id=" + extra.id)).advert.days.at(-1), { date: "2026-12-29", spend: 134, results: 1 });
+  await admin("tie", "DELETE", { previous: transferred.tie.id });
   assert.equal((await admin()).until, null);
   assert.equal((await admin()).pending.length, 1);
   assert.equal((await fixture()).reads, reads);
@@ -171,7 +203,8 @@ test("a limited administrator cannot see, read, move or remove another client's 
   const assigned = (await owner.api(KEY + "tie", "PUT", account)).body.tie;
   assert.equal((await owner.api(KEY + "me", "PUT", { key })).status, 200);
   assert.equal((await owner.api(KEY + "read", "POST")).body.manual.state, "read");
-  const saved = () => company.night.snapshots.prepare("SELECT * FROM snapshots").all();
+  const saved = () => stored(company.night.snapshots);
+  const history = () => loaf(company.night.snapshots);
   const old = saved(), calls = (await fixture()).reads;
   assert.equal(old.length, 1);
   const restricted = await limited.api(KEY + "me");
@@ -195,22 +228,22 @@ test("a limited administrator cannot see, read, move or remove another client's 
     assert.equal(result.status, 200);
     assert.equal(saved().length, 1);
     assert.equal(saved()[0].client, client);
-    assert.equal(JSON.parse(saved()[0].report).days.length, 65);
+    assert.equal(history().length, 120);
     return result.body.tie.id;
   };
   const moved = await correct(timon, previous);
   assert.equal((await limited.api(KEY + "me")).body.restricted, true);
   const restored = await correct(lumbre, moved);
   assert.equal((await owner.api(KEY + "read", "POST")).body.manual.state, "read");
-  assert.equal(JSON.parse(saved().at(-1).report).days.length, 65);
+  assert.equal(history().length, 120);
   assert.equal((await owner.api(KEY + "tie", "DELETE", { previous: restored })).status, 200);
   assert.deepEqual(saved(), []);
   const reconnected = (await owner.api(KEY + "tie", "PUT", account)).body.tie;
   assert.equal(reconnected.first, null);
   await owner.api(KEY + "me", "PUT", { key });
   assert.equal((await owner.api(KEY + "read", "POST")).body.manual.state, "read");
-  assert.equal(JSON.parse(saved()[0].report).days.length, 35, "the same client can read its own days again");
-  company.night.snapshots.exec("DELETE FROM snapshots");
+  assert.equal(history().length, 90, "the same client can read its own days again");
+  company.night.snapshots.exec("UPDATE assignments SET publication='lost'");
   assert.equal((await owner.api(API + "adverts")).status, 503);
   assert.equal((await owner.api(KEY + "read", "POST")).body.manual.state, "read");
   assert.equal((await owner.api(API + "adverts")).status, 200);
@@ -223,12 +256,11 @@ test("a limited administrator cannot see, read, move or remove another client's 
   assert.deepEqual(saved(), []);
   date = "2027-02-04";
   await company.night.round();
-  const report = JSON.parse(saved()[0].report);
-  assert.deepEqual(report.days.map(one => one.date), ["2027-02-03"]);
+  assert.deepEqual(history().map(one => one.date), ["2027-02-03"]);
   await owner.api(KEY + "tie", "DELETE", { previous: changed.body.tie.id });
   const again = (await owner.api(KEY + "tie", "PUT", { ...account, client: timon })).body.tie;
   assert.equal(again.first, "2027-02-03", "the same client never reaches a previous owner's days");
   await owner.api(KEY + "me", "PUT", { key });
   assert.equal((await owner.api(KEY + "read", "POST")).body.manual.state, "read");
-  assert.deepEqual(JSON.parse(saved()[0].report).days.map(one => one.date), ["2027-02-03"]);
+  assert.deepEqual(history().map(one => one.date), ["2027-02-03"]);
 });

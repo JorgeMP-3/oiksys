@@ -5,7 +5,8 @@ import { el, read } from "./dom.js";
 import { sender } from "./work-actions.js";
 import T from "./es-handed-in.js";
 
-const API = "/api/admin/handed-in", TRIAL = /^\/m\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/~[0-9a-f]{64}\/$/;
+const API = "/api/admin/handed-in";
+export const TRIAL = /^\/m\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/~[0-9a-f]{64}\/$/;
 
 const names = ({ roles = [], people = [] } = {}) => [...roles.map((one) => one.label), ...people.map((one) => one.label ?? T.somebody)];
 // Who stops having the tool and who begins, before the button that does it.
@@ -13,18 +14,25 @@ function change(tool) {
   const stops = names(tool.stops), begins = names(tool.begins);
   return [stops.length && T.stops(stops), begins.length && T.begins(begins)].filter(Boolean).join(" ") || T.sameUse;
 }
+/** For whom a tool is, and what it reads, in words. */
+export const forWhom = (tool) => (tool.everybody ? T.turn.everybody : T.list((tool.roles ?? []).map((role) => role.label)));
+export const readsOf = (tool) => (tool.reads ?? []).map((id) => T.what[id] ?? id);
+/** What has to be read before publishing: another tool that looks the same, and who stops having it or begins. */
+export const alerts = (tool) => [tool.twins?.length && T.twins(tool.twins), tool.state === "update" && (tool.who ? change(tool) : T.sameUse)].filter(Boolean);
 /** What a row says. No DOM: the words, and what can be done with it. `alert`: what has to be read before the button. */
 export function rowOf(tool) {
   const refused = tool.state === "refused" || !Object.hasOwn(T.states, tool.state), roles = (tool.roles ?? []).map((role) => role.label), state = refused ? "refused" : tool.state;
   const lines = refused ? [T.version(tool.version), T.reasons[tool.reason] ?? T.reasons.invalid] : [tool.text, T.by(tool.owner, tool.version),
-    `${T.reads(tool.reads.map((id) => T.what[id] ?? id))}${state === "update" ? "" : " " + T.forWhom(tool.everybody, roles)}`];
+    `${T.reads(readsOf(tool))}${state === "update" ? "" : " " + T.forWhom(tool.everybody, roles)}`];
   const alert = [!refused && tool.twins?.length && T.twins(tool.twins), !refused && state === "update" && tool.who && change(tool)].filter(Boolean);
   if (state === "update" && !tool.who) lines.push(T.sameUse);
   if (tool.published && state !== "published") lines.push(T.inUse(tool.published.version));
+  const back = !refused && tool.returned;
+  if (back) lines.push(T.returned({ reader: back.reader, when: when(back.at) }), T.why(back.reason));
   if (tool.moved) lines.push(T.moved);
   for (const { code, ...what } of tool.notices ?? []) if (code !== tool.reason && Object.hasOwn(T.notices, code)) lines.push(T.notices[code](what));
   lines.push(T.repository(tool.name));
-  return { alert, title: tool.title || tool.name, badge: T.states[state], lines: lines.filter(Boolean),
+  return { alert, title: tool.title || tool.name, badge: back ? T.returnedBadge : T.states[state], lines: lines.filter(Boolean),
     // Also once it is published: whoever administers may not have the permission to use it.
     open: !refused && TRIAL.test(tool.open ?? "") ? tool.open : null,
     publish: state === "new" ? T.publish(tool.everybody, roles) : state === "update" ? T.update(tool.version) : null };

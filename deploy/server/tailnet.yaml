@@ -4,6 +4,14 @@ services:
     ports:
       - "127.0.0.1:${PORTAL_PORT}:8083"
       - "127.0.0.1:${LOGIN_PORT}:8084"
+    # Serve reaches the published ports through the way out of this container. The other networks have none.
+    command:
+      - sh
+      - -ec
+      - |
+        HOST_SIDE=$$(ip route | awk '$$1 == "default" {print $$3; exit}')
+        export HOST_SIDE=$${HOST_SIDE:-255.255.255.255}
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     environment:
       PORTAL_SITE: http://${TAILNET_HOST}:8083
       LOGIN_SITE: http://${TAILNET_HOST}:8084
@@ -13,3 +21,4 @@ services:
       HSTS: -Strict-Transport-Security
     volumes:
       - ./tailnet-portal.caddy:/etc/caddy/portal/cookies.caddy:ro
+      - ./tailnet-login.caddy:/etc/caddy/login/visitor.caddy:ro

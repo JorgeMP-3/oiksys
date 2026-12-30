@@ -36,8 +36,9 @@ const FOLLOW = {
     for (const name of ["Mi perfil", "Salir"]) await s.page.locator(".ok-who-menu:visible").getByText(name, { exact: true }).waitFor();
   },
   buscar: async (s) => {
-    await s.go(HOME);
-    const box = s.page.getByRole("combobox");
+    // The box is in the bar of every page. In Inicio what comes late takes the focus from it here, because openOn() presses it.
+    await s.go(HELP);
+    const box = s.page.locator("[data-ok-search-input]");
     if (s.wide) { await s.see("Buscar", s.page.getByPlaceholder("Buscar", { exact: true })); await s.page.keyboard.press("Control+k"); }
     else await s.page.locator(".ok-search-open:visible").click();
     await s.page.waitForFunction(() => document.activeElement?.getAttribute("role") === "combobox");

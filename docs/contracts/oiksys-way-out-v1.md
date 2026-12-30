@@ -63,6 +63,7 @@ For `empresa`, only the [adverts manifest](../../deploy/adverts/oiksys-modulo.js
 ## 2. What whoever installs accepts
 
 The address is never in the manifest. `review-app` and `add-app` write the program, the address, each route with its fields and its action, and who puts the key. For company reads they also show the exact queries and picture path.
+For a personal key they show all the numbered steps a person will follow. So does `update-app` when adding the first way out.
 
 ```sh
 sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256" --roles admin member \
@@ -70,7 +71,9 @@ sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256"
 ```
 
 [`update-app`](../install.md#update-an-application) requires `--outside` for the first `salida`. Once accepted, the same
-address is implicit. The program and key definition stay fixed. New routes may follow the old ones in order
+address is implicit. The program and key definition stay fixed. The instructions in `clave.pasos` can change.
+The installer shows both sets of instructions for confirmation. People keep their accounts and keys.
+New routes may follow the old ones in order
 (the first match wins), and a write can name additional fields. Every existing field and route retains its action.
 The installer shows the additions with their actions and asks for confirmation before stopping any service.
 An existing action still works for whoever has it. A new action needs a separate grant.
