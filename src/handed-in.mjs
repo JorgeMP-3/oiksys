@@ -12,7 +12,9 @@ import { UUID } from "./roles.mjs";
 import { MIME_TYPES, SEGMENT, validateManifest } from "./tools.mjs";
 
 export const HANDED_IN = "oiksys-handed-in.v1", FOLDER = ".handed-in";
-export const TRIAL = /^\/~([0-9a-f]{64})(\/.*)?$/;
+// Where a version is tried: beside the tools and never below the address of one, because the policy of a published page lets
+// it load whatever is there. No tool can have a name with «~».
+export const trialAddress = (digest) => `/m/~${digest}/`;
 const ROUTE = /^\/api\/admin\/handed-in(?:\/(look|publish|return|withdraw|[0-9a-f]{64}))?$/, METHODS = { list: "GET", look: "POST", publish: "POST", return: "POST", withdraw: "POST", trial: "GET" };
 /** What waits in Inicio of whoever asks: for who administers, what has arrived; for each person, what was returned to them. */
 export const TURN = "/api/bff/v1/handed-in";
@@ -82,7 +84,7 @@ export class HandedIn {
     const asked = join(dir, ...parts);
     try { if (await realpath(asked) !== asked || !(await lstat(asked)).isFile()) return null; } catch { return null; }
     const data = await readFile(asked);
-    return { type, data: /\.(?:html|js|css)$/i.test(relative) ? Buffer.from(data.toString("utf8").replaceAll(manifest.ruta, () => `${manifest.ruta}~${digest}/`)) : data };
+    return { type, data: /\.(?:html|js|css)$/i.test(relative) ? Buffer.from(data.toString("utf8").replaceAll(manifest.ruta, () => trialAddress(digest))) : data };
   }
 
   #roles(manifest) {
@@ -161,7 +163,7 @@ export class HandedIn {
       const reason = repository.gone ? "gone" : repository.public ? "public" : repository.archived ? "archived" : version ? last.refused ?? null : "no_version", bundle = reason ? null : await this.bundle(last.digest);
       if (!bundle) { list.push({ ...row, state: "refused", reason: reason ?? "damaged", published: live }); continue; }
       const { manifest } = bundle, other = tools.some((tool) => tool.name === manifest.nombre && tool !== mine);
-      const about = { title: manifest.titulo, text: manifest.descripcion, owner: bundle.owner, arrived: last.at ?? null, digest: last.digest, open: `${manifest.ruta}~${last.digest}/`,
+      const about = { title: manifest.titulo, text: manifest.descripcion, owner: bundle.owner, arrived: last.at ?? null, digest: last.digest, open: trialAddress(last.digest),
         reads: manifest.capacidades.map((one) => one.id), everybody: manifest.publicacion.nivel === "general", roles: this.#roles(manifest).map(({ id, label }) => ({ id, label })), published: live };
       const before = mine?.live ?? mine?.pending?.manifest;
       const different = before?.version === version && (mine.away ? mine.live.digest !== last.digest : mine.live ? await this.published.registry.resolve(mine.name, version, last.digest) !== mine.id : mine.pending.digest !== last.digest);

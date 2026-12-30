@@ -6,7 +6,7 @@ import { sender } from "./work-actions.js";
 import T from "./es-handed-in.js";
 
 const API = "/api/admin/handed-in";
-export const TRIAL = /^\/m\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/~[0-9a-f]{64}\/$/;
+export const TRIAL = /^\/m\/~[0-9a-f]{64}\/$/;
 
 const names = ({ roles = [], people = [] } = {}) => [...roles.map((one) => one.label), ...people.map((one) => one.label ?? T.somebody)];
 // Who stops having the tool and who begins, before the button that does it.

@@ -45,7 +45,7 @@ before anything is published.
 | `GET /api/herramientas/v1/<nombre>` | `{"schema_version": "oiksys-herramientas.acceso.v1", id, nombre, version}`; 404 if this person may not use it now. Not stored | Session |
 | `GET /m/<nombre>/` | The portal's page with the frame | Session and permission. Without a session, to the sign-in; otherwise 404 |
 | `GET /m/<nombre>/<…>.html` | The document of the tool, only to be loaded in that frame. Opened by itself, 404 | Session and permission; otherwise 404 |
-| `GET /m/<nombre>/~<digest>/…` | A version that has been handed in, to try it, also [as an invented person](oiksys-handed-in-v1.md#as-an-invented-person): [`oiksys-handed-in.v1`](oiksys-handed-in-v1.md#opening-it) | Whoever administers |
+| `GET /m/~<digest>/…` | A version that has been handed in, to try it, outside the address of any tool, also [as an invented person](oiksys-handed-in-v1.md#as-an-invented-person): [`oiksys-handed-in.v1`](oiksys-handed-in-v1.md#opening-it) | Whoever administers |
 | `GET /m/<nombre>/<file>` | Code, styles and images. As the destination of a frame, 404 | Public, like the portal's own code |
 
 Who may use a tool is in [Permission to use each tool](oiksys-permisos-herramientas-v1.md). If the permission cannot be

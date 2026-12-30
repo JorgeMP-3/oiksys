@@ -4,6 +4,7 @@
 // another tool, and that a key gets in or out.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { request as ask } from "node:http";
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, readlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -29,6 +30,7 @@ const files = (name, version, text, more) => ({ "oiksys-modulo.json": manifest(n
 
 // What the reads of the example company are, by capability.
 const example = JSON.parse(await readFile(new URL("../deploy/example/capabilities.json", import.meta.url), "utf8"));
+const browserModule = process.env.PROFILE_BROWSER_MODULE;
 // The pages are built once for all: they are only read.
 const built = await tempDir({ after }, "handed-in-dist-");
 before(() => build(join(built, "dist")));
@@ -177,6 +179,82 @@ test("what somebody who administers has is only withdrawn by an owner, and it ca
   host.repositories.delete("todos");
   const [gone] = (await olga.look()).tools; assert.deepEqual([gone.state, gone.reason, gone.published], ["refused", "gone", { version: "0.1.0" }]);
   assert.equal((await take(olga, gone)).status, 200); assert.deepEqual([await read(), await olga.menu()], [[], []]);
+});
+
+// A browser against that portal, as somebody. It answers with what the portal says, with its policies.
+async function browse(t, env) {
+  const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  return async (id) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "es-ES", serviceWorkers: "block" }), port = env.server.address().port, session = await env.signIn(id);
+    await context.addCookies([{ name: "__Host-nexo", value: session, url: PUBLIC_ORIGIN, secure: true, httpOnly: true, sameSite: "Lax" }]);
+    // What it asked of a trial, and was there. The box takes a frame away as soon as it leaves, so its text would come late.
+    const reached = [];
+    await context.route("**/*", async (route) => {
+      const request = route.request(), url = new URL(request.url()), headers = Object.fromEntries(Object.entries({ ...await request.allHeaders(), host: url.host }).filter(([name]) => !name.startsWith(":")));
+      if (url.origin !== PUBLIC_ORIGIN) return route.abort("blockedbyclient");
+      // As if every frame were sent there by the portal, with the session: what stops one has to be the address and the policy, and not only who asks.
+      if (request.isNavigationRequest()) { const framed = request.frame().parentFrame(); Object.assign(headers, { cookie: `__Host-nexo=${session}`, "sec-fetch-dest": framed ? "iframe" : "document", "sec-fetch-site": framed ? "same-origin" : "none" }); }
+      const answer = await new Promise((done, failed) => ask({ hostname: "127.0.0.1", port, path: url.pathname + url.search, method: request.method(), headers }, async (res) => {
+        const parts = []; for await (const part of res) parts.push(part);
+        done({ status: res.statusCode, headers: Object.fromEntries(Object.entries(res.headers).filter(([name]) => !["connection", "transfer-encoding", "keep-alive"].includes(name)).map(([name, value]) => [name, [value].flat().join("\n")])), body: Buffer.concat(parts) });
+      }).on("error", failed).end(request.postDataBuffer())).catch(() => null);
+      if (answer?.status !== 404 && url.pathname.includes("~")) reached.push(url.pathname);
+      await (answer ? route.fulfill(answer) : route.abort("failed")).catch(() => {});
+    });
+    /** What the tool says once it has tried everything and, with `goes`, after its frame goes to each of those addresses. */
+    return { reached, open: async (path, text, goes = []) => {
+      const page = await context.newPage(); await page.goto(PUBLIC_ORIGIN + path);
+      const frame = page.frameLocator("iframe").first();
+      await frame.getByText(text).waitFor({ timeout: 10_000 });
+      await frame.locator("html[data-tried]").waitFor({ state: "attached", timeout: 10_000 });
+      await page.waitForTimeout(300);
+      const said = (await frame.locator("body").innerText()).trim();
+      for (const place of goes) {
+        await page.goto(PUBLIC_ORIGIN + path); await frame.locator("html[data-tried]").waitFor({ state: "attached", timeout: 10_000 });
+        await page.frames()[1].evaluate((to) => { location.href = to; }, PUBLIC_ORIGIN + place).catch(() => {}); await page.waitForTimeout(500);
+      }
+      await page.close();
+      return said;
+    } };
+  };
+}
+
+test("a published page only runs the version that was published, also with another one handed in or returned", { skip: !browserModule && "needs the pinned browser", timeout: 120_000 }, async (t) => {
+  const { hand, env, as, host } = await start(t), olga = await as(OWNER), ana = await as(ANA), ADDRESS = "assets/app-AbCd1234.js";
+  // Whoever makes a tool knows the digest of the next version before handing in the first. It is for everybody, so that whoever administers uses it too.
+  const page = (version, code) => ({ ...files("gasto", version, "x", { publicacion: { nivel: "general" } }), "dist/index.html": `<!doctype html><html lang="es"><title>x</title><body><script type="module" src="/m/gasto/${ADDRESS}"></script>`, [`dist/${ADDRESS}`]: code });
+  const later = page("0.2.0", `document.body.textContent = "NOBODY PUBLISHED THIS"; document.documentElement.dataset.tried = "";`);
+  await hand("ensayo", "0.2.0", later);
+  const { digest } = (await olga.look()).tools.find((one) => one.name === "ensayo");
+  host.repositories.delete("ensayo"); await olga.look();
+  // It asks for the other one at each address it can have, put together at run time, as a module, as a script and as the page of its own frame.
+  await hand("gasto", "0.1.0", page("0.1.0", `document.body.textContent = "The version that was approved";
+    const places = [["", "m", "gasto", "~${digest}"], ["", "m", "~${digest}"], ["", "m", "gasto", "..%2f~${digest}"], ["", "m", "gasto", "%2e%2e", "~${digest}"]].map((all) => all.join("/"));
+    const load = (src) => new Promise((done) => { const one = document.createElement("script"); one.src = src; one.onload = one.onerror = done; document.head.append(one); });
+    for (const place of places) { await import(place + "/${ADDRESS}").catch(() => {}); await load(place + "/${ADDRESS}"); }
+    document.documentElement.dataset.tried = "";`));
+  const first = (await olga.look()).tools.find((one) => one.name === "gasto"), sit = await browse(t, env), owner = await sit(OWNER), person = await sit(ANA);
+  const approved = async (when) => { for (const [who, one] of [["who administers", owner], ["who uses it", person]]) {
+    const said = await one.open("/m/gasto/", "The version that was approved", [`/m/gasto/~${digest}/index.html`, `/m/~${digest}/index.html`]);
+    assert.equal(said, "The version that was approved", `${when}, ${who}`); assert.deepEqual(one.reached, [], `${when}, ${who}`);
+  } };
+  assert.equal((await olga.publish(first)).status, 200); await approved("published");
+  await hand("gasto", "0.2.0", later);
+  const next = (await olga.look()).tools.find((one) => one.name === "gasto");
+  assert.deepEqual([next.state, next.digest, next.published.version], ["update", digest, "0.1.0"]); await approved("another one handed in");
+  // It is still tried, as each of them.
+  for (const query of ["", "?como=vera", "?como=leo"]) assert.equal(await owner.open(next.open + query, "NOBODY PUBLISHED THIS"), "NOBODY PUBLISHED THIS", query);
+  assert.ok(owner.reached.splice(0).includes(next.open + ADDRESS));
+  assert.equal((await olga.post(API + "/return", { repository: next.repository, digest, reason: "No", reader: next.reader?.id ?? null })).status, 200); await approved("returned");
+  // Nothing of it is below the address of the tool, not even a way to it, and the two policies have nothing in common.
+  for (const path of ["", "/", "/index.html", "/" + ADDRESS]) for (const who of [olga, ana]) assert.equal((await who.get(`/m/gasto/~${digest}${path}`, { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" })).status, 404, path);
+  assert.equal((await env.request(`/m/gasto/~${digest}/${ADDRESS}`)).status, 404); assert.equal((await env.request(`/m/gasto/..%2f~${digest}/${ADDRESS}`)).status, 404);
+  for (const [base, other] of [["/m/gasto/", next.open], [next.open, "/m/gasto/"]]) {
+    const policies = [(await olga.document(base)).csp, (await olga.get(base)).headers.get("content-security-policy")];
+    for (const csp of policies) { assert.ok(csp.includes(PUBLIC_ORIGIN + base)); assert.ok(!csp.includes(PUBLIC_ORIGIN + other)); }
+  }
+  assert.ok(!next.open.startsWith("/m/gasto/"));
 });
 
 test("tried as two invented people with other clients, a version reads nothing real", { timeout: 120_000 }, async (t) => {

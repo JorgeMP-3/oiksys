@@ -71,7 +71,7 @@ import { JevStore, createJevService } from "./jev.mjs";
 import { EventsStore, createEventsService } from "./events.mjs";
 import { PEOPLE, inventedAnswer, inventedBox, inventedPerson, inventedRoute, unanswered } from "./invented.mjs";
 import HANDED from "../public/_frame/v1/es-handed-in.js";
-import { HandedIn, TRIAL, TURN, accessOf, handedInRoute, handleHandedIn } from "./handed-in.mjs";
+import { HandedIn, TURN, accessOf, handedInRoute, handleHandedIn, trialAddress } from "./handed-in.mjs";
 import { PAGE as CONNECTION_PAGE, ToolConnection, connectionReturn, connectionRoute, handleConnection, pageAt } from "./tool-connection.mjs";
 import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, trialNotice, mayUse } from "./tools.mjs";
 import { INSTALLATION, SERVICES, builtNoun } from "./installation.mjs";
@@ -866,7 +866,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const notFound = () => !rest || rest === "/" ? errorPage(req, res, 404)
       : res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
     if (!publishedTools || !name) return notFound();
-    if (handedIn && TRIAL.test(rest)) return serveTrial(req, res, name, rest, notFound);
+    if (handedIn && name.startsWith("~")) return serveTrial(req, res, name.slice(1), rest, notFound);
     const active = await publishedTools.active(name);
     if (!active) return notFound();
     if (!rest) return res.writeHead(302, { location: `/m/${name}/` }).end();
@@ -914,13 +914,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     res.writeHead(200, { "content-type": file.type, "content-length": file.data.length });
     return res.end(req.method === "HEAD" ? undefined : file.data);
   }
-  // /m/<name>/~<digest>/: a version that has been handed in, for whoever administers to open it before publishing it. The
-  // same box and the same policies, with the permissions of whoever is looking, and no actions.
-  async function serveTrial(req, res, name, rest, notFound) {
-    const [, digest, inside] = TRIAL.exec(rest), isPage = inside === "/", isDocument = isPage || /\.html$/i.test(inside ?? "");
+  // /m/~<digest>/: a version that has been handed in, for whoever administers to open it before publishing it. The
+  // same box and the same policies, with the permissions of whoever is looking, and no actions. Nothing leads here from
+  // below the address of a tool: a browser does not look at the path of its policy again after a redirect.
+  async function serveTrial(req, res, digest, inside, notFound) {
+    const isPage = inside === "/", isDocument = isPage || /\.html$/i.test(inside);
     const bundle = await handedIn.trial(digest);
-    if (!bundle || bundle.manifest.nombre !== name) return notFound();
-    const base = `/m/${name}/~${digest}/`;
+    if (!bundle) return notFound();
+    const base = trialAddress(digest);
     if (!inside) return res.writeHead(302, { location: base }).end();
     const destination = req.headers["sec-fetch-dest"] ?? "";
     if (isDocument ? !isPage && (destination !== "iframe" || req.headers["sec-fetch-site"] !== "same-origin") : /^i?frame$/.test(destination)) return notFound();
@@ -941,14 +942,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const manifest = { ...bundle.manifest, id: digest, ruta: base }, readable = await currentBoxCatalogue();
       const mine = { ...boxConfig(manifest, readable), acceso: accessOf(digest) }, own = as ? inventedBox(mine, readable, digest, as) : mine;
       const notice = trialNotice({ version: manifest.version, address: base, turn: asked.get("desde") === "inicio" ? digest : null, people: PEOPLE, as, missing: as ? unanswered(manifest).map(id => HANDED.what[id] ?? id) : [] });
-      res.setHeader("Content-Security-Policy", toolPageCsp(CSP, PUBLIC_ORIGIN, `${name}/~${digest}`));
+      res.setHeader("Content-Security-Policy", toolPageCsp(CSP, PUBLIC_ORIGIN, `~${digest}`));
       const html = Buffer.from(renderFrame(toolInFrame(built, manifest, own, notice), page));
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length, "cache-control": "private, no-store" });
       return res.end(req.method === "HEAD" ? undefined : html);
     }
     const file = await handedIn.file(bundle, digest, inside.slice(1)), text = file && isDocument ? admissibleDocument(file.data) : null;
     if (!file || (isDocument && text === null)) return notFound();
-    res.setHeader("Content-Security-Policy", isDocument ? toolCsp(PUBLIC_ORIGIN, `${name}/~${digest}`) : FILE_CSP);
+    res.setHeader("Content-Security-Policy", isDocument ? toolCsp(PUBLIC_ORIGIN, `~${digest}`) : FILE_CSP);
     res.setHeader("Cache-Control", "private, no-store");
     if (isDocument) for (const [header, value] of Object.entries(NO_LOOKUPS)) res.setHeader(header, value);
     else res.setHeader("Access-Control-Allow-Origin", "*");
