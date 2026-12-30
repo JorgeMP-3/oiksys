@@ -69,7 +69,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     assert.equal(await form(page).locator("textarea").inputValue(), FIXED);
     await form(page).getByRole("radio", { checked: true }).waitFor(); await calm(page);
     await button(form(page), "Enviar").click();
-    await page.locator(".ok-done", { hasText: "Pregunta enviada" }).waitFor();
+    await page.locator(".ok-done", { hasText: `Pregunta enviada${FIXED}` }).waitFor();
     assert.deepEqual(await hers(), [[[LONG, "Claude Code"], [FIXED, null]], []], "the words are hers, and no longer of her agent");
 
     await opens(GONE);

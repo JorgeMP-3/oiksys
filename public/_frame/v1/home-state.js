@@ -249,12 +249,12 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     set({ problems: with_(state.problems, key, said ? null : { kind: ["finish", "answer"].includes(action) ? "notYet" : "notSaved", action }), ...(said ? { gone: null, done: { key, action: said, title: row.title } } : {}) });
   }
 
-  /** A row that has been finished in a panel of its own (requests.js): it leaves as the ones that are finished here, and what is left is read again. */
-  function finished(key, action) {
+  /** A row that has been finished in a panel of its own (requests.js): it leaves as the ones that are finished here, and what is left is read again. `title`: what it is called now, if they have just changed it. */
+  function finished(key, action, title) {
     const row = find(key), focus = nextTo(flat(lists, state.view), key), wasOpen = state.open === key;
     if (!row) return load(readOf(key));
     finishedOf.set(sourceOf(key), (finishedOf.get(sourceOf(key)) ?? 0) + 1);
-    set({ done: { key, action, title: row.title }, gone: null });
+    set({ done: { key, action, title: title ?? row.title }, gone: null });
     put(key, null);
     if (wasOpen) go({ open: null }, { replace: true });
     set({ focus: { key: focus, at: Date.now() } });
