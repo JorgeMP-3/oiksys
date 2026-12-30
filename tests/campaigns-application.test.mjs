@@ -278,6 +278,43 @@ async function serverWith(t, may, { times, free, size, late = 0 } = {}) {
 }
 const story = () => ({ [uploader]: { leer: ["cl_bakery"], editar: ["cl_bakery"] }, [approver]: { leer: ["cl_bakery"], aprobar: ["cl_bakery"] }, [outsider]: { leer: ["cl_choir"], editar: ["cl_choir"], aprobar: ["cl_choir"] } });
 
+test("an opening survives closing the application. After a week the mark leaves before the picture", async t => {
+  const file = join(await tempDir(t, "poster-"), "campaigns.db");
+  let now = Date.now();
+  const options = { retention: 730, now: () => now, day: () => TODAY };
+  const db = new DatabaseSync(file), app = pieces(db, options);
+  first(app);
+  app.opened(id(101), approver);
+  db.close();
+  const again = new DatabaseSync(file), reopened = pieces(again, options);
+  t.after(() => again.close());
+  assert.deepEqual(reopened.waiting()[0].opened, [approver]);
+  now += 2 * 3600_000;
+  assert.equal(reopened.waiting().length, 0);
+  assert.deepEqual(reopened.waiting(true)[0].opened, [approver]);
+  now += 7 * 86400_000;
+  reopened.forget();
+  assert.equal(again.prepare("SELECT count(*) AS n FROM work_opened").get().n, 0);
+  assert.ok(reopened.find(id(1)));
+});
+
+test("only opening the full picture or the detail counts. A session is no pass to the work list", async t => {
+  const { app, call } = await serverWith(t, story());
+  first(app);
+  assert.equal((await call(approver, "work-notices", undefined, { at: "/internal/" })).status, 401);
+  for (const address of ["lista", "inicio", "miniatura?v=" + id(101)]) assert.equal((await call(approver, address)).status, 200);
+  assert.deepEqual(app.waiting()[0].opened, []);
+  assert.equal((await call(approver, "imagen?v=" + id(101))).status, 200);
+  assert.deepEqual(app.waiting()[0].opened, [approver]);
+  waiting(app, 102);
+  app.add({ ...poster, after: 1, picture: id(102) }, uploader);
+  assert.deepEqual(app.waiting()[0].opened, []);
+  assert.equal((await call(approver, "pieza?item=" + id(1))).status, 200);
+  assert.deepEqual(app.waiting()[0].opened, [approver]);
+  say(app, 2, 201);
+  assert.deepEqual(app.waiting(), []);
+});
+
 test("the story by its addresses, and whoever does not have that client finds nothing at any of them", async (t) => {
   const { call, up } = await serverWith(t, story()), statusOf = async (...asked) => (await call(...asked)).status;
   assert.equal((await up(uploader, 101)).status, 201);

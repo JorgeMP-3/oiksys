@@ -62,6 +62,22 @@ for (const { name, wide, launch, context } of browsers()) {
     }
     const stateOf = (company, id) => { const { n, what, text } = company.pieces.find(id); return [n, what, text]; };
 
+    open("the link from the mail opens the poster. A thumbnail leaves it waiting, the open version does not", async tools => {
+      const { id } = await made(tools);
+      const { page, enter, company, api } = tools;
+      await enter("marta", "/campanas/");
+      await page.getByRole("link", { name: /Cartel de Reyes/ }).waitFor();
+      const { body: { user } } = await api("/auth/session");
+      const opened = () => company.pieces.waiting().find(row => row.id === id).opened;
+      assert.deepEqual(opened(), []);
+      await page.goto(tools.origin + "/campanas/?item=" + id);
+      await shot(page).waitFor();
+      await press(page, "Aprobar").waitFor();
+      assert.deepEqual(opened(), [user.id]);
+      another(company, id);
+      assert.deepEqual(opened(), []);
+    });
+
     open("the story: she uploads it, the other one asks for a change from Inicio, a second version is approved, and both read which is the good one", async (tools) => {
       const { page, enter, ready, company } = tools;
       await ready();
