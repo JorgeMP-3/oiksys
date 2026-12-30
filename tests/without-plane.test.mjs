@@ -133,7 +133,7 @@ test("own login checks the directory, owner MFA, current classification and per-
   // The menu somebody makes for themselves is the one of their pages, also without Plane.
   const views = (path, method, body) => fetch(base + "/api/views/v1" + path, { method, body: JSON.stringify(body),
     headers: { origin: INSTALLATION.origin, cookie: admin, "content-type": "application/json", "x-csrf-token": who.csrf_token } });
-  const menu = async () => Array.from((await (await get("/next/", admin)).text()).split('aria-label="Principal">')[1].split("</nav>")[0].matchAll(/href="([^"]+)"/g), link => link[1]);
+  const menu = async () => Array.from((await (await get("/next/todo/", admin)).text()).split('aria-label="Principal">')[1].split("</nav>")[0].matchAll(/href="([^"]+)"/g), link => link[1]);
   assert.deepEqual(await menu(), ["/next/", "/next/clientes/"]);
   const saved = await views("", "POST", { name: "Mi menú", description: "", shared: false, menu: ["home"], inicio: [] });
   assert.equal(saved.status, 201);
