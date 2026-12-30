@@ -10,12 +10,11 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 
 - **The base:** accounts, invitations, installing, updating, [the nightly copy](nightly-copy.md) outside the server and the notice when it falls. [Taking a client away](contracts/oiksys-permisos-v1.md#the-list-clientes-is-the-limit) works in one place for every application by client. [Only an owner decides who administers](https://github.com/JorgeMP-3/oiksys/pull/158).
 - **The door for agents:** everybody in a company may connect one, unless the permission is taken from them, and an agent that is cut off stops at once.
-- **One answer:** what the company knows of a client, the same [on its page](https://github.com/JorgeMP-3/oiksys/pull/149) and [through an agent](https://github.com/JorgeMP-3/oiksys/pull/147).
+- **One answer:** what the company knows of a client, the same [on its page](https://github.com/JorgeMP-3/oiksys/pull/149) and [through an agent](https://github.com/JorgeMP-3/oiksys/pull/147). Since 30 December each person sees [what their own agent read](contracts/oiksys-agent-reads-v1.md), of which client and when, and whoever administers sees it for everybody.
 - **[One request](contracts/oiksys-requests-v1.md):** a person asks another area about a client, or sends the question that their agent prepared. Somebody there approves the answer, and it is kept.
 - **[Tasks of Plane](plane-plan.md):** seeing them in Inicio, finishing one and handing it to somebody else, with invented tasks.
 - **For any company:** the interface that the owner chose, Administración, Mi perfil, telling a problem, and each company's own word for its clients.
 - **For an agency:** [Webs](https://github.com/JorgeMP-3/oiksys/pull/120), with the new interface. It [leaves the portal](out-of-the-portal.md) later, to be an application.
-- **Missing from One answer:** no page shows which agent read it. The database keeps it.
 
 **Joined on 29 December.** They reach `main` when the whole suite passes with them, and the ones about access when their one review is done:
 
@@ -46,7 +45,6 @@ Under way. A limit is when the work stops and what there is gets shown:
 
 | What | Ends when | Limit |
 |---|---|---|
-| **Seeing which agent read what is known of a client** | Marta sees in the portal what her agent read and when, and whoever administers sees it for everybody. It is what is missing from One answer | 30 December, 14:00 |
 | **Plane ready for the company's own server** | Its first half is done: it installs from zero with one order, connected to OikSys, and a copy is restored in an empty place. Now version 1.5.3 is put on, and taken back once | 4 January, 18:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
@@ -59,7 +57,7 @@ In this order. The hours are of agents, and an estimate.
 |---|---|---|---|---|
 | 1 | **[OikSys on the company's own server](going-live.md)** | The owner signs in from their own devices, and the next day a restored copy has what they wrote | About 3 hours of the owner | The memory of that server, the private installation above and the owner's yes to turn it on |
 | 2 | **[Agents reach installed applications](agents-read-applications.md),** first Citas and the tasks of Plane | Marta's agent says which tasks she has in Plane and when the bakery comes next. Then it finishes a task or hands it over, once she says yes in the portal. The agent of somebody without that client gets nothing | All 48 hours are joined. What is left is the owner trying it | Nothing. The owner asked for Plane on 29 December, as very important |
-| 3 | **[Handing in a tool, through GitHub](tools-from-github.md)** | Nora's agent hands in the tool that it made for her, a repository in the company's organisation. Whoever administers tries it and publishes it, and Ana opens it. Nobody but the agent uses Git | 28 hours, in six parts. All six are joined, against a stand-in. Their one review found that a published tool could run a version that nobody had approved: it is being corrected, by 11:00 on 30 December. After that, what is left is the real GitHub | The owner, who creates a free organisation. Before real data, the review of [building each tool again](https://github.com/JorgeMP-3/oiksys/pull/288), and somebody who reads the code of each tool |
+| 3 | **[Handing in a tool, through GitHub](tools-from-github.md)** | Nora's agent hands in the tool that it made for her, a repository in the company's organisation. Whoever administers tries it and publishes it, and Ana opens it. Nobody but the agent uses Git | 28 hours, in six parts. All six are joined, against a stand-in. Their one review found that a published tool could run a version that nobody had approved, and it was [corrected](https://github.com/JorgeMP-3/oiksys/pull/348) that same morning. What is left is the real GitHub | The owner, who creates a free organisation. Before real data, the review of [building each tool again](https://github.com/JorgeMP-3/oiksys/pull/288), and somebody who reads the code of each tool |
 | 4 | **[A trial with three people](going-live.md#the-first-two-weeks),** without client data | Two weeks have passed, and the line below is true or not | An hour of each person, and the owner's help on the first day | 1, and the owner: who they are and when. It waits for no second owner |
 | 5 | **[One way of working](one-way-of-working.md)** | Two people's agents follow the same steps, and the next day the change of one | 16 hours | 4, if people write one and somebody else goes back to it |
 | 6 | **One action, and one agent of the company** | A person approves one exact change in a program that the company uses, and it is done once | A new plan. [The first](https://github.com/JorgeMP-3/oiksys/pull/171) was twelve parts for a list that needs no agent, which is «Sin confirmar» | 4, which shows which action is worth it |
