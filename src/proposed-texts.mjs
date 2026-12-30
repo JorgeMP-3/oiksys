@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { LINES, MAX_TEXT, MAX_TITLE, agentDoor, connected, exactly, fail, invalid, iso, mayConfirm, plain } from "./context.mjs";
 import { UUID } from "./roles.mjs";
-import { missingOf } from "../public/_frame/v1/known-topics.js";
+import { isCompany, missingOf } from "../public/_frame/v1/known-topics.js";
 
 export const PROPOSED_SCHEMA = "oiksys.proposed-texts.v1", MAX_SAID_BY = 80;
 // How many go in one call, how many wait at most for one person, of one client and of all, and for how long. There is no limit for a day: only
@@ -27,8 +27,8 @@ export class ProposedTexts {
     return tx.query(`SELECT * FROM oiksys_proposed_texts WHERE person=$1 AND client_id = ANY($2) AND decided_at IS NULL AND at > $3 ORDER BY at, place, id`,
       [person, clients, this.now() - WAITS_FOR]);
   }
-  /** What is still missing of a client, with what waits as if it was written: whoever has it in front does not have to be told to look for it. */
-  missing(texts, contacts, rows) { return missingOf([...texts.map(({ view }) => view), ...rows.map(row => ({ title: row.title, text: row.body }))], contacts); }
+  /** What is still missing of a client, with what waits as if it was written: whoever has it in front does not have to be told to look for it. Of the company itself, nothing. */
+  missing(client, texts, contacts, rows) { return isCompany(client.name) ? [] : missingOf([...texts.map(({ view }) => view), ...rows.map(row => ({ title: row.title, text: row.body }))], contacts); }
   async hasContacts(tx, clientId) { return (await tx.query("SELECT 1 FROM oiksys_client_contacts WHERE client_id=$1 LIMIT 1", [clientId])).length > 0; }
 
   // ── For its person, in the portal ──
@@ -42,7 +42,7 @@ export class ProposedTexts {
         readers: rows.length ? (await this.requests.crowd(tx, clientId)).length : null,
         waiting: rows.map(row => { const over = now.get(row.over_id); return { id: row.id, title: row.title, text: row.body, said: asSaid(row), program: row.program, at: iso(row.at),
           over: over ? { id: over.id, version: over.version, title: over.title, text: over.text } : null }; }),
-        missing: this.missing(texts, await this.hasContacts(tx, clientId), rows) };
+        missing: this.missing(access.client, texts, await this.hasContacts(tx, clientId), rows) };
     });
   }
   /** Of which clients something waits, for Inicio: how many, and since when. */
@@ -122,7 +122,7 @@ export class ProposedTexts {
       const { person, access: { client } } = await this.holder(tx, given), texts = await this.context.texts(tx, client.id), rows = await this.waiting(tx, person, [client.id]);
       const card = await this.cards.forAgent(tx, client.id), views = texts.map(one => one.view);
       await this.context.record(tx, person, given, client.id, [...views, ...card.contacts]);
-      return { schema_version: PROPOSED_SCHEMA, client, card, texts: views, waiting: rows.map(({ title }) => ({ title })), missing: this.missing(texts, card.contacts.length > 0, rows) };
+      return { schema_version: PROPOSED_SCHEMA, client, card, texts: views, waiting: rows.map(({ title }) => ({ title })), missing: this.missing(client, texts, card.contacts.length > 0, rows) };
     });
   }
   /** Leaves them waiting, all or none. One that waits already with the same words, or that is written so, is not made again. */
@@ -150,7 +150,7 @@ export class ProposedTexts {
       }
       const made = proposed.some(one => one.state === "proposed");
       if (made && (here.length > WAITING_HERE || everywhere.length > WAITING_MOST)) fail(409, "too_many_waiting", { waiting: here.length - proposed.filter(one => one.state === "proposed").length, limit: WAITING_HERE });
-      return { schema_version: PROPOSED_SCHEMA, client, proposed, waiting: here.length, missing: this.missing(texts, await this.hasContacts(tx, client.id), here) };
+      return { schema_version: PROPOSED_SCHEMA, client, proposed, waiting: here.length, missing: this.missing(client, texts, await this.hasContacts(tx, client.id), here) };
     });
   }
 }

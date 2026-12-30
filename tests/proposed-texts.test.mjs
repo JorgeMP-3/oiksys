@@ -242,3 +242,16 @@ test("what is missing is read in the words, by hand or by an agent, and not in a
   assert.deepEqual(of(["Carteles", "Inés da el visto bueno."], ["Trato", "Siempre de usted."], ["Avisos", "Llamar a Pau por la mañana."], ["Fotos", "Nunca de archivo."]), ["pays"]);
   assert.deepEqual(missingOf([], true), ["approves", "pays", "tone", "never"]);
 });
+
+test("of the company itself nothing is missing, for its page and for an agent, and only its exact name says that it is the company", async t => {
+  const f = await agency(t), office = await f.client("La oficina"), bar = await f.client("La Oficina");
+  const said = async client => {
+    await f.give(KEEPER, client, ...ALL);
+    return [(await f.look(KEEPER, client)).body.missing, (await f.propose(KEEPER, [PHOTOS], client)).body.missing, (await f.onPage(KEEPER, client)).body.missing];
+  };
+  assert.deepEqual(await said(office), [[], [], []]);
+  assert.deepEqual(await said(bar), [TOPICS, TOPICS, TOPICS], "a bar with that name is a client");
+  // With another name it is one more client from then on, and nothing of what was written changes.
+  await f.db.run("UPDATE oiksys_clients SET name='Obrador Lumbre 2' WHERE id=$1", [office]);
+  assert.deepEqual(await said(office), [TOPICS, TOPICS, TOPICS]);
+});

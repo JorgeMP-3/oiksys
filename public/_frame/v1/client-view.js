@@ -9,6 +9,7 @@ import { ago, clientPage, dayOf, leadOf } from "./client-model.js";
 import { momentOf } from "./clients-context.js";
 import { agentFace, face, glow, logo } from "./faces.js";
 import { addressOf } from "./home-model.js";
+import { isCompany } from "./known-topics.js";
 import PAGES from "./pages.js";
 import { vars } from "./set-vars.js";
 import { shot, wall } from "./wall.js";
@@ -59,7 +60,7 @@ export function clientView({ clients, data, blocks, known, offered, card, people
       ${line ? html`<p class="ok-cl-line">${line}</p>` : nothing}
       ${answer?.kind === "down" ? problemLine(T.down, html`<button type="button" @click=${() => clients.retry("card")}>${W.retry}</button>`) : nothing}
       ${deciding ? offered.list(one.id) : html`${contacts.length ? html`<ul class="ok-cl-people">${repeat(few, ({ id }) => id, (each, n) => person(each, !n, writes))}</ul>${rest("people", contacts, PEOPLE, T.lead.rest)}`
-        : ready ? html`<div class="ok-cl-none"><p>${T.empty.contacts}</p>${writes ? button({ label: T.empty.contact, click: () => card.open(one.id, "contact") }) : nothing}</div>` : nothing}
+        : ready && !isCompany(one.name) ? html`<div class="ok-cl-none"><p>${T.empty.contacts}</p>${writes ? button({ label: T.empty.contact, click: () => card.open(one.id, "contact") }) : nothing}</div>` : nothing}
       ${page.next.length || page.last.length ? html`<ul class="ok-cl-next" aria-label=${T.next.name}>${page.next.slice(0, FEW).map((next) => html`<li><a href=${next.href}><b ?data-late=${next.late}>${next.when}</b><span>${next.said}</span></a></li>`)}
         ${page.last.slice(0, 1).map((last) => html`<li class="is-last"><a href=${last.href}><span>${last.state}</span><span>${last.said}</span></a></li>`)}</ul>` : nothing}`}
     </aside>`;
