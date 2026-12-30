@@ -1,0 +1,47 @@
+#!/bin/bash
+# Takes TCP ports from one address of this machine to another address, also after a restart, with sockets of systemd.
+#
+#   sudo forward LISTEN TARGET PORT…
+#
+# For a private installation whose container cannot share its loopback with the machine that runs Tailscale Serve
+# (docs/install.md, «When Serve runs outside the container»). Repeat it with another TARGET to change where they go.
+# When LISTEN is not the loopback, only the first address of its network, which is the machine outside, may enter.
+set -euo pipefail
+units=${UNITS:-/etc/systemd/system}
+fail() { echo "$1" >&2; exit 1; }
+[ $# -ge 3 ] || fail "Usage: forward LISTEN TARGET PORT…"
+listen=$1 target=$2; shift 2
+address='^([0-9]{1,3}\.){3}[0-9]{1,3}$'
+[[ $listen =~ $address && $target =~ $address ]] || fail "Use two IPv4 addresses."
+[ "$listen" != "$target" ] || fail "The two addresses are the same."
+[ "$listen" != 0.0.0.0 ] || fail "Say one address: every one would open the ports to the network."
+for port in "$@"; do
+  [[ $port =~ ^[1-9][0-9]{3,4}$ ]] && [ "$port" -le 65535 ] || fail "Use ports from 1024 to 65535."
+done
+for port in "$@"; do
+  name=oiksys-forward-$port
+  printf '[Unit]\nDescription=OikSys, port %s from %s to %s\n[Socket]\nListenStream=%s:%s\nFreeBind=true\n[Install]\nWantedBy=sockets.target\n' \
+    "$port" "$listen" "$target" "$listen" "$port" > "$units/$name.socket"
+  printf '[Unit]\nRequires=%s.socket\n[Service]\nDynamicUser=yes\nNoNewPrivileges=yes\nExecStart=/usr/lib/systemd/systemd-socket-proxyd %s:%s\n' \
+    "$name" "$target" "$port" > "$units/$name.service"
+done
+if [[ $listen != 127.* ]]; then
+  # The other containers of the same network have nothing to do here, and could write the address of any device.
+  command -v nft > /dev/null || fail "Install nftables first."
+  printf '[Unit]\nDescription=OikSys, who reaches the forwarded ports\nBefore=sockets.target\nDefaultDependencies=no\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=%s -f %s\n[Install]\nWantedBy=sysinit.target\n' \
+    "$(command -v nft)" "$units/oiksys-forward.nft" > "$units/oiksys-forward-guard.service"
+  printf 'table inet oiksys_forward\ndelete table inet oiksys_forward\ntable inet oiksys_forward {\n  chain input {\n    type filter hook input priority filter - 10; policy accept;\n    ip daddr %s ip saddr != { %s, %s } tcp dport { %s } drop\n  }\n}\n' \
+    "$listen" "${listen%.*}.1" "$listen" "$(IFS=,; echo "$*")" > "$units/oiksys-forward.nft"
+fi
+[ -z "${UNITS:-}" ] || exit 0
+systemctl daemon-reload
+if [[ $listen != 127.* ]]; then
+  systemctl enable -q oiksys-forward-guard.service
+  systemctl restart oiksys-forward-guard.service
+fi
+for port in "$@"; do
+  systemctl stop "oiksys-forward-$port.service" 2> /dev/null || true
+  systemctl enable -q "oiksys-forward-$port.socket"
+  systemctl restart "oiksys-forward-$port.socket"
+  echo "$listen:$port -> $target:$port"
+done
