@@ -1543,7 +1543,7 @@ class Installation(unittest.TestCase):
         file.touch()
         # Every way out that the installer can start is in the image of the release.
         image = (REPO / "deploy/server/Dockerfile").read_text()
-        for program in (self.way_out.PROGRAM, self.way_out.MAIL, self.way_out.MCP):
+        for program in (self.way_out.PROGRAM, self.way_out.MAIL, self.way_out.MCP, self.way_out.BOT):
             folder = str(Path(program).parent)
             self.assertIn(f"\nCOPY {folder} {folder}\n", image)
         for args.outside, args.sign_in, reason in ((outside, None, "needsSignIn"), (None, [page], "needsAddress"), (outside, ["ftp://chat.example.test"], "onlyHttps")):
@@ -1608,6 +1608,80 @@ class Installation(unittest.TestCase):
         (self.state / "release" / self.way_out.MCP).unlink()
         with self.assertRaisesRegex(ValueError, "no way out for canales"):
             module.require_support(self.state / "release", self.site)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_bot_of_the_company_is_only_its_card_and_what_is_called_is_one_name(self, *_):
+        module, args = self.application_host()
+        text = self.way_out.TEXT
+        args.directory = REPO / "deploy/telegram"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        outside, page = "https://api.telegram.example.test", "https://t.example.test"
+        file = self.state / "release" / self.way_out.BOT
+        file.parent.mkdir(parents=True)
+        file.touch()
+        for args.outside, args.sign_in, reason in ((outside, None, "botSignIn"), (outside, [page, outside], "botSignIn"), (None, [page], "needsAddress"), (outside, ["ftp://t.example.test"], "onlyHttps")):
+            with self.subTest(reason), self.assertRaisesRegex(ValueError, re.escape(text[reason])):
+                module.prepare(self.state, "test", args)
+        # A path behind the name would be read as part of the address with the key.
+        for args.outside, args.sign_in in ((outside + "/v1", [page]), (outside, [page + "/bot"]), ("https://10.0.0.1", [page]), (outside, [outside])):
+            with self.subTest(args.outside), redirect_stdout(StringIO()), redirect_stderr(StringIO()), self.assertRaises((ValueError, StopIteration)):
+                module.prepare(self.state, "test", args)
+        args.outside, args.sign_in = outside, [page]
+        with redirect_stdout(StringIO()) as output:
+            module.prepare(self.state, "test", args)
+        said = " ".join(output.getvalue().replace("| ", "").split())
+        for line in (text["botGoes"].format(program="Telegram", address=outside, sign_in=page), text["botDoes"].format(program="Telegram"), text["botReads"], text["botKey"].format(program="Telegram"), text["botSay"].format(program="Telegram")):
+            self.assertIn(" ".join(line.split()), said)
+        module.apply(self.state, MagicMock())
+        module.configure(self.state, "test")
+        self.assertEqual(module.policy(self.site)["telegram"]["sign_in"], [page, outside])
+        service = module.read(self.state / module.OVERLAY)["services"]["app-telegram"]
+        self.assertIn(self.way_out.BOT, service["command"][-1])
+        self.assertEqual((service["environment"]["OIKSYS_OUTSIDE"], service["environment"]["OIKSYS_SIGN_IN"]), (outside, f"{page} {outside}"))
+        self.assertEqual(module.services(self.state, "telegram"), ["gateway-telegram", "app-telegram"])
+        # It has no page in the menu, and the one of its key is served all the same.
+        routes = (self.state / "routes/routes.caddy").read_text()
+        self.assertIn("import key telegram telegram\n", routes)
+        self.assertNotIn(" /telegram/*", routes)
+        manifest, current = module.read(args.directory / module.MANIFEST), module.policy(self.site)["telegram"]
+        accept = lambda **more: self.way_out.accept(manifest, None, False, self.state / "release", private_outside=False, current=current, **more)
+        self.assertEqual(accept()[0], {"outside": outside, "sign_in": [page, outside]})
+        self.assertEqual(accept(sign_in=[page])[0], accept()[0])
+        with self.assertRaisesRegex(ValueError, re.escape(text["sameAddress"])):
+            accept(sign_in=["https://other.example.test"])
+        # In a private network only the name that is called has its line.
+        folder = self.state / "private-outside/telegram"
+        folder.mkdir(parents=True)
+        (folder / "root.crt").write_bytes(b"x")
+        with patch.object(self.way_out, "certificate_digest", return_value="d"):
+            (folder / "host").write_text("api.telegram.example.test 172.17.0.1\n")
+            self.assertEqual(self.way_out.private_target(self.state, "telegram", {**current, "private_outside": True})[0], {"api.telegram.example.test": "172.17.0.1"})
+        # Another way of saying how the bot is made is read whole, and nothing else of the card can change with it.
+        other = deepcopy(manifest)
+        other["version"] = "1.1.0"
+        other["servidor"]["bot"]["steps"] = ["Abre @BotFather."]
+        self.assertIn("Abre @BotFather.", module.additions(manifest, other)[2].texts)
+        other["servidor"]["protegida"] = "/api/telegram/other"
+        with self.assertRaises(ValueError):
+            module.additions(manifest, other)
+        # Its key is still good there when it is taken out, also if nobody had linked theirs.
+        keep = self.state / self.way_out.KEEP / "telegram"
+        keep.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(keep / "accounts.db")) as db:
+            db.executescript("""CREATE TABLE bot (one INTEGER, state TEXT); CREATE TABLE registration (one INTEGER, id TEXT, client TEXT, since INTEGER); CREATE TABLE rounds (one INTEGER, at INTEGER);
+                CREATE TABLE people (email TEXT, since INTEGER, state TEXT); CREATE TABLE outside (email TEXT, at INTEGER);""")
+            db.commit()
+            left = self.state / "retired/telegram-keys"
+            self.assertEqual(self.way_out.write_left(self.state, "telegram", left), [])
+            db.execute("INSERT INTO registration VALUES (1, 'a', '{}', 0)")
+            db.commit()
+            self.assertEqual(self.way_out.write_left(self.state, "telegram", left), [text["botLeft"].format(name="telegram")])
+        with redirect_stdout(StringIO()) as output:
+            self.way_out.warn_restored(self.state)
+            self.way_out.warn_door(self.state, module.policy(self.site))
+        self.assertIn(text["botRestored"].format(name="telegram"), output.getvalue())
+        self.assertIn(text["botDoor"].format(name="Telegram", program="Telegram"), output.getvalue())
 
     def test_wrapped_package_rows_stay_marked_and_the_count_precedes_the_question(self):
         module, args = self.going_out()
