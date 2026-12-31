@@ -913,15 +913,15 @@ class Installation(unittest.TestCase):
         watch.write(watch.FOLDER, "settings.json", {"on": True, "host": "monitor.school.test"})
         calls = []
         self.setup.__globals__.update(open=mock_open(), detach=lambda: calls.append("detach"),
-                                      restore=lambda archive, announced: calls.append(("restore", announced)),
+                                      restore=lambda archive, announced, close_pages: calls.append(("restore", announced, close_pages)),
                                       report_door=lambda required: None)
         for version, announced in (("27.5.1", False), ("28.0.0", True)):
             calls.clear()
-            with patch("sys.argv", ["oiksys", "restore", "-"]), patch("subprocess.check_output", return_value=version), \
+            with patch("sys.argv", ["oiksys", "restore", "-", *(["--close-pages"] if announced else [])]), patch("subprocess.check_output", return_value=version), \
                     redirect_stdout(StringIO()), patch.object(watch, "before_restore", lambda: calls.append("notice")), \
                     patch.object(self.ops["nightly"], "received", lambda folder: calls.append("pipe")):
                 self.ops["main"]()
-            self.assertEqual(calls, (["notice"] if announced else []) + ["pipe", "detach", ("restore", announced)])
+            self.assertEqual(calls, (["notice"] if announced else []) + ["pipe", "detach", ("restore", announced, announced)])
 
     def test_the_operator_reads_each_step_while_the_operation_goes_on(self):
         self.setup.__globals__["QUIET"] = 0.3
