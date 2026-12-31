@@ -15820,6 +15820,51 @@
                       "card": {
                         "$ref": "#/components/schemas/ClientCard"
                       },
+                      "blocks": {
+                        "type": "array",
+                        "maxItems": 1,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "sources"
+                          ],
+                          "properties": {
+                            "id": {
+                              "const": "messages"
+                            },
+                            "sources": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "kind",
+                                  "endpoint"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "const": "mail"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "const": "mail"
+                                  },
+                                  "endpoint": {
+                                    "const": "/api/buzon/v1/mensajes"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
                       "contacts": {
                         "type": "array",
                         "items": {
