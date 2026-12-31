@@ -197,6 +197,35 @@ test('my clients: 503 when any reading fails, never a partial list', async t => 
   assert.equal((await f.as(ANA)).status, 503);
 });
 
+test('one permission that cannot be read is a no, and the rest of what its person has goes on', async t => {
+  const f = await bff(t, { search: true }), { c } = f, own = '/api/bff/v1/my-permissions', broken = '["not-a-client"]';
+  const spoil = (table, column, who, app) => f.db.run(`INSERT INTO ${table} VALUES ($1,$2,'leer',$3,$4,0) ON CONFLICT (${column},app,action) DO UPDATE SET clients=excluded.clients`, [who, app, broken, OWNER]);
+  const names = async () => (await f.list(ANA)).map(one => [one.name, one.directory_only === true]);
+  const may = async app => { const r = await f.as(ANA, own); assert.equal(r.status, 200); return (await r.json()).apps.find(one => one.id === app).actions.leer.clients; };
+  await f.grant(ANA, 'clientes', [c.ads, c.crm]); await f.grant(ANA, 'anuncios', [c.ads]); await f.grant(ANA, 'crm', [c.crm]);
+  assert.deepEqual(await names(), [['Ads', false], ['Crm', false]]);
+  // Of an application of which the list says nothing, of one of which it does, and of their role.
+  await spoil('permisos_persona', 'user_id', ANA, 'plane'); await spoil('permisos_rol', 'role', 'paid', 'tableros');
+  assert.deepEqual(await names(), [['Ads', false], ['Crm', false]]);
+  await spoil('permisos_persona', 'user_id', ANA, 'crm');
+  assert.deepEqual([await names(), await may('crm'), await may('anuncios')], [[['Ads', false], ['Crm', true]], [], [c.ads]]);
+  const found = async (id, words) => (await (await f.as(id, '/api/bff/v1/buscar?q=' + words)).json()).fuentes.find(one => one.fuente === 'clientes');
+  assert.deepEqual((await found(ANA, 'crm')).resultados.map(one => one.titulo), ['Crm']);
+  // Administración says which ones, of whom.
+  const store = f.server.permisosStore, owner = { id: OWNER, is_owner: true, role: 'admin', can_manage_roles: true };
+  assert.deepEqual((await store.read(owner)).body.invalid.map(one => [one.user_id ?? one.role, one.app]).sort(), [[ANA, 'crm'], [ANA, 'plane'], ['paid', 'tableros']]);
+  // Their list of clients is the limit of all: without it nobody knows whom they see, and an empty list would say that nobody.
+  await spoil('permisos_persona', 'user_id', ANA, 'clientes');
+  for (const path of [PATH, own]) { const r = await f.as(ANA, path); assert.equal(r.status, 503, path); assert.doesNotMatch(await r.text(), /cl_/); }
+  assert.equal((await found(ANA, 'crm')).estado, 'error');
+  assert.equal((await f.as(BEA)).status, 200, 'nobody else notices');
+  await f.grant(ANA, 'clientes', [c.crm]);
+  assert.deepEqual(await names(), [['Crm', true]]);
+  // The one of the role, which is the one that counts for whoever has none of their own.
+  await f.grant(ANA, 'clientes', null); await spoil('permisos_rol', 'role', 'paid', 'clientes');
+  assert.equal((await f.as(ANA)).status, 503);
+});
+
 test('my clients: ordered by lowered name by code point, then by id', async t => {
   const f = await bff(t), registry = new ClientRegistry(f.db, () => f.now), ok = async () => true;
   const ids = [];
