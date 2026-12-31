@@ -466,6 +466,29 @@ def test_missing_permissions_explain_a_change_without_offering_it_or_naming_anyo
     assert 'missing_permissions' not in discovery()['structuredContent']
 
 
+def test_a_client_that_is_not_found_is_said_as_that_and_the_one_that_was_read_by_its_whole_name(client, ask, monkeypatch):
+    operation, answers = 'appointments.next@1', []
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _: answers.pop(0))))
+
+    def read(answer, **fields):
+        answers.append(answer)
+        return rpc(client, ask.pair, 'tools/call', name='read_app', arguments={'operation': operation, **fields}).json()['result']
+
+    nobody = read(httpx.Response(404, json={'error': {'code': 'not_found'}, 'reason': 'no_client', 'name': HIDDEN}), client='la Plazuela')
+    said = nobody['structuredContent']
+    assert not nobody['isError'] and said['status'] == 'no_such_client' and 'items' not in said and HIDDEN not in str(said)
+    assert 'do not find it among their clients' in said['message'] and 'search_oiksys' in said['message'] and '«Mi perfil»' not in said['message']
+    # What is not allowed goes on being that, also from a portal of before.
+    for answer in (httpx.Response(404), httpx.Response(404, json={'error': {'code': 'not_found'}}), httpx.Response(403, json={'reason': 'no_client'})):
+        refused = read(answer, client='la Plazuela')
+        assert refused['isError'] and '«Mi perfil»' in refused['content'][0]['text']
+    empty = {'operation': operation, 'status': 'complete', 'items': []}
+    found = read(httpx.Response(200, json={**empty, 'client': 'Café de la Plazuela'}), client='la Plazuela')['structuredContent']
+    assert found['client'] == 'Café de la Plazuela' and 'Say the whole name of the client' in found['message']
+    for body in (empty, {**empty, 'client': {'name': 'x'}}):
+        assert 'client' not in read(httpx.Response(200, json=body), client='la Plazuela')['structuredContent']
+
+
 def test_what_only_lacks_the_yes_of_its_person_is_said_with_its_name_and_where(client, ask, monkeypatch):
     say = {'app': 'Telegram', 'purpose': 'Preparar un mensaje de Telegram'}
     read = {'id': 'plane-tasks.mine@1', 'purpose': 'Read', 'inputs': []}
@@ -617,5 +640,14 @@ def test_a_refused_list_says_what_the_person_can_do_and_never_which_client_is_hi
         assert said in refused(409, code='refused', reason=reason)
     assert 'already waits' in refused(409, code='already_proposed')
     assert 'in a minute' in refused(429, code='try_later') and 'tomorrow' in refused(429, code='proposal_limit')
+    # Which limit it is, and what makes room, are of the person themselves.
+    mine, theirs = refused(429, code='proposal_limit', reason='waiting_agent', waiting=10), refused(429, code='proposal_limit', reason='waiting', waiting=15)
+    assert '10 changes that you prepared' in mine and '15 changes that their agents prepared' in theirs
+    assert all('«Inicio»' in said and 'also today' in said and 'tomorrow' not in said for said in (mine, theirs))
+    day = refused(429, code='proposal_limit', reason='day')
+    assert 'tomorrow' in day and 'does not change it' in day
+    assert 'call prepare_change again' in refused(429, code='proposal_limit', reason='one_at_a_time')
+    for wrong in (None, 'ten', True, 0, -1, 1e9, [10]):
+        assert 'If the daily limit was reached' in refused(429, code='proposal_limit', reason='waiting', waiting=wrong)
     guesses = refused(429, code='too_many_names')
     assert 'ten minutes' in guesses and 'Do not try other names' in guesses and '«Inicio»' not in guesses

@@ -285,14 +285,13 @@ test("what cannot be prepared is said with its reason", { timeout: 90_000 }, asy
 });
 
 // Apart from the one before: what an agent may ask of Plane in a minute has an end (way-out.mjs), and that one comes near it.
-test("a person is not buried in lists, and what waits already is not prepared twice", { timeout: 90_000 }, async (t) => {
+test("what waits already is not prepared twice", { timeout: 90_000 }, async (t) => {
   const { company, member, b, c, agent, lists, decide } = await agency(t, start), ask = (copies) => company.prepare(agent, { item: PIECE, copies });
   const said = async (...o) => { const { status, body: { error, reason } } = await ask(...o); return [status, error?.code, reason]; };
   assert.equal((await ask([{ client: b }])).status, 200);
-  // The same one, also by its name or with the clients the other way round, waits already. Three of one connection are enough to read.
+  // The same one, also by its name or with the clients the other way round, waits already. How many fit is in appointment-proposals.test.mjs.
   assert.deepEqual(await said([{ client: "Cubiertas Benimar" }]), [409, "already_proposed", undefined]);
   for (const title of ["Uno", "Dos"]) assert.equal((await ask([{ client: b, title }])).status, 200);
-  assert.deepEqual(await said([{ client: c }]), [429, "proposal_limit", undefined]);
   assert.deepEqual((await lists()).map(({ parts }) => parts[0].items[0].title), ["Cartel de otoño", "Uno", "Dos"]);
   assert.equal((await decide(member, (await lists())[0], "discard")).body.result, "discarded");
   assert.equal((await ask([{ client: c }])).status, 200);

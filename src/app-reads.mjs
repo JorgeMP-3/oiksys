@@ -151,7 +151,8 @@ export class AppReads {
     const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id",
       [clientes.filter(id => open.has(id))]);
     if (given.client !== undefined) {
-      return [clientCalled(rows, given.client) ?? hidden()];
+      // The same names as to prepare a change. Of nobody, of two or not theirs is one answer. Here the read itself is allowed, so it can be told from what is not.
+      return [clientCalled(rows, given.client, { part: true }) ?? fail(404, "not_found", { reason: "no_client" })];
     }
     return rows.map(row => ({ ...row, project: proyectos?.[row.id] ?? null }));
   }
@@ -315,8 +316,9 @@ export class AppReads {
         [given.person_id, given.connection_id, given.program, op.id, JSON.stringify(clients.filter(one => !op.salida || one.project).map(one => one.id)), this.context.now()]);
     });
     this.check(call);
-    const noun = this.noun();
-    return noun ? { ...result, client_noun: noun } : result;
+    // With a part of the name, whose it is has to be said, also when there is nothing.
+    const noun = this.noun(), named = given.client === undefined ? {} : { client: clients[0].name };
+    return { ...result, ...named, ...(noun ? { client_noun: noun } : {}) };
   }
 }
 
