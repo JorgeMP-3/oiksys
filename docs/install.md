@@ -143,7 +143,7 @@ sudo deploy/server/forward --remove 8473        # inside the container
 
 Whoever installs can load the clients and the people at once, from two lists, instead of writing them one by one in the portal. The program first says line by line what it would do. Nothing is saved until you say yes, and **it writes to nobody**: the invitations are asked for apart, in step 5.
 
-**The real lists are personal data. Write them on the server of the company and nowhere else:** not in this repository, not in a chat, not on the machine where OikSys is developed. If the company already has them in a spreadsheet, save it as CSV there, take that file straight to the server and delete the copy.
+**The real lists are personal data. Write them on the server of the company and nowhere else:** not in this repository, not in a chat, not on the machine where OikSys is developed. If the company already has them in a spreadsheet, save it as CSV there, take the file straight to the folder of step 1 with those same names, and delete every other copy.
 
 1. **Make a folder that only root reads,** and write the clients in it. The first line names the columns. Only `Cliente` is needed. The rest is whom to call there.
 
@@ -170,7 +170,7 @@ Whoever installs can load the clients and the people at once, from two lists, in
 
    A spreadsheet does the same: one column for each word of the first line, and **Guardar como → CSV**. It can separate with semicolons or commas and write the accents in its own way. Give the column of telephones the format of text before you fill it: otherwise a spreadsheet eats the `+` or the first zero.
 
-3. **Read what would happen.** From the checkout of the release that is running, with the portal open:
+3. **Read what would happen.** From the checkout of the release that is running, with the company started:
 
    ```sh
    sudo deploy/server/oiksys fill --clients /root/listas/clientes.csv --people /root/listas/personas.csv
@@ -178,7 +178,7 @@ Whoever installs can load the clients and the people at once, from two lists, in
 
    Each line is created, is there already or is wrong. **While one is wrong nothing can be saved:** correct in the file the lines that it names and give the same order again. Either list can go alone. The clients go first, or together with the people who see them.
 
-4. **If it is what you want, type `sí`.** All of it is saved, or nothing. If something changed in OikSys while you were reading, it saves nothing and shows it again. If the connection is cut, give the same order again: what is done is not done twice.
+4. **If it is what you want, type `sí`,** with or without the accent. All of it is saved, or nothing. If something changed in OikSys while you were reading, it saves nothing and shows it again. If the connection is cut, give the same order again: what is done is not done twice.
 
 5. **Invite them when the company is ready.** Each person is already in **Administración**, under **Aún no han entrado**, with **Sin invitar todavía**. Look there at one or two, and then:
 
@@ -186,7 +186,7 @@ Whoever installs can load the clients and the people at once, from two lists, in
    sudo deploy/server/oiksys invite
    ```
 
-   It says to whom it would write and asks you to type how many they are. **A mail cannot be taken back, and its link expires in 24 hours:** do it when they can open it. To write to only one, put their address at the end, or press **Enviar la invitación** in their page.
+   It says to whom it would write and asks you to type how many they are. **A mail cannot be taken back, and its link expires in 24 hours:** do it when they can open it. To write to only one, put their address at the end, or press **Enviar la invitación** in their page. If the link of somebody expires, send another one from their page too, with **Reenviar invitación**.
 
 6. **Delete the lists** when everybody is in: `sudo rm -r /root/listas`. OikSys keeps no copy of them. In **Administración → Registro** it says when a list was loaded and how many came in, as **Quien lleva el servidor**.
 
