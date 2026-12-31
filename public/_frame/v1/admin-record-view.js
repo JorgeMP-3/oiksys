@@ -14,7 +14,7 @@ import { agentFace, face, logo } from "./faces.js";
 import { button, empty, icon, loading, problemLine } from "./work-controls.js";
 
 const r = A.record;
-const moment = (at) => longMoment(new Date(at).toISOString());
+const moment = (at) => longMoment(new Date(at).toISOString(), new Date(), data.time_zone);
 const phone = matchMedia("(max-width: 59.99rem)");
 
 export function recordOf({ admin, looks, redraw, roleName, scope, verb }) {

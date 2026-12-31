@@ -128,11 +128,13 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await page.reload();
     const lead = page.locator(".adm-log-last h2"), search = page.getByRole("searchbox", { name: "Busca en el registro" });
     await lead.filter({ hasText: "Óptica Sol" }).waitFor();
-    await page.locator(".adm-log-filters").getByText("Personas").click();
+    const people = page.locator(".adm-log-filters").getByText("Personas");
+    await people.focus();
+    await people.press("Enter");
     await search.fill("ines monica");
     await page.getByText("Nada de eso.").waitFor();
     await page.getByRole("button", { name: "Ver más antiguas" }).click();
-    await page.locator(".adm-main .ok-problem button").click();
+    await page.locator(".adm-main .ok-problem button").press("Enter");
     await page.locator(".adm-entry").filter({ hasText: "Inés" }).waitFor();
     assert.equal(await search.inputValue(), "ines monica");
     assert.equal(await page.locator(".adm-entry").count(), 1);
