@@ -157,7 +157,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
     page.on("response", r => {
       const { pathname } = new URL(r.url());
       // Nobody may read what is known of a client until somebody gives it, not even the owner: the page asks, and is told so.
-      if (r.status() >= 400 && !(r.status() === 403 && /^\/api\/bff\/v1\/clients\/cl_[0-9a-z]{26}\/(context|proposed-texts)$/.test(pathname))) failures.push([r.status(), pathname]);
+      if (r.status() >= 400 && !(r.status() === 403 && /^\/api\/bff\/v1\/clients\/cl_[0-9a-z]{26}\/(context|proposed-texts|colleagues)$/.test(pathname))) failures.push([r.status(), pathname]);
     });
     page.on("request", r => {
       const url = new URL(r.url());
@@ -210,8 +210,9 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         for (const [path, clientOf] of [["/next/", ".ok-theirs li"], ["/next/clientes/", ".ok-client"]]) {
           if (path !== "/next/") await open(path);
           await page.locator(clientOf).first().waitFor();
-          assert.equal(await page.getByText(first, { exact: true }).count(), 1);
-          assert.equal(await page.getByText(other, { exact: true }).count(), Number(owner));
+          // The one that Clientes shows first has its name in the title too.
+          assert.equal(await page.locator(clientOf).getByText(first, { exact: true }).count(), 1);
+          assert.equal(await page.locator(clientOf).getByText(other, { exact: true }).count(), Number(owner));
         }
         await open("/next/clientes/?cliente=" + client.id);
         // Who has no application of the client can still take its reference.
@@ -247,7 +248,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         await go("/equipo/?ver=puestos&abre=carpentry");
         const panel = admin.locator(".ok-panel"), dialog = admin.locator("dialog[open]");
         assert.doesNotMatch(await panel.innerText(), /Anuncios|CRM|Tableros|Recepción|Agentes|MCP/);
-        await panel.getByRole("button", { name: "Dar un permiso" }).click();
+        await panel.getByRole("button", { name: "Dar otra aplicación" }).click();
         await dialog.locator("select").selectOption({ label: "Clientes" });
         await dialog.getByLabel(added).check();
         await dialog.getByRole("button", { name: "Dar un permiso" }).click();
