@@ -199,6 +199,8 @@
   .ok-lead:not(.is-whole) { min-height: var(--stage); padding: 0.5rem var(--pad) 2.75rem; }
   .ok-lead[data-kind="panel"] { align-items: stretch; }
   .ok-lead[data-kind="panel"] > * { align-self: center; }
+  /* Beside a conversation longer than the window, its name is in sight too. */
+  .ok-lead[data-kind="panel"] > .ok-lead-say { position: sticky; top: calc(var(--ok-topbar-h) + 1rem); bottom: 2.75rem; }
   /* Its yes is in sight however long what it is about is: the words go under it. In a grid it could not leave its row. */
   .ok-lead-paper { scroll-padding-bottom: 6rem; }
   .ok-lead-paper > .ok-panel:not([data-talk]), .ok-lead-paper .ok-talk-paper.is-kept { display: flex; flex-direction: column; }
