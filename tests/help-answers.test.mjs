@@ -163,6 +163,7 @@ const FOLLOW = {
     assert.ok(x > 0.7 && y < 0.25, "at the top, on the right");
     await add.click();
     await s.page.getByLabel("Nombre del cliente").waitFor();
+    assert.equal(await add.locator("svg").count(), 1, "with its +");
     await s.go(ADMIN);
     await s.person();
   },

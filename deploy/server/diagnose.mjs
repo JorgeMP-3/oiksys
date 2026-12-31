@@ -1,6 +1,7 @@
 // Only this descriptor goes to Docker's bounded log. Never copy an exception
 // message, stack, request or the application's standard streams there.
 import { writeSync } from "node:fs";
+import "./ending.mjs";
 
 const reasons = new Map([
   ["ERR_MODULE_NOT_FOUND", "Missing module. Check imports and bundled dependencies."],
