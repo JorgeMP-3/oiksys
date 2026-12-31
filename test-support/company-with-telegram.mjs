@@ -89,7 +89,7 @@ export async function companyWithTelegram(t, options = {}) {
       return one;
     };
     const list = async (who = owner) => (await who.api(LIST)).body.proposals;
-    return { ...company, phone, wire, keep, went, between, owner, member, permit, register, link, agentOf, list, signer, keys: () => readdirSync(folder), folder, round: () => way.round(), own, post,
+    return { ...company, phone, wire, keep, went, between, owner, member, permit, register, link, agentOf, list, signer, keys: () => readdirSync(folder), folder, round: () => way.round(), restart: () => { way.stop(); way = null; }, own, post,
       prepare: (one, to, text) => post("/internal/proposals/v1/prepare", one, { operation: SAY, input: { to, text } }),
       approve: (one, given = {}, who = owner) => who.api(LIST, "POST", { id: one.id, decision: "approve", seen: one.seen, text: one.parts[0].text, ...given }),
       ended: async (id, who = owner) => { for (let n = 0; n < 160; n++) { const row = (await list(who)).find((one) => one.id === id); if (row?.state === "ended") return row.parts[0]; await new Promise((resolve) => setTimeout(resolve, 100)); } throw Error("It did not end"); },

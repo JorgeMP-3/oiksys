@@ -170,3 +170,62 @@ test("Another program that reads the same bot is said, and what comes with the k
   assert.deepEqual([mine.state, mine.account], ["linked", null]);
   assert.equal((await owner.api(BOT)).body.state, "on");
 });
+
+/** Does something once, just before the way out asks for an address that has `part`: in this test nothing else asks with `fetch` for it. */
+function meanwhile(t_, part, work) {
+  const real = globalThis.fetch, back = () => { globalThis.fetch = real; };
+  t_.after(back);
+  globalThis.fetch = async (url, given) => { if (String(url).includes(part)) { back(); await work(); } return real(url, given); };
+}
+
+test("What moves while a Telegram is being linked, or a key put, is looked at again before it is kept", { timeout: 60_000 }, async (t_) => {
+  const company = await start(), { owner, member, permit, phone, register, db } = company;
+  t_.after(company.close);
+  await permit([owner.id, "telegram", "leer"], [member.id, "telegram", "leer"]);
+  // Whoever puts the key stops having the permission while Telegram answers.
+  meanwhile(t_, "/getUpdates", () => permit([owner.id, "telegram", "leer", []]));
+  assert.equal((await register()).status, 403);
+  assert.equal(company.keys().length, 0);
+  await permit([owner.id, "telegram", "leer"]);
+  await register();
+  // Another bot is put while the first one is linking: nobody has spoken to the new one, and it could not write to them.
+  let code = await codeOf(member);
+  meanwhile(t_, "/personas/" + member.id, async () => assert.equal((await register(phone.newBot(8100000002, "OtroBot"))).status, 200));
+  phone.write(20, "/start " + code, "Mateo");
+  assert.equal(await phone.said(20), t.bot.ask);
+  assert.deepEqual([(await me(member)).state, (await me(member)).bot, company.keys().length], ["not_linked", "Avisos de Alameda", 1]);
+  // Whoever is no longer of the team, with a code in their hand and by direct request.
+  code = await codeOf(member);
+  await db.run("UPDATE local_membership SET member_type='client' WHERE user_id=$1", [member.id]);
+  phone.write(21, "/start " + code, "Mateo");
+  assert.equal(await phone.said(21), t.bot.ask);
+  for (const [address, method, body] of [[ME], [ME, "POST", {}], [ME, "DELETE"], [BOT]]) assert.equal((await member.api(address, method, body)).status, 403, method);
+  assert.equal(company.keys().length, 1);
+});
+
+test("Cut half way, nobody is linked by half: the code is asked for again, and a link that was kept stays", { timeout: 60_000 }, async (t_) => {
+  const company = await start(), { owner, member, permit, phone, register, link, restart, keep } = company;
+  t_.after(company.close);
+  await permit([owner.id, "telegram", "leer"], [member.id, "telegram", "leer"]);
+  await register();
+  const code = await codeOf(member);
+  restart();
+  assert.deepEqual([(await me(member)).state, (await me(member)).code], ["not_linked", null]);
+  phone.write(20, "/start " + code, "Mateo");
+  assert.equal(await phone.said(20), t.bot.ask);
+  // It ends between the file of the chat and its row: the round takes the file away.
+  const { prepare } = keep.db;
+  keep.db.prepare = function (sql) { if (sql.startsWith("INSERT INTO connections")) throw Error("cut"); return prepare.call(this, sql); };
+  assert.equal(await link(member, 20, "Mateo"), t.bot.ask);
+  keep.db.prepare = prepare;
+  assert.deepEqual([(await me(member)).state, company.keys().length], ["not_linked", 2]);
+  await company.round();
+  assert.equal(company.keys().length, 1);
+  assert.equal(await link(member, 20, "Mateo"), t.bot.linked("Mateo Lino"));
+  restart();
+  assert.equal((await me(member)).state, "linked");
+  // Telegram hands over again what nobody said they had: the same message a second time changes nothing.
+  phone.write(20, "/start " + code, "Mateo");
+  await soon();
+  assert.deepEqual([(await me(member)).state, company.keys().length], ["linked", 2]);
+});
