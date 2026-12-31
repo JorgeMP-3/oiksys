@@ -71,33 +71,35 @@ export default catalogue({
     lede: "{marca} estrena menú y un {home} nuevo. Aquí tienes qué cambia, qué ya no se elige y dónde está ahora cada cosa.",
     card: "Qué cambia y dónde está ahora cada cosa.",
     changesTitle: "Qué cambia",
-    // A third element says when the row is true: "search" (the session has the search box) or "views" (Views are on).
+    // A third element says when the row is true: "search" (the session has the search box).
     // Such a row comes hidden and shell.js shows it (data-ok-if).
     changes: [
-      ["Un menú corto, el de tu trabajo", "En el ordenador está arriba y en el móvil, abajo. En «{all}» ves qué pasa hoy en cada aplicación y tienes las herramientas del equipo. Pulsa tu foto para abrir {profile} o {help}."],
-      ["El menú ya no se agrupa por áreas", "Las áreas que tenía el menú se guardan, pero no se ven. Las aplicaciones de la lista siguen el orden de tu puesto o el que has elegido."],
+      ["Un menú corto, el de tu trabajo", "En el ordenador está arriba y en el móvil, abajo. En «{all}» ves qué pasa hoy en cada aplicación y tienes las herramientas del equipo."],
+      ["El menú ya no se agrupa por áreas", "La barra te lleva a {home}, {clients} y «{all}». Si administras, en el ordenador también tienes «Administración»."],
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
       ["En {home} ya no se eligen los bloques", "{home} es la misma lista para todo el equipo, y cada persona ve en ella lo suyo. Los bloques que había elegido cada una se guardan, pero no se ven."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],
       ["Hay un buscador arriba", "Encuentra {found}. Pulsa «/» en cualquier página, escribe al menos dos letras y elige con las flechas e Intro. En el móvil se abre con la lupa.", "search"],
-      ["Lo tuyo está arriba a la derecha", "Pulsa tu foto o tus iniciales: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu puesto, tus permisos y tu agente."],
+      ["Lo tuyo está arriba a la derecha", "Pulsa tu foto o tus iniciales para abrir {profile} o {help}. Ahí también puedes elegir el modo claro u oscuro y pulsar «{logout}»."],
       ["Las aplicaciones, como estaban", "{applications}"],
     ],
     // The parts of Mi perfil in the order of its page, each with a name and a description.
     profileTitle: "Qué hay en {profile}",
     profile: [
-      ["{role}", "Es la primera línea, con tu nombre. Ahí pides otro puesto o departamento, y lo confirma quien administra {marca}. No cambia tus permisos de Plane."],
-      ["{session}", "El botón está arriba, al lado de tu nombre."],
-      ["{look}", "Claro u oscuro, y los colores de tu empresa si los tiene. Se guarda en este navegador. Debajo salen los ajustes que se abren en otra aplicación."],
-      ["{views}", "Lo pones en orden. No da ni quita acceso: lo que no pongas en él sigue en «{all}».", "views"],
-      ["{permissions}", "Lo que puedes ver, editar y borrar en cada aplicación, tus clientes y tus herramientas."],
-      ["{posts}", "El menú de cada puesto y lo que puede abrir, para consultarlo."],
-      ["{plane}", "Si tu cuenta está conectada y, si no, el botón para conectarla."],
-      ["{agent}", "Cómo conectar tu Claude o tu ChatGPT con tu cuenta, los que tienes conectados, lo que se instala para tu puesto y, si lo tienes, el permiso de WhatsApp."],
-      ["{record}", "Si tienes un agente conectado, qué ha consultado de cada cliente, qué ha pedido cambiar y cómo acabó. Quien administra ve esto mismo."],
-      ["{keys}", "Si tu empresa las usa, para probar una herramienta tuya con tus datos."],
+      ["{role}", "Pulsa el puesto que aparece debajo de tu nombre para pedir un cambio. Lo confirma quien administra {marca}."],
+      ["{photo}", "Si eres del equipo, puedes poner una foto, cambiarla o volver a tus iniciales. Solo la ve el equipo."],
+      ["{look}", "Elige cómo ves {marca}. La elección se guarda solo en este navegador."],
+      ["{myNotices}", "Si tu empresa ofrece avisos, puedes recibirlos por correo o desactivarlos. Si también ofrece Telegram, puedes enlazarlo y elegirlo en vez del correo."],
       ["{secondFactor}", "Si entras con tu cuenta de {marca}, el enlace para añadir o quitar tu app de códigos o tu llave de acceso."],
-      ["{stored}", "Lo que tienes guardado, y cómo borrarlo."],
+      ["{session}", "Cierra tu sesión en este navegador. Si has conectado un agente, sigue conectado hasta que lo cortes."],
+      ["{agent}", "Conecta tu agente, elige qué le dejas leer o preparar y revisa sus propuestas. Aquí puedes cortarlo. También ves lo que se instala para tu puesto y, si lo tienes, el permiso de WhatsApp."],
+      ["{record}", "En «{seeAll}» ves qué consultó tu agente de cada cliente, qué propuso y cómo acabó."],
+      ["{permissions}", "Tus clientes, tus herramientas y lo que puedes ver, editar o borrar en cada aplicación. Aquí ves qué te da tu puesto y qué te han dado a ti."],
+      ["{posts}", "Consulta qué abre cada puesto. Si administras, está en «Administración», en «Puestos»."],
+      ["{plane}", "Comprueba si tu cuenta está conectada. Si falta conectarla, aquí puedes hacerlo."],
+      ["{keys}", "Si tu empresa las usa, crea o retira una clave para probar una herramienta con tus datos."],
+      ["{stored}", "Consulta qué datos se guardan de ti."],
+      ["{previous}", "Si quedan ajustes del portal de antes, puedes revisarlos y borrarlos juntos."],
     ],
     whereTitle: "Dónde está cada cosa",
     whereLede: "A la izquierda, dónde estaba antes; a la derecha, dónde está ahora. Cada nombre abre su página. En «{all}» solo sale lo que tú puedes abrir.",
@@ -106,7 +108,7 @@ export default catalogue({
     columns: ["Antes", "Ahora"],
     // Pages unique to this frame have no earlier address.
     fresh: "No existía",
-    own: "Tu menú",
+    own: "En la barra",
     foot: "En tu cuenta, arriba a la derecha",
     portal: "Portal",
     plane: "Desde Aplicaciones",
@@ -130,7 +132,7 @@ export default catalogue({
     denied: "Verás una página que te dice a quién pedírselo: los permisos los da quien administra {marca}. Lo que ya puedes ver y hacer está en {profile}, en «{permissions}».",
     mobileTitle: "En el móvil",
     // [before the link, the link (the written guide of Guías), after it]
-    mobile: ["Tu menú está abajo, y «{allShort}» reúne tus aplicaciones y herramientas. {marca} también se instala como una app, con su icono: los pasos están en la guía ", "Instala {marca} en tu móvil", "."],
+    mobile: ["La barra está abajo y «{allShort}» reúne tus aplicaciones y herramientas. {marca} también se instala como una app, con su icono. Sigue los pasos de la guía ", "Instala {marca} en tu móvil", "."],
     keysTitle: "Con el teclado",
     keys: [
       ["Tab", "Lo primero que encuentras es «{skip}», que te lleva a la página sin pasar por el menú."],
@@ -402,7 +404,7 @@ export default catalogue({
     failed: "El vídeo no se ha podido cargar. Cierra y vuelve a intentarlo.",
   },
   apps: {
-    pageTitle: "Aplicaciones · {marca}",
+    pageTitle: "Guía de aplicaciones · {marca}",
     // The document title of the sheet of one application ({name}), which several pages would otherwise share with
     // the page of the same name (the guides of the MCP and of Correo).
     sheetTitle: "Ficha de {name}",

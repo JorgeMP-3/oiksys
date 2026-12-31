@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { companyWithMail } from "../test-support/company-with-mail.mjs";
 import { BAKERY } from "../test-support/mail-agency.mjs";
-import { MAIL, contactEmail, morning } from "../test-support/client-messages.mjs";
+import { MAIL, contactEmail, morning, senderExamples } from "../test-support/client-messages.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS;
@@ -51,7 +51,7 @@ test("the last messages keep their place, belong to whoever looks, and distingui
       const dialog = page.getByRole("dialog");
       await dialog.waitFor();
       assert.equal(await dialog.locator(".ok-message").count(), 5);
-      assert.match(await dialog.innerText(), /Julia te escribió/);
+      assert.match(await dialog.innerText(), /sin comprobar/);
       assert.match(await dialog.innerText(), /<img>/);
       assert.equal(await dialog.locator('.ok-message-text img, a').count(), 0);
       await shot(page, "list-" + width);
@@ -114,6 +114,37 @@ test("the last messages keep their place, belong to whoever looks, and distingui
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width));
       }
       if (width !== 3440) await page.keyboard.press("Escape");
+    }
+  });
+  senderExamples(mail);
+  await on("empleado", async ({ page }) => {
+    await page.goto(url);
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      const block = page.locator(width === 390 ? ".ok-messages-phone" : width === 3440 ? ".ok-message-all" : ".ok-message-strip");
+      const first = block.locator(".ok-message").first(), failed = first.locator('.ok-message-check[data-signature="failed"]');
+      await failed.waitFor();
+      assert.equal(await failed.innerText(), "la firma no es válida");
+      assert.doesNotMatch(await first.innerText(), /Julia te escribió/);
+      assert.match(await first.innerText(), /Cambio de cuenta/);
+      for (const mode of ["light", "dark"]) {
+        await page.evaluate(to => { document.documentElement.dataset.theme = to; document.documentElement.dataset.okMode = to; }, mode);
+        await page.emulateMedia({ colorScheme: mode });
+        await failed.scrollIntoViewIfNeeded();
+        await shot(page, `signature-${width}-${mode}`);
+        assert.ok(await failed.evaluate(node => {
+          const box = node.getBoundingClientRect(), parent = node.parentElement.getBoundingClientRect();
+          return node.scrollWidth <= node.clientWidth && box.left >= parent.left && box.right <= parent.right + 1 && box.right <= innerWidth;
+        }), String(width));
+      }
+      if (width !== 3440) await block.getByRole("button", { name: /Los cinco últimos/ }).press("Enter");
+      const list = width === 3440 ? block : page.getByRole("dialog");
+      assert.deepEqual(await list.locator(".ok-message-check").allInnerTexts(),
+        ["la firma no es válida", "firma válida de cocinas-brizal.example", "sin comprobar", "sin comprobar"]);
+      if (width !== 3440) {
+        await shot(page, "signature-list-" + width);
+        await page.keyboard.press("Escape");
+      }
     }
   });
   await on("dueno", async ({ page, quiet }) => {

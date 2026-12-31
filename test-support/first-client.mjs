@@ -22,7 +22,13 @@ export async function givePermission(page, thing, clients = null, actions = []) 
   // No action brings another with it: to see it goes first, and then each one that was asked for.
   for (const name of [await line.getByRole("switch").first().innerText(), ...actions]) {
     const own = line.getByRole("switch", { name, exact: true });
-    if (await own.getAttribute("aria-checked") === "false") { await own.click(); await said(); await line.locator(`.adp-switch[aria-checked=true]`, { hasText: name }).waitFor(); }
+    if (await own.getAttribute("aria-checked") === "false") {
+      const choose = await own.getAttribute("aria-haspopup") === "dialog";
+      await own.click();
+      if (choose) await some(); else await said();
+      await line.locator(`.adp-switch[aria-checked=true]`, { hasText: name }).waitFor();
+      continue;
+    }
     if (clients) { await line.locator(".adp-switches > div", { has: page.locator(".adp-switch", { hasText: name }) }).getByRole("button", { name: "Elegir clientes" }).click(); await some(); }
   }
 }

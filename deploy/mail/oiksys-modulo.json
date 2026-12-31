@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "mail",
   "tipo": "aplicacion",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "titulo": "Buzón",
   "descripcion": "Consulta tus últimos correos con cada cliente en su ficha. Lee tu correo con tu agente, revisa lo que te prepara y envíalo desde tu buzón.",
   "ruta": "/buzon/",
@@ -72,6 +72,7 @@
       "statuses": ["complete", "incomplete", "not_connected", "reconnect", "not_allowed", "registration_expired", "try_later", "needs_confirmation", "unreachable"],
       "fields": {
         "direction": { "type": "string", "maxLength": 8 },
+        "sender_check": { "type": "string", "maxLength": 300, "nullable": true },
         "contact": { "type": "string", "maxLength": 200, "outside": true },
         "date": { "type": "date" }, "time": { "type": "time" },
         "subject": { "type": "string", "maxLength": 300, "nullable": true, "outside": true },

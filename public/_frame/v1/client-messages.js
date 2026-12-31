@@ -50,14 +50,17 @@ export function clientMessages({ read, data, draw }) {
     for (const source of sources) load(page, source);
   }
 
-  function line({ at, mine, people, about, text, opens, kind }, compact = false) {
+  function line({ at, mine, people, about, text, opens, kind, signature, sender_check }, compact = false) {
     const names = T.list(people.map(page.call)), channel = kind === "channel";
-    const who = channel ? mine ? T.wrote : T.said(names) : mine ? T.sent(names) : T.received(names);
+    const who = channel ? mine ? T.wrote : T.said(names) : mine ? T.sent(names) : names;
+    // An address match is not proof of authorship. Older versions of Buzón gave no verdict.
+    const check = !mine && !channel ? sender_check || T.unchecked : null;
     const when = T.date(onDay(dayOf(at, zone), dayOf(Date.now(), zone)), clock.format(new Date(at)));
     const time = html`<time datetime=${at}>${when}</time>`;
     const go = channel ? channelLink(opens) && T.slack : link(opens) ? opens.exact ? T.open : T.mailbox : null;
     const body = html`${face(mine ? data.person : { name: people[0] })}
-      <span class="ok-message-words"><span><b>${who}</b> ${time}</span>
+      <span class="ok-message-words"><span class="ok-message-author"><b>${who}</b>
+        ${check ? html`<span class="ok-message-check" data-signature=${signature ?? "unknown"}>${check}</span>` : nothing}${time}</span>
         <span class="ok-message-text"><bdi><b>${about}</b></bdi> ${about && text ? "·" : ""} <bdi>${text}</bdi></span></span>
       ${compact ? nothing : html`<span class="ok-message-when">${time}${go ? html`<u>${go}</u>` : nothing}${icon(channel ? "chat" : "mail")}</span>`}`;
     return !go || compact ? html`<span class="ok-message" ?data-mine=${mine}>${body}</span>`

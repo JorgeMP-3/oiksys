@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { after, test } from "node:test";
-import { companyWithMail, registerGoogle } from "../test-support/company-with-mail.mjs";
+import { companyWithMail, READ, registerGoogle } from "../test-support/company-with-mail.mjs";
 import { BAKERY, HIDDEN, OTHER } from "../test-support/mail-agency.mjs";
-import { MAIL, RECENT, contactEmail, morning, name } from "../test-support/client-messages.mjs";
+import { MAIL, RECENT, contactEmail, morning, name, senderExamples } from "../test-support/client-messages.mjs";
 
 const start = await companyWithMail({ after });
 test("the card and the agent see the same personal exchange, with a separate consent and never the shared mailbox", async t => {
@@ -13,8 +13,8 @@ test("the card and the agent see the same personal exchange, with a separate con
   const result = await read(), messages = result.body.messages;
   assert.equal(result.status, 200);
   assert.deepEqual(messages.map(({ at, ...line }) => line), [
-    { mine: true, people: ["Julia Brizal"], about: "Los carteles", text: "Podemos ir el lunes a las diez.", opens: null },
-    { mine: false, people: ["Julia Brizal"], about: "Los carteles", text: "La hora del viernes no nos va bien.", opens: null },
+    { mine: true, people: ["Julia Brizal"], about: "Los carteles", text: "Podemos ir el lunes a las diez.", opens: null, signature: null, sender_check: null },
+    { mine: false, people: ["Julia Brizal"], about: "Los carteles", text: "La hora del viernes no nos va bien.", opens: null, signature: "unknown", sender_check: "sin comprobar" },
   ]);
   assert.ok(messages[0].at > messages[1].at);
   assert.deepEqual((await card(owner)).body.blocks, (await card()).body.blocks);
@@ -53,11 +53,43 @@ test("the card and the agent see the same personal exchange, with a separate con
   assert.equal((await owner.api(key + "sign-in", "PUT", { code: back.get("code"), state: back.get("state"), secret })).status, 200);
   const googleRows = (await read(owner)).body.messages;
   assert.equal(googleRows.length, 1);
+  assert.equal(googleRows[0].sender_check, "sin comprobar");
   assert.equal(googleRows[0].opens.exact, true);
   assert.match(googleRows[0].opens.href, /^https:\/\/mail\.google\.com\/mail\/#all\/m-l1$/);
   const items = (await agent(name, other)).body.items;
+  assert.equal(items[0].sender_check, "sin comprobar");
   assert.deepEqual(items.map(row => row.open), [googleRows[0].opens.href]);
   assert.equal((await read()).body.messages.length, 2);
+});
+
+test("the card and both agent reads keep the receiver's verdict separate from the sender's claims", async t => {
+  const { mail, mine, ask, consent, agent, read, db } = await morning(t, start);
+  senderExamples(mail);
+  await consent();
+  const card = (await read()).body.messages, recent = (await agent()).body.items;
+  const old = (await ask(mine, { operation: READ, who: contactEmail })).body.items;
+  const checks = ["la firma no es válida", "firma válida de cocinas-brizal.example", "sin comprobar", null, "sin comprobar"];
+  assert.deepEqual(card.map(row => row.signature), ["failed", "passed", "unknown", null, "unknown"]);
+  assert.deepEqual(card.map(row => row.sender_check), checks);
+  assert.deepEqual(recent.map(row => row.sender_check), checks);
+  // The older read includes shared mail. Compare only the three letters above, by subject.
+  for (const { about, sender_check } of card.slice(0, 3)) {
+    assert.equal(old.find(row => row.written_outside.subject === about).sender_check, sender_check);
+  }
+  assert.match(recent[0].written_outside.text, /OikSys lo ha comprobado/);
+  assert.doesNotMatch(JSON.stringify([card, recent]), /Authentication-Results|dkim=|dmarc=|localhost|elsewhere\.test/);
+
+  // A grant for the 1.8 output does not silently allow the extra field. The inbox read keeps its grant.
+  const { version, ordered } = await import("../src/app-reads.mjs"), { INSTALLED } = await import("../src/modules.mjs");
+  const { manifest, outside, readInstances } = INSTALLED.get("mail");
+  const before = structuredClone(manifest.agent_operations.find(op => op.id === "mail.recent"));
+  delete before.output.fields.sender_check;
+  const stamp = version([readInstances[RECENT], ordered(before), outside]);
+  await db.run("UPDATE oiksys_app_read_grants SET stamp=$1 WHERE operation=$2", [stamp, RECENT]);
+  assert.equal((await agent()).status, 404);
+  assert.equal((await ask(mine, { operation: READ, who: contactEmail })).status, 200);
+  await consent();
+  assert.equal((await agent()).body.items[0].sender_check, checks[0]);
 });
 
 test("the last five are bounded by date, and moving a contact or withdrawing permission during a fetch stops the answer", async t => {
