@@ -40,11 +40,13 @@
           "say": { "types": "public_channel,private_channel", "exclude_archived": true, "limit": 200 },
           "list": "result",
           "prose": {
-            "count": ["## My Channels (showing {count} of {} total)", "## My Channels (showing {count}, {})"],
+            "count": ["## My Channels (showing {count} of {total} total)", "## My Channels (showing {count}, {})"],
             "row": ["### #{name}"],
             "then": ["- **ID:** {id}"],
-            "more": "Pagination: More results available"
+            "more": "Pagination: More results available. Use cursor: \"{next}\"",
+            "end": "Pagination: No more results"
           },
+          "next": "cursor",
           "id": "id",
           "name": "name"
         },
@@ -55,7 +57,7 @@
           "list": "messages",
           "prose": {
             "before": ["Channel: #{} ({})"],
-            "row": ["=== Message from {name} <{}> ({}) at {} ===", "=== Message from {name} ({}) at {} ==="],
+            "row": ["=== Message from {name} <{}> (U{}) at {} ===", "=== Message from {name} <{}> (W{}) at {} ===", "=== Message from {name} ({}) at {} ==="],
             "then": ["Message TS: {at}"],
             "quoted": "> ",
             "also": ["Files: ", "Thread: ", "Reactions: "]
@@ -91,11 +93,13 @@
           "say": { "types": "public_channel,private_channel", "exclude_archived": true, "limit": 200 },
           "list": "result",
           "prose": {
-            "count": ["## My Channels (showing {count} of {} total)", "## My Channels (showing {count}, {})"],
+            "count": ["## My Channels (showing {count} of {total} total)", "## My Channels (showing {count}, {})"],
             "row": ["### #{name}"],
             "then": ["- **ID:** {id}"],
-            "more": "Pagination: More results available"
+            "more": "Pagination: More results available. Use cursor: \"{next}\"",
+            "end": "Pagination: No more results"
           },
+          "next": "cursor",
           "id": "id",
           "name": "name"
         },

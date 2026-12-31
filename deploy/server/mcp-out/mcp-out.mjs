@@ -15,6 +15,8 @@ const no = (status, code) => { throw new Refused(status, code); };
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, B64 = /^[A-Za-z0-9_-]{43}$/, KEY = /^[\x21-\x7e]{1,4096}$/;
 const DAY = 86400_000, MINUTE = 60_000, PER_MINUTE = 20, SIGNING_IN = 10 * MINUTE, BEGUN = 5;
+/** How many times the program is asked for its places, page after page. */
+const PAGES = 5;
 const TIMES = { portal: 3000, sign: 8000, work: 9000 };
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
 const FILES = ["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name, TYPES[name.split(".").at(-1)], readFileSync(new URL(name, import.meta.url), "utf8")]);
@@ -39,6 +41,8 @@ const anyOf = (...keys) => (text) => { const copied = bare(text); return keys.so
 const pick = (from, path) => path.split(".").reduce((at, name) => (at !== null && typeof at === "object" && Object.hasOwn(at, name) ? at[name] : undefined), from);
 /** The words of a name, without accents, capitals or the signs that a place has in its name. */
 const plain = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
+/** The same name, with its accents and its signs. Only the `#` in front and the capitals do not count. */
+const written = (text) => text.normalize("NFC").trim().replace(/^#/, "").toLowerCase();
 const momentOf = (value) => { const at = /^\d{10}(?:\.\d{1,9})?$/.test(String(value)) ? Number(value) * 1000 : typeof value === "string" && /(?:Z|[+-]\d\d:?\d\d)$/.test(value) ? Date.parse(value) : NaN; return Number.isFinite(at) ? at : null; };
 /** The day and the hour in the zone of the company, which the installer gives to each container. */
 const when = (ms) => { const at = new Date(ms), two = (n) => String(n).padStart(2, "0"); return { date: `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`, time: `${two(at.getHours())}:${two(at.getMinutes())}` }; };
@@ -219,28 +223,35 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
   function look(found) { for (const name of keep.saw(found, names)) keep.note(null, "action_changed", name); }
   /** The rows of an answer, and whether the program says that it has more. They are in a list, or in a text that the card says how to read. */
   function rowsOf(said, { action, list, prose, more }) {
-    const found = pick(said, list), { rows, more: left } = prose ? readers.get(prose)(found) ?? {} : { rows: found, more: more ? Boolean(pick(said, more)) : false };
+    const found = pick(said, list), { rows, more: left, next = null } = prose ? readers.get(prose)(found) ?? {} : { rows: found, more: more ? Boolean(pick(said, more)) : false };
     if (prose && !rows) {
       const line = JSON.stringify({ not_understood: action, fields: Object.keys(said ?? {}).filter((name) => /^[a-z_]{1,40}$/.test(name)).slice(0, 12), layout: typeof found === "string" ? layoutOf(found, prose) : null });
       if (told.get(action) !== line) { told.set(action, line); tell(line); }
     }
     if (!Array.isArray(rows) || !rows.every((row) => row && typeof row === "object")) throw new Failure("unreachable");
-    return { rows, more: left };
+    return { rows, more: left, next };
   }
-  /** The places of this person, as the program calls them, among which `find` looks. */
-  async function placesOf(call, find, where) {
-    const { rows, more } = rowsOf(await call(find.action, filled(find.say, { where })), find);
-    return { more, all: rows.flatMap((row) => {
-      const key = pick(row, find.id), called = cleaned(pick(row, find.name), 200)?.text;
-      return ["string", "number"].includes(typeof key) && String(key).length <= 200 && called ? [{ id: key, name: called }] : [];
-    }) };
+  /** The places of this person, as the program calls them, among which `find` looks: page after page, until there are no more or until the one that is `sought`. `more`: some have not come. */
+  async function placesOf(call, find, where, sought = () => false) {
+    const all = new Map();
+    for (let page = 0, from = null; page < PAGES; page++) {
+      const { rows, more, next } = rowsOf(await call(find.action, { ...filled(find.say, { where }), ...(from === null ? {} : { [find.next]: from }) }), find);
+      for (const row of rows) {
+        const key = pick(row, find.id), called = cleaned(pick(row, find.name), 200)?.text;
+        // A place may move from one page to the next one while they are asked for.
+        if (["string", "number"].includes(typeof key) && String(key).length <= 200 && called) all.set(JSON.stringify([key, called]), { id: key, name: called });
+      }
+      if (!more || [...all.values()].some(sought)) return { more, all: [...all.values()] };
+      if (next === null || next === from) break;
+      from = next;
+    }
+    return { more: true, all: [...all.values()] };
   }
-  /** The place that a person means: the one with that whole name, or the only one that has those words. With places that have not come, only the whole name says which one. */
+  /** The place that a person means: the one with that whole name, or the only one that has those words. If some have not come, one of them may be called almost the same: only the name as it is written says which one. */
   async function placeOf(call, find, where) {
-    const { all, more } = await placesOf(call, find, where), asked = plain(where), whole = all.filter((one) => plain(one.name) === asked);
-    const fit = !asked ? [] : whole.length ? whole : all.filter((one) => ` ${plain(one.name)} `.includes(` ${asked} `));
-    if (asked && more && !whole.length) throw new Failure("several");
-    if (fit.length !== 1) throw new Failure(fit.length ? "several" : "no_match");
+    const { all, more } = await placesOf(call, find, where), asked = plain(where), whole = all.filter((one) => (more ? written(one.name) === written(where) : plain(one.name) === asked));
+    const fit = !asked ? [] : whole.length || more ? whole : all.filter((one) => ` ${plain(one.name)} `.includes(` ${asked} `));
+    if (fit.length !== 1) throw new Failure(fit.length || asked && more ? "several" : "no_match");
     return fit[0];
   }
   const actionsOf = (op) => [op.mcp.find, op.mcp.read ?? op.mcp.send].map(({ action }) => action);
@@ -321,7 +332,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     try {
       await inside(one, actionsOf(op), within(closed, wait.work), async (call) => {
         // Their yes was for a place with that name. If it is called another way or is not theirs any more, it is not what they read.
-        if (!(await placesOf(call, op.mcp.find, place.name)).all.some((now_) => now_.id === place.id && now_.name === place.name)) no(409, "changed");
+        const still = (one_) => one_.id === place.id && one_.name === place.name;
+        if (!(await placesOf(call, op.mcp.find, place.name, still)).all.some(still)) no(409, "changed");
         const fresh = await live(pass);
         if (fresh.agents_generation !== generation || JSON.stringify(fresh.approval) !== JSON.stringify(approval) || closed.aborted) no(403, "forbidden");
         if (!same(one)) no(409, "changed");
