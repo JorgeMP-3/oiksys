@@ -110,3 +110,26 @@ test("legacy linking refuses a reviewed bundle unless it is the active publicati
   const result = run(); assert.equal(result.status, 0, result.stderr);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM permisos_herramientas_rol"))[0].n, 1);
 });
+
+test("the command of the registry does not take another list of clients for a tool that already has one", { skip: !process.env.OIKSYS_TEST_PG_URL && "requires real Postgres" }, async t => {
+  const { spawnSync } = await import("node:child_process");
+  const { join } = await import("node:path");
+  const { writeFile } = await import("node:fs/promises");
+  const { tempDir } = await import("../test-support/tmp.mjs");
+  const { toolManifest, publishTool } = await import("../test-support/tools.mjs");
+  const db = await testDb(t), root = await tempDir(t, "tool-lists-"), passwordFile = join(root, "password");
+  const pg = new URL(process.env.OIKSYS_TEST_PG_URL), [{ name }] = await db.query("SELECT current_database() AS name");
+  await writeFile(passwordFile, decodeURIComponent(pg.password), { mode: 0o600 });
+  const env = { ...process.env, OIKSYS_BFF_HERRAMIENTAS_DIR: root, OIKSYS_BFF_HERRAMIENTAS_B2: "1", OIKSYS_PG_HOST: pg.hostname, OIKSYS_PG_PORT: pg.port,
+    OIKSYS_PG_DATABASE: name, OIKSYS_PG_USER: pg.username, OIKSYS_PG_PASSWORD_FILE: passwordFile };
+  const register = async (version, list, id = "") => {
+    await publishTool(root, toolManifest("libreta", { version, tipo: "modulo-completo", servidor: { memoria_mb: 64 },
+      datos_propios: { base: "postgres", que: "Notas", datos_personales: false, retencion_dias: 30, alcance: "cliente", clientes_de: list } }));
+    return spawnSync(process.execPath, ["src/tool-registry-cli.mjs", "register", "libreta", version, id], { env, encoding: "utf8" });
+  };
+  const first = await register("1.0.0", "anuncios"), id = first.stdout.trim();
+  assert.equal(first.status, 0, first.stderr);
+  assert.match((await register("1.1.0", "clientes", id)).stderr, /client_list_changed/);
+  assert.equal((await register("1.2.0", "anuncios", id)).stdout.trim(), id);
+  assert.deepEqual((await db.query("SELECT version FROM tool_bundles ORDER BY version")).map(row => row.version), ["1.0.0", "1.2.0"]);
+});
