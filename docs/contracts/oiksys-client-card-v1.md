@@ -90,6 +90,37 @@ Writing answers 200 with `{"schema_version", "card"}` or `{"schema_version", "co
 | 409 `version_conflict`, with `version` | There is a later version. Read it again before writing |
 | 503 | It cannot be read or kept. It never means that there is nothing |
 
+## Giving a person this client from its page
+
+The first steps of a client use the ordinary card and context writes above. A separate read and write let a person who already
+administers permissions and sees that client change one assignment in [the permission store](oiksys-permisos-v1.md). Both use
+the portal session and accept no query. The write requires the same origin and CSRF header as the card.
+
+`GET /api/bff/v1/clients/<client>/sharing` returns the current permission version, the client and the other active people of
+the team. It excludes guests and disabled people. `created_by_me_at` is the creation time only if this person created the client,
+otherwise `null`. The page omits this entire section when the read is unavailable.
+
+```json
+{"schema_version":"oiksys.client-sharing.v1","client":{"id":"cl_…","name":"Panadería Calamiga"},
+ "created_by_me_at":null,"version":19,
+ "people":[{"id":"<uuid>","display_name":"Marta Gil","role":null,"inherited":true,"sees":false,"all":false,"editable":true}]}
+```
+
+- `sees` is the person's effective `clientes · leer` for this client. Each application and the texts still have their own permissions.
+- `all` means every client including future ones. Such a person is always read-only here. `inherited` means no personal exception for this action.
+- `editable` also requires a usable display name, a readable assignment and the same authority over that person as in Administración.
+
+`PUT /api/bff/v1/clients/<client>/sharing` takes exactly
+`{"version","user_id","display_name","role","client_name","give","inherit"}`. Send the version and names just read.
+`give` is a boolean, the new value of `sees`. The server derives the personal exception by adding or removing only this client.
+When undoing a change to an inherited assignment, set `inherit: true` to restore the role only if its current list exactly matches
+the result. Otherwise send `false`. A success returns `{"schema_version":"oiksys.client-sharing.v1","version":20}`.
+The check under the permission lock, audit, version and removal record are those of Administración.
+
+A malformed request gives 400, an unauthorized change 403, a hidden or archived client 404. A change to the names, version,
+assignment or role, including an already applied change, gives 409. Read again before another decision. A change to a grant
+for all clients is available only in Administración.
+
 ## For the agent of a person
 
 It gets the line and the contacts with [what is known of the client](oiksys-context-v1.md#for-the-agent-of-a-person), in the same answer

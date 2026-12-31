@@ -5,6 +5,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-work.js";
 import K from "./es-context.js";
 import C from "./es-client.js";
+import { firstTitle } from "./client-first.js";
 import { isCompany } from "./known-topics.js";
 import { callsOf, marked, says, wordsOf } from "./client-model.js";
 import { face, glow } from "./faces.js";
@@ -57,10 +58,12 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     const now = found(text.id, text, words), { confirmed, last_confirmed: last, may = {} } = text, doing = context.busy(text.id), problem = context.problem(text.id);
     if (now.title !== text.title && !words.length && link.has("corregir") && text.may?.edit) corrects = () => context.write(client, text);
     const why = problem && (typeof K.acted[problem.kind] === "string" ? K.acted[problem.kind] : (K.acted[problem.kind] ?? K.acted.down)[problem.action]);
+    // The automatic title of a first note is already its first words. A search keeps the original character positions.
+    const body = typeof now.text === "string" && text.title === firstTitle(text.text) ? now.text.slice(text.title.length).trimStart() : now.text;
     const quietly = [may.edit && !own && { id: "edit", label: K.acts.edit, run: () => context.write(client, text) }, may.delete && { id: "remove", label: K.acts.remove, run: () => remove(client, text) }].filter(Boolean);
     return html`<li class="ok-known" aria-labelledby="ok-k-${text.id}" aria-busy=${doing ? "true" : nothing}>
       <header><h4 id="ok-k-${text.id}" tabindex="-1">${now.title}</h4>${quietly.length && !doing ? menu({ title: text.title, items: quietly, trigger: { label: `${T.more}: ${text.title}`, icon: "dots", only: true, variant: "quiet" } }) : nothing}</header>
-      <p class="ok-known-text">${now.text}</p>
+      ${body ? html`<p class="ok-known-text">${body}</p>` : nothing}
       ${source(text)}
       ${asked.under(text, client)}${answers}
       ${last ? box(K.before, found(text.id, { ...last, title: last.title === text.title ? "" : last.title }), K.confirmed(whoOf(last.confirmed?.by), when(last.confirmed?.at))) : nothing}
@@ -125,7 +128,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     </form>`;
   }
 
-  function column(answer, client, extra = nothing) {
+  function column(answer, client, extra = nothing, firstWriter = null) {
     link = new URLSearchParams(location.search);
     const top = html`<h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>`;
     if (answer.kind === "denied") return html`<div class="ok-cl-scroll">${top}${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}</div>`;
@@ -140,8 +143,8 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     const after = html`${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
       ${asked.own(client)}
       ${asks && !(office && words.length && !shown.length) ? html`<div class="ok-known-do">${asks}</div>` : nothing}
-      ${asked.alone(client)}
-      ${offered.missing(client)}
+      ${firstWriter ? nothing : asked.alone(client)}
+      ${firstWriter ? nothing : offered.missing(client)}
       ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}
       ${agentLine(client, texts.length > 0)}`;
     if (office) {
@@ -172,7 +175,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
       ${words.length && !shown.length ? html`<p class="ok-cl-nothing" role="status">${C.known.none(find.words.trim())}${writes ? " " + C.known.write : ""}</p>` : nothing}
       ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
       ${after}</div>
-    ${writes ? writing(client, first) : nothing}`;
+    ${writes ? firstWriter ?? writing(client, first) : nothing}`;
   }
 
   // ── The questions ──
@@ -245,5 +248,5 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     const { top = 0, bottom = 0 } = seen?.getBoundingClientRect() ?? {};
     if (seen && (top < HEAD || bottom > innerHeight - HEAD)) seen.scrollIntoView({ block: long ? "end" : "center" });
   }
-  return { column, follow, opened: () => { order = null; find = { client: null, words: "" }; } };
+  return { column, follow, why, agentLine, opened: () => { order = null; find = { client: null, words: "" }; } };
 }

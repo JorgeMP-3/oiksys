@@ -97,11 +97,11 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
     set();
   }
   /** Saves it as the one of a window is saved, with no window: what is wrong is said beside it. */
-  function noteSave(client, sure) {
+  function noteSave(client, sure, notice) {
     const half = newOf(client);
     if (!half || half.saving) return;
     open = { client, id: half.id, here: true };
-    return save(sure);
+    return save(sure, notice);
   }
   /** It goes on where it was: what was half written whose text is gone has only this way. */
   function resume(client, id) { if (!halves(client).has(id)) return; open = { client, id }; keep(client); compare(client, halves(client).get(id)); set(); }
@@ -192,7 +192,7 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
     return twice ? { problem: { kind: "unread" } } : put(client, half, what, last.version, true);
   }
   /** `sure`: they may confirm it too, and have asked for both with one press. What somebody else wrote meanwhile stops it: it is saved, and waits. */
-  async function save(sure = false) {
+  async function save(sure = false, notice) {
     const { client, id } = open ?? {}, half = open && halves(client).get(id), both = sure && Boolean(half) && !careful(half);
     if (!half || half.saving) return;
     const what = asKept(half), lacks = !what.title ? "noTitle" : what.title.length > MAX_TITLE ? "longTitle" : !what.text ? "noText" : what.text.length > MAX_TEXT ? "longText" : null;
@@ -205,7 +205,8 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
       eyes = "ok-k-" + id;
       // The version that has just been kept, and no other: with one of somebody else over it, the server says no.
       if (both && !text.confirmed && !busy.has(id)) return confirm(client, text, true);
-      tell("written", text.title, client);
+      if (notice) tell("written", "", client, notice);
+      else tell("written", text.title, client);
       set();
       return again;
     }

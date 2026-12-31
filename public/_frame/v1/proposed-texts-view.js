@@ -206,5 +206,5 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
     event.preventDefault();
     go(true);
   });
-  return { wholeTeam: (client) => proposed.of(client).wholeTeam === true, stage, list, here, going, missing, follow, deciding, waits: (client) => Boolean(proposed.of(client).waiting?.length) };
+  return { review: () => go(true), wholeTeam: (client) => proposed.of(client).wholeTeam === true, stage, list, here, going, missing, follow, deciding, waits: (client) => Boolean(proposed.of(client).waiting?.length) };
 }
