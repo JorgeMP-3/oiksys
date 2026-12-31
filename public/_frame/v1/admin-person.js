@@ -208,7 +208,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
       const by = who(entry);
       if (entry.kind === "rol") return P.did.role(by, roleName(entry.after));
       if (entry.kind === "membresia") return P.did.type[entry.after]?.(by) ?? A.record.other(by, entry.action, firstOf(one));
-      if (entry.kind !== "permiso") return A.record.verbs[entry.action] ? `${by} ${A.record.verbs[entry.action]} ${firstOf(one)}` : A.record.other(by, entry.action, firstOf(one));
+      if (entry.kind !== "permiso") return Object.hasOwn(A.record.verbs, entry.action) ? A.record.said(by, A.record.verbs[entry.action], firstOf(one)) : A.record.other(by, entry.action, firstOf(one));
       const thing = thingOf(permits, entry.app) ?? { id: entry.app, label: entry.app, names: {}, actions: [] };
       if (entry.app === LIST) {
         const at = entry.at, set = (value) => { const given = value ?? role; return clients.filter(({ id, since }) => (given === "*" ? !since || since <= at : given.some((each) => (permits.owners.get(each) ?? each) === id))); }, was = set(entry.before), now = set(entry.after), lost = was.filter((each) => !now.includes(each)), got = now.filter((each) => !was.includes(each));
