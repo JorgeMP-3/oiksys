@@ -10,11 +10,18 @@ const textOf = (value) => {
   return value.trim();
 };
 
+/** What the page read: it is compared as it comes, and never stored. */
+const readAs = (value) => {
+  if (typeof value !== 'string') throw new ApiError(400, 'invalid_request');
+  return value;
+};
+
 // The server of the module. The simulator and OikSys give it a database, the key of the identity and the address that
 // answers which clients the person sees. `devkit comprobar` tries the isolation through GET /notes, which answers
 // { notes: [{ id, text }] }, and POST /notes, which takes { text } and answers { id, text }: keep both routes, also when
 // the module does something else. PUT /notes/<id> changes one, { text, before }, only if it still says `before`, so that
-// nobody undoes what another has just changed. DELETE takes it away. src/records.ts uses all of them.
+// nobody undoes what another has just changed. DELETE takes it away, { before }, on the same condition. src/records.ts uses all
+// of them.
 export async function start({ db, manifest, identity, meUrl, port = 0, host = '127.0.0.1' }) {
   const directory = fileURLToPath(new URL('../migrations/', import.meta.url));
   await migrate(db, directory);
@@ -42,17 +49,13 @@ export async function start({ db, manifest, identity, meUrl, port = 0, host = '1
       return { status: 201, body: note };
     }
     const match = route.match(/^\/notes\/([0-9a-f-]{36})$/);
-    if (match && req.method === 'PUT') {
-      const asked = await readJson(req), text = textOf(asked?.text), before = textOf(asked.before);
-      const changed = await db.query('UPDATE notes SET text = $3 WHERE owner = $1 AND id = $2 AND text = $4 RETURNING id, text', [owner, match[1], text, before]);
-      if (changed.rows.length) return { body: changed.rows[0] };
-      const there = await db.query('SELECT id FROM notes WHERE owner = $1 AND id = $2', [owner, match[1]]);
+    if (match && ['PUT', 'DELETE'].includes(req.method)) {
+      const asked = await readJson(req), before = readAs(asked?.before), here = [owner, match[1], before];
+      const { rows } = req.method === 'PUT' ? await db.query('UPDATE notes SET text = $4 WHERE owner = $1 AND id = $2 AND text = $3 RETURNING id, text', [...here, textOf(asked.text)])
+        : await db.query('DELETE FROM notes WHERE owner = $1 AND id = $2 AND text = $3 RETURNING id', here);
+      if (rows.length) return { body: req.method === 'PUT' ? rows[0] : { ok: true } };
+      const there = await db.query('SELECT id FROM notes WHERE owner = $1 AND id = $2', here.slice(0, 2));
       throw there.rows.length ? new ApiError(409, 'changed_meanwhile') : new ApiError(404, 'not_found');
-    }
-    if (match && req.method === 'DELETE') {
-      const removed = await db.query('DELETE FROM notes WHERE owner = $1 AND id = $2 RETURNING id', [owner, match[1]]);
-      if (!removed.rows.length) throw new ApiError(404, 'not_found');
-      return { body: { ok: true } };
     }
     throw new ApiError(404, 'not_found');
   } });

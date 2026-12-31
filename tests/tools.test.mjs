@@ -16,7 +16,7 @@ import { CSP } from "../src/serve.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { ANA, BEA, GUEST, toolManifest, publishTool, activateVersion, catalogueSnapshot, bff, SHADOW_ROOTS, attachToolFixtures } from "../test-support/tools.mjs";
+import { ANA, BEA, GUEST, OWNER, toolManifest, publishTool, activateVersion, catalogueSnapshot, bff, SHADOW_ROOTS, attachToolFixtures } from "../test-support/tools.mjs";
 const APP_ORIGIN = "https://oiksys.example";
 
 test("manifest: only oiksys-modulo.v1 of a light tool, with no extra fields or repeated ids", () => {
@@ -548,7 +548,7 @@ test("BFF with the flag: filtered menu, page with the box, document with session
   assert.equal(js.status, 200);
   assert.equal(js.headers.get("reporting-endpoints"), 'csp="/api/bff/v1/csp-informes"');
   assert.equal(js.headers.get("access-control-allow-origin"), "*");
-  assert.equal(js.headers.get("content-security-policy"), "default-src 'none'; sandbox; report-uri /api/bff/v1/csp-informes");
+  assert.equal(js.headers.get("content-security-policy"), "default-src 'none'; sandbox; report-uri /api/bff/v1/csp-informes?m");
   assert.equal(js.headers.get("x-content-type-options"), "nosniff");
   assert.equal(js.headers.get("cache-control"), "public, max-age=31536000, immutable");
   assert.equal(js.headers.get("content-type"), "text/javascript; charset=utf-8");
@@ -556,6 +556,37 @@ test("BFF with the flag: filtered menu, page with the box, document with session
   for (const path of ["/m/resumen/oiksys-modulo.json", "/m/resumen/..%2F0.1.0%2Findex.html", "/m/resumen/%2e%2e/%2e%2e/etc/passwd", "/m/RESUMEN/", "/m/api/", "/m//", "/m/"])
     assert.equal((await request(path, ana)).status, 404, path);
   assert.equal((await request("/m/resumen/assets/app-AbCd1234.js", ana, { method: "POST" })).status, 405);
+});
+
+test("what is refused to a page of a tool reaches whoever administers as the rule alone, wherever the page says that it is", async t => {
+  const { toolsRoot: root, signIn, request } = await bff(t, { permission: async () => true });
+  await publishTool(root, toolManifest("resumen"));
+  const ana = await signIn(ANA), owner = await signIn(OWNER), names = "486f74656c";
+  const framed = { headers: { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" } };
+  const told = async () => (await request("/api/admin/csp-informes", owner)).json();
+  // As the browser does it: to the address of the policy of that answer, in the two forms there are.
+  const refuse = async (path, options, rule, page, blocked = `https://${names}.elsewhere.example`) => {
+    const policy = (await request(path, ana, options)).headers.get("content-security-policy"), to = /report-uri ([^;]+)/.exec(policy)[1];
+    const post = (type, body) => request(to, null, { method: "POST", headers: { "content-type": type, origin: "null" }, body: JSON.stringify(body) });
+    assert.equal((await post("application/csp-report", { "csp-report": { "document-uri": PUBLIC_ORIGIN + page, "effective-directive": rule, "blocked-uri": blocked + "/a" } })).status, 200, path);
+    assert.equal((await post("application/csp-report", { type: "csp-violation", body: { documentURL: PUBLIC_ORIGIN + page, effectiveDirective: rule, blockedURL: blocked + "/a" } })).status, 200, path);
+  };
+  const document = "/m/resumen/index.html";
+  await refuse("/m/resumen/", {}, "frame-src", "/m/resumen/");
+  await refuse(document, framed, "img-src", document);
+  // A page in the frame can change its own address, and choose with it what is written.
+  await refuse(document, framed, "font-src", "/next/clientes/");
+  await refuse(document, framed, "media-src", "/" + names);
+  await refuse("/m/resumen/~paper.html", framed, "img-src", "/m/resumen/~paper.html");
+  await refuse("/m/resumen/assets/app-AbCd1234.js", {}, "img-src", "/m/resumen/assets/app-AbCd1234.js");
+  await refuse(document, framed, "script-src-elem", document, "data");
+  const rules = ["frame-src", "img-src", "font-src", "media-src", "script-src-elem"].map(rule => ({ directiva: rule, origen_bloqueado: null, pagina: PUBLIC_ORIGIN + "/m/", documento: "shell", total: null }));
+  assert.deepEqual(await told(), { schema_version: "oiksys.csp-informes.v1", agregados: rules, recientes: [] }, "neither the address, nor the order, nor how many");
+  // The pages of the portal, as always.
+  await refuse("/", {}, "img-src", "/next/clientes/cl_1/", "https://cdn.example.test");
+  const { agregados, recientes } = await told();
+  assert.deepEqual([agregados.at(-1), recientes.length], [{ directiva: "img-src", origen_bloqueado: "https://cdn.example.test", pagina: PUBLIC_ORIGIN + "/next/clientes/", documento: "shell", total: 2 }, 2]);
+  assert.equal((await request("/api/bff/v1/csp-informes?x", null, { method: "POST" })).status, 400);
 });
 
 test("BFF with the flag: if the permission cannot be read, 503; it is never served or shown by default", async t => {

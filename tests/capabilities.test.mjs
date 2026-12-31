@@ -318,6 +318,10 @@ test('a company with only the portal offers the clients of whoever looks, and a 
   const own = JSON.parse(await readFile(file, 'utf8')); own.catalogo.paths = { [clients]: { get: { ...get, summary: 'Of the installation' } } };
   await writeFile(file, JSON.stringify(own));
   assert.equal((await packagedCatalogue()).catalogo.paths[clients].get.summary, 'Of the installation');
+  // Also at another address: said twice, no tool would read anything.
+  const there = '/api/bff/v1/clients-of-mine'; own.catalogo.paths = { [there]: { get } }; await writeFile(file, JSON.stringify(own));
+  assert.deepEqual([await offered(), Object.keys((await packagedCatalogue()).catalogo.paths).includes(clients)], [alone, false]);
+  assert.equal(readCatalogue(await packagedCatalogue()).capacidades.find(({ id }) => id === 'bff.my-clients').ruta, there);
   await writeFile(file, '{ half');
   await assert.rejects(packagedCatalogue());
 });

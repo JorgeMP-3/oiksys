@@ -326,10 +326,23 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
 });
 
 test("an application says where the search of an agent looks, only at the address where a person already searches in it", async () => {
-  const campaigns = JSON.parse(await readFile("deploy/campaigns/oiksys-modulo.json")), change = (work) => { const card = structuredClone(campaigns); work(card.agent_operations[0], card); return card; };
-  assert.equal(application(campaigns).manifest.agent_operations.length, 1);
+  const campaigns = JSON.parse(await readFile("deploy/campaigns/oiksys-modulo.json")), change = (work) => { const card = structuredClone(campaigns); work(card.agent_operations.find(({ tipo }) => tipo === "busqueda"), card); return card; };
+  assert.equal(application(campaigns).manifest.agent_operations.length, 2);
   for (const wrong of [(op) => { op.id = "campaigns.look"; }, (op) => { op.path = "/api/campanas/v1/lista"; }, (op) => { op.path = "/api/citas/v1/buscar"; }, (op) => { op.method = "POST"; }, (op) => { op.permisos = ["campaigns:editar"]; },
     (op) => { op.por_cliente = false; }, (op) => { op.input = {}; }, (op) => { op.output = {}; }, (op) => { op.tipo = "buscar"; }, (op) => { delete op.datos_personales; }, (op, card) => { card.agent_operations.push({ ...op, version: "2" }); },
     (op, card) => { delete card.interfaz.busqueda; }, (op, card) => { card.interfaz.busqueda = ["aprobar"]; }])
     assert.throws(() => application(change(wrong)), /agent_operations|interfaz/, String(wrong));
+});
+
+test("an application says what an agent reads in Inicio, only at the address where its page asks for it, and one with the key of each person, with what leaves", async () => {
+  const read = async (name) => JSON.parse(await readFile(`deploy/${name}/oiksys-modulo.json`)), campaigns = await read("campaigns"), tasks = await read("plane-tasks");
+  const change = (own, work) => { const card = structuredClone(own); work(card.agent_operations.find(({ tipo }) => tipo === "inicio"), card); return card; };
+  for (const own of [campaigns, tasks, await read("appointments")]) assert.equal(application(own).manifest.agent_operations.filter(({ tipo }) => tipo === "inicio").length, 1, own.nombre);
+  for (const wrong of [(op) => { op.id = "campaigns.start"; }, (op) => { op.path = "/api/campanas/v1/lista"; }, (op) => { op.path = "/api/citas/v1/inicio"; }, (op) => { op.method = "POST"; }, (op) => { op.permisos = ["campaigns:editar"]; },
+    (op) => { op.por_cliente = false; }, (op) => { op.input = {}; }, (op) => { op.output = {}; }, (op) => { op.salida = []; }, (op) => { delete op.datos_personales; }, (op, card) => { card.agent_operations.push({ ...op, version: "2" }); }, (op, card) => { delete card.interfaz.inicio; }])
+    assert.throws(() => application(change(campaigns, wrong)), /agent_operations|interfaz/, String(wrong));
+  // What leaves with the key of a person is written whole, it is of what the application may ask, and it only reads.
+  for (const wrong of [(op) => { delete op.salida; }, (op) => { op.salida = []; }, (op) => { op.salida = { prepare: op.salida, do: op.salida }; }, (op) => { op.salida[0].metodo = "PATCH"; }, (op) => { delete op.salida[0].query; }, (op) => { op.salida[0].query = "a=<b>"; },
+    (op) => { op.salida[0].ruta = "/api/v1/users/"; }, (op) => { op.salida.push(op.salida[0]); }])
+    assert.throws(() => application(change(tasks, wrong)), /agent_operations/, String(wrong));
 });

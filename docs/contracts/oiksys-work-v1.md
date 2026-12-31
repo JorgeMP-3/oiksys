@@ -117,7 +117,7 @@ a block on the page of a client, only when they are. Without the grant, the page
 said. Both are read with the session of the person, through the portal's origin. **The application checks each action and each client
 again.** Nothing it sends is taken for HTML, nor for a link.
 
-- **`interfaz.inicio`** becomes `home` on the entry of the application in the catalogue, and `app:<nombre>` in `sources`. A GET returns
+- **`interfaz.inicio`** becomes `home` on the entry of the application in the catalogue, and `app:<nombre>` in `sources`. [The agent of a person](oiksys-agent-home-v1.md) reads the same rows, if the card says so. A GET returns
 
   ```json
   { "schema_version": "oiksys-work.v1",
@@ -253,6 +253,26 @@ If nothing was asked for in the last version that was decided, there is none: wh
   left. A portal of before does not read it: the application never puts it in `items`.
 - A piece that waits again, because another version has come, is in `items` and not here.
 
+##### What was withdrawn today
+
+`withdrawn`, beside `items`, is what waited for this person and whoever uploaded it took back **today, where the company is**. Without it, the row
+goes from their Inicio and nobody says a word:
+
+```json
+{ "schema_version": "oiksys-work.v1", "items": [],
+  "withdrawn": [{ "id": "…", "title": "Cartel de rebajas", "client": { "id": "cl_…" }, "due": "2027-01-07", "since": "2026-12-31T07:40:00.000Z", "person": { "id": "<uuid>" }, "at": "2026-12-31T08:12:00.000Z" }] }
+```
+
+- `id`, `title` and `at`, the instant when it was withdrawn, are asked for. `person` is who withdrew it. `client`, `due` and `since` are the ones that it had as an item, and
+  Inicio puts it in the place that they give.
+- **Only for whoever was going to decide on it:** its last version waited for an answer, and this person reads that client and decides on what is of it **now**. Never for whoever withdrew
+  it, nor when that version had an answer already.
+- The last one goes first, and there are 20 at most. One that is not right is left out, and so is one that is in `items` too.
+- **It is apart because nobody has to do anything with it.** It is not counted, it never leads by itself, there is nothing to answer or to open in the application, the search does not find it, and it does not keep
+  Inicio from saying that nothing is left. There is no mail and no notice of it. A portal of before does not read it, and with an application of before nothing is said.
+- **It is told once.** Inicio says «Nora lo retiró a las 9:12» under its name. When it has been open, or in sight for a second, that browser does not say it the next time that they come.
+  Nobody reads it when that day has ended.
+
 ##### The pieces of a client
 
 The block of `interfaz.cliente` can bring, beside `items`, the pieces of that client:
@@ -274,17 +294,17 @@ The block of `interfaz.cliente` can bring, beside `items`, the pieces of that cl
 - One that has no `id`, `title` or `state`, or that repeats an `id`, is left out, and the others stay. With none left, the block is `items`.
 - What waits for this person in one of them is in its row of Inicio, with the same `id`.
 
-[Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour, who noted it and, from 1.8.0, who moved or cancelled it.
+[Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour, who noted it and, from 1.9.0, who moved or cancelled it.
 
 **What is drawn today:** Inicio draws all of it: the item that leads and the list with their picture, their hour or their day, the hours of today, and what was
-done since yesterday. The page of a client draws its lead, its pieces with who did what came last, and what comes next. **What has an hour is something that takes place then,** as an appointment, and waits for nobody: it is in the day, and it is not counted. Once its hour is past, where the
+done since yesterday, and in its place what was withdrawn today. The page of a client draws its lead, its pieces with who did what came last, and what comes next. **What has an hour is something that takes place then,** as an appointment, and waits for nobody: it is in the day, and it is not counted. Once its hour is past, where the
 company is, it never leads and is not what comes next with that client: while the application goes on sending it, it is at the end of the list, under «Su hora ya ha pasado», where it
 can still be finished. A term has only its day (`due`), without `time`.
 
 ##### What an application finds
 
 The search of the portal asks each application with `interfaz.busqueda` for what somebody looks for, whether it waits for them or not:
-an appointment of next month, a piece that was approved in autumn. A GET with the words, in any order:
+an appointment of next month, a piece that was approved in autumn. A GET with [the words that count](oiksys-busqueda-v1.md#the-words), a plural without its ending, in any order:
 
 `/api/campanas/v1/buscar?word=cartel&word=lumbre+cl_a…+cl_b…`
 
@@ -303,7 +323,7 @@ an appointment of next month, a piece that was approved in autumn. A GET with th
   [the pieces of a client](#the-pieces-of-a-client), and what [an item can show](#what-an-item-can-show). With one that is not right the answer is not believed, and
   the search says that it could not look there. It opens with `?item=<id>`.
 - One that waits for this person comes as its row of Inicio, with `person`, `asks` and [its answers](#answering-a-row-of-an-application), so that it says the same in both places.
-- They come in the order in which they are shown, 10 at most. The page puts first the ones that have every word in the title, and draws 6. `more`: there are others.
+- They come in the order in which they are shown, 10 at most. The page puts first the ones that have every word as it was written, those in the title before, and draws 6. `more`: there are others.
 - `incomplete: true`, only if a part of what the application looks through could not be read: what came is good, and the page says that it was read by halves. With nothing read, it is a failure.
 - **It answers at once, or it is left out.** The page asks 200 ms after the last key, and gives five seconds. A slow one does not hold the others back. An application whose data is
   in another program does not ask that program for each search: it looks through what it already has, or does not declare this.
@@ -449,6 +469,10 @@ no letter, space or Intro is for the page, and those keys are dimmed.
   from `day`: the zone and the day of the plan, not of the browser. In `recepcion` it is when it arrived, and nothing is late.
 - **A list comes alone or as `{ items }`,** in `signals`. One with `state: "unavailable"`, or that is not there,
   could not be read.
+- **A source that was asleep is asked once more, four seconds later, before anything is said.** Only after a 502, a 503, a 504 or no answer in time: a 401, a 403, a 404 or a 409
+  says something, and is not asked again, nor is an answer that comes and is not of this contract. Once for each reading. Meanwhile it is being read: the page says neither that it failed nor that nothing is left, and the rest of the list does not wait for it.
+  What it brings then comes like that of any slow source. When the page has to be sure of all that is in front, as after a while out of sight, the rows that were there go until it answers. After
+  a no to what this person has just done it is read only once: until it is known whether they may still see that row, it is not on screen. What somebody sends is never sent again by this.
 - **What could not be read has its name above the list, with «Reintentar»:** a whole source, a list of `signals` or an area of the
   plan in `unavailable`. In `partial`, «Solo se ha podido leer una parte de…»; of an [application](#installed-applications) that says
   it of itself, «Puede faltar algo de…». An answer in `state: "partial"` that does not say of
@@ -595,10 +619,10 @@ The page says the same as when a row is finished, and tells apart three ways of 
 [Campañas](../../deploy/campaigns) offers it. The buttons are in [the piece in large](oiksys-frame-v1.md#a-piece-in-large), beside its picture. An answer waits six seconds there too, and can be taken back with its words.
 
 **What was withdrawn is nowhere.** An application may let whoever uploaded something by mistake withdraw it. From that moment none of its answers has it: neither the rows of Inicio, nor
-[the record of a client](#4-clientes), nor what it finds for the search, nor the [work email](oiksys-work-notices-v1.md). It says so only to whoever was already deciding on it and may
-still see that client, with that `409`. In Campañas, only the person who uploaded the piece and all its versions withdraws it, and only while none has been approved. The withdrawal and
+[the record of a client](#4-clientes), nor what it finds for the search, nor the [work email](oiksys-work-notices-v1.md). It says so only to whoever was going to decide on it and may
+still see that client: with that `409` if they were already deciding, and otherwise with [one line, that day](#what-was-withdrawn-today). In Campañas, only the person who uploaded the piece and all its versions withdraws it, and only while none has been approved. The withdrawal and
 an approval are each one write: the first one stays, and the second reads what has happened. Its pictures are deleted in that same write. What is kept, as long as a piece,
-is which one it was, the names of its files, what was said of it, who withdrew it and when. No page shows it: root reads it on the server
+is which one it was, the names of its files, what was said of it, who withdrew it and when. Besides that line, no page shows it: root reads it on the server
 ([the guide](../install.md#campañas-what-somebody-has-to-approve)).
 
 *Proved:* (T) the two answers with the real Campañas and the state of Inicio; a newer version, one already decided, one withdrawn, the same press twice, whoever uploaded it and whoever loses the permission or the client meanwhile; an answer

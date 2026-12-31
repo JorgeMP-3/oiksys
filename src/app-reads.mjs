@@ -2,13 +2,14 @@
 import { LETTERS, REPLY } from "./mail-reply.mjs";
 import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
-import { PORTAL, programs, programState, requireProgram } from "./agent-programs.mjs";
+import { OURS, programs, programState, requireProgram } from "./agent-programs.mjs";
 import { ACTION_LABELS, INSTALLED } from "./modules.mjs";
 import { clientCalled, inputOf, resultOf } from "./app-read-schema.mjs";
 
 const LIST = "/internal/app-reads/v1/list";
 const READ = "/internal/app-reads/v1/read";
 const FIND = "/internal/app-reads/v1/search";
+const LOOK = "/internal/app-reads/v1/home";
 const hidden = () => fail(404, "not_found");
 export const version = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
@@ -20,8 +21,8 @@ export function ordered(value) {
 }
 
 // What is of a person and of no client, such as their mailbox, does not depend on the clients that they have. The search of the portal
-// asks for no permission of its own: it finds what each one has.
-export const permitted = (who, op) => op.dueno === PORTAL ? who?.member_type === "team" : who?.role && who.permisos[op.dueno]?.leer && (op.por_cliente === false || who.permisos.clientes?.leer);
+// and Inicio ask for no permission of their own: each one gives what that person has.
+export const permitted = (who, op) => OURS.has(op.dueno) ? who?.member_type === "team" : who?.role && who.permisos[op.dueno]?.leer && (op.por_cliente === false || who.permisos.clientes?.leer);
 /** Whether this person may leave this change prepared with this connection: the permission for it, and a connection that can write. A read needs neither. */
 export function mayPropose(who, op, one) {
   if (op.tipo !== "accion") return true;
@@ -31,9 +32,10 @@ export function mayPropose(who, op, one) {
 
 // What each installed program offers to the agent of a person: what it reads (`reads`), the changes that it only prepares (`actions`) and, by its
 // application, where the search of the portal looks too (`searches`): that one has no line of its own in «Permitir». `unsearched`: the ones that a person
-// finds with that search and an agent does not, because the installed card is of before or nobody confirmed that when it was installed.
+// finds with that search and an agent does not, because the installed card is of before or nobody confirmed that when it was installed. `homes` and
+// `unhomed`: the same of what it sends to Inicio.
 function catalogue(signer) {
-  const reads = new Map(), actions = new Map(), searches = new Map(), unsearched = [];
+  const reads = new Map(), actions = new Map(), searches = new Map(), unsearched = [], homes = new Map(), unhomed = [];
   for (const app of INSTALLED.values()) {
     if (!signer?.allowsMember(app.id, "team")) continue;
     for (const op of app.manifest.agent_operations ?? []) {
@@ -49,33 +51,41 @@ function catalogue(signer) {
         searches.set(app.id, { ...op, id, url: gateway + op.path, app: { id: app.id, label: app.label, icon: "", search: op.path, href: `/${app.path}/` } });
         continue;
       }
+      if (op.tipo === "inicio") {
+        homes.set(app.id, { ...op, id, url: gateway + op.path, app: { id: app.id, label: app.label, menu: app.manifest.interfaz.menu !== false } });
+        continue;
+      }
       const previousStamp = version([instance, op, app.outside]);
       reads.set(id, { ...op, id, stamp, previousStamp, url: gateway + op.path,
         listed: { id, purpose: op.purpose, inputs: Object.keys(op.input), ...(op.input.where ? { help: { where: op.input.where.help } } : {}) } });
     }
     if (app.manifest.interfaz?.busqueda && !searches.has(app.id)) unsearched.push({ dueno: app.id, label: app.label });
+    if (app.manifest.interfaz?.inicio && !homes.has(app.id)) unhomed.push({ dueno: app.id, label: app.label, por_cliente: app.perClient });
   }
-  return { reads, actions, searches, unsearched };
+  return { reads, actions, searches, unsearched, homes, unhomed };
 }
 
 export class AppReads {
   #calls = new Map();
   search = null; // The search of the portal for an agent (agent-search.mjs), where it is on.
+  home = null; // Inicio, for an agent (agent-home.mjs).
   granting = new Set(); // Pending PUTs in this portal, registered before even looking up the session.
 
   constructor({ context, agents, signer, fetchImpl, noun = () => null }) {
     Object.assign(this, { context, agents, signer, fetchImpl, noun });
     Object.assign(this, catalogue(signer));
   }
-  /** What a person allows apart from the changes: the search of the portal, and what each program reads. */
-  get readable() { return [...(this.search ? [this.search.op] : []), ...this.reads.values()]; }
+  /** What the portal itself reads for an agent. Neither is in the list of what it can ask: each one has a tool of its own. */
+  get #ours() { return [this.home, this.search].filter(Boolean).map(({ op }) => op); }
+  /** What a person allows apart from the changes: Inicio, the search of the portal, and what each program reads. */
+  get readable() { return [...this.#ours, ...this.reads.values()]; }
 
   // A wildcard or a stale grant can have no active client behind it. Neither discloses a switch
   // or which permissions would be needed. Keep the scope check here, never in the agent.
   async #visiblePrograms(tx, person, ids) {
     const visible = new Set(), apps = [];
     for (const id of ids) {
-      if (id === PORTAL || INSTALLED.get(id)?.perClient === false) visible.add(id);
+      if (OURS.has(id) || INSTALLED.get(id)?.perClient === false) visible.add(id);
       else apps.push(id);
     }
     if (!apps.length) return visible;
@@ -151,7 +161,8 @@ export class AppReads {
     const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id",
       [clientes.filter(id => open.has(id))]);
     if (given.client !== undefined) {
-      return [clientCalled(rows, given.client) ?? hidden()];
+      // The same names as to prepare a change. Of nobody, of two or not theirs is one answer. Here the read itself is allowed, so it can be told from what is not.
+      return [clientCalled(rows, given.client, { part: true }) ?? fail(404, "not_found", { reason: "no_client" })];
     }
     return rows.map(row => ({ ...row, project: proyectos?.[row.id] ?? null }));
   }
@@ -239,14 +250,15 @@ export class AppReads {
         const who = await this.holder(tx, given);
         const grants = await tx.query(`SELECT operation, stamp FROM oiksys_app_read_grants
           WHERE person_id=$1 AND connection_id=$2 AND generation=$3`, [given.person_id, given.connection_id, given.agents_generation]);
-        const changes = [...this.actions.values()];
-        const allowed = [...this.reads.values(), ...changes].filter(op => permitted(who, op) && mayPropose(who, op, one)
-          && (op.id !== REPLY || grants.some(g => g.operation === LETTERS && g.stamp === this.reads.get(LETTERS)?.stamp))
-          && grants.some(g => g.operation === op.id && g.stamp === op.stamp));
+        const changes = [...this.actions.values()], granted = op => grants.some(g => g.operation === op.id && g.stamp === op.stamp);
+        // What this person may allow to this connection: the same as Mi perfil offers.
+        const may = [...this.readable, ...changes].filter(op => permitted(who, op) && mayPropose(who, op, one));
+        const allowed = may.filter(op => !OURS.has(op.dueno) && granted(op)
+          && (op.id !== REPLY || grants.some(g => g.operation === LETTERS && g.stamp === this.reads.get(LETTERS)?.stamp)));
         const ids = new Set(allowed.map(op => op.dueno));
         const visible = await this.#visiblePrograms(tx, given.person_id, ids);
         const enabled = new Set(), disabled = new Set();
-        for (const id of ids) {
+        for (const id of new Set(may.map(op => op.dueno))) {
           if ((await programState(tx, id)).enabled) enabled.add(id);
           else if (visible.has(id)) disabled.add(programs.get(id).label);
         }
@@ -255,6 +267,9 @@ export class AppReads {
           (op.tipo === "accion" ? result.changes : result.operations).push(op.listed);
         }
         if (disabled.size) result.disabled = [...disabled];
+        // What only lacks «Permitir», with the name that it has in Mi perfil. A name allows nothing: no operation and no input goes with it.
+        const waiting = may.filter(op => enabled.has(op.dueno) && !granted(op));
+        if (waiting.length) result.not_allowed = waiting.map(op => ({ app: programs.get(op.dueno).label, purpose: op.purpose }));
         // A missing personal permission is different from consent withheld on this connection.
         // Only give labels for a program the agent can already use. No targets or callable inputs.
         const missing = changes.filter(op => enabled.has(op.dueno) && visible.has(op.dueno)
@@ -311,12 +326,14 @@ export class AppReads {
         [given.person_id, given.connection_id, given.program, op.id, JSON.stringify(clients.filter(one => !op.salida || one.project).map(one => one.id)), this.context.now()]);
     });
     this.check(call);
-    const noun = this.noun();
-    return noun ? { ...result, client_noun: noun } : result;
+    // With a part of the name, whose it is has to be said, also when there is nothing.
+    const noun = this.noun(), named = given.client === undefined ? {} : { client: clients[0].name };
+    return { ...result, ...named, ...(noun ? { client_noun: noun } : {}) };
   }
 }
 
 export const createAppReadService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 4096,
   routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [], changes: [] }
     : path === FIND ? body => store?.search ? store.search.find(connected(body, "words")) : hidden()
+    : path === LOOK ? body => store?.home ? store.home.look(connected(body)) : hidden()
     : path === READ && (body => store ? store.read(connected(body, "operation", ...["client", "who", "where"].filter(name => Object.hasOwn(body ?? {}, name)))) : hidden()) });

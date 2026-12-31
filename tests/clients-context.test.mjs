@@ -28,7 +28,7 @@ function company() {
     return { status: 200, body: { deleted: { by: person, at: AT } } };
   }
   return { texts, way, answer, put: (person, id, what, version = 0) => answer(person, `context/${id}`, { version, ...what }, "PUT"),
-    body: () => ({ schema_version: "oiksys.context.v1", client: { id: BAKERY, name: "Panadería" }, may_write: true, texts: [...texts.values()].map(view), deleted: [] }) };
+    body: () => ({ schema_version: "oiksys.context.v1", client: { id: BAKERY, name: "Panadería" }, may_write: true, may_confirm: true, texts: [...texts.values()].map(view), deleted: [] }) };
 }
 /** The page of Luis. `tab`: what its tab keeps, to open it again. */
 function page(store, tab = new Map()) {
@@ -250,6 +250,75 @@ test("what is said of a confirmation that was not done goes with the text it was
   store.way.next = ["lost before"];
   await one.context.confirm(BAKERY, one.texts()[0]);
   assert.deepEqual([says(), one.texts()[0].text], ["changed", "A 90 días."]);
+});
+
+test("whoever may confirm saves and confirms with one press, what is new and what is changed, and it is said once", async () => {
+  const store = company(), one = page(store), now = () => one.texts().map(({ text, version, confirmed }) => [text, version, confirmed?.by.id ?? null]);
+  one.context.note(BAKERY, PAYS);
+  await one.context.noteSave(BAKERY, true);
+  assert.deepEqual([now(), one.told, store.way.writes, one.tab.size, one.context.noted(BAKERY)], [[["A 30 días.", 1, "luis"]], [["both", "Cómo paga"]], ["PUT", "POST"], 0, null]);
+  assert.equal(one.context.eyes(), "ok-k-" + one.texts()[0].id);
+  one.write({ text: "A 45 días." }, one.texts()[0]);
+  await one.context.save(true);
+  assert.deepEqual([now(), one.told.at(-1)[0], one.context.form()], [[["A 45 días.", 2, "luis"]], "both", null]);
+  // The other button leaves it for later.
+  one.write({ text: "A 60 días." }, one.texts()[0]);
+  await one.context.save();
+  assert.deepEqual([now(), one.told.at(-1)[0]], [[["A 60 días.", 3, null]], "written"]);
+  // The answer to the save is lost: it is found, and confirmed all the same.
+  store.way.next = ["lost after"];
+  one.write({ text: "A 90 días." }, one.texts()[0]);
+  await one.context.save(true);
+  assert.deepEqual([now(), one.told.at(-1)[0]], [[["A 90 días.", 4, "luis"]], "both"]);
+  // Nothing changed of what is confirmed already: there is nothing left to confirm.
+  const { length } = store.way.writes;
+  one.context.write(BAKERY, one.texts()[0]);
+  await one.context.save(true);
+  assert.deepEqual([store.way.writes.slice(length), one.told.at(-1)[0]], [["PUT"], "written"]);
+});
+
+test("the second half fails: the text is kept without confirming, says so, and nobody confirms over what they have not seen", async () => {
+  for (const [how, second, kind, told = "written"] of [["the server", { status: 503, body: { error: { code: "request_failed" } } }, "down"], ["the permission", { status: 403, body: { error: { code: "forbidden" } } }, "denied"], ["the network", "lost before", "unknown"], ["only its answer", "lost after", null, "both"]]) {
+    const store = company(), one = page(store);
+    store.way.next = ["as always", second];
+    one.context.note(BAKERY, PAYS);
+    await one.context.noteSave(BAKERY, true);
+    const [text] = one.texts();
+    assert.deepEqual([text.text, text.confirmed?.by.id ?? null, one.context.problem(text.id)?.kind ?? null, one.told.map(([what]) => what), one.context.busy(text.id), one.tab.size], ["A 30 días.", kind ? null : "luis", kind, [told], null, 0], how);
+    // It is confirmed with its own button, as always.
+    if (kind) { await one.context.confirm(BAKERY, text); assert.deepEqual([one.texts()[0].confirmed.by.id, one.context.problem(text.id)], ["luis", null], how); }
+  }
+  // Marta changes it, or deletes it, between the two halves: hers is not confirmed by him.
+  for (const [how, meanwhile, left, said, told] of [["changed", (store, id) => store.put(OTHER, id, { ...PAYS, text: "A 90 días." }, 1), [["A 90 días.", null]], "changed", ["written"]], ["deleted", (store, id) => store.texts.delete(id), [], "gone", []]]) {
+    const store = company(), one = page(store), { answer } = store;
+    store.answer = (person, url, body, method) => { if (person === LUIS && method === "POST") { store.answer = answer; meanwhile(store, /context\/([^/]+)/.exec(url)[1]); } return answer(person, url, body, method); };
+    one.context.note(BAKERY, PAYS);
+    const { id } = one.context.noted(BAKERY);
+    await one.context.noteSave(BAKERY, true);
+    assert.deepEqual([one.texts().map(({ text, confirmed }) => [text, confirmed]), one.context.problem(id)?.kind ?? null, one.told.map(([what]) => what)], [left, said, told], how);
+  }
+});
+
+test("what somebody else wrote meanwhile is saved over with care: «Guardar lo mío», and words that came by themselves, wait to be confirmed", async () => {
+  const store = company(), one = page(store), now = () => one.texts().map(({ text, confirmed }) => [text, confirmed]);
+  store.put(LUIS, "pays", PAYS); one.fresh();
+  one.write({ text: "A 45 días." }, one.texts()[0]);
+  assert.equal(one.context.form().careful, false);
+  store.put(OTHER, "pays", { ...PAYS, text: "A 60 días." }, 1);
+  await one.context.save(true);
+  assert.deepEqual([one.context.form().problem.kind, one.context.form().careful, store.texts.get("pays").text], ["changed", true, "A 60 días."]);
+  // Also if the same press is asked for again.
+  await one.context.save(true);
+  assert.deepEqual([now(), one.told], [[["A 45 días.", null]], [["written", "Cómo paga"]]]);
+  // The form is open with nothing changed, and its words become those of Marta: he may not have read them.
+  one.context.write(BAKERY, one.texts()[0]);
+  store.put(OTHER, "pays", { ...PAYS, text: "A 90 días." }, 3); one.fresh();
+  assert.deepEqual([one.context.form().text, one.context.form().careful], ["A 90 días.", true]);
+  await one.context.save(true);
+  assert.deepEqual([now(), store.way.writes.includes("POST")], [[["A 90 días.", null]], false]);
+  // Opened again, they are what he reads from the beginning.
+  one.context.write(BAKERY, one.texts()[0]);
+  assert.equal(one.context.form().careful, false);
 });
 
 test("a reading asked for before a save does not take away what was saved, and leaving the form while it is saved loses nothing", async () => {

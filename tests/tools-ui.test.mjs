@@ -115,9 +115,21 @@ press("download", () => { const a = document.createElement("a"); a.href = URL.cr
 press("storage", () => { localStorage.setItem("k", "v"); return localStorage.getItem("k"); });
 on("link", '<a href="https://fuera.invalid/">link</a>'); on("hash", '<a href="#link">hash</a>');
 on("script", '<img src="x" onerror="document.body.dataset.ran = 1">');
+// Links that write their address again by themselves, and two that are not an «a».
+const away = k => "https://" + k + ".fuera.invalid/secret";
+on("drawn", '<svg width="200" height="90">' + ['<set attributeName="href" to="' + away("set") + '"/>', '<animate attributeName="href" values="' + away("animate") + '" dur="1s" fill="freeze"/>', '<set attributeName="xlink:href" to="' + away("xlink") + '"/>'].map((x, i) =>
+  '<a href="#x">' + x + '<text y="' + (20 + 20 * i) + '">drawn</text></a>').join("") + '<a href="#x" xlink:href="' + away("both") + '"><text y="80">drawn</text></a></svg>');
+on("formula", '<math href="' + away("math") + '"><mtext href="' + away("mtext") + '">formula</mtext></math>');
 const by = data => parent.postMessage({ v: 1, ...data }, "*");
 press("forged", () => { by({ tipo: "oiksys-caja.v1/notice", what: "constructor" }); by({ tipo: "oiksys-caja.v1/notice", what: "<b>x</b>", detail: "<b>x</b>" }); by({ tipo: "oiksys-caja.v1/print", title: 1, html: {} }); });
 print();
+`;
+
+// And one that never stops asking, and says that the person has just pressed.
+const INSISTS = `
+const by = data => parent.postMessage({ v: 1, ...data }, "*"), say = what => by({ tipo: "oiksys-caja.v1/notice", what, pressed: true });
+for (const what of ["form", "window", "download", "copy", "paste", "storage", "dialog", "embed", "outside"]) say(what);
+setInterval(() => { say("link"); say("style"); by({ tipo: "oiksys-caja.v1/print", title: "Hoja", html: "<p>hoja</p>" }); }, 40);
 `;
 
 async function open(t, allowed, full = null) {
@@ -136,6 +148,7 @@ async function open(t, allowed, full = null) {
   await publishTool(env.toolsRoot, toolManifest("nombres", { titulo: "Nombres" }), { "index.html": INDEX.replaceAll("/m/prueba/", "/m/nombres/"), "assets/app-AbCd1234.js": NAMES, "assets/app-AbCd1234.css": "main{color:#123}",
     "assets/hijo.js": 'const p = new RTCPeerConnection({ iceServers: [{ urls: "stun:x-rtc.fuera.invalid:3478" }] }); p.createDataChannel("x"); p.setLocalDescription();' });
   await publishTool(env.toolsRoot, toolManifest("paradas", { titulo: "Lo que se para" }), { "index.html": INDEX.replaceAll("/m/prueba/", "/m/paradas/"), "assets/app-AbCd1234.js": STOPS, "assets/app-AbCd1234.css": "main{color:#123}" });
+  await publishTool(env.toolsRoot, toolManifest("insiste", { titulo: "Insiste" }), { "index.html": INDEX.replaceAll("/m/prueba/", "/m/insiste/"), "assets/app-AbCd1234.js": INSISTS, "assets/app-AbCd1234.css": "main{color:#123}" });
   for (const id of [ANA, BEA]) await handleProfile({ method: "PUT", userId: id, db: env.server.db, body: { status: "skipped" } });
   const { chromium } = await import(browserModule), 
     // The light Chromium of the tests makes no lookups in advance; the whole one, with a profile of its own, does.
@@ -258,7 +271,7 @@ test("box: whoever has no permission neither sees it in the menu nor opens it; o
   }
   const svg = await ana.page.goto(PUBLIC_ORIGIN + "/m/prueba/assets/fuga.svg");
   assert.equal(svg.status(), 200);
-  assert.equal(svg.headers()["content-security-policy"], "default-src 'none'; sandbox; report-uri /api/bff/v1/csp-informes");
+  assert.equal(svg.headers()["content-security-policy"], "default-src 'none'; sandbox; report-uri /api/bff/v1/csp-informes?m");
   await ana.page.waitForTimeout(800);
   assert.equal(ana.page.url(), PUBLIC_ORIGIN + "/m/prueba/assets/fuga.svg", "the SVG did not navigate");
   assert.deepEqual(ana.registro.anuncios, []);
@@ -319,13 +332,13 @@ test("box: a tool cannot make the browser look up a name, which would take out w
 });
 
 test("box: what the frame does not let through is said, and a page copies and prints without more permissions", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
-  const allowed = new Set([`${ANA}:paradas`]), { como: as } = await open(t, allowed);
+  const allowed = new Set([`${ANA}:paradas`]), { como: as, browser } = await open(t, allowed);
   const { page, registro: seen, errores: errors } = await as(ANA);
   const surprises = [], sheets = [];
   for (const kind of ["dialog", "popup", "download"]) page.on(kind, () => surprises.push(kind));
   page.on("console", m => { if (m.text().startsWith("SHEET ")) sheets.push(JSON.parse(m.text().slice(6))); });
   await page.context().addInitScript(() => { if (location.pathname.endsWith("/~paper.html")) globalThis.print = () => console.log("SHEET " + JSON.stringify({ title: document.title, theme: document.documentElement.dataset.theme,
-    typed: document.getElementById("typed").value, link: document.querySelector("#link").hasAttribute("href"), scripts: document.body.querySelectorAll("script, [onerror]").length, ran: document.body.dataset.ran ?? null })); });
+    typed: document.getElementById("typed").value, link: document.querySelector("#link").hasAttribute("href"), inside: document.querySelector("#hash").getAttribute("href"), html: document.documentElement.outerHTML, scripts: document.body.querySelectorAll("script, [onerror]").length, ran: document.body.dataset.ran ?? null })); });
   await page.goto(PUBLIC_ORIGIN + "/m/paradas/");
   const frame = page.frameLocator("iframe[data-caja]"), notice = what => page.locator(`.caja-aviso[data-what="${what}"]`);
   const press = async (id, answer) => { await frame.locator(["form", "handled"].includes(id) ? `#${id} button` : `#${id}`).click(); if (answer !== undefined) await frame.locator(`#${id}[data-answer="${answer}"]`).waitFor(); };
@@ -335,9 +348,16 @@ test("box: what the frame does not let through is said, and a page copies and pr
   assert.equal(await page.locator("iframe.caja-papel").count(), 0);
   await notice("print").getByRole("button", { name: "Imprimir" }).click();
   await page.waitForFunction(() => !document.querySelector("iframe.caja-papel"));
-  await press("print");
+  // Just after a press here, one in the page cannot be told from it: it is asked again, and nothing is lost.
+  await press("print"); await notice("print").getByRole("button", { name: "Imprimir" }).click();
   await page.locator("iframe.caja-papel").waitFor({ state: "attached" }); await page.locator("iframe.caja-papel").waitFor({ state: "detached" });
-  assert.deepEqual(sheets, Array(2).fill({ title: "Prueba", theme: "light", typed: "written", link: false, scripts: 0, ran: null }));
+  assert.deepEqual(sheets.map(({ html, ...sheet }) => sheet), Array(2).fill({ title: "Prueba", theme: "light", typed: "written", link: false, inside: "#link", scripts: 0, ran: null }));
+  // The PDF of that sheet has no address of another site, which would go with it with what the page wrote there.
+  const pdf = await browser.newPage();
+  await pdf.route("**/*", route => route.abort()); await pdf.setContent(sheets[0].html.replace(/<script[^>]*><\/script>/g, ""), { waitUntil: "domcontentloaded" }); await pdf.waitForTimeout(300);
+  assert.equal(await pdf.getByText("drawn").count(), 4, "what they said is there");
+  assert.deepEqual([(await pdf.pdf()).toString("latin1").match(/fuera\.invalid/g), sheets[0].html.match(/[a-z]+\.fuera\.invalid/g)], [null, null]);
+  await pdf.close();
 
   await press("handled", "event"); await press("copy", "undefined");
   assert.equal(await page.locator(".caja-aviso").count(), 0, "what works is not said");
@@ -348,8 +368,8 @@ test("box: what the frame does not let through is said, and a page copies and pr
   }
   const said = await page.locator(".caja-avisos").innerText();
   assert.doesNotMatch(said, /Sign in again|fuera\.invalid|secret/, "the words are ours, and none comes from the page");
-  // Without the permission there is no sheet to print on, and it is said.
-  allowed.clear(); await press("print"); await notice("paper").waitFor();
+  // Some seconds after the last press outside the page, one in it prints. Without the permission there is no sheet, and it is said.
+  await page.waitForTimeout(5600); allowed.clear(); await press("print"); await notice("paper").waitFor();
   assert.deepEqual([sheets.length, await page.locator("iframe.caja-papel").count()], [2, 0]);
   // What the page writes by hand chooses one of ours or nothing.
   const before = await page.locator(".caja-aviso").count();
@@ -357,6 +377,33 @@ test("box: what the frame does not let through is said, and a page copies and pr
   assert.equal(await page.locator(".caja-aviso").count(), before);
   assert.equal(await page.locator("iframe[data-caja]").count(), 1, "going to a part of itself does not close it");
   assert.deepEqual([surprises, seen.externas, errors], [[], [], []]);
+});
+
+test("box: a page that never stops asking gets one print for each press in it, and what the person closes stays closed", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
+  const { como: as } = await open(t, new Set([`${ANA}:insiste`])), { page, errores: errors } = await as(ANA);
+  // What Playwright runs in a page counts as a press of the person. So the page writes what there is, and only the mouse presses.
+  let now = null; const lines = [], wait = ms => new Promise(ok => setTimeout(ok, ms));
+  page.on("console", m => { if (m.text().startsWith("NOW ")) now = JSON.parse(m.text().slice(4)); else if (m.type() === "warning") lines.push(m.text()); });
+  await page.context().addInitScript(() => {
+    if (location.pathname.endsWith("/~paper.html")) globalThis.print = () => {};
+    if (top !== self) return;
+    let sheets = 0; const middle = n => { const { x, y, width, height } = n.getBoundingClientRect(); return [x + width / 2, y + height / 2]; };
+    new MutationObserver(all => { for (const { addedNodes } of all) for (const n of addedNodes) if (n.className === "caja-papel") sheets++; }).observe(document, { childList: true, subtree: true });
+    setInterval(() => { const frame = document.querySelector("iframe[data-caja]"); if (frame) console.log("NOW " + JSON.stringify({ sheets, inside: [frame.getBoundingClientRect().x + 200, frame.getBoundingClientRect().y + 200], rows: Object.fromEntries([...document.querySelectorAll(".caja-aviso")].map(r => [r.dataset.what, [...r.querySelectorAll("button")].map(middle)])) })); }, 40);
+  });
+  const press = async at => { await page.mouse.move(...at); await page.mouse.down(); await wait(90); await page.mouse.up(); }, there = () => [now.sheets, ...Object.keys(now.rows).sort()];
+  await page.goto(PUBLIC_ORIGIN + "/m/insiste/"); await wait(1500);
+  assert.deepEqual(there(), [0, "link", "print"], "two at a time, and what is offered is one of them");
+  assert.equal(lines.length, 11, "what only the author hears is said once");
+  await press(now.inside); await wait(3000);
+  assert.deepEqual(there(), [1, "link", "print"], "one print for a press in the page");
+  await press(now.rows.link[0]); await press(now.rows.print[1]); await wait(2000);
+  assert.deepEqual(there(), [1], "a press that closes them neither prints nor brings them back");
+  await press(now.inside); await wait(1500);
+  assert.deepEqual(there(), [1, "link", "print"], "a press in the page brings them back, and what was refused is only offered");
+  await press(now.rows.print[0]); await wait(3000);
+  assert.deepEqual([there()[0], lines.length], [2, 12]);
+  assert.deepEqual(errors, []);
 });
 
 test("box: a click on its way when the dialog opens does not confirm; one made on purpose does", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {

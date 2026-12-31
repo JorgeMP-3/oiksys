@@ -611,7 +611,7 @@ Then, in this order:
 What nobody can promise from here: a key of IMAP opens the whole mailbox. OikSys limits how it is used. Turning off submission leaves reading connected. Taken away here, the key still works in the mail until it is deleted there.
 
 The keys are in `/var/lib/oiksys-keys/mail`, outside the installation, and **no copy has them**: after restoring on another server everybody connects again.
-A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail` comes first.
+A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail --keep-data` comes first.
 Google and Microsoft accounts that no longer take a key by IMAP cannot be connected yet. [The contract](contracts/oiksys-mail-v1.md) says the rest.
 
 ### A program with an MCP of its own
@@ -641,7 +641,7 @@ Then, in this order:
 5. Each person connects their account in the same page, and allows their agent in **Mi perfil → Tu agente**.
 
 The keys and the registration are in `/var/lib/oiksys-keys/<name>`, outside the installation, and **no copy has them**: after restoring on another server, OikSys is registered again and everybody connects again.
-A release from before this does not open with one installed: `remove-app` comes first.
+A release from before this does not open with one installed: `remove-app` with its name and `--keep-data` comes first.
 
 ### Telegram, notices and messages by a bot of the company
 
@@ -665,7 +665,7 @@ both are others, with `--private-outside` and one line in `private-outside/teleg
 
 **Turning it off** in «Programas para agentes» stops the messages, and the notices go by mail meanwhile. The links stay.
 The key and the links are in `/var/lib/oiksys-keys/telegram`, outside the installation, and **no copy has them**: after restoring on another server the key is pasted again, everybody links theirs again, and until then their notices go by mail.
-A release from before this does not open with it installed: `remove-app telegram` comes first. The bot goes on in Telegram until it is deleted in @BotFather. **It has been tested with an invented Telegram, and never with the real one.** [The contract](contracts/oiksys-telegram-v1.md) says the rest.
+A release from before this does not open with it installed: `sudo deploy/server/oiksys remove-app telegram --keep-data` comes first. It erases the key of the bot and every link here, and the notices go by mail. The bot goes on in Telegram until it is deleted in @BotFather. **It has been tested with an invented Telegram, and never with the real one.** [The contract](contracts/oiksys-telegram-v1.md) says the rest.
 
 ### Campañas, what somebody has to approve
 
@@ -697,7 +697,7 @@ Opening it in Campañas stops the notice for that version. Its picture in a list
 
 **A piece uploaded by mistake can be withdrawn** by whoever uploaded it, in Campañas, while nobody has approved it and every version of it is theirs. Nobody else can, not even an
 administrator. It leaves Campañas, Inicio, the page of the client, the search and the work email for everybody at once, and **its pictures are deleted, with no way back** once the six seconds of
-«Deshacer» have gone by. What it was stays for 730 days, without its pictures: its client, its name, its day, the names of its files, what was said of it, who withdrew it and when. No page shows
+«Deshacer» have gone by. Whoever was going to approve it reads in Inicio, once and only that day, its name, who withdrew it and at what time. What it was stays for 730 days, without its pictures: its client, its name, its day, the names of its files, what was said of it, who withdrew it and when. No other page shows
 it, and root reads it on the server. The backups that were already made still have the pictures:
 
 ```sh
@@ -898,6 +898,11 @@ connection. Ask «¿Está aprobado ya el cartel de Reyes?» or «¿Qué cliente 
 [only finds what that person may see](contracts/oiksys-agent-search-v1.md) at that moment. It works without any application. What is in Citas and in Campañas is found
 from 1.6.0 of each on, and the open tasks of the person from Tareas 1.14.0. Until you update one of them, the agent does not look there, and says so. Citas and Tareas need one of their own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
 
+**What waits in Inicio.** In **Mi perfil → Tu agente** choose «Permitir» beside «Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó», on each connection.
+Ask «¿Qué tengo hoy?», «¿Qué citas tengo hoy?» or «¿Qué ha pasado con lo que me preparaste?». It answers with [what that person has in Inicio](contracts/oiksys-agent-home-v1.md), in the same order and words, and changes nothing there.
+The rows of Citas and Campañas are read from 1.8.0 of each on, and those of Tareas from 1.15.0: until you update one of them, the agent says that it cannot read it. Citas and Tareas need one of their own lines allowed too.
+**Administración → Ajustes → Programas para agentes** starts with «Inicio» on. Without it no agent reads it.
+
 **Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.2 or later. Give the person **Agentes → Editar**
 and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora
 de una cita» in **Mi perfil**. Ask «Pasa la cita de la panadería al martes a las doce». Check the client, reason and both times
@@ -1007,11 +1012,16 @@ sudo deploy/server/oiksys update --applications
 
 **`--applications` updates the installed applications of OikSys too, in the same closing:** the ones that this checkout brings with another package. Run it in a terminal and stay until it has asked.
 
-1. With the company open it builds the image and asks for each application what [`update-app`](#update-an-application) asks. **Whatever is not a «sí» stops there, with nothing closed or changed.** So does a cut connection, and an application that now goes out for the first time, which needs `update-app` with its address. Update then without `--applications` and each application by itself.
-2. From there on it goes on without you, as any update does. The portal and those applications start and are checked together.
-3. **All of it stays, or all of it goes back:** if the portal or one of those applications does not start, the release of before returns with every application, its data and its permissions. After an interruption run `oiksys start` from the same checkout. It finishes in one of the two, and `oiksys status` says the release and the version of each application.
+1. With the company open it builds the image and says which applications change, from which version to which. **It asks about two of them by name, and without a «sí» each one stays as it is and the rest goes on:** one that is newer than the one of this checkout, because the older one may not understand what the newer one has saved, and one whose package is not the one that OikSys brought, because what your company changed in it would be lost. The second is also asked if the portal was updated alone more than once.
+2. It says if you will not be able to go back with `rollback` afterwards. Then it asks for each application what [`update-app`](#update-an-application) asks. **Whatever is not a «sí» stops there, with nothing closed or changed.** So does a cut connection, and an application that now goes out for the first time, which needs `update-app` with its address. Update then without `--applications` and each application by itself.
+3. From there on it goes on without you, as any update does. The portal and those applications start and are checked together.
+4. **All of it stays, or all of it goes back:** if the portal or one of those applications does not start, the release of before returns with every application, its data and its permissions. After an interruption run `oiksys start` from the same checkout. It finishes in one of the two, and `oiksys status` says the release and the version of each application.
 
-Applications of your own, from another directory, are not touched. A later `rollback` changes the portal alone, as always. Without `--applications` only the portal is updated.
+**If the order dies before it closes the company,** nothing has changed, and what it had prepared is thrown away. The next `start`, `update` or `rollback` says so and never installs it: give the order again. **Who enters each application is not touched.** A role that you add to `roles.json` or take out of it after answering, or while it updates, stays as you left it, also if the update goes back.
+
+Applications of your own, with a name that OikSys does not bring, are not touched. Without `--applications` only the portal is updated.
+
+**A later `rollback` changes the portal alone,** so the portal of before has to be able to read the applications of now. If it cannot, the order says so before its first question, and `rollback` refuses afterwards without closing anything. The way back is then to restore the copy made before the update, without what was saved since. This happens when you come from a release before 31 December 2026. It does not affect an update that fails: that one goes back by itself.
 
 **First update from a release before [PR 68](https://github.com/JorgeMP-3/oiksys/pull/68).** The backup restarts the old release, which invalidates unopened links. After updating, resend unfinished invitations from **Administración**, one person at a time. For an owner who has never signed in, run `sudo deploy/server/oiksys resend`. Repeat any outstanding `recover` with the registered address. Tell recipients to open only the latest message. A rollback to that older version can invalidate unopened links again.
 

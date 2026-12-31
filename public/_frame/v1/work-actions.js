@@ -8,6 +8,8 @@ import T from "./es-work.js";
 // Each source answers when it can. What arrives in this time is shown at once, so that nothing moves under a finger, and
 // nobody waits longer: what comes later says that it is there, or takes the place that it had.
 export const TOGETHER = 2000;
+// How long after a source did not answer it is asked again, once, before the page says that it could not be read.
+export const AGAIN = 4000;
 
 /**
  * Two questions cross, and the first may be answered the last. `last(what)`: whether nobody has asked for it again since.

@@ -24,9 +24,10 @@ two capabilities, so that a page gets only the one that it declares: `bff.my-nam
 
 `people` has whoever is looking and, of the active people of the team:
 
-- **whoever writes or confirms what is known of a client that they read** (`clientes · leer` and `context · leer` on that client;
-  the other person, also `context · editar` or `context · confirmar`). They are the ones whom they can already
-  [ask in the portal](oiksys-requests-v1.md#what-an-area-is), so a tool tells nobody a name that the portal keeps from them;
+- **whom they can ask in the portal about a client that they read** (`clientes · leer` and `context · leer` on that client). It is
+  the same rule as [`request-areas`](oiksys-requests-v1.md#what-an-area-is), of all their clients at once: the people of an area
+  that can answer about that client, who may write or confirm there. Somebody without a role is of no area, so they are not there.
+  A tool tells nobody a name that the portal keeps from them;
 - **everybody, if they administer,** as in Administración.
 
 Never a guest, whoever has left, or somebody without a name. The order is by name.
@@ -37,7 +38,7 @@ is not in the list of whoever is looking is «Alguien del equipo».
 It says no role, address, photo or client, nor why somebody is there. It gives no permission.
 
 401 without a session, 403 for a guest, 400 with parameters, 405 with another method, and 503 if the people, the permissions or
-the registry cannot be read: never a part. `Cache-Control: private, no-store`. With [a personal key](oiksys-token-personal-v1.md)
+the registry cannot be read: never a part. It takes the same turns as the questions: one at a time for each person. `Cache-Control: private, no-store`. With [a personal key](oiksys-token-personal-v1.md)
 both are 404: names of people do not go out of the portal.
 
 ## What a tool can do with them

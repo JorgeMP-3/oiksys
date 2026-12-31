@@ -2,6 +2,9 @@
 // (docs/contracts/oiksys-busqueda-v1.md is what the BFF answers; search.js is the box).
 import { clientPageOf } from "./client-id.js";
 import { clean } from "./typed.js";
+import { fold, formsOf, seen, wordsOf, writtenOf } from "./search-words.js";
+
+export { fold };
 
 // The BFF takes 2 to 100 characters; the box asks WAIT ms after the last key and gives a request TIMEOUT ms.
 export const MIN = 2, MAX = 100, WAIT = 200, TIMEOUT = 10_000;
@@ -41,7 +44,8 @@ const SAID = {
   clientes: (one, t) => ({ title: written(one.titulo), context: sentences(t.said.client, written(one.contexto)), look: { client: one.cliente ?? { nombre: written(one.titulo) } } }),
   contactos: (one, t) => { const client = written(one.cliente?.nombre), role = written(one.contexto);
     return { title: written(one.titulo), context: sentences(written(one.telefono), fill(role ? t.said.role : t.said.contact, { role, client })), look: { client: one.cliente } }; },
-  respuestas: (one, t) => ({ title: one.cliente ? sentences(written(one.asunto).replace(/\.$/, ""), written(one.contexto)) : written(one.titulo),
+  // Its name is only a part of what is read large.
+  respuestas: (one, t) => ({ ...(one.cliente ? { name: written(one.asunto) } : {}), title: one.cliente ? sentences(written(one.asunto).replace(/\.$/, ""), written(one.contexto)) : written(one.titulo),
     context: one.cliente ? fill(one.anterior === true ? t.said.confirmed : t.said.known, { client: written(one.cliente.nombre) }) : written(one.contexto), look: one.cliente ? { client: one.cliente } : { icon: "source" } }),
   herramientas: (one, t) => ({ title: written(one.titulo), context: t.said.tool, look: { icon: "tool" } }),
   personas: (one, t) => ({ title: written(one.titulo), context: one.fuera === true ? t.said.out : one.administra === true ? t.said.admin : written(one.contexto), look: { person: { name: written(one.titulo), photo: inside(one.foto) ? one.foto : null } } }),
@@ -53,11 +57,11 @@ const SAID = {
  * A client goes to its own page (`clients`: the address of Clients in pages.js) when its ID is an
  * OikSys client ID; any other result keeps the address the BFF gives.
  * @param {{ clients?: string }} o
- * @param {object} t  the `search` words of es.js
+ * @param {object} t  the `search` words of es.js; @param {(name: string, all: string) => number} [order]  of the second look: what goes first in each group
  * @returns {{ groups: { id: string, items: { title: string, url: string, context: string, look: object }[] }[], failed: string[],
  *   more: string[], total: number, down: boolean, mark?: string }}  down: no source answered; mark: what this person may do now, as the BFF writes it.
  */
-export function resultsOf(body, { clients } = {}, t) {
+export function resultsOf(body, { clients } = {}, t, order = null) {
   if (!Array.isArray(body?.fuentes)) throw new Error("search_answer");
   const groups = [], failed = [], more = [], sources = SOURCES.filter((id) => ALWAYS.includes(id) || body.fuentes.some((entry) => entry?.fuente === id));
   for (const id of sources) {
@@ -65,7 +69,7 @@ export function resultsOf(body, { clients } = {}, t) {
     if (section?.estado === "sin_permiso") continue;
     if (!section || !["ok", "parcial"].includes(section.estado) || !Array.isArray(section.resultados)) { failed.push(id); continue; }
     const items = section.resultados.filter((result) => written(result?.titulo)).map((result) => ({ ...SAID[id](result, t), url: (id === "clientes" && clientPageOf(result.id, clients)) || result.url })).filter(({ url }) => inside(url));
-    if (items.length) groups.push({ id, items: items.slice(0, MOST) });
+    if (items.length) groups.push({ id, items: (order ? inOrder(items, order) : items).slice(0, MOST) });
     if (section.estado === "parcial" || items.length > MOST) more.push(id);
   }
   return { groups, failed, more, total: count(groups), down: failed.length === sources.length, ...(typeof body.permisos === "string" ? { mark: body.permisos } : {}) };
@@ -86,10 +90,23 @@ export function together(found, own, help = { found: [], pending: false, failed:
   return { ...found, groups, total: count(groups), failed: [...found.failed, ...own.failed, ...(help.failed ? ["ayuda"] : [])], more: [...found.more, ...own.more], partial: own.partial, pending: [...own.pending, ...(help.pending ? ["ayuda"] : [])],
     down: found.down && !groups.length && !own.pending.length && !help.pending };
 }
+/** Whether it is known that there is nothing: everybody has answered, and nobody by halves. */
+export const isNothing = (found) => !found.total && ![found.pending, found.failed, found.partial].some((names) => names?.length);
 /** When everything has answered and there is nothing: the same words, asked in Ayuda. */
 export const inHelp = (found, text, page, t) => (found.total || found.pending?.length ? null : { title: fill(t.inHelp, { text }), context: t.said.help, url: `${page}?buscar=${encodeURIComponent(text.slice(0, 80))}`, look: { icon: "help" } });
 /** The groups in the order they already have on screen (`placed`, their ids), and after them the ones that come later: nothing moves under whoever is about to press. */
 export const inPlace = (groups, placed) => [...placed.flatMap((id) => groups.filter((group) => group.id === id)), ...groups.filter((group) => !placed.includes(group.id))];
+
+/** Things of the list, the ones that `order` gives more first. It looks at what is read of each one. */
+const inOrder = (items, order) => items.map((item) => ({ item, by: order(seen(item.name ?? item.title), seen(item.title + " " + item.context)) })).sort((a, b) => b.by - a.by).map(({ item }) => item);
+/**
+ * The second look has one order for everything, whatever it is. What comes later is ordered after it, so that nothing moves under whoever is about to press.
+ * @param {string[][]} placed  the groups that are on screen, in the turns they came in: `ids` of the ones that this gave
+ */
+export function byTurns(groups, placed, order) {
+  const late = groups.map(({ id }) => id).filter((id) => !placed.flat().includes(id));
+  return [...placed, late].map((ids) => ({ id: ids.join(" "), ids, items: inOrder(groups.filter(({ id }) => ids.includes(id)).flatMap(({ items }) => items), order) })).filter(({ items }) => items.length);
+}
 
 /**
  * The line under the results, in the words of es.js (`search`). `quiet`: it only counts the results, which the
@@ -112,9 +129,7 @@ export function noteOf(found, t) {
 
 // The pages source: what the person can open without asking anyone, found in the browser. At most PAGES_MAX.
 export const PAGES_GROUP = "pages", PAGES_MAX = 5;
-// Lower case and without accents, so «guias» finds «Guías».
-export const fold = (text) => String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const wordsOf = (text) => fold(text).split(/[^a-z0-9]+/).filter(Boolean);
+const APART = /[^a-z0-9]+/;
 
 /**
  * Every page the box can lead to: the entries of this person's menu (so only what they may see), then the
@@ -157,13 +172,15 @@ export function pagesOf(menu, pages, t, groups = {}, guides = null) {
 }
 
 /**
- * The pages a query finds: every word of the query starts a word of the title, or of what else that page is
- * called (`also`), whatever the accents and the case. Nothing under MIN letters; at most PAGES_MAX, in the order of `all`.
+ * The pages a query finds: every word of the query that counts starts a word of the title, or of what else that page is
+ * called (`also`), whatever the accents and the case. Nothing under MIN letters; at most PAGES_MAX, in the order of `all`, first those that have the words as they were written.
  */
 export function pagesFor(all, text) {
-  const asked = wordsOf(queryOf(text));
+  const query = queryOf(text), asked = wordsOf(query, APART).map(formsOf), written = writtenOf(query, APART).map((word) => [word]);
   if (!asked.length) return [];
-  return all.filter((page) => { const words = wordsOf(`${page.title} ${page.also ?? ""}`); return asked.every((word) => words.some((own) => own.startsWith(word))); }).slice(0, PAGES_MAX);
+  const named = (page, words) => words.every((forms) => fold(`${page.title} ${page.also ?? ""}`).split(APART).some((own) => forms.some((form) => own.startsWith(form))));
+  const found = all.filter((page) => named(page, asked)), as = found.filter((page) => named(page, written));
+  return [...as, ...found.filter((page) => !as.includes(page))].slice(0, PAGES_MAX);
 }
 
 /** The BFF's answer without what the pages source already shows (a tool of the menu is one result, not two). */

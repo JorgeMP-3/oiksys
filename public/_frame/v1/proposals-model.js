@@ -24,7 +24,9 @@ function messageOf({ program, from, account, place, where, everybody } = {}) {
   return { ...(from === undefined ? {} : { from: clean(from) }), program: clean(program), account: account && clean(account), place: clean(place), where: clean(where), everybody };
 }
 /** The beginning of the words, for a list where many go to the same place. */
-const brief = (text) => { const all = [...clean((text ?? "").replace(/\s+/g, " "))]; return all.length > 48 ? all.slice(0, 47).join("").replace(/[\s,;:]+\S*$/, "") + "…" : all.join(""); };
+const brief = (text, most = 48) => { const all = [...clean((text ?? "").replace(/\s+/g, " "))]; return all.length > most ? all.slice(0, most - 1).join("").replace(/[\s,;:]+\S*$/, "") + "…" : all.join(""); };
+/** A letter without the line of its greeting, «Hola, Inés:», that is the same in all the ones for that person. */
+const ungreeted = (text) => text.replace(/^[^\n]{1,40}[:,]\s*\n\s*(?=\S)/u, "");
 const folded = (text) => text.normalize("NFKC").toLowerCase();
 /** The words of a message that call everybody in its place, compared as the server does. */
 export const callsIn = ({ everybody }, text) => everybody.filter((one) => folded(text).includes(folded(one)));
@@ -45,6 +47,17 @@ function partOf(part, waits, mail, timeZone) {
     items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, notes: one.notes?.map(clean) ?? [] })) ?? null,
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
+
+/**
+ * Why something of a list was not done, in a sentence. `reason`: what its part says. `leaves`: how the program where it goes is called.
+ * `message`: where a message went. Once its words are forgotten nobody knows, and it is said without it.
+ */
+export function whyOf(operation, reason, { leaves, message } = {}) {
+  const kind = message ? messageKind(message) : kindOf(operation), said = kind.stopped ? whyIn(kind, reason) : T.stops[reason] ?? T.stops.other;
+  return typeof said === "function" ? said(leaves ?? kind.app) : said;
+}
+/** The same of what goes to one person or place, that has reasons of its own. */
+export const whyIn = (kind, reason) => kind.why?.[reason] ?? { access: kind.access, answered: kind.already, changed: kind.changed, gone: kind.changed }[reason] ?? kind.stopped;
 
 // A number with its euros is one word: what changes is the price, and not only its figure.
 const WORD = /\d+(?:[.,]\d+)*(?:\s?€)?|[\p{L}\p{N}]+|\s+|[^\p{L}\p{N}\s]/gu, MOST = 1_000_000, blank = (word) => !word.trim();
@@ -92,7 +105,7 @@ export function changeRows(body, timeZone) {
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply;
     return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
-      context: parts[0].message ? kind.line(brief(parts[0].text), over && !good ? parts[0].outcome?.[0] ?? "unknown" : null) : (reply ? [arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
+      context: parts[0].message ? kind.line(brief(parts[0].text), over && !good ? parts[0].outcome?.[0] ?? "unknown" : null) : (reply ? [kind.line(brief(ungreeted(parts[0].text), 32)), arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
       list: { state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, leaves, disabled, parts, all, made, good } });
   });

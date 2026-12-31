@@ -35,7 +35,7 @@ of a link (`history`), the last week. The array contains at most 2,000 objects o
 
 `made_at` is in milliseconds. `opened` holds the identifiers of people who opened that version in Campañas.
 Reading its picture does not count: Inicio draws it by itself.
-A piece that was withdrawn is not returned from that moment, and no mail goes out about it.
+A piece that was withdrawn is not returned from that moment, and no mail goes out about it. Inicio says it that day to whoever was going to approve it ([one line](oiksys-work-v1.md#what-was-withdrawn-today)).
 Campañas removes those marks with the picture and on hourly cleanup once a version is a week old.
 The portal takes no destination from the application. It derives the local path from the UUID, after
 checking access. A missing application or a failed read leaves question notices working.
@@ -48,7 +48,8 @@ the default. The PUT takes exactly that object, with the usual Origin and CSRF c
 with their own login only. No person identifier, query, address or message is accepted.
 
 In a company with [Telegram](oiksys-telegram-v1.md#4-where-a-person-wants-their-notices) there is also `way`, `mail` or
-`telegram`. Only the last step below changes for whoever chose it. What waits, the ten minutes, the marks and the attempts are the same.
+`telegram`. Only the last step below changes for whoever chose it. What waits, the ten minutes, the marks and the attempts are the same,
+and if the last attempt surely did not leave, it goes by mail.
 
 ## Delivery
 

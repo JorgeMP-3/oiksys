@@ -51,6 +51,7 @@ export function openKeep({ folder, db, credential, addresses, now = Date.now }) 
     } catch { return null; }
   }
   const erase = (id) => { rmSync(join(folder, id), { force: true }); settle(); };
+  const OWN = "own";
 
   return {
     now, db,
@@ -65,6 +66,14 @@ export function openKeep({ folder, db, credential, addresses, now = Date.now }) 
     },
     /** Erases the secret. Whose it was stays, so that the same one is known when it comes back. */
     forget() { const one = this.registration(); if (one) erase(one.id); },
+    /** A secret of this server that is with the keys, so no copy takes it. The first time it is made. */
+    ownSecret() {
+      const there = open(OWN, null)?.secret;
+      if (there) return there;
+      const made = randomBytes(32).toString("base64url");
+      write(OWN, null, { secret: made });
+      return made;
+    },
 
     // ---- The account of each person
     connections: () => all("SELECT * FROM connections ORDER BY since"),
@@ -84,10 +93,11 @@ export function openKeep({ folder, db, credential, addresses, now = Date.now }) 
       return this.own(person);
     },
     renewed: (one, keys) => write(one.id, one.person, keys),
+    marked: (one, account) => run("UPDATE connections SET account = ? WHERE id = ?", account, one.id),
     refused: (one) => run("UPDATE connections SET state = 'refused' WHERE id = ?", one.id),
     remove(one) { erase(one.id); run("DELETE FROM connections WHERE id = ?", one.id); },
     tidy() {
-      const right = new Set(all("SELECT id FROM connections UNION SELECT id FROM registration").map(({ id }) => id));
+      const right = new Set([OWN, ...all("SELECT id FROM connections UNION SELECT id FROM registration").map(({ id }) => id)]);
       for (const name of readdirSync(folder)) if (!right.has(name)) rmSync(join(folder, name), { force: true });
     },
 

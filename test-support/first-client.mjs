@@ -46,9 +46,8 @@ export async function firstClient(page, { origin, name, step = () => {}, capture
   const block = page.locator('[data-block="context"]'), fresh = block.locator(".ok-known-new");
   await fresh.locator("textarea").fill("A 30 días.");
   await fresh.locator("input").fill("Cómo paga");
-  await fresh.getByRole("button", { name: "Guardar", exact: true }).click();
+  await fresh.getByRole("button", { name: "Guardar y confirmar", exact: true }).click();
   await fresh.locator("input").waitFor({ state: "detached" });
-  await block.getByRole("button", { name: "Confirmar: Cómo paga", exact: true }).click();
   const confirmed = block.getByText("Lo confirmaste hoy", { exact: true });
   await confirmed.waitFor();
   await page.reload();

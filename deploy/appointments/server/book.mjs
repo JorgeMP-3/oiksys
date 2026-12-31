@@ -40,7 +40,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     CREATE INDEX IF NOT EXISTS visits_by_day ON visits (date, time);
     CREATE TABLE IF NOT EXISTS cancelled (id TEXT PRIMARY KEY, date TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS approved_moves (part TEXT PRIMARY KEY, person TEXT NOT NULL, visit TEXT NOT NULL, at INTEGER NOT NULL)`);
-  // Who moved one the last time and who cancelled it, and when. It is not known of what was changed before 1.8.0, and nothing is made up.
+  // Who moved one the last time and who cancelled it, and when. It is not known of what was changed before 1.9.0, and nothing is made up.
   // Only new columns, that may be empty: the version before opens this file too. `moved_to` is where it was left: if that version moves it again, who did it is not known.
   for (const [table, more] of [["visits", ["moved_by TEXT", "moved_at INTEGER", "moved_to TEXT"]], ["cancelled", ["client TEXT", "time TEXT", "reason TEXT", "cancelled_by TEXT", "cancelled_at INTEGER"]]]) {
     const there = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(({ name }) => name));

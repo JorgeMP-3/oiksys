@@ -234,7 +234,7 @@ The standalone server reserves the page path `/source/` for the release archive.
   shares disk space with PostgreSQL without a per-application quota.
 - **Told to end, it finishes what it has in hand and ends** ([`ending.mjs`](../../deploy/server/ending.mjs), which the installer loads
   before it, so a package needs nothing for it). It gets no more requests, the ones under way are answered, and the process ends when
-  nothing holds it. A timer that repeats does: write `setInterval(…).unref()`, or every closing waits for it. After ten seconds it is
+  nothing holds it and whoever asked has the whole answer, also somebody slow. A timer that repeats does: write `setInterval(…).unref()`, or every closing waits for it. After ten seconds it is
   stopped wherever it is, so save in one transaction and answer after it. Its way out ends after it.
 - `TZ` is the time zone of the company (`installation.timeZone`): today, on the server, is its day.
 - `OIKSYS_APPLICATION` is the audience and `OIKSYS_ORIGIN` the issuer. Verify the
@@ -265,10 +265,14 @@ The standalone server reserves the page path `/source/` for the release archive.
   data before confirmation. Failures after confirmation do not roll back the update automatically.
   [`update --applications`](../install.md#update-and-return) asks the same while the portal is still closed, so starting
   must not need the portal. One failed check there brings back the release and every application with its data.
+- **An order of the installer changes in `roles.json` only the entry of its application,** and an update only what it adds there: `outside`, `sign_in`,
+  `private_outside` or `read_instances`. It writes over the file as it is when the change is made, not as it was when it was prepared, so its `roles` and the rest stay as
+  whoever administers has left them. What was prepared for an update that never closed the company is thrown away. With the portal, an application goes to a lower `version`, or loses
+  a package that did not come with the release that is leaving or the one before, only if whoever installs accepts that.
 - A new server tree and `version` alone need no prompt. With explicit terminal confirmation, [`update-app`](../install.md#update-an-application)
   also accepts new places in `interfaz`, display text changes, new entries in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
   and new or changed `agent_operations`: [reads](oiksys-app-reads-v1.md#declarations) and [changes that an agent only
-  prepares](oiksys-proposals-v1.md#1-the-card), and [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares). Each new or changed one starts off. None may disappear during an update.
+  prepares](oiksys-proposals-v1.md#1-the-card), [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares) and [what an agent reads in Inicio](oiksys-agent-home-v1.md#what-an-application-declares). Each new or changed one starts off. None may disappear during an update.
 - The installer names each new place (`inicio`, `cliente` or `busqueda` with only `leer`), its address and the read permission that applies.
   It warns that the place must stay. For Inicio it explains when a person can finish a row there, and for
   Tareas that enabled agent proposals appear there too. The current client limits still apply.

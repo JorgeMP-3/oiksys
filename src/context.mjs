@@ -77,7 +77,7 @@ export class ContextStore {
   /** Read candidates in small batches in one snapshot. Stop as soon as the box knows it has more.
    * A cursor closes with the transaction, even if a read fails or the time runs out. `only`: of the clients whose texts this person
    * reads now, no more than these. */
-  async searchable(person, patterns, deadline, enough, only = null) {
+  async searchable(person, patterns, deadline, enough, only = null, first = patterns) {
     return this.permissions.snapshot(async tx => {
       // Include time queued for a connection. PostgreSQL treats a timeout of zero as unlimited.
       async function limit() {
@@ -97,7 +97,7 @@ export class ContextStore {
         WHERE c.client_id = ANY($1) AND (
           (v.title || ' ' || v.body) COLLATE "C" ~* ALL($2::text[]) OR
           (k.version <> v.version AND (k.title || ' ' || k.body) COLLATE "C" ~* ALL($2::text[])))
-        ORDER BY lower(o.name), c.client_id, c.created_at, c.id`, [clients.map(one => one.id), patterns]);
+        ORDER BY ((v.title || ' ' || v.body) COLLATE "C" ~* ALL($3::text[])) DESC, lower(o.name), c.client_id, c.created_at, c.id`, [clients.map(one => one.id), patterns, first]);
       const batch = 32;
       while (true) {
         await limit();
@@ -144,7 +144,7 @@ export class ContextStore {
       const { access, client, texts } = await this.read(tx, person, clientId);
       const deleted = await tx.query("SELECT person, at FROM oiksys_context_deletions WHERE client_id=$1 ORDER BY at DESC, id LIMIT $2", [clientId, SHOWN_DELETIONS]);
       const who = await this.people(tx, deleted.map(row => row.person));
-      return { schema_version: CONTEXT_SCHEMA, client, may_write: access.edit,
+      return { schema_version: CONTEXT_SCHEMA, client, may_write: access.edit, may_confirm: mayConfirm(access, person, person),
         texts: texts.map(one => ({ ...one.view, may: this.may(access, person, owner, one) })),
         deleted: deleted.map(row => ({ by: who(row.person), at: iso(row.at) })) };
     });

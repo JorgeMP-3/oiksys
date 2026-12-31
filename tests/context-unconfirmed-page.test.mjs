@@ -60,16 +60,15 @@ describe("webkit, phone", { skip: launch ? false : "the engine is not installed"
       assert.equal(await rows.count(), 6, "six are shown, and not a button for one");
       assert.equal(await read(waits), "Te esperan seis cosas");
 
-      // The next one is wrong: its form opens where it is, and what is saved is confirmed there.
+      // The next one is wrong: its form opens where it is, and what is right is saved and confirmed with one press.
       await opens(rows.first());
       await panel.getByRole("link", { name: "Corregir" }).click();
       const form = page.locator(".ok-ask"), text = page.locator(".ok-known", { hasText: "Quién abre" });
       await form.getByText("Cambiar «Quién abre»").waitFor();
       assert.doesNotMatch(page.url(), /corregir/, "only once");
       await form.locator("textarea").fill("Pedro, a las diez.");
-      await form.getByRole("button", { name: "Guardar" }).click();
+      await form.getByRole("button", { name: "Guardar y confirmar" }).click();
       await text.getByText("Pedro, a las diez.").waitFor();
-      await text.getByRole("button", { name: /^Confirmar/ }).click();
       await text.getByText("Lo confirmaste hoy", { exact: true }).waitFor();
       assert.equal(await theirs(), 5);
 

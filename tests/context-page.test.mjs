@@ -32,7 +32,9 @@ async function client(page, name) {
 }
 const closed = (page) => form(page).waitFor({ state: "detached" });
 const noted = async (page, text, title) => { await said(page).fill(text); await named(page).fill(title); };
-const keep = async (page) => { await button(fresh(page), "Guardar").click(); await named(page).waitFor({ state: "detached" }); };
+// Everybody who writes in this company may confirm: this is the button that leaves it for later.
+const LATER = "Guardar sin confirmar", BOTH = "Guardar y confirmar";
+const keep = async (page, name = LATER) => { await button(fresh(page), name).click(); await named(page).waitFor({ state: "detached" }); };
 /** What can be done with a text, besides confirming it, is in its menu. */
 async function act(page, title, name) {
   const opener = button(block(page), `Más acciones: ${title}`);
@@ -43,7 +45,7 @@ async function act(page, title, name) {
   await page.getByRole("menuitem", { name, exact: true }).or(page.locator(".ok-choices-list").getByRole("button", { name, exact: true })).filter({ visible: true }).click();
 }
 async function change(page, title, text) { await act(page, title, "Cambiar"); await words(page).fill(text); }
-const save = async (page, name = "Guardar") => { await button(form(page), name).click(); await closed(page); };
+const save = async (page, name = LATER) => { await button(form(page), name).click(); await closed(page); };
 
 for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
   let browser;
@@ -61,7 +63,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await said(page).pressSequentially("A");
     assert.equal(await named(page).inputValue(), "");
     // What lacks its name says so, and nothing is sent.
-    await button(fresh(page), "Guardar").click();
+    assert.deepEqual(await fresh(page).getByRole("button").allInnerTexts(), [BOTH, LATER, "Descartar"]);
+    await button(fresh(page), BOTH).click();
     await fresh(page).getByText("Escribe un título.").waitFor();
     await noted(page, "A 30 días.\nLa factura, a compras.", "Cómo paga");
     await keep(page);
@@ -101,7 +104,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await page.reload();
     assert.deepEqual(await half(), ["A 45 días", "Cómo paga"]);
     await page.context().setOffline(true);
-    await button(fresh(page), "Guardar").click();
+    await button(fresh(page), BOTH).click();
     await fresh(page).getByText(/no se sabe si se ha guardado/).waitFor();
     assert.deepEqual(await half(), ["A 45 días", "Cómo paga"]);
     await page.context().setOffline(false);
@@ -148,13 +151,14 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await change(theirs, "Cómo paga", "A 90 días");
     await save(theirs);
     await other.close();
-    await button(form(page), "Guardar").click();
+    await button(form(page), BOTH).click();
     await form(page).getByText(/^Mientras escribías, este texto ha cambiado\. Lo escribió Luis Pardo, hoy a las \d\d:\d\d\. Lo que has escrito/).waitFor();
     assert.deepEqual([await form(page).locator(".ok-known-before .ok-known-text").innerText(), await words(page).inputValue()], ["A 90 días", "A 60 días"]);
     assert.equal((await api(at)).body.texts[0].text, "A 90 días", "nothing is written over it yet");
+    assert.equal(await form(page).getByRole("button", { name: /confirmar/i }).count(), 0, "nobody confirms over it with the same press");
     await save(page, "Guardar lo mío");
     const [now] = (await api(at)).body.texts;
-    assert.deepEqual([now.id, now.version, now.text], [id, version + 2, "A 60 días"]);
+    assert.deepEqual([now.id, now.version, now.text, now.confirmed], [id, version + 2, "A 60 días", null]);
   });
 
   open("a change takes the confirmation off, and deleting says which text it is and that it does not come back", "admin", async ({ page }) => {
@@ -162,7 +166,6 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await button(block(page), "Confirmar: Cómo paga").click();
     await block(page).getByText("Lo confirmaste hoy", { exact: true }).waitFor();
     await change(page, "Cómo paga", "A 15 días");
-    await form(page).getByText(/deja de estar confirmado/).waitFor();
     // The key that says «siguiente» goes on to the text, and saves nothing.
     await form(page).locator("input").press("Enter");
     assert.deepEqual([await page.evaluate(() => document.activeElement.tagName), await words(page).inputValue()], ["TEXTAREA", "A 15 días"]);
@@ -242,7 +245,9 @@ test("a client that is only a name has it too, and all of it is there after anot
     await block(page).getByText("Aún no hay nada escrito").waitFor();
     assert.deepEqual([(await (await proposed).json()).missing, await page.getByText("Aún no sabemos").count(), await page.getByText("Nadie ha apuntado aún con quién hablar").count()], [[], 0, 0]);
     await noted(page, "A Marta, antes del día 5.", "Quién pide el papel");
-    await keep(page);
+    await keep(page, BOTH);
+    await block(page).getByText("Lo confirmaste hoy", { exact: true }).waitFor();
+    assert.equal(await block(page).getByRole("button", { name: /^Confirmar/ }).count(), 0);
   });
   await start();
   await look("admin", async ({ page }) => {

@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { API, KINDS, LIMITS, SCHEMA, UUID, oneLine, written, textProblem, titleProblem } from "../public/_frame/v1/problems-model.js";
 import { holdsAddress } from "./characters.mjs";
-import { pixelPng } from "./pixel-png.mjs";
+import { drawInTurn, pixelPngApart } from "./pixel-png.mjs";
 
 const HOUR = 3600000, DAY = 24 * HOUR;
 const iso = ms => new Date(ms).toISOString();
@@ -30,13 +30,15 @@ function line(value, max) {
   requireThat(typeof value === "string" && value === oneLine(value) && value.length <= max && !titleProblem(value));
   return value;
 }
-function pictureOf(value, refused, at) {
+// Everything else is right, and the picture has not been drawn yet. That takes a moment, and it is not done with the database held.
+class ToDraw extends Error {}
+function pictureOf(value, { drawn, refused }, at) {
   if (value === null) return null;
   only(value, ["png"]);
-  const image = typeof value.png === "string" && pixelPng(value.png, LIMITS.picture);
-  if (!image) refused.push(at);
-  requireThat(image, 422, "picture_invalid");
-  return image;
+  if (typeof value.png === "string" && drawn === undefined) throw new ToDraw();
+  if (!drawn) refused.push(at);
+  requireThat(drawn, 422, "picture_invalid");
+  return drawn;
 }
 
 // Who can read what they told: an open account that is of the team now, as `Membership.resolve` says it. Nobody waits for the rest.
@@ -163,7 +165,7 @@ async function save(tx, me, one, sent, at) {
   const [recent] = await tx.query("SELECT count(*) AS n, min(sent_at) AS first FROM problem_receipts WHERE sender=$1 AND sent_at>$2", [me.id, at - HOUR]);
   const first = Math.min(recent.first ?? at, me.refused[0] ?? at);
   if (recent.n + me.refused.length >= LIMITS.hourly) throw new Refusal(429, "too_many", { retry: Math.max(1, Math.ceil((first + HOUR - at) / 1000)) });
-  const image = pictureOf(picture, me.refused, at), message = randomUUID();
+  const image = pictureOf(picture, me, at), message = randomUUID();
   if (one) {
     const solved = state === "solved" ? at : state === "open" ? null : one.solved_at;
     await tx.run(`UPDATE problems SET revision=$2, updated_at=$3, solved_at=$4,
@@ -209,7 +211,7 @@ async function write(tx, me, route, sent, at) {
 
 export function problemStore(db, now) {
   let cleaned;
-  // Decoding a picture holds the portal for a moment, also one that is refused and leaves nothing in the database. So the refused ones of the
+  // Decoding a picture takes a moment, and the next one waits for it, also one that is refused and leaves nothing in the database. So the refused ones of the
   // last hour count for the limit of each person. They are forgotten when the portal starts again.
   const refused = new Map();
   function refusedOf(person) {
@@ -234,7 +236,7 @@ export function problemStore(db, now) {
       requireThat(![...query.keys()].some(key => key !== "cursor" || route || !reading) && query.getAll("cursor").length <= 1);
       const me = { ...identity, admin: identity.can_manage_roles === true, refused: refusedOf(identity.id) };
       if (!reading) await prune();
-      return await db.tx(async tx => {
+      const once = drawn => db.tx(async tx => {
         if (reading) {
           await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
           return read(tx, me, route, query.get("cursor"));
@@ -245,7 +247,13 @@ export function problemStore(db, now) {
         await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.problems'), hashtext($1))", [me.id]);
         const current = await authorized(tx);
         requireThat(current, 403, "forbidden");
-        return write(tx, { ...me, admin: current.can_manage_roles === true }, route, body, now());
+        return write(tx, { ...me, admin: current.can_manage_roles === true, drawn }, route, body, now());
+      });
+      if (!body?.picture) return await once();
+      // With a picture, twice: what is not right is refused before drawing it, and after drawing it everything is looked at again.
+      return await drawInTurn(identity.id, async () => {
+        try { return await once(); } catch (error) { if (!(error instanceof ToDraw)) throw error; }
+        return once(await pixelPngApart(body.picture.png, LIMITS.picture));
       });
     } catch (error) {
       if (error instanceof Refusal) return error.result;

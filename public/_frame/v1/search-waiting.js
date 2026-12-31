@@ -13,8 +13,9 @@ import { homeReads } from "./home-reads.js";
 import { foundOf, namePeople } from "./application-work.js";
 import { addressOf, flat, isAbsent, listsOf, localDay } from "./home-model.js";
 import { namedDay, shortDay } from "./work-dates.js";
-import { askedOf, seen, wordsOf } from "./search-asked.js";
+import { askedOf } from "./search-asked.js";
 import { fill, MOST } from "./search-model.js";
+import { has, orderOf, seen, wordsOf } from "./search-words.js";
 import { visible } from "./typed.js";
 import W from "./es-work.js";
 import ES from "./es.js";
@@ -105,17 +106,17 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
     look: row.shows?.picture ? { picture: row.shows.picture.small } : { icon: row.icon ?? "home" } });
 
   /** Looks through what waits for this person, and puts what it finds, and what it could not read, in `into`. */
-  function waiting(text, mark, { found, failed, partial, pending }) {
+  function waiting(text, mark, by, { found, failed, partial, pending }) {
     if (round?.mark !== mark || (!round.asked.size && now() - round.at >= KEPT)) begin(mark);
     const { asked } = round, answers = new Map([...round.answers].filter(([, { at }]) => now() - at < KEPT).map(([id, { rows }]) => [id, rows])), said = [...answers.values()].filter(Boolean), told = (field) => said.flatMap((rows) => rows[field] ?? []);
-    const lists = listsOf(said.flat(), { now: new Date(now()), timeZone: data.time_zone }), words = wordsOf(text);
+    const lists = listsOf(said.flat(), { now: new Date(now()), timeZone: data.time_zone }), words = wordsOf(seen(text));
     // A group is shown whole: the one of the portal waits for its last source, which are all quick.
     const waits = new Set([...asked].filter((id) => !answers.has(id)).map(groupOf));
     for (const view of ["mine", "coming", "past", "arrived"]) for (const row of flat(lists, view)) {
       // `offers:…` and `ads:…` come from one read, and are of the portal.
       const id = groupOf(row.source), { also, ...item } = itemOf(row, view), title = seen(item.title), all = `${title} ${seen(item.context)} ${seen(also)}`;
-      if (waits.has(id) || !item.url || !words.length || !words.every((word) => all.includes(word))) continue;
-      found.set(id, [...found.get(id) ?? [], { item, named: words.every((word) => title.includes(word)) }]);
+      if (waits.has(id) || !item.url || !words.length || !words.every((word) => has(all, word))) continue;
+      found.set(id, [...found.get(id) ?? [], { item, by: by(title, all) }]);
     }
     failed.push(...sourceNames([...[...answers].filter(([, rows]) => rows === null).map(([id]) => id), ...told("missing")]));
     partial.push(...sourceNames([...told("partial"), ...told("more").map(({ id }) => id), ...[...answers].filter(([, rows]) => rows?.lacking?.length).map(([id]) => id)]));
@@ -128,28 +129,29 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
     /** What the box is about to look for: the applications are asked while the portal answers. */
     ask,
     /**
-     * The work of this person that has all the words of `text`.
+     * The work of this person that has all the words of `text` that count.
      * @param {string} text
      * @param {string | null} mark  `permisos` of the answer to this same text
+     * @param {(name: string, all: string) => number} [by]  what goes first: `orderOf` or, for the second look, `shareOf` of the whole question
      * @returns {{ groups: { id: string, items: { title: string, url: string, context: string, look: object }[] }[], failed: string[], partial: string[], more: string[], pending: string[] }}
      *   By name: `failed`, where it could not look; `partial`, what was read by halves; `more`, what had more than MOST; `pending`, what has not answered yet.
      */
-    find(text, mark) {
+    find(text, mark, by = orderOf(seen(text))) {
       ask(text);
-      const found = new Map(), more = [], failed = [], partial = [], pending = [], words = wordsOf(text), named = (title) => words.every((word) => seen(title).includes(word));
-      if (mark) waiting(text, mark, { found, failed, partial, pending });
+      const found = new Map(), more = [], failed = [], partial = [], pending = [];
+      if (mark) waiting(text, mark, by, { found, failed, partial, pending });
       else { round = null; failed.push(...groupNames(rest.sources)); }
       const today = localDay(new Date(now()), data.time_zone);
       for (const app of lookers) {
         const id = "app:" + app.id, answer = looked.answers.get(id);
         if (!answer) { (looked.asked.has(id) ? pending : failed).push(app.label); continue; }
-        if (answer.found.length) found.set(id, answer.found.map((one) => foundItem(one, today)).map((item) => ({ item, named: named(item.title) })));
+        if (answer.found.length) found.set(id, answer.found.map((one) => foundItem(one, today)).map((item) => ({ item, by: by(seen(item.title), seen([item.title, item.context, item.also].join(" "))) })));
         if (answer.more) more.push(id);
         if (answer.cut) partial.push(app.label);
       }
       const order = [...new Set([...(data.sources ?? []).map(groupOf), ...byThemselves])].filter((id) => id !== OWN).concat(OWN).filter((id) => found.has(id));
       const groups = order.map((id) => {
-        const hits = found.get(id).sort((a, b) => b.named - a.named);
+        const hits = found.get(id).sort((a, b) => b.by - a.by);
         if (hits.length > MOST) more.push(id);
         return { id, items: hits.slice(0, MOST).map(({ item }) => item) };
       });

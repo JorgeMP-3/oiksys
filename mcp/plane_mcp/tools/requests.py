@@ -217,7 +217,7 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=READ)
     async def my_requests(id: Id | None = None) -> dict[str, Any]:
-        """The questions between areas about clients: what this person asked, what was prepared and they have not sent yet, and what others asked their area and waits for an answer. Without `id`, the lists. With one, that request: the question, what was said about it, whose turn it is, its draft or its answer. Call it when the person asks what waits for them, or what became of a question."""
+        """The questions between areas about clients: what this person asked, what was prepared and they have not sent yet, and what others asked their area and waits for an answer. Without `id`, the lists. With one, that request: the question, what was said about it, whose turn it is, its draft or its answer. Call it when the person asks about them, or what became of one. For all that waits for them, my_home."""
         connection, refusal = asking()
         if refusal:
             return refusal
@@ -239,7 +239,7 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=WRITE)
     async def prepare_message(id: Id, text: Annotated[str, Field(min_length=1, max_length=1000)], message_id: Id | None = None) -> dict[str, Any]:
-        """Prepare what this person will say about a question between areas: what is missing before it can be answered, or the reply to what they were asked back. It sends nothing. Only the person sends it, in «Inicio» of the portal. Read my_requests with that `id` first. Write one short thing, in the language of the person and in their name, only from what they told you or what is known of this client. Never prepare one only to thank or to say that it is understood: they have the button «Visto». The answer that is kept is not a message: that is draft_answer. After preparing one, stop: never wait for a reply or prepare the next one. `message_id` is that of a prepared message to replace, and only when the person says so."""
+        """Prepare what this person will say about a question between areas: what is missing before it can be answered, or the reply to what they were asked back. Not for a message to somebody by Telegram, by mail or in another program: that is prepare_change. It sends nothing. Only the person sends it, in «Inicio» of the portal. Read my_requests with that `id` first. Write one short thing, in the language of the person and in their name, only from what they told you or what is known of this client. Never prepare one only to thank or to say that it is understood: they have the button «Visto». The answer that is kept is not a message: that is draft_answer. After preparing one, stop: never wait for a reply or prepare the next one. `message_id` is that of a prepared message to replace, and only when the person says so."""
         connection, refusal = asking()
         if refusal:
             return refusal

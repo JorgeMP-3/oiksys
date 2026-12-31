@@ -152,6 +152,7 @@ The proxy answers in place of whatever is stopped, [until all of it is open](../
 | Any other request, and all of the door for agents | `503` with `Retry-After: 30` and no body. It was not passed on to anybody |
 | A write that was on its way when it closed | `502` without a body or `Retry-After`. **Nobody knows whether it was saved,** as after any answer of 500 or more without a code |
 
+The portal opens some seconds before the end. Until then everything works in it except [saving permissions](oiksys-permisos-v1.md).
 `GET /_updating` answers `503` while it lasts and `204` when it is over, in the portal and in the sign-in, without a session. An
 application needs nothing for this. *Proved:* (T) every row, with the real proxy.
 

@@ -182,6 +182,12 @@ test("who moved or cancelled one, and when, is read by whoever sees its client, 
     { id: id(2), title: "17:00 · Escaparate", due: "2026-12-30", time: "17:00", state: "Anulada", done: true, ...last("La anuló", new Date(2026, 11, 29, 9, 5)) }]);
   assert.deepEqual(app.record("cl_b").work.map(({ state }) => state), ["Próxima cita"]);
   clock = new Date(2026, 11, 30, 17, 0);
+  // Inicio, and the agent of a person with it, get neither what was cancelled nor who changed anything.
+  const today = () => app.home({ reads: all, can }).items.map((item) => [item.id, "last" in item]);
+  assert.deepEqual(today(), [[id(3), false]]);
+  clock = new Date(2026, 11, 31, 8, 0);
+  assert.deepEqual(today(), [[id(1), false]]);
+  clock = new Date(2026, 11, 30, 17, 0);
   assert.deepEqual(app.record("cl_a").items.map(({ label }) => label), ["Próxima cita"]);
   // It goes when the appointments of its day go.
   clock = new Date(2027, 1, 15, 9, 0);

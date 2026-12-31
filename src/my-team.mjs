@@ -20,13 +20,15 @@ export function myName({ id, display_name: written }) {
   return { schema_version: MY_NAME_SCHEMA, id, name: name && !holdsAddress(name) ? name : null };
 }
 
-/** Oneself, and whoever writes or confirms what is known of a client that this person reads, who is whom they can ask
- * (oiksys-requests-v1). Whoever administers has everybody in Administración, and here too. */
-export async function myTeam(permissions, membership, roles, me) {
-  return permissions.snapshot(async tx => {
+/** Oneself, and whom this person can ask in the portal about some client that they read (oiksys-requests-v1): the rule is the one
+ * of the questions, so that a page gives no name that the portal keeps back. Whoever administers has everybody in Administración,
+ * and here too. It takes the turns of the questions, because it reads the permissions of everybody. */
+export async function myTeam(requests, membership, roles, me) {
+  const { own, few } = requests.turns;
+  return own(me.id, () => few(() => requests.permissions.snapshot(async tx => {
     const team = await teamNow(tx, membership, roles), all = team.some(one => one.id === me.id && one.can_manage_roles);
-    const known = all ? null : await permissions.colleagues(me.id, team.map(one => one.id), tx);
+    const known = all ? null : await requests.askable(tx, me.id);
     return { schema_version: MY_TEAM_SCHEMA, people: team.filter(({ id }) => all || id === me.id || known.has(id))
       .map(({ id, name }) => ({ id, name: readable(name) })).filter(({ name }) => name) };
-  });
+  })));
 }

@@ -39,6 +39,8 @@ const KINDS = {
   },
   "mail.reply": {
     app: "Buzón", icon: "mail", label: "Respuesta preparada", title: subject => subject,
+    // Two answers to the same letter are told apart by their words, and the same words for two letters by when each one came.
+    line: text => text && quoted(text),
     to: "Para", from: "Desde", words: "Tu respuesta", check: { passed: "Firma válida del dominio", failed: "La firma no es válida", unknown: "Remitente sin comprobar" },
     yes: () => "Enviar respuesta", will: () => "Solo se enviará a esta dirección, sin copias ni adjuntos.",
     received: "Mensaje recibido el",

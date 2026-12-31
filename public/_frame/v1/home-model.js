@@ -1,14 +1,17 @@
 // OikSys frame v1 · Inicio: what each source answers, turned into rows of one shape. No DOM and no React here
 // (tests/home-model.test.mjs runs it in Node). A row says what it is (`kind`), when it is for, and which actions it
 // admits; what an action does is in work-actions.js, and how a row is drawn, in home-view.js.
+// **Which rows there are and in which order is decided only here,** for the page and for the agent of its person (docs/contracts/oiksys-agent-home-v1.md).
+// What each one says is in home-words.js. A page that chooses or orders them in another place tells its person something else than their agent.
 //
 // Four kinds of row, because they end in different ways (docs/interface-plan.md, section 3):
 //   work      a task with an owner; it ends where it lives
 //   decision  something that waits for this person; it has its own verb
 //   signal    something is going wrong; the row goes when its cause ends, so it only opens
 //   notice    somebody said something; «Visto» takes it off this person's list and nobody else's
+// And one with no verb, `withdrawn`: it waited for this person, and whoever uploaded it has taken it back. It is told once (withdrawn.js).
 import { displayDate } from "../../display-dates.js";
-import { answersOf, recentOf, shownOf } from "./application-work.js";
+import { answersOf, recentOf, shownOf, withdrawnOf } from "./application-work.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
 import { placeOfProblem } from "./problems-model.js";
 import T from "./es-work.js";
@@ -54,6 +57,8 @@ const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : nu
  * Plane, a line above the list of Inicio already says it, and how to connect it.
  */
 export const isAbsent = (error) => [403, 404].includes(error?.status) || (error?.status === 409 && error.code === "plane_link_required");
+/** Whether asking once more may be enough: whoever answers was asleep or starting, or took too long. An answer that says something (401, 403, 404, 409) is not asked again, nor one that came and is not understood: whoever reads it here calls it `…_invalid`, with a 502 that nobody answered. */
+export const mayWake = (error) => ([502, 503, 504].includes(error?.status) && !/_invalid$/.test(error.message)) || error?.name === "TimeoutError";
 const invalid = (source) => { throw Object.assign(new Error(`${source}_invalid`), { status: 502 }); };
 
 /** What the address says: the view and the open row. Anything it does not know is «Te toca» with nothing open. */
@@ -228,6 +233,7 @@ const cut = (value, most) => { const whole = text(value); return whole.length > 
  * that answer is believed: Inicio says that the application could not be read, and not that there is less to do. With
  * `incomplete`, others of this person may be missing. `true`, and asking again may bring them: it is `partial`, as any other source
  * that was read by halves. A list, and they will not come: it is of those clients (`lacking`).
+ * After them, what waited and has been withdrawn, each one under a name of its own: it is another row, that nobody answers.
  */
 export function applicationRows(value, app) {
   const source = "app:" + app.id, seen = new Set(), said = (value) => value == null || typeof value === "string";
@@ -246,7 +252,8 @@ export function applicationRows(value, app) {
       ...(completion ? { finish: { url: app.home, revision: item.revision, label: text(completion.label), past: text(completion.past), about: text(completion.about) } } : {}),
       ...(answers.length ? { answering: { url: app.home, revision: item.revision, answers } } : {}) });
   });
-  return Object.assign(rows, about({ partial: value.incomplete === true ? [source] : [], lacking: some ?? [], recent: recentOf(value, app) }));
+  const gone = withdrawnOf(value, seen).map(({ id, ...one }) => row(source, "withdrawn:" + id, "withdrawn", { ...one, label: app.label, icon: app.icon }));
+  return Object.assign([...rows, ...gone], about({ partial: value.incomplete === true ? [source] : [], lacking: some ?? [], recent: recentOf(value, app) }));
 }
 
 export const localDay = (now, timeZone) => inZone(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -259,8 +266,8 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * @param {object[]} all  the rows of every source that answered, in any order
  * @param {{ now?: Date, timeZone?: string }} [o]  `timeZone`, the company's: today is its day, wherever this browser is. A row with a `today` of its own keeps it
  * What has an hour waits for nobody. Until it is past, today or another day, it is what the day brings (`coming`), by its hour; and
- * after it, what can still be marked as done (`past`), the last one first. Neither is counted.
- * @returns {{ mine: { id: string, rows: object[] }[], coming: object[], past: object[], arrived: object[], seen: object[] }}
+ * after it, what can still be marked as done (`past`), the last one first. Neither is counted, and nor is what was withdrawn (`withdrawn`), until its day ends.
+ * @returns {{ mine: { id: string, rows: object[] }[], coming: object[], past: object[], withdrawn: object[], arrived: object[], seen: object[] }}
  */
 export function listsOf(all, { now = new Date(), timeZone } = {}) {
   // What the plan brings from the offers or from the conversations is said by their own source when it has it too, which
@@ -271,12 +278,13 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
   // Each row carries the day it was compared with: whoever writes «hoy» beside it says the same as its group.
   const companyDay = localDay(now, timeZone);
   const hourNow = inZone(timeZone, { hour: "2-digit", minute: "2-digit" }).format(now), timed = ({ due, shows }) => Boolean(shows?.hour && due), ahead = ({ due, today, shows }) => due > today || (due === today && shows.hour >= hourNow);
-  const all_ = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : one.source === "unconfirmed" ? "unconfirmed" : "undated" }; }), mine = all_.filter((one) => !timed(one)), dates = all_.filter(timed).sort((a, b) => (`${a.due} ${a.shows.hour}` < `${b.due} ${b.shows.hour}` ? -1 : 1));
+  const all_ = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : one.source === "unconfirmed" ? "unconfirmed" : "undated" }; }), isGone = ({ kind }) => kind === "withdrawn", mine = all_.filter((one) => !timed(one) && !isGone(one)), dates = all_.filter(timed).sort((a, b) => (`${a.due} ${a.shows.hour}` < `${b.due} ${b.shows.hour}` ? -1 : 1));
   const byDay = (id) => mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0), days = DAYS.map((id) => ({ id, rows: byDay(id) }));
   return {
     // The oldest of what is late is the first of all.
     mine: [{ id: "first", rows: days.flatMap(({ rows }) => rows.filter(cannotWait)) }, ...days.map(({ id, rows }) => ({ id, rows: rows.filter((one) => !cannotWait(one)) }))].filter((group) => group.rows.length),
     coming: dates.filter(ahead), past: dates.filter((one) => !ahead(one)).map((one) => ({ ...one, urgency: "past" })).reverse(),
+    withdrawn: all_.filter((one) => isGone(one) && localDay(new Date(one.at), timeZone) === companyDay),
     arrived: newest(rows.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rows.filter((one) => one.kind === "notice" && !one.unread)),
   };
 }
@@ -302,7 +310,8 @@ export const asksToRepair = (row) => row.source.startsWith("app:") && Boolean(ro
  */
 function turnOf(row) {
   if (asksToRepair(row)) return 9;
-  const days = daysTo(row), asked = asksOf(row);
+  // What was withdrawn is where it was while it waited.
+  const days = daysTo(row), asked = asksOf(row) || row.kind === "withdrawn";
   if (asked && days !== null && days <= 1) return days < 0 ? 0 : 1 + days;
   if (asked && (days === null || row.shows?.back)) return 3;
   if (cannotWait(row)) return 4;
@@ -350,8 +359,14 @@ export const pageOf = ({ catalogue = [], person, can }, id) => {
   if (!mine || !href) return href;
   return can?.includes("own_permissions") ? href + (person?.id ? `?abre=${person.id}` : "") : null;
 };
-/** The rows of a view one after the other, as they are read and as the arrows walk them. */
+/** The rows of a view one after the other. In «Te toca», what waits. */
 export const flat = (lists, view) => (view === "mine" ? inOrder(lists.mine.flatMap((group) => group.rows)) : lists[view]);
+/** The same as they are read, and as the arrows walk them: in «Te toca», also what was withdrawn, in the place that it had. */
+export const listed = (lists, view) => (view === "mine" ? inOrder([...lists.mine.flatMap((group) => group.rows), ...lists.withdrawn]) : lists[view]);
+/** The appointments of a day, in no order: what comes, what is past and what was left for later. `later`: the rows that somebody left for later. */
+export const ofDay = (lists, day, later = []) => [...lists.coming, ...lists.past, ...later].filter((row) => row.shows?.hour && row.due === day);
+/** Whether a key is the one of something that was withdrawn, also once its row is not here. */
+export const isWithdrawn = (key) => /^app:[^:]*:withdrawn:/.test(key);
 
 /** The row the focus goes to when `key` leaves: the next one, the one before if it was the last, or null. */
 export function nextTo(rows, key) {

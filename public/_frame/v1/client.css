@@ -9,7 +9,8 @@
 /* A client that is not there, or that this person does not see. */
 .ok-work .is-clients[data-side] > .ok-panel { min-height: calc(100dvh - var(--ok-topbar-h, var(--ok-head)) - var(--ok-strip, 0px)); border-left: 0; background: none; box-shadow: none; }
 
-.ok-cl { --c1: var(--cl-1); --c3: var(--cl-3); --pad: 2.25rem; --top: var(--ok-topbar-h, var(--ok-head)); --full: calc(100dvh - var(--top) - var(--ok-strip, 0px));
+/* What is in hand is kept in its place by the page itself (`inHand`, work-controls.js), alike in every browser. */
+.ok-cl { overflow-anchor: none; --c1: var(--cl-1); --c3: var(--cl-3); --pad: 2.25rem; --top: var(--ok-topbar-h, var(--ok-head)); --full: calc(100dvh - var(--top) - var(--ok-strip, 0px));
   display: grid; grid-template-columns: var(--c1) minmax(0, 1fr); align-items: start; min-width: 0; color: var(--ok-fg); font: 400 1.0625rem / 1.42 var(--ok-font); }
 .ok-cl[data-known] { grid-template-columns: var(--c1) minmax(0, 1fr) var(--c3); }
 .ok-work .ok-cl-h { font: var(--ok-head-weight) 1.5625rem / 1.1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); outline: none; }
@@ -205,6 +206,21 @@
 .ok-known-new[data-open] { padding-inline: 1.75rem; }
 .ok-known-new[data-open] > :is(textarea, input, .ok-problem, .ok-known-before) { grid-column: 1 / -1; }
 .ok-known-new[data-open] > .ok-btn.is-quiet { justify-self: start; margin-left: -0.75rem; }
+/* Whoever may confirm does both with the first button. The other one, and the way to leave it, go under it. */
+.ok-known-new[data-open] > .is-primary:not(:last-child) { grid-column: 1 / -1; }
+.ok-known-new[data-open] > .is-primary ~ .ok-btn { justify-self: start; padding-inline: 0.875rem; }
+.ok-known-new[data-open] > .is-primary ~ .ok-btn.is-quiet { margin: 0 -0.875rem 0 0; }
+/* With two ways to save, the way out of the form is its cross: on a phone, which has none, its button. */
+.ok-ask-end:has(> [type="submit"] + .ok-btn) > :first-child { display: none; }
+@media (max-width: 44.99rem), (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .ok-ask-end:has(> [type="submit"] + .ok-btn) > :first-child { display: inline-flex; }
+}
+/* On a phone an open client leaves the search over it, where Inicio has it, and the second way to save goes under the first one. */
+@media (max-width: 44.99rem) {
+  .ok-work[data-ok-open][data-ok-current="clients"] .ok-band-end { display: flex; margin-right: -0.625rem; }
+  .ok-work[data-ok-open][data-ok-current="clients"] .ok-band-action { display: none; }
+  .ok-work .ok-ask-end > [type="submit"] + .ok-btn { margin-left: auto; }
+}
 
 /* ── The forms of the card ──────────────────────────────────────────────── */
 .ok-card-logo { display: flex; align-items: center; gap: 1rem; }

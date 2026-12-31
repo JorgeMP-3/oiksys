@@ -4,9 +4,9 @@ import T from "./es.mjs";
 import { INSTALLED } from "./modules.mjs";
 import { fail } from "./context.mjs";
 
-// The portal itself, for the search of the agent of a person (oiksys.agent-search.v1). No application can take that name.
-export const PORTAL = "oiksys";
-export const programs = new Map([[PORTAL, { key: "agent_program." + PORTAL, label: T.agentSearch.program }], ...[...INSTALLED.values()]
+// The portal itself, for the agent of a person: its search (oiksys.agent-search.v1) and Inicio (oiksys.agent-home.v1). No application can take these names.
+export const PORTAL = "oiksys", HOME = "oiksys-home", OURS = new Set([PORTAL, HOME]);
+export const programs = new Map([[PORTAL, { key: "agent_program." + PORTAL, label: T.agentSearch.program }], [HOME, { key: "agent_program." + HOME, label: T.agentHome.program }], ...[...INSTALLED.values()]
   .filter(app => app.manifest.agent_operations?.some(op => app.readInstances[op.id + "@" + op.version]))
   .map(app => [app.id, { key: "agent_program." + app.id, label: app.program ?? app.label,
     // The actions of a program with an MCP of its own are chosen in its way out (oiksys.outside-mcp.v1, section 8).

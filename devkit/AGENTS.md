@@ -159,7 +159,8 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 
 - The page calls its own API with `callOwnApi("/notes", { method: "POST", body: { text: "…" } })` or `useOwnApi("/notes")`. It still reads OikSys with `readCapability()`.
 - **What it keeps is one text in each row,** of 4,000 characters at most. For several fields, `src/records.ts` keeps them as JSON: `useRecords()` reads, adds, changes and takes away, and reads again every few seconds. A new field needs no migration.
-- **With scope `cliente`, `useClientRecords(clients)` gives the rows of all the clients that the person sees, in one read,** each with its `client`. The list comes from `useCapability("bff.my-clients", {})`. `records` is null until all of them have arrived, so a total is a total. `missing` are the clients of your list whose rows this person may not see here: say it on the screen. Do not ask client by client.
+- **`change(record, values)` and `remove(record)` take the record as the person saw it.** If they edit it in a form, keep the one that was there when it opened. When somebody else has changed that same field meanwhile, it is not stored and it throws a 409: say so, and show what there is now.
+- **With scope `cliente`, `useClientRecords(() => readCapability("bff.my-clients", {}))` gives the rows of all the clients that the person sees, in one read,** each with its `client`. `records` is null until all of them have arrived, so a total is a total. `clients` are those clients, also one given to the person while the page is open. `missing` are the ones whose rows this person may not see here: say it on the screen. Do not ask client by client.
 - The server is `server/index.ts`. It uses the library `oiksys/server`, which is not edited, and reaches only its database and, with scope `cliente`, the portal to ask which clients the person sees. It cannot call other services, use `fetch`, open connections or import other network modules.
 - `pnpm dev` starts the server once, with a new database in memory. After a change in `server/`, `migrations/` or the manifest, stop it and start it again.
 - **It checks the scope in each request.** With `cliente`, both when it reads and when it writes.
@@ -181,7 +182,7 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 
 Both are read with `readCapability("bff.my-team", {})` or `useCapability("bff.my-team", {})`: no parameters and no permissions. In the manifest, `{ "id": "bff.my-team", "version": "1" }`. Declare only the one that the page uses: whoever publishes the tool sees it written.
 
-- **It is not a list of the company.** Each person gets themselves and the colleagues who write what is known of a client that they also see, and whoever administers gets everybody. Two people get different lists: try with `ana` and with `carla`, who only gets herself.
+- **It is not a list of the company.** Each person gets themselves and the colleagues whom they can ask in the portal about a client that they also see, and whoever administers gets everybody. Two people get different lists: try with `ana` and with `carla`, who only gets herself.
 - **Keep the `id`, never the name.** Somebody whose `id` is not in the list is «Alguien del equipo», not a fault.
 - Two people can have the same name. When somebody is chosen, what is kept is the `id`.
 - There is no mail, photo, role or telephone, and choosing somebody does not tell them: if the person expects that, say so.

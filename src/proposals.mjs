@@ -14,8 +14,9 @@ import { UUID } from "./roles.mjs";
 
 const PREPARE = "/internal/proposals/v1/prepare", OWN = "/api/bff/v1/proposals";
 const DAY = 86_400_000, WEEK = 7 * DAY;
-// How many can wait for the same person, and how many can be prepared in a day: of all their agents, and of each one.
-const LIMITS = { waiting: 5, day: 20, connectionWaiting: 3, connectionDay: 10 };
+// How many can wait for the same person, and how many can be prepared in a day: of all their agents, and of each one. A whole morning of work fits, and an
+// agent gone mad does not fill Inicio. What a program refuses says something of what is there, so of that there are fewer (`refused`).
+const LIMITS = { waiting: 15, day: 80, refused: 20, connectionWaiting: 10, connectionDay: 40, connectionRefused: 10 };
 // How long a part belongs to the request that is asking for it, and how long the answer is waited for.
 const LEASE = 30_000, ANSWER = 13_000;
 // How often it is looked at whether the company has turned the program on again.
@@ -267,17 +268,22 @@ export class Proposals {
     if (same) fail(409, "already_proposed");
     await this.#room(tx, given, active);
   }
-  /** Whether one more list fits. It says nothing of what is in it. Each refusal does, so there are as many in a day as lists: an agent does not read by asking. */
+  /** Whether one more list fits, and if not which limit it is: all of it is of the person who asks. Deciding what waits does not help with the ones of the day,
+   *  so those are said first. An agent does not read by asking: each refusal of a program says something, and they have a limit of their own. */
   async #room(tx, { person_id: person, connection_id: connection }, active) {
-    const mine = row => row.connection_id === connection, waits = await this.waiting(tx, person, active), { made, refused } = await this.today(tx, person);
-    if ([made, refused].some(days => days.length >= LIMITS.day || days.filter(mine).length >= LIMITS.connectionDay)
-      || waits.length >= LIMITS.waiting || waits.filter(mine).length >= LIMITS.connectionWaiting) fail(429, "proposal_limit");
+    const mine = row => row.connection_id === connection, full = (rows, all, own) => rows.length >= all || rows.filter(mine).length >= own, { made, refused } = await this.today(tx, person);
+    if (full(made, LIMITS.day, LIMITS.connectionDay) || full(refused, LIMITS.refused, LIMITS.connectionRefused)) fail(429, "proposal_limit", { reason: "day" });
+    // The ones that their person cannot see any more do not count. To know it each one is looked at, and that takes time: only when it could be full.
+    if (!full(await tx.query("SELECT connection_id FROM oiksys_proposals WHERE person_id=$1 AND result='prepared'", [person]), LIMITS.waiting, LIMITS.connectionWaiting)) return;
+    const waits = await this.waiting(tx, person, active);
+    if (waits.filter(mine).length >= LIMITS.connectionWaiting) fail(429, "proposal_limit", { reason: "waiting_agent", waiting: waits.filter(mine).length });
+    if (waits.length >= LIMITS.waiting) fail(429, "proposal_limit", { reason: "waiting", waiting: waits.length });
   }
 
   async prepare(given) {
     const op = this.reads.actions.get(given.operation), person = given.person_id, personal = personalOf(op);
     if (!op) hidden();
-    if (this.#preparing.has(person)) fail(429, "proposal_limit");
+    if (this.#preparing.has(person)) fail(429, "proposal_limit", { reason: "one_at_a_time" });
     this.#preparing.add(person);
     try {
       const { active } = await this.connection(given), named = new Map(), asked = [], id = randomUUID();
@@ -308,10 +314,12 @@ export class Proposals {
         await this.withinLimit(tx, given, active, digest);
       });
       const kept = [...named.values()].map(({ id, project, does }) => ({ id, project, does })).sort((a, b) => a.id.localeCompare(b.id));
+      // For a name of nobody the same is looked at too, of whoever asks: the time of the answer does not tell it from a colleague.
+      const looked = between && !between.to ? [{ id: person, name: between.from, client: null }] : people;
       const call = { given, op, programVersion, asks: personal?.asks(input, between), access: async tx => {
         await this.allowed(tx, given, op, grant);
         const now = await this.still(tx, person, op, kept);
-        return now.size === kept.length && await this.#same(tx, op, people, now) ? kept.map(({ id, project }) => ({ id, project })) : hidden();
+        return now.size === kept.length && await this.#same(tx, op, looked, now) ? kept.map(({ id, project }) => ({ id, project })) : hidden();
       } };
       const clients = kept.map(({ id, project }) => ({ id, project }));
       const answer = await this.reads.ask(call, clients, op.gateway + op.prepare, { input }, async response => {
@@ -357,6 +365,10 @@ export class Proposals {
         return { result: "prepared", operation: op.id, subject: personal ? op.purpose : answer.subject, things, until: iso(this.now() + DAY),
           ...(answer.parts[0].reply?.answered ? { answered: true } : {}),
           clients: personal ? [] : answer.parts.map(part => ({ name: named.get(part.client.id).name, things: part.items.length, without: part.without.length > 0 })) };
+      }).catch(async error => {
+        // The same words for two names that are of one person say that they are one: it counts as a name that did not match.
+        if (between && error instanceof ContextError && error.code === "already_proposed") await this.db.tx(tx => this.#guess(tx, given, 1));
+        throw error;
       });
     } finally { this.#preparing.delete(person); }
   }

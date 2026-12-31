@@ -272,6 +272,8 @@
   .ok-work .ok-lead-do .ok-btn { min-height: 3.75rem; padding: 0.75rem 1.625rem; font-size: 1.25rem; }
   .ok-lead-paper .ok-panel { --paper: 2.125rem; padding: 2rem var(--paper) 2.125rem; font-size: 1.125rem; }
   .ok-work .ok-lead-paper :is(.ok-panel-text, .ok-btn, dd, .ok-known-text) { font-size: 1.125rem; }
+  .ok-work .ok-lead-paper :is(.ok-kept-from, .ok-kept-note > .ok-known-text, .ok-fill .ok-pick > span, .ok-pick-more > summary) { font-size: 1.125rem; }
+  .ok-work .ok-lead-paper .ok-fill :is(legend, .ok-pick small) { font-size: 1rem; }
   .ok-turns { --side: 2.125rem; }
   .ok-turns-top { padding-bottom: 1.375rem; }
   .ok-turns-top h2 { font-size: clamp(1.6875rem, 0.9vw, 1.9375rem); }

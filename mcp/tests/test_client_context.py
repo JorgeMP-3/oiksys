@@ -1,10 +1,12 @@
 """«Lo que sabemos» through the agent of a person: what it answers, and what it never says. Invented people and clients."""
+import asyncio
 import json
 import re
 from pathlib import Path
 
 import httpx
 import pytest
+from mcp.server.mcpserver import MCPServer
 from sqlmodel import Session
 
 from plane_mcp import installation, mcp_server
@@ -18,7 +20,7 @@ from test_agent_connections import FIRST, LEVELS, MARTA, connected, portal, row,
 
 pytestmark = pytest.mark.oiksys_guard
 BAKERY, SHOP, CAR, HIDDEN = ('cl_' + str(n).zfill(26) for n in range(1, 5))
-TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
+TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
 WHO = {'id': MARTA, 'display_name': 'Luis Pardo'}
 
 
@@ -251,9 +253,11 @@ def test_the_instructions_begin_with_when_to_call_it():
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(installation, 'PLANE', plane)
             said = mcp_server.instructions()
-        assert said.startswith('For live data always call `list_app_reads`, then `read_app`.')
+        assert said.startswith('"¿Qué tengo hoy?", what became of what you prepared: my_home. Live data (')
         # All that Codex shows its model of a connector: what is not named here, it does not look for.
-        assert all(name in said[:247] for name in ('list_app_reads', 'read_app', 'search_oiksys', 'propose_client_facts', 'tareas', 'ppointments', 'prepare_change.')), said[:247]
+        assert all(name in said[:247] for name in ('my_home', 'list_app_reads', 'read_app', 'search_oiksys', 'propose_client_facts', 'tareas', 'ppointments', 'Telegram', 'prepare_change.')), said[:247]
+        # Claude Code shows them to its model, that only then looks among the tools.
+        assert 'to send a message by Telegram or in a channel of another program' in said and 'nor in list_app_reads, say that it is not available' in said
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:640]), said[:600]
         assert 'whoami mismatch once per user per chat' in said[:1200] and 'another name there is normal: a short note, never a warning' in said
         assert all(name in said[:1600] for name in ('ask_area', 'my_requests', 'prepare_message', 'draft_answer')), said[:1600]
@@ -365,6 +369,16 @@ def test_a_program_where_a_person_has_their_account_is_not_the_mail_and_what_was
         {'id': operation, 'purpose': 'Leer', 'inputs': ['where'], 'help': {'where': 'The channel'}}, {'id': 'plane-tasks.mine@1', 'purpose': 'Leer', 'inputs': []}]
 
 
+def test_what_sends_a_message_is_found_by_the_words_of_who_asks():
+    # Claude Code gives its model the names of the tools and lets it search the rest: what a person asks for has to be said in what does it, and in what only sounds like it.
+    says = {tool.name: tool.description for tool in asyncio.run(MCPServer.list_tools(mcp.server))}
+    assert says['prepare_change'].startswith('Send a message by Telegram or in a channel of another program, answer a letter, finish or hand over tasks, move an appointment, copy a piece')
+    assert 'only what `list_app_reads` gives now' in says['prepare_change'] and 'send by Telegram' in says['list_app_reads']
+    assert 'by Telegram, by mail or in another program: that is prepare_change' in says['prepare_message']
+    # «Dile a Luis y a Nora»: with all of it in one call, nobody is called «Luis y Nora».
+    assert 'one call for each, and never two names in one' in says['prepare_change'] and 'or once for each person who gets a message' in mcp_server.instructions()
+
+
 def test_a_message_in_a_program_waits_for_its_person_and_its_place_does_not_come_back(client, ask, monkeypatch):
     allow(ask.connection, mcp='write')
     arguments = {'operation': 'canales.say@1', 'input': {'where': 'Obrador Lumbre', 'text': 'El cartel está mañana'}}
@@ -450,6 +464,54 @@ def test_missing_permissions_explain_a_change_without_offering_it_or_naming_anyo
     assert discovery()['isError']
     del result['missing_permissions']
     assert 'missing_permissions' not in discovery()['structuredContent']
+
+
+def test_a_client_that_is_not_found_is_said_as_that_and_the_one_that_was_read_by_its_whole_name(client, ask, monkeypatch):
+    operation, answers = 'appointments.next@1', []
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _: answers.pop(0))))
+
+    def read(answer, **fields):
+        answers.append(answer)
+        return rpc(client, ask.pair, 'tools/call', name='read_app', arguments={'operation': operation, **fields}).json()['result']
+
+    nobody = read(httpx.Response(404, json={'error': {'code': 'not_found'}, 'reason': 'no_client', 'name': HIDDEN}), client='la Plazuela')
+    said = nobody['structuredContent']
+    assert not nobody['isError'] and said['status'] == 'no_such_client' and 'items' not in said and HIDDEN not in str(said)
+    assert 'do not find it among their clients' in said['message'] and 'search_oiksys' in said['message'] and '«Mi perfil»' not in said['message']
+    # What is not allowed goes on being that, also from a portal of before.
+    for answer in (httpx.Response(404), httpx.Response(404, json={'error': {'code': 'not_found'}}), httpx.Response(403, json={'reason': 'no_client'})):
+        refused = read(answer, client='la Plazuela')
+        assert refused['isError'] and '«Mi perfil»' in refused['content'][0]['text']
+    empty = {'operation': operation, 'status': 'complete', 'items': []}
+    found = read(httpx.Response(200, json={**empty, 'client': 'Café de la Plazuela'}), client='la Plazuela')['structuredContent']
+    assert found['client'] == 'Café de la Plazuela' and 'Say the whole name of the client' in found['message']
+    for body in (empty, {**empty, 'client': {'name': 'x'}}):
+        assert 'client' not in read(httpx.Response(200, json=body), client='la Plazuela')['structuredContent']
+
+
+def test_what_only_lacks_the_yes_of_its_person_is_said_with_its_name_and_where(client, ask, monkeypatch):
+    say = {'app': 'Telegram', 'purpose': 'Preparar un mensaje de Telegram'}
+    read = {'id': 'plane-tasks.mine@1', 'purpose': 'Read', 'inputs': []}
+    result = {'operations': [], 'changes': [], 'not_allowed': [{**say, 'id': 'telegram.say@1', 'client': HIDDEN}]}
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _: httpx.Response(200, json=result))))
+
+    def discovery():
+        return rpc(client, ask.pair, 'tools/call', name='list_app_reads', arguments={}).json()['result']
+
+    # With nothing allowed, which is how everybody begins, and with something.
+    for operations in ([], [read]):
+        result['operations'] = operations
+        answer = discovery()['structuredContent']
+        assert answer['not_allowed'] == [say] and answer['operations'] == operations and answer['changes'] == []
+        assert 'never say that it does not exist' in answer['message'] and '«Mi perfil», «Tu agente», at https://' in answer['message']
+        assert 'Not available' not in answer['message'] and HIDDEN not in str(answer) and 'telegram.say' not in str(answer)
+    for wrong in ([{'app': 'Telegram'}], [{**say, 'purpose': ''}], [{**say, 'purpose': {'client': HIDDEN}}], 'all', [say, 'x']):
+        result['not_allowed'] = wrong
+        assert discovery()['isError'], wrong
+    # A portal of before.
+    del result['not_allowed']
+    answer = discovery()['structuredContent']
+    assert 'not_allowed' not in answer and 'not_allowed' not in answer['message']
 
 
 def test_company_switch_is_an_answer_for_discovery_reads_and_proposals(client, ask, monkeypatch):
@@ -578,5 +640,14 @@ def test_a_refused_list_says_what_the_person_can_do_and_never_which_client_is_hi
         assert said in refused(409, code='refused', reason=reason)
     assert 'already waits' in refused(409, code='already_proposed')
     assert 'in a minute' in refused(429, code='try_later') and 'tomorrow' in refused(429, code='proposal_limit')
+    # Which limit it is, and what makes room, are of the person themselves.
+    mine, theirs = refused(429, code='proposal_limit', reason='waiting_agent', waiting=10), refused(429, code='proposal_limit', reason='waiting', waiting=15)
+    assert '10 changes that you prepared' in mine and '15 changes that their agents prepared' in theirs
+    assert all('«Inicio»' in said and 'also today' in said and 'tomorrow' not in said for said in (mine, theirs))
+    day = refused(429, code='proposal_limit', reason='day')
+    assert 'tomorrow' in day and 'does not change it' in day
+    assert 'call prepare_change again' in refused(429, code='proposal_limit', reason='one_at_a_time')
+    for wrong in (None, 'ten', True, 0, -1, 1e9, [10]):
+        assert 'If the daily limit was reached' in refused(429, code='proposal_limit', reason='waiting', waiting=wrong)
     guesses = refused(429, code='too_many_names')
     assert 'ten minutes' in guesses and 'Do not try other names' in guesses and '«Inicio»' not in guesses

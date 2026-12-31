@@ -1,6 +1,7 @@
 // The bot of the company and the Telegram of each person (docs/contracts/oiksys-telegram-v1.md, sections 2, 3 and 6): with the real portal, the real way out and an invented Telegram.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { BOT, companyWithTelegram, linked, ME } from "../test-support/company-with-telegram.mjs";
@@ -228,4 +229,111 @@ test("Cut half way, nobody is linked by half: the code is asked for again, and a
   phone.write(20, "/start " + code, "Mateo");
   await soon();
   assert.deepEqual([(await me(member)).state, company.keys().length], ["linked", 2]);
+});
+
+test("After a week without a message Telegram numbers the next one lower, and a code links all the same", { timeout: 60_000 }, async (t_) => {
+  const company = await linked(t_, start), { member, link, phone } = company;
+  for (const chat of [20, 21, 22]) {
+    await member.api(ME, "DELETE");
+    // It has told Telegram what it had read, and asks for whatever comes.
+    await soon();
+    phone.week();
+    assert.equal(await link(member, chat, "Mateo"), t.bot.linked("Mateo Lino"));
+    assert.equal((await me(member)).state, "linked");
+  }
+});
+
+test("Undoing a link undoes the code that is being used, and a new code does not pay for the one before", { timeout: 60_000 }, async (t_) => {
+  const company = await linked(t_, start), { owner, member, phone, link } = company;
+  await member.api(ME, "DELETE");
+  let code = await codeOf(member), said;
+  meanwhile(t_, "/personas/" + member.id, async () => { said = (await member.api(ME, "DELETE")).body.state; });
+  phone.write(20, "/start " + code, "Mateo");
+  assert.equal(await phone.said(20), t.bot.ask);
+  assert.deepEqual([said, (await me(member)).state, company.keys().length], ["not_linked", "not_linked", 2]);
+  // The one before turns out to be of the Telegram of somebody else, when another one has been asked for.
+  code = await codeOf(member);
+  let fresh;
+  meanwhile(t_, "/personas/" + member.id, async () => { fresh = await codeOf(member); });
+  phone.write(1, "/start " + code, "Lucía");
+  assert.equal(await phone.said(1, 1), t.bot.taken);
+  assert.equal((await me(member)).code.state, "waiting");
+  phone.write(21, "/start " + fresh, "Mateo");
+  assert.equal(await phone.said(21), t.bot.linked("Mateo Lino"));
+  assert.equal((await me(owner)).state, "linked");
+  assert.equal(await link(member, 21), t.bot.linked("Mateo Lino"), "their own, again");
+});
+
+test("Another bot is put only by who still administers, and if its key cannot be kept every link stays", { timeout: 60_000 }, async (t_) => {
+  const company = await linked(t_, start), { owner, member, phone, db, keep } = company, role = (name) => db.run("UPDATE role_assignments SET role=$2 WHERE user_id=$1", [member.id, name]);
+  const same = async () => assert.deepEqual([(await owner.api(BOT)).body.open, (await me(owner)).state, (await me(member)).state], ["https://t.example.test/AlamedaAvisosBot", "linked", "linked"]);
+  await role("admin");
+  assert.equal((await member.api(BOT)).status, 200);
+  const other = phone.newBot(8100000002, "OtroBot");
+  meanwhile(t_, "/getUpdates", () => role("member"));
+  assert.equal((await member.api(BOT, "PUT", { key: other })).status, 403);
+  await same();
+  const { prepare } = keep.db;
+  keep.db.prepare = function (sql) { if (sql.startsWith("INSERT INTO registration")) throw Error("database or disk is full"); return prepare.call(this, sql); };
+  assert.equal((await owner.api(BOT, "PUT", { key: other })).status, 503);
+  keep.db.prepare = prepare;
+  await same();
+  // It ends between the new key and the links of the one before: they are of a bot that is not there, and the round takes them away.
+  const { remove } = keep;
+  keep.remove = () => { throw Error("cut"); };
+  await owner.api(BOT, "PUT", { key: other });
+  keep.remove = remove;
+  assert.deepEqual([(await owner.api(BOT)).body.open, (await me(member)).state, keep.connections().length], ["https://t.example.test/OtroBot", "not_linked", 2]);
+  await company.round();
+  assert.equal(keep.connections().length, 0);
+});
+
+test("What Telegram asks to wait for is only for that, is said, and is not forgotten", { timeout: 60_000 }, async (t_) => {
+  const company = await linked(t_, start), { owner, member, phone, link, restart } = company, wait = async () => (await owner.api(BOT)).body.wait;
+  assert.deepEqual(await wait(), { messages: null, links: null });
+  await member.api(ME, "DELETE");
+  phone.faults.getUpdates = { status: 429, after: 8_000_000_000 };
+  phone.write(9, "hola");
+  for (let n = 0; n < 100 && !(await wait()).links; n++) await soon(30);
+  phone.faults = {};
+  const { messages, links } = await wait();
+  assert.ok(messages === null && Date.parse(links) - Date.now() <= 86400_000, "a day at most: Telegram keeps nothing for longer");
+  restart();
+  assert.deepEqual(await wait(), { messages: null, links });
+  // Putting the key of another bot begins again.
+  await company.register(phone.newBot(8100000002, "OtroBot"));
+  assert.deepEqual(await wait(), { messages: null, links: null });
+  assert.equal(await link(member, 2, "Mateo"), t.bot.linked("Mateo Lino"));
+});
+
+test("With the disk full it goes on, and the codes that wait are still good", { timeout: 60_000 }, async (t_) => {
+  const company = await linked(t_, start), { owner, member, phone, keep, went } = company, { prepare } = keep.db;
+  await member.api(ME, "DELETE");
+  const code = await codeOf(member);
+  keep.db.prepare = function (sql) { if (/^(INSERT|UPDATE|DELETE)/.test(sql)) throw Error("database or disk is full"); return prepare.call(this, sql); };
+  phone.other = true;
+  phone.write(9, "hola");
+  for (let n = 0; n < 100 && (await owner.api(BOT)).body.state !== "taken"; n++) await soon(30);
+  assert.equal((await owner.api(BOT)).body.state, "taken");
+  keep.db.prepare = prepare;
+  phone.other = false;
+  phone.write(20, "/start " + code, "Mateo");
+  assert.equal(await phone.said(20), t.bot.linked("Mateo Lino"));
+  assert.equal((await owner.api(BOT)).body.state, "on");
+  assert.deepEqual(went, []);
+});
+
+test("A copy brings no Telegram back, not even its number, and holds none for whoever has it now", { timeout: 60_000 }, async (t_) => {
+  const company = await linked(t_, start), { owner, member, keep, link, folder, credential } = company, mark = keep.own(owner.id).account;
+  // What a copy takes: the database and the credential. The secret of the mark is with the keys.
+  assert.notEqual(mark, createHmac("sha256", credential).update("oiksys.telegram.v1 1").digest("base64url"));
+  assert.ok(!kept({ ...company, keys: () => [] }).includes(keep.ownSecret()));
+  // A link from before it had one is marked again by the round, and stays.
+  keep.marked(keep.own(owner.id), createHmac("sha256", credential).update("oiksys.telegram.v1 1").digest("base64url"));
+  await company.round();
+  assert.deepEqual([keep.own(owner.id).account, (await me(owner)).state], [mark, "linked"]);
+  await member.api(ME, "DELETE");
+  rmSync(join(folder, keep.own(owner.id).id));
+  assert.equal((await me(owner)).state, "not_linked");
+  assert.equal(await link(member, 1, "Mateo"), t.bot.linked("Mateo Lino"));
 });

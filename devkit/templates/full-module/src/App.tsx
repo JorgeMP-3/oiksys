@@ -1,6 +1,7 @@
 // Template: a list that the page keeps in its own database (records.ts and server/). Change it for your screen: with other
 // fields in Item, the rest is the same.
 import { useState, type FormEvent } from "react";
+import { OikSysError } from "@oiksys/client";
 import { Button, Checkbox, EmptyState, Input, Label, Skeleton } from "@oiksys/ui";
 import es from "./es";
 import { useRecords } from "./records";
@@ -10,11 +11,11 @@ type Item = { text: string; done: boolean };
 export function App() {
   const { records, error, retry, add, change, remove } = useRecords<Item>();
   const [text, setText] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
 
   async function keep(work: Promise<void>) {
-    setFailed(false);
-    try { await work; return true; } catch { setFailed(true); return false; }
+    setFailed(null);
+    try { await work; return true; } catch (e) { setFailed(e instanceof OikSysError && e.status === 409 ? es.changed : es.failed); return false; }
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -34,15 +35,15 @@ export function App() {
               <Label className="flex-1">{es.newNote}<Input value={text} maxLength={500} onChange={(e) => setText(e.target.value)} /></Label>
               <Button type="submit" variant="primary" disabled={!text.trim()}>{es.save}</Button>
             </form>
-            {failed && <p role="alert" className="text-body text-bad">{es.failed}</p>}
+            {failed && <p role="alert" className="text-body text-bad">{failed}</p>}
             {error && <p role="status" className="text-body text-fg-2">{es.old}</p>}
             {records.length === 0 ? <EmptyState {...es.none} /> : (
               <ul className="grid gap-3">
                 {records.map((record) => (
                   <li key={record.id} className="flex items-center gap-3">
-                    <Checkbox aria-label={`${es.done}: ${record.text}`} checked={record.done} onCheckedChange={(on) => keep(change(record.id, { done: on === true }))} />
+                    <Checkbox aria-label={`${es.done}: ${record.text}`} checked={record.done} onCheckedChange={(on) => keep(change(record, { done: on === true }))} />
                     <span className={record.done ? "flex-1 text-fg-3 line-through" : "flex-1"}>{record.text}</span>
-                    <Button variant="ghost" size="sm" aria-label={`${es.remove}: ${record.text}`} onClick={() => keep(remove(record.id))}>{es.remove}</Button>
+                    <Button variant="ghost" size="sm" aria-label={`${es.remove}: ${record.text}`} onClick={() => keep(remove(record))}>{es.remove}</Button>
                   </li>
                 ))}
               </ul>

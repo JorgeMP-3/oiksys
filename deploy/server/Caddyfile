@@ -198,6 +198,22 @@
 	handle @planeCallback {
 		respond 404
 	}
+	# The portal is open before the release is confirmed. If that one goes back, a permission given meanwhile for an action that
+	# only its applications have would stay saved, and nobody could take it away or update that application again.
+	@tooSoon {
+		method PUT
+		path /api/admin/permisos
+		file {
+			root /data
+			try_files /updating
+		}
+	}
+	handle @tooSoon {
+		header Cache-Control no-store
+		header Content-Type application/json
+		header Retry-After 30
+		respond `{"error":"updating"}` 503
+	}
 	handle /source/oiksys-{$REVISION}.tar.gz {
 		forward_auth portal:8080 {
 			uri /auth/session
@@ -338,7 +354,7 @@ import /etc/caddy/agents/*.caddy
 	# They write down who read, asked or drafted, so none is a GET.
 	@agent {
 		method POST
-		path /internal/proposals/v1/prepare /internal/app-reads/v1/list /internal/app-reads/v1/read /internal/app-reads/v1/search /internal/context/v1/read /internal/proposed-texts/v1/look /internal/proposed-texts/v1/propose /internal/requests/v1/areas /internal/requests/v1/ask /internal/requests/v1/draft /internal/requests/v1/list /internal/requests/v1/message /internal/requests/v1/read /internal/requests/v1/waiting
+		path /internal/proposals/v1/prepare /internal/app-reads/v1/list /internal/app-reads/v1/read /internal/app-reads/v1/search /internal/app-reads/v1/home /internal/context/v1/read /internal/proposed-texts/v1/look /internal/proposed-texts/v1/propose /internal/requests/v1/areas /internal/requests/v1/ask /internal/requests/v1/draft /internal/requests/v1/list /internal/requests/v1/message /internal/requests/v1/read /internal/requests/v1/waiting
 	}
 	handle @lookup {
 		import inside

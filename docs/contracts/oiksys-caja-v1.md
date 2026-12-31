@@ -69,8 +69,13 @@ read, 503.
   img-src <origen>/m/<nombre>/ data:; font-src <origen>/m/<nombre>/ <origen>/brand/ <origen>/_frame/v1/fonts/ data:; media-src <origen>/m/<nombre>/;
   connect-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; object-src 'none';
   form-action 'none'; base-uri 'none'; frame-ancestors <origen>; sandbox allow-scripts allow-forms;
-  report-uri /api/bff/v1/csp-informes
+  report-uri /api/bff/v1/csp-informes?m
   ```
+
+- **What that policy refuses is told to the portal with the rule alone.** Whoever administers reads which rule some tool has
+  broken (`GET /api/admin/csp-informes`), and neither the address that was asked for, nor the tool, the hour or how many
+  times: a page could write there what whoever opened it reads. Who is looking at the page gets the notice of
+  [What stops, and what it says](#what-stops-and-what-it-says), and its console has the address.
 
 - That policy does not reach **name lookups**: a link with `dns-prefetch`, `preconnect` or `prerender` makes the browser
   ask for the name of a server, and the name can carry data. So does an address that the policy refuses to open. For them
@@ -110,10 +115,12 @@ the frame, with what to do instead.
 a table and printing to PDF do the same work. A window or a link carries data in its address. With dialogs (`allow-modals`)
 in its own frame, a tool could stop the whole portal.
 
-- `inside.js` tells the page with `postMessage({v: 1, tipo: "oiksys-caja.v1/notice", what, detail, pressed})`. **The words are
+- `inside.js` tells the page with `postMessage({v: 1, tipo: "oiksys-caja.v1/notice", what, detail})`. **The words are
   the portal's** (`public/herramientas/es.js`): `what` chooses one of them, and nothing that comes from the tool is shown to
   the person. `detail` goes to the console, for whoever writes the page, with what to use instead.
-- Each one is said once. It comes back if the person presses something and it stops again.
+- Each one is said once. It comes back if the person presses something in the page and it stops again: the page around asks
+  its own browser for that press, and what the tool says of it counts for nothing. What only the author hears does not come back.
+- Two are seen at a time, the newest: all of them are taller than a telephone.
 - `devkit comprobar` warns of them with the line, and the simulator writes them in its terminal.
 
 ## Printing
@@ -125,10 +132,13 @@ in its own frame, a tool could stop the whole portal.
    `sandbox="allow-scripts allow-modals"`. Its policy is that of the document with two changes: the only scripts are the guard
    and `/herramientas/paper.js`, and it admits the styles that the page had written on its elements. **No code of the tool runs
    where a dialog can be opened.**
-3. `paper.js` takes out scripts, handlers and addresses, puts the light theme, waits for the pictures and the fonts and opens
+3. `paper.js` takes out scripts, handlers, the address of every link and the animations of a drawing, which could write one
+   again: a PDF goes to other people, and an address can carry what the page reads. It puts the light theme, waits for the pictures and the fonts and opens
    the print dialog of the browser. The frame goes away afterwards.
-4. It prints only just after a press of the person. If the page asks by itself, the page around offers a button, «Imprimir»,
-   and once the person closes it, it is not offered again. Without a session or the permission nothing is printed, and that is said.
+4. It prints only just after a press of the person in the page, and once for each press. If the page asks by itself, or in the
+   five seconds after another print or after a press outside the page (the browser counts them together), the page around offers
+   a button, «Imprimir». Once the person closes it, nothing is printed without that button, and only a press in the page brings
+   it back. Without a session or the permission nothing is printed, and that is said.
 
 ## The page
 
@@ -208,9 +218,9 @@ The box and the policy leave a tool without network, navigation, windows or a fo
 **Where the header is ignored, a tool that means to can still take data out in a name.** The guard closes the links and
 nothing else. The browser still looks up the name of an address the tool tries to go to, one it gives to a child frame,
 and one behind a link to another site when the person points at it or presses it: the policy refuses the address, but the
-name has already been asked for. Nothing the portal sends to those browsers prevents it. A form adds no other way: sent to
-another site, with any method and target, no browser of the three looked its name up (Chromium 151, Firefox 153 and
-WebKit 26.5, 31 December 2026).
+name has already been asked for. Nothing the portal sends to those browsers prevents it. In Chromium 151 so does a form that
+the tool sends to another site in its own frame, with `GET`, `POST` or `formaction`, if it keeps `inside.js` from hearing it. That
+opens nothing new: going to that address with code does the same.
 
 The guard is code that runs in the same document as the tool: a defence, not a border of the browser. What it does not
 close, only the review of the tool stops: reading its code. `devkit comprobar` looks at its pages, not at whether its code

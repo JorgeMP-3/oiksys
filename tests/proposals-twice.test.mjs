@@ -77,7 +77,7 @@ test("an agent does not learn what a piece says by asking for one word after ano
   company.kinds(kinds);
   for (let n = 0; n < 8; n++) assert.deepEqual(await ask([{ client: a }]), [409, "refused", "same_client"]);
   const asked = company.plane.asked.length;
-  assert.deepEqual([await has("demanda"), await ask([{ client: B }])], Array(2).fill([429, "proposal_limit"]));
+  assert.deepEqual([await has("demanda"), await ask([{ client: B }])], Array(2).fill([429, "proposal_limit", "day"]));
   assert.deepEqual([company.plane.asked.length, (await lists()).length], [asked, 0], "Plane is not asked, and nothing waits");
   const log = await company.db.query("SELECT person_id, connection_id, program, operation, event, reason, things FROM oiksys_proposal_log ORDER BY id");
   assert.deepEqual(log.map(({ reason }) => reason), ["text_split", "text_missing", ...Array(8).fill("same_client")]);
