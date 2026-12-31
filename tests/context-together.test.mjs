@@ -128,10 +128,11 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
       await last.getByText("Lo confirmaste hoy", { exact: true }).waitFor();
       assert.equal(await last.getByText("Lo último confirmado").count(), 0);
 
-      // The search is over the page of a client, also on a phone, and finds what has just been written.
-      const search = hisPage.locator(".ok-search-open").filter({ visible: true });
+      // The search is in the top bar on a computer and the bottom bar on a phone.
+      const search = hisPage.locator(phone ? ".ok-bar .ok-search-open" : ".ok-topbar .ok-search-open").filter({ visible: true });
       const { y, width: wide, height, x } = await search.boundingBox();
-      assert.ok(y < 80 && x + wide <= width && (!phone || (wide >= 44 && height >= 44)), JSON.stringify({ x, y, wide, height }));
+      const bottom = hisPage.viewportSize().height, inBar = phone ? y + height >= bottom - 80 && wide >= 44 && height >= 44 : y < 80;
+      assert.ok(inBar && x >= 0 && x + wide <= width && y >= 0 && y + height <= bottom, JSON.stringify({ x, y, wide, height }));
       await search.click();
       await hisPage.keyboard.type("cinta roja");
       await hisPage.locator(".ok-search-layer, .ok-search-panel").filter({ visible: true }).getByText("Dónde está la segunda llave").first().waitFor();
