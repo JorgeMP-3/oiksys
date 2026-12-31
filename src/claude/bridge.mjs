@@ -36,7 +36,7 @@ async function handle(message) {
     starting = start(message);
     await Promise.race([starting, wait(1000)]);
     return send({ id, result: { protocolVersion: version, capabilities: { tools: { listChanged: true } },
-      serverInfo: { name: "OikSys", version: "1.0.0" }, instructions: instructions || es.instructions } });
+      serverInfo: { name: "OikSys", version: "1.0.1" }, instructions: instructions || es.instructions } });
   }
   if (!starting || !["tools/list", "tools/call"].includes(method))
     return send({ id, error: { code: -32601, message: "Method not found" } });
