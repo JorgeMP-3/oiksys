@@ -40,6 +40,11 @@ async function company(t, dir) {
     if (network.mode === "maintenance") return res.writeHead(503, { "retry-after": "30" }).end();
     if (network.mode === "redirect") return res.writeHead(307, { location: "/elsewhere" }).end();
     const upstream = request(door + req.url, { headers: req.headers, method: req.method }, reply => {
+      if (network.mode === "lost" && req.url === "/oauth/token" && reply.statusCode === 200) {
+        network.mode = "up";
+        reply.resume();
+        return res.destroy();
+      }
       res.writeHead(reply.statusCode, reply.headers);
       reply.pipe(res);
     });
@@ -222,13 +227,17 @@ test("Luis installs the file, reads his day with consent, returns and cuts only 
     network.calls = [];
     first = await open();
     assert.match((await first.list())[0].description, reason);
-    assert.deepEqual(network.calls, ["/oauth/token"]);
+    assert.deepEqual(network.calls, Array(mode === "down" ? 2 : 1).fill("/oauth/token"));
     await first.close();
     assert.ok(existsSync(saved));
   }
-  network.mode = "up";
+  network.mode = "lost";
+  network.calls = [];
   first = await open();
+  await first.list();
   await today(first);
+  assert.equal(network.calls.filter(path => path === "/oauth/token").length, 2);
+  assert.deepEqual((await list()).map(agent => [agent.id, agent.connected]), [[one.id, true]]);
   assert.equal(first.launches(), 0);
   const second = await open(join(dir, "two"));
   await approve(await second.opened);
