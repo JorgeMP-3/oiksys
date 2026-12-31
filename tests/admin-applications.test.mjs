@@ -5,6 +5,50 @@ import { connector } from "../test-support/connected-agents.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after });
+for (const { name, launch, context } of browsers()) test(name + " · an unfinished application stays in its own tab and keeps the version that was edited",
+  { skip: launch ? false : "the engine is not installed" }, async t => {
+    const company = await start(), path = "/equipo/?ver=aplicaciones";
+    t.after(company.close);
+    await firstWeek(company);
+    const browser = await launch();
+    t.after(() => browser.close());
+    await openOn(t, { browser, context, origin: company.address, path, ready: ".adm-kind" }, async ({ page }) => {
+      const other = await page.context().newPage();
+      const field = (page, name) => page.locator(`.adm-program input[name=${name}]`);
+      const startLink = async (page, name) => {
+        await page.locator(".adm-add input").fill("https://calendar.example.test/");
+        await page.locator(".adm-add button").click();
+        await field(page, "name").fill(name);
+      };
+      await startLink(page, "Agenda");
+      await page.locator(".adm-program button").filter({ hasText: "Luis" }).click();
+      await other.goto(company.address + path);
+      await startLink(other, "Equipo");
+      await page.goto(company.address + "/next/");
+      await page.goBack();
+      assert.equal(await field(page, "name").inputValue(), "Agenda");
+      assert.equal(await field(page, "url").inputValue(), "https://calendar.example.test/");
+      assert.equal(await field(page, "responsible").inputValue(), "Luis Pardo");
+      assert.equal(await field(other, "name").inputValue(), "Equipo");
+      await field(page, "manage").fill("https://calendar.example.test/manage");
+      await page.getByRole("button", { name: "Guardar", exact: true }).dblclick();
+      await page.locator(".adm-app").filter({ hasText: "Agenda" }).waitFor();
+      await page.reload();
+      await page.locator(".adm-kind").first().waitFor();
+      assert.equal(await page.locator(".adm-program").count(), 0);
+      assert.equal(await page.locator(".adm-add input").inputValue(), "");
+      await other.reload();
+      await other.getByText(/Ha cambiado la lista/).waitFor();
+      assert.equal(await field(other, "name").inputValue(), "Equipo");
+      assert.ok(await other.getByRole("button", { name: "Guardar", exact: true }).isDisabled());
+      await other.getByRole("button", { name: "Cancelar", exact: true }).click();
+      await other.reload();
+      await other.locator(".adm-kind").first().waitFor();
+      assert.equal(await other.locator(".adm-program").count(), 0);
+      await other.close();
+    });
+  });
+
 for (const { name, launch, context } of browsers()) test(name + " · a program gets a responsible person and only the agents lose access",
   { skip: launch ? false : "the engine is not installed" }, async t => {
     const wire = connector(), company = await start({ wire });

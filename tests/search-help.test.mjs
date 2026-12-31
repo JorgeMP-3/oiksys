@@ -34,6 +34,12 @@ test("«invitar», «permisos» and «contraseña» lead to an answer, each pers
   assert.ok(ids(boss, "a").length <= 3);
 });
 
+test("the bell, the square and the photo lead to the same guide as the names of the pages", () => {
+  const answers = answersOf(about, data(), session(true));
+  for (const words of ["campana", "cuadrado", "tu foto", "Inicio Clientes Aplicaciones"]) assert.ok(ids(answers, words).includes("sitios"), words);
+  assert.match(answers.find(({ id }) => id === "aspecto").steps[0], /Pulsa tu foto/);
+});
+
 test("Ayuda is read once, says that it is still looking, and one that cannot be read is not one that has nothing", async () => {
   const page = (dataset) => () => ({ querySelector: () => dataset && { dataset } });
   const run = (answer, parse = page({ okHelp: JSON.stringify(about) })) => {

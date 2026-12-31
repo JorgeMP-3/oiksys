@@ -639,8 +639,10 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const left = clock();
     if (route.startsWith(page)) {
       // Whoever comes back from a provider finds the same page, that ends what it began.
-      const name = route.slice(page.length), file = files.get(name === "return" ? "" : name) ?? no(404, "not_found");
+      const name = route.slice(page.length), file = name === "open" ? null : files.get(name === "return" ? "" : name) ?? no(404, "not_found");
       if (!["GET", "HEAD"].includes(req.method)) no(405, "method_not_allowed");
+      // Where this person reads their mail: the page of their provider if it is one of the release, and otherwise this one. Never an address that a letter or an agent wrote.
+      if (name === "open") return { status: 302, type: "text/plain", body: "", headers: { location: known.get(keep.own(by)?.provider)?.web ?? page, "referrer-policy": "no-referrer" } };
       return { status: 200, type: file.type, body: file.body, headers: { "content-security-policy": CSP, "x-content-type-options": "nosniff" } };
     }
     // Each time, and not once for each pass: here everything changes something or shows it.

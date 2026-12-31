@@ -19079,6 +19079,201 @@
         }
       }
     },
+    "/internal/app-reads/v1/leave": {
+      "post": {
+        "operationId": "agent.leave",
+        "summary": "An agent leaves in the Inicio of its person what waits there for an answer of theirs, and says what it has seen answered",
+        "security": [
+          {
+            "servicioBearer": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Only the connector with apps:read and the consent of this person.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "person_id",
+                  "agents_generation",
+                  "connection_id",
+                  "program",
+                  "waiting",
+                  "answered"
+                ],
+                "properties": {
+                  "person_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agents_generation": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "connection_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "program": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "waiting": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "item",
+                        "about",
+                        "due"
+                      ],
+                      "properties": {
+                        "item": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{12}$",
+                          "description": "The mark that came with it when it was read"
+                        },
+                        "about": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "description": "What it is about, on one line and without any address"
+                        },
+                        "due": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date",
+                          "description": "Until when, if whoever wrote said so. Not before the day when they wrote"
+                        }
+                      }
+                    }
+                  },
+                  "answered": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{12}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What became of each one, first the ones of `answered`, and the ones that wait there now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schema_version",
+                    "items",
+                    "waiting",
+                    "limit"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.left-waiting.v1"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "item",
+                          "state"
+                        ],
+                        "properties": {
+                          "item": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{12}$"
+                          },
+                          "state": {
+                            "enum": [
+                              "left",
+                              "waiting",
+                              "done",
+                              "full",
+                              "answered",
+                              "not_there",
+                              "unknown"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "waiting": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "item",
+                          "about"
+                        ],
+                        "properties": {
+                          "item": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{12}$"
+                          },
+                          "about": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "limit": {
+                      "const": 5
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the body is wrong. `place` says which one of `waiting`, from 0, and `reason`, `address` or `day`. Nothing was left"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "409": {
+            "description": "program_off, the company turned Inicio off for agents"
+          },
+          "413": {
+            "description": "Body too large"
+          },
+          "429": {
+            "description": "try_later, ten at once and then one every five seconds for each person"
+          },
+          "503": {
+            "description": "Unavailable, or something changed while it was read: ask again"
+          }
+        }
+      }
+    },
     "/internal/app-reads/v1/pages": {
       "post": {
         "operationId": "agent.privatePages",
@@ -19411,6 +19606,7 @@
                       "type": "array",
                       "items": { "type": "string" }
                     },
+                    "outside": { "type": "array", "items": { "type": "string" }, "description": "Where somebody may be waiting that is not in Inicio, that this agent may read and leave there. Not there if none" },
                     "not_offered": {
                       "type": "array",
                       "description": "What has something in the page that no agent can read yet",
@@ -19443,7 +19639,261 @@
         }
       }
     },
-      "/api/bff/v1/proposed-texts": {
+      "/api/bff/v1/left-waiting": {
+      "get": {
+        "operationId": "leftWaiting.list",
+        "summary": "What waits for the answer of this person outside, that their agent left in their Inicio",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Only its person sees what their agent left there, and nobody gives that to somebody else; it is a page of the portal, not a catalogue capability.",
+        "responses": {
+          "200": {
+            "description": "What was written first goes first. At most five wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schema_version",
+                    "waiting"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.left-waiting.v1"
+                    },
+                    "waiting": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "app",
+                          "who",
+                          "address",
+                          "checked",
+                          "subject",
+                          "place",
+                          "words",
+                          "written_at",
+                          "about",
+                          "due",
+                          "program",
+                          "left_at",
+                          "answered"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "app": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "name",
+                              "opens",
+                              "href"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "opens": {
+                                "type": "string"
+                              },
+                              "href": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "who": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 80,
+                            "description": "The name that whoever wrote gave, as the portal read it. Null when there is none, or when it could pass for something of ours"
+                          },
+                          "address": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 254
+                          },
+                          "checked": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 300
+                          },
+                          "subject": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 300
+                          },
+                          "place": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 200
+                          },
+                          "words": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 240,
+                            "description": "How what they wrote begins, in whole words"
+                          },
+                          "written_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "about": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "description": "What it is about, in the words of the agent"
+                          },
+                          "due": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date",
+                            "description": "Until when, if whoever wrote said so"
+                          },
+                          "program": {
+                            "type": "string"
+                          },
+                          "left_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "answered": {
+                            "type": "boolean",
+                            "description": "Their agent has seen that they answered it already"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "A guest"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "It cannot be read or kept: never an empty answer"
+          }
+        }
+      },
+      "post": {
+        "operationId": "leftWaiting.done",
+        "summary": "«Hecho»: takes one of them away, and erases its words",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Only its person sees what their agent left there, and nobody gives that to somebody else; it is a page of the portal, not a catalogue capability.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "done"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "done": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It is not there any more. Said twice, it is once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "done"
+                  ],
+                  "properties": {
+                    "done": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "It is not in the Inicio of this person"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "415": {
+            "description": "Unsupported media type"
+          },
+          "503": {
+            "description": "It cannot be read or kept: never an empty answer"
+          }
+        }
+      }
+    },
+    "/api/bff/v1/proposed-texts": {
         "get": {
           "operationId": "proposedText.list",
           "summary": "Of which clients something that an agent proposed waits for this person",

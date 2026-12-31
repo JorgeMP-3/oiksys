@@ -285,7 +285,7 @@ test("a strange answer is that it does not answer, and the program for everybody
   assert.equal((await read(mine, "Obrador Lumbre")).body.error.code, "program_off");
   assert.equal((await prepare(mine, "Obrador Lumbre", "Hola")).body.error.code, "program_off");
   assert.deepEqual((await offered(mine)).body, { operations: [], changes: [], disabled: ["Canales"],
-    not_allowed: [{ app: "Inicio", purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó" }, { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }] });
+    not_allowed: [{ app: "Inicio", purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó" }, { app: "Inicio", purpose: "Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta" }, { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }] });
   assert.deepEqual(chat.asked, []);
   assert.equal((await member.api("/api/canales/_key/me")).body.state, "connected", "the person keeps their account");
 });

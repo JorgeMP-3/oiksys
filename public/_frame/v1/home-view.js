@@ -19,6 +19,7 @@ import { agentFace, face } from "./faces.js";
 import { shot } from "./wall.js";
 import { vars } from "./set-vars.js";
 import { beside, clientMark } from "./home-beside.js";
+import { leftPaper } from "./left-paper.js";
 import { firstDay } from "./first-day-view.js";
 import { together } from "./together.js";
 
@@ -52,7 +53,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
 
   // Where nothing sends rows yet: this company has none of the applications that would.
   // Their agents only bring notices, and what people ask or tell each other comes from no application.
-  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "changes", "requests", "context", "unconfirmed", "proposed", "problems", "handed"].includes(id) || kind === "absent");
+  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "changes", "requests", "context", "unconfirmed", "proposed", "left", "problems", "handed"].includes(id) || kind === "absent");
   const whom = asking({ names: administrators, anyone: T.clients.another, tell: () => draw() });
   let reading = 0;
   /**
@@ -89,6 +90,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const { picture, person } = row.shows ?? {}, whose = [...new Map((row.list?.parts ?? []).filter(({ client }) => client).map(({ client }) => [client.id, client])).values()];
     if (whose.length > 1) return html`<span class="ok-turn-see is-many">${whose.slice(0, whose.length > MARKS ? MARKS - 1 : MARKS).map(mark)}${whose.length > MARKS ? html`<span class="ok-client-mark">+${whose.length - MARKS + 1}</span>` : nothing}</span>`;
     if (picture) return html`<span class="ok-turn-see">${shot({ ...picture, alt: "" })}${person?.name ? face(person, "s") : nothing}</span>`;
+    if (row.left) return html`<span class="ok-turn-see">${iconOf(row)}${agentFace(data.person, "s")}</span>`;
     if (row.proposal || row.prepared || row.source === "agents") return html`<span class="ok-turn-see">${agentFace(data.person, "l")}</span>`;
     if (row.due && !isGone(row)) return html`<span class="ok-turn-see">${leaf(row)}</span>`;
     return html`<span class="ok-turn-see">${person?.name ? face(person, "l") : row.face || row.author || row.sender ? signOf(row) : iconOf(row)}</span>`;
@@ -222,7 +224,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const line = (sign, words, small) => html`<li>${sign}<p>${words}${small ? html`<small>${small}</small>` : nothing}</p></li>`;
   /** Who has said what, as a person would tell it. */
   function talk(row) {
-    const me = data.person ?? {}, out = words.talkOf(row).map(({ person, quote, text, small }) => line(face(person, "l"), quote ? html`<q>${quote}</q>` : text, small));
+    const me = data.person ?? {}, out = words.talkOf(row).filter(({ paper }) => !paper).map(({ person, quote, text, small }) => line(face(person, "l"), quote ? html`<q>${quote}</q>` : text, small));
     if (row.proposal) out.push(line(agentFace(me, "l"), row.proposal.program, row.at ? words.since(row.at) : ""));
     // Whose turn it is in a question that is being talked about.
     else if (panels[row.source]?.turn?.(row)) { const [sign, whose, more] = panels[row.source].turn(row); out.push(line(sign, html`<strong>${whose}</strong>`, more)); }
@@ -253,6 +255,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
         ${was ? html`<img class="is-old" src=${was.small} width=${was.width} height=${was.height} alt="" decoding="async">` : nothing}${keyed(picture.src, html`<img class="is-first" src=${picture.small} width=${picture.width} height=${picture.height} alt=""><img class="is-new" src=${picture.src} width=${picture.width} height=${picture.height} alt=${picture.alt} decoding="async">`)}</a>`;
     }
     if (own) return html`<div class="ok-lead-paper">${own(row, home.state().view)}</div>`;
+    if (row.left) return leftPaper(row, data.person);
     if (isGone(row)) return html`<div class="ok-lead-sign">${iconOf(row)}</div>`;
     const { any, all } = known(row);
     return any && !(row.due && !row.body && !row.ads?.length) ? html`<div class="ok-lead-paper" ?data-notice=${row.kind === "notice"}><div class="ok-panel">${all}</div></div>` : row.due ? day(row) : html`<div class="ok-lead-sign">${iconOf(row)}</div>`;
@@ -267,8 +270,9 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const state = home.state(), busy = state.busy.has(row.key), has = (id) => row.actions.includes(id), page = pageOfClient(row.client), picture = row.shows?.picture, out = [], wait = busy || !decisions.can();
     if (picture) out.push(mainButton(I.big, () => openPieces(series(), row.key)));
     else if (row.answering) out.push(mainButton(I.answer, () => openPieces([row], row.key)));
+    if (row.left && has("open")) out.push(mainLink(row.opens, row.href, row.out));
     if (has("finish")) out.push(out.length ? button({ label: row.finish.label, disabled: wait, click: (event) => { if (!resting(event)) finish(row); } }) : mainButton(row.finish.label, () => finish(row), true, wait, row.finish.about));
-    if (has("seen")) out.push(mainButton(a.seen, () => home.act("seen", row.key), true, busy));
+    if (has("seen")) out.push(out.length ? button({ label: a.seen, disabled: busy, click: () => home.act("seen", row.key) }) : mainButton(a.seen, () => home.act("seen", row.key), true, busy));
     const mark = row.kind === "notice" && row.unread && markHere?.(row);
     if (mark) out.push(mainButton(a.seen, () => {
       if (home.front() !== row.key || !home.find(row.key)?.unread) return;
@@ -279,7 +283,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       if (has("see") && page) out.push(mainLink(a.openClient, page));
       // What opens in another program says so.
       if (has("openPlane") && row.href) out.push(out.length ? linkButton({ label: a.openPlane, href: row.href, out: true }) : mainLink(a.openPlane, row.href, true));
-      if (has("open") && row.href && !picture) out.push(out.length ? linkButton({ label: a.open, href: row.href }) : mainLink(a.open, row.href));
+      if (has("open") && row.href && !picture && !row.left) out.push(out.length ? linkButton({ label: a.open, href: row.href }) : mainLink(a.open, row.href));
     }
     if (row.kind !== "notice" && !isGone(row)) {
       const one = whenLater(row);

@@ -633,7 +633,7 @@ class PlaneMCP:
         self._target = None
         # Only these adapters are reachable. Installed reads go through the two portal tools, and what a search or Inicio finds in them, through their own.
         for module in ('analysis', 'analysis_comments', 'analysis_meta_write', 'app_reads', 'client_changes',
-                       'client_context', 'context', 'crm_service', 'home', 'pages', 'project_status', 'proposed_texts', 'requests', 'search'):
+                       'client_context', 'context', 'crm_service', 'home', 'left_waiting', 'pages', 'project_status', 'proposed_texts', 'requests', 'search'):
             importlib.import_module(f'plane_mcp.tools.{module}').register(self.server, self)
 
     @asynccontextmanager

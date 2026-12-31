@@ -69,7 +69,7 @@ function mine(me) {
     me.messages === false && el("p", {}, t.profiles),
     me.messages === false && el("div", { class: "account-do" }, button(t.messages, () => connect(true))));
 }
-const side = (me) => el("aside", { class: "account-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, t.reads.lines(me.program).map((line) => el("li", {}, line))));
+const side = (me) => el("aside", { class: "account-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, t.reads.lines(me.program, me.read_only).map((line) => el("li", {}, line))));
 
 function company(registration, program) {
   const c = t.company, field = (id, label, more = {}) => { const box = el("input", { class: "ok-input", id, type: "text", autocomplete: "off", autocapitalize: "none", spellcheck: "false", required: true, maxlength: 512, ...more }); return { box, node: el("div", { class: "ok-field" }, el("label", { for: id }, label), box) }; };

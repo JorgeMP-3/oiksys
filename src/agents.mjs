@@ -96,6 +96,7 @@ export class Agents {
   }
   async endOwn(person, id) {
     const ended = await this.cuts.attempt(id, person, async () => {}, () => this.client.end(id, person, "person"));
+    if (ended) await this.reads?.left?.over(id);
     return ended ? this.shown(ended, null) : fail(404, "not_found");
   }
   async everybody() {
@@ -117,6 +118,7 @@ export class Agents {
     });
     const ended = found.ended_at === null ? await this.cuts.attempt(id, found.person_id, request, () => this.client.end(id, found.person_id, "administrator")) : found;
     if (!ended) fail(404, "not_found");
+    await this.reads?.left?.over(id);
     // The last request is the one that ended it, also when its answer was lost and this is another attempt.
     if (ended.ended_by === "administrator") await this.db.run(`INSERT INTO agent_audit (actor_id, person_id, connection_id, program, action, at, request_id)
       SELECT actor_id, person_id, connection_id, program, 'agent_ended', $2, id FROM agent_audit WHERE connection_id = $1 AND action = 'agent_end_requested'
