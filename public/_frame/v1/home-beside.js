@@ -8,6 +8,7 @@ import PAGES from "./pages.js";
 import { worksOf } from "./application-work.js";
 import { clientPageOf, refsOf } from "./client-id.js";
 import { flat, notedBy, ofDay } from "./home-model.js";
+import { isCompany } from "./known-topics.js";
 import { shot, wall } from "./wall.js";
 import { vars } from "./set-vars.js";
 import { shortDay } from "./work-dates.js";
@@ -63,8 +64,10 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
         <ul>${ruler.events.map(({ row, at, left, lane }) => html`<li ${vars({ "--at": `${at}%`, "--left": `${left}%`, "--lane": lane })}><a href=${row.href} @click=${(event) => { if (!begins && plain(event)) { event.preventDefault(); home.go({ view: "mine", open: row.key }); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }}>${row.client?.name ? clientMark({ ...row.client, logo: clients()?.find(({ id }) => id === row.client.id)?.logo }) : nothing}<b>${row.shows.hour}</b><span>${row.shows.name}</span>${notedBy(row, data.person)?.name ? html`<small>${I.noted(I.given(notedBy(row, data.person).name))}</small>` : nothing}</a></li>`)}</ul>
       </div></section>`;
   }
+  /** What the company knows of itself has its own place in Clientes, and is none of them. */
+  const theirs = () => clients()?.filter(({ name }) => !isCompany(name));
   function their(rows) {
-    const all = clients();
+    const all = theirs();
     if (!all?.length) return nothing;
     const first = firstClients(all, rows), refs = refsOf(all), now = today();
     return html`<section class="ok-theirs" aria-labelledby="ok-theirs"><h2 id="ok-theirs">${I.clients}${all.length > first.length ? html`<a href=${PAGES.clients}>${I.allClients(all.length)}</a>` : nothing}</h2><ul>${first.map((one) => {
@@ -90,7 +93,7 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
     draw(first = null) { if (!home.state().together) return nothing; return html`${day(Boolean(first))}${first ? nothing : their(everyRow())}${recent()}${first ? first.facts() : nothing}${programs()}`; },
     /** After the rows are in sight, and only for the clients that are: the latest work of whoever has none here. */
     follow() {
-      const all = clients();
+      const all = theirs();
       if (!home.state().together || home.waits() || !all?.length || !blocks.length) return;
       const rows = everyRow();
       for (const { id } of firstClients(all, rows)) if (!works.has(id) && !seenOf(id, rows)) { works.set(id, null); queue.push(id); }

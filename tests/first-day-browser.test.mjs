@@ -13,7 +13,7 @@ for (const { name, launch, context } of browsers()) test(`the first day of someb
   const company = await start(), { address, db } = company;
   t.after(company.close);
   await firstWeek(company);
-  const { id } = await newcomer(company, { at: base - 3_600_000 }), browser = await launch();
+  const { id, office } = await newcomer(company, { at: base - 3_600_000 }), browser = await launch();
   t.after(() => browser.close());
   await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=pendiente", ready: "[data-ok-home]" }, async ({ page }) => {
     await patient(page);
@@ -61,6 +61,7 @@ for (const { name, launch, context } of browsers()) test(`the first day of someb
     await page.locator(".ok-theirs li").first().waitFor();
     assert.equal(await lead.count(), 0);
     assert.ok(await page.locator(`.ok-theirs a[href*="${bakery}"]`).count());
+    assert.equal(await page.locator(`.ok-home a[href*="${office}"]`).count(), 0, "what the company knows of itself is in Clientes");
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), "ok-settled:" + id), "1");
   });
 });
