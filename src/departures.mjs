@@ -17,6 +17,32 @@ export const programs = [
     ...(tasks?.outside ? { application: { id: tasks.id, name: tasks.label, key: `/${tasks.path}/_key/` } } : {}), url: workspace, manage: workspace + "/settings/members" }] : []),
   ...["correo", "vault"].filter(id => INSTALLATION[id]).map(id => ({ id, kind: "link", url: INSTALLATION[id], manage: INSTALLATION[id] })),
 ];
+
+// Only the way out knows who connected an account. Keep the permission to do so before
+// disabling the person makes person() return null. An uncertain line only asks for review.
+export async function personalPrograms(tx, permissions, id) {
+  const cards = [...INSTALLED.values()].filter(app => app?.mcp);
+  if (!cards.length) return [];
+  let review = cards;
+  try {
+    const person = await permissions.person(id, tx);
+    if (person?.member_type === "client") return [];
+    if (person?.member_type === "team") {
+      // person() denies unreadable grants. As in checkCatalogue, check the source that decided.
+      const own = await permissions.exceptionRows(tx, id.toLowerCase());
+      const role = person.role ? await permissions.templateRows(tx, person.role) : null;
+      review = cards.filter(app => {
+        if (person.permisos[app.id]?.leer === "*") return true;
+        const source = person.sources[app.id]?.leer === "persona" ? own : role;
+        return source?.invalid.some(row => row.app === app.id && row.action === "leer");
+      });
+    }
+  } catch {
+    // A broken directory or permission must not prevent the departure.
+  }
+  return review.map(app => ({ id: "mcp:" + app.id, name: app.program || app.label || app.id, kind: "link", personalKey: true }));
+}
+
 const invalid = { status: 400, body: { error: "invalid_request" } };
 const changed = { status: 409, body: { error: "changed" } };
 const ok = body => ({ status: 200, body });

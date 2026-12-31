@@ -1,4 +1,4 @@
-import { programs, teamLinks, handleDepartures } from "./departures.mjs";
+import { programs, personalPrograms, teamLinks, handleDepartures } from "./departures.mjs";
 import { personCache } from "./person-cache.mjs";
 import { homeTiming, homeTimingRoute } from "./home-timing.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -1676,11 +1676,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
           let suspension;
           const sync = {
-            programs,
+            programs: [...programs],
             before: async (tx, order, data, people) => {
               // Check before touching either the accounts service or the local directory.
               if (!await roles.mayManage(tx, identity.id, { people, roles: order === "enlazar" ? [data.role] : [] }))
                 throw new IdentityError("forbidden");
+              if (order === "desactivar") sync.programs.push(...await personalPrograms(tx, permissions, data.user_id));
               if (!SERVICES.plane && invitations && order === "activar") {
                 try { await invitations.beforeActivation(tx, data.user_id, identity.id); }
                 catch (error) {

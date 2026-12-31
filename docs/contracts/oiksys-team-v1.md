@@ -142,9 +142,20 @@ A retry does not create an event. Reactivation hides the old departure. A later 
 again. A company agent retains its own grants. The company agent directory has no field for its human supervisor,
 so the page reminds administrators to check these agents separately when they exist.
 
+For each installed [outside MCP program](oiksys-outside-mcp-v1.md), the event keeps a manual reminder
+`{id:"mcp:<application id>", kind:"link", name, personalKey:true}` when the team member has global `leer`
+at the cut. The portal uses the effective permission, including personal exceptions, in the same transaction.
+An unreadable permission leaves a reminder too. This is separate from the shared link list. It records the
+program name even if the card is removed later. It cannot reconstruct earlier departures or grants withdrawn
+before the cut. Losing a client alone creates no such reminder.
+
+Disabling the person stops OikSys using their key. The way out removes it separately. The administrator
+closes any outside account there and records `done` here. No request goes to the program to check or close
+the account. The card supplies no membership management address, so the reminder has no link.
+
 * GET returns `{schema_version, version, programs, departures, projects, confirmedProjects}`. Each departure has `event` (audit ID as text),
   `user_id`, `at` (Unix milliseconds) and its own `programs`. A program has `id`, `kind` (integrated, connected or link),
-  a name or the installation's mail/password identifier and, for outside services, `url`, `manage` and an optional
+  a name or the installation's mail/password identifier and, for outside services with known addresses, `url`, `manage` and an optional
   `responsible` (defaults to Administration). When Plane is connected, `application: {id, name, key}` identifies the installed
   Tareas application and the page where each person keeps their key. The [team menu](oiksys-work-v1.md#who-controls-access) receives only the current custom links,
   projected to the name and public destination by ID. `checked` and `failed` are milliseconds of the last attempt and first
