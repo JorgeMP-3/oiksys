@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
-import { agentOfAppointments, AGENTS, APP, hidden, LIST, MOVE, NAME, NEXT, REASON, TODAY } from "../test-support/appointments-agent.mjs";
+import { agentOfAppointments, AGENTS, APP, hidden, lineOff, LIST, MOVE, NAME, NEXT, REASON, TODAY } from "../test-support/appointments-agent.mjs";
 import { firstDay } from "../test-support/company-with-appointments.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
@@ -124,13 +124,17 @@ test("what only lacks «Permitir» is named as in Mi perfil, never what the pers
   assert.equal((await consent("DELETE")).status, 200);
   assert.deepEqual(await list(), { operations: [], changes: [], not_allowed: [{ app: "Inicio", purpose: HOME }, { app: "Búsqueda", purpose: SEARCH }, { app: "Citas", purpose: SEE }, { app: "Citas", purpose: CHANGE }, { app: "Citas", purpose: MAKING }] });
   assert.deepEqual(await named(), [HOME, SEARCH, SEE, CHANGE, MAKING]);
-  assert.deepEqual([await prepare(), await read(READ), await read("nobody.has@1")], [hidden, hidden, hidden]);
+  // Asked for all the same, it says which line is off, as the list does. That is before any name is looked at: with one of nobody it is the same.
+  assert.deepEqual([await prepare(), await prepare({ client: "Nadie Conocido" }), await read(READ), await read("nobody.has@1")], [lineOff(CHANGE), lineOff(CHANGE), hidden, hidden]);
   // A connection that only reads, a person who may only see, and one who may not even see.
   agent.areas.mcp = "read";
   assert.deepEqual(await named(), [HOME, SEARCH, SEE]);
+  // What its list does not name is not said here either.
+  assert.deepEqual(await prepare(), hidden);
   agent.areas.mcp = "write";
   await put([grant("editar", [])]);
   assert.deepEqual(await named(), [HOME, SEARCH, SEE]);
+  assert.deepEqual(await prepare(), hidden);
   await put([grant("leer", [])]);
   assert.deepEqual(await named(), [HOME, SEARCH]);
   await put([grant("leer", [a]), grant("editar", [a])]);

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
-import { agentOfAppointments, AGENTS, APP, hidden, LIST, MAKE, MOVE, NAME, NEXT, OTHER, REASON, TODAY } from "../test-support/appointments-agent.mjs";
+import { agentOfAppointments, AGENTS, APP, hidden, lineOff, LIST, MAKE, MOVE, NAME, NEXT, OTHER, REASON, TODAY } from "../test-support/appointments-agent.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const DAY = "2030-01-14", WHY = "Cerrar el presupuesto", SAID = "el lunes 14 de enero a las 11:00", CLASH = "Coincidirá con otra cita a las 11:00.", UNSEEN = "Coincidirá con otra cita a las 11:00, que no puedes ver en Citas.";
@@ -19,7 +19,7 @@ test("its person reads client, day, hour and what for, and one yes makes it once
     [[MOVE, "Preparar un cambio de día u hora de una cita", false], [MAKE, "Preparar una cita nueva con un cliente", true]]);
   const { changes } = (await wire.ask(agent, "app-reads/v1/list")).body;
   assert.deepEqual([changes.map(one => one.id), Object.keys(changes[0].input)], [[MAKE], ["client", "date", "time", "reason", "both_at"]]);
-  assert.deepEqual(await wire.ask(agent, "proposals/v1/prepare", { operation: MOVE, input: { client: NAME, date: DAY, time: "11:00" } }), hidden);
+  assert.deepEqual(await wire.ask(agent, "proposals/v1/prepare", { operation: MOVE, input: { client: NAME, date: DAY, time: "11:00" } }), lineOff("Preparar un cambio de día u hora de una cita"));
   for (const more of [{ id: randomUUID() }, { made_by: OWNER }, { from_date: TODAY }, { reason: undefined }, { reason: "  " }, { reason: "Cerrar \u202Eel presupuesto" }, { reason: "x".repeat(121) }, { time: undefined }, { date: "2030-02-29" }])
     assert.equal((await prepare(more)).status, 400, JSON.stringify(more));
   for (const [extra, reason] of [[{ time: "24:00" }, "invalid_slot"], [{ time: "9:00" }, "invalid_slot"], [{ date: TODAY, time: "08:00" }, "past_slot"], [{ date: "2030-01-07" }, "past_slot"]])

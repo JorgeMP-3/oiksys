@@ -327,11 +327,16 @@ export class Proposals {
     this.#preparing.add(person);
     const began = this.now();
     try {
-      const { active } = await this.connection(given), named = new Map(), asked = [], id = randomUUID();
+      const { active, one: writer } = await this.connection(given), named = new Map(), asked = [], id = randomUUID();
       let input, digest, grant, programVersion, people = [], nobody = 0, between = null, who = null;
       await this.db.tx(async tx => {
         await this.permissions.lock(tx);
-        grant = await this.allowed(tx, given, op, undefined, op.id === REPLY || op.id === WRITE && Boolean(given.input?.ref));
+        const reads = op.id === REPLY || op.id === WRITE && Boolean(given.input?.ref), letters = reads && this.reads.reads.get(LETTERS);
+        grant = await this.allowed(tx, given, op, undefined, reads).catch(async error => {
+          // Its own list already names the line that this agent lacks, so whoever reads the refusal is told that one too, and not that a name may be wrong.
+          const line = isHidden(error) && await this.reads.lacking(tx, given, writer, letters ? [op, letters] : [op]);
+          throw line ? new ContextError(404, "not_found", { reason: "not_allowed", ...line }) : error;
+        });
         input = personal ? personal.input(given.input) : resolve(op.input, given.input, await this.clients(tx, person, op), named, asked, { own: ownWords(op) });
         programVersion = await requireProgram(tx, op.dueno);
         // It is one that this person sees, so saying what it lacks tells them nothing new.

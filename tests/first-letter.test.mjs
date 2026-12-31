@@ -231,7 +231,7 @@ test("a contact that changes and a client that is lost stop the letter, before t
 });
 
 test("whoever wrote once can be written to, with what is known of them, and only with the consent to read the letters", async t => {
-  const { write, read, waiting, list, contact, allow, member, owner, mine, send, yes, result, smtp } = await writingAgency(t, start), [{ id: ref }] = await read(), stranger = { to: undefined, ref };
+  const { write, read, ask, waiting, list, contact, allow, member, owner, mine, send, yes, result, smtp } = await writingAgency(t, start), [{ id: ref }] = await read(), stranger = { to: undefined, ref };
   await send();
   assert.equal((await write(stranger)).status, 200);
   let one = await waiting();
@@ -256,7 +256,11 @@ test("whoever wrote once can be written to, with what is known of them, and only
   assert.equal((await write({ ...stranger, subject: "Otra" })).status, 200);
   assert.equal((await member.api(mine.consent, "DELETE")).status, 200);
   assert.deepEqual((await list()).filter(({ state }) => state === "prepared"), []);
-  assert.equal((await write({ ...stranger, subject: "Y otra" })).status, 404);
+  // It needs both lines. The one that is off is named as its list names it.
+  const { body: { error, ...line }, status } = await write({ ...stranger, subject: "Y otra" });
+  assert.deepEqual([status, error.code, line.reason], [404, "not_found", "not_allowed"]);
+  assert.match(line.purpose, /^Leer en tu correo/);
+  assert.ok((await ask(mine)).body.not_allowed.some(one => one.app === line.app && one.purpose === line.purpose));
   assert.equal((await write()).status, 200, "a contact needs no letter");
   assert.equal((await allow("DELETE")).status, 200);
   assert.deepEqual([(await list()).filter(({ state }) => state === "prepared"), (await write({ subject: "Más" })).status], [[], 404]);
