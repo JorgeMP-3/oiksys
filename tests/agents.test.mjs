@@ -53,7 +53,10 @@ test("each person of the team sees and ends their own agents, and nobody else's"
   const mine = await connect("marta"), other = await connect("luis", { program: "Codex" });
   const { status, body } = await ask("marta", "/api/bff/v1/agents");
   assert.equal(status, 200);
-  assert.deepEqual(body, { schema_version: "oiksys.bff-agents.v1", address: ADDRESS, may_connect: true, agents: [{ id: mine.id, program: "Claude Code",
+  // What the Core offers to every agent is there from the first day, and waits for its person's yes.
+  const [{ reads }] = body.agents;
+  assert.deepEqual(reads.map(read => [read.id, read.allowed]), [["oiksys-home.read@1", false]]);
+  assert.deepEqual(body, { schema_version: "oiksys.bff-agents.v1", address: ADDRESS, may_connect: true, agents: [{ id: mine.id, program: "Claude Code", reads,
     verified: false, goes_to: null, areas: AREAS, allow_delete: false, created_at: 1_800_000_000, last_used_at: 1_800_000_100, connected: true, ended_at: null, ended_by: null }] });
   assert.deepEqual((await ask("nadie", "/api/bff/v1/agents")).body.agents, []);
 
