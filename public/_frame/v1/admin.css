@@ -107,6 +107,11 @@
 .ok-split.is-admin[data-side]:has(> .ok-panel[data-tabs]) { grid-template-columns: minmax(0, 1fr); background: var(--adm-ground); }
 .ok-split.is-admin > .ok-panel[data-tabs] { padding: 0 1.25rem 7rem; background: var(--adm-ground); box-shadow: none; font-size: 1.0625rem; line-height: 1.4; overflow-wrap: anywhere; }
 .ok-panel.is-admin[data-tabs] > :is(.ok-todos, .ok-scroll, .ok-note) { width: 100%; max-width: 46em; }
+@media (max-width: 59.99rem) {
+  .ok-panel.is-admin[data-tabs] .ok-todos small a { display: inline-flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; }
+  .ok-panel.is-admin[data-tabs] .ok-todos small { align-items: center; }
+  .ok-panel.is-admin[data-tabs] .ok-more-of > summary { min-height: 2.75rem; }
+}
 @media (min-width: 60rem) {
   .ok-split.is-admin > .ok-panel[data-tabs] { padding-left: calc(var(--adm-left) + var(--ok-topbar-pad)); padding-right: var(--ok-topbar-pad); }
 }
