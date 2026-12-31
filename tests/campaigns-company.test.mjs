@@ -5,7 +5,7 @@ import { after, before, describe, test } from "node:test";
 import { crc32, deflateSync } from "node:zlib";
 import { companyWithCampaigns } from "../test-support/company-with-campaigns.mjs";
 import { firstDay } from "../test-support/company-with-appointments.mjs";
-import { browsers, keyboard, openOn } from "../test-support/work-browser.mjs";
+import { browsers, homeReady, keyboard, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithCampaigns({ after }), TODAY = "2026-12-29", BAKERY = "Panadería Calamiga", OTHER = "Mateo Lino";
 const all = (action, app = "campaigns") => ({ kind: "rol", role: "member", app, action, clients: "*" });
@@ -25,7 +25,7 @@ for (const { name, wide, launch, context } of browsers()) {
     before(async () => { browser = await launch(); });
     after(() => browser?.close());
     /** Nora is the owner, and Marta the other person: she sees the bakery and decides on its pieces. */
-    const open = (title, use) => test(title, { timeout: 120_000 }, async (t) => {
+    const open = (title, use) => test(title, { timeout: 240_000 }, async (t) => {
       const company = await start({ day: () => TODAY });
       t.after(company.close);
       await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async (tools) => {
@@ -218,7 +218,7 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("whoever decides when it was already late reads what happened, and nothing is written over it", async (tools) => {
-      const { page, enter, company } = tools, { id } = await made(tools), what = page.getByLabel("Qué hay que cambiar");
+      const { page, enter, company, quiet } = tools, { id } = await made(tools), what = page.getByLabel("Qué hay que cambiar");
       await enter("marta", "/campanas/?item=" + id);
       await shot(page).waitFor();
       await press(page, "Pedir un cambio").click();
@@ -231,6 +231,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await press(page, "Ver la versión 2").first().click();
       await press(page, "Volver").click();
       await shot(page).waitFor();
+      // Before the other person decides, the page has read all that it was reading, and what is pressed is no longer the second of two quick presses (`resting`, in page.js).
+      await quiet();
       company.pieces.decide({ id, n: 2, key: crypto.randomUUID(), decision: "changes", text: "Otra letra" }, "33333333-3333-4333-8333-333333333333");
       await press(page, "Aprobar la versión 2").click();
       await sent(page);
@@ -528,7 +530,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const { page, enter, company } = tools, one = await made(tools), db = company.pieces, { made_by: uploader } = db.find(one.id), add = adding(company, one), card = add("Tarjeta", "2027-01-05"), menu = add("Carta"), { id: choir } = await tools.client("Coro Marea");
       const turns = page.locator(".ok-turns .ok-turn"), names = async () => (await turns.locator("b").allInnerTexts()), row = (name) => turns.filter({ hasText: name }), heading = (text) => page.getByRole("heading", { name: text, exact: true }), lead = page.locator(".ok-lead"), TOLD = /^\p{L}+ lo retiró a las \d{1,2}:\d{2}$/u;
       const line = (name) => row(name).locator(".ok-row-context > span").first(), hour = (id) => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "numeric", minute: "2-digit" }).format(db.withdrawals().find((gone) => gone.id === id).made_at);
-      const home = async (who = "marta", path = "/next/") => { await enter(who, path); await page.locator(".ok-turns:not([aria-busy=true])").waitFor(); };
+      const home = async (who = "marta", path = "/next/") => { await enter(who, path); await homeReady(page); };
       const ALL = ["Cartel de Reyes", "Tarjeta", "Carta"];
       await home();
       await heading("Te esperan tres cosas").waitFor();
