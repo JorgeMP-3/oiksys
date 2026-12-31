@@ -121,10 +121,10 @@ The portal explains the choice before a press. Only a trusted click with current
 the top-level bar submits its single-use challenge by same-origin form POST to the page. The portal checks
 Origin, Fetch Metadata (including `Sec-Fetch-User`), session, authorship, grant and displayed revision.
 The resulting view belongs to this document. Only the surrounding portal carries its new opaque value
-in `X-Oiksys-Draft-View` for `mine` reads. Neither value reaches the frame, a URL, a cookie, local storage
+in `X-Private-Draft-View` for `mine` reads. Neither value reaches the frame, a URL, a cookie, local storage
 or an agent. Reloading, following a link or showing a new build starts with invented data.
 `GET /api/bff/v1/private-pages/<id>` returns `id`, `nombre` and displayed `version`. In an invented
-preview the outer portal can send `X-Oiksys-Draft-Offer` to recheck the button (`offered`).
+preview the outer portal can send `X-Private-Draft-Offer` to recheck the button (`offered`).
 In a personal view it sends the view header to recheck access.
 
 For each personal read, visible tab check and print, the server verifies the live session, revision,

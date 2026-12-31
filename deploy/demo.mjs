@@ -43,7 +43,7 @@ export function demoTransport(prefix, session) {
     const writes = !["GET", "HEAD"].includes(req.method), chunks = [];
     if (writes) for await (const chunk of req) chunks.push(chunk);
     const ask = () => fetch(base + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}),
-      headers: { cookie: upstreamCookie(req.headers.cookie), ...(writes ? { origin: PUBLIC_ORIGIN } : {}), ...Object.fromEntries(["x-csrf-token", "content-type", "range", "if-range", "accept", "sec-fetch-mode", "sec-fetch-dest", "sec-fetch-site", "sec-fetch-user", "x-oiksys-draft-view", "x-oiksys-draft-offer"].filter((name) => req.headers[name]).map((name) => [name, req.headers[name]])) } });
+      headers: { cookie: upstreamCookie(req.headers.cookie), ...(writes ? { origin: PUBLIC_ORIGIN } : {}), ...Object.fromEntries(["x-csrf-token", "content-type", "range", "if-range", "accept", "sec-fetch-mode", "sec-fetch-dest", "sec-fetch-site", "sec-fetch-user", "x-private-draft-view", "x-private-draft-offer"].filter((name) => req.headers[name]).map((name) => [name, req.headers[name]])) } });
     // The BFF may close a connection just when it is used again. What only reads is asked once more.
     const upstream = await ask().catch((error) => { if (writes) throw error; return ask(); });
     const headers = Object.fromEntries([...upstream.headers].filter(([name]) => !["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"].includes(name)));

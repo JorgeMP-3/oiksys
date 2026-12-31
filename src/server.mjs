@@ -2124,7 +2124,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             return json(res, 200, { deleted: true });
           }
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
-          const answer = await drafts.answer(session, path, url.search, req.headers["x-oiksys-draft-view"], req.headers["x-oiksys-draft-offer"]);
+          const answer = await drafts.answer(session, path, url.search, req.headers["x-private-draft-view"], req.headers["x-private-draft-offer"]);
           if (!answer) throw new OAuthError(404, "not_found");
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, answer.status, answer.body);

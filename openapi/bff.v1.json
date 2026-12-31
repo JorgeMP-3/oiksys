@@ -19543,8 +19543,8 @@
         "security": [{ "sesion": [] }],
         "x-oiksys-sin-capacidad": "The signed-in author alone may open the private preview.",
         "parameters": [
-          { "name": "X-Oiksys-Draft-View", "in": "header", "description": "Required for personal reads", "schema": { "type": "string" } },
-          { "name": "X-Oiksys-Draft-Offer", "in": "header", "description": "Recheck the personal choice", "schema": { "type": "string" } },
+          { "name": "X-Private-Draft-View", "in": "header", "description": "Required for personal reads", "schema": { "type": "string" } },
+          { "name": "X-Private-Draft-Offer", "in": "header", "description": "Recheck the personal choice", "schema": { "type": "string" } },
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
         "responses": {
@@ -19570,7 +19570,7 @@
         "security": [{ "sesion": [] }],
         "x-oiksys-sin-capacidad": "The author alone may read. Personal answers also require the original live connection and a document-bound view.",
         "parameters": [
-          { "name": "X-Oiksys-Draft-View", "in": "header", "description": "Required for personal reads", "schema": { "type": "string" } },
+          { "name": "X-Private-Draft-View", "in": "header", "description": "Required for personal reads", "schema": { "type": "string" } },
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
           { "name": "version", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
           { "name": "person", "in": "path", "required": true, "schema": { "enum": ["vera", "leo", "mine"] } },

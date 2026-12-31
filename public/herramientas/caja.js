@@ -20,7 +20,7 @@ export function draftReader(config) {
   return async (url, options = {}) => {
     try {
       const response = await ask(url, { ...options, redirect: "error", cache: "no-store",
-        headers: { ...options.headers, "x-oiksys-draft-view": config.draftView } });
+        headers: { ...options.headers, "x-private-draft-view": config.draftView } });
       if (response.ok || options.signal?.aborted) return response;
     } catch (error) {
       if (options.signal?.aborted) throw error;

@@ -43,7 +43,7 @@ if (document.querySelector("[data-private-draft]")) {
     clearTimeout(timer);
     try {
       if (!document.hidden) {
-        const headers = button?.isConnected ? { "x-oiksys-draft-offer": button.dataset.withClients } : {};
+        const headers = button?.isConnected ? { "x-private-draft-offer": button.dataset.withClients } : {};
         const response = await read(config.acceso, { cache: "no-store", redirect: "error", headers });
         const answer = response.ok && await response.json();
         if ([401, 403, 404].includes(response.status) || answer && answer.version !== config.version) {
