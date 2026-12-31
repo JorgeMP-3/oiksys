@@ -5,7 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { PLACES, google, queryOf } from "../deploy/server/mail-out/google.mjs";
-import { legible } from "../deploy/server/mail-out/own-page.mjs";
+import { legible, unanswered } from "../deploy/server/mail-out/own-page.mjs";
 import { signIns } from "../deploy/server/mail-out/sign-in.mjs";
 import { inventedGoogle, REGISTRATION } from "../test-support/invented-google.mjs";
 import { ORDERS } from "../test-support/invented-mailbox.mjs";
@@ -235,6 +235,8 @@ test("a Google that asks its person before an agent reads: the agent does not wa
   there.saved.clear();
   there.policy.read = "each";
   assert.deepEqual((await ask()).choices, []);
+  await failsWith(one.letters(key, { who: "Luis" }), "not_allowed");
+  assert.deepEqual(await one.gmail.connect({ account: mail.marta, key, time: TIME, registration: one.registration }), { account: mail.marta }, "and her mailbox is connected all the same");
   there.policy.read = "block";
   await failsWith(ask(), "not_allowed");
   await failsWith(one.letters(key, { who: "Luis" }), "not_allowed");
@@ -244,12 +246,25 @@ test("a question is given whole, and one that has to be cut says so and gives no
   const choices = [{ id: "ALLOW_ONCE", label: "Once" }, { id: "ALLOW_TOOL_ALWAYS", label: "Always", lasts: true }, { id: "DENY_ONCE", label: "No", denies: true }], ids = (one) => one.choices.map(({ id }) => id);
   const lines = Array.from({ length: 300 }, (_, n) => "Line " + n).join("\n"), all = legible({ title: "T".repeat(300), text: lines + "\n" + "x".repeat(6000 - lines.length - 1), choices });
   assert.deepEqual([all.text.split("\n").length, all.text.length, all.title.length, "cut" in all, ids(all)], [301, 6000, 300, false, ["ALLOW_ONCE", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"]]);
-  assert.deepEqual(all.choices[1], { id: "ALLOW_TOOL_ALWAYS", label: "Always", denies: false });
-  // Whatever part does not fit: its text, its title, or what one of the answers says.
-  for (const more of [{ text: "x".repeat(6001) }, { title: "T".repeat(301) }, { choices: [choices[0], { ...choices[1], label: "A".repeat(201) }, choices[2]] }]) {
-    const one = legible({ title: "", text: "", choices, ...more });
+  assert.deepEqual(all.choices.map(({ id, lasts = false }) => [id, lasts]), [["ALLOW_ONCE", false], ["ALLOW_TOOL_ALWAYS", true], ["DENY_ONCE", false]]);
+  // Whatever part does not fit: its text, its title, or what one of the answers says. Or it did not come: its words, or the name of one of the answers.
+  for (const more of [{ text: "x".repeat(6001) }, { title: "T".repeat(301) }, { choices: [choices[0], { ...choices[1], label: "A".repeat(201) }, choices[2]] }, { text: "" }, { text: " \n" }, { choices: [choices[0], { ...choices[1], label: "ALLOW_TOOL_ALWAYS", unnamed: true }, choices[2]] }]) {
+    const one = legible({ title: "", text: "Its words", choices, ...more });
     assert.deepEqual([one.cut, ids(one)], [true, ["ALLOW_ONCE", "DENY_ONCE"]], Object.keys(more)[0]);
   }
+});
+
+test("the questions of letters that have expired do not throw out one that can still be answered", () => {
+  let clock = 0;
+  const all = unanswered({ most: 200, now: () => clock }), there = (...names) => names.map((name) => all.get(name)?.id ?? null);
+  for (let n = 0; n < 199; n++) all.set("old " + n, { id: n });
+  clock = 1000;
+  all.set("of today", { id: "a" });
+  clock = 86400_000;
+  all.set("new", { id: "b" });
+  assert.deepEqual(there("old 0", "old 198", "of today", "new"), [null, null, "a", "b"]);
+  for (let n = 0; n < 199; n++) all.set("more " + n, { id: n });
+  assert.deepEqual(there("of today", "new", "more 198"), [null, "b", 198], "with 200 that can be answered, the oldest goes");
 });
 
 test("an approved reply goes out once, and with a question of Google nothing goes out until it is answered", async (t) => {
@@ -287,6 +302,17 @@ test("a letter that did not go out is told from one that nobody knows about", as
   there.policy.send = "allow";
   for (const [fault, code] of [[401, "not_allowed"], [403, "not_allowed"], [429, "try_later"], [400, "unreachable"], [404, "unreachable"], [413, "unreachable"], [{ error: { code: -32021, message: "x" } }, "needs_confirmation"]]) { there.faults.send_message = fault; await failsWith(one.send(key, MESSAGE), code, { undone: true }); }
   assert.deepEqual(there.sent, []);
+  // It asks before it does anything, also with a question that nobody here understands, and after a no it does nothing, however it says it.
+  const odd = (params) => ({ result: { resultType: "input_required", requestState: "s", inputRequests: { approval_choice: { params } } } }), box = (own) => ({ message: "x", requestedSchema: { properties: { approval_choice: own } } });
+  for (const fault of [odd(box({ enum: ["SOMETHING_NEW"] })), odd(box({ oneOf: [{ const: "ALLOW_ONCE" }] })), odd({ mode: "url", url: "https://example.test" }), { result: { resultType: "input_required" } }]) { there.faults.send_message = fault; await failsWith(one.send(key, MESSAGE), "unreachable", { undone: true }); }
+  there.faults.send_message = { result: { isError: true, content: [{ type: "text", text: "Acción cancelada." }] } };
+  await assert.rejects(one.send(key, MESSAGE, undefined, { again: "s", choice: "DENY_ONCE" }), { code: "denied", undone: true });
+  // The words of the letter may come inside of why it failed. What Google says for programs goes before, and its own sentences are only good whole.
+  for (const words of ["user declined", "Your administrator has blocked"]) for (const status of ["DEADLINE_EXCEEDED", "INTERNAL", null]) {
+    there.faults.send_message = { result: { isError: true, content: [{ type: "text", text: `Could not finish «${words}: el cartel».` }], ...(status ? { _meta: { "google.com/error": { status, message: words } } } : {}) } };
+    await failsWith(one.send(key, MESSAGE), "unreachable", { undone: false });
+  }
+  for (const [text, code] of [["Action could not be completed. Your administrator has blocked third-party agents from performing this action.", "not_allowed"], ["Action canceled. The user declined the confirmation request.", "needs_confirmation"]]) { there.faults.send_message = { result: { isError: true, content: [{ type: "text", text }] } }; await failsWith(one.send(key, MESSAGE), code, { undone: true }); }
   // Google keeps quiet about these: it may have gone out, and nobody says that it did not.
   for (const fault of [408, 409, 421, 499, 500, { error: { code: -32603, message: "x" } }, { result: { isError: true, content: [{ type: "text", text: "Something went wrong" }] } }, { result: {} }, { result: { structuredContent: {} } }]) { there.faults.send_message = fault; await failsWith(one.send(key, MESSAGE), "unreachable", { undone: false }).catch((error) => { throw Object.assign(error, { message: JSON.stringify(fault) + " " + error.message }); }); }
   there.faults.send_message = "cut";

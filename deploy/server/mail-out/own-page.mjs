@@ -6,9 +6,18 @@ import { stampOf } from "./providers.mjs";
 import { signIns } from "./sign-in.mjs";
 
 const PRINTED = /^[\x21-\x7e]{1,512}$/, MONTH = 30 * 86400_000, SECRET_LEAST = 16;
+/** What was asked before sending and nobody has answered yet, `most` at a time in the whole company. The ones of a day ago go first: their letter has expired, and they take the place of none that can still be answered. */
+export function unanswered({ most, now, day = 86400_000 }) {
+  const all = new Map();
+  return { get: (letter) => all.get(letter), delete: (letter) => all.delete(letter), set(letter, one) {
+    for (const [old, { at }] of all) if (now() - at >= day) all.delete(old);
+    if (all.size >= most) all.delete(all.keys().next().value);
+    all.set(letter, { ...one, at: now() });
+  } };
+}
 /**
- * What a provider asks, as its person reads it: its words, in lines of text and nothing else. They read all of it. If something does not fit, `cut` says so, and the answers that last (`lasts`) are not
- * there: nobody says yes for ever to what they have not read whole. The most of each part is what the portal takes (`questionOf`, src/mail-reply.mjs).
+ * What a provider asks, as its person reads it: its words, in lines of text and nothing else. They read all of it. If something does not fit, or its words or the name of a choice did not come, `cut` says so,
+ * and the answers that last (`lasts`) are not there: nobody says yes for ever to what they have not read whole. The most of each part is what the portal takes (`questionOf`, src/mail-reply.mjs).
  */
 export function legible({ title, text, choices }) {
   let cut = false;
@@ -19,7 +28,8 @@ export function legible({ title, text, choices }) {
     return start(all, most - 1) + "…";
   };
   const said = { title: whole(title, 300, " "), text: whole(text, 6000, "\n") }, answers = choices.map(({ id, label, denies = false, lasts = false }) => ({ id, label: whole(label, 200, " "), denies, lasts }));
-  return { ...said, choices: answers.filter(({ lasts }) => !cut || !lasts).map(({ lasts, ...one }) => one), ...(cut ? { cut } : {}) };
+  if (!said.text || choices.some(({ unnamed }) => unnamed)) cut = true;
+  return { ...said, choices: answers.filter(({ lasts }) => !cut || !lasts).map(({ lasts, ...one }) => ({ ...one, ...(lasts ? { lasts } : {}) })), ...(cut ? { cut } : {}) };
 }
 /** Whether a connection is of this account, `{ provider, address, signed }`. A provider knows an account by something that stays (`signed`), and its address can change. Without it, it is known by the address. */
 export const isSame = (one, { provider, address, signed }) => one.provider === provider && (one.signed && signed ? one.signed === signed : one.address === address);
@@ -52,7 +62,7 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
     const account = { provider: provider.id, address, signed };
     await inTurn(turnOf(account), async () => {
       const theirs = keep.connections().filter((one) => (address ? isSame(one, account) : one.provider === provider.id));
-      if (!theirs.length && !comes(account)) await provider.page.end({ key, signal: AbortSignal.timeout(wait.connect) }); else if (!address) keep.leave({ person: who, address: asks }, "not_kept");
+      if (!theirs.length && !comes(account)) await provider.page.end({ key, signal: AbortSignal.timeout(wait.connect) }); else if (!address) keep.leave({ person: who, address: asks, provider: provider.id }, "not_kept");
     });
   }
 
@@ -80,7 +90,11 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
       const still = () => { const one = pageOf(left.what.provider) === provider && offs.get(provider.id) === left.what.offs && registrationOf(provider, what); return one?.client === client ? one : null; }, now = () => still() ?? no(409, "sign_in_over"), may = () => still() !== null;
       if (!provider || left.what.generation !== generation) no(409, "sign_in_over");
       if (use === "send" ? !sends : use === "shared" && !administers) no(403, "forbidden");
-      const registration = now(), refuse = (status, why, more) => { keep.note(who, address, "refused_on_arrival", why); no(status, why, more); }, outside = async (work) => { try { return await room(work); } catch (error) { return refuse(...may() ? WHY[error.code] ?? [503, "outside_unavailable"] : [409, "sign_in_over"]); } };
+      const registration = now(), refuse = (status, why, more) => { keep.note(who, address, "refused_on_arrival", why); no(status, why, more); }, outside = async (work) => { try { return await room(work); } catch (error) {
+        // Whoever administers has to know it, and not only who was coming in.
+        if (may() && error.code === "registration_expired") this.heard({ provider: provider.id, does: what }, error.code, error.alone);
+        return refuse(...may() ? WHY[error.code] ?? [503, "outside_unavailable"] : [409, "sign_in_over"]);
+      } };
       const came = await outside(() => provider.page.arrive({ registration, back, code, verifier: left.verifier, nonce: left.nonce, what, may, signal: AbortSignal.timeout(within(wait.connect)) })), mine = { provider: provider.id, address: came.account, signed: came.id };
       arriving.add(mine);
       try {
@@ -122,6 +136,8 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
       Object.assign(next, page.written(next));
       const part = page.wrongIn(next, keep.now()) ?? (other && other.client === next.client ? "same" : null);
       if (part) wrong(part);
+      // One that the provider refuses is not kept, and the one of before goes on.
+      if (page.tries && await page.refuses({ registration: next, back, signal: AbortSignal.timeout(wait.connect) })) no(409, "registration_refused");
       // What people allowed was to the registration of before. They end first: cut here, the one of before is still the one that there is.
       // If the one of before does not open, nobody knows of which one they are.
       if (!before || before.client !== next.client || before.tenant !== next.tenant) {
@@ -140,13 +156,13 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
       .filter(({ client, until, stopped: over }) => client && (over || until && Date.parse(until) - keep.now() < MONTH)).map(({ provider, name, what, until = null, stopped: over }) => ({ provider, name, what, until, stopped: over })),
 
     /** What a read said of its provider, for whoever opens the page later. `alone`: it is said of one key, and it is not known to be of the registration until the one of somebody else says it too, or there is nobody else. */
-    heard(one, code, alone = false) {
+    heard(one, code, alone = false, asks = code === "needs_confirmation") {
       const which = stops(one);
       if (code === "registration_expired") {
         const others = keep.connections().some((each) => each.provider === one.provider && each.mailbox !== one.mailbox && stops(each) === which && stateOf(each) === "connected");
         if (alone && others && (doubts.get(which) ?? one.mailbox) === one.mailbox) doubts.set(which, one.mailbox); else stopped.add(which);
       } else if (code === null) { stopped.delete(which); doubts.delete(which); }
-      if (code === "needs_confirmation") asking.add(one.id); else if (code === null) asking.delete(one.id);
+      if (asks) asking.add(one.id); else if (code === null) asking.delete(one.id);
     },
     /** Somebody has just taken this provider off: nobody ends a sign-in that began before. */
     off(id) { offs.set(id, randomUUID()); },
@@ -157,7 +173,8 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
       const provider = pageOf(one.provider), key = provider && stateOf(one) === "connected" ? keep.keyOf(one) : null, before = asked.get(one.id);
       if (!key) no(409, "not_connected");
       asked.delete(one.id);
-      if (answer && (!before || answer.question !== before.id || !before.choices.includes(answer.choice))) no(409, "question_over");
+      const chosen = before?.choices.find(({ id }) => id === answer?.choice);
+      if (answer && (answer.question !== before?.id || !chosen)) no(409, "question_over");
       const registration = keep.registration(provider) ?? no(409, "registration_expired");
       const may = () => { const current = keep.connection(one.id); return pageOf(one.provider) === provider && current?.since === one.since && stateOf(current) === "connected"; };
       const has = holds(key, keep.secrets());
@@ -169,13 +186,14 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
         if (code === "reconnect" && keep.connection(one.id)?.since === one.since) { keep.refused(one); keep.note(null, one.address, "refused"); no(409, "not_connected"); }
         no(...WHY[code] ?? [503, "outside_unavailable"]);
       }
+      if (chosen) keep.lasts(one, chosen);
       if (!said) { asking.delete(one.id); return { question: null }; }
       // As in a letter: what opens something is not given to anybody.
       if ([said.title, said.text, ...said.choices.map(({ label }) => label)].some((text) => typeof text === "string" && has(text))) no(503, "outside_unavailable");
       const id = randomUUID(), { choices, ...read } = legible(said);
       asking.add(one.id);
-      asked.set(one.id, { id, again: said.again, choices: choices.map((each) => each.id) });
-      return { question: { id, ...read, choices: choices.map(({ id: which, label }) => ({ id: which, label })) } };
+      asked.set(one.id, { id, again: said.again, choices });
+      return { question: { id, ...read, ...(Number.isInteger(said.more) ? { more: said.more } : {}), choices: choices.map(({ id: which, label }) => ({ id: which, label })) } };
     },
   };
 }

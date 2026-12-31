@@ -4,7 +4,7 @@
  */
 export const FAILURES = ["reconnect", "not_allowed", "registration_expired", "try_later", "needs_confirmation", "unreachable", "gone"];
 export class Failure extends Error {
-  /** `ended`: the provider itself said that the key is of no use any more. `alone`: what is wrong was seen in one key, and may not be of the others. */
+  /** `ended`: the provider itself said that the key is of no use any more. `alone`: what is wrong was seen in one key, and may not be of the others. `asks`: the provider asks its person, and Buzón has more to tell them. */
   constructor(code, more = {}) { if (!FAILURES.includes(code)) throw Error("unknown failure " + code); super(code); Object.assign(this, { code, ...more }); }
 }
 /**

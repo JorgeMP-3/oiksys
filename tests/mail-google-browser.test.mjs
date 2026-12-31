@@ -51,6 +51,12 @@ test("a person goes to the page of Google and comes back connected, and what the
     await page.getByRole("checkbox", { name: "Google", exact: true }).press("Space");
     await page.getByText("Falta registrar tu empresa en Google.", { exact: false }).waitFor();
     await page.getByText("/buzon/_key/return", { exact: false }).waitFor();
+    // The console is a link, and the address of return is copied whole.
+    assert.deepEqual(await page.locator(".mail-registration li a").evaluateAll((all) => all.map((one) => [one.href, one.target, one.rel])), [["https://console.cloud.google.com/", "_blank", "noopener noreferrer"]]);
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: address });
+    await page.getByRole("button", { name: "Copiar la dirección" }).click();
+    await page.getByRole("button", { name: "Copiada" }).waitFor();
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^https?:\/\/[^/]+\/buzon\/_key\/return$/);
     assert.equal(await page.getByRole("radio").count(), 0, "nobody can choose it yet");
     assert.equal(await page.getByText("Ya se puede conectar", { exact: false }).count(), 0, "and nobody says that they can");
     assert.ok((await page.getByLabel("Secreto del cliente").boundingBox()).width > 250, "there is room for what is pasted");
@@ -64,7 +70,7 @@ test("a person goes to the page of Google and comes back connected, and what the
     await client.fill(REGISTRATION.client);
     await secret.fill(REGISTRATION.secret);
     await secret.press("Enter");
-    await page.getByText("Registro guardado. Ya se puede elegir Google.").waitFor();
+    await page.getByText("Registro guardado, sin probar: se sabrá cuando alguien entre con Google. Si no lo acepta, lo dirá aquí. Ya se puede elegir Google.").waitFor();
     await page.getByText("Tu empresa está registrada desde el", { exact: false }).waitFor();
     assert.ok(!(await page.content()).includes(REGISTRATION.secret), SECRET);
     assert.deepEqual(await page.locator("input").evaluateAll((all, value) => all.filter((one) => one.value === value).length, REGISTRATION.secret), 0, SECRET);
@@ -102,7 +108,9 @@ test("a person goes to the page of Google and comes back connected, and what the
     await alert("Permiso guardado.");
     await page.getByText(`${HIS} está conectado.`, { exact: true }).waitFor();
     assert.deepEqual([page.url().includes("code"), await page.evaluate(() => [Object.keys(sessionStorage).filter((one) => one.startsWith("oiksys.sign-in")).length, history.length > 0])], [false, [0, true]]);
-    await answersSeen(page, ".is-question > p", ".is-question button");
+    // Over the words of Google: that it is Google who asks, what is left, what happens until he answers and what an answer that lasts is for.
+    for (const said of ["Lo pregunta Google, no OikSys. Después puede haber otras dos. Hasta que respondas, tu agente no puede leer este correo.", "Con «Permitir siempre esta herramienta», Google deja de preguntarte por eso cuando tu agente lea. No sirve para enviar: cada correo espera tu «Enviar» en Inicio."]) await page.getByText(said, { exact: true }).waitFor();
+    await answersSeen(page, ".mail-said p", ".is-question button");
     await picture("question");
     if (shots) for (const [width, height] of [[1440, 900], [390, 844]]) { await page.setViewportSize({ width, height }); await page.screenshot({ path: `${shots}/question-seen-${width}.png` }); }
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -112,7 +120,10 @@ test("a person goes to the page of Google and comes back connected, and what the
       await page.getByRole("heading", { name: `¿Permitir que OikSys use ${action}?` }).waitFor();
       await page.getByRole("button", { name: "Permitir siempre esta herramienta" }).press("Enter");
     }
-    await alert("Respondido. Tu agente ya puede leer este correo.");
+    // He has no agent yet, so nobody says that it can read.
+    await alert("Respondido. Falta dar permiso a tu agente en Mi perfil → Tu agente.");
+    assert.equal(await page.getByText("respondiste «Permitir siempre esta herramienta» a Google, y ya no te pregunta por eso.", { exact: false }).count(), 1, "three times the same is one line");
+    assert.equal(await page.getByRole("link", { name: "studio.workspace.google.com" }).getAttribute("href"), "https://studio.workspace.google.com/settings");
     await picture("connected");
     const agent = await agentOf(member, true), { body } = await ask(agent, { operation: "mail.written-by@1", who: "Luis" });
     assert.deepEqual(body.items.map(({ written_outside: { subject } }) => subject), ["Reunión del martes", "El cartel de Reyes"]);
@@ -150,7 +161,7 @@ test("a person goes to the page of Google and comes back connected, and what the
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.unroute(list);
     await asks((question) => { question.text += LONG + "…"; question.cut = true; question.choices.splice(1, 1); });
-    await panel.getByText("La pregunta de Google es muy larga y aquí no está entera. Por eso no puedes permitirlo para siempre.").waitFor();
+    await panel.getByText("La pregunta de Google no se ve entera aquí. Por eso no puedes permitirlo para siempre.").waitFor();
     assert.deepEqual(await panel.locator(".ok-known-do button").allTextContents(), ["Permitir una vez", "No permitir"]);
     if (shots) for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); await page.screenshot({ path: `${shots}/cut-${width}.png` }); }
     await page.setViewportSize({ width: 1440, height: 900 });

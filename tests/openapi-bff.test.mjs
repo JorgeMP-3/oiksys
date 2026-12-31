@@ -187,6 +187,9 @@ function bffRoutes(routers) {
   assert.match(server, /if \(agentsRoute\(path\)\) \{/);
   assert.match(routers.agents, /const OWN = "\/api\/bff\/v1\/agents", ADMIN = "\/api\/admin\/agents";/);
   assert.match(routers.agents, /if \(method !== \(id === null \? "GET" : "DELETE"\)\)/);
+  assert.match(routers.agents, /export const CLAUDE = OWN \+ "\/claude\.mcpb";/);
+  assert.match(routers.agents, /if \(path === CLAUDE\) \{\s+if \(method !== "GET"\)/);
+  add('GET', '/api/bff/v1/agents/claude.mcpb');
   for (const base of ['/api/bff/v1/agents', '/api/admin/agents']) { add('GET', base); add('DELETE', base + '/{id}'); }
   // The tools the team has handed in: five addresses, with one method each, and what waits in Inicio.
   assert.match(server, /if \(handedInRoute\(path\)\) \{/);
@@ -535,6 +538,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
     'jev.estado': ['schema_version', 'generado_en', 'pasada', 'ajustes', 'presupuestos', 'experimentos', 'resultado'],
   };
   excluded.add('handed-in.edit');
+  excluded.add('agent.downloadClaude');
   excluded.add('workNotices.read'); excluded.add('workNotices.choose');
   excluded.add('departures.list'); excluded.add('departures.update');
   for (const operation of ['clientCard.directory', 'clientRegistry.archived', 'clientCard.read', 'clientCard.write', 'clientCard.writeContact', 'clientCard.removeContact', 'clientCard.logo', 'photos.mine', 'photos.put', 'photos.remove', 'photos.picture']) excluded.add(operation);
@@ -564,6 +568,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
     for (const parameter of path.matchAll(/\{([^}]+)\}/g))
       assert.ok(op.parameters?.some(p => p.name === parameter[1] && p.in === 'path' && p.required), `${op.operationId}: path parameter`);
     if (path.endsWith('.png')) { assert.ok(ok.content['image/png'].schema); continue; }
+    if (path.endsWith('.mcpb')) { assert.equal(ok.content['application/octet-stream'].schema.format, 'binary'); continue; }
     if (op.operationId === 'personalToken.read') { assert.ok(ok.content['application/json'].schema); continue; }
     const response = resolve(ok.content['application/json'].schema);
     assert.ok(response.type === 'object' && Object.keys(response.properties).length, `${op.operationId}: a response with no fields`);
