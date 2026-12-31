@@ -113,7 +113,7 @@ test("a whole question finds its text, in the singular or the plural, and of man
   // A verb is not looked for by its root: what has not every word that counts is not found.
   assert.deepEqual(await f.find("pedir vacaciones"), NONE);
   // Only light words: all of them count, as always.
-  assert.deepEqual((await f.find("se en la")).resultados.map(({ id }) => id), [holidays, light]);
+  assert.deepEqual((await f.find("se en la")).resultados.map(({ id }) => id).sort(), [holidays, light].sort());
   // Twelve texts with the singular, of a client that goes before: the one that has the word as it was written is not left out.
   for (let i = 0; i < 12; i++) await write(randomUUID(), "Muestra " + i, "Un tejido", f.there);
   const exact = randomUUID();

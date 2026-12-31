@@ -27,7 +27,8 @@ const WAITS = 600;
  */
 export function startSearch(box, { menu = null, groups = {}, sheets = true, work = null } = {}) {
   const part = (name) => box.querySelector(`[data-ok-search-${name}]`);
-  const input = part("input"), note = part("note"), lead = part("lead"), list = part("list"), layer = part("layer");
+  // A page opened before an update has no place for what is said before the results: they are shown without it.
+  const input = part("input"), note = part("note"), lead = part("lead") ?? {}, list = part("list"), layer = part("layer");
   // timer: the wait after the last key, or before the one retry of a 429 (never both: there is one timer);
   // flight: the request in the air; shown: the query the BFF's results on screen answer (null: none, they were
   // kept from an older query or could not be asked).
