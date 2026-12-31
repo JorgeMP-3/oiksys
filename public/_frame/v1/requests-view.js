@@ -82,13 +82,15 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
     const { by, at } = text.confirmed ?? {};
     return html`<p class="ok-kept-from">${Q.kept.from} <a href=${clientPageOf(client.id, PAGES.clients, text)}>${text.title}</a>. ${!at ? Q.kept.unsure : by?.id === me ? Q.kept.yourself(when(at)) : Q.kept.sure(whoOf(by), when(at))}${source.changed ? html` <b>${Q.kept.moved}</b>` : nothing}</p>`;
   }
+  /** On a computer «Aprobar» is always in sight, and where the answer goes may be further down: whoever has not said it is taken there. On a phone it is over the button, and nothing moves under the finger. */
+  const shows = (approve) => { if (getComputedStyle(approve.parentElement).position === "sticky") approve.closest(".ok-panel").querySelector(".ok-fill legend")?.scrollIntoView({ block: "center" }); };
   /** What will be kept, word by word, whose it is, who will read it and what is already there: all of it before the button. */
   function drafted(request, state) {
     const { client, draft, drafted_by: author, drafted_at: at, drafted_program: program, may: could, review } = request, said = Boolean(request.messages?.length);
     const { busy, place, front, changed } = state, may = changed ? NOTHING : could, texts = review?.texts ?? [], several = texts.length > 0 && may.approve.replaces, on = (choice, id = null) => place?.choice === choice && place.text_id === id;
     const pick = (choice, one, words) => html`<label class="ok-pick"><input type="radio" name="ok-where" .checked=${on(choice, one?.id)} ?disabled=${Boolean(busy)} @change=${() => answers.choose(choice, one?.id, front)}><span>${words}${one ? html`<small class="ok-known-text">${Q.kept.now} ${one.text}</small>` : nothing}</span></label>`;
     const acts = [
-      (may.approve.new || may.approve.replaces) && button({ label: said ? (busy === "approving" ? L.kept.approving : L.kept.approve) : busy === "approving" ? Q.kept.approving : Q.kept.approve, variant: "primary", disabled: Boolean(busy), click: () => answers.approve(undefined, front) }),
+      (may.approve.new || may.approve.replaces) && button({ label: said ? (busy === "approving" ? L.kept.approving : L.kept.approve) : busy === "approving" ? Q.kept.approving : Q.kept.approve, variant: "primary", disabled: Boolean(busy), click: ({ target }) => { answers.approve(undefined, front); if (several && !place) shows(target); } }),
       may.draft && button({ label: answers.half(answers.state().id) ? Q.resume : said ? L.change : Q.kept.change, disabled: Boolean(busy), click: () => answers.write(front) }),
       may.discard && button({ label: busy === "discarding" ? Q.kept.discarding : Q.kept.discard, variant: "quiet", disabled: Boolean(busy), click: () => askDiscard(draft, front) }),
       talk.opens(request, state, "quiet"),
@@ -100,8 +102,7 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
         ${review ? html`<p>${Q.kept.where(client.name, review.readers)}</p>` : nothing}`, rest = html`
       ${several ? html`<div class="ok-fill"><fieldset><legend>${Q.kept.place}</legend>${may.approve.new ? pick("new", null, Q.kept.another) : nothing}${texts.map((one) => pick("replaces", one, Q.kept.instead(one.title)))}</fieldset></div>` : known({ review, may: { ...may, draft: true } }, state)}
       ${could.approve.new || could.approve.replaces ? nothing : quiet(Q.kept.stuck)}
-      ${told(state)}
-      ${acts.length ? html`<div class="ok-known-do">${acts}</div>` : nothing}`;
+      ${/* What is wrong goes with the buttons, which stay in sight in the sheet of Inicio (home.css). */ acts.length ? html`<div class="ok-known-do">${told(state)}${acts}</div>` : told(state)}`;
     return said ? html`<section class="ok-talk-paper is-kept" aria-labelledby="ok-kept">${kept}${rest}</section>` : html`<section class="ok-kept" aria-labelledby="ok-kept">${kept}</section>${rest}`;
   }
   const askDiscard = (draft, front) => ask({ title: Q.discard.title, text: Q.discard.text, body: (shut) => html`${box("", draft)}${askEnd(shut, button({ label: Q.discard.yes, variant: "primary", click: () => { shut(); answers.discard(front); } }))}` });
@@ -136,13 +137,13 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
     return html`${differs(state)}${said}${drafts && !state.box?.ready ? html`${drafted(request, state)}${talk.box(request, state)}` : talked && !drafts ? talk.box(request, state, waiting(request, state)) : html`${talk.box(request, state)}${drafts ? drafted(request, state) : waiting(request, state)}`}`;
   }
   function panel(row) {
-    const state = answers.open(row.id), { request } = state, href = clientPageOf(row.client?.id, PAGES.clients), talked = Boolean(request?.messages?.length);
+    const state = answers.open(row.id), { request } = state, talked = Boolean(request?.messages?.length);
     return html`<article class="ok-panel is-request" ?data-talk=${talked} aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
       ${talked && request.state !== "answered" ? talk.turn(request) : nothing}
       ${request && lineOf(request.question) !== request.question.trim() ? html`<p class="ok-panel-text">${request.question}</p>` : nothing}
-      ${facts([[T.home.facts.client, href ? html`<a href=${href}>${row.client.name}</a>` : row.client?.name], [Q.by, request && row.kind !== "notice" && !talked && Q.asked(whoOf(request.asked_by), when(request.asked_at), request.asked_program)]])}
+      ${/* Its client is over the name of what leads, with its page. */ facts([[Q.by, request && row.kind !== "notice" && !talked && Q.asked(whoOf(request.asked_by), when(request.asked_at), request.asked_program)]])}
       ${inside(state)}
     </article>`;
   }

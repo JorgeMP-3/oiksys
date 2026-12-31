@@ -61,7 +61,8 @@
 .ok-work .ok-lead-leaf[data-late] b { background: var(--late); color: var(--on-late); }
 .ok-lead-sign .ok-ic { width: min(16rem, 24cqi); height: min(16rem, 24cqi); stroke-width: 0.9; opacity: 0.9; }
 .ok-lead-paper { --ok-around: var(--ok-raised); width: min(38rem, 46cqi); max-height: var(--ph); overflow: auto; background: var(--ok-raised); color: var(--ok-fg); box-shadow: 0 22px 60px rgb(0 0 0 / 0.42); }
-.ok-lead-paper .ok-panel { padding: 1.5rem 1.625rem 1.625rem; font-size: 1rem; }
+.ok-lead-paper .ok-panel { --paper: 1.625rem; padding: 1.5rem var(--paper) 1.625rem; font-size: 1rem; }
+.ok-lead-paper .ok-known-do > :is(p, .ok-problem) { flex: 1 0 100%; }
 /* Its name is the one that leads, and what it is, over it. */
 .ok-lead-paper .ok-panel-top { display: none; }
 .ok-lead-paper .ok-panel-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -183,6 +184,8 @@
 .ok-work .ok-programs-sign.is-all { background: var(--ok-surface-2); color: var(--ok-fg); }
 .ok-programs b { display: block; font-size: 1rem; font-weight: 660; }
 .ok-programs small { display: -webkit-box; overflow-wrap: anywhere; margin-top: 0.125rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* An address is not cut in the middle of a word. */
+.ok-programs small[data-address] { display: block; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── A computer ─────────────────────────────────────────────────────────── */
 @media (min-width: 60rem) {
@@ -196,6 +199,12 @@
   .ok-lead:not(.is-whole) { min-height: var(--stage); padding: 0.5rem var(--pad) 2.75rem; }
   .ok-lead[data-kind="panel"] { align-items: stretch; }
   .ok-lead[data-kind="panel"] > * { align-self: center; }
+  /* Its yes is in sight however long what it is about is: the words go under it. In a grid it could not leave its row. */
+  .ok-lead-paper { scroll-padding-bottom: 6rem; }
+  .ok-lead-paper > .ok-panel:not([data-talk]), .ok-lead-paper .ok-talk-paper.is-kept { display: flex; flex-direction: column; }
+  .ok-lead-paper > .ok-panel:not([data-talk]) > *, .ok-lead-paper .ok-talk-paper.is-kept > * { flex: none; }
+  .ok-lead-paper > .ok-panel:not([data-talk]):has(> :is(.ok-panel-do, .ok-known-do):last-child), .ok-lead-paper .ok-talk-paper.is-kept:has(> .ok-known-do:last-child) { padding-bottom: 0; }
+  .ok-work .ok-lead-paper > .ok-panel > :is(.ok-panel-do, .ok-known-do), .ok-work .ok-lead-paper .ok-talk-paper.is-kept > .ok-known-do { position: sticky; z-index: 1; bottom: 0; margin: 0 calc(-1 * var(--paper)); padding: 0.875rem var(--paper) 1.125rem; border-top: 1px solid var(--ok-line); background: var(--ok-raised); }
   .ok-home .ok-turns { grid-area: 1 / 2 / 3 / 3; position: sticky; top: var(--ok-topbar-h); height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); padding: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .ok-home-under { grid-area: 2 / 1; padding-bottom: 4rem; }
   .ok-home-under > section { padding: 2.75rem var(--pad) 0; }
@@ -254,7 +263,7 @@
   .ok-lead-talk small { font-size: 1.125rem; }
   .ok-lead-do { margin-top: 2.75rem; }
   .ok-work .ok-lead-do .ok-btn { min-height: 3.75rem; padding: 0.75rem 1.625rem; font-size: 1.25rem; }
-  .ok-lead-paper .ok-panel { padding: 2rem 2.125rem 2.125rem; font-size: 1.125rem; }
+  .ok-lead-paper .ok-panel { --paper: 2.125rem; padding: 2rem var(--paper) 2.125rem; font-size: 1.125rem; }
   .ok-work .ok-lead-paper :is(.ok-panel-text, .ok-btn, dd, .ok-known-text) { font-size: 1.125rem; }
   .ok-turns { --side: 2.125rem; }
   .ok-turns-top { padding-bottom: 1.375rem; }
