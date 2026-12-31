@@ -32,9 +32,9 @@ const c = T.can, k = T.keys, g = T.agent, d = g.door, r = T.post;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const labelOf = (options, id) => options.find(([key]) => key === id)?.[1] ?? id;
 
-/** @param {Element} place  @param {{ profile: object, about: object, data: object, who: () => string, role: string, source: Element | null }} o */
-export function mountProfile(place, { profile, about, data, who, role, source, looksOf }) {
-  const seen = { open: null, focus: null, agent: false }, ui = { post: null, role: null, copied: false }, { go } = profile;
+/** @param {Element} place  @param {{ profile: object, about: object, data: object, who: () => string, contact: () => object | null, role: string, source: Element | null }} o */
+export function mountProfile(place, { profile, about, data, who, contact, role, source, looksOf }) {
+  const seen = { open: null, focus: null, agent: false, held: false }, ui = { post: null, role: null, copied: false }, { go } = profile;
   const at = (open) => addressOf(location.search, open) || location.pathname, asked = (text) => text.replace("{who}", who());
   const retry = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
   const user = () => profile.state().session?.user ?? null, roleName = (id) => about.roles.find((one) => one.id === id)?.label ?? labelOf(ROLE_OPTIONS, id);
@@ -113,7 +113,7 @@ export function mountProfile(place, { profile, about, data, who, role, source, l
     return html`<details class="ok-more-of"><summary>${c.why}</summary>${grants.map(cell => html`<p>${cell.label ?? c.actions[cell.action]} · ${reason(cell.origin)}</p>`)}</details>`;
   }
   function help() {
-    return html`<p class="ok-profile-ask"><b>${c.ask}</b><br>${owner && desk ? html`${c.askYou} <a href=${desk.href}>${desk.label}</a>.` : asked(c.askWho)}</p>`;
+    return html`<p class="ok-profile-ask">${!owner && contact() ? face(contact(), "l") : nothing}<span><b>${c.ask}</b><br>${owner && desk ? html`${c.askYou} <a href=${desk.href}>${desk.label}</a>.` : asked(c.askWho)}</span></p>`;
   }
   function access(state) {
     const { clients, can, keys, session } = state, { open, tools } = places(state);
@@ -274,8 +274,8 @@ export function mountProfile(place, { profile, about, data, who, role, source, l
     if (agents.kind === "down") return wrong === nothing || problem.kind === "left" ? problemLine(d.down, retry(look)) : wrong;
     const { connected, ended, may, address } = agents, first = connected.slice(0, 5), rest = connected.slice(5);
     return html`${connected.some(one => one.reads?.some(read => inGroup(problem, one, !!read.proposal))) ? nothing : wrong}
-      ${repeat(first, one => one.id, (one, index) => grants(one, index, state))}
-      ${rest.length ? html`<details class="ok-more-of"><summary>${d.more(rest.length)}</summary>${repeat(rest, one => one.id, one => grants(one, 1, state))}</details>` : nothing}
+      ${repeat(first, one => one.id, (one, index) => grants.section(one, index, state))}
+      ${rest.length ? html`<details class="ok-more-of"><summary>${d.more(rest.length)}</summary>${repeat(rest, one => one.id, one => grants.section(one, 1, state))}</details>` : nothing}
       ${!may ? html`<p class="ok-note">${owner && desk ? html`${d.deniedYou} <a href=${desk.href}>${desk.label}</a>.` : asked(d.denied)}</p>` : connected.length ? html`<details class="ok-more-of"><summary>${d.another}</summary>${connect.view(address, problem, true)}</details>` : nothing}
       ${ended.length ? html`<details class="ok-more-of"><summary>${d.ended} <span>${ended.length}</span></summary><ul class="ok-panel-list">${ended.map((one) => html`<li>${one.program} <span class="ok-quiet">${[d.endedBy[one.by] ?? d.endedOther, one.ended !== null && when(one.ended)].filter(Boolean).join(", ")}</span></li>`)}</ul></details>` : nothing}`;
   }
@@ -327,12 +327,13 @@ export function mountProfile(place, { profile, about, data, who, role, source, l
     const now = profile.state(), state = pending ? { ...now, busy: now.busy ?? "pending" } : now;
     const { open, done, focus } = state, opens = open !== seen.open;
     const side = open === "agente" ? null : open, agent = canConnect(state) || hasRecord(state);
-    const restore = !opens && inHand(place, ".ok-grant, .ok-let summary, .ok-profile-lead");
+    const held = !!(state.busy || state.problem || done || pending || localDone);
+    const restore = !opens && (held || seen.held) && (grants.hold() ?? inHand(place, ".ok-let[open] .ok-grant, .ok-let summary, .ok-profile-lead"));
     if (opens) Object.assign(ui, { post: null, role: null, copied: false });
     if (opens || state.busy || done) localDone = null;
     const action = done && (done.action === "post" && postOf(user(), state.profile).kind !== "waiting" ? r.kept : did[done.action]);
     render(html`<div class="is-profile ok-profile" ?data-side=${!!side} ?data-record=${open === "registro"}
-        ?data-held=${!!(state.busy || state.problem || done || pending || localDone)} aria-busy=${state.ready ? nothing : "true"}>
+        ?data-held=${held} aria-busy=${state.ready ? nothing : "true"}>
       ${identity(state)}
       ${side ? keyed(side, has(side, state) ? parts[side](state) : html`<article class="ok-panel">${empty(T.unknown, button({ label: W.close, click: () => go(null) }))}</article>`)
         : html`${state.session?.down ? problemLine(T.unreadLong, retry(profile.start)) : agent ? agentPart(state) : nothing}${access(state)}`}
@@ -346,7 +347,7 @@ export function mountProfile(place, { profile, about, data, who, role, source, l
       seen.agent = true;
     } else if (open !== "agente") seen.agent = false;
     if (focus && focus !== seen.focus && !open) place.querySelector(`[data-part="${focus.key}"]`)?.focus();
-    Object.assign(seen, { open, focus });
+    Object.assign(seen, { open, focus, held });
   }
   profile.subscribe(draw);
   document.addEventListener("oiksys:theme", draw);

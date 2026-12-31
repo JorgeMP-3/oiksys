@@ -19,7 +19,7 @@ export const inGroup = (problem, one, proposal) => problem?.kind === "left" && p
 /** Two groups for each agent. When a group has no decision yet, leave it open to choose. */
 export function grantView(profile, redraw) {
   const unfolded = new Map(), wide = matchMedia("(min-width: 2200px) and (min-height: 900px)");
-  let cutting = null, lastPress = null;
+  let cutting = null, lastPress = null, held = null;
   // A fast reply can arrive before the second half of a double press.
   function twice(event) {
     if (!event.detail) return false;
@@ -30,8 +30,13 @@ export function grantView(profile, redraw) {
   async function press(event, one, choices) {
     if (twice(event) || profile.state().busy) return;
     const target = event.currentTarget, summary = target.closest("details").querySelector("summary");
-    if (Array.isArray(choices)) await profile.allowAll(one, choices);
-    else await profile.readAccess(one, choices);
+    // A group button disappears when its last choice is allowed. Its summary stays in place,
+    // also on a phone where tapping a button does not always put the focus there.
+    held = Array.isArray(choices) ? summary : target;
+    try {
+      if (Array.isArray(choices)) await profile.allowAll(one, choices);
+      else await profile.readAccess(one, choices);
+    } finally { held = null; }
     if (document.activeElement === document.body) (target.isConnected ? target : summary).focus({ preventScroll: true });
   }
   function group(one, index, proposal, rows, { busy, problem }) {
@@ -87,7 +92,12 @@ export function grantView(profile, redraw) {
         : html`<button type="button" class="ok-btn" aria-label=${d.endOf(one.program, when(one.since))} ?disabled=${busy} @click=${event => { if (!twice(event)) ask(true); }}>${several ? d.end : d.cut}</button>`}
     </div>`;
   }
-  return (one, index, state) => {
+  function hold() {
+    if (!held?.isConnected) return null;
+    const before = held.getBoundingClientRect().top;
+    return () => { if (held.isConnected) document.scrollingElement.scrollTop += held.getBoundingClientRect().top - before; };
+  }
+  function section(one, index, state) {
     const { may, connected } = state.agents, several = connected.length > 1, rows = one.reads ?? [], given = rows.filter(row => row.allowed).length;
     // A connection with wider or narrower access still needs its own explanation.
     const usual = may && rows.length && ["read", "write"].includes(one.areas.mcp) && one.areas.context === "read"
@@ -103,5 +113,6 @@ export function grantView(profile, redraw) {
       ${group(one, index, false, toRead, state)}${group(one, index, true, toPrepare, state)}
       ${cut(one, several, !!state.busy)}
     </section>`;
-  };
+  }
+  return { section, hold };
 }

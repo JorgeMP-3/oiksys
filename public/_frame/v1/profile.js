@@ -21,7 +21,7 @@ if (meant) address.replace(addressOf(location.search, meant));
 if (new URLSearchParams(location.search).get("ver") === "menu") location.replace(pages.all);
 
 const WORDS = { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" };
-let who = T.anyone;
+let who = T.anyone, contact = null;
 const profile = createProfile({ read, send, session, address, about, data });
 const top = band({ onBack: () => profile.go(null) }), show = () => top.open(Boolean(profile.state().open && profile.state().open !== "agente"));
 profile.subscribe(show);
@@ -30,7 +30,13 @@ addEventListener("popstate", profile.moved);
 // Whoever comes back from saying yes in another tab finds their agent here, without asking for it.
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && profile.state().agents.kind === "ready") profile.readAgents(); });
 addEventListener("hashchange", () => { const again = meantBy(location.hash); if (again === "menu") location.replace(pages.all); else if (again) profile.go(again, { replace: true }); });
-const view = mountProfile(place, { profile, about, data, who: () => who, role: data.role ?? "", source, looksOf: (redraw) => createLooks({ read, redraw }) });
+const view = mountProfile(place, { profile, about, data, who: () => who, contact: () => contact, role: data.role ?? "", source, looksOf: (redraw) => createLooks({ read, redraw }) });
 // Who else administers, by name: until it is known, the sentence without names.
-readAdministrators().then((names) => { const named = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (named) { who = named; view.draw(); } });
+readAdministrators().then((names) => {
+  const others = names.filter(name => name !== data.person?.name), named = namedSentence("{who}", others, WORDS);
+  if (!named) return;
+  who = named;
+  if (others.length === 1) contact = { name: others[0] };
+  view.draw();
+});
 await profile.start();
