@@ -200,7 +200,7 @@ A live version with the same number and different files is refused as `other_ver
 - **Whatever is refused moves nothing.** The page, the permissions and the registration of the one that was cut stay as they were.
 - **The same version** is finished by whoever publishes it again. If it would go to exactly the roles of its manifest, `who` is `null`, as in any `new` one. If the
   permissions changed since, `begins` says who will have it and `who` has to come back.
-- **A later version** takes its place, and the one that was cut is never in use: nobody published it, and it cannot be recovered. `begins` is everybody who will have it, and `who` always has to come back.
+- **A later version** takes its place, and the one that was cut is never in use: nobody published it, and it cannot be recovered. The same goes for a later version that is cut with another one in use. `begins` is everybody who will have it, and `who` always has to come back.
 - In both, whoever does not own the company cannot finish what gives something to those who administer: 403 `own_permissions`.
 
 - **The first version gives the permission** to the roles of its manifest, or to all with `general`. It is the permission
@@ -216,7 +216,7 @@ A live version with the same number and different files is refused as `other_ver
 - The rest of the 409: `public`, `archived`, `damaged`, `older_version` (a later one is in use), `nobody` (no role), and the refusals
   of the publisher. 404 if that repository has no such version.
 
-Of each version published this way, `tool_bundles` keeps the commit, who published it and when.
+Of each version published this way, `tool_bundles` keeps the commit, who approved it and when. `published_at` is below zero until the version is in use, and the history and the files for the agent only count a version as published from then on. So one that was cut on the way, or that another one overtook, is «Sin publicar» for good, whatever is published afterwards. The one in use always has its record, also with two requests at once or with the answer of the publisher lost.
 
 ## Returning it
 
