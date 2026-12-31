@@ -394,6 +394,8 @@ export class RequestStore {
     await tx.run("INSERT INTO oiksys_work_notices (person, item, turn, at, opened) VALUES ($1, $2, $3, $4, true) ON CONFLICT DO NOTHING", [me.id, "requests:" + id, ANSWER, this.now()]);
     return this.one(tx, me, id);
   }
+  /** After the week in which an answer is told, that it was opened says nothing. Also in a company that sends no notices, where nobody else would erase it. */
+  prune() { return this.db.run("DELETE FROM oiksys_work_notices WHERE turn=$1 AND at < $2", [ANSWER, this.now() - 7 * 86_400_000]); }
   /** Which of these answers this person has opened. */
   async read(tx, person, rows) {
     const items = rows.filter(row => row.answered_by !== null).map(row => "requests:" + row.id);

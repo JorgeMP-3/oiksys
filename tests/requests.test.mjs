@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
-const { MATRIX } = await import("../src/installation-roles.mjs"), { DAY, company } = await import("../test-support/context-company.mjs");
+const { MATRIX } = await import("../src/installation-roles.mjs"), { RequestStore } = await import("../src/requests.mjs"), { DAY, company } = await import("../test-support/context-company.mjs");
 
 const [OWNER, ASKER, ANSWERER, WRITER, CONFIRMER, READER, STRANGER, GUEST] = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `00000000-0000-4000-8000-00000000000${n}`);
 const NAMES = { [OWNER]: "Luis Pardo", [ASKER]: "Lucía Ramos", [ANSWERER]: "Marta Gil", [WRITER]: "Pedro Salas", [CONFIRMER]: "Nora Vidal", [READER]: "Inés Olmo", [STRANGER]: "Hugo Prado", [GUEST]: "Clara Soto" };
@@ -98,6 +98,9 @@ test("that an answer was opened: whoever asked says it, once, and nobody else ca
   assert.deepEqual([told(await opened(ASKER)), told(await opened(ASKER)), await read()], [[200, seen], [200, seen], [true]], "twice is once");
   // It is of whoever asked alone: nothing of it is in the question, in the log, nor for whoever answered.
   assert.deepEqual([await f.log(), (await f.see(ANSWERER, id)).body.request.answer, (await f.db.query("SELECT person, item, turn, opened FROM oiksys_work_notices WHERE turn='answer'"))], [before, seen.request.answer, [{ person: ASKER, item: "requests:" + id, turn: "answer", opened: true }]]);
+  // After the week in which the answer is told, it is erased.
+  const store = new RequestStore(f.db, null, null, [], () => f.clock.now), left = async days => { f.clock.now += days * DAY; await store.prune(); return (await f.db.query("SELECT item FROM oiksys_work_notices WHERE turn='answer'")).length; };
+  assert.deepEqual([await left(6), await left(2)], [1, 0]);
 });
 
 test("who may: each permission alone, the area, and being who asked", async t => {

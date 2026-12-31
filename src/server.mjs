@@ -2355,7 +2355,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
     pruneDrafts(db, now()).catch(() => {});
-    notices?.drain().catch(() => {}); proposedTexts.prune().catch(() => {}); appReads?.left.prune().catch(() => {});
+    notices?.drain().catch(() => {}); requests.prune().catch(() => {}); proposedTexts.prune().catch(() => {}); appReads?.left.prune().catch(() => {});
     changes?.prune().catch(() => {}); changes?.follow().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
   // What somebody had said yes to goes on when the portal opens again.
