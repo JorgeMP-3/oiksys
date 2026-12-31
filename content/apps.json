@@ -37,7 +37,7 @@
       "Revisar veredictos y propuestas."
     ],
     "steps": [
-      "Abre Anuncios desde tu menú, o desde Menú completo si no está en él."
+      "En Aplicaciones, abre Anuncios."
     ],
     "connects": [
       "La pasarela de Meta trae los anuncios y sus resultados."
@@ -56,7 +56,7 @@
       "Consultar contactos, citas y ventas cuando esté disponible."
     ],
     "steps": [
-      "Abre CRM desde tu menú, o desde Menú completo si no está en él."
+      "En Aplicaciones, abre CRM."
     ],
     "connects": [
       "Recibirá datos del navegador CRM y de cargas manuales.",
@@ -76,7 +76,7 @@
       "Consultar los proyectos en sus pizarras."
     ],
     "steps": [
-      "Abre Tableros desde tu menú, o desde Menú completo si no está en él."
+      "En Aplicaciones, abre Tableros."
     ],
     "connects": [
       "Lee Anuncios; ClickUp es origen de datos hasta su corte."
@@ -95,7 +95,7 @@
       "Gestionar personas y permisos según el acceso concedido."
     ],
     "steps": [
-      "Abre Administración desde tu menú, o desde Menú completo si no está en él."
+      "Si administras, ve a Inicio, pulsa tu foto o tus iniciales y elige Administración."
     ],
     "connects": [
       "Se conecta con {marca}, Plane y el MCP."
