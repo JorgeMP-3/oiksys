@@ -214,7 +214,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
         : !rows.length ? html`<p>${words.length ? t.noMatch : t.archived.none}</p>`
         : html`<ul class="ok-directory-archive">${repeat(rows, (row) => row.id, (row) => html`<li data-client-row=${row.id}>
           <button type="button" class="ok-row-main" @click=${() => select(row.id)} aria-current=${row === one ? "true" : nothing}>
-            ${logo(row)}<b>${label(row)}</b>${row.archived ? html`<span>${face(people.of(row.archived.by))} ${first(row.archived.by.display_name)}, ${when(row.archived.at)}</span>` : nothing}
+            ${logo(row)}<b>${label(row)}</b>${row.archived ? html`<span>${face(people.of(row.archived.by))}<span>${first(row.archived.by.display_name)}, ${when(row.archived.at)}</span></span>` : nothing}
           </button>${restore(row)}</li>`)}</ul>`,
     };
   }

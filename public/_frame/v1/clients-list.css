@@ -52,8 +52,12 @@
 .ok-directory-people p a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .ok-directory-buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.375rem; }
 .ok-work .is-directory .ok-btn { min-height: 3.125rem; padding: 0.625rem 1.25rem; font-size: 1.0625rem; font-weight: 650; }
-.ok-directory-lead .ok-btn { color: var(--ok-hero); background: var(--ok-on-hero); border-color: transparent; }
-.ok-directory-lead .ok-btn.is-quiet { color: inherit; background: none; }
+.ok-work .is-directory .ok-logo.is-none { background: var(--c, #545a6b); color: var(--i, #fff); }
+.ok-work .ok-directory-lead .ok-btn { color: var(--ok-hero); background: var(--ok-on-hero); border-color: transparent; }
+.ok-work .ok-directory-lead .ok-btn:hover { background: color-mix(in srgb, var(--ok-on-hero) 88%, var(--ok-hero)); }
+.ok-work .ok-directory-lead .ok-btn:focus-visible { outline-color: var(--ok-on-hero); }
+.ok-work .ok-directory-lead .ok-btn.is-quiet { color: inherit; background: none; }
+.ok-work .ok-directory-lead .ok-btn.is-quiet:hover { background: color-mix(in srgb, var(--ok-on-hero) 13%, transparent); }
 .ok-directory-lead .ok-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .is-directory kbd { display: inline-grid; place-items: center; min-width: 1.375rem; height: 1.375rem; margin-left: 0.375rem; padding: 0 0.375rem; border: 1px solid currentColor; font: 600 0.75rem / 1 var(--ok-font-num); opacity: 0.85; }
 
@@ -211,11 +215,12 @@
   .ok-work .is-directory .ok-btn { min-height: 3.75rem; padding: 0.75rem 1.625rem; font-size: 1.25rem; }
   .ok-directory-art { display: block; min-width: 0; height: calc(var(--height) - 1.625rem - var(--pad)); overflow: hidden; column-count: 2; column-gap: 1.125rem; column-fill: balance; }
   .ok-directory-art a { display: block; break-inside: avoid; margin-bottom: 1.125rem; }
+  .ok-directory-art:has(> a:nth-child(3):last-child) > a:nth-child(2) { break-before: column; }
   .ok-directory-art a:hover { outline: 2px solid currentColor; outline-offset: -2px; }
   .ok-directory-art:not([data-many="3"]) { column-count: 1; display: grid; align-content: start; gap: 1.125rem; }
   .ok-directory-art .ok-shot { width: 100%; height: auto; object-fit: contain; max-height: calc(var(--height) - 12.5rem); background: none; }
   .ok-directory-art[data-many="2"] .ok-shot { max-height: calc((var(--height) - 12.5rem) / 2); }
-  .ok-directory-art > span { display: grid; place-items: center; width: 100%; aspect-ratio: 1; background: color-mix(in srgb, currentColor 10%, transparent); font: 860 min(12vw, 23.75rem) / 1 var(--ok-font-head); font-stretch: 117%; }
+  .ok-directory-art > span { display: grid; place-items: center; width: 100%; aspect-ratio: 1; background: #545a6b; color: #fff; font: 860 min(12vw, 23.75rem) / 1 var(--ok-font-head); font-stretch: 117%; }
   .ok-work .ok-directory-art > span .ok-logo { --s: 100%; }
   .ok-directory-lead:has([data-many="0"]) .ok-directory-logo { display: none; }
   .ok-directory-lead:has([data-many="0"]) h1 { margin-top: 0; }
@@ -301,7 +306,7 @@
   .ok-work .ok-directory-paper textarea { font-size: 2.875rem; margin: 1.875rem 0 2.75rem; }
 }
 @media (max-width: 59.99rem) {
-  .ok-work:has(.is-directory):has([data-ok-find]) .ok-topbar .ok-band { display: none; }
+  .ok-work:has(.is-directory) .ok-topbar .ok-band { display: none; }
   .ok-work:has(.is-directory) .ok-crown { background: var(--ok-hero); color: var(--ok-on-hero); }
   .ok-work:has(.is-directory) .ok-crown > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: inherit; }
   .ok-work:has(.is-directory) .ok-crown .ok-brand-company { color: inherit; }
