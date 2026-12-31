@@ -217,7 +217,7 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=READ)
     async def my_requests(id: Id | None = None) -> dict[str, Any]:
-        """The questions between areas about clients: what this person asked, what was prepared and they have not sent yet, and what others asked their area and waits for an answer. Without `id`, the lists. With one, that request: the question, what was said about it, whose turn it is, its draft or its answer. Call it when the person asks what waits for them, or what became of a question."""
+        """The questions between areas about clients: what this person asked, what was prepared and they have not sent yet, and what others asked their area and waits for an answer. Without `id`, the lists. With one, that request: the question, what was said about it, whose turn it is, its draft or its answer. Call it when the person asks about them, or what became of one. For all that waits for them, my_home."""
         connection, refusal = asking()
         if refusal:
             return refusal

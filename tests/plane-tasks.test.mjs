@@ -640,6 +640,22 @@ test("the search of an agent finds the same as its person, only in the clients t
   assert.deepEqual([world.portalAsked.length, world.plane.asked.length], before, "nobody is asked for what a pass does not open");
 });
 
+test("an agent reads the rows of Inicio as its person has them, of the clients that the portal lets it, and opens nothing else with that pass", async (t) => {
+  const mine = { assignees: [olgaThere] }, world = await company(t, { can: { [olga]: ["cl_a", "cl_b"] }, projects: { [mill]: project([task(1, { ...mine, name: "Cartel de enero" }), task(2, { assignees: [hugoThere], name: "Cartel de Hugo" })]), [bakery]: project([task(20, { ...mine, name: "Cartel del pan" })]) } });
+  const HOME = "/api/tareas/v1/inicio", pass = { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.home@1" }, ask = async (more = {}) => { const { status, body } = await world.ask(HOME, { pass, ...more }); return status === 200 ? body.items.map(({ title }) => title).sort() : [status, body.error.code]; };
+  world.agentSees = ["cl_a", "cl_b"];
+  assert.deepEqual((await world.ask(HOME, { pass })).body, (await world.ask(HOME, { pass: {} })).body, "the same as the page, whole");
+  assert.deepEqual(await ask(), ["Cartel de enero", "Cartel del pan"]);
+  world.agentSees = ["cl_a"]; assert.deepEqual(await ask(), ["Cartel de enero"]);
+  world.agentSees = ["cl_a", "cl_b"]; world.can[olga] = ["cl_b"]; assert.deepEqual(await ask(), ["Cartel del pan"]);
+  world.agentSees = undefined; assert.deepEqual(await ask(), [403, "forbidden"]);
+  const before = [world.portalAsked.length, world.plane.asked.length];
+  for (const path of ["/tareas/", HOME + "/", HOME + "?client=cl_a", "/api/tareas/v1/lista", "/api/tareas/v1/buscar?word=cartel", "/api/tareas/v1/tarea?item=x", "/api/tareas/v1/propuesta"]) assert.equal((await world.ask(path, { pass })).status, 403, path);
+  for (const more of [{ operation: "plane-tasks.search@1" }, { operation: "plane-tasks.home@2" }, { canal: "approved" }, { connection_id: "x" }]) assert.equal((await world.ask(HOME, { pass: { ...pass, ...more } })).status, 403, JSON.stringify(more));
+  assert.equal((await world.ask(HOME, { pass, method: "POST", body: {} })).status, 403, "it finishes nothing");
+  assert.deepEqual([world.portalAsked.length, world.plane.asked.length], before, "nobody is asked for what a pass does not open");
+});
+
 test("what was read of a project is of no use to anybody once Plane says that this person is no longer in it, or that their key no longer works", async (t) => {
   const mine = { assignees: [olgaThere] }, pass = { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.search@1" };
   const start = async () => {
