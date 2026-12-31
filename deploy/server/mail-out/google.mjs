@@ -7,7 +7,7 @@ import { pageOf } from "./sign-in.mjs";
 
 const DAY = 86400_000, SCOPE = "https://www.googleapis.com/auth/";
 /** Where it goes, from the pages of Google, and nowhere else. The first one is only opened by the browser of the person. */
-export const PLACES = { authorize: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", revoke: "https://oauth2.googleapis.com/revoke", door: "https://gmailmcp.googleapis.com/mcp/v1" };
+export const PLACES = { authorize: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", revoke: "https://oauth2.googleapis.com/revoke", userinfo: "https://openidconnect.googleapis.com/v1/userinfo", door: "https://gmailmcp.googleapis.com/mcp/v1" };
 /** How many pages of conversations are looked at and how many come in each one, how many long conversations are asked for whole, how many letters are asked for at a time, and how much of the text of each one is read. */
 const LOOK = { pages: 3, page: 50, whole: 10, together: 5, bytes: 128 * 1024 };
 /** What Google counts for each action, and how much of the day one mailbox may take. Google gives 5,000 a day to the whole company, so an agent that does not stop asking leaves the others without mail. */
@@ -62,7 +62,7 @@ export function google({ id = "google", name = "Google", sends, accepted = false
 
   return {
     id, name, accepted, page, key: "renewable", limit: "provider", names: true, tie: [...new Set([places.token, places.door].map((one) => new URL(one).origin))].join(" "),
-    servers: [...new Set([places.authorize, places.token, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
+    servers: [...new Set([places.authorize, places.token, places.userinfo, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
     /** Whether a key that has just come opens the mailbox by the door, before it is kept. Whose it is was said by the page. */
     async connect({ account, key, time, registration, may }) {
       const use = await enter({ account, key, registration, signal: until(time), may });
@@ -155,9 +155,12 @@ export function google({ id = "google", name = "Google", sends, accepted = false
      * Without a letter it only signs in. Google writes who sends it and its identifier: it takes neither from us.
      * If Google wants to ask its person first, nothing has left, and it gives what it asks: `{ question, again }`. `answer`, `{ again, choice }`, what they chose of the question before, for the same letter.
      */
-    send: sends ? async ({ key, time, signal, registration, may, message, beforeData, answer = null }) => {
+    send: sends ? async ({ account, signed = null, key, time, signal, registration, may, message, beforeData, answer = null }) => {
       const stop = until(time, signal), { access } = await page.renew({ registration, key, what: "send", signal: stop, may });
       if (!message) return;
+      // Google sends from the mailbox of the account, whatever its address is now. Its person said yes to one address.
+      const theirs = await page.who({ access, signal: stop, may });
+      if (theirs?.address !== account || signed && theirs.id !== signed) throw new Failure("reconnect");
       const values = { to: [message.to], subject: message.subject, body: message.text, ...(message.thread ? { replyThreadId: message.thread.conversation } : {}) };
       // This call may send it already: whether Google asks is of the company, and is not known before.
       await beforeData();

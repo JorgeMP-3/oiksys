@@ -5,7 +5,7 @@ import { createCipheriv, createDecipheriv, createHmac, createPublicKey, hkdfSync
 import { readFileSync } from "node:fs";
 import { Failure } from "./failure.mjs";
 import { holds } from "./letter.mjs";
-import { ownPages, wordsOf } from "./own-page.mjs";
+import { isSame, ownPages, turnOf, wordsOf } from "./own-page.mjs";
 import { OWN, stampOf } from "./providers.mjs";
 
 class Refused extends Error { constructor(status, code, more) { super(code); Object.assign(this, { status, code, more }); } }
@@ -94,16 +94,20 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   /**
    * Takes a connection away. Gives whether its key may still work there: nobody has said that it is of no use, and only its owner can change it.
    * What a provider gave with its page is ended there too, right after what is being done with that mailbox: then it is a promise, that never fails. Whoever has the mailbox in turn does not wait for it inside.
-   * `again`: the same account has just said yes there again. Ending what it gave before would end that too, and nobody else has it.
+   * `again`: the account that has just said yes there. If it is the same one, ending what it gave before would end that too, and nobody else has it.
    */
-  function end(one, reason, by = null, again = false) {
-    const page = known.get(one.provider)?.page, works = one.state === "connected" && one.does === "read" && !(again && page), key = works && page ? keep.keyOf(one) : null, left = works ? keep.leave(one, reason) : null;
+  function end(one, reason, by = null, again = null) {
+    const page = known.get(one.provider)?.page, ours = one.does === "read" && !(page && again && isSame(one, again)), key = ours && page ? keep.keyOf(one) : null;
+    // One that was refused may go on there for something else: its provider is asked too.
+    const works = ours && (one.state === "connected" || key !== null), left = works ? keep.leave(one, reason) : null;
     keep.remove(one);
     keep.note(by, one.address, "disconnected", reason);
     return key ? endThere(one, key, left) : works;
   }
-  const endThere = ({ provider, address }, key, left) => inTurn(address, async () => {
+  const endThere = ({ provider, address, signed }, key, left) => inTurn(turnOf({ provider, address, signed }), async () => {
     try {
+      // They have connected it again meanwhile, or are doing it: the provider would end that one too, so the line stays.
+      if (pages.comes({ provider, address, signed }) || keep.connections().some((one) => isSame(one, { provider, address, signed }))) return true;
       if (!await known.get(provider).page.end({ key, signal: AbortSignal.timeout(wait.connect) })) return true;
       keep.unleave(left);
       return false;
@@ -301,7 +305,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (!key || holds(key)(seal.text) || subject && holds(key)(subject)) no(409, answers ? "cannot_reply" : "has_key");
     try {
       const may = () => { try { return Boolean(same()); } catch { return false; } };
-      const asked = await room(() => provider.send({ account: one.address, key, time: wait.read, signal: closed, may, registration: registrationOf(provider), message: { from: preview.from, name: typeof approval.name === "string" ? approval.name : null, to: preview.to, subject: subject ?? preview.subject, thread, messageId, text: seal.text }, answer: answer && { again: before.again, choice: answer.choice },
+      const asked = await room(() => provider.send({ account: one.address, signed: outgoing.signed, key, time: wait.read, signal: closed, may, registration: registrationOf(provider), message: { from: preview.from, name: typeof approval.name === "string" ? approval.name : null, to: preview.to, subject: subject ?? preview.subject, thread, messageId, text: seal.text }, answer: answer && { again: before.again, choice: answer.choice },
         beforeData: async () => {
           const fresh = await live(pass);
           if (fresh.agents_generation !== generation || JSON.stringify(fresh.approval) !== JSON.stringify(approval) || closed.aborted) no(403, "forbidden");
@@ -405,8 +409,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       return settle({ provider, address, key, by, shared });
     });
   }
-  /** Keeps a key that opens this mailbox. `still`, looks at what else could have changed while it was outside. */
-  async function settle({ provider, address, key, by, shared, still = () => {} }) {
+  /** Keeps a key that opens this mailbox. `signed`, how the provider knows its account; `still`, looks at what else could have changed while it was outside. */
+  async function settle({ provider, address, key, by, shared, signed = null, still = () => {} }) {
     const refuse = refusing(by, address);
     // It has taken a while outside: whoever left meanwhile is not connected.
     const { may, generation, email } = await person(by);
@@ -414,18 +418,18 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     // From here to the end there is no wait: of two people with the same mailbox, one of them finds it taken, and nobody connects with what has just been taken off.
     if (open(provider.id) !== provider) refuse(409, "choose_provider");
     still(generation);
-    const found = keep.named(address), own = shared ? null : alive(by, generation), here = shared ? keep.connections().find((each) => each.mailbox === found?.id && each.shared) : own?.address === address ? own : null;
+    const own = shared ? null : alive(by, generation), found = keep.named(address), account = { provider: provider.id, address, signed }, here = shared ? keep.connections().find((each) => each.mailbox === found?.id && each.shared) : own?.address === address ? own : null;
     // Another provider, or whoever knew the key, let somebody else in with the address of this person. They have proved to the portal that it is theirs, and their key opens it: it is theirs again.
     const theirs = !here && !shared && !found?.shared && address === email ? keep.connections().find((each) => each.mailbox === found?.id && each.does === "read") : null;
-    if (theirs) end(theirs, "taken_back", by, theirs.provider === provider.id);
+    if (theirs) end(theirs, "taken_back", by, account);
     else if (found && (Boolean(found.shared) !== shared || !shared && !here)) refuse(409, "account_taken");
     // The same address with another provider is another connection: nothing of the one before goes on in it.
     const one = here?.provider === provider.id ? here : null, before = here ?? own, old = before && before.state === "connected" ? keep.keyOf(before) : null;
     if (one && old === key) return { works: false };
-    // Of what a provider gave with its page, the new one takes the place of the one before, that nobody else has. With another address or provider, the one before is ended there too.
-    const ends = Boolean(before && known.get(before.provider)?.page), left = old !== null && !(ends && one) ? keep.leave(before, "replaced") : null;
+    // Of what a provider gave with its page, the new one takes the place of the one before of that account, that nobody else has, also if its address is another now. The one of another account is ended there.
+    const ends = Boolean(before && known.get(before.provider)?.page), left = old !== null && !(ends && isSame(before, account)) ? keep.leave(before, "replaced") : null;
     if (before && !one) keep.remove(before);
-    if (one) keep.replace(one, key); else keep.connect({ address, provider: provider.id, shared, person: shared ? null : by, generation: shared ? null : generation, key, kind: provider.key });
+    if (one) keep.replace(one, key, signed); else keep.connect({ address, provider: provider.id, shared, person: shared ? null : by, generation: shared ? null : generation, key, kind: provider.key, signed });
     keep.note(by, address, "connected", provider.id === OWN ? null : provider.id);
     return { works: left !== null && ends ? endThere(before, old, left) : left !== null };
   }

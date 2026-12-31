@@ -273,7 +273,7 @@ test("a round ends what is of nobody and what is a year old, and with a portal t
   const world = await installed(t);
   await world.ready();
   const cut = randomUUID();
-  for (const name of [cut, cut + ".new", "registration-later"]) writeFileSync(join(world.folder, name), "x");
+  for (const name of [cut, cut + ".new", "registration-later", "registration-google.new"]) writeFileSync(join(world.folder, name), "x");
   world.portal = () => 503;
   await world.way.round();
   assert.ok(world.keep.own(owner), "nobody could be asked");

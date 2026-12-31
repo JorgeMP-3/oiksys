@@ -45,6 +45,7 @@ export default {
     until: (at, now = Date.now()) => (new Date(at) - now < MONTH ? `La conexión se acaba el ${day(at)}. Vuelve a entrar antes.` : `La conexión dura hasta el ${day(at)}.`),
     change: (several) => (several ? "Volver a entrar o cambiar de correo" : "Volver a entrar"),
     send: (name) => `${name} te pedirá otro permiso, solo para enviar. Después, permite a tu agente preparar respuestas o correos nuevos en Mi perfil. Cada envío lo decides tú en Inicio.`,
+    off: (name) => `Envío desconectado. Puedes seguir leyendo. ${name} guarda ese permiso hasta que desconectes aquí tu correo.`,
     gone: (name) => `Desconectado. OikSys ya no puede abrir tu correo de ${name}.`, still: (name) => `Desconectado aquí, pero ${name} no ha contestado. Quita también OikSys en tu cuenta de ${name}, en «Conexiones».`,
     stopped: (name) => `El correo de ${name} está parado para todos. Quien administra tiene que revisar su registro.`,
     asks: (name) => `${name} quiere preguntarte algo`, waits: "Hasta que respondas, tu agente no puede leer este correo.", see: "Ver la pregunta", later: "Ahora no", answered: "Respondido. Tu agente ya puede leer este correo.",

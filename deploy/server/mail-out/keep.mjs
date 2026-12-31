@@ -33,6 +33,7 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     CREATE TABLE IF NOT EXISTS record (at INTEGER NOT NULL, actor TEXT, mailbox TEXT NOT NULL, what TEXT NOT NULL, detail TEXT);
     CREATE TABLE IF NOT EXISTS rounds (one INTEGER PRIMARY KEY CHECK (one = 1), at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS connected_with (connection TEXT PRIMARY KEY REFERENCES connections ON DELETE CASCADE, provider TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS signed_as (connection TEXT PRIMARY KEY REFERENCES connections ON DELETE CASCADE, account TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS allowed (provider TEXT PRIMARY KEY, yes INTEGER NOT NULL CHECK (yes IN (0, 1)), person TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS gone (n INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT NOT NULL, address TEXT NOT NULL, at INTEGER NOT NULL);
     BEGIN IMMEDIATE;
@@ -44,8 +45,10 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
   // knows of which of the two it was, and the key only opens for the servers that it was given for.
   for (const { id, was } of providers) if (was && was !== id && !ties.has(was)) for (const table of ["connected_with", "allowed"]) db.prepare(`UPDATE OR IGNORE ${table} SET provider = ? WHERE provider = ?`).run(id, was);
   // Which provider each one is of goes apart, so that the version before this one goes on writing its connections. Without it, it is of the one that was alone then.
-  const OF = `COALESCE(w.provider, '${OWN}') AS provider`, WITH = "LEFT JOIN connected_with w ON w.connection = c.id", CONNECTED = `SELECT c.*, m.address, m.shared, ${OF} FROM connections c JOIN mailboxes m ON m.id = c.mailbox ${WITH}`;
+  const OF = `COALESCE(w.provider, '${OWN}') AS provider`, WITH = "LEFT JOIN connected_with w ON w.connection = c.id", CONNECTED = `SELECT c.*, m.address, m.shared, ${OF}, s.account AS signed FROM connections c JOIN mailboxes m ON m.id = c.mailbox ${WITH} LEFT JOIN signed_as s ON s.connection = c.id`;
   const isOf = (id, provider) => { if (provider !== OWN) run("INSERT INTO connected_with VALUES (?, ?)", id, provider); };
+  // How the provider knows the account of a connection, if it said it. It goes apart for the same reason.
+  const isBy = (id, signed) => { run("DELETE FROM signed_as WHERE connection = ?", id); if (signed) run("INSERT INTO signed_as VALUES (?, ?)", id, signed); };
   // The file of one connection is of no use to another one, to another mailbox, or in another server. Of a provider that is not here any more, it does not open.
   const tied = (one) => Buffer.from(JSON.stringify([ties.get(one.provider) ?? no(one.provider), one.id, one.mailbox, one.address, one.does, one.person]));
   const no = (provider) => { throw Error("unknown provider " + provider); };
@@ -106,30 +109,32 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     registration(provider) { try { return JSON.parse(unseal(...registeredIn(provider))); } catch { return null; } },
     register(provider, { client, secret: own }) { const [name, tie] = registeredIn(provider); seal(name, tie, JSON.stringify({ client, secret: own, since: now() })); },
     /** Connects a mailbox to be read. The file goes first: a cut before the row leaves one of nobody, which the round takes away. */
-    connect({ address: box, provider, shared, person = null, generation = null, key, kind }) {
+    connect({ address: box, provider, shared, person = null, generation = null, key, kind, signed = null }) {
       const found = this.named(box), mailbox = found?.id ?? randomUUID(), one = { id: randomUUID(), mailbox, address: box, provider, does: "read", person };
       write(one, key);
       together(() => {
         if (!found) run("INSERT INTO mailboxes VALUES (?, ?, ?)", mailbox, box, Number(shared));
         run("INSERT INTO connections VALUES (?, ?, 'read', ?, ?, ?, 'connected', ?, ?)", one.id, mailbox, person, generation, kind, now(), now() + YEAR);
         isOf(one.id, provider);
+        isBy(one.id, signed);
       });
       return this.connection(one.id);
     },
     /** The key to send, after a separate sign-in: the same one, or another if the provider gives one for each thing. A new consent always has a new id. */
-    enable(one, key) {
+    enable(one, key, signed = null) {
       const id = randomUUID();
       write({ ...one, id, does: "send" }, key);
       together(() => {
         run("INSERT INTO connections VALUES (?, ?, 'send', ?, ?, ?, 'connected', ?, ?)", id, one.mailbox, one.person, one.generation, one.key, now(), one.until);
         isOf(id, one.provider);
+        isBy(id, signed);
       });
     },
     /** The key of a connection that goes on, with the same provider: a new one in the place of the one before, in one step. */
-    replace(one, key) {
+    replace(one, key, signed = null) {
       if (!one.shared) this.disable(one.person);
       write(one, key);
-      run("UPDATE connections SET state = 'connected', since = ?, until = ? WHERE id = ?", now(), now() + YEAR, one.id);
+      together(() => { run("UPDATE connections SET state = 'connected', since = ?, until = ? WHERE id = ?", now(), now() + YEAR, one.id); isBy(one.id, signed); });
       return this.connection(one.id);
     },
     refused(one) {
@@ -157,11 +162,11 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     allowed: ({ id, accepted = false }) => { const [said] = all("SELECT yes FROM allowed WHERE provider = ?", id); return said ? said.yes === 1 : accepted; },
     decide: (provider, yes, person) => run("INSERT INTO allowed VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET yes = excluded.yes, person = excluded.person, at = excluded.at", provider, Number(yes), person, now()),
     mailboxes: () => all("SELECT * FROM mailboxes WHERE shared = 1 ORDER BY address"),
-    /** Files of no connection: a cut between a file and its row, before anybody was told that it was kept. Only the ones that `write` makes: another
+    /** Files of no connection, and a registration half written: a cut between a file and its row, before anybody was told that it was kept. Only the ones that `write` makes: another
      *  file here is of a later version, which keeps what a provider shows only once, and going back to this one must not lose it. */
     tidy() {
       const right = new Set(all("SELECT id FROM connections").map(({ id }) => id));
-      for (const name of readdirSync(folder)) if (WRITTEN.test(name) && !right.has(name)) rmSync(join(folder, name), { force: true });
+      for (const name of readdirSync(folder)) if (WRITTEN.test(name) && !right.has(name) || name.startsWith(REGISTERED) && name.endsWith(".new")) rmSync(join(folder, name), { force: true });
     },
 
     /** What may still work outside, until its owner changes it there, or its provider says that it ended (`unleave`, with what this gives). */

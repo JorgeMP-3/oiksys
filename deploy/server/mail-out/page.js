@@ -133,7 +133,7 @@ function sending(state, { name: whom, page }, address) {
   const s = t.sending, active = state === "connected", available = ["not_connected", "reconnect"].includes(state);
   return el("div", { class: "mail-send" }, el("h2", { class: "ok-h2" }, active ? s.connected : s.waiting),
     el("p", {}, active ? s.connectedNote : page && available ? t.there.send(whom) : s[state] ?? s.unavailable),
-    active ? button(s.disconnect, () => press("send", "DELETE", null, s.gone), "is-quiet")
+    active ? button(s.disconnect, () => press("send", "DELETE", null, page ? t.there.off(whom) : s.gone), "is-quiet")
       : available && button(s.connect, () => (page ? leave("send", "send", { address, name: whom }) : press("send", "PUT", null, s.ready, whom))));
 }
 

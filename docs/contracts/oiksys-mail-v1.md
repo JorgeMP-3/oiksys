@@ -104,9 +104,15 @@ Some providers take no password: each person signs in with their page and says y
 
 **What is left.** A person can be sent the address of the provider by somebody else of the company, and say yes there for an application that they know. Nothing is kept: they come back in their own browser, and only whoever began can end it. That one would need the address that they come back with, and no answer of the company leaves it in sight. It is only there if their browser reaches no server at all, and they pass it on within ten minutes.
 
-What is not kept is ended there too, unless that account is connected here: the provider would end that one as well.
+**An account is known by what its provider calls it,** `sub` in an identity token, and not by its address: an address can change or pass to somebody else. It is kept with the connection, apart (`signed_as`), so that the version before goes on writing its own. One without it is known by its address.
 
-**A yes to reading does not allow sending.** Each one is asked for on its own, with its own permission and its own key. The way out renews a key only for the one thing that it is for, and refuses it if the provider no longer says that permission. Taking the sending off deletes its key and leaves the reading. Disconnecting the mailbox ends there everything that its person allowed. If the provider does not confirm it, the page says that it has to be taken away there.
+- What is not kept is ended there too, unless that account is connected here or somebody is just coming back with it: the provider would end that one as well. If the provider did not say whose it is, and somebody is connected with it, it is not ended, and whoever administers reads that it may still work.
+- The new key of an account takes the place of the one before, also if its address is another now. The one of another account with the same address is ended there.
+- What ends late looks again: if the account has been connected meanwhile, it is not ended there, and its line stays in what may still work.
+- One that was refused is asked to be ended there too: it can go on for something else.
+- A yes to sending is only for the account that reads. Before each letter the way out asks the provider whose the key is now (`userinfo`). Another account, or another address, is `reconnect`, and nothing has left.
+
+**A yes to reading does not allow sending.** Each one is asked for on its own, with its own permission and its own key. The way out renews a key only for the one thing that it is for, and refuses it if the provider no longer says that permission. Taking the sending off deletes its key and leaves the reading. A provider that cannot end only one, as Google, keeps that permission until the mailbox is disconnected, and the page says so. Disconnecting the mailbox ends there everything that its person allowed. If the provider does not confirm it, the page says that it has to be taken away there.
 
 **When a provider wants to ask its person** before an agent reads, the agent gets `needs_confirmation` and does not wait. Buzón shows the question to its person, in the words of the provider, with only the answers that last. An answer is for the question that they read, once. With Google there can be three, one for each action that reads: to search, to open a conversation and to open a letter.
 
