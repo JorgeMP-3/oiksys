@@ -179,8 +179,8 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
     const messages = lastSaid?.(one) ?? nothing;
     if (start && !deciding) return html`<article class="ok-cl ok-first" aria-labelledby="ok-client-title" data-known>
       ${who(one, now, false, start)}
-      <div class="ok-cl-main">${starting.main(start, said, app, figures.length ? html`<div class="ok-blocks">${dated.length ? period() : nothing}${repeat(figures, ({ id }) => id, block => blockOf(block, one))}</div>` : nothing)}
-        ${messages}
+      <div class="ok-cl-main">${messages}
+        ${starting.main(start, said, app, figures.length ? html`<div class="ok-blocks">${dated.length ? period() : nothing}${repeat(figures, ({ id }) => id, block => blockOf(block, one))}</div>` : nothing)}
         ${lacking(one, own)}${away(one)}
         ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
       </div>${reading(own)}

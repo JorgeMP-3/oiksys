@@ -80,6 +80,7 @@ test("the last messages keep their place, belong to whoever looks, and distingui
     await shot(page, "empty");
     assert.deepEqual(answers, [["card", 200, true], ["messages", 200, false]]);
     assert.match(await page.locator(".ok-message-strip").innerText(), /No tienes mensajes/);
+    assert.ok((await page.locator(".ok-message-strip").boundingBox()).y < page.viewportSize().height);
     assert.doesNotMatch(await page.locator("body").textContent(), /Los carteles|Podemos ir|Hidden|Company mailbox/);
     assert.equal((await owner.api("/api/buzon/_key/me", "DELETE")).status, 200);
     await page.reload();
