@@ -507,9 +507,11 @@ export class Proposals {
         if (titled !== Boolean(personal.subject)) invalid();
         const subject = titled ? personal.subject(input.subject) : undefined;
         if (titled) await tx.run("UPDATE oiksys_proposals SET subject=$2 WHERE id=$1", [row.id, subject]);
+        // `own`: these words are still the ones that the agent prepared, and it can be told them (agent-home.mjs). Once its person has changed any, never again.
+        const was = JSON.parse(part.shown), own = (row.decided === null || was.own === true) && text === was.text && (!titled || subject === row.subject);
         // The text and the yes commit together. Undo leaves this exact text on the screen.
         await tx.run("UPDATE oiksys_proposal_parts SET shown=$2, seals=$3 WHERE proposal_id=$1",
-          [row.id, JSON.stringify({ ...JSON.parse(part.shown), text }), JSON.stringify([{ ...seal, text, ...(titled ? { subject } : {}) }])]);
+          [row.id, JSON.stringify({ ...was, text, own }), JSON.stringify([{ ...seal, text, ...(titled ? { subject } : {}) }])]);
       } else if (editing) invalid();
       await requireProgram(tx, op.dueno);
       this.reads.check({ given: identity(row) });

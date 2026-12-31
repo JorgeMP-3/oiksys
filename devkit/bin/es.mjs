@@ -2,7 +2,7 @@
 const claims = (m, point) => `Lo que dice el archivo
   Título       ${JSON.stringify(m.titulo)}
   Versión      ${JSON.stringify(m.version)}
-  Para         ${JSON.stringify(m.publicacion.nivel === "general" ? "todo el equipo" : m.publicacion.roles.join(", "))}${point?.requested ? "\n  La pidió     " + JSON.stringify(point.requested) : ""}${point?.restore ? "\n  Recupera     " + JSON.stringify(point.restore) : ""}
+  Para         ${JSON.stringify(m.publicacion.nivel === "general" ? "todo el equipo" : m.publicacion.roles.join(", "))}${point?.requested ? "\n  La pidió     " + JSON.stringify(point.requested) : ""}${point?.restore ? "\n  Parte de     " + JSON.stringify(point.restore) : ""}
   Responsable  ${JSON.stringify(m.dueno.nombre)}
   Correo       ${JSON.stringify(m.dueno.correo)}`;
 const fields = { file: "el nombre de un archivo", maker: "el nombre de la persona", mail: "el correo", title: "el título" };
@@ -38,8 +38,14 @@ Más en README.md y AGENTS.md.`,
   conflicts: (out, files) => `He dejado las dos opciones en ${out}. Tu carpeta sigue intacta.
 ${files.map(file => "  " + JSON.stringify(file)).join("\n")}
 Enseña las dos opciones y pregunta cuál conservar. Todavía no se ha entregado nada.`,
+  alike: ([one, other]) => `No he hecho la copia. Estos dos nombres solo se distinguen por las mayúsculas o por cómo está escrita una tilde, y en muchos ordenadores son el mismo:
+  ${JSON.stringify(one)}
+  ${JSON.stringify(other)}
+Pregunta cuál se queda, cambia el nombre del tuyo y vuelve a reunir los cambios.`,
+  stays: (names) => `Esto de tu carpeta no es de la herramienta y no va en la copia nueva. Sigue donde estaba:
+${names.map((name) => "  " + JSON.stringify(name)).join("\n")}`,
   resumed: (current, next, out, old, local) => `${old ? "He recuperado la " + old : local ? "He reunido los cambios con la " + current : "He copiado la " + current} en ${out}. La nueva será la ${next}. Pruébala y enseña el resultado antes de pedir permiso para entregarla.`,
-  people: ({ requested, by, restore }) => [requested && `La pidió ${JSON.stringify(requested)}.`, by && `La entrega ${JSON.stringify(by)}.`, restore && `Recupera la versión ${restore}.`].filter(Boolean).join(" "),
+  people: ({ requested, by, restore }) => [requested && `La pidió ${JSON.stringify(requested)}.`, by && `La entrega ${JSON.stringify(by)}.`, restore && `Parte de la versión ${restore}.`].filter(Boolean).join(" "),
   usagePropose: "Uso: ./devkit proponer <carpeta> [--solicita nombre] [--por nombre] [--seco | --archivo | --entregar <código>]",
   usageForward: "Uso: ./devkit entregar <archivo.zip> [--por nombre] [--confirmar <código>]",
   usageSave: "Uso: ./devkit guardar <carpeta> [--confirmar <código>]",
@@ -196,6 +202,7 @@ Está guardada en ${url}`,
   },
   handInFailed: {
     anotherDraft: () => "Hay otro borrador en la empresa. Tu trabajo sigue en esta carpeta. Abre el otro en una carpeta nueva y compara los dos antes de guardar.",
+    recordBroken: () => "No sé de qué versión partió esta carpeta: falta su archivo .oiksys-repository.json, o no se puede leer. Tu trabajo sigue aquí. Descarga una ficha nueva en Herramientas, haz con ella una copia nueva sin --reunir y pasa a esa copia tus cambios.",
     badPerson: () => "Indica solo el nombre de quien la pide o la entrega, sin correo ni saltos de línea.",
     anotherDelivery: () => "Hay otra entrega. Conserva tu copia. Cuando la publiquen o la devuelvan, descarga una ficha nueva en Herramientas, reúne los cambios y enseña el resultado antes de pedir otro sí.",
     unreachable: (address) => `No responde ${address}.`,
