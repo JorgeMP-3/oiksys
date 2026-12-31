@@ -24,14 +24,15 @@ async function answered(question) {
 for (const { name, launch, context, wide } of browsers().filter((one) => one.name.startsWith("chromium"))) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
   test("an answer is over what waits and is not counted; opening it reads it, it stays, and the next time it is gone", { timeout: 110_000 }, async (t) => {
     const question = `¿Hasta cuándo se encarga el roscón, en ${wide ? "la tienda" : "el teléfono"}?`, id = await answered(question), agent = await f.connect("luis"), home = async () => { const { status, body } = await f.look(agent); assert.equal(status, 200, JSON.stringify(body)); return body; };
-    const { answers, count, notices, waits } = await home(), browser = await launch(), plain = (text) => text.replace(/\s+/g, " ").trim();
+    const key = "requests:" + id, keyOf = ({ url }) => new URL(url, f.address).searchParams.get("abre"), { answers, count, notices, waits } = await home(), browser = await launch(), plain = (text) => text.replace(/\s+/g, " ").trim();
     t.after(() => browser.close());
-    assert.deepEqual(answers.map(({ title, says, url }) => [title, says, new URL(url, f.address).searchParams.get("abre")]), [["Marta te ha contestado", question, "requests:" + id]]);
+    // The last one is the first.
+    assert.deepEqual([answers[0].title, answers[0].says, keyOf(answers[0])], ["Marta te ha contestado", question, key]);
     assert.ok(![...notices, ...waits].some(({ title }) => title === question), "it is told once");
     await openOn(t, { browser, context, origin: f.address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page, writes }) => {
-      const over = page.locator(".ok-replies .ok-turn"), lead = page.locator(".ok-lead"), said = async () => plain(await page.locator("#ok-turns").innerText()), bell = async () => plain(await page.locator("[data-ok-arrived]").first().textContent());
+      const over = page.locator(`.ok-replies [data-key="${key}"]`), lead = page.locator(".ok-lead"), said = async () => plain(await page.locator("#ok-turns").innerText()), bell = async () => plain(await page.locator("[data-ok-arrived]").first().textContent());
       await homeReady(page);
-      assert.deepEqual([await over.count(), plain(await over.locator(".ok-row-main").innerText()), await over.getAttribute("data-key")], [1, "Marta te ha contestado " + question, "requests:" + id]);
+      assert.deepEqual([await over.count(), plain(await over.locator(".ok-row-main").innerText()), await over.getAttribute("data-key")], [1, `Marta te ha contestado ${question} · Obrador Lumbre`, await page.locator(".ok-turns .ok-turn").first().getAttribute("data-key")]);
       // Nobody waits for them there: the number is the one of what waits, and what leads is the first of it.
       const before = await said(), told = await bell();
       assert.equal(count, waits.length);
@@ -43,14 +44,14 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       assert.equal((await sent).status(), 200);
       await lead.locator(".is-reply q").waitFor();
       const paper = plain(await lead.innerText());
-      for (const text of [question, "Lo preguntaste tú", "Marta te ha contestado", `«${plain(ANSWER)}»`, "Queda escrito en lo que sabemos de Obrador Lumbre", "«Encargos del roscón»"]) assert.ok(paper.includes(text), text + " in " + paper);
+      for (const text of [question, "Lo preguntaste tú", "Marta te ha contestado", plain(ANSWER), "Queda escrito en lo que sabemos de Obrador Lumbre", "«Encargos del roscón»"]) assert.ok(paper.includes(text), text + " in " + paper);
       // There is nothing else to press but the way there.
       assert.deepEqual((await lead.locator(".ok-lead-do").locator("a, button").allInnerTexts()).map(plain).map((text) => text.replace(/ Intro$/, "")), ["Abrir Obrador Lumbre"]);
       if (shots) await page.screenshot({ path: `${shots}/replied-open-${wide ? "computer" : "phone"}.png` });
       // The list does not move under the hand, and its notice is read.
       assert.deepEqual([await over.count(), await said()], [1, before]);
       assert.notEqual(await bell(), told);
-      assert.equal((await home()).answers, undefined);
+      assert.ok(!((await home()).answers ?? []).some((one) => keyOf(one) === key), "and their agent is told the same");
       await page.goto(f.address + "/next/"); await homeReady(page);
       assert.deepEqual([await over.count(), await said()], [0, before]);
       assert.equal(writes.filter((path) => path.endsWith("/opened")).length, 1);

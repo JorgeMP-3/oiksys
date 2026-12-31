@@ -257,7 +257,10 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       return html`<a class="ok-lead-sheets" href=${row.href} ?data-two=${Boolean(was)} ?data-wide=${!tall} ${vars({ "--r": (picture.width / picture.height).toFixed(4) })} aria-label=${`${I.big}: ${nameOf(row)}`} @click=${(event) => { if (plain(event)) { event.preventDefault(); if (!resting(event)) openPieces(series(), row.key); } }}>
         ${was ? html`<img class="is-old" src=${was.small} width=${was.width} height=${was.height} alt="" decoding="async">` : nothing}${keyed(picture.src, html`<img class="is-first" src=${picture.small} width=${picture.width} height=${picture.height} alt=""><img class="is-new" src=${picture.src} width=${picture.width} height=${picture.height} alt=${picture.alt} decoding="async">`)}</a>`;
     }
-    if (own) return html`<div class="ok-lead-paper">${own(row, home.state().view)}</div>`;
+    const paper = own && html`<div class="ok-lead-paper">${own(row, home.state().view)}</div>`, who = own && row.reply && home.state().view === "mine" ? people?.of(row.face) : null;
+    // Who answered is seen large behind their words, if there is a photo of them.
+    if (who?.photo) return html`<div class="ok-lead-reply">${face(who, "l")}${paper}</div>`;
+    if (own) return paper;
     if (row.left) return leftPaper(row, data.person);
     if (isGone(row)) return html`<div class="ok-lead-sign">${iconOf(row)}</div>`;
     const { any, all } = known(row);
