@@ -51,8 +51,10 @@
     const FILLED = ".ok-app-root, [data-ok-gallery-body], [data-ok-guest-status]";
     const WORDS = { lost: "No se ha podido cargar esta página.", still: "Todavía no se puede cargar. Prueba otra vez dentro de un momento.", retry: "Reintentar" };
     let over = false, frameless = false;
+    const missing = new Set();
     document.addEventListener("oiksys:session-ended", () => { over = true; });
     const lost = ({ target }) => {
+      if (target?.localName === "link" && target.rel === "modulepreload") missing.add(target.href);
       if (target?.localName !== "script" || target.type !== "module") return;
       const file = new URL(target.src).pathname;
       if (file === "/_frame/v1/mount.js") frameless = true;
@@ -66,8 +68,11 @@
         button.disabled = true;
         // Without network, loading the page again would leave the person with the one of the browser: first it is seen whether it arrives.
         // Any other refusal, as that of a session that ended, is said by whoever serves the page.
-        const answer = await fetch(target.src, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) }).catch(() => null);
-        if (answer && answer.status < 500) return location.reload();
+        // Safari keeps a file that the page named beforehand (src/frame-preload.mjs) as lost, and does not ask for it again however many
+        // times the page is loaded: it is asked for here. With «no-store», what it keeps would stay as it was.
+        const ask = (file, more) => fetch(file, { credentials: "same-origin", signal: AbortSignal.timeout(15_000), ...more }).catch(() => null);
+        const answers = await Promise.all([ask(target.src, { cache: "no-store" }), ...Array.from(missing, (file) => ask(file))]);
+        if (answers.every((answer) => answer && answer.status < 500)) return location.reload();
         line.textContent = WORDS.still;
         button.disabled = false;
         button.focus();
