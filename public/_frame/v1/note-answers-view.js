@@ -23,7 +23,7 @@ export function noteAnswersView({ me, people, notes, decisions, rowsOf, homeOf, 
       ${changed ? html`<p data-warn>${a.changed}</p>` : nothing}
       ${problem ? problemLine(a.problems[problem] ?? a.problems.down, ["unknown", "down", "session"].includes(problem) ? html`<button type="button" @click=${() => decisions.again(id)}>${W.retry}</button>` : nothing) : nothing}
       ${going ? html`<p class="ok-known-sent" role="status"><span>${a.sending(who)}</span>${state.kind === "held" ? html`<button type="button" @click=${() => decisions.undo()}>${W.undo}</button>` : nothing}</p>`
-        : html`<p class="ok-known-do">${press && !problem ? button({ label: words ? a.sendNote : a.send(who), about: words ? text.title : undefined, variant: words ? undefined : "primary", click: () => decisions.hold({ key: id, title: text.title, past: a.sent, press }) }) : nothing}
+        : html`<p class="ok-known-do">${press && !problem ? button({ label: words ? a.sendNote : a.send(who), about: words ? text.title : undefined, variant: words ? undefined : "primary", disabled: !decisions.can(), click: () => decisions.hold({ key: id, title: text.title, past: a.sent, press }) }) : nothing}
           ${linkButton({ label: words ? a.see : a.other, href: homeOf(id), variant: words ? "primary" : "quiet" })}</p>`}
     </div>`;
   }

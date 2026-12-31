@@ -18,7 +18,7 @@ const OUTSIDE = ["Añadir a pantalla de inicio", "Añadir", "Instalar aplicació
 const THEIRS = { "app-plane": ["ejemplo", "Elementos de trabajo"], "app-vault": ["Accediendo a", "Autoalojado"] };
 // Of a page that only comes later: the one where the program of the agent asks for a yes, which the terminal opens; and
 // what the sheet of somebody says once they have been taken out, which tests/departures-page.test.mjs follows.
-const LATER = { agente: ["Conectar"], baja: ["Falta quitar el acceso", "Marcar hecho", "Bajas pendientes"] };
+const LATER = { agente: ["Conectar", "Desconectar"], baja: ["Falta quitar el acceso", "Marcar hecho", "Bajas pendientes"] };
 
 /** What a person has to find to follow each answer. `s`: { page, go, see, person, also, found, wide, said }: `see` notes
  * the name it finds, and `also` follows another answer that this one goes through, once for each person. `own` opens the
@@ -77,13 +77,14 @@ const FOLLOW = {
     s.found.add("+");
     await s.see("Contar un problema", s.page.getByRole("button", { name: "Contar un problema" }).and(tell), true);
     await s.page.getByLabel("Qué ha pasado").waitFor();
+    if (/«Enviar»/.test(s.said)) await s.see("Enviar", s.page.getByRole("button", { name: "Enviar", exact: true }));
     await s.page.keyboard.press("Escape");
     await s.see("Problemas", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Problemas/ }));
     if (/en Inicio/.test(s.said)) await s.also("inicio");
   },
   pedir: async (s) => {
     await s.go(`${HELP}?abrir=pedir`);
-    await s.page.getByRole("button", { name: T.toolForm.open }).click();
+    await s.see(T.toolForm.open, s.page.getByRole("button", { name: T.toolForm.open }), true);
     for (const label of [T.toolForm.title, T.toolForm.body]) await s.page.getByLabel(label).first().waitFor();
     await s.go(HELP);
     await s.see("Problemas", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Problemas/ }));
@@ -137,7 +138,8 @@ const FOLLOW = {
     // Its part of Mi perfil is open, with the programs to choose from and the line to copy.
     const part = s.page.locator(".ok-panel");
     await s.see("Tu agente", part.locator(".ok-panel-title", { hasText: "Tu agente" }));
-    await part.getByRole("button", { name: "Copiar" }).first().waitFor();
+    await s.see("Copiar", part.getByRole("button", { name: "Copiar" }));
+    await s.see("Ver si ya está conectado", part.getByRole("button", { name: "Ver si ya está conectado" }));
     if (/«Conectarlo»/.test(s.said)) await s.see("Conectarlo", part.getByText("Conectarlo", { exact: true }));
   },
   clave: async (s) => {
@@ -192,9 +194,16 @@ const FOLLOW = {
     await (await s.own()).locator(`a[href$="${ADMIN}"]`).click();
     await s.page.locator(".adm-row .ok-row-main").first().waitFor();
     const invite = s.page.getByRole("button", { name: "Invitar", exact: true });
-    if (/«Invitar»/.test(s.said)) await s.see("Invitar", invite); else { await s.page.waitForLoadState("networkidle"); assert.equal(await invite.count(), 0); }
+    if (/«Invitar»/.test(s.said)) {
+      // As far as the invitation, which nobody sends here.
+      await s.see("Invitar", invite, true);
+      const ask = s.page.locator(".ok-ask");
+      for (const label of ["Nombre", "Correo"]) await ask.getByLabel(label, { exact: true }).waitFor();
+      await s.see("Enviar invitación", ask.getByRole("button", { name: "Enviar invitación" }));
+      await ask.getByRole("button", { name: "Cancelar" }).click();
+    } else { await s.page.waitForLoadState("networkidle"); assert.equal(await invite.count(), 0); }
     await s.person();
-    await s.page.getByRole("button", { name: "Cambiar puesto" }).waitFor();
+    await s.see("Cambiar puesto", s.page.getByRole("button", { name: "Cambiar puesto" }));
   },
   // Of the applications, the one whose steps name a button of its own page here.
 };

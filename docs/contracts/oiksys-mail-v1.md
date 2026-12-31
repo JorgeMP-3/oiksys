@@ -6,7 +6,7 @@ Marta asks her agent «¿Qué me ha escrito Luis?» and it answers from her own 
 
 | Piece | What it does | Where |
 |---|---|---|
-| **Buzón** | The application: a place in the menu and what the agent reads. It has no key and no way to a mail server | `deploy/mail` |
+| **Buzón** | The application: a place in the menu and what the agent reads. It has no key and no way to a mail server. Its health is good only if it can also ask the portal. Asked directly in its own network, as [the installer tries an update](../install.md), it only says that it is up | `deploy/mail` |
 | **The way out of the mail** | The only program with the keys. It signs in, reads, submits approved replies and serves the page where a mailbox is connected | `deploy/server/mail-out` |
 | **The portal** | Who asks, whether they may, and of whom they ask | `src/app-reads.mjs` |
 

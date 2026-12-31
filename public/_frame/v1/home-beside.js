@@ -6,7 +6,7 @@ import I from "./es-home.js";
 import PAGES from "./pages.js";
 import { worksOf } from "./application-work.js";
 import { clientPageOf, refsOf } from "./client-id.js";
-import { flat } from "./home-model.js";
+import { flat, notedBy } from "./home-model.js";
 import { shot, wall } from "./wall.js";
 import { vars } from "./set-vars.js";
 import { shortDay } from "./work-dates.js";
@@ -58,7 +58,7 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
         <span class="ok-ruler-line" aria-hidden="true"></span><span class="ok-ruler-past" aria-hidden="true" ${vars({ "--at": `${ruler.past}%` })}></span>
         ${ruler.hours.map(({ hour, at }) => html`<span class="ok-ruler-hour" aria-hidden="true" ${vars({ "--at": `${at}%` })}>${hour}</span>`)}
         ${ruler.now === null ? nothing : html`<time class="ok-ruler-now" datetime=${now} ?data-says=${ruler.says} ${vars({ "--at": `${ruler.now}%` })}><span>${now}</span></time>`}
-        <ul>${ruler.events.map(({ row, at, left, lane }) => html`<li ${vars({ "--at": `${at}%`, "--left": `${left}%`, "--lane": lane })}><a href=${row.href} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view: "mine", open: row.key }); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }}>${row.client?.name ? clientMark({ ...row.client, logo: clients()?.find(({ id }) => id === row.client.id)?.logo }) : nothing}<b>${row.shows.hour}</b><span>${row.shows.name}</span></a></li>`)}</ul>
+        <ul>${ruler.events.map(({ row, at, left, lane }) => html`<li ${vars({ "--at": `${at}%`, "--left": `${left}%`, "--lane": lane })}><a href=${row.href} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view: "mine", open: row.key }); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }}>${row.client?.name ? clientMark({ ...row.client, logo: clients()?.find(({ id }) => id === row.client.id)?.logo }) : nothing}<b>${row.shows.hour}</b><span>${row.shows.name}</span>${notedBy(row, data.person)?.name ? html`<small>${I.noted(I.given(notedBy(row, data.person).name))}</small>` : nothing}</a></li>`)}</ul>
       </div></section>`;
   }
   function their(rows) {

@@ -260,6 +260,8 @@
   .ok-cl .ok-known-text { font-size: 1.1875rem; }
   .ok-cl :is(small, .ok-quiet, .ok-known-by) { font-size: 1.0625rem; }
 }
+/* With no room for its words beside the picture, they go under it: no word is broken, and the button stays in its column. */
+@container ok-cl (max-width: 32rem) { .ok-cl-lead { grid-template-columns: minmax(0, 1fr); gap: 1.375rem; } }
 /* A tablet: what is known goes under the work. */
 @media (min-width: 51.25rem) and (max-width: 63.99rem) {
   .ok-cl[data-known] { grid-template-columns: var(--c1) minmax(0, 1fr); }

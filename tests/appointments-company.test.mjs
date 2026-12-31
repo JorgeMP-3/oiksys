@@ -523,30 +523,41 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual(await page.getByLabel("Quién viene").locator("option").allTextContents(), ["Elige a alguien", "Coral del Puerto"]);
     });
 
-    open("today is the day of the company in Inicio and in Clientes, wherever the phone is", async ({ page, client, put, enter, company }) => {
-      const { id } = await client("Coral del Puerto");
+    open("today is the day of the company in Inicio and in Clientes, wherever the phone is", async ({ page, client, put, enter, company, api }) => {
+      const { id } = await client("Coral del Puerto"), me = async () => (await api("/auth/session")).body.user.id, owner = await me();
       await put([all("leer"), all("leer", "clientes")]);
-      company.visits.make({ id: "00000000-0000-4000-8000-000000000001", client: id, date: TODAY, time: "09:15", reason: "Primera clase" }, "11111111-1111-4111-8111-111111111111");
       // In Madrid it is already the 28th; in Los Angeles, still the afternoon of the 27th.
       await page.clock.setFixedTime(new Date("2026-12-27T23:30:00Z"));
+      // The one that somebody else noted is in «Hoy», with whose it is, and it does not lead by itself.
+      company.visits.make({ id: "00000000-0000-4000-8000-000000000002", client: id, date: TODAY, time: "09:10", reason: "Ensayo" }, owner);
       await enter("empleado", "/next/");
-      // Its hour has not come: with nothing else waiting it leads by itself, and it is not in the list.
+      const other = page.locator(".ok-ruler li", { hasText: "Ensayo" }), front = page.locator("#ok-lead-title");
+      await other.getByText("La apuntó Lucía", { exact: true }).waitFor();
+      assert.equal(await front.innerText(), "No tienes nada pendiente");
+      await other.locator("a").click();
+      await page.locator(".ok-lead-talk", { hasText: "La apuntó Lucía Roble" }).waitFor();
+      assert.match(await front.innerText(), /^Ensayo, hoy, a las 0?9:10$/);
+      company.visits.make({ id: "00000000-0000-4000-8000-000000000001", client: id, date: TODAY, time: "09:15", reason: "Primera clase" }, await me());
+      await enter("empleado", "/next/");
+      // Its hour has not come: with nothing else waiting it leads by itself, although the other one is before, and it is not in the list.
       const lead = page.locator(".ok-lead", { hasText: "Primera clase" });
       await lead.waitFor();
       assert.match(await lead.innerText(), /hoy, a las 0?9:15/);
+      assert.equal(await page.getByText("La apuntó").count(), 1, "and nothing says of theirs that they noted it");
       assert.equal(await page.locator(".ok-row", { hasText: "Primera clase" }).count(), 0);
       // Its hour is past in Madrid, and not where the phone is: it does not lead, it is not counted, and it is not what comes next with its client.
       await page.clock.setFixedTime(new Date("2026-12-28T08:16:00Z"));
       await enter("empleado", "/next/");
       const over = page.locator(".ok-turns-later + .ok-rows > .ok-row", { hasText: "Primera clase" });
       await over.waitFor();
-      assert.match(await over.innerText(), /Era hoy, a las 0?9:15/);
+      assert.match(await over.innerText(), /Era hoy, a las 0?9:15(?! · La)/);
+      assert.match(await page.locator(".ok-turns-later + .ok-rows > .ok-row", { hasText: "Ensayo" }).innerText(), /Era hoy, a las 0?9:10 · La apuntó Lucía/);
       assert.deepEqual([await page.locator("#ok-turns").innerText(), await lead.count(), await page.getByText("Cita hoy").count()], ["No te espera nada", 0, 0]);
       await page.clock.setFixedTime(new Date("2026-12-27T23:30:00Z"));
       await enter("empleado", "/next/clientes/");
-      const beside = page.locator(".ok-client-next", { hasText: "Primera clase" });
+      const beside = page.locator(".ok-client-next", { hasText: "Ensayo" });
       await beside.waitFor();
-      assert.equal(await beside.locator("small").innerText(), "hoy");
+      assert.equal(await beside.locator("small").first().innerText(), "hoy");
     }, { timezoneId: "America/Los_Angeles" });
   });
 }

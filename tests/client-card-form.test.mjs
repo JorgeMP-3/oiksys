@@ -5,9 +5,9 @@ import { cardOf, createCard } from "../public/_frame/v1/client-card.js";
 
 const A = "cl_" + "1".padStart(26, "0"), B = "cl_" + "2".padStart(26, "0"), INES = { id: "11111111-1111-4111-8111-111111111111", version: 1, name: "Inés Lumbre", role: "La dueña", phone: "600 000 000", email: null };
 const CARD = { version: 3, line: "Panadería", colour: null, logo: { src: `/api/bff/v1/clients/${A}/logo/22222222-2222-4222-8222-222222222222.png`, width: 9, height: 9, on: "any" }, changed: null };
-function setup({ answers = [], read = async () => { throw new Error("not asked"); }, wait = 5, kept = new Map(), ready = { kind: "ready", card: CARD, contacts: [INES], writes: true } } = {}) {
+function setup({ answers = [], read = async () => { throw new Error("not asked"); }, wait = 5, kept = new Map(), ready = { kind: "ready", card: CARD, contacts: [INES], writes: true }, needs } = {}) {
   const blocks = new Map([[A, ready], [B, { ...ready, contacts: [] }]]), sent = [], told = [];
-  const card = createCard({ read, wait, uuid: () => "33333333-3333-4333-8333-333333333333", drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value === null ? kept.delete(key) : kept.set(key, value)) },
+  const card = createCard({ read, wait, ready: needs, uuid: () => "33333333-3333-4333-8333-333333333333", drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value === null ? kept.delete(key) : kept.set(key, value)) },
     send: async (url, body, method) => { sent.push([method, url.split("/").slice(5).join("/"), body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; },
     block: { get: (id) => blocks.get(id), put: (id, answer) => blocks.set(id, answer), gone: () => told.push("gone") }, tell: (...did) => told.push(did[0]) });
   return { card, sent, told, kept, blocks };
@@ -70,10 +70,32 @@ test("a contact that is removed leaves at once, can be brought back, and goes on
   assert.deepEqual([sent, told, blocks.get(A).contacts], [[["DELETE", `${A}/contacts/${INES.id}`, { version: 1 }]], ["removed"], []]);
 });
 
-test("whoever leaves the page does not wait for the moment to end", async () => {
-  const { card, sent } = setup({ wait: 60_000, answers: [{ status: 200, body: {} }] });
-  card.remove(A, INES); card.leave();
+test("whoever leaves the page does not wait for the moment to end, and whoever signs out waits for its answer", async () => {
+  const { card, sent, told } = setup({ wait: 60_000, answers: [{ status: 200, body: {} }] });
+  card.remove(A, INES);
+  const ended = card.flush();
   assert.equal(sent.length, 1);
-  await new Promise((done) => setTimeout(done));
-  assert.equal(card.leaving(A), null);
+  await ended;
+  assert.deepEqual([card.leaving(A), told], [null, ["removed"]]);
+  await card.flush();
+  assert.equal(sent.length, 1);
+});
+
+test("with the session ended somewhere else, no contact is taken away any more", async () => {
+  const { card, sent } = setup({ answers: [{ status: 200, body: {} }] });
+  card.remove(A, INES); card.drop(); await card.flush();
+  await new Promise((done) => setTimeout(done, 25));
+  assert.deepEqual([sent, card.contacts(A).length], [[], 1]);
+});
+
+test("a contact is not taken away until what its write needs has been read", async () => {
+  let read;
+  const { card, sent } = setup({ wait: 60_000, answers: [{ status: 200, body: {} }], needs: () => new Promise((resolve) => { read = resolve; }) }), soon = () => new Promise((done) => setTimeout(done));
+  card.remove(A, INES);
+  assert.deepEqual([card.can(), card.contacts(A).length], [false, 1]);
+  await soon(); read(); await soon();
+  card.remove(A, INES);
+  assert.deepEqual([card.can(), card.contacts(A).length], [true, 0]);
+  await card.flush();
+  assert.equal(sent.length, 1);
 });

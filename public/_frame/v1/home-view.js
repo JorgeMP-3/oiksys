@@ -7,7 +7,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import I from "./es-home.js";
 import { asking } from "./admins-model.js";
-import { activeIn, countOf, flat, addressOf, pageOf } from "./home-model.js";
+import { activeIn, countOf, flat, addressOf, notedBy, pageOf } from "./home-model.js";
 import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
@@ -39,7 +39,7 @@ const nameOf = (row) => row.shows?.name || row.title;
  *   decisions: ReturnType<typeof import("./decisions.js").createDecisions>, later: ReturnType<typeof import("./later.js").createLater>, open: (series: object[], key: string) => unknown }} o
  *   panels: the sources whose rows have a panel of their own, on a sheet beside the name or, with `whole`, in all the place of the lead; `open`: a piece in large
  */
-export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, open }) {
+export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, open, people = null }) {
   const left = settling(place), at = heights(isStacked);
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
   const ofPlane = ({ id }) => ["connect_plane", "connect_ask"].includes(id), unlinked = notes.some(ofPlane);
@@ -80,10 +80,14 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
 
   // ── What each one says ────────────────────────────────────────────────────
   const dayOf = (row) => (row.due ? forDay(row.due, row.today) : ""), isPast = (row) => home.lists().past.some((one) => one.key === row.key);
+  /** Whose an appointment is, when it is not of whoever looks. */
+  const noted = (row) => { const name = notedBy(row, data.person)?.name; return name ? I.noted(I.given(name)) : ""; };
   /** The line under its name: who is waiting and for when, or what is known of it. */
   function lineOf(row) {
-    const { person, asks, hour } = row.shows ?? {}, day = dayOf(row), days = row.due ? daysTo(row) : 0, late = row.urgency === "late", app = row.out ? T.home.sources.notifications : "";
-    if (hour && day) return (isPast(row) ? I.wasAt : I.at)(I.for(namedDay(row.due, row.today) || day), hour);
+    const { person, asks, hour, back } = row.shows ?? {}, day = dayOf(row), days = row.due ? daysTo(row) : 0, late = row.urgency === "late", app = row.out ? T.home.sources.notifications : "";
+    if (hour && day) return [(isPast(row) ? I.wasAt : I.at)(I.for(namedDay(row.due, row.today) || day), hour), noted(row)].filter(Boolean).join(" · ");
+    // What has to be changed, and not only that something has.
+    if (back) return I.words(I.asks(person?.name ? I.given(person.name) : "", asks), back);
     if (person?.name && asks) return row.due ? I.needs(I.given(person.name), days, day) : I.asks(I.given(person.name), asks);
     if (late) return html`<em data-late>${I.expired(day)}</em>${app ? `, en ${app}` : ""}`;
     const said = [row.urgent ? I.urgent : "", day && row.source !== "handed" ? I.for(day) : "", row.kind === "work" ? "" : besides(row), row.kind === "notice" ? agoMoment(row.at) : "", row.shared ? t.team : ""].filter(Boolean);
@@ -92,14 +96,16 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   // Its client is beside it already, with its logo and its name in words.
   const besides = ({ context, client }) => (client?.name ? context.split(" · ").filter((part) => part !== client.name).join(" · ") : context);
   const leaf = (row) => { const date = new Date(row.due + "T12:00:00Z"); return html`<span class="ok-date" ?data-late=${row.urgency === "late"} aria-hidden="true"><i>${monthOf.format(date)}</i><strong>${date.getUTCDate()}</strong></span>`; };
+  /** Who asks or answers, with their photo where the row says who it is (`face`). Of the rest there is only a name. */
+  const signOf = (row, name = row.author || row.sender) => face(row.face?.id && people ? people.of(row.face) : { name: row.face?.display_name || name }, "l");
   /** What is seen of it in the list: the work itself, the face of who waits, its day or, of a list of changes, whose they are. */
   function thumb(row) {
     const { picture, person } = row.shows ?? {}, whose = [...new Map((row.list?.parts ?? []).filter(({ client }) => client).map(({ client }) => [client.id, client])).values()];
     if (whose.length > 1) return html`<span class="ok-turn-see is-many">${whose.slice(0, whose.length > MARKS ? MARKS - 1 : MARKS).map(mark)}${whose.length > MARKS ? html`<span class="ok-client-mark">+${whose.length - MARKS + 1}</span>` : nothing}</span>`;
     if (picture) return html`<span class="ok-turn-see">${shot({ ...picture, alt: "" })}${person?.name ? face(person, "s") : nothing}</span>`;
-    if (row.proposal) return html`<span class="ok-turn-see">${agentFace(data.person, "l")}</span>`;
+    if (row.proposal || row.prepared) return html`<span class="ok-turn-see">${agentFace(data.person, "l")}</span>`;
     if (row.due) return html`<span class="ok-turn-see">${leaf(row)}</span>`;
-    return html`<span class="ok-turn-see">${person?.name ? face(person, "l") : row.author || row.sender ? face({ name: row.author || row.sender }, "l") : iconOf(row)}</span>`;
+    return html`<span class="ok-turn-see">${person?.name ? face(person, "l") : row.face || row.author || row.sender ? signOf(row) : iconOf(row)}</span>`;
   }
   // Two clients with the same name are told apart by the end of their reference. What comes with only that name is of neither.
   const refOf = ({ id, name }) => { if (!id) return ui.clients?.filter((one) => one.name === name).length > 1 ? t.which.unsure : nothing; const ref = refsOf(ui.clients ?? []).get(id); return ref ? html` <small class="ok-ref">${t.which.ref(ref)}</small>` : nothing; };
@@ -220,13 +226,15 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const line = (sign, words, small) => html`<li>${sign}<p>${words}${small ? html`<small>${small}</small>` : nothing}</p></li>`;
   /** Who has said what, as a person would tell it. */
   function talk(row) {
-    const { person, asks, since, before } = row.shows ?? {}, me = data.person ?? {}, out = [];
+    const { person, asks, since, before, back } = row.shows ?? {}, me = data.person ?? {}, out = [];
     if (before) out.push(line(face(before.person ?? null, "l"), html`<q>${before.text}</q>`, before.person?.id === me.id ? I.yourWords(agoMoment(before.at)) : I.theirWords(before.person?.name, agoMoment(before.at))));
-    if (person?.name && asks) out.push(line(face(person, "l"), I.asks(person.name, asks), since ? I.since(agoMoment(since)) : ""));
+    if (back) out.push(line(face(person, "l"), html`<q>${back}</q>`, [I.asks(person?.name ?? "", asks), agoMoment(since)].filter(Boolean).join(" · ")));
+    else if (person?.name && asks) out.push(line(face(person, "l"), I.asks(person.name, asks), since ? I.since(agoMoment(since)) : ""));
+    if (noted(row)) out.push(line(face(person, "l"), I.noted(person.name), ""));
     if (row.proposal) out.push(line(agentFace(me, "l"), row.proposal.program, row.at ? I.since(agoMoment(row.at)) : ""));
     // Whose turn it is in a question that is being talked about.
     else if (panels[row.source]?.turn?.(row)) { const [sign, whose, more] = panels[row.source].turn(row); out.push(line(sign, html`<strong>${whose}</strong>`, more)); }
-    else if (panels[row.source] && row.context) out.push(line(face({ name: row.author || row.context.split(" · ").at(-1) }, "l"), row.context.split(" · ").slice(row.client ? 1 : 0).join(" · ") || row.context, row.at ? I.since(agoMoment(row.at)) : ""));
+    else if (panels[row.source] && row.context) out.push(line(row.prepared ? agentFace(me, "l") : signOf(row, row.author || row.context.split(" · ").at(-1)), row.context.split(" · ").slice(row.client ? 1 : 0).join(" · ") || row.context, row.at ? I.since(agoMoment(row.at)) : ""));
     return out.length ? html`<ul class="ok-lead-talk">${out}</ul>` : nothing;
   }
   /** The leaf of a calendar, or the hour: what a thing without a picture has to be seen. */
@@ -263,10 +271,10 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     : row.shows?.hour ? nothing
     : html`<span class="ok-lead-later">${menu({ title: I.when, trigger: { label: html`${I.later}${key("M")}` }, items: momentsOf(row).map(({ id, until }) => ({ id, label: I.moments[id][0], hint: I.moments[id][1], run: () => putOff(row, until) })) })}</span>`);
   function does(row) {
-    const state = home.state(), busy = state.busy.has(row.key), has = (id) => row.actions.includes(id), page = pageOfClient(row.client), picture = row.shows?.picture, out = [];
+    const state = home.state(), busy = state.busy.has(row.key), has = (id) => row.actions.includes(id), page = pageOfClient(row.client), picture = row.shows?.picture, out = [], wait = busy || !decisions.can();
     if (picture) out.push(mainButton(I.big, () => openPieces(series(), row.key)));
     else if (row.answering) out.push(mainButton(I.answer, () => openPieces([row], row.key)));
-    if (has("finish")) out.push(out.length ? button({ label: row.finish.label, disabled: busy, click: (event) => { if (!resting(event)) finish(row); } }) : mainButton(row.finish.label, () => finish(row), true, busy, row.finish.about));
+    if (has("finish")) out.push(out.length ? button({ label: row.finish.label, disabled: wait, click: (event) => { if (!resting(event)) finish(row); } }) : mainButton(row.finish.label, () => finish(row), true, wait, row.finish.about));
     if (has("seen")) out.push(mainButton(a.seen, () => home.act("seen", row.key), true, busy));
     if (!panels[row.source]) {
       if (has("see") && page) out.push(mainLink(a.openClient, page));
@@ -299,7 +307,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   }
   /** Nothing waits, or nothing has been chosen: what comes next, and otherwise one quiet sentence. */
   function calmLead(view, state) {
-    const [next] = home.lists().coming;
+    // The appointment that somebody else noted leads for them, and not for whoever only sees it.
+    const next = home.lists().coming.find((row) => !notedBy(row, data.person));
     if (!state.together) return html`<div class="ok-lead is-quiet is-coming"><p class="ok-lead-text">${I.reading}</p></div>`;
     if (view === "mine" && next) return lead(home.row(next.key));
     // The list says the rest: here is only the first line of it.

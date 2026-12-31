@@ -1,8 +1,12 @@
 // «What has Luis written to me?», from the agent of a person to their mailbox (docs/contracts/oiksys-mail-v1.md): the real portal, the real
 // application and the real way out of the mail, with an invented mail server.
 import assert from "node:assert/strict";
+import { generateKeyPairSync } from "node:crypto";
+import { once } from "node:events";
 import { readFileSync } from "node:fs";
+import { createServer, get } from "node:http";
 import { after, test } from "node:test";
+import { mailbox } from "../deploy/mail/server/application.mjs";
 import { application } from "../devkit/modules/application.mjs";
 import { allowMail, companyWithMail, READ } from "../test-support/company-with-mail.mjs";
 import { opened } from "../test-support/mail-agency.mjs";
@@ -96,6 +100,16 @@ test("the agent of nobody else reaches it, and taking anything away ends it at o
   assert.equal((await owner.api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: member.id, app: "mail", action: "leer", clients: [] }] })).status, 200);
   assert.deepEqual(await ask(again, luis), none);
   assert.equal((await member.api("/api/buzon/_key/me")).status, 403);
+});
+
+test("the installer can try a new Buzón with its gateway away, and through the gateway its health says when the portal is out of reach", async (t) => {
+  const jwk = generateKeyPairSync("rsa", { modulusLength: 2048 }).publicKey.export({ format: "jwk" }), app = createServer(mailbox({ app: "mail", issuer: "https://portal.example.test", jwk, authorization: "Bearer x", base: "http://127.0.0.1:1/internal/" }));
+  app.listen(0, "127.0.0.1");
+  await once(app, "listening");
+  t.after(() => app.close());
+  // As deploy/server/probe.mjs asks for it, and as whoever comes from outside does: the gateway passes the name of the portal.
+  const health = (host) => new Promise((resolve, reject) => get({ port: app.address().port, path: manifest.servidor.salud, headers: { host } }, (response) => { response.resume(); resolve(response.statusCode); }).on("error", reject));
+  assert.deepEqual([await health("app-mail:8080"), await health("portal.example.test"), await health("app-other:8080")], [200, 503, 503]);
 });
 
 test("only an application of the mail reads for a person without a client", () => {

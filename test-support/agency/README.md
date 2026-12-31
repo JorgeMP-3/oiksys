@@ -17,3 +17,7 @@ For a fresh company, run `node test-support/company-with-applications.mjs`. Open
 ## Its mail
 
 [`mail/`](mail/README.md) is a mail server for its people, so that Buzón has something to read. One command puts it in the agency or in a copy: `test-support/agency-mail.sh`.
+
+## Its chat
+
+[Canales](chat/README.md) is the agency's invented chat with its own OAuth and MCP server. Install or update it with `test-support/agency-chat.sh`.
