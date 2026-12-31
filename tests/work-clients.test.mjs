@@ -53,8 +53,9 @@ for (const { name, wide, launch, context } of browsers()) {
       const said = async (sentence) => { await page.reload(); await page.getByText(sentence, { exact: true }).waitFor(); };
       // Nobody is told to ask themselves.
       await said("No tienes acceso a Anuncios, así que la lista va sin sus cifras. Si lo necesitas, pídeselo a Berta Prueba u Olga Prueba.");
-      assert.ok(await page.locator(".ok-client").count() > 0);
-      assert.equal(await page.locator(".ok-client-head, .ok-client-total").count(), 0, "no columns without figures");
+      // On a phone the warning may arrive before the first group of clients.
+      await page.locator("[data-client-row]").first().waitFor();
+      assert.equal(await page.locator(".ok-directory-foot summary, .ok-client-head, .ok-client-total").count(), 0, "no figures or way to open them");
       await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill(clients));
       await said("Tu cuenta no tiene acceso a los clientes. Si lo necesitas, pídeselo a Berta Prueba u Olga Prueba.");
       clients = { json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [] } };
