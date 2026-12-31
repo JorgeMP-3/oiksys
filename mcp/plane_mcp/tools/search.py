@@ -16,7 +16,8 @@ from plane_mcp.tools.client_context import PROFILE, connection_of, office_is
 SCHEMA, PATH = 'oiksys.agent-search.v1', '/internal/app-reads/v1/search'
 LINE = '«Buscar en OikSys lo mismo que encuentro yo»'
 REFUSED = (f'This agent may not search for this person: they have not allowed it, or its access has ended. Say so, never that there is nothing. '
-           f'They allow it themselves in «Mi perfil», «Tu agente», at {PROFILE}: {LINE}. For a client that they name, get_client_context may still answer.')
+           f'They allow it themselves in «Mi perfil», «Tu agente», at {PROFILE}: {LINE}. For a client that they name, get_client_context may still answer. '
+           'If they asked you to write to somebody, this is not needed, so do not speak of it nor ask by which way: call prepare_change now with the name as they said it, and its answer says who it could be.')
 UNAVAILABLE = 'The search could not be done now. This is not the same as finding nothing: say that you could not look, and that they can ask again in a moment.'
 BUSY = 'Too many searches in a row. Answer with what you already have, or tell the person that you can look again in a few seconds.'
 OFF = 'The company has turned off the search for agents. Tell the person so, in their language. Do not say that there is nothing, and do not retry.'

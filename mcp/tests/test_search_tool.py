@@ -85,6 +85,8 @@ def test_an_outage_a_refusal_the_switch_and_a_hurry_are_four_things(search):
              search('reyes', httpx.Response(429, json={'error': {'code': 'try_later'}}))]
     assert all(isinstance(text, str) for text in texts) and texts[0] == texts[1] and 'not the same as finding nothing' in texts[0]
     assert '«Buscar en OikSys lo mismo que encuentro yo»' in texts[2] and 'never that there is nothing' in texts[2]
+    # Codex looked for «Inés» first, was refused here, and asked «¿por Telegram o por correo?» without trying.
+    assert 'call prepare_change now with the name as they said it' in texts[2]
     assert 'Too many searches' in texts[3]
     off = search('reyes', httpx.Response(409, json={'error': {'code': 'program_off'}}))
     assert off['result'] == 'program_off' and 'turned off' in off['message']
