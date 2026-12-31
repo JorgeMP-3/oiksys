@@ -1,29 +1,203 @@
 // The agent of a person reads what that person finds in Inicio (oiksys.agent-home.v1), in the invented agency with Tareas, Citas and Campañas: the portal, the
-// passes, the applications, the way out and the sessions are real. The words and the order, one by one, are in home-words.test.mjs; the page in a browser, in agent-home-page.test.mjs.
+// passes, the applications, the way out and the sessions are real. That it is the same as the page, row by row, is in agent-home-page.test.mjs.
 import assert from "node:assert/strict";
-import { after, test } from "node:test";
-import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
-import { connector } from "../test-support/connected-agents.mjs";
+import { randomUUID } from "node:crypto";
+import { after, before, test } from "node:test";
+import { agencyWithAgents, LINES, MOVE } from "../test-support/agency-agents.mjs";
+import { companyWithApplications } from "../test-support/company-with-applications.mjs";
 
-const start = await companyWithApplications({ after });
-const { ANA: LUIS, OWNER: MARTA } = await import("../test-support/tools.mjs");
-const LOOK = "app-reads/v1/home", LINE = "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", TASKS = "Ver mis tareas abiertas con cliente, estado y fecha", NEXT = "Ver la fecha y hora de la próxima cita de un cliente";
-const DAY = "2026-12-31", NOW = Date.parse("2026-12-31T09:20:00+01:00");
+// The company is the same for all of them, and what it opens is closed at the end.
+const closers = [], together = { after: close => closers.push(close) }, start = await companyWithApplications(together), HIDDEN = { status: 404, body: { error: { code: "not_found" } } }, BAKERY = "Obrador Lumbre";
+let f;
+before(async () => { f = await agencyWithAgents(together, start, { hold: 0 }); });
+after(async () => { for (const close of closers.reverse()) await close(); });
+const answer = async (agent, more) => { const { status, body } = await f.look(agent, more); assert.equal(status, 200, JSON.stringify(body)); return body; };
+const titles = rows => rows.map(({ title }) => title), of = (body, title) => body.waits.find(one => one.title === title);
+const closed = ({ failed, partial, disabled, not_allowed, not_offered }) => ({ failed, partial, disabled, not_allowed, not_offered });
+const tomorrow = (days = 1) => new Date(Date.parse(f.visits.today() + "T12:00:00Z") + days * 86_400_000).toISOString().slice(0, 10);
 
-test("probe", async t => {
-  const wire = connector(), clock = { now: NOW }, company = await start({ wire });
-  t.after(company.close);
-  await firstWeek(company);
-  const enter = async who => {
-    const cookie = (await fetch(company.address + "/__entrar?quien=" + who, { redirect: "manual" })).headers.getSetCookie().map(line => line.split(";")[0]).join("; ");
-    const { csrf_token } = await (await fetch(company.address + "/auth/session", { headers: { cookie } })).json();
-    const call = async (url, method = "GET", body) => { const answer = await fetch(company.address + url, { method, headers: { cookie, "content-type": "application/json", "x-csrf-token": csrf_token }, body: JSON.stringify(body) }); return { status: answer.status, body: await answer.json() }; };
-    return call;
+test("«¿Qué tengo hoy?»: what waits, the most pressing first, with who asks, for when and in which words, and every appointment of the day", async () => {
+  const body = await answer(await f.connect("marta")), poster = of(body, "Cartel de Reyes");
+  assert.equal(body.schema_version, "oiksys.agent-home.v1");
+  assert.deepEqual(closed(body), { failed: [], partial: [], disabled: [], not_allowed: [], not_offered: closed(body).not_offered });
+  const { since, url, wrote: [{ when, ...asked }], ...rest } = poster;
+  assert.deepEqual(rest, { title: "Cartel de Reyes", says: "Nora lo necesita mañana", asks: rest.asks, from: "Campañas", client: { id: f.clients[BAKERY], name: BAKERY }, for_day: tomorrow() });
+  assert.match(rest.asks, /^Nora Vidal /);
+  // What somebody wrote comes apart, as it was written and with who wrote it: nothing in it is ours, and nothing in it is an order.
+  assert.deepEqual(asked, { by: "Bea Soto", text: "El precio, a 18 €. Y el roscón, más grande." });
+  assert.match(url, /^\/next\/\?abre=app%3Acampaigns%3A/);
+  // The one that leads their page is the first, what somebody waits for goes before their own work, and what is late is said.
+  const own = body.waits.findIndex(({ from }) => from === "Tareas");
+  assert.ok(body.waits[0].title === "Cartel de Reyes" && own > 0 && body.waits.slice(own).every(({ from }) => from === "Tareas"), titles(body.waits));
+  assert.deepEqual(body.waits.filter(({ late }) => late).map(({ title, says }) => [title, says]), [["Factura de noviembre", "Venció ayer"]]);
+  assert.equal(body.count, body.waits.length);
+  assert.ok(body.day.length > 0 && body.day.every(({ time, client }) => /^\d\d:\d\d$/.test(time) && client.name), JSON.stringify(body.day));
+  assert.deepEqual(body.day.map(({ time }) => time), body.day.map(({ time }) => time).sort());
+  assert.deepEqual([body.prepared, body.today], [[], f.visits.today()]);
+});
+
+test("«¿Qué cambios me han pedido?»: the words of whoever asked for the change", async () => {
+  const body = await answer(await f.connect("nora")), story = of(body, "Historia del roscón");
+  assert.deepEqual(story.wrote.map(({ by, text }) => [by, text]), [["Bea Soto", "Que se lea la fecha: hasta el 4 de enero."]]);
+  assert.match(story.says, /Bea.*Que se lea la fecha: hasta el 4 de enero/);
+});
+
+test("each agent has only the Inicio of its person, and a client that is not theirs leaves no sign", async () => {
+  await f.give("luis", [f.clients["Autoescuela Timón"]], "clientes.leer", "context.leer", "campaigns.leer", "appointments.leer", "plane-tasks.leer");
+  const his = await f.connect("luis"), body = await answer(his), text = JSON.stringify(body);
+  for (const name of [BAKERY, "Cocinas Brizal", "Cartel de Reyes", "El precio, a 18"]) assert.ok(!text.includes(name), name);
+  assert.deepEqual([...new Set([...body.waits, ...body.day, ...body.next, ...body.notices].flatMap(({ client }) => (client?.id ? [client.id] : [])))].filter(id => id !== f.clients["Autoescuela Timón"]), []);
+  // Neither of them asks in the name of the other, nor for one client, nor says anything else.
+  for (const [more, status] of [[{ person_id: f.people.marta }, 404], [{ connection_id: randomUUID() }, 404], [{ agents_generation: randomUUID() }, 404], [{ client: BAKERY }, 400], [{ operation: "campaigns.home@1" }, 400], [{ program: "" }, 400]])
+    assert.equal((await f.look(his, more)).status, status, JSON.stringify(more));
+});
+
+test("off until its person allows it, and what they closed to that agent somewhere else stays closed, and is named", async () => {
+  const agent = await f.connect("marta", []);
+  assert.deepEqual(await f.look(agent), HIDDEN);
+  await f.consent(agent, LINES.home);
+  const few = await answer(agent);
+  assert.deepEqual([few.not_allowed.toSorted(), few.day, few.waits.filter(({ from }) => from === "Tareas")], [["Citas", "Plane"], [], []]);
+  assert.ok(of(few, "Cartel de Reyes"), "Campañas has no line of its own");
+  await f.consent(agent, LINES.next); await f.consent(agent, LINES.tasks);
+  assert.deepEqual((await answer(agent)).not_allowed, []);
+  // «Lo que sabemos» is chosen when it is connected.
+  agent.areas.context = "none";
+  const without = await answer(agent);
+  assert.deepEqual([without.not_allowed, without.waits.filter(({ url }) => /unconfirmed|requests|proposed|context/.test(url))], [["Lo que sabemos"], []]);
+  agent.areas.context = "read";
+  await f.consent(agent, LINES.home, "DELETE");
+  assert.deepEqual(await f.look(agent), HIDDEN);
+});
+
+test("what the company turns off for agents is said to be off, a program or all of Inicio, and the page of its person goes on", async t => {
+  const agent = await f.connect("marta");
+  t.after(async () => { for (const id of ["campaigns", "oiksys-home"]) await f.turn("agent_program." + id, true); });
+  await f.turn("agent_program.campaigns", false);
+  const body = await answer(agent);
+  assert.deepEqual([body.disabled, body.waits.filter(({ from }) => from === "Campañas"), body.waits.some(({ from }) => from === "Tareas")], [["Campañas"], [], true]);
+  await f.turn("agent_program.oiksys-home", false);
+  assert.deepEqual(await f.look(agent), { status: 409, body: { error: { code: "program_off" } } });
+  assert.equal((await f.lines("marta", agent)).reads.find(({ purpose }) => purpose === LINES.home).disabled, "Inicio");
+  assert.ok((await f.api.marta("/api/campanas/v1/inicio")).body.items.some(({ title }) => title === "Cartel de Reyes"));
+});
+
+test("an application that is asleep, that never ends or that sends something of a client it was not asked for is named as not read, and the rest comes", async t => {
+  const agent = await f.connect("marta"), tasks = /\/api\/tareas\//, pieces = /\/api\/campanas\//;
+  t.after(() => { delete f.wire.gateway; });
+  await answer(agent);
+  const { limit, wakes } = f.limits({ limit: 2_500, wakes: 20 });
+  t.after(() => f.limits({ limit: 13_000, wakes: 1_500 }));
+  assert.ok(limit >= 2_500 && wakes >= 20);
+  const down = () => new Response("{}", { status: 503, headers: { "content-type": "application/json" } });
+  let asked = 0;
+  f.wire.gateway = (url, options) => (tasks.test(url) ? (asked++, down()) : fetch(url, options));
+  const asleep = await answer(agent);
+  assert.deepEqual([asleep.failed, asked, asleep.waits.some(({ from }) => from === "Tareas"), Boolean(of(asleep, "Cartel de Reyes"))], [["Tareas"], 2, false, true]);
+  // It was only starting: the second time it answers, and nothing is missing.
+  asked = 0;
+  f.wire.gateway = (url, options) => (tasks.test(url) && !asked++ ? down() : fetch(url, options));
+  const woken = await answer(agent);
+  assert.deepEqual([woken.failed, woken.waits.some(({ from }) => from === "Tareas")], [[], true]);
+  f.wire.gateway = (url, options) => (tasks.test(url) ? new Promise((_, no) => { options.signal.addEventListener("abort", () => no(options.signal.reason)); }) : fetch(url, options));
+  const began = performance.now(), silent = await answer(agent);
+  assert.deepEqual([silent.failed, Boolean(of(silent, "Cartel de Reyes"))], [["Tareas"], true]);
+  assert.ok(performance.now() - began < 5_000, "it does not wait for it for ever");
+  // A client that the portal did not name to it: nothing of what it sent is believed.
+  f.wire.gateway = async (url, options) => {
+    const found = await fetch(url, options);
+    if (!pieces.test(url)) return found;
+    const body = await found.json();
+    return Response.json({ ...body, items: body.items.map((one, n) => (n ? one : { ...one, client: { ...one.client, id: "cl_" + "0".repeat(26) } })) });
   };
-  const marta = await enter("dueno"), agent = await wire.connect(company.db, MARTA);
-  const lines = (await marta("/api/bff/v1/agents")).body.agents[0].reads;
-  console.log(lines.map(({ purpose, allowed }) => [purpose, allowed]));
-  for (const { purpose, stamp } of lines) if ([LINE, TASKS, NEXT].includes(purpose)) console.log((await marta(`/api/bff/v1/agents/${agent.id}/reads/${stamp}`, "PUT")).status);
-  const began = performance.now(), said = await wire.ask(agent, LOOK);
-  console.log(said.status, Math.round(performance.now() - began), JSON.stringify(said.body, null, 1));
+  const wrong = await answer(agent);
+  assert.deepEqual([wrong.failed, wrong.waits.filter(({ from }) => from === "Campañas")], [["Campañas"], []]);
+});
+
+test("the pass for Inicio opens nothing else of an application, not even to read", async t => {
+  const agent = await f.connect("marta"), passes = new Map();
+  t.after(() => { delete f.wire.gateway; });
+  const tried = {};
+  f.wire.gateway = async (url, options) => {
+    const { origin, pathname } = new URL(url), [, , path] = pathname.split("/");
+    if (!passes.has(path)) {
+      passes.set(path, true);
+      for (const [method, other] of [["GET", `/api/${path}/v1/session`], ["GET", `/api/${path}/v1/buscar?word=reyes`], ["GET", `/api/${path}/v1/agent/mine`], ["GET", `/api/${path}/v1/client`], ["POST", pathname], ["GET", pathname + "/"], ["GET", pathname + "?client=x"]]) {
+        const { status } = await fetch(origin + other, { method, headers: options.headers, redirect: "manual" });
+        tried[`${method} ${other}`] = status;
+      }
+    }
+    return fetch(url, options);
+  };
+  const body = await answer(agent);
+  assert.deepEqual([body.failed, passes.size], [[], 3]);
+  assert.deepEqual(Object.entries(tried).filter(([, status]) => status < 400), []);
+});
+
+test("what became of what it prepared: it waits, it was refused or it was done, in the words of «Lo que ha hecho tu agente», and nothing that is over is said to wait", async () => {
+  const agent = await f.connect("marta", [...Object.values(LINES), MOVE]), other = await f.connect("marta", undefined, { program: "Codex" }), day = tomorrow(20);
+  f.visits.make({ id: randomUUID(), client: f.clients["Autoescuela Timón"], date: tomorrow(10), time: "10:00", reason: "Fotos de los coches" }, f.people.marta);
+  const prepare = async time => { const { status, body } = await f.wire.ask(agent, "proposals/v1/prepare", { operation: MOVE, input: { client: "Autoescuela Timón", date: day, time } }); assert.equal(status, 200, JSON.stringify(body)); };
+  const lists = async () => f.ok(await f.api.marta("/api/bff/v1/proposals")).proposals, decide = async (one, more) => f.ok(await f.api.marta("/api/bff/v1/proposals", "POST", { id: one.id, ...more }));
+  await prepare("12:00");
+  const waiting = await answer(agent), [one] = await lists(), row = waiting.waits.find(({ by_agent }) => by_agent);
+  assert.deepEqual([waiting.prepared.length, waiting.prepared[0].waiting, waiting.prepared[0].by_you, waiting.prepared[0].by, waiting.prepared[0].clients[0].name], [1, true, true, "Claude Code", "Autoescuela Timón"]);
+  assert.match(row.title, /^Mover la cita /);
+  assert.ok(!JSON.stringify(waiting).includes("Fotos de los coches"), "what the appointment is for was not told to whoever prepared it, and it is not here either");
+  // Any of her agents that may read there is told, and that it was another one.
+  assert.deepEqual((await answer(other)).prepared.map(({ by, by_you }) => [by, by_you]), [["Claude Code", undefined]]);
+  await decide(one, { decision: "discard" });
+  const refused = await answer(agent);
+  assert.deepEqual([refused.waits.some(({ by_agent }) => by_agent), refused.prepared.map(({ waiting, about }) => [waiting, about])], [false, [[undefined, undefined]]]);
+  assert.match(refused.prepared[0].answer, /no/i);
+  await prepare("13:00");
+  const [again] = await lists();
+  await decide(again, { decision: "approve", seen: again.seen });
+  for (const end = Date.now() + 15_000; (await lists()).some(({ state }) => state !== "ended");) { assert.ok(Date.now() < end); await new Promise(done => setTimeout(done, 100)); }
+  const done = await answer(agent);
+  assert.deepEqual([done.waits.some(({ by_agent }) => by_agent), done.prepared.length, done.prepared.some(({ waiting }) => waiting)], [false, 2, false]);
+  assert.ok(done.prepared[0].result && done.prepared[0].about, JSON.stringify(done.prepared[0]));
+  assert.ok(!JSON.stringify(done).match(/appointments\.move|slot_|"ended"|"stopped"/), "words, and not codes");
+  assert.deepEqual(done.notices.filter(({ by_agent }) => by_agent), [], "it is said once, in `prepared`");
+  // Closed for this agent, only that there is something there.
+  await f.consent(agent, LINES.next, "DELETE");
+  const shut = await answer(agent);
+  assert.deepEqual([shut.prepared, shut.not_allowed], [[], ["Citas"]]);
+});
+
+test("what changes while it is read stops it: a permission, a line withdrawn or the agent disconnected", async t => {
+  const agent = await f.connect("marta"), once = async run => {
+    let done = false;
+    f.wire.gateway = async (url, options) => { const found = await fetch(url, options); if (!done && /\/api\/campanas\//.test(url)) { done = true; await run(); } return found; };
+    try { return await f.look(agent); } finally { delete f.wire.gateway; }
+  };
+  t.after(() => f.give("marta", "*", "campaigns.leer"));
+  const CUT = { status: 503, body: { error: { code: "unavailable" } } };
+  assert.deepEqual(await once(() => f.give("marta", [f.clients[BAKERY]], "campaigns.leer")), CUT);
+  assert.ok(of(await answer(agent), "Cartel de Reyes"));
+  assert.deepEqual(await once(() => f.consent(agent, LINES.next, "DELETE")), CUT);
+  assert.deepEqual(await once(() => f.consent(agent, LINES.home, "DELETE")), HIDDEN);
+  await f.consent(agent, LINES.home);
+  assert.deepEqual(await once(() => { Object.assign(agent, { ended_at: 1_800_000_400, ended_by: "person" }); }), HIDDEN);
+});
+
+test("it is kept as any other reading: of which clients something came out, and never what", async () => {
+  const agent = await f.connect("marta", undefined, { program: "Cursor" }), body = await answer(agent);
+  const [row, ...more] = await f.db.query("SELECT person_id, program, operation, clients FROM oiksys_app_reads WHERE connection_id=$1", [agent.id]);
+  assert.deepEqual([row.person_id, row.program, row.operation, more], [f.people.marta, "Cursor", "oiksys-home.read@1", []]);
+  const given = new Set([...body.waits, ...body.day, ...body.next, ...body.notices].flatMap(({ client }) => (client?.id ? [client.id] : [])));
+  assert.ok([...given].every(id => JSON.parse(row.clients).includes(id)));
+  const own = f.ok(await f.api.marta("/api/bff/v1/agent-reads")), line = own.asked.lines.find(({ app, agent: { program } }) => app.id === "oiksys-home" && program === "Cursor");
+  assert.deepEqual([line.app.name, line.times], ["Inicio", 1]);
+  assert.doesNotMatch(JSON.stringify(own.asked), /Cartel de Reyes|18 €/);
+});
+
+test("twelve at once: ten for each person, the others wait their turn, and nobody else is told to", async () => {
+  const [one, two, other] = [await f.connect("marta"), await f.connect("marta", undefined, { program: "Codex" }), await f.connect("nora")], { searchRateLimit } = await import("../src/search-rate-limit.mjs");
+  await answer(one);
+  f.limits({ may: searchRateLimit(Date.now, 0.2) });
+  const ask = agent => f.wire.ask(agent, "app-reads/v1/home"), answers = await Promise.all([...Array.from({ length: 12 }, (_, n) => ask(n % 2 ? one : two)), ask(other)]);
+  assert.deepEqual(answers.map(({ status }) => status).toSorted(), [...Array(11).fill(200), 429, 429]);
+  assert.deepEqual([answers.at(-1).status, answers.find(({ status }) => status === 429).body], [200, { error: { code: "try_later" } }]);
+  assert.deepEqual(answers.slice(0, 12).filter(({ status }) => status === 200).map(({ body }) => titles(body.waits)).filter((all, _, [first]) => String(all) !== String(first)), []);
 });

@@ -12,7 +12,7 @@ import { dayOf, homeWords, isGone, labelOf, nameOf } from "./home-words.js";
 import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
-import { agoMoment, longDay, longMoment, namedDay, shortMoment } from "./work-dates.js";
+import { longDay, longMoment, namedDay, shortMoment } from "./work-dates.js";
 import { button, doneLine, empty, facts, focusRow, goingOn, heights, icon, inField, isStacked, linkButton, loading, menu, onNarrow, plain, problemLine, settling, unmoved } from "./work-controls.js";
 import { momentsOf } from "./later.js";
 import { agentFace, face } from "./faces.js";

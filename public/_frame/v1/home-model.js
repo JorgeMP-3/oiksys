@@ -1,6 +1,8 @@
 // OikSys frame v1 · Inicio: what each source answers, turned into rows of one shape. No DOM and no React here
 // (tests/home-model.test.mjs runs it in Node). A row says what it is (`kind`), when it is for, and which actions it
 // admits; what an action does is in work-actions.js, and how a row is drawn, in home-view.js.
+// **Which rows there are and in which order is decided only here,** for the page and for the agent of its person (docs/contracts/oiksys-agent-home-v1.md).
+// What each one says is in home-words.js. A page that chooses or orders them in another place tells its person something else than their agent.
 //
 // Four kinds of row, because they end in different ways (docs/interface-plan.md, section 3):
 //   work      a task with an owner; it ends where it lives

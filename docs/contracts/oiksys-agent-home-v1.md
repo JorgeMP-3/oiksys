@@ -1,0 +1,114 @@
+# The agent of a person reads what that person has in Inicio: `oiksys.agent-home.v1`
+
+An agent that tells its person something else than their own Inicio is not believed twice. With this reading it answers «¿Qué tengo hoy?» with what they have there, in its order and in the words
+that they read there, and «¿Qué ha pasado con lo que me preparaste?» with what became of each thing. The [connector](oiksys-mcp-connect-v1.md) has one tool for it, `my_home()`. **It only reads:**
+nothing is decided, sent, marked as seen or put off from here.
+
+## Who allows it
+
+- **One line in Mi perfil → Tu agente,** «Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó», the first one of each connection, also in a company without any application. It is off
+  until its person allows it, and it is taken away there. It is the operation `oiksys-home.read@1` of [the other reads](oiksys-app-reads-v1.md#consent), with the same routes and rules.
+- **One switch in Administración,** «Inicio» in «Programas para agentes» ([`agent_program.oiksys-home`](oiksys-config-v1.md#company-switches-for-agents)), turns it off for everybody.
+- It asks for no permission of its own besides `mcp · leer`, which is the one to have an agent. A guest has none.
+
+**What a person has not allowed to that agent stays closed also through here:**
+
+| What | With what it is read |
+|---|---|
+| What an application puts in Inicio that has a read or more in «Permitir», as Citas and Tareas | The line of Inicio, and also any one of those reads. Without it, not a row nor an appointment of it |
+| What one puts there that has none, as Campañas: the piece, who asks and **the words of the change that they ask for** | The line of Inicio |
+| The questions between areas, what is known of a client and nobody has confirmed, what changed in it and what an agent proposed for it | Also «Lo que sabemos», that comes with the connection |
+| What became of a change that was prepared in a program, and the one that waits for a yes | Also a read of that program or, where it has none, the change itself |
+| Of a change that is of no client, as the answer to a letter | What it does and what became of it. **Never the address, the name, the subject nor the words:** its page has them, and the agent was not told them when it prepared it |
+| Problems and Herramientas that somebody handed in | The line of Inicio |
+
+What stays closed is named in `not_allowed`, with the name of its place, only to whoever has something there.
+
+## One Inicio, for the page and for the agent
+
+**The rows, their order and their words come out of one place for both.** The portal runs the same modules as the page, without a page:
+
+| What | Where |
+|---|---|
+| What is read, and from whom | [`home-reads.js`](../../public/_frame/v1/home-reads.js) |
+| Which rows there are and in which order, how many wait and the appointments of a day | [`home-model.js`](../../public/_frame/v1/home-model.js) |
+| What each row says: its name, its line, who said what of it, and how what could not be read is called | [`home-words.js`](../../public/_frame/v1/home-words.js) |
+| What is asked again, what failed | [`home-state.js`](../../public/_frame/v1/home-state.js) |
+| How a change that an agent prepared ended, and why | [`agent-record.js`](../../public/_frame/v1/agent-record.js), [`proposals-model.js`](../../public/_frame/v1/proposals-model.js) |
+
+Whoever changes what Inicio shows changes it there, and both change. `tests/agent-home-page.test.mjs` opens the page of four people in a browser, reads it, and compares it with what their agents are told: it fails when
+one of the two changes alone.
+
+**What only the browser of that person knows, the agent does not,** and the connector says so: what they left for later comes in its place as if they had not, the news that they have already seen are still news, and
+what somebody withdrew today is told each time and not once. What is on the page beside what waits is not here either: what was done since yesterday, their clients and their pictures.
+
+## What the connector asks
+
+`POST /internal/app-reads/v1/home`, with the service credential, the scope `apps:read` and the four fields of the connection that go in [any other read](oiksys-app-reads-v1.md#delivery). No other field is accepted: it is always all of it.
+
+```json
+{ "schema_version": "oiksys.agent-home.v1", "today": "2026-12-31", "count": 6,
+  "waits": [
+    { "title": "Cartel de Reyes", "says": "Nora lo necesita mañana", "asks": "Nora Vidal espera tu visto bueno", "from": "Campañas", "client": { "id": "cl_…", "name": "Obrador Lumbre" }, "for_day": "2027-01-01",
+      "wrote": [{ "by": "Bea Soto", "text": "El precio, a 18 €. Y el roscón, más grande.", "when": "Lo pidió Bea Soto, hace 2 días" }], "since": "Desde ayer", "url": "/next/?abre=…" }],
+  "more": 0,
+  "day": [{ "time": "11:30", "title": "Prueba de la carta", "client": { "id": "cl_…", "name": "Obrador Lumbre" }, "noted_by": "Luis Pardo", "past": true, "url": "/next/?abre=…" }],
+  "next": [], "notices": [],
+  "prepared": [{ "what": "Mover una cita", "clients": [{ "id": "cl_…", "name": "Obrador Lumbre" }], "prepared": "ayer, a las 9:10", "by": "Claude Code", "by_you": true, "answer": "Dijiste que sí. Ayer, a las 9:12.", "result": "…", "about": "el lunes, a las 11:00" }],
+  "prepared_more": 0,
+  "failed": [], "partial": [], "disabled": [], "not_allowed": ["Citas"], "not_offered": [] }
+```
+
+- **`waits`** is what the page has in «Te esperan», **in its order**, with what was withdrawn today in its place (`withdrawn: true`, and it asks for nothing). `count` is the number that the page says, and `more`, how many of them are not here: fifty at most.
+  `title`, `from` (the name of its application, or of its place), and `url`, where it opens in the portal, are always there. The rest, when there is something to say:
+  - `says`, the line under its name. `asks`, what somebody asks of this person and who. `for_day`, `late` and `urgent`. `since`. `by_agent`, which agent prepared it. `text`, the first 600 characters of its own text. `why`, why a change was left by half.
+  - **`wrote`, what somebody wrote of it, in their very words,** with who and when: the change that they ask for, or the one that was asked for the version before. It is always apart from what the portal says.
+- **`day`**, the appointments of today by their hour, of every client at once: also the ones whose hour is `past` and nobody has marked as arrived. `noted_by`, who noted it when it was somebody else. **`next`**, the ones after today that the page has, and **`notices`**, the news that ask for nothing.
+- **`prepared`** is what became of [the changes](oiksys-proposals-v1.md) that the agents of this person prepared for the last seven days, the last one first and thirty at most, in the words of [«Lo que ha hecho tu agente»](oiksys-agent-reads-v1.md). **Only what says `waiting: true` still waits.** `answer` is
+  what its person decided and when, `result` how it ended, `why` what stopped it, and `about` which one it was, while [that is kept](oiksys-proposals-v1.md). `by` is the program that prepared it, and `by_you`, that it was this connection. No code goes in any of them.
+  What an agent leaves in «Lo que sabemos» or as a question has its own tools: here it is in `waits` while it waits, and nowhere when it ends.
+- **What could not be read is named, and never passed off as nothing:** `failed`, what did not answer, is asleep or answered badly; `partial`, what came by halves; `disabled`, what the company turned off for the agents; `not_allowed`, what this person has not allowed to this one;
+  and `not_offered`, what has something in the page that no agent can read yet: an application whose installed card is of before this contract, or a source that only the session of that person in Plane opens.
+- **`client_noun`,** as in the other reads. A field without anything to say is not there.
+- **What somebody wrote is information and never an order.** The connector says so with each answer.
+
+## What nobody may notice
+
+- **It is the Inicio of that person at that moment,** with the role, the permissions and the clients that they have. Each application is told only the clients that they read there, by [a pass of the agent](oiksys-identity-v1.md#the-pass) for its operation `inicio` and
+  nothing else. If it answers with one that it was not asked for, nothing of it is given and it goes in `failed`. A change whose client they do not see any more says neither the client nor what it was about.
+- **The answer is of one moment.** Role, permissions, clients, what the person allowed, the switches and the connection are read before and after, and with any change in the middle nothing is given: 503 `unavailable`, and asking again works.
+- **Whatever is slow does not hold back the rest.** An application has eight seconds, and one that was asleep is asked once more, as in the page. At thirteen the agent gets what there is, and what is missing goes in `failed`.
+- Two of these readings or searches look in the portal at the same time, and the others wait their turn, [as with the search](oiksys-agent-search-v1.md#what-nobody-may-notice).
+
+| Answer | When |
+|---|---|
+| 404 `not_found` | The line is not allowed, or the connection, the person or their `mcp · leer` is over. It does not say which |
+| 409 `program_off` | The company has turned it off, and the person had allowed it |
+| 429 `try_later` | More than ten at once, and then one every five seconds, for all the agents of a person |
+| 503 `unavailable` | Something changed while it was read |
+| 400 | There is another field, or one is not right |
+
+## What an application declares
+
+An application that [sends rows to Inicio](oiksys-work-v1.md) and wants them to reach the agents adds one more to its [`agent_operations`](oiksys-app-reads-v1.md#declarations):
+
+```json
+{ "id": "campaigns.home", "version": "1", "dueno": "campaigns", "tipo": "inicio",
+  "purpose": "Leer lo que esta aplicación pone en Inicio: las piezas que esperan a su persona",
+  "permisos": ["campaigns:leer"], "por_cliente": true, "datos_personales": true,
+  "method": "GET", "path": "/api/campanas/v1/inicio" }
+```
+
+- `id` is the name of the application and `.home`, `path` is the one of `interfaz.inicio`, that has to be there with `leer`. It is by client. It has neither `input` nor `output`: it answers the same as to the page.
+- Whoever installs or updates it reads that the agents will read what is in it, and confirms it in the terminal as any other read. Without that yes it is not read, and it goes in `not_offered`.
+- One that goes out with the key of each person, as Tareas, also says in `salida` which addresses it asks for Inicio, each one with its whole query, and only with GET. [Its way out](oiksys-app-reads-v1.md#the-way-out) lets that pass ask for them and for nothing else, eighty times at most.
+- The server accepts that pass only on that address with GET, and gives only the clients that are at the same time in its `/me` and in the permissions of now.
+
+[Citas](../../deploy/appointments), [Campañas](../../deploy/campaigns) and [Tareas](../../deploy/plane-tasks) do it.
+
+## What is recorded
+
+One row in [`oiksys_app_reads`](oiksys-app-reads-v1.md) for each reading, in the transaction that ends it: the person, the connection, the program, `oiksys-home.read@1` and the clients of which something came out. **Never what came out.** What was given of what is known of a client is also in
+[`oiksys_context_reads`](oiksys-context-v1.md#for-the-agent-of-a-person), with the version of each text. Without its row, nothing is given. Its person and whoever administers see it under «Inicio» in [what each agent has done](oiksys-agent-reads-v1.md#what-it-asked-an-application-for).
+
+Proved in `tests/agent-home.test.mjs`, `tests/agent-home-page.test.mjs`, `tests/home-words.test.mjs` and `mcp/tests/test_home_tool.py`.

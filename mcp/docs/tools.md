@@ -8,7 +8,7 @@ there are and what is not obvious from it.
 - `whoami` reads the OikSys profile. `get_client_context` answers from what the team has recorded.
 - `search_oiksys(words)` finds what the person finds with the search of the portal, when they name a thing without its client or ask which client. Two or three key words, all of them in the same thing.
   Nothing found never means that there is nothing. See [the contract](../../docs/contracts/oiksys-agent-search-v1.md).
-- `my_inicio()` reads what the person has in Inicio: what waits, in its order and in the words that they read there, today's appointments, and what became of what their agents prepared.
+- `my_home()` reads what the person has in Inicio: what waits, in its order and in the words that they read there, today's appointments, and what became of what their agents prepared.
   What could not be read, or is closed for this agent, is named. It takes nothing and only reads. See [the contract](../../docs/contracts/oiksys-agent-home-v1.md).
 - `ask_area`, `my_requests`, `prepare_message` and `draft_answer` prepare and follow requests for the person. None of them sends or approves:
   what each one prepares waits for its person in «Inicio». `prepare_message` is for what is missing before a question can be answered, never for thanks,

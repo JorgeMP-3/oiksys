@@ -50,7 +50,7 @@ CRM_INSTRUCTIONS = ("Use preview_crm_source_mapping before apply_crm_source_mapp
 # First of all, because Codex shows its model these instructions and not what each tool is for: and of them, only the first 247 characters (codex-cli 0.180.0).
 # What has to be found from there ends before that (test_client_context.py), and the rest is for the other programs.
 APP_READS = (
-    '"¿Qué tengo hoy?", what became of what you prepared: my_inicio. '
+    '"¿Qué tengo hoy?", what became of what you prepared: my_home. '
     'Live data (tareas: client, state, due): list_app_reads, then read_app. '
     'No client named: search_oiksys. '
     'Keep facts: propose_client_facts. '
@@ -68,7 +68,7 @@ CLIENTS = (
     "If the answer is not there, say so and prepare the question for another area with ask_area. It sends nothing: only the person does, in «Inicio» of the portal, "
     "so do not ask them for permission before. Tell them its exact words, the client, the area and that it waits there, and never say that you have asked. "
     "For what became of a question, call my_requests. prepare_message prepares what they say in one (never a Telegram or a mail), draft_answer its answer; a person sends or approves it later, never you, so do not wait for a reply here. "
-    "Before you say what waits for them or what is pending, call my_inicio: they may have sent, changed or refused since then what you left prepared. "
+    "Before you say what waits for them or what is pending, call my_home: they may have sent, changed or refused since then what you left prepared. "
     "When the person asks you to propose, note or keep what is worth knowing of a client or what was agreed with one, also from a conversation that they paste, a list in this chat is not the answer: "
     "nobody would find it. Call propose_client_facts with only `client` before you write anything: it says what is known, what is missing and what a fact has to be. Then call it with `facts`. "
     "Nothing is kept until the person says yes to each one in the portal. "
@@ -558,7 +558,7 @@ class CompactMCPServer(MCPServer):
             raise ToolError('No inputs accepted.')
         if name == 'read_app' and (not isinstance(arguments, dict) or set(arguments) not in ({'operation'}, {'operation', 'client'}, {'operation', 'who'}, {'operation', 'where'})):
             raise ToolError('Only operation and one of client, who or where are accepted.')
-        if name == 'my_inicio' and arguments:
+        if name == 'my_home' and arguments:
             raise ToolError('No inputs accepted: it is all of the «Inicio» of this person.')
         if name == 'search_oiksys' and (not isinstance(arguments, dict) or set(arguments) != {'words'}):
             raise ToolError('Only words is accepted. The name of a client goes among them.')
