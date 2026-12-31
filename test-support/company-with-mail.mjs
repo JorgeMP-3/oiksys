@@ -31,8 +31,8 @@ export async function companyWithMail(t, options = {}) {
   const start = await justInstalled(t, { ...options, applications: [APP], outside: { [APP]: "imaps://mail.example.test" } });
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
   /** `wire`: the connector, as connector() of connected-agents.mjs. `domain`, the one of the mailboxes. `others`, more providers of mail, as in invented-providers.mjs. `google`: with an invented Google among them. `microsoft`: with an invented Microsoft. */
-  return async ({ wire, domain, others, google: withIt = false, microsoft: withOffice = false, ...more } = {}) => {
-    const mail = await inventedMail({ domain }), smtp = await submission(mail), { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  return async ({ wire, domain, others, google: withIt = false, microsoft: withOffice = false, sent, ...more } = {}) => {
+    const mail = await inventedMail({ domain, sent }), smtp = await submission(mail), { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     const signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"] } });
     const [token, secret] = [1, 2].map(() => randomBytes(40).toString("hex")), folder = mkdtempSync(join(tmpdir(), "company-mail-"));
     const there = withIt ? await inventedGoogle({ domain }) : null, office = withOffice ? await inventedMicrosoft({ domain }) : null;
@@ -59,9 +59,10 @@ export async function companyWithMail(t, options = {}) {
     }
     const services = parseServices(JSON.stringify({ ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read", "apps:propose"] } } : {}), [APP]: { token_sha256: tokenHash(token), apps: [APP] } }));
     const fetchImpl = (url, options) => {
-      if (!url.startsWith("http://gateway-mail:8080/")) return wire.fetch(url, options);
-      wire.asked?.push("mail " + new URL(url).pathname);
-      return fetch(app.own + url.slice("http://gateway-mail:8080".length), options);
+      if (!url.startsWith("http://gateway-mail:8080/")) return (wire?.fetch ?? fetch)(url, options);
+      wire?.asked?.push("mail " + new URL(url).pathname);
+      const path = url.slice("http://gateway-mail:8080".length);
+      return fetch((KEY.test(path) ? out : app).own + path, options);
     };
     const post = async (connection, path, input) => {
       const response = await fetch(portal + "/internal/" + path, { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
@@ -75,7 +76,7 @@ export async function companyWithMail(t, options = {}) {
       const response = await fetch(portal + GONE, { method: "POST", headers: { authorization: "Bearer " + ({ [APP]: token, mcp: secret }[as] ?? as), "content-type": "application/json" }, body: JSON.stringify({ person_id, address, at }) });
       return { status: response.status, body: await response.json() };
     }
-    const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
+    const company = await start({ ...more, serve, fetchImpl, config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
     const onward = (address) => address.replace(PUBLIC_ORIGIN, company.address), back = PUBLIC_ORIGIN + "/buzon/_key/return";
     if (there) Object.assign(there, { onward }).registration.back = back;
     if (office) for (const one of Object.values(Object.assign(office, { onward }).apps)) one.back = back;

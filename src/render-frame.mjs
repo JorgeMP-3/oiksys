@@ -97,21 +97,18 @@ export function entryPage({ site, lockup, mark, company = "", ownOnly = false })
 <div class="ok-entry-hero">
 ${lockup}
 ${logo ? "" : mark}
-<h1 class="ok-entry-h1">${esc(t.headline[0])} <em>${esc(t.headline[1])}</em></h1>
-<p class="ok-entry-lead">${esc(t.lead)}</p>
-<ul class="ok-entry-pieces">${t.pieces.map((piece) => `<li>${esc(piece)}</li>`).join("")}</ul>
+<h1 class="ok-entry-h1">${esc(t.headline)}</h1>
 </div>
 <div class="ok-entry-door">
 ${doorplate(name, company)}
-<h2 class="ok-entry-h2">${esc(t.heading)}</h2>
+<h2 class="ok-entry-h2">${esc(t.heading(name))}</h2>
 <p>${esc(t.text)}</p>
 ${notices}
 <div class="ok-entry-actions">
-<a class="ok-btn is-primary is-lg" href="/auth/oidc/login" data-ok-login${ownOnly ? "" : " hidden"}>${esc(t.login)} <span class="ok-btn-mark" aria-hidden="true">→</span></a>
+<a class="ok-btn is-primary is-lg" href="/auth/oidc/login" data-ok-login${ownOnly ? "" : " hidden"}>${esc(t.login)} <kbd aria-hidden="true">${esc(t.enterKey)}</kbd></a>
 ${ownOnly ? "" : `<a class="ok-btn is-primary is-lg" href="/auth/login" data-ok-login-plane>${esc(t.loginPlane)}</a>`}
 </div>
 <p class="ok-entry-small">${esc(t.first)}</p>
-${name ? `<p class="ok-entry-foot">${esc(t.foot)} ${esc(name)}</p>` : ""}
 </div>
 </main>
 </body>
