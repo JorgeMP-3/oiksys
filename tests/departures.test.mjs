@@ -1,7 +1,9 @@
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { companyWithApplications, firstWeek, HUGO, hugoThere } from "../test-support/company-with-applications.mjs";
 
+// The installation is loaded once per process. Each test still starts its own company and database.
+const start = await companyWithApplications({ after });
 const path = "/api/admin/departures", identities = "/api/admin/identities";
 async function as(company, who) {
   const cookie = (await fetch(company.address + "/__entrar?quien=" + who, { redirect: "manual" })).headers.getSetCookie().map(line => line.split(";")[0]).join("; ");
@@ -14,7 +16,7 @@ async function as(company, who) {
 }
 
 test("an exit survives a lost answer, a changed list and an unavailable Plane, never a new lifetime", async t => {
-  const company = await (await companyWithApplications(t))();
+  const company = await start();
   t.after(company.close);
   const { db, plane } = company, { ANA, OWNER } = await import("../test-support/tools.mjs");
   await firstWeek(company);
@@ -99,7 +101,7 @@ test("an exit survives a lost answer, a changed list and an unavailable Plane, n
 });
 
 test("the person responsible is chosen by active team ID, for future departures only", async t => {
-  const company = await (await companyWithApplications(t))();
+  const company = await start();
   t.after(company.close);
   const { db } = company, { ANA, OWNER } = await import("../test-support/tools.mjs");
   const { teamLinks } = await import("../src/departures.mjs");

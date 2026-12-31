@@ -343,13 +343,14 @@ test("of what waits in Inicio the agent is told a letter to a contact as the pag
   await letHome(other);
   assert.doesNotMatch(JSON.stringify(await look(other)), /Inés|Lumbre|cartel|Fotos/);
 
-  // Corrected and taken back, it waits with the words of its person, and those are only theirs.
+  // Corrected and taken back, it waits with the words of the agent again, and the ones of its person are over them and only theirs (oiksys.unsent.v1).
   const { id: taken } = page.find(({ list }) => list.subject === "El cartel de Reyes"), of = async () => (await member.api(LIST)).body.proposals.find(({ id }) => id === taken);
   assert.equal((await yes(await of(), { subject: "Solo mío", text: "Lo he cambiado antes." })).status, 200);
   assert.equal((await member.api(LIST, "POST", { id: taken, decision: "undo" })).status, 200);
-  assert.deepEqual([(await of()).state, (await of()).subject], ["prepared", "Solo mío"]);
+  assert.deepEqual([(await of()).state, (await of()).subject], ["prepared", "El cartel de Reyes"]);
+  assert.deepEqual((await member.api("/api/bff/v1/unsent")).body.unsent.map(({ thing, words }) => [thing, words]), [["change:" + taken, { subject: "Solo mío", text: "Lo he cambiado antes." }]]);
   const back = await look(), waits = by(back, taken);
-  assert.deepEqual([waits.title, waits.says], ["Correo para Inés Lumbre, de Obrador Lumbre", undefined]);
+  assert.deepEqual([waits.title, waits.says], ["Correo para Inés Lumbre, de Obrador Lumbre", "El cartel de Reyes · «El cartel está listo.»"]);
   assert.doesNotMatch(JSON.stringify(back), /Solo mío|cambiado antes/);
 
   // What its person corrects is theirs, also when it is not known whether it left.

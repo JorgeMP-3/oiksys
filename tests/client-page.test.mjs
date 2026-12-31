@@ -29,6 +29,31 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "nothing goes out at the side");
   }));
 
+  open("the other readers of a client open beside it, return focus and disappear on an incomplete read", "bea", async ({ page, go, quiet }) => {
+    const group = page.locator(".ok-readers"), list = group.getByRole("dialog"), line = group.locator(".ok-readers-line");
+    await line.click();
+    await list.waitFor();
+    assert.equal(await list.evaluate((one) => document.activeElement === one), true);
+    assert.equal(await list.locator("[data-chosen], button, a").count(), 0);
+    assert.doesNotMatch(await list.innerText(), /Bea Soto|@/);
+    await list.locator("li").filter({ hasText: "Nora Vidal" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.activeElement?.matches(".ok-readers-line"));
+    if (wide) {
+      await page.setViewportSize({ width: 3440, height: 1409 });
+      await group.getByRole("button", { name: "Nora Vidal" }).click();
+      const marked = list.locator("li[data-chosen]");
+      await marked.waitFor();
+      assert.equal(await marked.evaluate((one) => document.activeElement === one), true);
+      assert.match(await marked.innerText(), /Nora Vidal/);
+      await page.mouse.click(10, 100);
+      await list.waitFor({ state: "hidden" });
+    }
+    await page.route("**/colleagues", (route) => route.fulfill({ json: { schema_version: "oiksys.client-colleagues.v1", client_id: id, people: [] } }));
+    await go(); await quiet();
+    assert.equal(await group.count(), 0, "missing unnamed is not a complete list");
+  });
+
   open("an answer can be taken back with the piece already closed, and then the piece waits again with what was written", "bea", async ({ page, go, named, lead, wall, writes, calm }) => {
     const layer = page.locator(".ok-layer[open]"), title = lead.getByRole("heading", { name: `${PIECE}, para mañana` }), done = page.locator(".ok-done"), WORDS = "El precio, más grande", close = async () => { await page.keyboard.press("Escape"); await layer.waitFor({ state: "detached" }); };
     await title.waitFor();
@@ -242,13 +267,133 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await page.getByText(/^(Cambiar logo|Añadir a alguien|Cambiar nombre|Archivar)/).count(), 0);
   });
 
+  open("only the confirmed words link to their site, including the last confirmed version and an office search hit", "dueno", async ({ page, api, origin, named }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "La oficina" })).body;
+    const url = "https://archivos.example/campana?uno=1&dos=2#fotos", text = `Léelo en ${url}. <b>En papel</b> https://ana@otro.example/ http://otro.example/`;
+    const note = randomUUID(), at = `/api/bff/v1/clients/${id}/context/${note}`, path = origin + "/next/clientes/?cliente=" + id;
+    assert.equal((await api(at, "PUT", { version: 0, title: "Archivos", text })).status, 200);
+    await page.goto(path);
+    const line = page.locator(".ok-known .ok-known-text"), link = line.locator("a");
+    assert.equal(await line.innerText(), text);
+    assert.equal(await line.locator("a, b").count(), 0);
+    await named("Confirmar: Archivos").click();
+    assert.equal(await link.innerText(), url);
+    assert.deepEqual(await link.evaluate(one => [one.href, one.target, one.rel, one.title]), [url, "_blank", "noopener noreferrer", "archivos.example"]);
+    assert.equal(await line.innerText(), text);
+    await page.getByLabel("Busca en lo que sabemos de la oficina").fill("fotos");
+    assert.equal(await link.locator("mark").innerText(), "fotos");
+    const start = text.indexOf("campana");
+    await page.goto(path + `&texto=${note}&version=1&desde=${start}&hasta=${start + 7}`);
+    assert.equal(await link.locator("#ok-found").innerText(), "campana");
+    assert.equal(await link.getAttribute("href"), url);
+    assert.equal((await api(at, "PUT", { version: 1, title: "Archivos", text: "https://otra.example/" })).status, 200);
+    await page.reload();
+    assert.equal(await page.locator(".ok-known-before a").innerText(), url);
+    assert.equal(await page.locator(".ok-known > .ok-known-text a").count(), 0);
+  });
+
+  open("a question starts beside the client search with its words and keeps its own draft", "dueno", async ({ page, form, named, calm, writes }) => {
+    const bar = page.locator(".ok-cl-known .ok-known-search"), search = bar.getByRole("searchbox");
+    await search.fill("  horarios de verano  ");
+    await named("Preguntar", bar).click();
+    assert.equal(await form.locator("textarea").inputValue(), "horarios de verano");
+    await form.getByRole("radio").first().waitFor();
+    if (await form.getByRole("radio").count() > 1) assert.equal(await form.getByRole("radio", { checked: true }).count(), 0);
+    await form.locator("textarea").fill("¿Cuándo empieza el horario de verano?");
+    await page.keyboard.press("Escape");
+    await form.waitFor({ state: "detached" });
+    await search.fill("otra cosa");
+    await calm();
+    await named("Seguir escribiendo", bar).click();
+    assert.equal(await form.locator("textarea").inputValue(), "¿Cuándo empieza el horario de verano?");
+    assert.equal(writes.filter(url => url.includes("/requests/")).length, 0);
+  });
+
+  open("the folder beside the logo waits for confirmation and its missing cue opens the ordinary draft", "dueno", async ({ page, api, origin, named, calm }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "Huerta de Prueba" })).body;
+    const at = "/api/bff/v1/clients/" + id + "/context/", address = "https://archivos.example/huerta";
+    assert.equal((await api(at + randomUUID(), "PUT", { version: 0, title: "Horario", text: "Abre a las nueve." })).status, 200);
+    await page.goto(origin + "/next/clientes/?cliente=" + id);
+    const cue = named("Escribirlo: Su carpeta"), form = page.locator(".ok-known-new"), folder = page.locator(".ok-cl-top .ok-cl-folder");
+    await cue.click();
+    assert.equal(await form.locator("input").inputValue(), "Su carpeta");
+    await form.locator("textarea").fill(address);
+    await calm();
+    await named("Guardar sin confirmar", form).click();
+    await named("Confirmar: Su carpeta").waitFor();
+    assert.equal(await folder.count(), 0);
+    await calm();
+    await named("Confirmar: Su carpeta").click();
+    assert.equal(await folder.innerText(), "Su carpeta");
+    assert.deepEqual(await folder.evaluate(a => [a.href, a.title, a.target, a.rel]), [address, address, "_blank", "noopener noreferrer"]);
+    assert.equal(await cue.count(), 0);
+    await page.reload();
+    await folder.waitFor();
+    await page.route("**/context", route => route.fulfill({ status: 403, json: {} }));
+    await page.reload();
+    await page.locator("#ok-client-title").waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await folder.count(), 0);
+  });
+
+  open("the new client keeps both drafts and all first steps in place until the next visit after a note", "dueno", async ({ page, api, named, origin, writes, calm }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "Café de la Plazuela" })).body;
+    const at = "/api/bff/v1/clients/" + id;
+    await page.goto(origin + "/next/clientes/?cliente=" + id + "#sin-agente");
+    const start = page.locator(".ok-first"), call = start.locator(".ok-first-call"), write = start.locator(".ok-first-write"), quick = start.locator(".ok-first-quick");
+    await write.waitFor();
+    assert.equal(await start.getByText("Copiar el encargo").count(), 0);
+    const marks = await start.locator(".ok-first-icon").evaluateAll(all => all.map(mark => getComputedStyle(mark).backgroundColor));
+    assert.ok(marks.length && marks.every(colour => colour !== "rgba(0, 0, 0, 0)"), "each application has its square");
+    const list = (await api(at + "/sharing")).body.people;
+    const person = list.find(row => row.editable), button = start.locator("button.ok-first-person").getByText(person.display_name.split(" ")[0], { exact: true });
+    const still = list.filter(row => row.all);
+    assert.equal(await start.locator("div.ok-first-person").getByText("Ve todos los clientes").count(), still.length);
+    await button.dblclick();
+    await named("Deshacer", page.locator(".ok-done")).waitFor();
+    assert.equal((await api(at + "/sharing")).body.people.find(row => row.id === person.id).sees, !person.sees);
+    await calm();
+    await named("Deshacer", page.locator(".ok-done")).click();
+    await page.locator(".ok-first-person[title='" + person.display_name + "'][aria-pressed='" + person.sees + "']").waitFor();
+    assert.equal(writes.filter(path => path === at + "/sharing").length, 2);
+    await call.getByLabel("Su nombre").fill("María Olmo");
+    await call.getByLabel("Su teléfono").fill("655 111 222");
+    await named("Cuándo llamar", start).click();
+    await quick.locator("textarea").fill("Antes de las diez.");
+    await page.reload();
+    assert.equal(await write.locator("textarea").inputValue(), "Antes de las diez.");
+    assert.equal(await call.getByLabel("Su nombre").inputValue(), "María Olmo");
+    await named("Guardar", call).dblclick();
+    await start.locator(".ok-cl-person").getByText("María Olmo").waitFor();
+    assert.equal(await write.locator("textarea").inputValue(), "Antes de las diez.");
+    await page.reload();
+    await start.locator(".ok-cl-person").getByText("María Olmo").waitFor();
+    await named("Guardar", write).dblclick();
+    const saved = page.locator(".ok-known");
+    await saved.getByText("Antes de las diez.").waitFor();
+    assert.equal(await saved.locator("h4").innerText(), "Cuándo llamar");
+    assert.equal((await api(at + "/context")).body.texts[0].confirmed, null);
+    await saved.getByRole("button", { name: /Confirmar/ }).waitFor();
+    await start.getByText("Ya sabemos una cosa de ellos").waitFor();
+    assert.equal(await start.locator(".ok-first-cues").count(), 0);
+    await quick.locator("textarea").fill("Cobran el día veinte.");
+    await calm();
+    await named("Guardar", quick).click();
+    await start.getByText("Ya sabemos dos cosas de ellos").waitFor();
+    assert.equal((await saved.allInnerTexts()).join(" ").split("Cobran el día veinte.").length - 1, 1);
+    await page.reload();
+    await saved.getByText("Antes de las diez.").waitFor();
+    assert.equal(await start.count(), 0);
+    await page.locator(".ok-cl-person").getByText("María Olmo").waitFor();
+  });
+
   open("whoever may see only who the client is reads it once, and who gives the rest; a client with nothing yet says another thing", "dueno", async ({ page, go, api, as }) => {
     const { users } = (await api("/api/admin/people")).body, reader = users.find((one) => one.display_name === "Nora Vidal").id, { version } = (await api("/api/admin/permisos")).body, only = page.locator(".ok-cl-do").getByText("solo puedes ver quién es");
     const none = [["context", "leer"], ["context", "editar"], ["campaigns", "leer"], ["campaigns", "editar"], ["appointments", "leer"], ["appointments", "editar"], ["plane-tasks", "leer"]].map(([app, action]) => ({ kind: "persona", user_id: reader, app, action, clients: [] }));
     assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: none })).status, 200);
     const { id: empty } = (await api("/api/admin/client-registry", "POST", { name: "Taller Sin Nada" })).body;
     await page.goto(`${company.address}/next/clientes/?cliente=${empty}`);
-    await page.getByText("Todavía no hay piezas de este cliente.").waitFor();
+    await page.getByText("Todavía no sabemos nada de ellos").waitFor();
     assert.equal(await only.count(), 0);
     await as("nora");
     await go();

@@ -15,6 +15,7 @@ export default catalogue({
     asked: (who) => `${who} lo pregunta al equipo`, reply: (who) => `Escribe la respuesta para ${who}`, answer: (who) => `Contestar a ${who}`,
     keeps: "Se queda escrito aquí, para el siguiente que lo pregunte.",
   },
+  folder: "Su carpeta",
   who: "Quiénes son", write: "Escribirle", call: (name) => `Llamar a ${name}`, mail: (name) => `Escribir a ${name}`,
   lead: { due: (name, day) => `${name}, para ${day}`, late: (name, day) => `${name}, era para ${day}`, asks: (who, what) => `${who} ${what}`, large: "Verlo en grande", answer: "Contestar", see: "Verlo", open: (app) => `Verlo en ${app}`, others: "También te espera", waits: "Te espera", arrived: "Lo último que ha pasado", rest: (n) => `Ver ${n} más` },
   work: { name: "El trabajo", all: "Todo", going: "En marcha", done: "Terminado", show: "Qué trabajo se ve", none: { going: "No hay nada en marcha.", done: "Todavía no hay nada terminado." },

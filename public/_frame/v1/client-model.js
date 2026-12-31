@@ -3,6 +3,20 @@
 import { displayDate } from "../../display-dates.js";
 import { namedDay, shortDay } from "./work-dates.js";
 import T from "./es-client.js";
+import { noteLinks } from "./note-links.js";
+
+/** Only the last confirmation with this exact title counts, even when it supersedes a working link. */
+export function folderOf(texts) {
+  let latest = null;
+  for (const note of texts) {
+    const one = note.confirmed ? note : note.last_confirmed;
+    if (one?.title === T.folder && one.confirmed?.by?.id && one.confirmed.at &&
+        (!latest || one.confirmed.at >= latest.confirmed.at)) latest = one;
+  }
+  if (!latest?.text?.startsWith("https://")) return null;
+  const { value } = noteLinks(latest.text).next();
+  return value?.start === 0 ? value.href : null;
+}
 
 /** Where the tasks come from: the plan of the portal, or «Tareas» where it is installed. */
 export const TASKS = new Set(["tasks", "app:plane-tasks"]);

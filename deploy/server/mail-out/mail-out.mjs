@@ -5,6 +5,7 @@ import { createCipheriv, createDecipheriv, createHmac, createPublicKey, hkdfSync
 import { readFileSync } from "node:fs";
 import { Failure } from "./failure.mjs";
 import { holds } from "./letter.mjs";
+import { WEEKS } from "./recent.mjs";
 import { isSame, legible, ownPages, turnOf, unanswered } from "./own-page.mjs";
 import { OWN, stampOf } from "./providers.mjs";
 
@@ -16,7 +17,7 @@ const mailAddress = value => typeof value === "string" && value.length <= 254 &&
   && /^[a-z0-9_+-][a-z0-9._+-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value);
 /** One line for a header, that says something. The portal has looked at every character of it. */
 const line = value => typeof value === "string" && value.trim() !== "" && value.length <= 200 && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value);
-export const READS = "mail.written-by@1", REPLY = "mail.reply@1", WRITE = "mail.write@1", HOMES = "mail.home@1";
+export const READS = "mail.written-by@1", REPLY = "mail.reply@1", WRITE = "mail.write@1", HOMES = "mail.home@1", RECENT = "mail.recent@1";
 /** How far back an agent reads, and how many letters each time. The person is told both. */
 export const DAYS = 90, MOST = 10;
 /** The list of what came these days, from anybody and without its text: since the beginning of today, of yesterday, or of six days ago, and how many letters. */
@@ -182,8 +183,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   /** When a day began, so many days ago, in the time zone of the company, which the installer gives to this container. */
   const dayStarts = (ago) => { const at = new Date(now()); return new Date(at.getFullYear(), at.getMonth(), at.getDate() - ago).getTime(); };
   /** Who asks and what, from the portal and while the call goes on: neither the application nor the agent can say another thing. */
-  async function live(pass) {
-    const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
+  async function live(pass, query = "") {
+    const me = await portal("identity/v1/me" + query, { "X-Oiksys-Identity": pass.token });
     if (me?.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version || !UUID.test(me.agents_generation) || pass.exp * 1000 <= now()) no(403, "forbidden");
     return me;
   }
@@ -217,7 +218,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (key === null) throw new Failure("reconnect");
     const same = () => { const current = keep.connection(one.id); return open(one.provider) === provider && current?.state === "connected" && current.since === one.since && current.mailbox === one.mailbox; };
     try {
-      const said = await provider.open({ account: one.address, key, time, signal, has: holds(key, keep.secrets()), may: same, renewing: renewing(one, same), registration: registrationOf(provider, "read") }, work);
+      const said = await provider.open({ account: one.address, key, time, signal, has: holds(key, keep.secrets(one)), may: same, renewing: renewing(one, same), registration: registrationOf(provider, "read") }, work);
       if (!same()) throw new Failure("reconnect");
       pages.heard(one, null);
       return said;
@@ -239,13 +240,45 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (!UUID.test(pass.jti) || used.has(pass.jti)) no(403, "forbidden");
     used.set(pass.jti, pass.exp * 1000);
   }
+  /** One client's last letters in this person's own mailbox. A browser pass may be reused, an agent pass is for one live read only. */
+  async function recent(req, closed) {
+    const pass = passOf(req, application), id = pass.sub, began = performance.now(), agent = pass.canal === "agent";
+    const client = /^\/recent\?client=(cl_[0-9a-hjkmnp-tv-z]{26})$/.exec(req.url)?.[1];
+    if (["herramienta", "intento", "approval", "membership_check"].some(key => Object.hasOwn(pass, key))) no(403, "forbidden");
+    if (agent) {
+      if (pass.operation !== RECENT || !UUID.test(pass.connection_id) || req.url !== "/recent") no(403, "forbidden");
+      once(pass);
+    } else if (pass.canal !== undefined || pass.operation !== undefined || !client) no(403, "forbidden");
+    const query = agent ? "" : "?client=" + client, me = await live(pass, query), target = me.clientes?.[0]?.id;
+    if (!target || me.clientes.length !== 1 || !agent && target !== client || !Array.isArray(me.contacts)) no(403, "forbidden");
+    const one = keep.own(id), empty = status => ({ client: target, status, letters: [] });
+    if (!one) return empty(without(id));
+    if (one.generation !== me.agents_generation) return empty("reconnect");
+    if (!me.contacts.length) return empty("complete");
+    let result;
+    try {
+      charge(id);
+      const { letters, complete } = await roomOf(id, () => inside(one, Math.max(1, Math.round(wait.read - (performance.now() - began))), closed,
+        ({ recent }) => recent({ contacts: me.contacts, since: dayStarts(WEEKS * 7 - 1), now: now() })));
+      const provider = known.get(one.provider);
+      result = { client: target, status: complete ? "complete" : "incomplete", letters: letters.map(({ open, ...row }) => {
+        const href = open ?? provider.web;
+        return { ...row, opens: href ? { href, exact: Boolean(open), program: provider.name } : null };
+      }) };
+    } catch (error) { result = empty(error instanceof Failure ? error.code : "unreachable"); }
+    const after = await live(pass, query);
+    if (after.agents_generation !== me.agents_generation || after.clientes?.[0]?.id !== target || JSON.stringify(after.contacts) !== JSON.stringify(me.contacts)) no(403, "forbidden");
+    const still = keep.own(id);
+    if (still?.id !== one.id || still.since !== one.since || still.generation !== one.generation) return empty("reconnect");
+    return result;
+  }
   async function letters(req, closed) {
     const pass = passOf(req, application), id = pass.sub, began = performance.now(), left = () => Math.max(1, Math.round(wait.read - (performance.now() - began)));
     if (pass.canal !== "agent" || pass.operation !== READS || !UUID.test(pass.connection_id) || !UUID.test(pass.jti) || pass.herramienta !== undefined || pass.intento !== undefined) no(403, "forbidden");
     // One pass reads once.
     once(pass);
     // With `who`, what somebody wrote, with its text. Without it, what came since a day, from anybody. With the two, what that one wrote since then.
-    const me = await live(pass), { who, since } = me.input ?? {}, from = since === undefined ? null : Object.hasOwn(SINCE, since) ? dayStarts(SINCE[since]) : no(403, "forbidden"), most = who === undefined ? LISTED : MOST;
+    const me = await live(pass), { who, since } = me.input ?? {}, from = since === undefined ? null : typeof since === "string" && Object.hasOwn(SINCE, since) ? dayStarts(SINCE[since]) : no(403, "forbidden"), most = who === undefined ? LISTED : MOST;
     if (who === undefined ? from === null : typeof who !== "string" || !who.trim()) no(403, "forbidden");
     const boxes = readable(id, me.agents_generation);
     if (!boxes.length) return { status: without(id), letters: [] };
@@ -616,6 +649,10 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const [me, who] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), person(by)]);
     if (me?.user?.id !== by || me.user.member_type !== "team" || !who.may) no(403, "forbidden");
     const administers = me.capabilities?.manage_people === true, [what, ...rest] = route.slice(api.length).split("/");
+    if (what === "connected" && !rest.length && req.method === "GET") {
+      const own = keep.own(by);
+      return json(200, { connected: Boolean(own && own.generation === who.generation && shown(own).state === "connected") });
+    }
     if (what === "send" && !rest.length) {
       if (!who.sends) no(403, "forbidden");
       await sending(by, who.generation, req.method, left);
@@ -664,6 +701,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       }
       else if (req.url === "/reply" && ["GET", "POST"].includes(req.method)) out = json(200, await letter(req, closed.signal));
       else if (req.url === "/letters" && req.method === "GET") out = json(200, await letters(req, closed.signal));
+      else if (route === "/recent" && req.method === "GET") out = json(200, await recent(req, closed.signal));
       else if (req.url === "/home" && req.method === "GET") out = json(200, await home(req));
       // The installer looks for this answer after a change (oiksys.way-out.v1): nobody without a pass is let in.
       else { passOf(req, application); no(404, "not_found"); }

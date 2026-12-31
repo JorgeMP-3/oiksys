@@ -60,7 +60,28 @@ addEventListener("click", (event) => {
 // What is on its way: whoever loads the page again after a question lets it arrive (`wait`).
 const going = new Set();
 const noted = (doing) => { const over = () => going.delete(doing); going.add(doing); doing.then(over, over); return doing; };
-export const read = (...asked) => noted(get(...asked)).catch(async (error) => {
+// Mi perfil and the first Inicio already ask for the connections. An empty activity log alone would tell us nothing.
+let connections = 0;
+async function markAgent(answer) {
+  const turn = ++connections;
+  const body = await answer.catch(() => null);
+  if (!body || turn !== connections) return;
+  const model = await import("./agents-model.js").catch(() => null);
+  if (!model) return;
+  const view = model.agentsView({ status: 200, body });
+  if (turn !== connections || view.kind !== "ready") return;
+  for (const menu of $$(".ok-agent-menu")) {
+    menu.toggleAttribute("data-ok-unconnected", !view.connected.length);
+    const link = $(".ok-who-menu a", menu);
+    if (link) link.textContent = !view.connected.length && view.may ? T.frame.agentConnect : T.frame.agentMore;
+  }
+}
+function reading(...asked) {
+  const answer = noted(get(...asked));
+  if (asked[0] === "/api/bff/v1/agents") markAgent(answer);
+  return answer;
+}
+export const read = (...asked) => reading(...asked).catch(async (error) => {
   if (error.status === 401 && await ended()) return closed;
   const wait = left + LEAVING - performance.now();
   if (error.status || wait <= 0) throw error;

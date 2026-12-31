@@ -15,6 +15,7 @@ import { momentOf } from "./clients-context.js";
 import { frontOf, lineOf, sourceOf, titleOf } from "./requests.js";
 import { lastOf } from "./talk.js";
 import { talkView } from "./talk-view.js";
+import { unkept } from "./yours.js";
 
 export const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const box = (name, { title, text }, more = nothing) => html`<div class="ok-known-before">${name ? html`<span class="ok-quiet">${name}</span>` : nothing}<b>${title}</b><span class="ok-known-text">${text}</span>${more}</div>`;
@@ -72,10 +73,10 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
   const told = ({ problem, changed }) => (changed ? quiet(Q.kept.above) : problem && !CHANGED.includes(problem) ? problemLine(Q.acted[problem] ?? Q.acted.down) : nothing);
   /** The way to say that a note already answers, under its words. */
   const answersIt = (one, { busy, front }) => html`<span class="ok-known-do">${button({ label: busy === one.id ? Q.kept.approving : Q.known.answers, about: one.title, disabled: Boolean(busy), click: () => answers.approve({ choice: "still_right", text_id: one.id }, front) })}</span>`;
-  function known({ review, may }, state) {
+  function known({ client, review, may }, state) {
     const texts = review?.texts ?? [];
     if (!review) return nothing;
-    if (!texts.length) return quiet(Q.known.none);
+    if (!texts.length) return quiet(isCompany(client.name) ? Q.known.office : Q.known.none);
     return html`<section class="ok-block-of" aria-labelledby="ok-already"><header><h3 id="ok-already">${Q.known.name}</h3></header>
       ${texts.map((one) => box("", one, may.approve.still_right ? answersIt(one, state) : nothing))}
       ${may.draft ? nothing : quiet(Q.known.only)}</section>`;
@@ -108,7 +109,7 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
   /** What will be kept, word by word, whose it is, who will read it and what is already there: all of it before the button. */
   function drafted(request, state) {
     const { client, draft, drafted_by: author, drafted_at: at, drafted_program: program, may: could, review } = request, said = Boolean(request.messages?.length);
-    const { busy, place, front, changed } = state, may = changed ? NOTHING : could, several = review?.texts.length > 0 && may.approve.replaces;
+    const { busy, place, front, changed } = state, own = answers.half(request.id), may = changed ? NOTHING : could, several = review?.texts.length > 0 && may.approve.replaces;
     // With the very words of the note that it comes from there is nothing to write, nor to choose.
     const already = !changed && place?.choice === "still_right" ? sourceOf(request) : null, approving = busy === "approving" || Boolean(already && busy === already.id);
     const office = inPage && !said && isCompany(client.name);
@@ -116,14 +117,14 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
     if (office && reviewId !== draft.id) { reviewId = draft.id; readyAt = performance.now() + 500; }
     const answer = office ? Client.office.answer(callsOf([whoOf(request.asked_by)])(whoOf(request.asked_by))) : Q.kept.approve;
     const note = several && !already ? sourceOf(request) : null, source = from(client, draft.source, note ? html`<div class="ok-kept-note"><p class="ok-known-text">${Q.kept.now} ${note.text}</p>${may.approve.still_right ? answersIt(note, state) : nothing}</div>` : nothing);
-    const simple = office && !changed && !draft.source && !program && author?.id === me && place?.choice === "new" && may.approve.new && review;
+    const simple = office && !own && !changed && !draft.source && !program && author?.id === me && place?.choice === "new" && may.approve.new && review;
     const change = () => {
       answers.write(front, null, Boolean(simple));
       if (simple) document.querySelector(".ok-office-reply input")?.focus();
     };
     const acts = [
       (may.approve.new || may.approve.replaces) && button({ label: said ? (approving ? L.kept.approving : L.kept.approve) : approving ? Q.kept.approving : answer, variant: "primary", disabled: Boolean(busy), click: ({ target }) => { if (office && performance.now() < readyAt) return; answers.approve(undefined, front); if (several && !place) shows(target); } }),
-      may.draft && button({ label: answers.half(answers.state().id) ? Q.resume : said ? L.change : Q.kept.change, disabled: Boolean(busy), click: change }),
+      may.draft && button({ label: said ? L.change : Q.kept.change, disabled: Boolean(busy), click: change }),
       may.discard && button({ label: busy === "discarding" ? Q.kept.discarding : Q.kept.discard, variant: "quiet", disabled: Boolean(busy), click: () => askDiscard(draft, front) }),
       talk.opens(request, state, "quiet"),
     ].filter(Boolean);
@@ -141,11 +142,18 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
         <div class="ok-kept-text"><b>${draft.title}</b><p class="ok-known-text">${draft.text}</p></div>
         ${quiet(author?.id === me ? Q.kept.yours(when(at), program) : Q.kept.wrote(whoOf(author), when(at), program))}
         ${source}
-        ${review ? html`<p>${Q.kept.where(client.name, review.readers)}${office ? " " + Client.office.keeps : nothing}</p>` : nothing}`, rest = html`
-      ${already ? html`<p>${Q.kept.already(already.title)}</p>` : several ? placed(request, may.approve, state) : known({ review, may: { ...may, draft: true } }, state)}
+        ${review ? html`<p>${Q.kept.where(client.name, review.readers)}${office ? " " + Client.office.keeps : nothing}</p>` : nothing}`, rest = own ? mine(request, state, own) : html`
+      ${already ? html`<p>${Q.kept.already(already.title)}</p>` : several ? placed(request, may.approve, state) : known({ client, review, may: { ...may, draft: true } }, state)}
       ${could.approve.new || could.approve.replaces ? nothing : quiet(Q.kept.stuck)}
       ${/* What is wrong goes with the buttons, which stay in sight in the sheet of Inicio (home.css). */ acts.length ? html`<div class="ok-known-do">${told(state)}${acts}</div>` : told(state)}`;
     return said ? html`<section class="ok-talk-paper is-kept" aria-labelledby="ok-kept">${kept}${rest}</section>` : html`<section class="ok-kept" aria-labelledby="ok-kept">${kept}</section>${rest}`;
+  }
+  /** They have half written another answer, in this page or in another one. The one that there is waits until they say what becomes of theirs. */
+  function mine(request, state, own) {
+    const { busy, front, changed } = state, doing = Boolean(busy);
+    return html`<section class="ok-known-before" id="ok-yours" aria-label=${Q.mine.name}><span class="ok-quiet">${Q.mine.name}</span>${own.title.trim() ? html`<b>${own.title}</b>` : nothing}${own.text.trim() ? html`<span class="ok-known-text">${own.text}</span>` : nothing}</section>
+      ${unkept(answers.unkept(request.id), () => answers.keep(request.id))}${told(state)}
+      <div class="ok-known-do">${request.may.draft && !changed ? button({ label: Q.resume, variant: "primary", disabled: doing, click: () => answers.write(front) }) : nothing}${button({ label: Q.mine.drop, variant: "quiet", disabled: doing, click: () => answers.drop() })}</div>`;
   }
   const askDiscard = (draft, front) => ask({ title: Q.discard.title, text: Q.discard.text, body: (shut) => html`${box("", draft)}${askEnd(shut, button({ label: Q.discard.yes, variant: "primary", click: () => { shut(); answers.discard(front); } }))}` });
   function waiting(request, state) {
@@ -200,6 +208,7 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
       ${problem ? saidIn(problem.kind === "draft" ? (request.drafted_by?.id !== me ? Q.problems.draft(whoOf(request.drafted_by)) : request.drafted_program ? Q.problems.draft(Q.agent) : Q.problems.own) : wordsOf(Q.problems[problem.kind] ?? Q.problems.down, problem.over), CHANGED.includes(problem.kind)) : nothing}
       ${problem?.kind === "draft" && request?.draft ? box("", request.draft, changed ? html`<span class="ok-known-do">${button({ label: Q.kept.read, click: () => answers.accept(frontOf(request)) })}</span>` : nothing) : nothing}
       <p class="ok-quiet">${request ? Q.form.about : nothing} ${Q.form.keeps}</p>
+      ${unkept(answers.unkept(answers.state().id), () => answers.keep(answers.state().id))}
       <div class="ok-ask-end">${button({ label: T.close, click: shut })}${request ? button({ label: saving ? Q.form.looking : Q.form.look, type: "submit", variant: "primary", disabled: saving || changed }) : nothing}</div>
     </form>`;
   }
@@ -302,7 +311,12 @@ export function askingView({ asking, me = "", name = "", timeZone, people, nameO
   }
   return { under, own, talks, first, office: officeQuestions(asking, here, people, when), waits: (client) => { const { waiting, talks: all } = asking.of(client); return waiting.length + all.length > 0; }, follow: () => { form(); lookAt(asking.eyes()); here.follow(); watch(); },
     /** `first`: there is nothing else to do there. With nobody else to answer there is no button, but for what was already half written. */
-    button: (client, first = false, words = "") => asking.alone(client) && !asking.half(client) ? null : button({ label: asking.half(client) ? Q.resume : words ? Client.office.ask : asking.of(client).waiting.length + asking.of(client).talks.length ? Q.ask.more : Q.ask.open, variant: first ? "primary" : undefined, click: () => asking.ask(client, words) }),
+    button: (client, first = false, words = "", label = null) => {
+      if (asking.alone(client) && !asking.half(client)) return null;
+      const { waiting, talks } = asking.of(client);
+      return button({ label: asking.half(client) ? Q.resume : label ?? (waiting.length + talks.length ? Q.ask.more : Q.ask.open),
+        variant: first ? "primary" : undefined, click: () => asking.ask(client, words) });
+    },
     /** Said where they would press, before they write: that nobody else can answer, and how it is solved. */
     alone: (client) => !asking.alone(client) ? nothing : html`<details class="ok-known-alone"><summary>${Q.alone.name}</summary>${quiet(alone(client))}${administration ? linkButton({ label: Q.alone.open, href: administration }) : nothing}</details>` };
 }
@@ -325,6 +339,7 @@ function officeQuestions(asking, here, people, when) {
         @keydown=${(event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing && matchMedia("(hover: hover)").matches) send(event); }}></textarea>
       ${button({ label: busy ? Q.form.looking : html`${Q.form.look}<kbd aria-hidden="true">${t.enter}</kbd>`, type: "submit", variant: "primary", disabled: Boolean(busy), keys: "Enter" })}
       <p>${t.keeps}</p>
+      ${unkept(answers.unkept(id), () => answers.keep(id))}
     </form>`;
   }
   return (client) => {

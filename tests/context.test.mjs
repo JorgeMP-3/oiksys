@@ -18,6 +18,7 @@ const PAYS = { title: "Cómo paga", text: "A 30 días, por transferencia." }, LA
 const company = t => invented(t, { names: NAMES, guests: [GUEST] });
 const ALL = ["clientes.leer", "context.leer", "context.editar", "context.confirmar"], READS = ALL.slice(0, 2);
 const refused = ({ status, body }) => [status, body.error?.code ?? body.error];
+const colleagues = (f, id, client) => f.as(id, "GET", `/api/bff/v1/clients/${client}/colleagues`);
 const without = ({ may, ...text }) => text;
 
 test("the story: Luis writes and confirms, Marta and her agent read the same, and both stop on the very next request", async t => {
@@ -64,6 +65,15 @@ test("who else sees a client: its colleagues of now by name, apart who administe
   for (const id of [READER, OTHER, LEFT, NAMELESS, ADDRESS]) await give(person(id), [bakery]);
   await give(person(WITHOUT_TEXTS), [bakery], [["clientes", "leer"]]);
   const seen = async (id, client = bakery) => { const { status, body } = await f.agent(id, client); return status === 200 ? body.seen_by : [status, body]; };
+  async function checkPage(ids) {
+    const { status, body } = await colleagues(f, READER, bakery);
+    assert.equal(status, 200);
+    const names = { ...NAMES, [LISTED]: "Álex Admin", [SEES_ALL]: "Marta Roble", [LEFT]: "Iria Sefue" };
+    assert.deepEqual({ ...body, people: body.people.sort((a, b) => a.id.localeCompare(b.id)) }, {
+      schema_version: "oiksys.client-colleagues.v1", client_id: bakery, people: ids.sort().map(id => ({ id, name: names[id] })), unnamed: 2,
+    }, "the same readers, with no role or identifier of someone without a usable name");
+  }
+  await checkPage([LISTED, OTHER, LEFT, OWNER, SEES_ALL]);
   assert.deepEqual(await seen(READER), { names: ["Álex Admin", "Ana Olmo", "Iria Sefue"], administer: ["Luis Pardo", "Marta Roble"], more: 2 }, "neither who asks, nor a guest, nor who does not read what is known of it");
   assert.doesNotMatch(JSON.stringify((await f.agent(READER, bakery)).body), /olga@|Hugo|Clara|00000000/, "no address, no identifier and nobody who does not see it");
   assert.deepEqual((await seen(OTHER)).names, ["Álex Admin", "Iria Sefue", "Marta Gil"]);
@@ -71,6 +81,8 @@ test("who else sees a client: its colleagues of now by name, apart who administe
   await f.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [LEFT]);
   await give(person(OTHER), []);
   assert.deepEqual(await seen(READER), { names: ["Álex Admin"], administer: ["Luis Pardo", "Marta Roble"], more: 2 });
+  await checkPage([LISTED, OWNER, SEES_ALL]);
+  assert.deepEqual([refused(await colleagues(f, OTHER, bakery)), refused(await colleagues(f, GUEST, bakery)), refused(await colleagues(f, WITHOUT_TEXTS, bakery))], [[404, "not_found"], [403, "forbidden"], [403, "forbidden"]]);
   const not = [404, { error: { code: "not_found" } }];
   assert.deepEqual([await seen(OTHER), await seen(READER, hidden), await seen(READER, MISSING), await seen(WITHOUT_TEXTS)], [not, not, not, [403, { error: { code: "forbidden" } }]]);
   assert.deepEqual(await seen(SEES_ALL, hidden), { names: [], administer: ["Luis Pardo"], more: 0 });
@@ -78,7 +90,8 @@ test("who else sees a client: its colleagues of now by name, apart who administe
   await give(person(OTHER), [bakery]);
   await f.db.run("DELETE FROM role_assignments WHERE user_id=$1", [SEES_ALL]);
   assert.deepEqual(await seen(READER), { names: ["Álex Admin", "Ana Olmo"], administer: ["Luis Pardo"], more: 2 });
-  // Only of one client, and only to an agent: neither the list of clients nor the page has them.
+  await checkPage([LISTED, OTHER, OWNER]);
+  // The list of clients and the portal's read of the texts stay as they were.
   assert.deepEqual([Object.keys((await f.agent(READER, null)).body), Object.keys((await f.page(READER, bakery)).body).includes("seen_by")], [["schema_version", "clients"], false]);
 });
 
@@ -124,7 +137,7 @@ test("who may: each permission alone, an owner without them, a guest, and a clie
   assert.equal((await f.write(OTHER, archived, randomUUID(), 0)).status, 200);
   assert.equal((await f.as(OWNER, "PATCH", "/api/admin/client-registry/" + archived, { version: 1, state: "archived" })).status, 200);
   for (const one of [hidden, archived, MISSING, "cl_no"]) {
-    for (const got of [await f.page(OTHER, one), await f.write(OTHER, one, randomUUID(), 0), await f.confirm(OTHER, one, own, 1), await f.remove(OTHER, one, own, 1), await f.agent(OTHER, one)])
+    for (const got of [await f.page(OTHER, one), await f.write(OTHER, one, randomUUID(), 0), await f.confirm(OTHER, one, own, 1), await f.remove(OTHER, one, own, 1), await f.agent(OTHER, one), await colleagues(f, OTHER, one)])
       assert.deepEqual([got.status, got.body], [404, { error: { code: "not_found" } }], one);
   }
 });
@@ -132,6 +145,7 @@ test("who may: each permission alone, an owner without them, a guest, and a clie
 test("the agent of somebody who left, of an earlier generation or without the door reads nothing", async t => {
   const f = await company(t), bakery = await f.client("Panadería Calamiga");
   await f.give(READER, bakery, ...READS);
+  assert.deepEqual((await colleagues(f, READER, bakery)).body, { schema_version: "oiksys.client-colleagues.v1", client_id: bakery, people: [], unnamed: 0 });
   assert.equal((await f.agent(READER, bakery)).status, 200);
   assert.deepEqual(refused(await f.agent(READER, bakery, { agents_generation: randomUUID() })), [403, "connection_over"]);
   const { version } = (await f.as(OWNER, "GET", "/api/admin/permisos")).body;

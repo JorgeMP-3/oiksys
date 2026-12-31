@@ -214,18 +214,33 @@ needs what the table above says to read, and also `mcp · leer`.
 `"seen_by": {"names": ["Bea Soto"], "administer": ["Jorge Lino", "Marta Roble"], "more": 0}`
 
 - **The active people of the team with `clientes · leer` and `context · leer` on that client,** without whoever asks: the same ones that the portal counts in «Lo leerán las 4
-  personas que llevan este cliente». **It is told only to one of them.** For anybody else the client is not there, and neither is this.
+  personas que llevan este cliente». Whoever is only [`prepared`](oiksys-invitaciones-v1.md#invitations) counts from the moment that they are invited. **It is told only
+  to one of them.** For anybody else the client is not there, and neither is this.
 - **It is who sees it, not who is in charge of it.** OikSys does not know that, so nothing that comes out of here says «lo lleva»: a text of the client may.
 - `administer` has whoever sees it only because they administer and see every client. Somebody who administers and was given this client by its name is in `names`.
 - Only names, in the order of the alphabet, and 20 at most. `more` is how many there are besides, with whoever has no name that can be shown. Never an identifier, an address or a role.
 - It is of this moment, from the same snapshot as the texts. Who had it before is not kept for this, and nobody is told when it changes. The record of the read is the one of the client,
   and does not say which colleagues were named.
-- [The refusal of a task](oiksys-proposals-v1.md#whom-they-can-name-instead) takes the names from the same place, `colleagues()` of `src/requests.mjs`. A page does not have it:
+- [The refusal of a task](oiksys-proposals-v1.md#whom-they-can-name-instead) takes the names from the same place, `colleagues()` of `src/requests.mjs`.
   [`my-team`](oiksys-bff-my-team-v1.md) goes on being what a tool gets.
-- To know it, the permissions of everybody are read. What each one may do is kept until a permission, a role, a person or a client changes, and that is looked at in the same snapshot as
+- To know it, the permissions of everybody are read. What each one may do is kept until a permission, a role, a person or a client changes, or somebody prepared is invited, and that is looked at in the same snapshot as
   the texts, so the answer is always the one of that moment. Three of these reads go at once, with [the questions](oiksys-requests-v1.md), and the rest wait for their turn.
 
 (T, `tests/context.test.mjs`.)
+
+#### On a client page
+
+`GET /api/bff/v1/clients/{client}/colleagues` returns the complete list from the same `colleagues()` rule, in its own snapshot.
+It takes a portal team session and both reads above. It has no parameters. A hidden, archived or unknown client gives 404,
+a guest or someone who sees the client without its texts gets 403, and a failed read gives no list.
+
+```json
+{ "schema_version": "oiksys.client-colleagues.v1", "client_id": "cl_…", "people": [{ "id": "<uuid>", "name": "Bea Soto" }], "unnamed": 1 }
+```
+
+The identifier is for [the photograph](oiksys-bff-people-v1.md) and for matching work already on the page. No address, role or
+administration flag. The people without a name that can be shown are counted only in `unnamed`. Only a successful read with
+an empty `people` and zero `unnamed` means the person is the sole reader. No change to the response with the texts.
 
 ### What the agent gets
 

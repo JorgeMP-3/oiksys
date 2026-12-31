@@ -91,8 +91,9 @@ Three answers to three letters are told apart in the page at a glance, and an ag
 | [A new task for somebody](oiksys-proposals-v1.md#giving-somebody-a-task) | «Una tarea para Luis Prado: «Enviar el presupuesto»», and in `prepared` «Poner una tarea a Luis Prado» is `what`, and its title, `about` | By when, and for which client, while it waits | |
 | A new letter to a contact | «Correo para Inés Lumbre, de Obrador Lumbre» | The subject that the agent gave it, and how it begins | |
 
-- **What its person corrected is only theirs.** The yes keeps whether the words are still the ones that the agent prepared, `own`, beside them. If one has changed, how it begins and the subject of a new letter are not told any more, not even if the yes is taken back, and `says` is how it ended and by which program. Who it is for, and the subject of the letter that is answered, stay.
+- **What its person corrected is only theirs.** The yes keeps whether the words are still the ones that the agent prepared, `own`, beside them. If one has changed, how it begins and the subject of a new letter are not told any more, and `says` is how it ended and by which program. Who it is for, and the subject of the letter that is answered, stay.
   Of [the change of a client whose title or text its person corrected](oiksys-proposals-v1.md#words-that-its-person-can-correct) who it is for stays too, and there is no `about`. An agent can notice that they are missing, and not what they are. Of a yes from before this was kept, they are not told either. Nor when its person presses «Entendido» while Inicio is being read: what is not known to be of the agent is not said.
+  **Of what they have corrected and not sent it hears nothing:** neither the words, nor that there are some. It is told its own ones, as before, also when a yes with others is taken back, because it is its own ones that [the change has again](oiksys-unsent-v1.md) (T, `tests/agent-home.test.mjs`).
 - One that is discarded or expires keeps no words, and the page has no row of it: only what kind of change it was, and that its person said no or that its time was over.
 
 ## What nobody may notice

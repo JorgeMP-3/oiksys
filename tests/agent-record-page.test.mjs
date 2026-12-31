@@ -91,7 +91,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
     await openOn(t, { browser, context, origin: f.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async ({ page, origin }) => {
       await page.goto(origin + "/equipo/?ver=registro");
       const list = page.locator(".ok-list-area"), rows = list.locator(".ok-rec-asked li"), whose = list.locator(".ok-rec-read tbody th .ok-rec-who > span:last-child");
-      await list.getByRole("button", { name: "Lo que hacen los agentes" }).click();
+      await list.getByRole("button", { name: "Qué ha hecho cada agente" }).click();
       await rows.nth(4).waitFor();
       assert.match(flat(await list.locator(".ok-rec-lead").innerText()), /La propuso el agente de Mateo Lino Mateo Lino dijo que sí/);
       assert.deepEqual((await whose.locator("button").allInnerTexts()).map(flat), ["El agente de Mateo Lino", "El agente de Lucía Roble"]);

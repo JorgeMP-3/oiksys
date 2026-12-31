@@ -47,11 +47,12 @@ test("every icon the frame asks for has its own drawing", async () => {
   assert.equal(new Set(pages).size, pages.length);
 });
 
-test("a page that has no place of its own at the foot of a phone is under «Aplicaciones», and what the person has under their face marks its own", () => {
-  const one = id => ({ id, label: id, href: `/${id}/`, icon: "home" }), page = { person: { name: "Ana", role: "" }, menu: [], data: { catalogue: [{ id: "pages", items: [one("home"), one("clients")] }] }, foot: [one("all"), one("help")] };
+test("on a phone applications light Aplicaciones and the pages under the face mark only their own link", () => {
+  const one = id => ({ id, label: id, href: `/${id}/`, icon: "home" }), page = { person: { name: "Ana", role: "" }, menu: [], data: { catalogue: [{ id: "pages", items: [one("home"), one("clients")] }] }, foot: [one("all"), one("help"), one("administration")] };
   const marked = current => Array.from(writeFrame(`<body data-ok-current="${current}"><!--ok:foot-->|<!--ok:tabs-->`, page).matchAll(/href="([^"]+)"[^>]* aria-current="page"/g), found => found[1]);
-  assert.deepEqual([marked("clients"), marked("help"), marked("perfil")], [["/clients/"], ["/help/", "/all/"], ["/all/"]]);
-  for (const id of ["guias", "conexiones"]) assert.deepEqual(marked(id), ["/help/", "/all/"], "Ayuda opens it, and it is under it");
+  assert.deepEqual([marked("clients"), marked("help"), marked("perfil"), marked("administration")], [["/clients/"], ["/help/"], [], ["/administration/"]]);
+  for (const id of ["all", "appointments", "campaigns", "plane-tasks"]) assert.deepEqual(marked(id), ["/all/"]);
+  for (const id of ["guias", "conexiones"]) assert.deepEqual(marked(id), ["/help/"], "Ayuda opens it, and it is under it");
 });
 
 test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {

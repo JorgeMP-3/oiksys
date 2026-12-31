@@ -176,7 +176,8 @@ the hour of an agent is the one of what is of a client, and an agent that only d
 - **The page of a client, under «Lo que sabemos»:** the last time that an agent of whoever looks read it, with the first route and `?client=`,
   and a link to all of it. It says «lo que había aquí», because the text may have changed since, and «miró aquí» when there is none now.
   With nothing read, or for whoever may not read the texts, it says nothing. When it cannot be read, it says so.
-- **Administración → «Registro» → «Lo que hacen los agentes»:** apart from what people change. Whose agent it is leads to that one alone, with
+- **Administración → «Registro» → «Qué ha hecho cada agente»** opens `?ver=registro&abre=agentes`. The Registro tab returns to
+  [changes by people](oiksys-team-v1.md#the-log-get-apiadminaudit-oiksysauditv1). The agent's name opens `abre=agentes:<id>`, with
   what the [connector](oiksys-agent-connections-v1.md) knows of it: what it may do, since when, when it came in last and how it is disconnected. It is asked for with `?agent=`, so more of its own fits. With the door for the agents closed, it is there while there is something to show.
 
 **Time deletes nothing** of these tables. The thirty days are only what is shown.

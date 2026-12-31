@@ -127,6 +127,7 @@
 .ok-agent-menu .ok-who-menu li:not(:has(time)) { display: block; }
 .ok-agent-menu .ok-who-menu time { color: var(--ok-fg-2); font: 500 0.875rem / 1.6 var(--ok-font-num); }
 .ok-agent-menu .is-agent { position: relative; display: grid; place-items: center; width: 1.625rem; height: 1.625rem; background: var(--ok-accent); color: var(--ok-on-accent); }
+.ok-work .ok-agent-menu[data-ok-unconnected] .is-agent { background: transparent; color: var(--crown-name, var(--ok-fg-2)); box-shadow: inset 0 0 0 2px var(--crown-name, var(--ok-fg-3)); }
 .ok-topbar-own.is-agent > svg { height: 72%; fill: currentColor; }
 .ok-topbar-face { position: absolute; right: -0.3125rem; bottom: -0.3125rem; display: grid; place-items: center; width: 0.875rem; height: 0.875rem; border-radius: 50%; overflow: hidden; background: var(--ok-surface-2); color: var(--ok-fg); box-shadow: 0 0 0 2px var(--ok-topbar-me-ground, var(--ok-bg)); font: 700 0.5rem / 1 var(--ok-font); }
 .ok-topbar-face > img { width: 100%; height: 100%; object-fit: cover; }
@@ -137,9 +138,16 @@
 @media (max-width: 59.99rem) {
   .ok-crown { min-height: calc(4rem + env(safe-area-inset-top)); padding-inline: 1.25rem 1rem; }
   .ok-work .ok-crown summary .ok-avatar { width: 2.375rem; height: 2.375rem; }
-  .ok-crown .ok-agent-menu .is-agent { width: 2rem; height: 2rem; }
+  /* The same mark as hero-whole on the desktop, only where the phone header shares that ground. */
+  .ok-work:is([data-ok-current="all"], [data-ok-current="perfil"]:not([data-ok-open]), :has(.is-directory, .ok-office)) .ok-crown { --ok-topbar-me-ground: var(--ok-hero); --crown-piece: var(--ok-hero-piece-apps); --crown-ink: var(--ok-hero); --crown-name: var(--ok-on-hero); }
+  .ok-work .ok-crown > .ok-brand .ok-brand-company { color: var(--crown-name, var(--ok-fg-3)); }
+  .ok-crown .ok-agent-menu .is-agent { width: 2rem; height: 2rem; background: var(--crown-piece, var(--ok-accent)); color: var(--crown-ink, var(--ok-on-accent)); }
   .ok-who-menu { top: calc(100% + 0.625rem); }
   [data-ok-arrived]:not(:empty) { position: absolute; top: 0; right: 0; padding: 0.125rem 0.25rem; background: var(--ok-accent); color: var(--ok-on-accent); font: 700 0.6875rem / 1 var(--ok-font-num); }
+}
+
+@media (max-width: 51.24rem) {
+  .ok-work:has(.ok-first) .ok-crown { --ok-topbar-me-ground: var(--ok-hero); --crown-piece: var(--ok-hero-piece-apps); --crown-ink: var(--ok-hero); --crown-name: var(--ok-on-hero); }
 }
 
 /* Each word takes its own width and an equal share of the space left. */
@@ -286,6 +294,7 @@
   .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own:not(.is-agent):hover { background: color-mix(in srgb, var(--ok-on-hero) 16%, transparent); }
   .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own[aria-current]::after { background: var(--ok-topbar-line); }
   .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own.is-agent { background: var(--ok-hero-piece-apps); color: var(--ok-hero); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-agent-menu[data-ok-unconnected] .is-agent { color: var(--ok-on-hero); box-shadow: inset 0 0 0 2px currentColor; }
   .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-me :is(.ok-topbar-own, summary):focus-visible { outline-color: var(--ok-on-hero); }
 }
 @media (min-width: 60rem) and (max-width: 85rem) {
@@ -669,6 +678,12 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-message-to { display: flex; align-items: center; gap: 0.625rem; }
 .ok-work .ok-message-to .ok-face { background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); }
 .ok-message-from { margin-block: 1rem 0; font-weight: 700; }
+/* Whose the words are, with the way back (yours.js): in the line of the name of its box, that does not grow for it. On a phone it has its own. */
+.ok-field-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
+.ok-yours { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.4; }
+.ok-yours > button { padding: 0; border: 0; background: none; color: var(--ok-link); font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.ok-yours > button:disabled { opacity: 0.45; cursor: default; }
+@media (pointer: coarse) { .ok-yours > button { min-height: 2.75rem; } }
 .ok-message-from + .ok-field, .ok-message-from + .ok-panel-text { margin-block-start: 0; }
 .ok-mail-reply textarea.ok-input { field-sizing: content; min-height: 7rem; width: 100%; max-height: none; }
 .ok-mail-reply textarea.ok-input.is-line { min-height: 0; resize: none; }

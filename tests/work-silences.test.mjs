@@ -58,12 +58,12 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
   open("Administración: without the names of the clients, a permission says how many they are, and not their references", "/equipo/?rol=admin&equipo=ok", async ({ page }) => {
     await silence(page, ["/api/admin/client-registry"]);
     await page.locator(".adm-row .ok-row-main", { hasText: "Bea Ejemplo" }).click();
-    await page.locator(".ok-panel .ok-todos", { hasText: "Ver, de 3 clientes" }).first().waitFor();
-    assert.doesNotMatch(await page.locator(".ok-panel").innerText(), /cl_/);
+    await page.locator(".adp-its", { hasText: "No se ha podido leer la lista de clientes. Bea ve tres." }).waitFor();
+    assert.doesNotMatch(await page.locator("[data-ok-admin]").innerText(), /cl_/);
   });
 
   open("Mi perfil: what somebody can see", "/next/perfil/?ver=permisos&rol=admin", async ({ page }) => {
-    const answers = await silence(page, ["/api/bff/v1/my-clients", "/api/bff/v1/my-permissions"]);
+    const answers = await silence(page, ["/api/bff/v1/my-clients", "/api/bff/v1/profile-permissions"]);
     await page.locator(".ok-panel .ok-problem", { hasText: "No se ha podido leer ahora: tus clientes y lo que puedes hacer en cada aplicación." }).waitFor();
     assert.equal(await seen(page, ".ok-panel .ok-problem").count(), 1);
     await answers();

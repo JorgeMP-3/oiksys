@@ -72,7 +72,7 @@ test("a message for a program of outside says where it goes, and what others wro
 function page(answer, after, first = waiting()) {
   let rows = rowsOf(first), fresh = 0;
   const sent = [], left = [], waits = [];
-  const home = { find: (key) => rows.find((row) => row.key === key) ?? null, load: async () => { rows = after ? rowsOf(after) : rows; }, finished: (key, what) => { left.push([key, what]); rows = []; }, fresh: () => { fresh++; }, state: () => ({ sources: { changes: { rows } } }) };
+  const home = { find: (key) => rows.find((row) => row.key === key) ?? null, rename: (key, words) => { rows = rows.map((row) => (row.key === key ? { ...row, ...words } : row)); }, load: async () => { rows = after ? rowsOf(after) : rows; }, finished: (key, what) => { left.push([key, what]); rows = []; }, fresh: () => { fresh++; }, state: () => ({ sources: { changes: { rows } } }) };
   const changes = createChanges({ home, send: async (url, body) => { sent.push([url, body]); if (!answer) throw new Error("down"); return answer; }, wait: (run, ms) => { waits.push([run, ms]); return waits.length; }, now: () => 5 });
   return { changes, sent, left, waits, row: () => rows[0], turn: (next) => { after = next; }, fresh: () => fresh };
 }

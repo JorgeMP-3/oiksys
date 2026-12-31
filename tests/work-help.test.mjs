@@ -63,7 +63,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-panel .ok-wait").waitFor();
       assert.equal(await gone.count(), 0);
       letGo();
-      await page.locator(".ok-panel-title", { hasText: "Ordenar tu menú" }).waitFor();
+      await page.locator(".ok-panel-title", { hasText: "Consultar tus permisos" }).waitFor();
       // One that never existed says so at once. When the session cannot be read, nobody knows whether this one is for them.
       await page.goto(new URL("/next/guias/?abrir=nada", page.url()).href);
       await gone.waitFor();
@@ -74,12 +74,12 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await gone.count(), 0);
       await page.unroute(session);
       await page.locator(".ok-panel").getByRole("button", { name: "Reintentar" }).click();
-      await page.locator(".ok-panel-title", { hasText: "Ordenar tu menú" }).waitFor();
+      await page.locator(".ok-panel-title", { hasText: "Consultar tus permisos" }).waitFor();
     });
 
     open("while the session has not said whose some answers are, the list says that it is not whole, and a search does not say that there is nothing", "/next/guias/", async ({ page }) => {
       let letGo;
-      const held = new Promise((done) => { letGo = done; }), nothing = page.getByText("Nada con esas palabras"), area = page.locator(".ok-list-area"), menu = row(page, "Ordenar tu menú"), session = "**/auth/session";
+      const held = new Promise((done) => { letGo = done; }), nothing = page.getByText("Nada con esas palabras"), area = page.locator(".ok-list-area"), menu = row(page, "Consultar tus permisos"), session = "**/auth/session";
       await page.route(session, async (route) => { await held; await route.continue(); });
       await page.goto(new URL("/next/guias/", page.url()).href);
       await row(page, "Ponerlo en claro o en oscuro").waitFor();
@@ -322,7 +322,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await go("/next/guias/?tipo=incidencias");
       await panel(page).locator(".ok-panel-title", { hasText: "Contar un problema y seguirlo" }).waitFor();
       assert.equal(new URL(page.url()).search, "?abrir=problema");
-      const menu = row(page, "Ordenar tu menú"), all = async (views) => { change("/auth/session", ({ views: before, ...own }) => ({ ...own, ...(views ? { views } : {}) })); await go("/next/guias/"); await page.locator(".ok-list-area:not([aria-busy])").waitFor(); };
+      const menu = row(page, "Consultar tus permisos"), all = async (views) => { change("/auth/session", ({ views: before, ...own }) => ({ ...own, ...(views ? { views } : {}) })); await go("/next/guias/"); await page.locator(".ok-list-area:not([aria-busy])").waitFor(); };
       await all(true);
       await menu.waitFor();
       await all(false);

@@ -373,7 +373,7 @@ test("Mi perfil: the theme and the mode are chosen in Aspecto, not in the bar of
   const page = await f.request("/next/perfil/", await f.signIn(ANA));
   assert.equal(page.status, 200);
   const served = await page.text();
-  assert.match(served, /data-ok-profile="[^"]*&quot;themes&quot;:\[&quot;oiksys&quot;,&quot;company&quot;\]/);
+  assert.doesNotMatch(served, /data-ok-profile="[^"]*&quot;themes&quot;/);
   assert.doesNotMatch(served.slice(served.indexOf('<aside class="ok-rail"'), served.indexOf("</aside>")), /data-ok-(theme|mode)-set/);
   // Its script is versioned, with each import fixed to what it loads; every change it sends goes through send() of
   // work-frame.js, which adds the CSRF header.

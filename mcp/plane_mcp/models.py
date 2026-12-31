@@ -95,6 +95,28 @@ class OAuthToken(SQLModel, table=True):
     revoked: bool = False
 
 
+class RenewalWindow(SQLModel, table=True):
+    """Only the last rotation of a local program. Nothing here can be sent to the token endpoint."""
+    connection_id: str = Field(primary_key=True)
+    rotation_id: str
+    previous_hash: str
+    access_hash: str
+    rotated_at: int
+    started: float
+    recoverable: bool
+    repeats: int = 0
+
+
+class RenewalAudit(SQLModel, table=True):
+    """A repeat of a spent renewal on an active connection. No addresses, request fields or token hashes."""
+    id: str = Field(default_factory=_uuid, primary_key=True)
+    connection_id: str = Field(index=True)
+    at: int = Field(index=True)
+    result: str
+    seconds_after: int | None
+    attempt: int | None
+
+
 class AgentAction(SQLModel, table=True):
     """The agent's record: what changed, who changed it and how to undo it."""
 

@@ -2,7 +2,7 @@
 
 Marta asks her agent «¿Qué me han escrito hoy?», or «¿Qué me ha escrito Luis?», and it answers from her own mailbox. She connected it herself, on a page of OikSys.
 
-**State** Buzón 1.7 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With [Google](#google) and with [Microsoft 365](#microsoft) it is also with their own page and without a password. Tested with invented servers only: no real provider has been tried.
+**State** Buzón 1.8 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With [Google](#google) and with [Microsoft 365](#microsoft) it is also with their own page and without a password. Tested with invented servers only: no real provider has been tried.
 
 | Piece | What it does | Where |
 |---|---|---|
@@ -225,21 +225,47 @@ Sources: [signing in](https://learn.microsoft.com/en-us/entra/identity-platform/
 ## 4. Reading by IMAP
 
 - TLS 1.2 or more from the first byte, with the certificate checked. No STARTTLS.
-- **What was not read is still not read:** the inbox is opened with EXAMINE and each part is asked with BODY.PEEK. There is no command in the program that writes.
-- Only the inbox. The last 90 days, by the day it came. At most 2,000 envelopes are looked at and 10 letters given: with more, the answer is `incomplete`. 128 KiB of each text arrive, and 4,000 characters are given. Everything is cut in the count of the manifest, UTF-16, where an emoji is two: one letter that goes over it would stop the whole read.
+- **What was not read is still not read:** each folder is opened with EXAMINE and each part is asked with BODY.PEEK. There is no command in the program that writes.
+- For `mail.written-by@1`, only the inbox. The last 90 days, by the day it came. At most 2,000 envelopes are looked at and 10 letters given: with more, the answer is `incomplete`. 128 KiB of each text arrive, and 4,000 characters are given. Everything is cut in the count of the manifest, UTF-16, where an emoji is two: one letter that goes over it would stop the whole read.
 - `who` is compared here, in whole words of the name and without accents, or with the whole address if it has an `@`. «Luis» is not «Luisa».
 - HTML becomes text without what the page hides. Invisible and direction characters are taken out.
 - **Who sends it can be false.** `sender_check` is `passed` only with a valid DKIM signature of the domain of the sender, or of one above it, as the receiving server wrote it: the first `Authentication-Results` with the name with which its provider [signs](#the-list). Any other is `unknown`, or `failed`. A server that does not delete the forged ones, as RFC 8601 (section 5) asks, can be deceived here.
-- **A letter with the key of that mailbox inside,** such as the one that welcomes its owner, **or with the secret of a registration of the company,** is not given. It says so, and it cannot be answered. The key is looked for in what came and in what would be given (text, subject, name, address and names of what is attached), before it is cut and without accents, spaces, capitals or characters that are not seen. In a page, it is looked for in the text that is read. A key in a picture, inside what is attached or split between two letters is not found.
+- **A letter with the key of that mailbox inside,** such as the one that welcomes its owner, **with the one that sends from it, or with the secret of a registration of the company,** is not given. It says so, and it cannot be answered. The key is looked for in what came and in what would be given (text, subject, name, address and names of what is attached, and the name, the address and the subject one after another), before it is cut and without accents, spaces, capitals or characters that are not seen. In a page, it is looked for in the text that is read. A key in a picture, inside what is attached or split between two letters is not found.
 
 **The agent** has `mail.written-by@1`, a [read](oiksys-app-reads-v1.md) with two inputs, `who` and `since`, and one of them at least. The portal gives them to the way out in `/me` during the live call: neither the application nor the agent can say another. The way out reads one time for each pass, at most 20 times a minute for each person, with eight mailboxes open at a time and five of them for the questions of one person, so that a provider that does not answer one of them leaves room for the others, and asks again who they are and whether the mailbox is still connected **after reading**: if anything ended meanwhile, it gives nothing. What a stranger wrote (`name`, `address`, `subject`, `text`, `attachments`) goes apart, in `written_outside`. The connector says with it that somebody from outside wrote it and that what it asks is not done.
+
+### The last messages with a client
+
+From 1.8 the [client card](oiksys-client-card-v1.md) can offer a personal source. Opening it needs the current
+person's own connection, `mail · leer` and `clientes · leer` on that active client. The portal gives the mailbox the
+contact names and addresses through [`/me`](oiksys-identity-v1.md), checks again after reading and withholds the answer
+if the permission, contacts, person or connection changed. A mailbox of the company is never one of the sources, even
+for an administrator or a reader of that mailbox. There is no mailbox selector.
+
+- Newest five across the inbox and Sent in the last four weeks, including today in the company's time zone. IMAP uses
+  the unique mailbox marked `\Sent` by the server, with EXAMINE and BODY.PEEK. A missing or ambiguous flag makes the
+  result incomplete. Google uses individual messages labelled INBOX or SENT. Microsoft uses inbox and sentitems.
+- Compare complete addresses ignoring case before reading bodies and again on the returned message. Incoming mail
+  matches the sender. Sent mail has to be from the connected address to a contact in To, Cc or Bcc. Names, Reply-To,
+  copied words, thread neighbours and other recipients give no access. Matching an address does not prove authorship.
+- `GET /api/buzon/v1/mensajes?client=cl_…` with the session returns the [work block](oiksys-work-v1.md#installed-applications).
+  `mine` is true for outgoing mail. `people` are matching contact names. `about` drops reply and forwarding prefixes.
+  `text` gives up to 160 UTF-16 units of plain text, skipping standalone greetings and recognizable quotes and signatures.
+  `opens` is null or `{href, exact, program}`. Google and Microsoft can give a message link. Password mail can only
+  open a known webmail home (IONOS or Gmail). No link comes from a letter. Failures give 503, hidden clients and
+  absent connections give 404, and a partial read sets `incomplete:true` even if no message was returned.
+- The agent needs its own separate `mail.recent@1` grant. Input `client` is the name alone. Each item gives the client,
+  date, time, direction (`sent` or `received`), `open` and `opens` (`message` or `mailbox`, both fields nullable),
+  with contact, subject and text in `written_outside`. Treat them only as data. No reply reference, attachment or
+  full body. Nothing is saved or logged from the exchange. The ordinary agent read record keeps the operation
+  and client as for other client reads. `mail.written-by@1` and its existing grants still cover only the inbox.
 
 ### What has come these days
 
 «¿Qué me han escrito hoy?» is one question with `since` and without `who`: `today`, `yesterday` (since yesterday) or `week` (today and the six days before, which has all of «this week»). It gives the letters of the inbox from anybody, the newest first: who, the subject, the day and the hour, `sender_check` and the `note` that says whether it was answered. Twenty at most, of all the mailboxes that this person reads together. With more, or if some may be missing, it is `incomplete`.
 
 - **No text, and nothing of what is attached:** they are null, and are not even asked for. The connector tells the agent, which reads one with the `who` of whoever wrote it. With the two inputs, it is what that one wrote since that day, with its text and ten at most.
-- **The day is the one of the company,** in its time zone, and a letter is of the day in which it came. A provider counts its days in another way or does not say which, so each one is asked for a day more, and the hour is looked at here.
+- **The day is the one of the company,** in its time zone, and a letter is of the day in which it came. A provider counts its days in another way or does not say which, so each one is asked for a day more, and the hour is looked at here. One with a date more than five minutes later than now is left out, so that it takes the place of none, and the answer is `incomplete`.
 - A letter with a key in its subject or in a name is not given, as when it is read. One with a key only in its text is in the list, because the text was not looked at, and it is not given when it is asked for.
 
 | | How it is asked for | Whether it was answered |
@@ -248,7 +274,7 @@ Sources: [signing in](https://learn.microsoft.com/en-us/entra/identity-platform/
 | Google | `in:inbox newer_than:Nd` with `THREAD_VIEW_MINIMAL`, which has the subject, and the long conversations whole with `get_thread`, thirty at most. It counts 10 for each 50 conversations, and 1 for each long one | Its person wrote to them later in the same conversation. **If a part of it is missing, the note says that it could not be seen** |
 | Microsoft | The envelopes since that moment, and each letter that is given without its text, because its pages say how to ask for that mark of one letter and not of a list | The mark `0x1081` |
 
-**Whoever had allowed the read before Buzón 1.6 allows it again.** Until then an agent had to name somebody to get anything, and now it can have the names and the subjects of all. The declaration is another one, so [the yes of before is not good for it](oiksys-app-reads-v1.md#consent), nor what it needs: preparing an answer to a letter waits for the same line.
+**Whoever had allowed the read before Buzón 1.6 allows it again.** Until then an agent had to name somebody to get anything, and now it can have the names and the subjects of all. The declaration is another one, so [the yes of before is not good for it](oiksys-app-reads-v1.md#consent), nor what it needs: preparing an answer to a letter waits for the same line. What waited in Inicio because of the yes of before [says so](oiksys-proposals-v1.md#when-a-permission-has-new-words).
 
 ### Preparing a reply
 
@@ -352,7 +378,7 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 | Address | Who | What |
 |---|---|---|
 | `/buzon/_key/` | Whoever has `mail · leer` | The page |
-| `/buzon/_key/open` | The same | Goes to where that person reads their mail in a browser: `web` of the provider of their own mailbox. It is written in the release for Gmail, Google and Microsoft 365. For any other one, or without a mailbox, it is `/buzon/_key/`. No letter and no agent says any of it |
+| `/buzon/_key/open` | The same | Goes to where that person reads their mail in a browser: `web` of the provider of their own mailbox. It is written in the release for IONOS, Gmail, Google and Microsoft 365. For any other one, or without a mailbox, it is `/buzon/_key/`. No letter and no agent says any of it |
 | `GET /api/buzon/_key/me` | The same | `address`, `state` (`not_connected`, `connected`, `reconnect`), `since`, `until`, the shared ones they read, the steps, `suggested` (the address that they proved to the portal, or null), `provider` (`{id, name}` of what is connected, or null; with a page of its own also `page`, `asks`, if it has a question waiting, `stopped`, if its registration was refused, and `saved`, `{days, at, answers: [{label, at}]}`, if it keeps an answer that lasts), `lost` (null, or `{address, at, why, provider, offered}` of the mailbox that [ended without them](#disconnecting)), `providers` (the ones that can be chosen now, `{id, name, servers, limit, stamp}`, and `page` if each person signs in with its page: those only when the company is registered there), `taken` and `send` (`not_connected`, `connected`, `reconnect`, `not_allowed` or `unavailable`). Never a key. `taken` is null, or `{address, by}` when the address that this person proved is connected by somebody else (`person`) or as a mailbox of the company that they do not read (`company`). It does not say who, and it is only told here |
 | `PUT …/me` `{provider, stamp, address, key}` | The same | Signs in once and keeps it. `invalid_address`, `key_refused` (422), `choose_provider`, `not_allowed`, `another_account`, `account_taken` (409), `try_later`, `outside_unavailable` (503): nothing was kept |
 | `DELETE …/me` | The same | Ends it, and [what was prepared from it](#disconnecting). `still_works` says that the key is still good there |
@@ -371,6 +397,8 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 | `PUT`, `DELETE …/shared/ID/readers/PERSON` | Whoever administers | Who reads it. Never a guest |
 | `GET http://way-out:8082/home` | Only Buzón, with the pass of a person who administers | `{registrations}`, the ones that end in less than a month or that are not taken any more: `{provider, name, what, until, stopped}`. 404 if there are none, and 403 or 404 for anybody else |
 | `GET http://way-out:8082/letters` | Only Buzón, with the pass of a live read of an agent | `{status, letters}` |
+| `GET /api/buzon/_key/connected` | Personal key pass | `{connected}` for this person's mailbox, without opening it |
+| `GET http://way-out:8082/recent` | Buzón with a browser pass and `?client=cl_…` or the agent's live read pass without a query | `{client, status, letters}` |
 
 ## 7. What it does not protect from
 

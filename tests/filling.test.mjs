@@ -346,10 +346,15 @@ test("nobody is asked anything while they are only prepared", async (t) => {
   const requests = new RequestStore(one.db, one.permissions, new ContextStore(one.db, one.permissions, one.now), one.permissions.editable, one.now), { id } = await one.registry.create(OWNER, { name: "Óptica Sol" }, yes);
   await one.permissions.write(one.db, OWNER, ["leer", "editar", "confirmar"].map((action) => ({ kind: "rol", subject: "member", app: "context", action, clients: "*" })), {}, {}, []);
   const areas = async () => (await requests.areasFor({ id: OWNER }, id)).areas.map((area) => [area.name, area.people.map((who) => who.display_name)]);
+  // Whom an agent can name: the team is kept in memory, and inviting somebody changes no permission.
+  const colleagues = async () => (await one.permissions.snapshot((tx) => requests.colleagues(tx, OWNER, id))).map((who) => who.name).sort();
   await one.fill(lists(null, ANA + "Bea Gil;bea@taller.test;Equipo;Óptica Sol\n"));
-  assert.deepEqual(await areas(), []);
-  await one.filling.invite((await one.filling.waiting()).map((row) => row.id));
-  assert.deepEqual(await areas(), [["Equipo", ["Ana López", "Bea Gil"]]]);
+  assert.deepEqual([await areas(), await colleagues()], [[], []]);
+  const [ana, bea] = (await one.filling.waiting()).map((row) => row.id);
+  await one.filling.invite([ana]);
+  assert.deepEqual([(await areas())[0]?.[1], await colleagues()], [["Ana López"], ["Ana López"]]);
+  await one.filling.invite([bea]);
+  assert.deepEqual([await areas(), await colleagues()], [[["Equipo", ["Ana López", "Bea Gil"]]], ["Ana López", "Bea Gil"]]);
 });
 
 test("the line of the list says which client somebody gets, also when another one of OikSys has that name", async (t) => {

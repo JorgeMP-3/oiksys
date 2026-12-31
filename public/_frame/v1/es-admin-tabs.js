@@ -1,6 +1,6 @@
 import { catalogue } from "./client-words.js";
 
-const count = n => ["Ninguna", "Una", "Dos", "Tres", "Cuatro", "Cinco", "Seis"][n] ?? String(n);
+const count = n => ["Ninguna", "Una", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez"][n] ?? String(n);
 export default catalogue({
   search: "Plane, Luis, citas…", filter: "Buscar una aplicación o un responsable", manual: "A mano",
   ifLeaving: "Si alguien se va, se lo quita", closed: names => names + ", en el momento",
@@ -14,15 +14,26 @@ export default catalogue({
   later: "El cambio vale para las próximas bajas. Las que ya están abiertas siguen a cargo de la misma persona.",
   text: "Escribir un nombre o un equipo", saved: "Guardado para las próximas bajas.", removed: "Enlace quitado.",
   stale: "Ha cambiado la lista o la persona. Revisa los datos antes de volver a guardar.",
-  on: "También entran los agentes", off: "Parada para los agentes", allAgents: "Qué ha hecho cada uno", connected: "Conectados",
-  ended: "Cortados", of: name => "El de " + name, last: when => "Entró " + when,
-  allowed: names => "Los agentes pueden entrar en " + names, stopped: names => "Ningún agente entra en " + names,
+  on: "También entran los agentes", off: "Parada para los agentes", allAgents: "Qué ha hecho cada uno", connections: n => n === 1 ? "Uno conectado" : count(n) + " conectados",
+  details: "Qué pueden hacer y cómo se desconectan",
+  ended: "Cortados", showEnded: n => "Ver los " + n, of: name => "El de " + name, last: when => "Entró " + when,
+  allowed: (n, names) => "Los agentes entran en " + (n > 3 ? count(n).toLowerCase() + " sitios" : names), stopped: names => "Ningún agente entra en " + names,
   none: "No hay programas para los agentes", stop: name => "Parar " + name + " para todos los agentes",
   resume: name => "Volver a dejarles " + name, stoppedBy: (name, when) => name + " lo paró " + when, stoppedAt: when => "Parado " + when,
-  agentsLose: name => "Si lo paras, ningún agente entra en " + name, unfinished: "Ni termina lo que tenga a medias",
+  agentsLose: "Si paras uno, ningún agente entra en él", unfinished: "Ni termina lo que tenga a medias",
   stays: "Las personas lo siguen usando", same: "Para ellas no cambia nada", wait: "Lo que ya habían propuesto espera",
   expiry: "Se puede descartar. A las 24 horas de pedirlo, caduca.", hours: "24 h", waits: "Espera",
   neither: names => names.join(" ni en "), grants: "Cada agente usa solo lo que le deja su persona.",
+  operations: {
+    "plane-tasks": "Ven las tareas de su persona y preparan cambios",
+    appointments: "Buscan citas y preparan nuevas o cambios",
+    campaigns: "Buscan piezas y ven cuáles esperan",
+    mail: "Leen lo que te han escrito y preparan respuestas",
+    slack: "Leen un canal y preparan mensajes",
+    telegram: "Preparan mensajes para el equipo",
+    oiksys: "Buscan lo mismo que encuentra su persona",
+    "oiksys-home": "Leen lo que espera a su persona",
+  },
   edit: "Editar el enlace", unknownConfig: "No se ha podido leer el estado de los programas.",
   mineStop: when => "Lo paraste " + when, programOff: "Parado para los agentes", noDoor: "Esta empresa no tiene conexiones de agentes personales disponibles.",
 });

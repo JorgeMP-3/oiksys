@@ -27,9 +27,10 @@ const nameOf = (address) => new URL(address).hostname, placeOf = (address, sign 
  * One that is reached by IMAP and SMTP. Another way of signing in, with its own page and its own keys, is another function that gives the same (google.mjs).
  * `tie`: what its keys are tied to (keep.mjs), so that one does not open for any other server.
  */
-function byPassword({ id, was = null, name, read, send, signs, spaces = true, web = null, accepted = false }, { tie = `${read} ${send}`, sends, tls }) {
+function byPassword({ id, was = null, name, read, send, signs, spaces = true, accepted = false }, { tie = `${read} ${send}`, sends, tls }) {
   const { hostname: host, port } = new URL(send);
-  return { id, was, name, web, accepted, tie, servers: [...new Set([nameOf(read), host])], tidy: (key) => (spaces ? key : key.replace(/\s+/gu, "")),
+  const web = { "imap.ionos.es": "https://mail.ionos.es/", "imap.gmail.com": "https://mail.google.com/mail/" }[nameOf(read)];
+  return { id, was, name, accepted, tie, web, servers: [...new Set([nameOf(read), host])], tidy: (key) => (spaces ? key : key.replace(/\s+/gu, "")),
     ...imap({ address: read, receiver: signs, tls }), send: sends ? smtp({ host, port: Number(port) || 465, tls }) : null };
 }
 /**

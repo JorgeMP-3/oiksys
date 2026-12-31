@@ -156,8 +156,9 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
     try { await navigator.clipboard.writeText(P.missing.sentence(nameOf(client))); copied = client; } catch { copied = null; }
     proposed.tell();
   }
-  function missing(client) {
+  function missing(client, extra) {
     const { kind, missing: ids = [], waiting = [], keeps } = proposed.of(client), names = ids.map((id) => TITLES.get(id)).filter(Boolean);
+    if (extra) names.push(extra);
     if (kind !== "ready" || !names.length) return nothing;
     return html`<section class="ok-pt-lacks" aria-labelledby="ok-pt-lacks">
       <h4 id="ok-pt-lacks">${P.missing.title}</h4>
@@ -206,5 +207,5 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
     event.preventDefault();
     go(true);
   });
-  return { wholeTeam: (client) => proposed.of(client).wholeTeam === true, stage, list, here, going, missing, follow, deciding, waits: (client) => Boolean(proposed.of(client).waiting?.length) };
+  return { review: () => go(true), wholeTeam: (client) => proposed.of(client).wholeTeam === true, stage, list, here, going, missing, follow, deciding, waits: (client) => Boolean(proposed.of(client).waiting?.length) };
 }

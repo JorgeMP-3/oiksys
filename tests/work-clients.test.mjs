@@ -231,7 +231,7 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await top(), y, "nothing moves under a finger");
       await page.mouse.up();
       if (wide) {
-        await page.locator(".ok-directory-say h1", { hasText: "Panadería Calamiga" }).waitFor();
+        await page.locator(".ok-directory-say h2", { hasText: "Panadería Calamiga" }).waitFor();
         await page.locator("[data-visit]").click();
       }
       await page.locator("#ok-client-title").getByText("Panadería Calamiga").waitFor();

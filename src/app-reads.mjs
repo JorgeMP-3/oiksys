@@ -1,5 +1,5 @@
 // Reads by the agent of a person. Neither end of the call takes an address from the agent.
-import { LETTERS, REPLY } from "./mail-reply.mjs";
+import { LETTERS, RECENT, REPLY, mailContacts } from "./mail-reply.mjs";
 import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
 import { OURS, programs, programState, requireProgram } from "./agent-programs.mjs";
@@ -75,6 +75,7 @@ export class AppReads {
   home = null; // Inicio, for an agent (agent-home.mjs).
   left = null; // What an agent leaves there for its person (left-waiting.mjs).
   granting = new Set(); // Pending PUTs in this portal, registered before even looking up the session.
+  rewording = async () => {}; // What waits because of the words that a line had before (proposals.mjs), where agents prepare changes.
 
   constructor({ context, agents, signer, fetchImpl, noun = () => null }) {
     Object.assign(this, { context, agents, signer, fetchImpl, noun });
@@ -128,7 +129,7 @@ export class AppReads {
       return (one, may) => choices.flatMap(op => {
         const allowed = grants.some(g => g.connection_id === one.id && g.generation === one.agents_generation && g.stamp === op.stamp);
         const readsProgram = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op);
-        return allowed || readsProgram && mayPropose(who, op, one) ? [{ id: op.id, purpose: op.purpose, stamp: op.stamp, allowed,
+        return allowed || readsProgram && mayPropose(who, op, one) ? [{ id: op.id, app: programs.get(op.dueno).label, purpose: op.purpose, stamp: op.stamp, allowed,
           ...(readsProgram && disabled.has(op.dueno) ? { disabled: programs.get(op.dueno).label } : {}),
           ...(op.tipo === "accion" ? { proposal: true } : {}) }] : [];
       });
@@ -167,7 +168,10 @@ export class AppReads {
       [clientes.filter(id => open.has(id))]);
     if (given.client !== undefined) {
       // The same names as to prepare a change. Of nobody, of two or not theirs is one answer. Here the read itself is allowed, so it can be told from what is not.
-      return [clientCalled(rows, given.client, { part: true }) ?? fail(404, "not_found", { reason: "no_client" })];
+      const client = clientCalled(rows, given.client, { part: true }) ?? fail(404, "not_found", { reason: "no_client" });
+      // The contacts are part of the live authorization version too, but never of the read record.
+      if (op.id === RECENT) client.contacts = await mailContacts(tx, client.id);
+      return [client];
     }
     return rows.map(row => ({ ...row, project: proyectos?.[row.id] ?? null }));
   }
@@ -175,7 +179,8 @@ export class AppReads {
   async consent(personId, attempt, allow) {
     const { id, stamp } = attempt;
     const choices = attempt.proposal ? [...this.actions.values()] : this.readable;
-    const op = choices.find(one => one.stamp === stamp) ?? hidden();
+    // What its person takes off is taken off also from a page that was open while the application changed: that line has other words now, and the consent to the ones of before is still kept.
+    const op = choices.find(one => one.stamp === stamp) ?? (allow ? hidden() : null);
     const person = await personId() ?? fail(403, "forbidden");
     if (!allow) {
       for (const pending of this.granting) {
@@ -190,13 +195,15 @@ export class AppReads {
     return this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
       if (!one) {
-        await tx.run("DELETE FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND stamp=$3", [person, id, stamp]);
+        const gone = await tx.run("DELETE FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND stamp=$3", [person, id, stamp]);
+        if (!op && !gone) hidden();
       } else {
         const who = await this.holder(tx, { ...one, connection_id: id });
         // Once we own the lock a later DELETE must follow this write. A completed one already marked it.
         if (withdrawn.has(person) || !permitted(who, op) || !mayPropose(who, op, one)) hidden();
         // A changed definition or a new connection generation must get a new id. A waiting
-        // change remembers both grant ids and must not survive a fresh consent.
+        // change remembers both grant ids and must not survive a fresh consent. Its person is told why.
+        await this.rewording(tx, person, [one]);
         await tx.run(`DELETE FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND operation=$3
           AND (generation<>$4 OR stamp<>$5)`, [person, id, op.id, one.agents_generation, stamp]);
         await tx.run(`INSERT INTO oiksys_app_read_grants (person_id, connection_id, generation, operation, stamp, at)
@@ -247,6 +254,7 @@ export class AppReads {
       // Of whom, since when or of which place the person asks. The program hears it from here, and neither from the agent nor in an address.
       ...(call.asks ? { input: call.asks } : asked.length ? { input: Object.fromEntries(asked.map(name => [name, call.given[name]])) } : {}),
       ...(ofCompany ? { capabilities: { manage_people: manages } } : {}),
+      ...(call.op.id === RECENT ? { contacts: clients[0].contacts } : {}),
       agents_generation: call.given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
   }

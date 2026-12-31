@@ -308,6 +308,7 @@ The other writes can be sent twice too, and the permission is asked first:
 | 409 `draft_changed`, `context_changed`, `already_answered` | As above |
 | 409 `already_sent` | It was to be thrown away only if it had not been sent, and it has. Nothing is erased |
 | 409 `conversation_changed` | Somebody wrote since what they had in front. Nothing is said, seen or approved |
+| 409 `corrected` | What would be sent is what their agent prepared, a question or a message, and that person has written other words over it, or an answer would be approved over another one that they have half written: [`oiksys-unsent-v1`](oiksys-unsent-v1.md). It may be from another page. Nothing is sent or approved, and the page shows them theirs. `still_right` is not refused |
 | 409 `not_sent` | The question itself has not been sent, so there is nobody to talk to |
 | 409 `different_message`, `message_gone` | As above |
 | 409 `conversation_full` | It has 40 messages |
@@ -376,8 +377,8 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 - **The note that the answer comes from is not in that line.** [`draft.source`](#the-source-of-a-draft) is in sight with its words, as they are now, and with
   «Esto ya lo contesta», which answers with it as it is, `still_right`, so that the same is not written twice. If the words of the draft are the very
   words of that note, «Aprobar» sends `still_right` too, and the page says that nothing is written again. With any other words it does not decide that they say the same.
-- **A question that their agent prepared is sent from Inicio too,** in a panel of its own with «Enviar», «Cambiar» and «Descartar». What is half corrected stays in that tab, and what «Enviar» sends from the panel
-  is what the panel says. If it was sent or thrown away from another place, the page says that it does not wait any more.
+- **A question that their agent prepared is sent from Inicio too,** in a panel of its own with «Enviar», «Cambiar» and «Descartar». What they have corrected is there when they come back,
+  [in any page of theirs](oiksys-unsent-v1.md): the panel says that it is theirs, lets them go back to the one of their agent, and what «Enviar» sends from it is what it says. If it was sent or thrown away from another place, the page says that it does not wait any more.
 - **The conversation has no page of its own.** It is read and written where its question is: in that panel, for the two sides, and in the page of the client, before what is known, because what is agreed ends there. The
   area sees there also the ones that wait for who asked. The first one that waits for them is open, and of the others there is the last thing said.
 - **It says whose turn it is, in words:** «Te toca a ti» or «Le toca a …». People are called by their first name, unless two of that conversation have the same one.
@@ -388,7 +389,7 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 - **Whoever asked is told in «Avisos»,** for seven days since it was answered. It counts as read when it has been in sight,
   not when the page of the client opens with it further down. That it has been read is noted in that browser only, so
   another one says it again. In the page of the client, the text says which question of theirs it answers, those same days.
-- **Nothing is sent again by itself.** What is half written stays in that tab, and when no answer came the page says that it is not known
+- **Nothing is sent again by itself.** What is half written over a question that is there, its answer or a message in it, is there [in any page of theirs](oiksys-unsent-v1.md), and a question that they are asking stays in that tab. When no answer came the page says that it is not known
   whether it was kept: pressing again repeats nothing. If a question that did arrive was withdrawn since, the page says so, and pressing again asks another one.
 - **Withdrawing reads the question before it deletes it.** If it has just been answered, nothing is withdrawn: the page says that it has an answer, and shows it. When it is not found,
   the page asks whether they still read that client before it says that it was withdrawn: if somebody took the client away from them, the question is still there, and nothing says the contrary.
@@ -402,7 +403,7 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 - **A form that is open stays** until whoever writes closes it, with their words and with what became of the question, also when it no longer waits for them.
 - **When the question is out of their reach** (`403` or `404` on reading it), of what they had read nothing stays, also with something half written: not the client, who asked, the
   question, what was said or the words that the form began with. What they had touched stays, in the row, in the panel and in the form, until they
-  close it, and in that tab. If they can read it again, it goes on where it was. The same for a question that their agent prepared.
+  close it, and in that tab. The server does not give it to them meanwhile. If they can read it again, it goes on where it was. The same for a question that their agent prepared.
 - **Opening a question answers nothing.** On a phone it takes the place of the list, so the second of two quick presses in the same
   place does nothing when a question has just opened or closed.
 

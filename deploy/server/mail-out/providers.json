@@ -1,4 +1,4 @@
 [
   { "id": "ionos", "name": "IONOS", "read": "imaps://imap.ionos.es", "send": "smtps://smtp.ionos.es", "signs": null },
-  { "id": "gmail", "name": "Gmail", "read": "imaps://imap.gmail.com", "send": "smtps://smtp.gmail.com", "signs": null, "spaces": false, "web": "https://mail.google.com/" }
+  { "id": "gmail", "name": "Gmail", "read": "imaps://imap.gmail.com", "send": "smtps://smtp.gmail.com", "signs": null, "spaces": false }
 ]

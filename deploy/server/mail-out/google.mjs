@@ -2,8 +2,9 @@
 // a password (providers.mjs), with a page of its own. It reads and sends by the door that Google has made for agents, with four of its actions and no other.
 import { Failure } from "./failure.mjs";
 import { DENY, doorOf } from "./google-door.mjs";
-import { askedOf, isFrom, lineOf, readable } from "./letter.mjs";
+import { AHEAD, askedOf, headed, isFrom, lineOf, readable } from "./letter.mjs";
 import { pageOf } from "./sign-in.mjs";
+import { preview, recentOf } from "./recent.mjs";
 
 const DAY = 86400_000, SCOPE = "https://www.googleapis.com/auth/";
 /** Where it goes, from the pages of Google, and nowhere else. The first one is only opened by the browser of the person. */
@@ -115,6 +116,23 @@ export function google({ id = "google", name = "Google", sends, accepted = false
         }
       }
       return work({
+        /** Search by folder and day only. A matching thread may also contain mail of other people or other folders. */
+        async recent(options) {
+          const complete = await gather(`{in:inbox in:sent} newer_than:${Math.ceil((now() - options.since) / DAY) + 1}d`, every);
+          const envelope = one => ({
+            id: one.id, at: atOf(one), sent: has(one, "SENT"), from: one.sender,
+            to: ["toRecipients", "ccRecipients", "bccRecipients"].flatMap(key => one[key] ?? []),
+          });
+          const included = one => (has(one, "INBOX") || has(one, "SENT")) && !["DRAFT", "SPAM", "TRASH"].some(label => has(one, label));
+          const candidates = [...threads.values()].flatMap(messages => messages.filter(included).map(envelope));
+          return recentOf({ ...options, account, has: found }, candidates, complete, async ({ id }) => {
+            const one = await contentOf(id);
+            if (one.id !== id || !included(one)) throw new Failure("gone");
+            const html = Boolean(!one.plaintextBody?.trim() && one.htmlBody);
+            const open = typeof one.viewUrl === "string" && one.viewUrl.length <= 2048 && /^https:\/\/mail\.google\.com\/mail\//.test(one.viewUrl) ? one.viewUrl : null;
+            return { ...envelope(one), ...preview({ content: String((html ? one.htmlBody : one.plaintextBody) ?? ""), html, cut: one.cut, subject: one.subject, open }, bytes, found) };
+          });
+        },
         /** Which letters are from `who` in these days, the newest first. `complete`: there are no more. */
         async search({ who, days, most: wanted }) {
           const query = queryOf(who, days), since = now() - days * DAY, letters = [];
@@ -129,13 +147,14 @@ export function google({ id = "google", name = "Google", sends, accepted = false
         async list({ since, most: wanted }) {
           // Its pages do not say where one of its days begins: it is asked for one more, and the hour is looked at here.
           const complete = await gather(`in:inbox newer_than:${Math.ceil((now() - since) / DAY) + 1}d`, every, "MINIMAL");
-          const found = [...threads].flatMap(([thread, messages]) => messages.filter((one) => has(one, "INBOX")).map((one) => ({ one, thread, at: atOf(one) }))).filter(({ at }) => at >= since).sort((a, b) => b.at - a.at);
+          const all = [...threads].flatMap(([thread, messages]) => messages.filter((one) => has(one, "INBOX")).map((one) => ({ one, thread, at: atOf(one) }))), latest = now() + AHEAD;
+          const found = all.filter(({ at }) => at >= since && at <= latest).sort((a, b) => b.at - a.at);
           const letters = found.slice(0, wanted).map(({ one, thread, at }) => {
             const from = senderOf(one), letter = { ref: { thread, message: String(one.id) }, conversation: thread, at: new Date(at).toISOString() };
-            if (filled([one.subject, from.name, from.address])) return { ...letter, secret: true };
+            if (filled(headed(from, one.subject))) return { ...letter, secret: true };
             return { ...letter, ...sentBy(from), subject: lineOf(one.subject, 300), text: null, attachments: [], message: String(one.id), answered: answeredIn(thread, threads.get(thread), at, from.address) };
           });
-          return { letters, complete: complete && found.length <= wanted };
+          return { letters, complete: complete && found.length <= wanted && all.every(({ at }) => at <= latest) };
         },
         /** One letter, whole but for what is attached. It is `gone` if it is not in the inbox any more. */
         async read(ref, reply = false) {
@@ -148,7 +167,7 @@ export function google({ id = "google", name = "Google", sends, accepted = false
           const files = listOf(said.attachments).map(({ filename }) => filename), html = !said.plaintextBody?.trim() && said.htmlBody, body = Buffer.from(String((html ? said.htmlBody : said.plaintextBody) ?? ""));
           const text = body.length ? readable(body.subarray(0, bytes), { type: html ? "text/html" : "text/plain", charset: "utf-8", truncated: body.length > bytes || Boolean(said.cut), has: found }) : null;
           // As in any other mail: one with the key of this mailbox inside is not given to anybody.
-          if (body.length && !text || filled([said.subject, from.name, from.address, ...files, said.plaintextBody, said.htmlBody])) return { ...letter, secret: true };
+          if (body.length && !text || filled([...headed(from, said.subject), ...files, said.plaintextBody, said.htmlBody])) return { ...letter, secret: true };
           return { ...letter, ...sentBy(from), subject: lineOf(said.subject, 300), text, attachments: files.map((one) => lineOf(one, 120) ?? "sin nombre"), message: ref.message, answered: answeredIn(ref.thread, around, at, from.address),
             ...(reply ? { thread: { conversation: ref.thread } } : {}) };
         },

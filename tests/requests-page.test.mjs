@@ -389,7 +389,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await opens(desk, QUESTION);
     await writes(desk, "La encargada.");
     const one = "/api/bff/v1/requests/" + new URL(desk.url()).searchParams.get("abre").split(":")[1], kept = panel(desk).locator(".ok-kept-text p"), read = button(panel(desk), "He leído el cambio"), approve = button(panel(desk), "Aprobar");
-    desk.on("request", (own) => own.method() !== "GET" && sent.push(own.method()));
+    // What she has half written is kept for her as she writes (docs/contracts/oiksys-unsent-v1.md): that is not sending it.
+    desk.on("request", (own) => own.method() !== "GET" && !own.url().endsWith("/api/bff/v1/unsent") && sent.push(own.method()));
     // From another place, while this page looks at it; and the page reads again by itself, as on coming back to its tab. It ends when the page has
     // what came: a finger that is lifted before that approves what was in front, and it is the server that refuses it.
     let wrote = "";
@@ -543,7 +544,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const waits = async () => (await other.api("/api/bff/v1/requests")).body.to_answer.filter(({ question }) => ASKED.includes(question));
     for (const { id, question } of await waits()) assert.equal((await other.api(`/api/bff/v1/requests/${id}/draft`, "PUT", { draft_id: null, title: question.slice(1, -1), text: "El lunes." })).status, 200);
     // Only these questions wait for her, so that when one goes the other one leads, and after that one nothing does: a text that another walk has left without confirming would.
-    await desk.route((url) => !/^\/(api\/bff\/v1\/requests|auth)\//.test(url.pathname), (route) => (route.request().resourceType() === "fetch" ? route.abort() : route.continue()));
+    await desk.route((url) => !/^\/(api\/bff\/v1\/(requests\/|unsent$)|auth\/)/.test(url.pathname), (route) => (route.request().resourceType() === "fetch" ? route.abort() : route.continue()));
     await desk.route((url) => url.pathname === "/api/bff/v1/requests", async (route) => { const response = await route.fetch(), body = await response.json(); await route.fulfill({ response, json: { ...body, to_answer: body.to_answer.filter(({ question }) => ASKED.includes(question)) } }); });
     await desk.goto(demo.address + HOME);
     await homeReady(desk);

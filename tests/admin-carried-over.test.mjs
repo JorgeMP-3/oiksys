@@ -20,9 +20,9 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
   open("the mail to come in is sent again to whoever was joined and never came in", TEAM, ROWS, async ({ page }) => {
     const sent = [];
     page.on("request", (request) => request.url().endsWith("/resend") && sent.push(request.postDataJSON()));
-    const group = page.locator(".ok-group", { hasText: "Aún no han entrado" }).locator("+ ul");
+    const group = page.locator(".adp-group", { hasText: "Aún no han entrado" }).locator("+ ul");
     await group.getByText("Olga Prado").click();
-    await page.locator("#ok-admin-title", { hasText: "Olga Prado" }).waitFor();
+    await page.locator("#ok-admin-title", { hasText: "Olga Prado aún no ha entrado" }).waitFor();
     assert.match(await page.locator(".ok-panel").innerText(), /no ha entrado nunca/);
     await page.locator(".ok-panel").getByRole("button", { name: "Reenviar su correo de entrada" }).click();
     await page.locator(".ok-ask").getByRole("button", { name: "Reenviar" }).click();
@@ -36,12 +36,13 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
   open("Plane says who is only there and whose account it has turned off, and when it does not answer it is asked again", TEAM.replace("=ok", "=plane"), ROWS, async ({ page }) => {
     const note = page.locator(".ok-problem.is-list", { hasText: "Plane no responde" });
     await note.waitFor();
-    assert.equal(await page.locator("[data-status=plane-apart]").count(), 0, "nothing is said of anybody while Plane is silent");
+    const off = page.locator(".adp-row small", { hasText: "desactivada en Plane" });
+    assert.equal(await off.count(), 0, "nothing is said of anybody while Plane is silent");
     await page.evaluate(() => fetch("/next/?equipo=ok"));
     await note.getByRole("button", { name: "Reintentar" }).click();
     await page.getByText("En Plane, pero no aquí: Invitada de Plane y Solo en Plane.").waitFor();
     assert.equal(await note.count(), 0);
-    assert.equal(await page.locator("[data-status=plane-apart]", { hasText: "Desactivada en Plane" }).first().isVisible(), true);
+    assert.ok(await off.count() > 0);
   });
 
   open("what the list lacks is said, with the way to ask again", TEAM, ROWS, async ({ page }) => {
@@ -50,11 +51,12 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     const note = page.locator(".ok-problem.is-list", { hasText: "las invitaciones" });
     await note.waitFor();
     // She is invited and has never come in: without the invitations nobody knows it.
-    const says = (who) => row(page, who).locator(".adm-status").textContent();
-    assert.deepEqual([await says("Nora Vega"), await says("Ana Ejemplo")], ["Sin dato", "Entra"]);
+    const says = (who) => row(page, who).locator("small").textContent();
+    assert.match(await says("Nora Vega"), /no se sabe si ha entrado/);
+    assert.doesNotMatch(await says("Ana Ejemplo"), /no se sabe/);
     await answers();
     await note.getByRole("button", { name: "Reintentar" }).click();
-    await row(page, "Nora Vega").getByText("Invitación enviada").waitFor();
+    await row(page, "Nora Vega").getByText(/^Invitación enviada/).waitFor();
     assert.equal(await note.count(), 0);
   });
 
@@ -67,13 +69,19 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
 
   open("the role of somebody without access can be changed before letting them in again", TEAM, ROWS, async ({ page }) => {
     await row(page, "Iván Soto").getByRole("link").click();
-    const panel = page.locator(".ok-panel");
-    await panel.getByRole("button", { name: "Más" }).click();
+    // A menu closes when what is around it moves: it is pressed once it is in sight and everything has been read.
+    const more = page.locator(".adp-side").getByRole("button", { name: "Más" });
+    await page.waitForLoadState("networkidle");
+    await more.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(200);
+    await more.click();
     await page.getByText("Cambiar puesto", { exact: true }).waitFor();
   });
 
-  open("a role says the pages that each application decides", TEAM.replace("&", "&ver=puestos&abre=studio&"), ".ok-panel #ok-pages", async ({ page }) => {
-    const fixed = page.locator("section[aria-labelledby=ok-pages] li", { hasText: "Lo decide cada aplicación" });
+  open("a role says the pages that each application decides", TEAM.replace("&", "&ver=puestos&"), "[data-role=studio]", async ({ page }) => {
+    const post = page.locator("[data-role=studio] .adm-base");
+    await post.locator("summary").click();
+    const fixed = post.locator("li", { hasText: "Lo decide cada aplicación" });
     await fixed.waitFor();
     assert.equal(await fixed.getByRole("button").count(), 0);
   });
@@ -111,42 +119,46 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     const put = async (value, at) => { const { status, body } = await api("/api/admin/config", "PUT", { version: at, values: { "jev.imagenes": value } }); assert.equal(status, 200, JSON.stringify(body)); return body.version; };
     const next = await put(!one.value, version);
     await page.reload();
-    await page.locator(".adm-entry", { hasText: /antes, .*; ahora, / }).first().waitFor();
+    await page.locator(".adm-entry small", { hasText: /Antes, .*\. Ahora, / }).first().waitFor();
     await put(one.value, next);
+  });
+
+  open("the record keeps the name and the last event across older pages and a retry", TEAM.replace("&", "&ver=registro&"), ".adm-entry", async ({ page }) => {
+    let attempts = 0;
+    const actor = { id: "a", display_name: "Mónica" }, today = Date.now();
+    const first = { kind: "cliente", action: "client_created", actor, client: { id: "c", name: "Óptica Sol" }, at: today };
+    const older = { kind: "identidad", action: "user_disabled", actor, target: { id: "b", display_name: "Inés" }, at: today - 86400000 };
+    await page.route("**/api/admin/audit*", route => {
+      if (!new URL(route.request().url()).searchParams.has("before")) return route.fulfill({ json: { entries: [first], next: "before" } });
+      if (++attempts === 1) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: { entries: [older], next: null } });
+    });
+    await page.reload();
+    const lead = page.locator(".adm-log-last h2"), search = page.getByRole("searchbox", { name: "Busca en el registro" });
+    await lead.filter({ hasText: "Óptica Sol" }).waitFor();
+    const people = page.locator(".adm-log-filters").getByText("Personas");
+    await people.focus();
+    await people.press("Enter");
+    await search.fill("ines monica");
+    await page.getByText("Nada de eso.").waitFor();
+    await page.getByRole("button", { name: "Ver más antiguas" }).click();
+    await page.locator(".adm-main .ok-problem button").press("Enter");
+    await page.locator(".adm-entry").filter({ hasText: "Inés" }).waitFor();
+    assert.equal(await search.inputValue(), "ines monica");
+    assert.equal(await page.locator(".adm-entry").count(), 1);
+    assert.match(await lead.innerText(), /Óptica Sol/);
+    assert.equal(attempts, 2);
   });
 
   open("the analysis of the ads says up to where its budgets can go", TEAM.replace("&", "&ver=ajustes&abre=jev&"), ".ok-panel table", async ({ page }) => {
     assert.match(await page.locator(".ok-panel table").innerText(), /como mucho, 100,00/);
   });
 
-  open("Mi perfil says which menu is in use, and what a saved one is for", "/next/perfil/?rol=admin&ver=menu", ".ok-order", async ({ page }) => {
-    const panel = page.locator(".ok-panel"), dialog = page.locator(".ok-ask");
-    await panel.getByText("Es el de tu puesto.").waitFor();
-    // Without the old pages, whoever administers this company has one page to order: it is taken out, because there is nowhere to move it.
-    await panel.locator("[data-key=drop]").first().click();
-    await panel.getByRole("button", { name: "Guardar", exact: true }).click();
-    await panel.getByText("Usas «Mi menú».").waitFor();
-    const saved = panel.locator(".ok-more-of");
-    if (!await saved.evaluate((one) => one.open)) await saved.locator("summary").click();
-    // A list of actions closes when the page moves under it: it is opened with the page still.
-    const act = async (name) => {
-      const dots = saved.getByRole("button", { name: "Más de Mi menú" });
-      await dots.scrollIntoViewIfNeeded();
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      await dots.click();
-      await page.getByText(name, { exact: true }).click();
-    };
-    await act("Cambiar el nombre");
-    await dialog.getByLabel("Para qué es (opcional)").fill("Los lunes, con las cuentas delante");
-    await dialog.getByRole("button", { name: "Guardar" }).click();
-    await saved.getByText("Los lunes, con las cuentas delante").waitFor();
-    await act("Borrar");
-    await dialog.getByRole("button", { name: "Borrar" }).click();
-    await panel.getByText("Es el de tu puesto.").waitFor();
-  });
-
-  open("who administers reads what each role installs for its agent", "/next/perfil/?rol=admin&ver=puestos", ".ok-about", async ({ page }) => {
-    await page.locator(".ok-about dt", { hasText: "Para su agente" }).waitFor();
+  open("who administers reads what each role installs for its agent", "/next/perfil/?rol=admin&ver=puestos", ".adm-role-card", async ({ page }) => {
+    assert.equal(new URL(page.url()).pathname, "/equipo/");
+    const card = page.locator('.adm-role-card[data-role="admin"]');
+    await card.locator("summary").click();
+    await card.locator(".ok-about dt", { hasText: "Para su agente" }).waitFor();
     if (!wide) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing leaves the phone by the side");
   });
 });

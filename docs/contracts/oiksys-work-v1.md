@@ -179,6 +179,14 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
   application with the same `?client=`, and there the application shows what the block says of that client. Beside `items` it can
   bring [the pieces themselves](#the-pieces-of-a-client).
+- **Personal messages** use `interfaz.cliente` on the [card](oiksys-client-card-v1.md) of a single client.
+  `blocks: [{"id":"messages","sources":[{"id":"mail","name":"Buzón","kind":"mail","endpoint":"/api/buzon/v1/mensajes"}]}]`
+  is absent without a source. The page reserves the space, then asks each source independently with its session and
+  `?client=cl_…`. In up to 12 seconds it expects `{schema_version:"oiksys-work.v1", client_id, messages}` for this same client.
+  A message is `{at, mine, people, about, text, opens}` with an ISO timestamp, direction, names from the card, subject,
+  beginning and a link or null. [Mail](oiksys-mail-v1.md#the-last-messages-with-a-client) defines the limits.
+  A 403 or 404 withdraws that source. On failure, timeout or `incomplete:true`, name the unreadable source and offer a retry.
+  Only a successful empty answer means there are no messages. Nothing enters search, client facts or history.
 - **`interfaz.busqueda`** with `leer` becomes `search` on the entry of the application in the catalogue: `/api/<path>/v1/buscar`, where the search of
   the portal asks [what it finds](#what-an-application-finds). It does not need Inicio.
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without
@@ -478,6 +486,14 @@ confirmed, and it is said there. With six, the six are shown.
 page. What a source sends with only that name is of neither, and says that nobody knows of which. Inicio reads [their clients](oiksys-bff-my-clients-v1.md) for its
 logos and for «Tus clientes», after the rows are in sight.
 
+**Somebody's first days are another Inicio** (`first-day.js`, `first-day-view.js`). For seven days since whoever was invited first came in ([who says it](oiksys-bff-my-arrival-v1.md)), and only while nothing
+waits for them and they see a client, four clients lead by their last work, and beside them are who works there, what was last confirmed of those clients, and their photo and their agent if those are missing.
+As soon as something waits, it is the Inicio of always; what comes late, with the page in their hand, waits behind its line here too, and is never «nothing». What an application asks to connect (`aviso.…` in `id`) does not count as waiting: it stays beside them, without a day, and of `aviso.nombrar` it says who administers.
+It has no rule of its own about who sees what: each sentence comes from a read that this person already had. An appointment that somebody noted for today comes first,
+and otherwise the last thing that each person did, by the `person`, `state` and `since` of [the work of a client](#what-an-item-can-show), or what they wrote or confirmed. «Subió», «aprobó» and «pidió un cambio en» are said by
+the `state`: «Aprobada…» and «Cambio…», and any other one that is not `done` is who uploaded it. Of a state that says none of them, nothing is said of a person. Whoever may have left is not named: only who can be
+asked about those clients, or has a photo, is there. A browser that has been told that somebody is not new does not ask again (`localStorage`, `ok-settled:<person>`).
+
 **A row is its picture, its face or its day, its name and one line**, and the whole row opens: the one that is open leads the page. On a phone it takes the place of the list.
 
 **«Más tarde» leaves a row for another moment,** this afternoon, tomorrow at nine or on Monday, never after the day it is for. It goes to the end, apart, is not counted, and can be brought back. It is only of this person
@@ -694,6 +710,7 @@ more than a minute away it is not: it starts empty.
 
 | Part | What is in it |
 |---|---|
+| Who else sees it | [The other current readers](oiksys-context-v1.md#on-a-client-page), between contacts and visits. The most recent activity already visible here comes first, then names in alphabetical order. A face or the compact line opens the full list and the last known action of each. If the read fails the group is absent |
 | Who they are | The logo or the initial, the name, the line and the contacts, with their telephone and their mail, of the [card](oiksys-client-card-v1.md); and the next three visits, or the last one. What can be done with the client is in its menu, `···` |
 | What waits | The first row that Inicio has for this person about it with a picture, or the first of all, in words. «Verlo en grande» opens the piece over the page, with the answers that its application takes ([`oiksys-frame-v1`](oiksys-frame-v1.md)). The other ones that wait are first in the work or, without a picture, in a line |
 | El trabajo | The pieces of [`work`](#the-pieces-of-a-client), 24 and «Ver más», in what is going on and what is finished |

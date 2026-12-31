@@ -12,7 +12,7 @@ cat > "$folder/echo" <<'ECHO'
 :8000 {
 	header Set-Cookie "__Host-mcp-connect=new; Path=/; Secure"
 	header Referrer-Policy same-origin
-	respond "cookie=[{header.Cookie}] token=[{header.Authorization}] identity=[{header.X-Oiksys-Identity}{header.Oiksys-Service}] proto=[{header.X-Forwarded-Proto}]"
+	respond "cookie=[{header.Cookie}] token=[{header.Authorization}] identity=[{header.X-Oiksys-Identity}{header.Oiksys-Service}] proto=[{header.X-Forwarded-Proto}] device=[{header.X-Oiksys-Device}]"
 }
 ECHO
 docker run -d --name "$net-echo" --network "$net" --network-alias connector -v "$folder/echo:/etc/caddy/Caddyfile:ro" "$image" >/dev/null
@@ -37,6 +37,7 @@ answer=$(ask /mcp --header "Authorization: Bearer agent" --header "X-Oiksys-Iden
 expect "the token of the agent reaches the connector" "$answer" "token=[Bearer agent]"
 expect "nobody names themselves from outside" "$answer" "identity=[]"
 expect "the connector knows that it is HTTPS" "$answer" "proto=[https]"
+expect "no device header from a public client" "$(ask /oauth/token --header 'X-Oiksys-Device: 100.64.0.1')" "device=[unknown]"
 expect "a public installation keeps HSTS" "$answer" "Strict-Transport-Security: max-age=31536000"
 expect "the connector decides its referrer policy" "$answer" "Referrer-Policy: same-origin"
 refuse "and it is the only one" "$answer" "no-referrer"
@@ -46,14 +47,26 @@ done
 
 # Behind Tailscale Serve the browser sends every cookie to all three ports.
 for prefix in lab oiksys; do
-    proxy -e HSTS=-Strict-Transport-Security -e AGENTS_PORT=8493 -e COOKIE_PREFIX="$prefix" \
+    proxy -e HSTS=-Strict-Transport-Security -e AGENTS_PORT=8493 -e COOKIE_PREFIX="$prefix" -e HOST_SIDE=127.0.0.1 \
+        -v "$PWD/tailnet-login.caddy:/etc/caddy/login/visitor.caddy:ro" \
         -v "$PWD/tailnet-connector.caddy:/etc/caddy/agents-tailnet/cookies.caddy:ro"
     answer=$(ask /oauth/authorize --header "Cookie: a=1; __Host-$prefix-8493-mcp-connect=mine; __Host-$prefix-8491-nexo=portal")
     refuse "$prefix: the connector leaves other ports alone" "$answer" "Strict-Transport-Security"
     expect "$prefix: the connector receives its own cookie and no other" "$answer" "cookie=[__Host-mcp-connect=mine]"
     expect "$prefix: its cookie carries the port" "$answer" "Set-Cookie: __Host-$prefix-8493-mcp-connect=new"
+    expect "$prefix: no fallback to the shared address" "$answer" "device=[unknown]"
+    for ip in 100.64.0.1 100.64.0.2 fd7a:115c:a1e0::1; do
+        expect "$prefix: Serve identifies one device" "$(ask /oauth/token --header "X-Forwarded-For: $ip" --header 'X-Oiksys-Device: 100.64.0.3')" "device=[$ip]"
+    done
+    for invalid in "100.64.0.1, 100.64.0.2" 192.0.2.1; do
+        expect "$prefix: no device for an ambiguous or external address" "$(ask /oauth/token --header "X-Forwarded-For: $invalid")" "device=[unknown]"
+    done
     for cookie in "__Host-$prefix-8491-nexo=portal; __Host-mcp-connect=other" "x__Host-$prefix-8493-mcp-connect=bad" "__Host-$prefix-8494-mcp-connect=other"; do
         expect "$prefix: nothing arrives of: $cookie" "$(ask /oauth/authorize --header "Cookie: $cookie")" "cookie=[]"
     done
 done
+proxy -e AGENTS_PORT=8493 -e HOST_SIDE=192.0.2.1 \
+    -v "$PWD/tailnet-login.caddy:/etc/caddy/login/visitor.caddy:ro" \
+    -v "$PWD/tailnet-connector.caddy:/etc/caddy/agents-tailnet/cookies.caddy:ro"
+expect "no device outside the host side of the port" "$(ask /oauth/token --header 'X-Forwarded-For: 100.64.0.1')" "device=[unknown]"
 exit "$failed"

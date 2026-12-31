@@ -2,7 +2,7 @@
 // The same from a channel is in left-channel.test.mjs, and how the row is told, in left-home.test.mjs.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { LIST } from "../deploy/server/mail-out/providers.mjs";
+import { providersOf } from "../deploy/server/mail-out/providers.mjs";
 import { companyWithMail, READ } from "../test-support/company-with-mail.mjs";
 import { mailAgency } from "../test-support/mail-agency.mjs";
 
@@ -39,7 +39,8 @@ test("a letter that waits is left with who, when and the subject that the letter
   assert.ok(row.words.length <= 240 && begins.startsWith(row.words.replace(/…$/, "")) && (cut ? !/\S/.test(begins[row.words.length - 1]) : row.words === begins), JSON.stringify([row.words, begins]));
   // It opens where its person reads that mail: of a server of the company nobody knows where that is. No address comes from the letter.
   const way = await member.api(row.app.href);
-  assert.deepEqual([way.status, way.location, LIST.find(({ id }) => id === "gmail").web], [302, "/buzon/_key/", "https://mail.google.com/"]);
+  assert.deepEqual([way.status, way.location], [302, "/buzon/_key/"]);
+  assert.deepEqual(["ionos", "gmail"].map((id) => providersOf({ sends: true }).find((one) => one.id === id).web), ["https://mail.ionos.es/", "https://mail.google.com/mail/"]);
   // Whoever administers finds nothing, and cannot end it either.
   assert.deepEqual(await inHome(owner), []);
   assert.equal((await owner.api(LEFT, "POST", { id: row.id, done: true })).status, 404);

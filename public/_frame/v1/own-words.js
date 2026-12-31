@@ -3,6 +3,7 @@
 import { html } from "./lib/lit-html.js";
 import { face } from "./faces.js";
 import { wholeBox } from "./whole-box.js";
+import { headOf } from "./yours.js";
 
 export function ownWords(list, words, changes, disabled) {
   const [{ items: [{ who, notes }] }] = list.parts;
@@ -11,8 +12,8 @@ export function ownWords(list, words, changes, disabled) {
   return html`<ol>${who.map((one) => html`<li><span class="ok-changes-who">${face(one, "l")}</span><div><b><bdi>${one.name}</bdi></b><small>${words.has}</small></div></li>`)}</ol>
     <div class="ok-changes-words">
       ${notes.map((note) => html`<p class="ok-alert is-warn"><span>${note}</span></p>`)}
-      <label class="ok-field">${words.title_}
-        <textarea class="ok-input is-line" rows="1" maxlength=${list.words.title} required ?disabled=${disabled} .value=${changes.subject(list)} @keydown=${oneLine} @input=${retitle} ${wholeBox()}></textarea></label>
+      <div class="ok-field">${headOf(words.title_, "ok-own-words", list, changes, disabled)}
+        <textarea id="ok-own-words" class="ok-input is-line" rows="1" maxlength=${list.words.title} required ?disabled=${disabled} .value=${changes.subject(list)} @keydown=${oneLine} @input=${retitle} ${wholeBox()}></textarea></div>
       <label class="ok-field">${words.text}
         <textarea class="ok-input" rows="3" maxlength=${list.words.text} ?disabled=${disabled} .value=${changes.draft(list)} @input=${(event) => changes.edit(list, event.target.value)} ${wholeBox()}></textarea></label>
     </div>`;

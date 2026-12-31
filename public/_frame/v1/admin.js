@@ -2,10 +2,12 @@
 // remembers is in admin-state.js, what it can change in admin-actions.js, and admin-view.js draws it.
 import { data, drafts, read, send, session, band, startFrame, T } from "./work-frame.js";
 import A from "./es-admin.js";
+import { homeOf } from "./admin-model.js";
 import { createAdmin } from "./admin-state.js";
 import { createLooks } from "./agent-record-looks.js";
 import { createCompany } from "./company-state.js";
 import { mountAdmin } from "./admin-view.js";
+import { isStacked, onNarrow } from "./work-controls.js";
 
 startFrame();
 const place = document.querySelector("[data-ok-admin]"), { user, capabilities, handed_in: tools } = await session(), local = !data.plane;
@@ -24,14 +26,15 @@ const admin = createAdmin({ read, send, address, kept: drafts, me: { id: user.id
 const top = band({ onAction: () => admin.ask("invite", { name: "", email: "", role: "" }), onView: (view) => admin.go({ view, open: null }), onBack: () => admin.go({ view: admin.state().view, open: null }) });
 const show = () => {
   const { kind, view, open, has } = admin.state(), one = kind === "ready" && open ? admin.one() : null;
-  top.view(view);
-  top.open(Boolean(open) && view !== "record");
-  // Without the service that sends invitations there is nobody to invite from here.
-  top.offer(["ready", "secondFactor"].includes(has.invites) && view === "people");
+  top.view(view === "settings" ? homeOf(open) : view);
+  top.open(Boolean(open) && view !== "record" && view !== "roles");
+  // Without the service that sends invitations there is nobody to invite from here. On a computer it is at the foot of the list.
+  top.offer(isStacked() && ["ready", "secondFactor"].includes(has.invites) && view === "people");
   const name = one && (one.name ?? A.settings[one.id]?.[0]);
   document.title = name ? `${name} · ${A.title} · OikSys` : `${A.title} · OikSys`;
 };
 admin.subscribe(show);
+onNarrow(show);
 show();
 addEventListener("popstate", admin.moved);
 addEventListener("hashchange", admin.turned);

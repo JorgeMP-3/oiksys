@@ -84,7 +84,8 @@ A name that contains `@` comes out empty.
 
 ### The log: `GET /api/admin/audit` (`oiksys.audit.v1`)
 
-`limit`, from 1 to 200, 50 by default, and `before`, the `next` of the previous page. Anything else is 400.
+`limit`, from 1 to 200, 50 by default; `before`, the `next` of the previous page; and `about`, the ID of a person, for
+only what was done to them: the entries that have that person as `target`. Anything else is 400.
 
 ```json
 {"schema_version": "oiksys.audit.v1", "next": "1761900000000:rol:12", "entries": [
@@ -94,6 +95,10 @@ A name that contains `@` comes out empty.
 
 From the newest to the oldest, with `at` in milliseconds. `next` is opaque, and `null` on the last page. `actor` and
 `target` may be `null`; their name is the last one known, or empty.
+
+In Administración, `?ver=registro` groups these entries by day on the company clock. The latest stays above the list.
+Filters and word search apply to the pages loaded so far, including the actor's name even for one's own changes.
+«Ver más antiguas» continues with `next` and keeps the filters. [What agents did](oiksys-agent-reads-v1.md) opens separately.
 
 | `kind` | `action` | Fields of its own |
 |---|---|---|
@@ -163,6 +168,8 @@ the account. The card supplies no membership management address, so the reminder
   the page credits Plane. The list shows open work first and keeps closed rows in the person's detail.
   An open Plane line has `due`: whether the page may look at it by itself now. It is true for whoever may take that person
   out, when nobody has looked in the last five minutes, or in the last one if that look could not tell.
+* GET `?leaving=<person>` returns `{schema_version, leaving}`: the reminders with `personalKey` that taking that person out now
+  would leave, which `programs` does not name. The page asks for them before anybody presses. It reads and writes nothing.
 * POST `{action:"save",version,name,url,manage,responsible,responsible_id?,id?}` adds or edits one link. HTTPS only, no credentials,
   query or fragment. The installation's own links only allow changing the responsible person and the manual management
   address. `{action:"remove",version,id}` drops a custom link for future departures. Limits are 50 entries, 60 characters

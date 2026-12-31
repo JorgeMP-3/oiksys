@@ -27,16 +27,17 @@ for (const { name, launch, context } of browsers(["computer"])) {
           seen.push(await page.evaluate(() => {
             const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = document.querySelector("[data-ok-search-open]");
             const bar = Boolean(document.querySelector(".ok-topbar")) && innerWidth >= 960;
-            // On a phone the name of Aplicaciones is in its tab, without an extra title below the brand.
-            const tab = !bar && document.querySelector("[data-ok-applications]");
+            // On a phone the names of Aplicaciones and Clientes are in their tabs, without an extra title below the brand.
+            const tab = !bar && document.querySelector("[data-ok-applications], [data-ok-clients]");
+            const profile = !bar && document.querySelector("[data-ok-profile]");
             const title = document.querySelector(bar ? ".ok-topnav a" : tab ? ".ok-bar [aria-current]" : ".ok-band-title");
-            return { bar, title: tab ? title.innerText : box(title), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
+            return { bar, title: profile ? getComputedStyle(title.closest(".ok-band")).clipPath : tab ? title.innerText : box(title), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
           }));
         }
         // The pages with the bar at the top are the same among them, and so are the ones with the menu at the side.
         for (const [i, one] of seen.entries()) {
           const first = seen.find(({ bar }) => bar === one.bar);
-          assert.deepEqual(one, { ...first, ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), wide: 0 }, `${PAGES[i]} at ${width}`);
+          assert.deepEqual(one, { ...first, ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), ...(!one.bar && PAGES[i] === "/next/clientes/" && { title: "Clientes" }), ...(!one.bar && PAGES[i] === "/next/perfil/" && { title: "inset(50%)" }), wide: 0 }, `${PAGES[i]} at ${width}`);
         }
       }
     });
@@ -76,11 +77,68 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await row.first().waitFor({ state: "detached" });
     });
 
+    open("the phone agent and the company stay visible on the blue header", "/next/clientes/", async ({ page, origin }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.locator(".is-directory").waitFor();
+      const colours = () => page.locator(".ok-crown").evaluate(header => {
+        const company = getComputedStyle(header.querySelector(".ok-brand-company")), mark = getComputedStyle(header.querySelector(".is-agent"));
+        return { bar: getComputedStyle(header).backgroundColor, name: company.color, piece: mark.color, square: mark.backgroundColor };
+      });
+      const light = await colours();
+      assert.equal(light.bar, light.piece);
+      assert.equal(light.square, light.name);
+      assert.notEqual(light.square, light.bar);
+      await page.locator(".ok-crown .ok-agent-menu summary").click();
+      assert.deepEqual(await colours(), light);
+      await page.evaluate(() => { document.documentElement.dataset.okMode = "dark"; });
+      const dark = await colours();
+      assert.notEqual(dark.bar, dark.square);
+      assert.notEqual(dark.piece, dark.square);
+      await page.route("**/api/bff/v1/agents", route => route.fulfill({ json: {
+        schema_version: "oiksys.bff-agents.v1", address: "https://agentes.example/mcp", may_connect: true, agents: [],
+      } }));
+      await page.goto(origin + "/next/perfil/?rol=admin");
+      await page.locator(".ok-crown .ok-agent-menu[data-ok-unconnected]").waitFor();
+      const empty = await colours();
+      assert.equal(empty.piece, empty.name);
+      assert.equal(empty.square, "rgba(0, 0, 0, 0)");
+    });
+
+    open("the agent mark follows only the connections already read on that page", "/next/todo/", async ({ page, origin, quiet }) => {
+      const connected = { id: "00000000-0000-4000-8000-000000000001", program: "Assistant", verified: false, goes_to: null,
+        areas: { mcp: "read" }, allow_delete: false, created_at: 1800000000, last_used_at: null, connected: true, ended_at: null, ended_by: null };
+      let asked = 0, agents = [], may = true;
+      await page.route("**/api/bff/v1/agents", route => {
+        asked++;
+        return route.fulfill({ json: { schema_version: "oiksys.bff-agents.v1", address: "https://agentes.example/mcp", may_connect: may, agents } });
+      });
+      const mark = page.locator(".ok-topbar .ok-agent-menu"), outlined = mark.locator(".is-agent");
+      await page.reload();
+      await mark.locator("summary").click();
+      await quiet();
+      assert.equal(asked, 0, "opening the menu here asks for activity alone");
+      await page.goto(origin + "/next/perfil/?ver=agente");
+      await page.locator(".ok-topbar .ok-agent-menu[data-ok-unconnected]").waitFor();
+      await mark.locator("summary").click();
+      await mark.getByRole("link", { name: "Conecta tu agente" }).waitFor();
+      assert.equal(await outlined.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
+      assert.equal(asked, 1);
+      for (const [list, allowed, bare] of [[[connected], true, false], [[], false, true], [null, true, false]]) {
+        agents = list;
+        may = allowed;
+        await page.reload();
+        await quiet();
+        assert.equal(await mark.evaluate(el => el.hasAttribute("data-ok-unconnected")), bare);
+        assert.equal(await mark.locator("a").textContent(), "Lo que ha hecho y lo que le dejas");
+      }
+      assert.equal(asked, 4);
+    });
+
     open("where you are is marked once in the menu, and the title says the same", "/next/", async ({ page, origin }) => {
       for (const path of PAGES) {
         await page.goto(origin + path);
         const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(".ok-topnav > ul > li > [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
-        assert.deepEqual(marked, [title], `${path} has its own name lit in the bar`);
+        assert.deepEqual(marked, path === "/next/perfil/" ? [] : [title], `${path} has its own name lit in the bar`);
         assert.equal(h1, 1, `${path} has one title`);
       }
     });
@@ -120,11 +178,12 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.equal(await page.evaluate(() => document.documentElement.dataset.okMode), "dark");
     });
 
-    open("the look of the company is chosen in Mi perfil, and it is marked", "/next/perfil/", async ({ page }) => {
-      const company = page.locator('main [data-ok-theme-set="company"]');
-      if (!await company.count()) return; // An installation without a look of its own.
-      await company.click();
-      assert.deepEqual([await page.evaluate(() => document.documentElement.dataset.okTheme), await company.getAttribute("aria-pressed")], ["company", "true"]);
+    open("the profile keeps the two modes of OikSys", "/next/perfil/", async ({ page }) => {
+      const me = page.locator(".ok-profile-me");
+      await me.getByRole("button", { name: "Oscuro" }).click();
+      await me.getByRole("button", { name: "Oscuro", pressed: true }).waitFor();
+      assert.equal(await me.locator("[data-ok-theme-set]").count(), 0);
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.okMode), "dark");
     });
 
     open("signing out in Mi perfil is asked once, and when it fails it says so and can be tried again", "/next/perfil/", async ({ page, writes }) => {
@@ -177,7 +236,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
 
     // The server takes its time to answer, and a read that was under way writes the title once more. The page notes it itself.
     open("the name of what was open leaves the tab too when somebody signs out in another one", "/next/clientes/", async ({ page, origin }) => {
-      await page.locator(".ok-row-main").first().click();
+      await page.locator("[data-visit]").click();
       await page.waitForFunction(() => document.title.split(" · ").length === 3);
       const name = await page.title(), other = await page.context().newPage();
       await page.evaluate((title) => {

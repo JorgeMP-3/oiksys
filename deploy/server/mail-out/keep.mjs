@@ -118,8 +118,11 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     /** `{ client, secret, since }`, and what else that provider wants, how OikSys says who it is in a provider with a page of its own, or null: it is not registered, or it does not open. */
     registration(provider, what = "read") { try { return JSON.parse(unseal(...registeredIn(provider, what))); } catch { return null; } },
     register(provider, registration, what = "read") { const [name, tie] = registeredIn(provider, what); seal(name, tie, JSON.stringify({ ...registration, since: now() })); },
-    /** The secrets of the company in every provider, to be looked for in what comes from outside: somebody may have sent one by mail. */
-    secrets() { return providers.filter(({ page }) => page).flatMap((one) => ["read", "send"].map((what) => this.registration(one, what)?.secret)).filter(Boolean); },
+    /** What else opens something, to be looked for in what comes from outside, because somebody may have sent one by mail: the secrets of the company in every provider and, of the mailbox `one`, the key that sends. */
+    secrets(one = null) {
+      const sending = one?.person ? this.sending(one.person) : null;
+      return [sending && this.keyOf(sending), ...providers.filter(({ page }) => page).flatMap((provider) => ["read", "send"].map((what) => this.registration(provider, what)?.secret))].filter(Boolean);
+    },
     unregister(provider, what) { rmSync(join(folder, registeredIn(provider, what)[0]), { force: true }); settle(); },
     /** Connects a mailbox to be read. The file goes first: a cut before the row leaves one of nobody, which the round takes away. */
     connect({ address: box, provider, shared, person = null, generation = null, key, kind, signed = null }) {

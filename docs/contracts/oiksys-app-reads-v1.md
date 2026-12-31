@@ -45,7 +45,8 @@ An installation application's optional `agent_operations` contains at most 16 cl
 
 - `id` starts with the application's name and a dot. Together with a positive string `version` it is unique.
   `dueno` is the same application. `tipo` is `lectura` (with `accion` it is [a change that an agent prepares](oiksys-proposals-v1.md#1-the-card), with `busqueda`, [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares), and with `inicio`, [what an agent reads in Inicio](oiksys-agent-home-v1.md#what-an-application-declares)), `purpose` is a short plain description for the person.
-  `por_cliente` is the one of the application's permissions and `datos_personales` is boolean. With `false` it is a read [of a person and of no client](#of-a-person-and-of-no-client). `permisos` names exactly the owner's declared `leer` action.
+  `por_cliente` follows the application's permissions and `datos_personales` is boolean. The exception is [`mail.recent@1`](oiksys-mail-v1.md#the-last-messages-with-a-client), a personal read restricted to one client with its own grant.
+  With `por_cliente: false` it is a read [of a person and of no client](#of-a-person-and-of-no-client). `permisos` names exactly the owner's declared `leer` action.
 - `method` is GET. The fixed `path` belongs to the application's API. The portal selects its installed gateway.
   `input` is empty or requires one string of at most 200 characters: `client`, or `who` in a read of no client. The one of the mail may have `who` and `since`, a `choice` of `today`, `yesterday` and `week`, each with `optional` and its `help`: [one of them at least](oiksys-mail-v1.md#4-reading-by-imap) is asked for. In a [program with an MCP](oiksys-outside-mcp-v1.md#1-the-card) it is always `where`, with its `help`. No other input is accepted.
 - `output` bounds `maxItems` to 1–200 and lists admitted `statuses` including `complete`.
@@ -71,7 +72,7 @@ A missing identifier leaves the read off.
 ## Consent
 
 In Mi perfil → Tu agente the person can allow each read separately on each connection. The own connection list
-includes `reads` with `id`, `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
+includes `reads` with `id`, `app` (program name as in `not_allowed`), `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
 declaration. It is public and grants no access. A stale page cannot allow a different declaration.
 While a company switch is off, the displayed choices for a program the person can read include its name in
 `disabled`. Client-scoped programs also require a readable active client. This is independent of `allowed`. Turning the program on again
@@ -90,6 +91,8 @@ grant ID, connection, person, generation and time. No missing grant is created.
 Withdrawal cancels all earlier grants for this person, connection and declaration still waiting in the portal,
 including those still waiting for the first session lookup, even if there was no saved choice. It deletes the grant under the same lock used for granting. Live calls check the same grant ID at each use of the pass and before delivery,
 so allowing again cannot revive an earlier call. A disconnected agent never regains access through an old grant.
+A page that was open while an application changed its declaration shows the stamp of before. `DELETE` with it takes that grant off too, and `PUT` with it is 404 (T, `tests/reworded.test.mjs`).
+What an agent had prepared with a declaration that changed ends, and [Inicio says why](oiksys-proposals-v1.md#when-a-permission-has-new-words).
 Restoring a company backup ends every connection in the copy before the portal opens. The connector and the database
 may still hold their old records. A person connects again and chooses each read afresh. Tareas returns `no_key`
 until the person's [Plane account and key](oiksys-way-out-v1.md#6-how-a-key-ends) have also been set up again.

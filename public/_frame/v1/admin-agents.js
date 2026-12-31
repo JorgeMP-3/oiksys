@@ -31,7 +31,7 @@ export function agentPrograms({ admin, looks, leads, mark, settings, more, row, 
   const live = () => state().connected?.agents.filter(one => one.connected) ?? [];
   function rail() {
     const { connected } = state(), k = A.connected;
-    const people = live(), past = connected?.agents.filter(one => !one.connected) ?? [];
+    const people = live(), past = connected?.agents.filter(one => !one.connected).sort((a, b) => b.ended - a.ended) ?? [];
     const entry = one => {
       const whose = one.person.name || A.unnamed;
       return html`<div class="adm-who" data-ended=${String(!one.connected)}>
@@ -41,28 +41,35 @@ export function agentPrograms({ admin, looks, leads, mark, settings, more, row, 
     return html`<aside class="adm-rail"><header><h2>${A.views.agents}</h2></header>
       <div class="adm-links">
         ${!admin.agentsDoor ? html`<p>${P.noDoor}</p>` : !connected ? loading() : connected.kind !== "ready" ? problemLine(k.down, button({ label: T.retry, click: admin.readConnected })) : html`
-          <p>${people.length ? k.count(people.length, new Set(people.map(one => one.person.id)).size) : k.none}</p>
-          ${people.length ? html`<h3>${P.connected}</h3>${people.map(entry)}` : nothing}
-          ${past.length ? html`<h3>${P.ended}</h3>${past.map(entry)}` : nothing}`}
-        ${more.topics(row)}
+          <p>${people.length ? P.connections(people.length) : k.none}<small>${P.grants}</small></p>
+          ${people.map(entry)}
+          ${past.length ? html`<h3>${P.ended}</h3>${past.slice(0, 3).map(entry)}` : nothing}
+          ${past.length > 3 ? html`<details class="adm-ended"><summary>${P.showEnded(past.length)}</summary>${past.slice(3).map(entry)}</details>` : nothing}`}
+        ${more.topics(row, admin.topics().filter(one => one.id !== "connected"))}
       </div>
+      ${admin.agentsDoor ? html`<div class="adm-connections">${leads({ id: "connected" }, "agents", P.details)}</div>` : nothing}
       <div class="adm-history">${leads({ id: READS }, "record", P.allAgents)}</div>
     </aside>`;
   }
-  function card(setting) {
-    const { label, key, stopped, proposals, value: on } = setting, id = key.slice("agent_program.".length);
-    const person = stopped && state().people.find(one => one.id === stopped.by);
+  function effects(proposals) {
     const team = state().people.filter(one => one.status === "in" && !one.unknown && !one.guest && !one.unsure);
+    return html`<ul class="adm-effects">
+      <li><div class="adm-faces">${live().slice(0, 3).map(portrait)}</div><span><b>${P.agentsLose}</b><small>${P.unfinished}</small></span></li>
+      <li><div class="adm-faces">${team.slice(0, 4).map(one => face(looks.person(one), "l"))}</div><span><b>${P.stays}</b><small>${P.same}</small></span></li>
+      ${proposals ? html`<li><div class="adm-expiry"><span>${P.waits}</span><b>${P.hours}</b></div><span><b>${P.wait}</b><small>${P.expiry}</small></span></li>` : nothing}
+    </ul>`;
+  }
+  function card(setting) {
+    const { label, key, stopped, value: on } = setting, id = key.slice("agent_program.".length);
+    const person = stopped && state().people.find(one => one.id === stopped.by);
+    const operation = Object.hasOwn(P.operations, id) ? P.operations[id] : P.grants;
     return html`<section class="adm-program-card" data-switch=${id} ?data-off=${!on}>
-      <header>${mark(id, label)}<div><h3>${label}</h3><p>${on ? P.grants : html`<strong>${P.programOff}</strong>
-        ${!stopped ? nothing : html` · ${person?.mine ? P.mineStop(longMoment(stopped.at)) : person?.name ? P.stoppedBy(person.name, longMoment(stopped.at)) : P.stoppedAt(longMoment(stopped.at))}`}`}</p></div></header>
+      <header>${mark(id, label)}<div><h3>${label}</h3><p>${operation}</p>
+        ${on ? nothing : html`<p><strong>${P.programOff}</strong>
+          ${!stopped ? nothing : html` · ${person?.mine ? P.mineStop(longMoment(stopped.at)) : person?.name ? P.stoppedBy(person.name, longMoment(stopped.at)) : P.stoppedAt(longMoment(stopped.at))}`}</p>`}
+      </div></header>
       ${controls.change("programs", setting, !on, on ? P.stop(label) : P.resume(label))}
-      <ul class="adm-effects">
-        <li><div class="adm-faces">${live().slice(0, 3).map(portrait)}</div><span><b>${on ? P.agentsLose(label) : P.stopped(label)}</b><small>${P.unfinished}</small></span></li>
-        <li><div class="adm-faces">${team.slice(0, 4).map(one => face(looks.person(one), "l"))}</div><span><b>${P.stays}</b><small>${P.same}</small></span></li>
-        ${proposals ? html`<li><div class="adm-expiry"><span>${P.waits}</span><b>${P.hours}</b></div><span><b>${P.wait}</b><small>${P.expiry}</small></span></li>` : nothing}
-      </ul>
-      ${more.programs({ settings: [setting] })}
+      ${more.programs({ settings: [setting], compact: true })}
     </section>`;
   }
   return () => {
@@ -70,7 +77,8 @@ export function agentPrograms({ admin, looks, leads, mark, settings, more, row, 
     const portal = one => ["agent_program.oiksys", "agent_program.oiksys-home"].includes(one.key);
     const all = settings().sort((a, b) => Number(portal(a)) - Number(portal(b))), off = all.filter(one => !one.value).map(one => one.label);
     return html`${rail()}<div class="adm-main">${lacks()}
-      <h2>${!state().config ? P.unknownConfig : off.length ? P.stopped(P.neither(off)) : all.length ? P.allowed(A.list(all.map(one => one.label))) : P.none}</h2>
+      <h2>${!state().config ? P.unknownConfig : off.length ? P.stopped(P.neither(off)) : all.length ? P.allowed(all.length, A.list(all.map(one => one.label))) : P.none}</h2>
+      ${all.length ? effects(all.some(one => one.proposals === true)) : nothing}
       <div class="adm-program-grid">${all.map(card)}</div></div>`;
   };
 }

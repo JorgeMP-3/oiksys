@@ -9,7 +9,9 @@ export const nameOf = (value) => (typeof value === "string" && value.trim() && !
 export const same = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a ?? null) === JSON.stringify(Array.isArray(b) ? [...b].sort() : b ?? null);
 
 // ── Where the page is ──
-export const VIEWS = ["people", "programs", "agents", "roles", "record", "company", "settings"];
+export const VIEWS = ["people", "programs", "agents", "roles", "record", "company"];
+// Keep the old deep links to a setting. Its tab is now the page that holds it.
+export const homeOf = (topic) => ["programs", "connected", "tokens", "agents"].includes(topic) ? "agents" : ["teamTools", "github", "jev"].includes(topic) ? "programs" : "roles";
 const ASKED = { people: null, programs: "aplicaciones", agents: "agentes", roles: "puestos", record: "registro", settings: "ajustes", company: "empresa" };
 /** The part of the record with what the agents read, as `open`: it is a list of its own, and no panel. */
 export const READS = "agentes";
@@ -17,16 +19,18 @@ export const READS = "agentes";
 export const agentIn = (open) => { const [list, id = ""] = String(open ?? "").split(":"); return list === READS && (!id || isUuid(id)) ? id : null; };
 export function placeOf(search) {
   const params = new URLSearchParams(search);
+  if (params.get("ver") === "ajustes") return { view: params.get("abre") ? "settings" : "roles", open: params.get("abre") || null };
   return { view: VIEWS.find((id) => ASKED[id] === params.get("ver")) ?? "people", open: params.get("abre") };
 }
 export function addressOf({ view, open }) {
   const params = new URLSearchParams();
+  if (view === "settings" && !open) view = "roles";
   if (ASKED[view]) params.set("ver", ASKED[view]);
   if (open) params.set("abre", open);
   return params.size ? "?" + params : "?";
 }
 // The tabs of the page before this one: a kept link still leads to the same thing.
-const TABS = { personas: ["people"], altas: ["people"], permisos: ["people"], acceso: ["roles"], registro: ["record"], ajustes: ["settings"], clientes: ["settings", "guests"], jev: ["settings", "jev"], agentes: ["settings", "connected"], adopcion: ["settings", "adoption"] };
+const TABS = { personas: ["people"], altas: ["people"], permisos: ["people"], acceso: ["roles"], registro: ["record"], ajustes: ["roles"], clientes: ["settings", "guests"], jev: ["settings", "jev"], agentes: ["settings", "connected"], adopcion: ["settings", "adoption"] };
 export function placeOfTab(hash) { const [view, open = null] = TABS[String(hash ?? "").replace(/^#/, "")] ?? []; return view ? { view, open } : null; }
 
 // ── What each application lets do ──
@@ -66,6 +70,17 @@ export function valueOf(permits, target, thing, action) {
   const role = target.kind !== "person" ? [] : target.role ? ownValue(permits, "role", target.role, thing, action) ?? [] : thing.tool ? [] : start();
   return { own, role, value: own ?? role };
 }
+/** One switch per action. An unreadable entry gives nothing, even when the role would. */
+const covers = (a, b) => a === "*" || (b !== "*" && b.every(id => a.includes(id)));
+
+export function permissionLines(permits, one, thing) {
+  return thing.actions.map(action => {
+    const { own, value, role } = valueOf(permits, one, thing, action);
+    const invalid = permits.invalid.has([one.id, thing.id, action].join("|")), now = invalid ? [] : value;
+    return { action, own, value: now, role, invalid, on: Boolean(now.length), same: !invalid && same(now, role), more: covers(now, role), less: covers(role, now) };
+  });
+}
+
 /** The list «Clientes» of a person or a role. An agent of the company has none: what it is given is its own. */
 export function listOf(permits, target) { const thing = target.kind !== "agent" && thingOf(permits, LIST); return thing ? valueOf(permits, target, thing, "leer").value : "*"; }
 /** Whether this person has a list of their own: a change of the one of their role does not reach them. */
@@ -162,7 +177,7 @@ const BLOCKS = new Set(["preparada", "enviando", "desconocida", "no_aplicada", "
 const WAITING = new Set(["prepared", "pending", "sent", "resend_pending", "cancel_pending"]);
 export const accountOf = (rows, id) => {
   const own = list(rows).filter((row) => row?.id === id && ["active", "disabled"].includes(row.status));
-  return own.length ? { status: own[0].status, seen: own.some((row) => row.last_seen), links: own.filter((row) => typeof row.issuer === "string" && typeof row.subject === "string").map(({ issuer, subject, generation }) => ({ issuer, subject, generation: isUuid(generation) ? generation : null })) } : null;
+  return own.length ? { status: own[0].status, seen: own.some((row) => row.last_seen), seenAt: Math.max(...own.map((row) => row.last_seen ?? 0)) || null, links: own.filter((row) => typeof row.issuer === "string" && typeof row.subject === "string").map(({ issuer, subject, generation }) => ({ issuer, subject, generation: isUuid(generation) ? generation : null })) } : null;
 };
 /**
  * One row for each person, from everything that knows something of them. `answers`: the body of each source, or null
@@ -183,7 +198,7 @@ export function peopleOf(answers, { me, issuer = null, local = false, accounts: 
     const link = account?.links?.find((one) => one.issuer === issuer) ?? null, mine = id === me?.id;
     const whatsapp = list(answers.whatsapp?.people).find((one) => one.person_id === id) ?? null;
     const unsure = unread && !mine && !account?.seen && (["in", "none"].includes(status) || (status === "plane" && !plane?.get(id)?.active));
-    rows.set(id, { kind: "person", id, name: nameOf(name), role: null, owner: false, manages: types.get(id)?.owner_only === true, guest: false, proposed: null, mine, status, unsure, invite, link, departures, blocked: departures.some((row) => BLOCKS.has(row.estado)),
+    rows.set(id, { kind: "person", id, name: nameOf(name), role: null, owner: false, manages: types.get(id)?.owner_only === true, guest: false, proposed: null, mine, status, seenAt: account?.seenAt ?? null, unsure, invite, link, departures, blocked: departures.some((row) => BLOCKS.has(row.estado)),
       required: list(answers.factor?.required_people).includes(id), type: types.get(id)?.member_type ?? null, plane: plane ? plane.get(id) ?? null : undefined,
       whatsapp: whatsapp?.state ? whatsapp : null, adopted, waiting: false, ...more });
   };
@@ -237,7 +252,7 @@ export const found = (people, text) => { const plain = (value) => value.normaliz
 export const rolesOf = (body) => list(body?.roles).filter((role) => typeof role?.id === "string" && typeof role.label === "string").map(({ id, label }) => ({ id, label }));
 /** The others the registry knows, by their identifier: a permission may still name them. */
 export const archivedOf = (body) => new Map(list(body?.clients).filter((one) => one?.state !== "active" && nameOf(one?.name)).map(({ id, name }) => [id, nameOf(name)]));
-export const clientsOf = (body) => list(body?.clients).filter((one) => CLIENT.test(one?.id ?? "") && one.state === "active" && nameOf(one.name)).map(({ id, name }) => ({ id, name })).sort(byName);
+export const clientsOf = (body) => list(body?.clients).filter((one) => CLIENT.test(one?.id ?? "") && one.state === "active" && nameOf(one.name)).map(({ id, name, created_at: since }) => ({ id, name, since: Date.parse(since) || null })).sort(byName);
 /** Which client each project of Plane is of: a permission given before can still name the project. */
 export const ownersOf = (body) => new Map(list(body?.clients).flatMap((one) => list(one?.plane_history).map((project) => [project, one.id])));
 /** How a client of a permission is called: by its name, as archived, or by its identifier. `unread`: the registry did not answer. */

@@ -17,7 +17,7 @@ const DAY = 86_400, now = Math.floor(Date.now() / 1000);
 const ALL = READS.length + PROPOSALS.length;
 /** The company of these tests has no application, so the permissions of the invented agency are put in the answer. `given` keeps what is allowed, and the server says no to `refused`. */
 async function offer(page, given, refused = new Set()) {
-  const line = (purpose, i) => ({ id: purpose.startsWith("Ver en tu correo") ? "mail.written-by@1" : purpose.startsWith("Preparar una respuesta") ? "mail.reply@1" : `app.line-${i}@1`, purpose, stamp: i.toString(16).repeat(64), allowed: given.has(purpose) });
+  const line = (purpose, i) => ({ app: i === 3 || i === 10 ? "Buzón" : "Aplicación", id: purpose.startsWith("Ver en tu correo") ? "mail.written-by@1" : purpose.startsWith("Preparar una respuesta") ? "mail.reply@1" : `app.line-${i}@1`, purpose, stamp: i.toString(16).repeat(64), allowed: given.has(purpose) });
   const lines = () => [...READS, ...PROPOSALS].map((purpose, i) => ({ ...line(purpose, i + 1), ...(i < READS.length ? {} : { proposal: true }) }));
   await page.route("**/api/bff/v1/agents", async (route) => {
     const answer = await route.fetch(), body = await answer.json();
@@ -40,10 +40,10 @@ for (const { name, launch, context } of browsers()) {
     const open = (title, use) => test(title, { timeout: 120_000 }, async (t) => {
       Object.assign(wire, { connections: [], fails: () => null, asked: [] });
       await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=dueno", ready: "main" }, async (tools) => {
-        const { page, origin } = tools, part = page.locator(".ok-panel"), done = page.locator(".ok-done");
+        const { page, origin } = tools, part = page.locator(".ok-profile-agent, .ok-panel"), done = page.locator(".ok-done");
         // Drawn, and with the answer of the connector: until then there is only the shape of what comes.
-        const go = async () => { await page.goto(origin + "/next/perfil/?ver=agente"); await part.locator(".ok-connect, .ok-todos, .ok-note, .ok-problem").first().waitFor({ state: "attached" }); };
-        const button = (text) => part.getByRole("button", { name: text }), confirm = (label) => page.locator("dialog[open]").getByRole("button", { name: label, exact: true }).click();
+        const go = async () => { await page.goto(origin + "/next/perfil/?ver=agente"); await part.locator(".ok-connect, .ok-lets, .ok-note, .ok-problem").first().waitFor({ state: "attached" }); };
+        const button = (text) => part.getByRole("button", { name: text }), confirm = (label) => part.locator(".ok-cut[data-asking]").getByRole("button", { name: label, exact: true }).click();
         const back = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
         /** The page at rest, in both colours: nothing goes out of it, and it names nothing that the company does not have. */
         const look = async (what) => {
@@ -63,9 +63,21 @@ for (const { name, launch, context } of browsers()) {
 
     open("with none, it says how to connect one, and finds it as soon as the person comes back", async ({ page, origin, go, look, part, done, button, back }) => {
       await page.goto(origin + "/next/perfil/");
-      await page.locator(".ok-row-main", { hasText: "Tu agente" }).filter({ hasText: "Ninguno conectado" }).waitFor();
+      await part.getByText("¿Qué programa usas?", { exact: true }).waitFor();
       await go();
-      const line = part.locator("code");
+      if (context.viewport.width <= 820) {
+        await part.getByText("Se conecta desde el ordenador donde lo usas.", { exact: false }).waitFor();
+        assert.equal(await button("Copiar").count(), 0);
+        assert.equal(await part.locator("[download]").count(), 0);
+        await look("none");
+        return;
+      }
+      const download = page.waitForEvent("download");
+      await part.getByRole("link", { name: "Descargar para Claude", exact: true }).click();
+      assert.equal((await download).suggestedFilename(), "claude.mcpb");
+      await part.getByText(/Ábrelo con doble clic/).waitFor();
+      await button("Ver la línea").click();
+      const line = part.locator(".ok-secret code");
       assert.equal(await line.innerText(), `claude mcp add --scope user --transport http gestoria-alameda ${AGENTS.address}; claude mcp logout gestoria-alameda; claude mcp login gestoria-alameda`);
       await look("none");
       await button("Codex").click();
@@ -85,6 +97,15 @@ for (const { name, launch, context } of browsers()) {
       await done.filter({ hasText: "Agente conectado" }).filter({ hasText: "Codex" }).waitFor();
       assert.match(await part.innerText(), /Todavía no ha entrado/);
       assert.equal(await button(/^Desconectar Codex/).count(), 1);
+      assert.ok(await part.locator("h2").evaluate(title => title === document.activeElement));
+      await part.getByText("Conectar otro agente", { exact: true }).click();
+      await part.getByText("¿Qué otro programa usas?", { exact: true }).waitFor();
+      assert.equal(await part.locator(".ok-connect-steps").count(), 0);
+      await button("Ver la línea").click();
+      const second = await wire.connect(db, OWNER, { program: "Codex", created_at: now + 1, last_used_at: null });
+      await button("Ver si ya está conectado").click();
+      await page.waitForFunction(id => document.activeElement?.closest(".ok-lets")?.dataset.key === id, second.id);
+      assert.equal(await button(/^Desconectar Codex/).count(), 2);
     });
 
     open("disconnecting asks once and says what will happen, and it is done when the server has said so", async ({ page, go, look, part, done, button, confirm, back, sent }) => {
@@ -92,18 +113,18 @@ for (const { name, launch, context } of browsers()) {
       const theirs = await wire.connect(db, ANA, { program: "De otra persona" });
       await go();
       const text = await part.innerText();
-      for (const said of [/Claude Code/, /Nombre sin comprobar/, /ayer, \d{1,2}:\d{2}/, /Lo que sabemos de tus clientes: ver\. Para lo demás necesita tu permiso\. No puede cambiar ni borrar nada\./, /un dispositivo/]) assert.match(text, said);
+      for (const said of [/Claude Code/, /El nombre lo pone el propio programa/, /ayer, \d{1,2}:\d{2}/, /Lee lo que sabemos de tus clientes, y lo que marques aquí\. Nunca aprueba, envía ni borra, ni ve más que tú\./]) assert.match(text, said);
       assert.doesNotMatch(text, /De otra persona/);
       await look("two");
       await button(/^Desconectar Claude Code/).click();
-      assert.match(await page.locator("dialog[open]").innerText(), /¿Desconectar Claude Code\?[^]*Dejará de entrar y no se puede deshacer\./);
+      assert.match(await page.locator(".ok-cut[data-asking]").innerText(), /¿Desconectar Claude Code\?[^]*Dejará de entrar y no se puede deshacer\./);
       if (captures) await page.screenshot({ path: join(captures, `${name.replace(", ", "-")}-mine-asking.png`) });
-      await confirm("Cancelar");
+      await confirm("Dejarlo");
       assert.deepEqual([sent(), mine.ended_at], [[], null]);
       await button(/^Desconectar Claude Code/).click();
       // Whoever is being asked is not interrupted by a read that nobody asked for.
       await back();
-      await confirm("Desconectar");
+      await confirm("Sí, cortarlo");
       await done.filter({ hasText: "Agente desconectado" }).filter({ hasText: "Claude Code" }).waitFor();
       assert.deepEqual([mine.ended_by, other.ended_at, theirs.ended_at, sent()], ["person", null, null, ["/api/bff/v1/agents/" + mine.id]]);
       assert.equal(await button(/^Desconectar Claude Code/).count(), 0);
@@ -111,13 +132,18 @@ for (const { name, launch, context } of browsers()) {
       assert.match(await part.innerText(), /Lo desconectaste tú/);
       // Coming back with nothing new leaves open what the person had open.
       await part.getByText("Conectar otro agente").click();
-      await part.locator("code").waitFor();
+      if (context.viewport.width <= 820) {
+        await part.locator(".ok-connect-there").waitFor();
+        return;
+      }
+      await button("Ver la línea").click();
+      await part.locator(".ok-secret code").waitFor();
       const asked = wire.asked.length;
       await back();
       while (wire.asked.length === asked) await page.waitForTimeout(20);
       await button("Ver si ya está conectado").click();
       await part.getByRole("status").filter({ hasText: "Todavía no hay ningún agente nuevo" }).waitFor();
-      assert.equal(await part.locator("code").isVisible(), true);
+      assert.equal(await part.locator(".ok-secret code").isVisible(), true);
     });
 
     open("what it may do is one line with its button for each thing, all in one column, and ending it is out of that list", async ({ page, go, look, part, done, button, sent }) => {
@@ -125,8 +151,9 @@ for (const { name, launch, context } of browsers()) {
       await offer(page, given);
       await go();
       const first = part.locator(`[data-key="${mine.id}"]`), group = (name) => first.getByRole("group", { name, exact: true }), rows = (name) => group(name).getByRole("listitem");
+      await group("Leer").locator("summary").click();
       assert.deepEqual([await rows("Leer").count(), await rows("Preparar cambios").count(), await group("Leer").getByText("Permitido", { exact: true }).count()], [READS.length, PROPOSALS.length, 1]);
-      const column = async () => first.locator(".ok-let li .ok-btn").evaluateAll((all) => [...new Set(all.map((one) => { const { left, right } = one.getBoundingClientRect(); return `${Math.round(left)} ${Math.round(right)}`; }))]);
+      const column = async () => first.locator(".ok-let li .ok-grant i").evaluateAll((all) => [...new Set(all.map((one) => { const { left, right } = one.getBoundingClientRect(); return `${Math.round(left)} ${Math.round(right)}`; }))]);
       assert.equal((await column()).length, 1, "one column of buttons");
       assert.equal(await first.locator(".ok-let").getByRole("button", { name: /^Desconectar/ }).count(), 0);
       await first.getByText(`Le has dado 1 de ${ALL} permisos.`).waitFor();
@@ -142,9 +169,9 @@ for (const { name, launch, context } of browsers()) {
       await done.filter({ hasText: `Permiso concedido` }).filter({ hasText: `«${PROPOSALS[2]}»` }).waitFor();
       // Of another one, only how many until somebody asks for them.
       const other = part.locator(`[data-key="${old.id}"]`);
-      const shown = () => other.getByRole("group", { name: "Leer", exact: true }).count();
+      const shown = () => other.locator(".ok-let[open]").count();
       assert.equal(await shown(), 0);
-      await other.getByText("Ver sus permisos").click();
+      await other.getByText("Leer", { exact: true }).click();
       assert.equal(await shown(), 1);
     });
 
@@ -153,7 +180,7 @@ for (const { name, launch, context } of browsers()) {
       const given = new Set(), refused = new Set([PROPOSALS[1]]), group = (name) => part.getByRole("group", { name, exact: true }), whole = (name) => group(name).getByRole("button", { name: /^Permitir (?:los|el) / });
       await offer(page, given, refused);
       await go();
-      assert.deepEqual([await whole("Leer").innerText(), await whole("Preparar cambios").innerText()], ["Permitir los 2 que faltan", `Permitir los ${PROPOSALS.length} que faltan`]);
+      assert.deepEqual([await whole("Leer").innerText(), await whole("Preparar cambios").innerText()], ["Permitir los dos que faltan", `Permitir los siete que faltan`]);
       // Whoever only hears the button hears what it gives.
       assert.equal(await whole("Leer").getAttribute("aria-description"), READS.slice(0, 2).join(". "));
       assert.match(await group("Leer").getByRole("listitem").last().innerText(), /^Ver en tu correo[^]*Se decide aparte, porque es tu correo\./);
@@ -161,7 +188,7 @@ for (const { name, launch, context } of browsers()) {
       await whole("Leer").press("Enter");
       await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `«${READS[0]}» y «${READS[1]}»` }).waitFor();
       assert.deepEqual([[...given], sent().length, await whole("Leer").count(), await group("Leer").getByRole("button", { name: /^Permitir · Ver en tu correo/ }).count()], [READS.slice(0, 2), 2, 0, 1]);
-      await page.waitForFunction(() => document.activeElement?.matches("h4") && document.activeElement.textContent === "Leer");
+      await page.waitForFunction(() => document.activeElement?.matches("summary") && document.activeElement.querySelector("h4").textContent === "Leer");
       await whole("Preparar cambios").click();
       await group("Preparar cambios").getByRole("alert").filter({ hasText: `No se ha podido permitir «${PROPOSALS[1]}». Lo demás, sí.` }).waitFor();
       await part.getByText(`Le has dado ${ALL - 2} de ${ALL} permisos.`).waitFor();
@@ -188,8 +215,8 @@ for (const { name, launch, context } of browsers()) {
       await go();
       await group.evaluate((one) => one.scrollIntoView({ block: "start" }));
       const before = await top();
-      await button(`Permitir los ${PROPOSALS.length} que faltan`).click();
-      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `Los ${PROPOSALS.length} que faltaban en «Preparar cambios»` }).waitFor();
+      await button(`Permitir los siete que faltan`).click();
+      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `Los siete que faltaban en «Preparar cambios»` }).waitFor();
       await stays(before);
       // Three that were taken away and are given back: each one by its name, also the longest ones.
       const back = PROPOSALS.slice(4);
@@ -200,7 +227,7 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(await group.getByText("Sin permitir", { exact: true }).count(), back.length);
       await group.evaluate((one) => one.scrollIntoView({ block: "start" }));
       const again = await top();
-      await button(`Permitir los ${back.length} que faltan`).click();
+      await button(`Permitir los tres que faltan`).click();
       await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `«${back[0]}», «${back[1]}» y «${back[2]}»` }).waitFor();
       await stays(again);
       await look("three-given");
@@ -224,7 +251,7 @@ for (const { name, launch, context } of browsers()) {
       let gone = false;
       wire.fails = (method) => method === "POST" ? (gone = true, null) : gone ? "down" : null;
       await button(/^Desconectar/).click();
-      await confirm("Desconectar");
+      await confirm("Sí, cortarlo");
       await done.filter({ hasText: "Agente desconectado" }).waitFor();
       assert.match(await part.innerText(), /no podemos saber cuáles tienes conectados/);
       assert.equal(one.ended_by, "person");
@@ -242,7 +269,7 @@ for (const { name, launch, context } of browsers()) {
       await look("down");
       wire.fails = () => null;
       await button("Reintentar").click();
-      const end = async () => { await button(/^Desconectar/).click(); await confirm("Desconectar"); };
+      const end = async () => { await button(/^Desconectar/).click(); await confirm("Sí, cortarlo"); };
       // It answers to who is there, and not to the order: it goes on connected, and it says so.
       wire.fails = (method) => method === "POST" ? "down" : null;
       await end();
@@ -257,7 +284,7 @@ for (const { name, launch, context } of browsers()) {
       wire.fails = () => null;
       await button("Reintentar").click();
       await done.filter({ hasText: "Agente desconectado" }).filter({ hasText: "Claude Code" }).waitFor();
-      await part.getByText("Conectar tu agente").waitFor();
+      await part.getByText("¿Qué programa usas?", { exact: true }).waitFor();
       assert.equal(await button(/^Desconectar/).count(), 0);
     });
 
@@ -266,7 +293,7 @@ for (const { name, launch, context } of browsers()) {
       await go();
       await page.route("**/api/bff/v1/agents/*", async (route) => { await route.fetch(); await route.abort(); });
       await button(/^Desconectar/).click();
-      await confirm("Desconectar");
+      await confirm("Sí, cortarlo");
       await done.filter({ hasText: "Agente desconectado" }).waitFor();
       assert.equal(one.ended_by, "person");
     });
@@ -285,7 +312,7 @@ for (const { name, launch, context } of browsers()) {
 
     open("nothing of it for who may not connect one, for a guest, nor with the door closed", async ({ page, origin, go, part, button }) => {
       const answers = (url, change) => page.route(url, async (route) => { const answer = await route.fetch(), body = await answer.json(); change(body); await route.fulfill({ response: answer, json: body }); });
-      const row = page.locator(".ok-row-main", { hasText: "Tu agente" }), permits = async () => { await page.goto(origin + "/next/perfil/?ver=permisos"); await part.getByText("Lo que puedes abrir").waitFor(); await page.waitForFunction(() => !document.querySelector(".ok-panel .ok-block-wait")); };
+      const row = page.locator(".ok-profile-agent"), permits = async () => { await page.goto(origin + "/next/perfil/?ver=permisos"); await part.getByText("Lo que puedes abrir").waitFor(); await page.waitForFunction(() => !document.querySelector(".ok-panel .ok-block-wait")); };
       await wire.connect(db, OWNER);
       await answers("**/api/bff/v1/agents", (body) => { body.may_connect = false; });
       await go();
@@ -298,7 +325,7 @@ for (const { name, launch, context } of browsers()) {
       await answers("**/auth/session", (body) => { delete body.capabilities.agents; });
       wire.asked.length = 0;
       await page.goto(origin + "/next/perfil/");
-      await page.locator(".ok-list-area:not([aria-busy]) .ok-row-main").first().waitFor();
+      await page.locator(".ok-profile:not([aria-busy]) .ok-profile-access").first().waitFor();
       assert.deepEqual([await row.count(), wire.asked], [0, []]);
       await permits();
       assert.doesNotMatch(await page.locator("main").innerText(), /agente/i, "neither its row nor the permissions name what nobody can connect");

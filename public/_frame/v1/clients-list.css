@@ -7,9 +7,9 @@
 .ok-directory-figures { container: ok-list / inline-size; }
 .is-directory { --height: calc(100dvh - var(--ok-topbar-h, var(--ok-head)) - var(--ok-strip, 0px)); --pad: var(--ok-topbar-pad, 2.25rem); --soft: var(--ok-surface-2); --side: var(--ok-surface); background: var(--side); font: 400 1.0625rem / 1.3 var(--ok-font); overflow-wrap: anywhere; }
 [data-ok-mode="dark"] .is-directory { --soft: var(--ok-bg); }
-.is-directory :is(h1, h2, h3, ul, li, p) { margin: 0; }
-.is-directory :is(h1, h2) { font: 860 3.375rem / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; text-wrap: balance; }
-.is-directory h2 { font-size: 1.625rem; line-height: 1.1; font-weight: 780; letter-spacing: -0.025em; }
+.is-directory :is(h2, h3, ul, li, p) { margin: 0; }
+.is-directory h2 { font: 860 3.375rem / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; text-wrap: balance; }
+.is-directory h2:where(:not(.ok-directory-title)) { font-size: 1.625rem; line-height: 1.1; font-weight: 780; letter-spacing: -0.025em; }
 .is-directory h3 { margin: 1.625rem 0 0.5rem; font-size: 1.125rem; font-weight: 720; letter-spacing: -0.012em; }
 .is-directory h3 small { font-size: 0.86em; font-weight: 400; margin-left: 0.5rem; }
 .is-directory small { color: var(--ok-fg-2); font-size: 0.9375rem; }
@@ -18,9 +18,9 @@
 .ok-directory { display: grid; grid-template-columns: var(--directory-width) minmax(0, 1fr); align-items: start; min-height: var(--height); }
 .ok-directory-lead { position: sticky; top: var(--ok-topbar-h, 0px); height: var(--height); display: grid; min-width: 0; padding: 0.625rem var(--pad) 1.875rem; background: var(--ok-hero); color: var(--ok-on-hero); overflow: auto; scrollbar-width: thin; }
 .ok-directory-say { display: flex; flex-direction: column; min-width: 0; }
-.ok-directory-say h1 { margin-top: 1rem; }
-.ok-directory-say h1[data-example] { opacity: 0.65; }
-.ok-directory-say h1 > span { white-space: nowrap; }
+.ok-directory-say .ok-directory-title { margin-top: 1rem; }
+.ok-directory-say .ok-directory-title[data-example] { opacity: 0.65; }
+.ok-directory-say .ok-directory-title > span { white-space: nowrap; }
 .ok-directory-say > p { font-size: 1.125rem; margin-top: 0.625rem; }
 .ok-directory-say > p + p { margin-top: 1.5rem; }
 .ok-directory-logo { display: flex; }
@@ -142,9 +142,9 @@
 .ok-directory-empty { display: grid; grid-template-columns: minmax(0, 1fr) 23.25rem; min-height: var(--height); }
 .ok-work:has(.ok-directory-empty) { --ok-topbar-cols: minmax(0, 1fr) 23.25rem; }
 .ok-directory-empty > section { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 48%); gap: 3rem; align-items: center; padding: 2.5rem var(--pad); background: var(--ok-hero); color: var(--ok-on-hero); }
-.ok-directory-empty h1 { font-size: clamp(2.625rem, 5.6cqi, 5.25rem); }
+.ok-directory-empty .ok-directory-title { font-size: clamp(2.625rem, 5.6cqi, 5.25rem); }
 .ok-directory-empty > section > div > small { color: inherit; display: block; margin-top: 0.25rem; }
-.ok-directory-empty h1 + p { margin-top: 2.5rem; }
+.ok-directory-empty .ok-directory-title + p { margin-top: 2.5rem; }
 .ok-directory-paper { max-width: 30rem; justify-self: end; width: 100%; }
 .ok-directory-paper > .ok-face.is-l { --s: 8.25rem; position: relative; z-index: 1; margin: 0 0 -3.375rem 1.625rem; box-shadow: 0 0 0 0.375rem var(--ok-surface); }
 .ok-directory-paper > div { background: var(--ok-surface); color: var(--ok-fg); padding: 4.625rem 2rem 1.875rem; }
@@ -160,7 +160,7 @@
 @media (max-width: 85rem) and (min-width: 51.3125rem) {
   .ok-work[data-ok-current="clients"] { --directory-width: min(36.25rem, 46vw); }
   .ok-directory-head h2 { font-size: 1.4375rem; }
-  .ok-directory-say h1 { font-size: 2.875rem; }
+  .ok-directory-say .ok-directory-title { font-size: 2.875rem; }
   .ok-directory-side, .ok-directory-new { padding-inline: 1.375rem; }
   .ok-directory-grid.is-waiting[data-count] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ok-directory-picture { --image: 8.125rem; }
@@ -168,7 +168,7 @@
 }
 @media (max-height: 51.875rem) and (min-width: 51.3125rem) {
   .ok-directory-work > :is(a, p) { padding-block: 3px; }
-  .ok-directory-say h1 { font-size: 2.75rem; margin-top: 0.625rem; }
+  .ok-directory-say .ok-directory-title { font-size: 2.75rem; margin-top: 0.625rem; }
   .ok-work .ok-directory-logo .ok-logo { --s: 3rem; }
   .ok-directory-work { margin-top: 0.75rem; }
   .ok-directory-people { padding-top: 0.75rem; gap: 0.5rem; }
@@ -182,18 +182,25 @@
   .ok-directory-head button { padding-inline: 0.75rem; }
 }
 @media (min-width: 60rem) and (max-width: 137.4375rem) {
-  .ok-work:has(.ok-directory) .ok-topbar { grid-template-columns: var(--directory-width) minmax(0, 1fr) auto; }
-  .ok-work:has(.ok-directory) .ok-topbar-main { grid-column: 1 / 3; background: linear-gradient(to right, var(--ok-hero) var(--directory-width), var(--side, var(--ok-surface)) 0); }
-  .ok-work:has(.ok-directory) .ok-topnav { margin-left: auto; }
-  .ok-work:has(.ok-directory) .ok-topbar .ok-band { margin-left: 1.75rem; flex: 0 1 calc(100vw - var(--directory-width) - 24rem); justify-content: start; padding-left: 0; }
+  .ok-work:has(.is-directory):not(:has(.ok-directory-empty)) .ok-topbar { grid-template-columns: var(--directory-width) minmax(0, 1fr) auto; }
+  .ok-work:has(.is-directory):not(:has(.ok-directory-empty)) .ok-topbar-main { grid-column: 1 / 3; background: linear-gradient(to right, var(--ok-hero) var(--directory-width), var(--side, var(--ok-surface)) 0); }
+  /* The administrator has one more tab, which can run past the end of the blue column. */
+  .ok-work:has(.is-directory) .ok-topbar-main > .ok-topnav { align-self: stretch; align-content: center; background: var(--ok-hero); }
+  .ok-work:has(.is-directory) .ok-topnav > ul > li:nth-child(4) > a { padding-right: 1.75rem; }
+  .ok-work:has(.is-directory) .ok-topnav > ul > li:nth-child(4) > a::after { right: 1.75rem; }
+  .ok-work:has(.is-directory):not(:has(.ok-directory-empty)) .ok-topbar .ok-band { padding-left: 1.75rem; }
   .ok-work:has(.ok-directory) .ok-band .ok-search-box { flex-basis: 18.75rem; }
   .ok-work:has(.ok-directory) .ok-band .ok-search-open { background: var(--ok-surface-2); color: var(--ok-fg); }
+}
+@media (min-width: 60rem) and (max-width: 64rem) {
+  .ok-work:has(.is-directory) .ok-topbar-main:has(.ok-topnav li:nth-child(4)) { padding-right: 0; }
+  .ok-work:has(.is-directory) .ok-topbar .ok-topbar-main:has(.ok-topnav li:nth-child(4)) .ok-band { padding-left: 0; min-width: 3rem; }
 }
 @media (min-width: 137.5rem) {
   .ok-work[data-ok-current="clients"] { --directory-width: 43.5vw; }
   .ok-directory { height: var(--height); align-items: stretch; }
   .ok-directory-lead { position: static; height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr) min(45%, 38.625rem); gap: 4rem; padding: 1.625rem var(--pad) var(--pad); }
-  .ok-directory-say h1 { font-size: clamp(4rem, 2.7vw, 6.125rem); margin-top: 1.625rem; }
+  .ok-directory-say .ok-directory-title { font-size: clamp(4rem, 2.7vw, 6.125rem); margin-top: 1.625rem; }
   .ok-work .ok-directory-logo .ok-logo { --s: 7rem; }
   .ok-directory-say > p { font-size: 1.5rem; margin-top: 1.125rem; }
   .ok-directory-work { margin-top: 2.375rem; gap: 0.5rem; }
@@ -223,7 +230,7 @@
   .ok-directory-art > span { display: grid; place-items: center; width: 100%; aspect-ratio: 1; background: #545a6b; color: #fff; font: 860 min(12vw, 23.75rem) / 1 var(--ok-font-head); font-stretch: 117%; }
   .ok-work .ok-directory-art > span .ok-logo { --s: 100%; }
   .ok-directory-lead:has([data-many="0"]) .ok-directory-logo { display: none; }
-  .ok-directory-lead:has([data-many="0"]) h1 { margin-top: 0; }
+  .ok-directory-lead:has([data-many="0"]) .ok-directory-title { margin-top: 0; }
   .ok-directory-lead:has([data-many="0"]) .ok-directory-art > span { max-width: 100%; }
   .ok-directory-side, .ok-directory-new { padding: 1.25rem var(--pad) 2.25rem; min-height: 0; overflow: auto; scrollbar-width: thin; }
   .ok-directory-main { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
@@ -245,7 +252,7 @@
   .ok-directory-office li { border-top: 1px solid var(--ok-line); }
   .ok-directory-office li a { display: block; padding: 0.6875rem 0; font-weight: 640; line-height: 1.25; }
   .ok-directory-main .ok-directory-office > .ok-btn:last-child { display: flex; margin-top: auto; min-height: 3.5rem; font-size: 1.1875rem; }
-  .is-directory h2 { font-size: 2.375rem; }
+  .is-directory h2:where(:not(.ok-directory-title)) { font-size: 2.375rem; }
   .ok-directory-search { margin: 1.25rem 0 1.5rem; align-self: start; }
   .ok-directory-search label { padding: 0 1.375rem; gap: 1.125rem; }
   .ok-work .ok-directory-search input, .ok-directory-search .ok-btn { height: 4.25rem; font-size: 1.4375rem; }
@@ -295,18 +302,18 @@
   .ok-work:has(.ok-directory-empty) { --ok-topbar-cols: minmax(0, 1fr) 48.75rem; }
   .ok-directory-empty { grid-template-columns: minmax(0, 1fr) 48.75rem; }
   .ok-directory-empty > section { padding-inline: 6rem; }
-  .ok-directory-empty h1 + p { font-size: 1.625rem; }
+  .ok-directory-empty .ok-directory-title + p { font-size: 1.625rem; }
   .ok-directory-empty > section > div > small { font-size: 1.3125rem; }
   .ok-directory-empty aside { padding: 3.5rem 2.75rem; }
   .ok-directory-empty aside > a { min-height: 8.75rem; }
-  .ok-directory-empty h1 { font-size: min(8.75rem, 5.7cqi); }
+  .ok-directory-empty .ok-directory-title { font-size: min(8.75rem, 5.7cqi); }
   .ok-directory-paper { max-width: min(53.75rem, 36cqi); }
   .ok-directory-paper > .ok-face.is-l { --s: 14.5rem; margin: 0 0 -6rem 3.5rem; box-shadow: 0 0 0 0.625rem var(--ok-surface-2); }
   .ok-directory-paper > div { padding: 8.5rem 3.75rem 3.75rem; font-size: 1.4375rem; }
   .ok-work .ok-directory-paper textarea { font-size: 2.875rem; margin: 1.875rem 0 2.75rem; }
 }
 @media (max-width: 59.99rem) {
-  .ok-work:has(.is-directory) .ok-topbar .ok-band { display: none; }
+  .ok-work:has(.is-directory) .ok-topbar .ok-band { position: absolute; width: 1px; min-height: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ok-work:has(.is-directory) .ok-crown { background: var(--ok-hero); color: var(--ok-on-hero); }
   .ok-work:has(.is-directory) .ok-crown > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: inherit; }
   .ok-work:has(.is-directory) .ok-crown .ok-brand-company { color: inherit; }

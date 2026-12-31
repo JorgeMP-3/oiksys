@@ -118,6 +118,12 @@ their session. It lets the portal finish it, or find out how it ended.
 `GET http://proxy:8081/internal/identity/v1/me`, with the pass in `X-Oiksys-Identity`. It needs no other credential: only
 a server that is a peer of the module of `aud` gets an answer.
 
+For the [recent exchange](oiksys-mail-v1.md#the-last-messages-with-a-client) only, the installed mailbox's
+browser pass accepts `?client=cl_…`. The portal checks both `mail · leer` and `clientes · leer` for the active client.
+It gives just that entry in `clientes`, `agents_generation` and `contacts: [{name, email}]` for contacts with an address.
+An inaccessible client and an unknown one give 404. The corresponding agent pass accepts no query.
+The same contacts come from its authorized live call. Both paths check again before delivering anything.
+
 ```json
 {"schema_version": "oiksys.identity.v1",
  "user": {"id": "<uuid>", "member_type": "team", "email": null, "email_verified": false, "language": "es"},

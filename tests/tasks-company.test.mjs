@@ -408,6 +408,7 @@ async function allowBoth(person, agent) {
   // Inicio and the search of the portal have a line of their own, the first ones (agent-home.test.mjs, agent-search.test.mjs).
   const [home, leave, search, ...reads] = (await person.api("/api/bff/v1/agents")).body.agents.find(one => one.id === agent.id).reads;
   assert.deepEqual([home, leave, search, ...reads].map(r => [r.id, r.allowed]), [[HOME, false], [LEAVE, false], [SEARCH, false], [MINE, false], [NEXT, false]]);
+  assert.deepEqual(reads.map(row => row.app), ["Plane", "Citas"]);
   const paths = {};
   for (const { id, stamp } of reads) {
     paths[id] = "/api/bff/v1/agents/" + agent.id + "/reads/" + stamp;

@@ -70,6 +70,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         const path = "/api/admin/config", { version } = (await api(path)).body;
         assert.equal((await api(path, "PUT", { version, values: { "agent_program.plane-tasks": enabled } })).status, 200);
         await go("/next/perfil/?ver=agente");
+        await page.locator(".ok-let:not([data-prepare]) summary").click();
         await stop.waitFor();
       };
       await change(false);
@@ -87,6 +88,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await go("/next/");
       for (const { title } of result.body.items) await page.locator(".ok-row", { hasText: title }).first().waitFor();
       await go("/next/perfil/?ver=agente");
+      await page.locator(".ok-let:not([data-prepare]) summary").click();
       await stop.click();
       await allow.waitFor();
       assert.equal((await company.readApp(mine)).status, 404);

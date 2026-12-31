@@ -218,6 +218,11 @@ test("a task that it prepared for somebody says who will have it and what it is,
   assert.match(row.title, /^Una tarea para Luis[^:]*: «Enviar el presupuesto»$/);
   assert.match(row.says, /^Para el /);
   assert.deepEqual([mine(waiting)[0].waiting, mine(waiting)[0].about, row.client.name], [true, "Enviar el presupuesto", shop]);
+  // She corrects it and has not sent it (oiksys.unsent.v1): the agent hears exactly the same, not even that there is something.
+  const unsent = "/api/bff/v1/unsent", still = ({ waits, prepared, day, count }) => ({ waits, prepared, day, count });
+  await f.ok(await f.api.marta(unsent, "PUT", { thing: "change:" + one.id, mark: randomUUID(), words: { text: "Sin decir el precio.", subject: "Llamar antes que nadie" } }));
+  assert.equal(f.ok(await f.api.marta(unsent)).unsent.length, 1);
+  assert.deepEqual(still(await answer(agent)), still(waiting));
   // Its person corrects it: the agent hears that it is there and for whom, and none of the new words.
   await own({ id: one.id, decision: "approve", seen: one.seen, subject: "Llamar antes que nadie", text: "Sin decir el precio." });
   await over();

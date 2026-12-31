@@ -335,7 +335,7 @@ test("the agent of whoever reads their mail is told which letter each answer is 
   assert.deepEqual([closed.waits, closed.prepared, closed.not_allowed.includes("Buzón")], [[], [], true]);
   assert.doesNotMatch(JSON.stringify(closed), /Presupuesto|adelante/);
 
-  // Corrected and taken back, and corrected and sent: which letter it answers, and not how it begins.
+  // Corrected and taken back: its own words, which are the ones that wait again. Corrected and sent: which letter it answers, and not how it begins.
   assert.equal((await approve(low, hers)).status, 200);
   assert.equal((await member.api(LIST, "POST", { id: low.id, decision: "undo" })).status, 200);
   assert.equal((await approve(high, hers)).status, 200);
@@ -346,6 +346,6 @@ test("the agent of whoever reads their mail is told which letter each answer is 
   assert.equal((await approve(whole)).status, 200);
   assert.deepEqual((await result(whole.id)).outcome, ["done"]);
   const last = await look();
-  assert.deepEqual([by(last, low.id).says, by(last, low.id).wrote], [undefined, wrote(low.id)]);
-  assert.deepEqual(sorted(last.prepared.map(({ waiting, says, wrote: [{ text }], result }) => [waiting, says, text, result])), sorted([[undefined, "Enviada · «Sí, el martes a las doce.»", "Re: Reunión del martes", "Tu servidor de correo ha aceptado la respuesta."], [undefined, "Enviada", "Re: Presupuesto", "Tu servidor de correo ha aceptado la respuesta."], [true, undefined, "Re: Presupuesto", "Aún no ha salido"]]));
+  assert.deepEqual([by(last, low.id).says, by(last, low.id).wrote], ["«Sí, adelante.»", wrote(low.id)]);
+  assert.deepEqual(sorted(last.prepared.map(({ waiting, says, wrote: [{ text }], result }) => [waiting, says, text, result])), sorted([[undefined, "Enviada · «Sí, el martes a las doce.»", "Re: Reunión del martes", "Tu servidor de correo ha aceptado la respuesta."], [undefined, "Enviada", "Re: Presupuesto", "Tu servidor de correo ha aceptado la respuesta."], [true, "«Sí, adelante.»", "Re: Presupuesto", "Aún no ha salido"]]));
 });

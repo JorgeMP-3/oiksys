@@ -314,6 +314,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     aside: (key, on) => { const aside = new Set(state.aside); on ? aside.add(key) : aside.delete(key); set({ aside, ...(on ? { gone: null, done: null } : {}) }); },
     again: () => set({ aside: state.aside }),
     start: track(start), load: track(load), fresh, go, act: track(act), check: track(check), find,
+    /** The same row with other words, as the ones that this person writes over it (unsent.js). */
+    rename: (key, words) => { const row = find(key); if (row && Object.entries(words).some(([name, value]) => row[name] !== value)) put(key, words); },
     state: () => state, waits,
     /** The two lists. */
     lists: () => lists,
