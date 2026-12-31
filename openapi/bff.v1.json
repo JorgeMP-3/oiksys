@@ -20348,7 +20348,7 @@
           "text": {"type": "string", "maxLength": 5000},
           "did": {"enum": ["open", "solved", null]},
           "picture": {
-            "oneOf": [{"type": "object", "required": ["src", "width", "height"], "properties": {"src": {"type": "string"}, "width": {"type": "integer", "minimum": 1, "maximum": 1600}, "height": {"type": "integer", "minimum": 1, "maximum": 1600}}, "additionalProperties": false}, {"type": "object", "required": ["removed"], "properties": {"removed": {"const": true}}, "additionalProperties": false}, {"type": "null"}]
+            "oneOf": [{"type": "object", "required": ["src", "width", "height"], "properties": {"src": {"type": "string"}, "width": {"type": "integer", "minimum": 1, "maximum": 4096}, "height": {"type": "integer", "minimum": 1, "maximum": 4096}}, "additionalProperties": false}, {"type": "object", "required": ["removed"], "properties": {"removed": {"const": true}}, "additionalProperties": false}, {"type": "null"}]
           }
         },
         "additionalProperties": false
@@ -20444,7 +20444,7 @@
         "additionalProperties": false
       },
       "ProblemUpload": {
-        "oneOf": [{"type": "object", "required": ["png"], "properties": {"png": {"type": "string", "contentEncoding": "base64", "contentMediaType": "image/png", "description": "8-bit non-interlaced PNG, up to 1600 × 1600 pixels and 1000000 bytes."}}, "additionalProperties": false}, {"type": "null"}]
+        "oneOf": [{"type": "object", "required": ["png"], "properties": {"png": {"type": "string", "contentEncoding": "base64", "contentMediaType": "image/png", "description": "8-bit non-interlaced PNG, up to 2560000 pixels, 4096 on a side, and 1000000 bytes."}}, "additionalProperties": false}, {"type": "null"}]
       },
       "ProblemError": {
         "type": "object",

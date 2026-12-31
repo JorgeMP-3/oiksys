@@ -109,11 +109,12 @@ nothing of its own: neither the address of the network nor the `User-Agent` are 
   What is refused leaves no receipt.
 - **Without network the page sends nothing by itself later.** It says that it does not know whether it arrived, everything stays
   in the form, and the person presses again.
-- **A picture is drawn again by the browser before it is sent,** as a PNG of at most 1,600 pixels on its longest side and
-  1,000,000 bytes, smaller if it does not fit. A photograph leaves its place and its date behind. One that the browser cannot
+- **A picture is drawn again by the browser before it is sent,** as a PNG of at most 2,560,000 pixels, 4,096 on a side, and
+  1,000,000 bytes. If it does not fit, it loses colours first and size after, because what is read in it are its letters. A photograph leaves its place and its date behind. One that the browser cannot
   open is said at once, before sending. What is sent is what the person has seen.
 - **The server does not trust that.** It admits only that PNG, 8 bits and not interlaced, with the same limits, bounds what it
-  inflates, decodes it and writes a new one from its pixels: [`src/pixel-png.mjs`](../../src/pixel-png.mjs).
+  inflates, decodes it and writes a new one from its pixels, of at most 2,000,000 bytes: [`src/pixel-png.mjs`](../../src/pixel-png.mjs).
+  It does it in a thread of its own, one picture at a time: the portal goes on answering, and only who sends another picture waits.
   Anything else is 422 `picture_invalid`, and what was written with it is not kept without it. The rest of what was sent is checked first.
 - **A picture never goes through `/brand/`,** which anybody can open without signing in. Its only address is the one above, which asks each time who is reading.
 - A person sends at most **20 problems and messages in an hour**. The next one is 429 `too_many`, with `Retry-After`. The receipts

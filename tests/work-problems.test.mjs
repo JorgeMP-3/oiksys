@@ -24,7 +24,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
         await mate.getByRole("link", { name: "Contar un problema" }).click();
         await box(mate).getByLabel("Qué ha pasado").fill(TITLE);
         assert.match(await box(mate).locator(".ok-also small").innerText(), /^Clientes · (Chrome|Safari) \d+/, "what is sent besides, as it is sent");
-        await box(mate).locator('input[type="file"]').setInputFiles({ name: "capture.png", mimeType: "image/png", buffer: png({ width: 2400, height: 600 }) });
+        await box(mate).locator('input[type="file"]').setInputFiles({ name: "capture.png", mimeType: "image/png", buffer: png({ width: 5000, height: 1000 }) });
         await box(mate).getByRole("img", { name: "La captura que se enviará" }).waitFor();
         assert.ok(await fits(mate));
         await box(mate).getByRole("button", { name: "Enviar" }).click();
@@ -36,7 +36,8 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
           await row(boss).getByText("Lo cuenta").waitFor();
           await go(boss, `${PROBLEMS}&abrir=${id}`);
           await boss.locator(".ok-said-picture img").evaluate((image) => image.decode());
-          assert.equal(await boss.locator(".ok-said-picture img").evaluate((image) => image.naturalWidth), 1600, "drawn again, smaller");
+          const [wide, tall] = await boss.locator(".ok-said-picture img").evaluate((image) => [image.naturalWidth, image.naturalHeight]);
+          assert.ok(wide > 3500 && wide * tall <= 2_560_000 && Math.abs(wide / tall - 5) < 0.02, `drawn again, only as much smaller as it has to be: ${wide} × ${tall}`);
           await boss.getByLabel(/^Contestar a /).fill("Ya se puede.");
           await boss.getByRole("button", { name: "Está resuelto" }).click();
           await boss.locator(".ok-state-word", { hasText: "Resuelto" }).waitFor();

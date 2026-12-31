@@ -1,5 +1,6 @@
 // The browser sends the result of drawing on a canvas. Decode it and make a
 // new file from visible pixels alone. No uploaded chunk reaches the response.
+import { Worker } from "node:worker_threads";
 import { crc32, inflateSync } from "node:zlib";
 import { PNG } from "pngjs";
 
@@ -17,7 +18,7 @@ function checkImage(bytes, limits) {
       check(type === "IHDR" && length === 13);
       const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20);
       const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[bytes[25]];
-      check(width && width <= limits.width && height && height <= limits.height);
+      check(width && width <= limits.width && height && height <= limits.height && width * height <= (limits.dots ?? Infinity));
       check(channels && bytes[24] === 8 && !bytes[26] && !bytes[27] && !bytes[28]);
       size = (width * channels + 1) * height;
     } else if (type === "IDAT") data.push(bytes.subarray(at + 8, end));
@@ -30,7 +31,11 @@ function checkImage(bytes, limits) {
   check(ended && inflateSync(Buffer.concat(data), { maxOutputLength: size }).length === size);
 }
 
-/** `png` in base64, with the `limits` of the page: { width, height, bytes }. Null when it is anything else. `bytes` is the new file, and `pixels` what it draws. */
+// A new file weighs about what was sent, a little less or half as much again. One made on purpose may be a hundred times more, in the
+// database and in every copy.
+const MORE = 2;
+
+/** `png` in base64, with the `limits` of the page: { width, height, bytes, dots? }. Null when it is anything else. `bytes` is the new file, and `pixels` what it draws. */
 export function pixelPng(png, limits) {
   try {
     const bytes = Buffer.from(png, "base64");
@@ -40,7 +45,9 @@ export function pixelPng(png, limits) {
     for (let i = 0; i < data.length; i += 4) {
       if (!data[i + 3]) data.fill(0, i, i + 3);
     }
-    return { bytes: PNG.sync.write({ width, height, data }), width, height, pixels: data };
+    const drawn = PNG.sync.write({ width, height, data });
+    check(drawn.length <= limits.bytes * MORE);
+    return { bytes: drawn, width, height, pixels: data };
   } catch { return null; }
 }
 
@@ -50,4 +57,17 @@ export async function drawInTurn(person, draw) {
   const mine = (drawing.get(person) ?? Promise.resolve()).then(() => new Promise(setImmediate)).then(draw), ended = mine.then(() => {}, () => {});
   drawing.set(person, ended);
   try { return await mine; } finally { if (drawing.get(person) === ended) drawing.delete(person); }
+}
+
+let before = Promise.resolve();
+/** As `pixelPng`, without `pixels`, for one that may be large: in a thread of its own, so the portal goes on answering. One at a time, and no more memory than for one. It rejects when the thread could not end. */
+export function pixelPngApart(png, limits) {
+  const mine = before.then(() => new Promise((done, failed) => {
+    const thread = new Worker(new URL("./pixel-png-thread.mjs", import.meta.url), { workerData: { png, limits }, env: {} });
+    thread.once("message", (drawn) => done(drawn && { ...drawn, bytes: Buffer.from(drawn.bytes) }));
+    thread.once("error", failed);
+    thread.once("exit", () => failed(new Error("the picture was not drawn")));
+  }));
+  before = mine.catch(() => {});
+  return mine;
 }
