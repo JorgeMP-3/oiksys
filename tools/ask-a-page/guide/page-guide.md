@@ -28,7 +28,7 @@ const clients = useCapability("bff.my-clients", {});   // idle | loading | error
 clients.status === "ready" && clients.data.clients   // [{ id, name }]: only the ones that person sees
 ```
 
-A page that offers clients to choose from takes them from here, never written by hand. A page made without `--completo` comes with `bff.clientes`, which gives the same: leave it.
+A page that offers clients to choose from takes them from here, never written by hand.
 
 **Who is looking, and the team:** `useCapability("bff.my-name", {})` gives `{ id, name }`, and `useCapability("bff.my-team", {})`, `{ people: [{ id, name }] }`: whoever is looking and their colleagues. So never ask «¿Quién eres?», nor write the names of the team by hand.
 
