@@ -60,7 +60,7 @@ export default catalogue({
     gave: (who, when) => `Se lo dio ${who}, ${when}`, took: (who, when) => `Se lo quitó ${who}, ${when}`, choose: clientText("Elegir clientes"), some: "Solo de", within: clientText("De los clientes que ve"), empty: `No da nada mientras no vea ${agree("ningún", "ninguna")}${clientText(" cliente")}`,
     agent: "Su agente", yourAgent: "Tu agente", reads: (first) => `Lee lo mismo que ${first}, nunca más`, readsYou: "Lee lo mismo que tú, nunca más", noAgent: "Su agente no entra", agentActs: { leer: (first) => `Leer lo mismo que ${first}`, editar: "Proponerle cambios", borrar: "Borrar" }, agentYours: { leer: "Leer lo mismo que tú", editar: "Proponerte cambios", borrar: "Borrar" },
     alsoChanges: "También cambia cosas en las demás aplicaciones, donde esa persona pueda y lo aceptara al conectarlo",
-    rest: (n) => `Lo que no abre (${n})`, restYours: (n) => `Lo que no abres (${n})`, tool: "Herramienta del equipo", idle: "Está guardado, pero no le sirve: no es para su puesto", idleTake: "Quitar",
+    rest: (n) => `Lo que no abre (${n})`, restYours: (n) => `Lo que no abres (${n})`, idle: "Está guardado, pero no le sirve: no es para su puesto", idleTake: "Quitar",
     there: "Lo abre, y no lo decide OikSys", thereYours: "Lo abres, y no lo decide OikSys", decided: (names) => `${list(names)}: quién entra se decide allí.`,
     last: "Lo último que ha cambiado", lastDown: "No se ha podido leer lo que ha cambiado.", account: "Su cuenta", yourAccount: "Tu cuenta", more: (names, n) => [`${names.join(", ")} y`, `${n} más`],
   },
@@ -75,5 +75,4 @@ export default catalogue({
     title: (name) => `¿${name} es del equipo?`, came: (when) => `Entró ${when}.`, nothing: "Hasta que lo digas no ve nada.", nothingOther: "Hasta que alguien lo diga no ve nada.", team: "Es del equipo", out: "Es de fuera", outAbout: "Un cliente o un proveedor. Solo ve lo suyo, y nada de esto.",
     with: (role, n, apps) => `Entra con el puesto de ${role}: ve ${n === 0 ? `${agree("ningún", "ninguna")}${clientText(" cliente")}` : theClients(n)} y abre ${apps === 1 ? "una aplicación" : `${WORDS[apps] ?? apps} aplicaciones`}.`, noRole: "Después hay que darle un puesto: hasta entonces no ve nada.", pick: "Con qué puesto entra", saving: "Guardando…",
   },
-  locked: "Solo lo cambia un propietario",
 });

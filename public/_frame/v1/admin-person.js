@@ -156,6 +156,8 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
         ${line.invalid ? html`<small data-late>${A.permits.invalid}</small>` : line.on && thing.byClient && !(i && closed) ? html`<small>${line.value === "*" ? O.within : html`${O.some} ${named(line.value)}`} <button type="button" class="adp-text" ?disabled=${busy} @click=${() => admin.pick(thing.id, { target: one, give: false, actions: [line.action] })}>${O.choose}</button></small>` : nothing}</div>`)}
       ${mine ? trouble(mine) : nothing}<p>${one.mine ? O.onlyYou : O.only(first)}</p></div>`;
   }
+  /** Whether their list has nobody, whoever looks sees all of it or not; while it is not known, no. */
+  const empty = (one) => clientsOf(one)?.value.length === 0;
   function opens(one, thing) {
     const lines = linesOf(one, thing), open = lines.some((line) => line.on), agent = thing.id === "mcp", first = firstOf(one), may = !admin.locked(one) && (admin.may(one).permit || one.status === "out"), here = adjusting?.id === one.id && adjusting.thing === thing.id;
     const title = agent ? (one.mine ? O.yourAgent : O.agent) : thing.label, usual = lines.filter((line) => line.on && some(line.role)), apart = lines.filter((line) => line.invalid || line.on !== some(line.role)), part = usual.find((line) => line.value !== "*" && !line.same);
@@ -164,7 +166,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
         ${!open ? html`<small>${agent ? O.noAgent : one.mine ? O.noOwn : O.no}</small>` : agent ? html`<small>${one.mine ? O.readsYou : O.reads(first)}</small>` : usual.length ? html`<small>${sentence(usual.map((line) => actionName(one, thing, line.action)))}</small>` : nothing}
         ${part ? html`<small>${O.some} ${named(part.value)}</small>` : nothing}
         ${(open ? apart : apart.slice(0, 1)).map((line) => { const what = actionName(one, thing, line.action), since1 = since(one, thing, line.action, line.on); return html`${open ? html`<em>${line.on ? (usual.length ? O.also(what) : what) : O.not(what)}</em>` : nothing}${line.on && line.value !== "*" ? html`<small>${O.some} ${named(line.value)}</small>` : nothing}${line.invalid ? html`<small>${unread(one, thing, line.action)}</small>` : since1 ? html`<small>${since1}</small>` : nothing}`; })}
-        ${gone ? html`<small>${gone}</small>` : nothing}</span>
+        ${gone ? html`<small>${gone}</small>` : open && thing.byClient && !agent && empty(one) ? html`<small>${O.empty}</small>` : nothing}</span>
       <i><span>${whyOf(one, lines)}</span>${may && !gone ? html`<button type="button" class="adp-text" aria-expanded=${String(here)} aria-label="${here ? O.close : O.change}: ${title}" @click=${() => { adjusting = here ? null : { id: one.id, thing: thing.id }; redraw(); }}>${here ? O.close : O.change}</button>` : nothing}</i>
       ${here ? switches(one, thing, lines) : nothing}</li>`;
   }

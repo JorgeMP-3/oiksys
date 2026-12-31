@@ -7,7 +7,7 @@ import T from "./es-work.js";
 import A from "./es-admin.js";
 import P from "./es-admin-people.js";
 import { GROUPS, LIST, groupOf, isUuid, reasons, thingOf, valueOf } from "./admin-model.js";
-import { agentFace, face, logo } from "./faces.js";
+import { agentFace, face } from "./faces.js";
 import { goneView } from "./admin-gone.js";
 import { personView } from "./admin-person.js";
 import { problemWords } from "./admin-more.js";
