@@ -159,7 +159,7 @@ returned((sure) => { first.refresh(); if (has("context")) proposed.again(clients
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
-drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, first, notes, decisions, pending, drafts, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
+drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, read, first, notes, decisions, pending, drafts, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
   recipients: async () => (await readAdministrators()).filter((name) => name !== data.person?.name),
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),

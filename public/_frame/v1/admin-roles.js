@@ -6,7 +6,7 @@ import { roleMenu } from "./profile-rows.js";
 import Profile from "./es-profile.js";
 import T from "./es-work.js";
 import R from "./es-admin-roles.js";
-import { LIST, reasons, levelOf, listOf, settingOf, thingOf } from "./admin-model.js";
+import { LIST, clientCount, reasons, levelOf, listOf, settingOf, thingOf } from "./admin-model.js";
 import { roleDetail } from "./admin-role.js";
 import { facts } from "./work-controls.js";
 
@@ -57,7 +57,7 @@ export function rolesView(options) {
     <small>${people.length ? A.list(people.map(named)) : A.roles.people(0)}</small></div>`;
   function card(one) {
     const { permits: all, clients, has } = state(), limit = listOf(all, one);
-    const count = has.clients === "ready" && thingOf(all, LIST) ? clients.filter(item => limit === "*" || limit.includes(item.id)).length : null;
+    const count = has.clients === "ready" && thingOf(all, LIST) ? clientCount(clients, limit) : null;
     const why = reasons(all, one);
     const opens = ({ thing, limit }) => thing.id !== LIST && (thing.id !== "mcp" || admin.agentsDoor) && limit.value.length;
     const apps = [...new Set(why.given.filter(opens).map(line => line.thing))];

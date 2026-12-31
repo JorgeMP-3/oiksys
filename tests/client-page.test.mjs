@@ -292,6 +292,50 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await page.locator(".ok-known > .ok-known-text a").count(), 0);
   });
 
+  open("a question starts beside the client search with its words and keeps its own draft", "dueno", async ({ page, form, named, calm, writes }) => {
+    const bar = page.locator(".ok-cl-known .ok-known-search"), search = bar.getByRole("searchbox");
+    await search.fill("  horarios de verano  ");
+    await named("Preguntar", bar).click();
+    assert.equal(await form.locator("textarea").inputValue(), "horarios de verano");
+    await form.getByRole("radio").first().waitFor();
+    if (await form.getByRole("radio").count() > 1) assert.equal(await form.getByRole("radio", { checked: true }).count(), 0);
+    await form.locator("textarea").fill("¿Cuándo empieza el horario de verano?");
+    await page.keyboard.press("Escape");
+    await form.waitFor({ state: "detached" });
+    await search.fill("otra cosa");
+    await calm();
+    await named("Seguir escribiendo", bar).click();
+    assert.equal(await form.locator("textarea").inputValue(), "¿Cuándo empieza el horario de verano?");
+    assert.equal(writes.filter(url => url.includes("/requests/")).length, 0);
+  });
+
+  open("the folder beside the logo waits for confirmation and its missing cue opens the ordinary draft", "dueno", async ({ page, api, origin, named, calm }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "Huerta de Prueba" })).body;
+    const at = "/api/bff/v1/clients/" + id + "/context/", address = "https://archivos.example/huerta";
+    assert.equal((await api(at + randomUUID(), "PUT", { version: 0, title: "Horario", text: "Abre a las nueve." })).status, 200);
+    await page.goto(origin + "/next/clientes/?cliente=" + id);
+    const cue = named("Escribirlo: Su carpeta"), form = page.locator(".ok-known-new"), folder = page.locator(".ok-cl-top .ok-cl-folder");
+    await cue.click();
+    assert.equal(await form.locator("input").inputValue(), "Su carpeta");
+    await form.locator("textarea").fill(address);
+    await calm();
+    await named("Guardar sin confirmar", form).click();
+    await named("Confirmar: Su carpeta").waitFor();
+    assert.equal(await folder.count(), 0);
+    await calm();
+    await named("Confirmar: Su carpeta").click();
+    assert.equal(await folder.innerText(), "Su carpeta");
+    assert.deepEqual(await folder.evaluate(a => [a.href, a.title, a.target, a.rel]), [address, address, "_blank", "noopener noreferrer"]);
+    assert.equal(await cue.count(), 0);
+    await page.reload();
+    await folder.waitFor();
+    await page.route("**/context", route => route.fulfill({ status: 403, json: {} }));
+    await page.reload();
+    await page.locator("#ok-client-title").waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await folder.count(), 0);
+  });
+
   open("the new client keeps both drafts and all first steps in place until the next visit after a note", "dueno", async ({ page, api, named, origin, writes, calm }) => {
     const { id } = (await api("/api/admin/client-registry", "POST", { name: "Café de la Plazuela" })).body;
     const at = "/api/bff/v1/clients/" + id;

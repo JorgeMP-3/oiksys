@@ -15,7 +15,7 @@ import WORK from "../public/_frame/v1/es-work.js";
 import HELP from "../public/_frame/v1/es-help.js";
 import { VIEWS } from "../public/_frame/v1/help-model.js";
 import { personMenu } from "../src/person-menu.mjs";
-import { MIN, MOST, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, fold, inHelp, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, together, withoutPages } from "../public/_frame/v1/search-model.js";
+import { MIN, MOST, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, clientsOf, fold, inHelp, noteOf, pagesFor, pagesOf, placesOf, queryOf, resultsOf, retryDelay, searchUrl, step, together, withoutPages } from "../public/_frame/v1/search-model.js";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 
@@ -155,6 +155,29 @@ test("each thing says what it is and of whom, with what it looks like: a client,
   const own = { groups: [{ id: "app:campaigns", items: [] }], failed: [], partial: [], more: [], pending: [] }, help = { found: [{ id: "falta", title: "Falta algo", about: "Una ficha" }], pending: false, failed: false };
   const whole = together(results(body), own, help, { page: PAGES.guias, t: T });
   assert.deepEqual([whole.groups.map(({ id }) => id), whole.groups.at(-1).items[0].url, whole.total], [["clientes", "contactos", "app:campaigns", "respuestas", "personas", "ayuda"], `${PAGES.guias}?abrir=falta`, 9]);
+});
+
+test("the office goes before clients by its exact name, and namesakes keep their references when asking", () => {
+  const body = { schema_version: "oiksys.bff-my-clients.v1", clients: [
+    { id: "cl_abc1234", name: "Río" }, { id: "cl_def1234", name: "Río" },
+    { id: "cl_other", name: "La Oficina" }, { id: "cl_work", name: "La oficina" },
+  ] };
+  const places = placesOf(body, PAGES.clients);
+  assert.deepEqual(places.map(({ office }) => office), [true, false, false, false]);
+  assert.deepEqual(places.slice(1, 3).map(({ ref }) => ref), ["c1234", "f1234"]);
+  assert.equal(placesOf(null, PAGES.clients), null);
+  assert.equal(placesOf({ ...body, clients: [{ id: "../bad", name: "La oficina" }] }, PAGES.clients), null);
+  assert.deepEqual(placesOf({ ...body, clients: [] }, PAGES.clients), []);
+  const found = results(answer(body.clients.map(({ id, name }) => client(id, name)), []));
+  for (const [first, other] of [clientsOf(body, PAGES.clients, T), found.groups[0].items]) {
+    assert.equal(first.context, "Es de la oficina");
+    assert.equal(other.context, "Cliente");
+  }
+  const all = { complete: true, office: true, count: 4, known: true, pieces: true, visits: true, apps: true };
+  assert.equal(T.noMatch.where(all), "Buscado en la oficina, en tus cuatro clientes, sus piezas, sus citas y lo que sabemos de ellos, y en las aplicaciones.");
+  assert.doesNotMatch(T.noMatch.where({ ...all, office: false, visits: false, known: false }), /oficina|citas|sabemos/);
+  assert.equal(T.noMatch.where({ ...all, count: 0 }), "Buscado en la oficina y en las aplicaciones. Aún no tienes clientes.");
+  assert.doesNotMatch(T.noMatch.where({ ...all, complete: false, count: 0 }), /no tienes/);
 });
 
 test("with nothing found, the same words are offered to Ayuda; never while somebody has not answered", () => {

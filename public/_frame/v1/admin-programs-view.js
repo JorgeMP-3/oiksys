@@ -39,13 +39,14 @@ export function programsPanel({ admin, moment }) {
         : one.now ? html`<details class="ok-more-of"><summary>${P.says(program)}</summary>${said(one.now)}</details>` : nothing}
       ${wrong}</li>`;
   }
-  function one(setting) {
+  function one(setting, compact) {
     const address = setting.actions, own = admin.state().programs[address], name = own?.program ?? setting.label, retry = html`<button type="button" @click=${() => admin.programs.load(address)}>${T.retry}</button>`;
+    const heading = compact ? nothing : html`<h3>${P.title(name)}</h3>`;
     const connect = html`<a class="ok-btn" href=${accountAt(address)}>${P.connect(name)}</a>`;
-    if (!own || own.kind === "loading") return html`<section class="ok-block-of"><header><h3>${P.title(name)}</h3></header><div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div></section>`;
-    if (own.kind !== "ready") return html`<section class="ok-block-of"><header><h3>${P.title(name)}</h3></header>${own.kind === "denied" ? html`<p class="ok-note">${P.denied(name)}</p>` : problemLine(P.down(name), retry)}</section>`;
+    if (!own || own.kind === "loading") return html`<section class="ok-block-of"><header>${heading}</header><div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div></section>`;
+    if (own.kind !== "ready") return html`<section class="ok-block-of"><header>${heading}</header>${own.kind === "denied" ? html`<p class="ok-note">${P.denied(name)}</p>` : problemLine(P.down(name), retry)}</section>`;
     const changed = own.actions.filter(({ state }) => state === "changed"), unseen = own.actions.every(({ state }) => state === "unseen"), old = !unseen && own.seen && Date.now() - Date.parse(own.seen) > OLD;
-    return html`<section class="ok-block-of adm-actions"><header><h3>${P.title(name)}</h3>${own.seen && !unseen ? html`<span>${P.seen(moment(own.seen))}</span>` : nothing}</header>
+    return html`<section class="ok-block-of adm-actions"><header>${heading}${own.seen && !unseen ? html`<span>${P.seen(moment(own.seen))}</span>` : nothing}</header>
       ${setting.value ? nothing : html`<p class="ok-note">${P.turnedOff(name)}</p>`}
       ${changed.length ? html`<p class="ok-alert is-warn" role="status"><span>${P.alert(changed.map(({ words }) => quoted(words)), name)}</span></p>` : nothing}
       ${unseen ? html`<p class="ok-note">${P.unseen(name)}</p><p>${connect}</p>` : old ? html`<p class="ok-note">${P.old(name)}</p><p>${connect}</p>` : nothing}
@@ -55,5 +56,11 @@ export function programsPanel({ admin, moment }) {
   /** A bot of the company has no actions to choose: only a page where its key is put, that is the same for everybody. */
   const botOf = ({ label, bot, value }) => html`<section class="ok-block-of"><header><h3>${P.bot(label)}</h3></header>
     <p class="ok-note">${value ? P.botAbout : P.botOff}</p><p><a class="ok-btn" href=${bot}>${P.botPage}</a></p></section>`;
-  return (topic) => [...topic.settings.filter(({ actions }) => actions).map(one), ...topic.settings.filter(({ bot }) => /^\/[a-z0-9-]+\/_key\/$/.test(bot ?? "")).map(botOf)];
+  function folded(setting) {
+    const own = admin.state().programs[setting.actions], name = own?.program ?? setting.label;
+    const changed = own?.actions?.some(action => action.state === "changed");
+    return html`<details class="adm-fold"><summary>${P.title(name)}${changed ? html`<small data-late>${P.changed([name])}</small>` : nothing}</summary>
+      ${one(setting, true)}</details>`;
+  }
+  return (topic) => [...topic.settings.filter(({ actions }) => actions).map(setting => topic.compact ? folded(setting) : one(setting, false)), ...topic.settings.filter(({ bot }) => /^\/[a-z0-9-]+\/_key\/$/.test(bot ?? "")).map(botOf)];
 }

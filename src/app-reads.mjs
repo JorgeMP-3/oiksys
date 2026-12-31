@@ -1,5 +1,5 @@
 // Reads by the agent of a person. Neither end of the call takes an address from the agent.
-import { LETTERS, REPLY } from "./mail-reply.mjs";
+import { LETTERS, RECENT, REPLY, mailContacts } from "./mail-reply.mjs";
 import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
 import { OURS, programs, programState, requireProgram } from "./agent-programs.mjs";
@@ -166,7 +166,10 @@ export class AppReads {
       [clientes.filter(id => open.has(id))]);
     if (given.client !== undefined) {
       // The same names as to prepare a change. Of nobody, of two or not theirs is one answer. Here the read itself is allowed, so it can be told from what is not.
-      return [clientCalled(rows, given.client, { part: true }) ?? fail(404, "not_found", { reason: "no_client" })];
+      const client = clientCalled(rows, given.client, { part: true }) ?? fail(404, "not_found", { reason: "no_client" });
+      // The contacts are part of the live authorization version too, but never of the read record.
+      if (op.id === RECENT) client.contacts = await mailContacts(tx, client.id);
+      return [client];
     }
     return rows.map(row => ({ ...row, project: proyectos?.[row.id] ?? null }));
   }
@@ -249,6 +252,7 @@ export class AppReads {
       // Of whom, since when or of which place the person asks. The program hears it from here, and neither from the agent nor in an address.
       ...(call.asks ? { input: call.asks } : asked.length ? { input: Object.fromEntries(asked.map(name => [name, call.given[name]])) } : {}),
       ...(ofCompany ? { capabilities: { manage_people: manages } } : {}),
+      ...(call.op.id === RECENT ? { contacts: clients[0].contacts } : {}),
       agents_generation: call.given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
   }

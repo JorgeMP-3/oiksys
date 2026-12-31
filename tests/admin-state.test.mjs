@@ -315,6 +315,19 @@ test("the two new tabs only show their own topics and settings keeps both", asyn
   }
 });
 
+test("the agent cards and settings use the installed page names, without renaming outside services", async () => {
+  const settings = [{ key: "agent_program.mail", label: "Correo" }, { key: "agent_program.plane-tasks", label: "Plane" },
+    { key: "agent_program.oiksys", label: "Búsqueda" }].map(one => ({ ...one, group: "agent_programs" }));
+  const { admin } = page({ more: {
+    "/api/admin/config": () => ({ settings }),
+    "/roles.json": () => ({ roles: [], sections: [{ id: "mail", label: "Buzón" }, { id: "plane-tasks", label: "Tareas" }] }),
+  } });
+  await admin.start();
+  assert.deepEqual(admin.state().config.settings.map(one => one.label), ["Buzón", "Tareas", "Búsqueda"]);
+  assert.deepEqual(admin.state().topics.find(topic => topic.id === "programs").settings, admin.state().config.settings);
+  assert.equal(settings[0].label, "Correo");
+});
+
 test("a double press only asks once to stop the selected program, and the answer decides", async () => {
   let release;
   const key = "agent_program.example", config = { version: 3, settings: [{ key, value: true, group: "agent_programs" }] };
