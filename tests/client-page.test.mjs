@@ -372,7 +372,10 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await folder.count(), 0);
   });
 
-  open("the new client keeps both drafts and all first steps in place until the next visit after a note", "dueno", async ({ page, api, named, origin, writes, calm }) => {
+  // An empty centre requires a complete answer. The invented Plane can report an incomplete list.
+  const noTasks = page => page.route("**/api/tareas/v1/inicio", route => route.fulfill({ json: { schema_version: "oiksys-work.v1", items: [] } }));
+
+  open("the new client keeps both drafts and its first steps when returning with fewer than six notes", "dueno", async ({ page, api, named, origin, writes, calm }) => {
     const { id } = (await api("/api/admin/client-registry", "POST", { name: "Café de la Plazuela" })).body;
     const at = "/api/bff/v1/clients/" + id;
     // The menu is available before we know whether this client has any notes.
@@ -430,8 +433,18 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal((await saved.allInnerTexts()).join(" ").split("Cobran el día veinte.").length - 1, 1);
     await page.reload();
     await saved.getByText("Antes de las diez.").waitFor();
-    assert.equal(await start.count(), 0);
+    await start.getByText("Ya sabemos dos cosas de ellos").waitFor();
     await page.locator(".ok-cl-person").getByText("María Olmo").waitFor();
+    const add = async title => assert.equal((await api(at + "/context/" + randomUUID(), "PUT", { version: 0, title, text: "Habla con María." })).status, 200);
+    for (const title of ["Horarios", "Quién aprueba", "Pedidos"]) await add(title);
+    await page.reload();
+    await start.getByText("Ya sabemos cinco cosas de ellos").waitFor();
+    await add("Entregas");
+    await noTasks(page);
+    await page.reload();
+    await page.locator(".ok-cl-main").getByText("No tienes nada pendiente de este cliente.").waitFor();
+    assert.equal(await start.count(), 0);
+    assert.equal(await saved.count(), 6);
   });
 
   open("whoever may see only who the client is reads it once, and who gives the rest; a client with nothing yet says another thing", "dueno", async ({ page, go, api, as }) => {
@@ -447,5 +460,33 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await only.waitFor();
     assert.equal((await page.locator(".ok-cl-do").innerText()).trim(), "De este cliente solo puedes ver quién es. Si necesitas más, pídeselo a Marta Roble.");
     assert.deepEqual([await page.locator(".is-lacking").count(), await page.locator(".ok-cl-known").count()], [0, 0]);
+  });
+
+  open("one known note and no work show the first steps only to a writer", "dueno", async ({ page, origin, api, as }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "Farmacia de la Plaza" })).body;
+    const path = origin + "/next/clientes/?cliente=" + id, at = "/api/bff/v1/clients/" + id + "/context";
+    assert.equal((await api(at + "/" + randomUUID(), "PUT", { version: 0, title: "Horario", text: "Abren a las nueve." })).status, 200);
+    await page.goto(path);
+    await page.locator(".ok-first").getByText("Ya sabemos una cosa de ellos").waitFor();
+    const { users } = (await api("/api/admin/people")).body, { version } = (await api("/api/admin/permisos")).body;
+    const reader = users.find(person => person.display_name === "Luis Pardo").id;
+    const grant = (app, action, clients) => ({ kind: "persona", user_id: reader, app, action, clients });
+    const changes = [grant("clientes", "leer", [id]), grant("context", "leer", [id]), grant("context", "editar", [])];
+    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes })).status, 200);
+    await as("empleado");
+    await noTasks(page);
+    await page.goto(path);
+    const clear = page.locator(".ok-cl-main").getByText("No tienes nada pendiente de este cliente.");
+    await clear.waitFor();
+    await page.locator(".ok-known").getByText("Abren a las nueve.").waitFor();
+    assert.equal(await page.locator(".ok-first, .ok-known-new").count(), 0);
+    await page.route("**/api/tareas/v1/inicio", route => route.fulfill({ json: { schema_version: "oiksys-work.v1", incomplete: true, items: [] } }), { times: 1 });
+    await page.reload();
+    await page.locator(".ok-now.is-lacking").waitFor();
+    assert.equal(await clear.count(), 0, "a partial task list cannot be called empty");
+    await page.route("**" + at, route => route.fulfill({ status: 503, json: {} }));
+    await page.reload();
+    await page.locator(".ok-now.is-lacking").waitFor();
+    assert.equal(await clear.count(), 0, "a missing answer cannot be called empty");
   });
 });
