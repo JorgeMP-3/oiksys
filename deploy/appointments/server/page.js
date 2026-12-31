@@ -216,13 +216,21 @@ function acts(visit) {
     may("editar") && !visit.arrived ? button(t.move, () => form(visit), "is-sm is-quiet", { "aria-label": `${t.move}: ${of}` }) : null,
     may("editar") && !visit.arrived ? button(t.cancel, () => cancel(visit), "is-sm is-quiet", { "data-cancel": true, disabled: !decisions.can(), "aria-label": `${t.cancel}: ${of}` }) : null);
 }
+/** «La movió Luis, ayer a las 17:20», the last thing that somebody did with one. Of whoever the portal does not name, nothing. */
+function did(what, one) {
+  const name = one && who.get(one.by)?.name, { today, yesterday, day } = t.moment;
+  return name ? el("small", {}, t.did(what, name, one.date === week.today ? today(one.time) : one.date === move(week.today, -1) ? yesterday(one.time) : day(written(one.date), one.time))) : null;
+}
+/** One that was cancelled stays in its day in one line, for whoever comes to look for it. */
+const cancelledOf = (day) => (week.cancelled ?? []).filter(({ date }) => date === day).map((visit) => el("div", { class: "cit-off", "data-off": visit.id },
+  el("p", {}, el("s", {}, `${visit.time} · ${names.get(visit.client) ?? t.hidden}, ${visit.reason}`)), did(t.didCancel, visit.cancelled)));
 /** `note`: what is said of this one. Its logo goes after the words, for whoever has them read aloud or copies them. */
 function row(visit, note) {
-  const name = names.get(visit.client) ?? t.hidden, by = who.get(visit.by);
+  const name = names.get(visit.client) ?? t.hidden, by = who.get(visit.by), moved = did(t.didMove, visit.moved);
   return el("li", { "data-id": visit.id, "data-at": minutes(visit.time), "aria-current": visit.id === item ? "true" : null, "data-arrived": visit.arrived }, note, el("time", { datetime: `${visit.date}T${visit.time}` }, visit.time),
     el("p", {}, names.has(visit.client) ? el("a", { href: "/next/clientes/?cliente=" + encodeURIComponent(visit.client) }, name) : name, el("small", {}, visit.reason)),
     el("span", { class: "cit-logo" }, drawn(logo(looks.get(visit.client) ?? { name }, "l"))),
-    by?.name ? el("p", { class: "cit-by" }, el("span", {}, t.by(by.name)), drawn(face(by, "m"))) : null, acts(visit));
+    by?.name || moved ? el("p", { class: "cit-by" }, el("span", {}, by?.name ? t.by(by.name) : null, moved), drawn(face(by?.name ? by : who.get(visit.moved.by), "m"))) : null, acts(visit));
 }
 const head = (...body) => host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...body.filter((one) => one != null));
 /** A page with only one thing to say. */
@@ -273,13 +281,13 @@ function draw(note = "", id = item) {
   const line = out ? el("p", { class: ("ok-alert " + (out.look ?? "is-warn")).trim(), role: "status", "data-foot": foot }, out.text ?? out) : null;
   const days = Array.from({ length: 7 }, (_, n) => move(from, n)), on = (day) => week.items.filter((visit) => visit.date === day), rows = (day) => on(day).map((visit) => row(visit, beside && visit === found ? line : null));
   const here = days.includes(week.today), first = here ? week.today : days.find((day) => on(day).length), go = (day) => async () => { if (!await settled()) return; from = day; item = null; load(); };
-  const some = (all) => all.filter((day) => on(day).length), after = some(days.filter((day) => day > first)), before = some(days.filter((day) => day < first)), next = here ? some(days.map((day) => move(day, 7))) : [], close = { [week.today]: t.today, [move(week.today, 1)]: t.tomorrow };
-  const named = (day) => (close[day] ? close[day] + " · " : "") + say(day, { weekday: "long", day: "numeric", month: "long" }), section = (day) => el("section", { class: "cit-day", "data-past": day < week.today }, el("h3", {}, named(day)), el("ol", {}, ...rows(day)));
+  const some = (all) => all.filter((day) => on(day).length || cancelledOf(day).length), after = some(days.filter((day) => !first || day > first)), before = some(days.filter((day) => day < first)), next = here ? some(days.map((day) => move(day, 7))) : [], close = { [week.today]: t.today, [move(week.today, 1)]: t.tomorrow };
+  const named = (day) => (close[day] ? close[day] + " · " : "") + say(day, { weekday: "long", day: "numeric", month: "long" }), section = (day) => el("section", { class: "cit-day", "data-past": day < week.today }, el("h3", {}, named(day)), on(day).length ? el("ol", {}, ...rows(day)) : null, ...cancelledOf(day));
   const lead = el("section", { class: "cit-lead" + (first ? " cit-day" : "") },
     el("div", { class: "cit-top" }, el("h2", { class: "cit-say" }, here ? saysToday(nextOf(minute() ?? 0)) : first ? say(first, { weekday: "long", day: "numeric", month: "long" }) : t.none),
       el("div", { class: "cit-week" }, button("‹", go(move(from, -7)), "is-icon", { "aria-label": t.previous }), el("h2", { "aria-live": "polite" }, weekOf(from, days[6])), button("›", go(move(from, 7)), "is-icon", { "aria-label": t.next }),
         here ? null : button(t.today, go(monday(week.today)), "is-sm"), offered().length && !saving ? button(t.make, () => form(), "is-primary") : null)),
-    foot || beside ? null : line, here ? el("h3", {}, named(first)) : null, first && on(first).length ? ruler(first, rows(first)) : null);
+    foot || beside ? null : line, here ? el("h3", {}, named(first)) : null, first && on(first).length ? ruler(first, rows(first)) : null, ...(first ? cancelledOf(first) : []));
   const under = (text, these) => (these.length ? [el("p", { class: "cit-when" }, text), ...these.map(section)] : []), others = el("div", { class: "cit-rest" }, ...after.map(section), ...under(t.nextWeek, next), ...under(t.before, before));
   head(el("div", { class: "cit-page", "data-alone": !others.childElementCount }, lead, others.childElementCount ? others : null), foot ? line : null);
   place();
@@ -302,13 +310,13 @@ async function readWeek(looked = item) {
   // The week of what was asked for: the first answer says the day of today, or that of the appointment.
   const start = monday(list.from), { now, ...whole } = start === list.from ? list : await read(API + "lista?dias=14&desde=" + start), taken = Date.now();
   // What follows today does not end on Sunday: in this week, the next one is there too.
-  if (start !== monday(list.today)) whole.items = whole.items?.filter(({ date }) => date < move(start, 7));
-  await named(whole.items ?? []);
+  if (start !== monday(list.today)) for (const kind of ["items", "cancelled"]) whole[kind] = whole[kind]?.filter(({ date }) => date < move(start, 7));
+  await named([...(whole.items ?? []).flatMap(({ by, moved }) => [by, moved?.by]), ...(whole.cancelled ?? []).map(({ cancelled }) => cancelled.by)]);
   return { start, whole, found: list.item, clock: now ? { at: minutes(now), read: taken } : null, mine: new Map(mine.clients.map(({ id, name }) => [id, name])), looks: new Map(mine.clients.map((one) => [one.id, one])) };
 }
-/** Who noted them, asked for once. The week does not wait long for a name, nor is it lost without it. */
-async function named(items) {
-  const wanted = [...new Set(items.map(({ by }) => by))].filter((id) => id && !who.has(id));
+/** Who noted them, moved them or cancelled them, asked for once. The week does not wait long for a name, nor is it lost without it. */
+async function named(people) {
+  const wanted = [...new Set(people)].filter((id) => id && !who.has(id));
   for (let n = 0; n < wanted.length; n += MANY) {
     const some = wanted.slice(n, n + MANY);
     await read("/api/bff/v1/people?ids=" + some.join(), { signal: AbortSignal.timeout(NAMES) }).then(({ people }) => { for (const id of some) who.set(id, people.find((one) => one.id === id) ?? { id, name: "" }); }).catch(() => {});

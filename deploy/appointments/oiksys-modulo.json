@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "appointments",
   "tipo": "aplicacion",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "titulo": "Citas",
   "descripcion": "Quién viene cada día, a qué hora y para qué.",
   "ruta": "/citas/",
@@ -32,7 +32,7 @@
     "prepare": "/api/citas/v1/propuesta", "do": "/api/citas/v1/aprobada", "check": "/api/citas/v1/hecha",
     "leaves": false, "undo": false, "shows": ["title"], "maxItems": 1
   }],
-  "datos_propios": { "base": "SQLite", "que": "El día, la hora y el motivo de cada cita, y quién la apuntó", "datos_personales": true, "retencion_dias": 730 },
+  "datos_propios": { "base": "SQLite", "que": "El día, la hora y el motivo de cada cita, y quién la apuntó, la movió por última vez o la anuló, y cuándo", "datos_personales": true, "retencion_dias": 730 },
   "publicacion": { "nivel": "general" },
   "servidor": { "salud": "/api/citas/salud", "protegida": "/api/citas/v1/lista", "timeout_s": 5 },
   "acceso": { "por_cliente": true, "acciones": { "leer": "Ver citas", "editar": "Apuntar y anular citas", "llegada": "Decir que ha llegado" } },

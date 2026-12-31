@@ -26,8 +26,16 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     CREATE INDEX IF NOT EXISTS visits_by_day ON visits (date, time);
     CREATE TABLE IF NOT EXISTS cancelled (id TEXT PRIMARY KEY, date TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS approved_moves (part TEXT PRIMARY KEY, person TEXT NOT NULL, visit TEXT NOT NULL, at INTEGER NOT NULL)`);
+  // Who moved one the last time and who cancelled it, and when. It is not known of what was changed before 1.7.0, and nothing is made up.
+  // Only new columns, that may be empty: the version before opens this file too.
+  for (const [table, more] of [["visits", ["moved_by TEXT", "moved_at INTEGER"]], ["cancelled", ["client TEXT", "time TEXT", "reason TEXT", "cancelled_by TEXT", "cancelled_at INTEGER"]]]) {
+    const there = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(({ name }) => name));
+    for (const column of more) if (!there.has(column.split(" ")[0])) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`);
+  }
   const one = db.prepare("SELECT * FROM visits WHERE id = ?"), wasCancelled = db.prepare("SELECT 1 FROM cancelled WHERE id = ?");
   const between = db.prepare("SELECT * FROM visits WHERE date >= ? AND date <= ? ORDER BY date, time, id");
+  const off = db.prepare("SELECT * FROM cancelled WHERE date >= ? AND date <= ? AND cancelled_by IS NOT NULL ORDER BY date, time, id");
+  const offOf = db.prepare("SELECT * FROM cancelled WHERE client = ? AND cancelled_by IS NOT NULL ORDER BY cancelled_at DESC, id"), offOne = db.prepare("SELECT * FROM cancelled WHERE id = ? AND cancelled_by IS NOT NULL");
   const ofClient = db.prepare("SELECT * FROM visits WHERE client = ? ORDER BY date, time, id");
   const every = db.prepare("SELECT * FROM visits ORDER BY date, time, id");
   const occupied = db.prepare("SELECT 1 FROM visits WHERE date = ? AND time = ? LIMIT 1");
@@ -51,6 +59,10 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     return { today, next: visits.find(v => !v.arrived_by && ahead(v)), last: visits.findLast(v => v.arrived_by),
       unmarked: visits.findLast(v => !v.arrived_by && !ahead(v)), latest: visits.at(-1) };
   }
+  /** Who did the last thing with it, and when it was where the company is. */
+  const did = (by, at) => { if (!by) return null; const on = new Date(at); return { by, date: day(on), time: on.toTimeString().slice(0, 5) }; };
+  /** The same, as the portal says it, that writes the name. */
+  const last = (text, by, at) => (by ? { last: { person: { id: by }, did: text, at: new Date(at).toISOString() } } : {});
   /** As the portal draws it (docs/contracts/oiksys-work-v1.md): its hour, and who noted it. The title says the hour too, for a portal of before. */
   const seen = (visit) => ({ id: visit.id, title: t.row(visit.time, visit.reason), due: visit.date, time: visit.time, person: { id: visit.made_by } });
   return {
@@ -60,6 +72,8 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       return visit ? { date: visit.date, time: visit.time } : null;
     },
     find: (id) => one.get(String(id)) ?? null,
+    /** One that was cancelled, to open the week where it was: only its client and its day. */
+    cancelledOne(id) { const visit = offOne.get(String(id)); return visit ? { id: visit.id, client: visit.client, date: visit.date } : null; },
     ofClient(client) { const { next, latest } = schedule(client); return next ?? latest ?? null; },
     forget() {
       const last = addDays(day(), -retention);
@@ -72,8 +86,9 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       if (!real(from) || !Number.isInteger(days) || days < 1 || days > 31) throw new Refused(422, "invalid_request");
       const today = day();
       return { today, now: clock().time, from, days, items: between.all(from, addDays(from, days - 1)).filter(({ client }) => reads.has(client)).map((visit) => ({
-        id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by), by: visit.made_by,
-        can: [...(can.arrive.has(visit.client) && visit.date === today && mayUndo(visit, person) ? ["llegada"] : []), ...(can.edit.has(visit.client) ? ["editar"] : [])] })) };
+        id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by), by: visit.made_by, moved: did(visit.moved_by, visit.moved_at),
+        can: [...(can.arrive.has(visit.client) && visit.date === today && mayUndo(visit, person) ? ["llegada"] : []), ...(can.edit.has(visit.client) ? ["editar"] : [])] })),
+        cancelled: off.all(from, addDays(from, days - 1)).filter(({ client }) => reads.has(client)).map((visit) => ({ id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, cancelled: did(visit.cancelled_by, visit.cancelled_at) })) };
     },
     /** The browser names each new one, so asking twice for the same makes one, and none once somebody has cancelled it. */
     make({ id, client, date, time, reason }, person) {
@@ -85,25 +100,25 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       if (!before) db.prepare("INSERT INTO visits (id, client, date, time, reason, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, client, date, time, text, person, now());
       return { id };
     },
-    /** Its name stays, without the client or the reason: whoever noted it may still be asking again. */
-    cancel({ id, revision }) {
-      const { date, arrived_by } = known(id, revision);
+    /** It stays as it was, with who cancelled it: whoever sees that client reads it in its day, and whoever noted it may still be asking again. */
+    cancel({ id, revision }, person = null) {
+      const { date, arrived_by, client, time, reason } = known(id, revision);
       if (arrived_by) throw new Refused(409, "version_conflict");
       db.exec("BEGIN IMMEDIATE");
       try {
-        db.prepare("INSERT INTO cancelled (id, date) VALUES (?, ?)").run(id, date);
+        db.prepare("INSERT INTO cancelled (id, date, client, time, reason, cancelled_by, cancelled_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, date, client, time, reason, person, now());
         db.prepare("DELETE FROM visits WHERE id = ?").run(id);
         db.exec("COMMIT");
       } catch (error) { db.exec("ROLLBACK"); throw error; }
       return {};
     },
     /** Another day or another time. Asking twice for the same change makes it once. */
-    move({ id, revision, date, time }) {
+    move({ id, revision, date, time }, person = null) {
       if (!real(date ?? "") || !TIME.test(time ?? "") || !Number.isSafeInteger(revision)) throw new Refused(422, "invalid_request");
-      const now = one.get(String(id));
-      if (now?.revision === revision + 1 && now.date === date && now.time === time) return { revision: now.revision };
+      const there = one.get(String(id));
+      if (there?.revision === revision + 1 && there.date === date && there.time === time) return { revision: there.revision };
       if (known(id, revision).arrived_by) throw new Refused(409, "version_conflict");
-      db.prepare("UPDATE visits SET date = ?, time = ?, revision = revision + 1 WHERE id = ?").run(date, time, id);
+      db.prepare("UPDATE visits SET date = ?, time = ?, moved_by = ?, moved_at = ?, revision = revision + 1 WHERE id = ?").run(date, time, person, now(), id);
       return { revision: revision + 1 };
     },
     /** With no original slot, the same next appointment as in the read. Never choose between two at the same time. */
@@ -134,7 +149,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
           if (!clock().ahead(change)) throw new Refused(409, "past_slot");
           // Citas allows simultaneous appointments. Only accept a clash the person saw before approving.
           if (busy !== true && occupied.get(change.date, change.time)) throw new Refused(409, "slot_taken");
-          this.move(change);
+          this.move(change, person);
           db.prepare("INSERT INTO approved_moves VALUES (?, ?, ?, ?)").run(part, person, visit.id, now());
         }
         db.exec("COMMIT");
@@ -160,11 +175,12 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       return { schema_version: "oiksys-work.v1", more: hits.length > FOUND, found: hits.slice(0, FOUND).map((visit) => ({ ...seen(visit), client: { id: visit.client },
         ...(visit.arrived_by ? { state: t.found.came, done: true } : visit.date < today && { state: t.found.unmarked, done: true }) })) };
     },
-    /** The block of a client's page: the last one they came to, the last one that passed without a mark and the next one, in words and, in `work`, as they are drawn. The next one goes first there. An arrival is marked on its day: after it, nothing waits in one without a mark. */
+    /** The block of a client's page: the last one they came to, the last one that passed without a mark, the last one cancelled that was still to come and the next one, in words and, in `work`, as they are drawn. The next one goes first there. An arrival is marked on its day: after it, nothing waits in one without a mark. */
     record(client) {
-      const { today, last, unmarked, next } = schedule(client);
+      const { today, last: came, unmarked, next } = schedule(client), { ahead } = clock(), gone = offOf.all(client).find(ahead);
       const said = (label, visit) => (visit ? [{ label, text: t.visit(short(visit.date), visit.time, visit.reason) }] : []), drawn = (state, visit, more) => (visit ? [{ ...seen(visit), state, ...more }] : []);
-      return { ...work([...said(t.last, last), ...said(t.unmarked, unmarked), ...said(t.coming, next)]), work: [...drawn(t.coming, next), ...drawn(t.unmarked, unmarked, unmarked?.date < today && { done: true }), ...drawn(t.last, last, { done: true })], client_id: client };
+      return { ...work([...said(t.last, came), ...said(t.unmarked, unmarked), ...said(t.off, gone), ...said(t.coming, next)]), work: [...drawn(t.coming, next, next && last(t.didMove, next.moved_by, next.moved_at)),
+        ...drawn(t.off, gone, gone && { done: true, person: undefined, ...last(t.didCancel, gone.cancelled_by, gone.cancelled_at) }), ...drawn(t.unmarked, unmarked, unmarked?.date < today && { done: true }), ...drawn(t.last, came, { done: true })], client_id: client };
     },
   };
 }
