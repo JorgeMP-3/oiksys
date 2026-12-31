@@ -5,9 +5,10 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 import { catalogue, agree, phrase } from "./client-words.js";
 
 export default catalogue({
+  programSigns: { chat: "Slack", vault: "Contraseñas" },
   frame: {
     nav: "Principal", more: "Más", tabs: "Secciones", crown: "OikSys y tu cuenta", skip: "Saltar al contenido", home: (name) => (name ? `OikSys, ${name}. Ir a Inicio` : "OikSys. Ir a Inicio"),
-    all: "Menú completo", allShort: "Aplicaciones", applications: "Aplicaciones", agent: "Tu agente", agentAbout: "Lee lo que tú puedes ver y te propone. No aprueba ni envía nada: decides tú.", search: "Buscar", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Claro u oscuro", person: "Tu cuenta",
+    all: "Aplicaciones", allShort: "Aplicaciones", applications: "Aplicaciones", agent: "Tu agente", agentAbout: "Lee lo que tú puedes ver y te propone. No aprueba ni envía nada: decides tú.", search: "Buscar", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Claro u oscuro", person: "Tu cuenta",
     departure: (who, n) => `Falta sacar a ${who} de ${plural(n, "programa", "programas")}`,
     notices: (n) => n === 1 ? "Uno nuevo" : `${["", "", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez"][n] ?? n} nuevos`,
     agentMore: "Lo que ha hecho y lo que le dejas",
@@ -18,7 +19,7 @@ export default catalogue({
     offline: "Necesitas conexión para abrir esta página.",
     unread: "No se ha podido volver a leer esta pantalla.", back: (page) => `Volver a ${page}`, views: "Vistas", entryDown: "No disponible",
   },
-  titles: { home: "Inicio", clients: "Clientes", all: "Menú completo", help: "Ayuda" },
+  titles: { home: "Inicio", clients: "Clientes", all: "Aplicaciones", help: "Ayuda" },
   retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", leave: { lost: "Si cierras, pierdes lo que has escrito.", yes: "Cerrar de todos modos" }, loading: "Cargando…", more: "Más acciones",
   proposal: { agent: (name, verified) => `Agente · ${verified ? "" : "Nombre sin comprobar · "}«${name}»` },
   home: {
@@ -71,7 +72,20 @@ export default catalogue({
     notes: { new_interface: ["{marca} estrena interfaz. El menú ya no se agrupa por áreas y en Inicio ya no se eligen los bloques. Lo elegido se guarda, pero no se ve.", "Mira qué cambia y dónde está ahora cada cosa", "Entendido"], connect_plane: ["Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos.", "Conectar"], connect_ask: (who) => [`Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos. Pídeselo a ${who}.`], choose_role: ["Aún no tienes un puesto asignado.", "Decir cuál es"], role_said: (role) => [`Has dicho que tu puesto es ${role}. Lo confirma quien administra.`] },
     clients: "Tus clientes", noClients: "No se han podido leer tus clientes.",
   },
-  all: { filter: "Filtrar", none: "Nada con ese nombre", groups: { pages: "OikSys", applications: "Aplicaciones", tools: "Herramientas del equipo" }, tool: "Crear una herramienta", handed: ["Herramientas", "Lo que ha entregado el equipo: publicarlo y retirarlo"],
+  all: {
+    noPieces: "No te espera ninguna pieza", noneLeft: "Ya no te espera ninguna pieza", latest: "Lo último aprobado", campaigns: "Abrir Campañas",
+    approved: (name, day) => name ? `${name} la aprobó ${day}` : `Aprobada ${day}`, large: (n) => n === 1 ? "Verla en grande" : "Verlas en grande",
+    needs: (name, many, late, day) => `${name} ${many ? "las" : "la"} ${late ? "necesitaba" : "necesita"} ${day.replace(/^(era )?para /, "")}`,
+    visits: (dates) => dates ? `${dates} hoy` : "No tienes citas hoy",
+    teamTasks: "Lo de todo el equipo, en Plane", allTasks: "Todas tus tareas", noDay: "Sin fecha",
+    plane: "Plane", apart: "Se abre aparte, con tu cuenta de Plane", inside: "Con tu cuenta de Plane",
+    notYet: "Tus tareas aún no salen aquí", once: "Saldrán en cuanto conectes tu cuenta de Plane. Se hace una vez.",
+    nameFirst: "Pídele a {who} que indique cuál es tu cuenta de Plane.", who: "Ver la conexión", connect: "Conectar mi cuenta",
+    others: "Otras", outside: (n) => n === 1 ? "Se abre aparte, con la cuenta que tienes allí. Aquí no sabemos qué pasa dentro." : "Se abren aparte, con la cuenta que tienes allí. Aquí no sabemos qué pasa dentro.",
+    need: "¿Te falta una?", ask: "Cuéntale a tu agente qué necesitas y te ayuda a hacerla.", how: "Cómo hacerla",
+    left: "Quien deja la empresa pierde a la vez las aplicaciones de OikSys.", remove: (names) => `De ${names} hay que quitarlo allí.`, responsible: "Quién lo quita",
+    waiting: (name) => `${name} espera tu sí`, try: "Probarla", withdraw: "Retirarla", ifWithdrawn: (text) => `Si la retiras, ${text[0].toLowerCase()}${text.slice(1)}`, publish: "Que la use el equipo",
+    nothing: "Todavía no tienes aplicaciones", incomplete: "Puede faltar algo.", groups: { pages: "OikSys", applications: "Aplicaciones", tools: "Herramientas del equipo" }, tool: "Crear una herramienta", handed: ["Herramientas", "Lo que ha entregado el equipo: publicarlo y retirarlo"],
     kinds: { integrated: "Integrada", connected: "Conectada", link: "Enlace" },
     access: { integrated: "OikSys decide quién entra.", connected: "El otro programa decide quién entra y comparte datos con OikSys.", link: "OikSys solo abre el programa." },
     linksDown: "No se han podido leer los enlaces del equipo.",

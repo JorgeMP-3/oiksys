@@ -523,6 +523,7 @@ Four tools of the connector. Each answer has a `result` and a `message` in Engli
 | `prepared` | It has not been sent, and nobody else knows of it. Only its person sends it, in «Inicio» of the portal. The agent says the exact words, the client and the area, does not say that it has asked, and does not prepare it again in other words |
 | `asked` | The person had sent it already with these same words, and it waits for that area. The answer does not come in this conversation: it will be in what is known of the client |
 | `which_area` | Nothing was prepared. `areas` has the ones that can answer about that client, and if there is only one it says that it is the one to ask. The same if the one it said cannot |
+| `names_a_client` | Nothing was prepared: the question is for [«La oficina»](oiksys-context-v1.md#what-the-agent-gets) and names another client that this person reads, in `clients`. What is answered there is read by people who may not have it. It is asked about that client, or without its name |
 | `nobody_can_answer` | Nothing was prepared, because no area can answer about that client now. Whoever administers gives those permissions |
 | `already_waiting` | Nothing was prepared. `requests` has the questions of this person to that area about that client that have no answer, and which of them they still have to send: if one is the same, say so; if not, `another_matter` |
 | `requests`, `no_requests` | The lists. What the agent prepared and is in none, its person threw away, and it is not prepared again unless they say so. The words of each question are read one at a time |
@@ -553,6 +554,8 @@ Four tools of the connector. Each answer has a `result` and a `message` in Engli
   by itself. To know it, the agent looks at `my_requests`, or calls again with the same words, which never makes a second one while the first has no answer.
 - **An agent that is off learns that something waits when its person uses it next.** `whoami` and `get_client_context` have `questions_waiting`, the number, only if it is not
   zero, with the consent and `mcp · editar`. If it does not come in two seconds, they say nothing about it and answer the rest.
+- **How the company itself does something is asked here too,** about the client «La oficina», with the same rules. Its person does not know who knows it, so there the agent chooses the area by itself and says which one:
+  before sending it they can choose another in Inicio. A name is seen whole, or as one of its words with its capital letter in the middle of a sentence. A name said in another way is left to the person, who reads the question before sending it.
 - When nothing is written about a client, `get_client_context` says that a question can be prepared for another area. The first sentences of the connector's instructions say it too,
   because Codex shows its model those, and not what each tool is for.
 

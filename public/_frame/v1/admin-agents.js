@@ -66,7 +66,9 @@ export function agentPrograms({ admin, looks, leads, mark, settings, more, row, 
     </section>`;
   }
   return () => {
-    const all = settings(), off = all.filter(one => !one.value).map(one => one.label);
+    // Keep the installed applications first, then the portal's own functions. A stop never moves the button.
+    const portal = one => ["agent_program.oiksys", "agent_program.oiksys-home"].includes(one.key);
+    const all = settings().sort((a, b) => Number(portal(a)) - Number(portal(b))), off = all.filter(one => !one.value).map(one => one.label);
     return html`${rail()}<div class="adm-main">${lacks()}
       <h2>${!state().config ? P.unknownConfig : off.length ? P.stopped(P.neither(off)) : all.length ? P.allowed(A.list(all.map(one => one.label))) : P.none}</h2>
       <div class="adm-program-grid">${all.map(card)}</div></div>`;

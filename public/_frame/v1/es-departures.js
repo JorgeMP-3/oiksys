@@ -13,7 +13,7 @@ export default {
   title: "Bajas pendientes", outside: "Accesos fuera de OikSys", pending: "Falta quitar el acceso", clear: "Todos los accesos revisados",
   out: (names) => "Fuera de " + names + ".", own: "Sus agentes personales ya no pueden entrar.",
   company: "Los agentes de empresa conservan sus propios permisos. Revisa cuáles estaban a su cargo.",
-  applications: "Aplicaciones y responsables de las bajas", detail: "El equipo verá los enlaces en Menú completo. Los cambios de responsables se aplican a las próximas bajas.",
+  applications: "Aplicaciones y responsables de las bajas", detail: "El equipo verá los enlaces en Aplicaciones. Los cambios de responsables se aplican a las próximas bajas.",
   remover: name => "Lo quita " + name,
   responsible: "Quién quita el acceso", admin: "Administración", account: "Contraseñas", mail: "Correo",
   name: "Nombre del programa", url: "Enlace para el equipo", manage: "Enlace para quitar el acceso",

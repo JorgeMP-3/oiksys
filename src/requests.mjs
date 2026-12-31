@@ -101,10 +101,10 @@ export class RequestStore {
     return [...rows.map(row => row.user_id), ...this.permissions.roles.owners];
   }
   /** The mark of what `among` depends on: how many changes of permissions, roles and people there are, and the revision of the clients. How many, and not
-   * the greatest `id`: one that was on its way keeps a lower one. */
+   * the greatest `id`: one that was on its way keeps a lower one. And how many are only prepared (`known`): to invite them is no change of the others, and one more always is. */
   async standing(tx) {
-    const [now] = await tx.query("SELECT (SELECT count(*) FROM permisos_cambios) AS permissions, (SELECT revision FROM oiksys_client_registry) AS clients");
-    return `${now.permissions} ${now.clients}`;
+    const [now] = await tx.query("SELECT (SELECT count(*) FROM permisos_cambios) AS permissions, (SELECT revision FROM oiksys_client_registry) AS clients, (SELECT count(*) FROM invitations WHERE state='prepared') AS prepared");
+    return `${now.permissions} ${now.clients} ${now.prepared}`;
   }
   /** The crowd that a write is going to need, read without the lock, for which everybody waits. It is used only if nothing changed when
    * the lock is taken: the mark is of the same snapshot. `find(tx)`: about which client and area, `{ clientId, area }`, after asking for the
