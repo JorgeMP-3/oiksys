@@ -103,6 +103,10 @@
 .cam-layer .ok-layer-act > p { color: var(--ok-fg-2); }
 .cam-layer .ok-layer-act a { color: inherit; }
 .cam-layer .cam-hint { font-size: 0.9375rem; }
+.cam-take { display: grid; gap: 0.375rem; font-size: 1.0625rem; line-height: 1.4; overflow-wrap: anywhere; }
+.cam-take:focus { outline: none; }
+.cam-take > span { color: var(--ok-fg-2); }
+.cam-layer .ok-layer-act .is-quiet { border-color: transparent; background: none; }
 .cam-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem 1rem; padding: 0.75rem 1rem; background: var(--ok-surface-2); font-weight: 600; box-shadow: inset 4px 0 0 var(--ok-line-strong); }
 .cam-note.is-good { box-shadow: inset 4px 0 0 var(--ok-good); }
 .cam-note.is-warn { box-shadow: inset 4px 0 0 var(--ok-warn); }
@@ -166,7 +170,7 @@
   .cam-layer[data-keyboard] .ok-layer-see, .cam-layer[data-keyboard] .cam-hint { display: none; }
   .cam-layer[data-keyboard] .ok-layer-act { padding-bottom: 0.75rem; }
   .cam-layer .ok-layer-vs { min-height: 0; padding: 0 0.875rem 0.5rem; }
-  .cam-layer .ok-layer-act > .cam-note { grid-column: 1 / -1; }
+  .cam-layer .ok-layer-act > :is(.cam-note, .cam-take) { grid-column: 1 / -1; }
 }
 
 /* ── The forms ──────────────────────────────────────────────────────────── */

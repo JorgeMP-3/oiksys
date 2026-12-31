@@ -196,10 +196,10 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
       const { problem } = result;
       set({ busy, problems: with_(state.problems, key, { ...problem, action }) });
       // Somebody was first: it is read again.
-      if (["changed", "gone", "newer", "answered"].includes(problem.kind)) {
+      if (["changed", "gone", "newer", "answered", "withdrawn"].includes(problem.kind)) {
         await load(sourceOf(key));
         if (!find(key)) set({ problems: with_(state.problems, key, null), gone: {}, done: null });
-        if (ofApplication) leftBy(row, problem.kind === "answered" ? "decided" : "left");
+        if (ofApplication) leftBy(row, { answered: "decided", withdrawn: "withdrawn" }[problem.kind] ?? "left");
       }
       if (problem.kind === "inside" && find(key)) { inside.add(key); put(key, outside(row)); }
       // What the server refuses is not offered again, and whether they may still see the row is asked again.

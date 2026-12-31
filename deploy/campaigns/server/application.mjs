@@ -163,14 +163,15 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     return { ...pieces.list({ reads, can, person, client: ask.get("client"), approved: Number(ask.get("aprobadas") ?? 30) }), uploads, alone: await aloneIn(person, uploads), waiting };
   }
   async function write(path, req, { person, reads }) {
-    const body = await bodyOf(req), client = path === "pieza" ? body.client : pieces.find(body.id)?.client;
+    const body = await bodyOf(req), client = path === "pieza" ? body.client : pieces.clientOfPiece(body.id);
     if (!reads.has(client)) throw new Refused(404, "not_found");
     await must(person, ["decision", "inicio"].includes(path) ? "aprobar" : "editar", client);
     // The same decision, from Inicio (docs/contracts/oiksys-work-v1.md, «Answering a row of an application»): `revision` is the version that they saw.
     if (path === "inicio") { pieces.decide({ id: body.id, n: body.revision, key: body.key, decision: body.answer, text: body.words }, person); return [200, { done: true }]; }
+    if (path === "retirada") return [200, pieces.withdraw(body, person)];
     return path === "pieza" ? [201, pieces.make(body, person)] : path === "version" ? [201, pieces.add(body, person)] : [200, pieces.decide(body, person)];
   }
-  const READS = new Set(["lista", "pieza", "imagen", "miniatura", "miniaturas", "inicio", "cliente", "buscar"]), WRITES = new Set(["subida", "pieza", "version", "decision", "inicio"]);
+  const READS = new Set(["lista", "pieza", "imagen", "miniatura", "miniaturas", "inicio", "cliente", "buscar"]), WRITES = new Set(["subida", "pieza", "version", "decision", "inicio", "retirada"]);
 
   return async (req, res) => {
     const json = (status, body, headers = {}) => res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
