@@ -7,7 +7,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
 import { departurePanel } from "./admin-departures.js";
-import { leaving, read, send } from "./work-frame.js";
+import { drafts, leaving, read, send } from "./work-frame.js";
 import { LEVELS, LIST, admits, agentIn, clientNamed, levelOf, limitOf, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { wayOut } from "./work-actions.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, focusRow, programIcon, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
@@ -150,7 +150,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   };
   const options = { ...shared, settings, looks, exits, send, redraw, mark, more, controls };
   const roles = rolesView({ ...options, main, sections, data, lines, covers, limited, verb, noteOf, clientName, about: JSON.parse(decodeURIComponent(place.dataset.about ?? "[]")) });
-  const boards = { programs: applicationsView(options), agents: agentPrograms(options), roles: roles.board };
+  const boards = { programs: applicationsView({ ...options, drafts }), agents: agentPrograms(options), roles: roles.board };
   const people = peopleView({ ...shared, looks, redraw, read, verb, data, name, roleName, clientName, listLabel, exits, planeSilent });
 
   // ── Questions and forms ───────────────────────────────────────────────────
