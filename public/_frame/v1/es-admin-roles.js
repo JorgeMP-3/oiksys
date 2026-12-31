@@ -1,12 +1,12 @@
 import { agree, clientText, invited } from "./client-words.js";
 
-const count = n => ["Ninguna", "Una", "Dos", "Tres", "Cuatro", "Cinco", "Seis"][n] ?? String(n);
+const count = n => ["Ninguna", "Una", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez"][n] ?? String(n);
 export default {
   ofRole: (n, role) => count(n) + (n < 2 ? " persona tiene" : " personas tienen") + " el puesto de " + role,
   opens: (n, apps, all) => {
     if (n === null) return apps ? "Abre" : "Sin aplicaciones";
     const what = !n ? clientText("No ve ningún cliente") : n === 1 ? clientText("Ve un cliente")
-      : (all ? agree("Ve los ", "Ve las ") : "Ve ") + n + clientText(" clientes");
+      : (all ? agree("Ve los ", "Ve las ") : "Ve ") + count(n).toLowerCase() + clientText(" clientes");
     return what + (apps ? " y abre" : "");
   },
   administrates: "Administra", adminNote: "Invita, da permisos y quita accesos",
