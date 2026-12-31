@@ -9,7 +9,7 @@ import T from "./es-profile-photo.js";
 const MINE = "/api/bff/v1/my-photo";
 function show(person, photo) {
   person.photo = photo;
-  for (const face of document.querySelectorAll(".ok-who .ok-avatar, .ok-topbar-face")) {
+  for (const face of document.querySelectorAll(".ok-who .ok-avatar, .ok-agent-menu .ok-topbar-face")) {
     face.replaceChildren(photo ? Object.assign(new Image(), { ...photo, alt: "" }) : initialsOf(person.name));
   }
 }
