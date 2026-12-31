@@ -2,7 +2,7 @@
 
 Marta asks her agent «¿Qué me ha escrito Luis?» and it answers from her own mailbox. She connected it herself, on a page of OikSys.
 
-**State** Buzón 1.4 reads through IMAP and submits replies and new letters through SMTP. Tested with an invented mail server only. Google and Microsoft integrations are outside this version.
+**State** Buzón 1.4 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. Tested with invented mail servers only: no real provider has been tried. Signing in with the page of Google or Microsoft is outside this version.
 
 | Piece | What it does | Where |
 |---|---|---|
@@ -14,9 +14,19 @@ It is apart from [the way out of the other programs](oiksys-way-out-v1.md): ther
 
 ## 1. What is declared and accepted
 
-The manifest has `servidor.correo` in the place of `salida`: `{"programa", "pasos"}`, the name that people read and how to make a key, in 1 to 6 steps. Its permissions are not by client, it has a page, and the actions `leer`, `responder` and `escribir`. A declaration of a reply or of a new letter with `smtp: 465` enables submission. Earlier declarations stay read-only. SMTP uses the accepted IMAP hostname on port 465 with implicit TLS. The installer describes this when reviewing each of the two.
+The manifest has `servidor.correo` in the place of `salida`: `{"programa", "pasos"}`, the name that people read and how to make a key, in 1 to 6 steps. Its permissions are not by client, it has a page, and the actions `leer`, `responder` and `escribir`. A declaration of a reply or of a new letter with `smtp: 465` enables submission. Earlier declarations stay read-only. SMTP is with TLS from the first byte, port 465 unless the address says another. The installer describes this when reviewing each of the two.
 
-Whoever installs accepts one mail server, `--outside imaps://NAME[:PORT]`, with nothing behind. Without a port, 993. It is a name and not a number, and it cannot be changed later. `imap://`, without encryption, only in a rehearsal (`LAB`). `--private-outside` works as [for the others](oiksys-way-out-v1.md#private-https-destinations), with `imaps://`.
+**Which providers there can be** is decided by the release and by whoever installs. Which of them the people can choose, by whoever administers, in Buzón and by their names:
+
+| Provider | Who accepts it | Its servers | At first |
+|---|---|---|---|
+| The ones of the [list](#the-list) | They come with the release | In the list | Off |
+| `--outside imaps://NAME[:PORT]` | Whoever installs, once and for ever | It reads and sends with that name. Its name for the people is that one | On |
+| `--mail "NAME" imaps://NAME[:PORT] [smtps://NAME[:PORT]]`, in `add-app` or later in `update-app`, up to eight | Whoever installs | It sends with the second one or, without it, with the first | Off |
+
+An address has nothing behind and is a name, not a number. Without a port, 993 and 465. None can be changed or taken out later: keys are tied to it. It can be turned off. `imap://`, without encryption, only for `--outside` in a rehearsal (`LAB`). Two providers cannot have the same name, however it is written: the people choose by it. Without `--outside`, Buzón goes only to the ones of the list, and the policy keeps `outside: "list"`.
+
+`--private-outside` works as [for the others](oiksys-way-out-v1.md#private-https-destinations), with `imaps://`, for all that whoever installs accepted. Three things are different here, because the ones of the list are public. `host` can have the row of a server that is not accepted yet. The names that are not in it go to the public DNS. And the private authority is trusted for those servers only, never for one of the list.
 
 ## 2. What is kept
 
@@ -25,12 +35,12 @@ Whoever installs accepts one mail server, `--outside imaps://NAME[:PORT]`, with 
 | Thing | What it is |
 |---|---|
 | **Mailbox** | An address. It is of one person, or `shared`, of the company, such as `info` |
-| **Connection** | A key that opens one mailbox to do one thing: `read` or `send`, each with its own state. `key` says how its key lives: `fixed`, `renewable`, or `replaced` at each use. `state` is `connected` or `refused` |
+| **Connection** | A key that opens one mailbox, in one provider, to do one thing: `read` or `send`, each with its own state. `key` says how its key lives: `fixed`, `renewable`, or `replaced` at each use. `state` is `connected` or `refused` |
 | **Reader** | A person to whom whoever administers gave a shared mailbox |
 
 - A person has one mailbox of their own. One address is of one person or of the company, never of two.
 - **Nobody else reads the mailbox of a person,** and neither does whoever administers. They see the shared ones, and connect them.
-- The keys are files in `/var/lib/oiksys-keys/mail`, that no copy takes, with AES-256-GCM. The encryption key comes from the credential of the application. Each file is tied to its server, connection, mailbox and person: moved to another place, it does not open. Root of the server can open them.
+- The keys are files in `/var/lib/oiksys-keys/mail`, that no copy takes, with AES-256-GCM. The encryption key comes from the credential of the application. Each file is tied to the servers of its provider, its connection, mailbox and person: moved to another place, it does not open. Root of the server can open them.
 - The rest is in `/var/lib/oiksys/way-out/mail`, without a key: the three things, a record of who connected and ended what (400 days), and which keys may still work outside.
 - **The incoming letter is never copied.** Each question looks in the mailbox. There is no copy, no synchronisation and no notice: a mail wakes nobody.
 
@@ -40,11 +50,34 @@ By IMAP a key opens everything. OikSys itself limits what the key is used for, a
 
 ## 3. A provider
 
-How one signs in is apart from what is read. A provider is `{id, key, limit, connect, open}`:
+How one signs in is apart from what is read. A provider is `{id, name, servers, tie, accepted, key, limit, tidy, connect, open, send}` (`providers.mjs`):
 
+- `name` and `servers` are what its person reads before there is a place for the key. `tie` is what its keys are tied to. `accepted`, whether it is on from the start. `tidy` takes out of a key what its own page puts in it to be read.
 - `connect({account, key, time})` says which mailbox a key opens. It is compared with the one that was asked for, before keeping anything. By IMAP nothing says another.
 - `open({account, key, time, signal, has}, work)` signs in once and gives `work` two things: `search({who, days, most})`, which gives `{refs, complete}` with the newest first, and `read(ref)`, which gives one letter. `has` looks for the key, in the bytes that come and in each text before it is given.
+- `send` submits one letter, or only signs in, by [its own server](#submitting-once). Null if nothing may be submitted.
 - `ref` is of the provider and nobody else reads it. By IMAP it is folder, UIDVALIDITY and UID. It leaves the way out encrypted and tied to its person: for anybody else it is `gone`.
+
+### Where a key goes
+
+- **To the servers of the provider that its person chose by its name,** with their certificate checked, and nowhere else. The page sends the name that was read, `provider`. Without it, or with one that is not allowed now, nothing leaves and nothing is kept (`choose_provider`), also when there is only one. No address of a server is ever an input: not of the page, the agent, a letter or whoever administers.
+- **Never to another provider.** The connection says which one it is of, and its file only opens for those servers. The same address with another provider is another connection, with its own key, that has to work there: the one before ends, and its key is deleted. The page empties the field if another one is chosen.
+- **Taken off by whoever administers,** nothing opens with it from that moment, neither what was half way. Its connections end and their keys are deleted. The page says before how many there are, and whose key may still work outside is kept as with any other. Turned on again, each person connects again.
+- **One that is missing from a version** is not used and not deleted: its connections say `reconnect`, and go on if it comes back.
+- What was connected before there were several is of the one of `--outside`. Nobody connects again, and its files are the same. The version before this one opens those and, of the others, says `reconnect`.
+
+### The list
+
+`deploy/server/mail-out/providers.json`, from the pages of each provider, read on 31 December 2026:
+
+| Provider | Reads and sends | The key | Source |
+|---|---|---|---|
+| IONOS | `imap.ionos.es` (993), `smtp.ionos.es` (465) | An application password, from its Webmail, or the one of the mailbox | [servers](https://www.ionos.es/ayuda/correo/temas-generales/datos-necesarios-para-configurar-clientes-de-correo/), [password](https://www.ionos.es/ayuda/correo/usar-webmail/correo-activar-y-configurar-la-autenticacion-de-dos-factores/) |
+| Gmail | `imap.gmail.com` (993), `smtp.gmail.com` (465) | An application password. It needs two-step verification, and an account of a company may not have it | [servers](https://developers.google.com/workspace/gmail/imap/imap-smtp), [password](https://support.google.com/accounts/answer/185833) |
+
+`signs` is the name with which the servers of a provider write `Authentication-Results`. **It is null while nobody has seen it in a letter of there, and then every sender is `unknown`:** another name, or a guess, would let a stranger pass for checked. It is filled in after seeing it, with where. One that whoever installs accepted signs with its name if it reads and sends with the same one, and with two it is null too.
+
+A provider that signs in with a page of its own, with a registration of the company or with reading and sending apart is another function beside `byPassword`, with the same shape. `key` is already `fixed`, `renewable` or `replaced`, and `read` and `send` are two connections.
 
 A letter is `{ref, conversation, at, from: {name, address}, sender_check, signed_by, subject, text: {origin, truncated, body}, attachments, message, answered}`. `message` is its Message-ID, or null, and does not leave the way out. `answered` is whether the mailbox has it marked as answered. `conversation` is null when the provider has none. `origin` is `plain` or `html`. `attachments` has names only: what is attached is never asked for.
 
@@ -55,7 +88,7 @@ A letter is `{ref, conversation, at, from: {name, address}, sender_check, signed
 - Only the inbox. The last 90 days, by the day it came. At most 2,000 envelopes are looked at and 10 letters given: with more, the answer is `incomplete`. 128 KiB of each text arrive, and 4,000 characters are given. Everything is cut in the count of the manifest, UTF-16, where an emoji is two: one letter that goes over it would stop the whole read.
 - `who` is compared here, in whole words of the name and without accents, or with the whole address if it has an `@`. «Luis» is not «Luisa».
 - HTML becomes text without what the page hides. Invisible and direction characters are taken out.
-- **Who sends it can be false.** `sender_check` is `passed` only with a valid DKIM signature of the domain of the sender, or of one above it, as the receiving server wrote it: the first `Authentication-Results` with the name of the accepted server. Any other is `unknown`, or `failed`. A server that does not delete the forged ones, as RFC 8601 (section 5) asks, can be deceived here.
+- **Who sends it can be false.** `sender_check` is `passed` only with a valid DKIM signature of the domain of the sender, or of one above it, as the receiving server wrote it: the first `Authentication-Results` with the name with which its provider [signs](#the-list). Any other is `unknown`, or `failed`. A server that does not delete the forged ones, as RFC 8601 (section 5) asks, can be deceived here.
 - **A letter with the key of that mailbox inside,** such as the one that welcomes its owner, is not given. It says so, and it cannot be answered. The key is looked for in what came and in what would be given (text, subject, name, address and names of what is attached), before it is cut and without accents, spaces, capitals or characters that are not seen. In a page, it is looked for in the text that is read. A key in a picture, inside what is attached or split between two letters is not found.
 
 **The agent** has `mail.written-by@1`, a [read](oiksys-app-reads-v1.md) with one input, `who`. The portal gives `who` to the way out in `/me` during the live call: neither the application nor the agent can say another. The way out reads one time for each pass, at most 20 times a minute for each person, and asks again who they are and whether the mailbox is still connected **after reading**: if anything ended meanwhile, it gives nothing. What a stranger wrote (`name`, `address`, `subject`, `text`, `attachments`) goes apart, in `written_outside`. The connector says with it that somebody from outside wrote it and that what it asks is not done.
@@ -134,12 +167,14 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 | Address | Who | What |
 |---|---|---|
 | `/buzon/_key/` | Whoever has `mail · leer` | The page |
-| `GET /api/buzon/_key/me` | The same | `address`, `state` (`not_connected`, `connected`, `reconnect`), `since`, `until`, the shared ones they read, the steps, `taken` and `send` (`not_connected`, `connected`, `reconnect`, `not_allowed` or `unavailable`). Never a key. `taken` is null, or `{address, by}` when the verified address of this person is connected by somebody else (`person`) or as a mailbox of the company that they do not read (`company`). It does not say who, and it is only told here |
-| `PUT …/me` `{address, key}` | The same | Signs in once and keeps it. `invalid_address`, `key_refused` (422), `not_allowed`, `another_account`, `account_taken` (409), `try_later`, `outside_unavailable` (503): nothing was kept |
+| `GET /api/buzon/_key/me` | The same | `address`, `state` (`not_connected`, `connected`, `reconnect`), `since`, `until`, the shared ones they read, the steps, `provider` (`{id, name}` of what is connected, or null), `providers` (the ones that can be chosen now, `{id, name, servers, limit}`), `taken` and `send` (`not_connected`, `connected`, `reconnect`, `not_allowed` or `unavailable`). Never a key. `taken` is null, or `{address, by}` when the verified address of this person is connected by somebody else (`person`) or as a mailbox of the company that they do not read (`company`). It does not say who, and it is only told here |
+| `PUT …/me` `{provider, address, key}` | The same | Signs in once and keeps it. `invalid_address`, `key_refused` (422), `choose_provider`, `not_allowed`, `another_account`, `account_taken` (409), `try_later`, `outside_unavailable` (503): nothing was kept |
 | `DELETE …/me` | The same | Ends it. `still_works` says that the key is still good there |
 | `PUT`, `DELETE …/send` | The owner with `responder` or `escribir` | Enable or disable the sending with the current personal mailbox. No address or key in the request |
 | `POST http://way-out:8082/reply` | Buzón with the live preparation or approved pass | Preview for preparation, submission for the approved part |
 | `GET http://way-out:8082/reply` | Buzón with the signed approved part pass | The receipt only. Never opens a mailbox |
+| `GET …/providers` | Whoever administers | Every provider: `{id, name, servers, limit, allowed, connected}`, with how many mailboxes and never whose |
+| `PUT`, `DELETE …/providers/ID` | Whoever administers | The people can choose it, or not any more: what was connected with it ends |
 | `GET`, `PUT …/shared` | Whoever administers | The mailboxes of the company, who reads each one and which keys may still work outside |
 | `DELETE …/shared/ID` | Whoever administers | Takes it out |
 | `PUT`, `DELETE …/shared/ID/readers/PERSON` | Whoever administers | Who reads it. Never a guest |
@@ -151,4 +186,4 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 - An agent that believes a stranger. OikSys marks what they wrote and gives the agent nothing to send with, but the person decides.
 - A sender that is who they say and lies.
 
-**Tests:** `tests/mail-replies.test.mjs` and `tests/mail-reply-browser.test.mjs` (one reply and interrupted submission), `tests/first-letter.test.mjs` (a new letter), `tests/mail.test.mjs` (the way out, against a real IMAP server with TLS), `tests/mail-company.test.mjs` (from the agent to the mailbox, with the real portal), `deploy/server/test/site.py` (the installer), `mcp/tests/test_client_context.py` (the connector).
+**Tests:** `tests/mail-providers.test.mjs` (where a key goes, with two providers), `tests/mail-providers-browser.test.mjs` (how it is chosen), `tests/mail-replies.test.mjs` and `tests/mail-reply-browser.test.mjs` (one reply and interrupted submission), `tests/first-letter.test.mjs` (a new letter), `tests/mail.test.mjs` (the way out, against a real IMAP server with TLS), `tests/mail-company.test.mjs` (from the agent to the mailbox, with the real portal), `deploy/server/test/site.py` (the installer), `mcp/tests/test_client_context.py` (the connector).
