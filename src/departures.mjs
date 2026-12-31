@@ -128,12 +128,20 @@ async function departures(tx, event = null) {
   });
 }
 
-export async function handleDepartures({ db, permissions, actor, authorized, input, issue, fetchImpl, now }) {
+/** What would stay open of somebody who has not left yet, that the list of links does not name. `null`: not a good request. */
+export function leavingQuery(search) {
+  if (!search) return {};
+  const [[key, id] = [], ...more] = new URLSearchParams(search);
+  return key === "leaving" && UUID.test(id) && !more.length ? { leaving: id.toLowerCase() } : null;
+}
+
+export async function handleDepartures({ db, permissions, actor, authorized, input, leaving, issue, fetchImpl, now }) {
   const transact = work => db.tx(async tx => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
     if (!await authorized(tx)) return { status: 403, body: { error: "forbidden" } };
     return work(tx);
   });
+  if (leaving) return transact(async tx => ok({ schema_version: "oiksys.departures.v1", leaving: await personalPrograms(tx, permissions, leaving) }));
   if (input === undefined) return transact(async tx => {
     const { entries, version } = await readList(tx);
     const at = now(), projects = (await projectDepartures(tx, permissions, actor)).map(row => publicProject(row, at)), exits = [];

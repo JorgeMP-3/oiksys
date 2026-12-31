@@ -12,6 +12,7 @@ for (const { name, launch, context } of browsers()) test(name + " · a program g
     await firstWeek(company);
     const { ANA } = await import("../test-support/tools.mjs");
     const connection = await wire.connect(company.db, ANA);
+    for (const n of [4, 3, 2, 1]) await wire.connect(company.db, ANA, { program: "Earlier " + n, ended_at: 1_800_000_100 + n, ended_by: "person" });
     const browser = await launch();
     t.after(() => browser.close());
     await openOn(t, { browser, context, origin: company.address, path: "/equipo/?ver=aplicaciones", ready: ".adm-kind" }, async ({ page }) => {
@@ -25,15 +26,21 @@ for (const { name, launch, context } of browsers()) test(name + " · a program g
       await page.locator('[data-ok-view="agents"]').click();
       await page.locator(`[href*="${connection.id}"]`).waitFor();
       const plane = page.locator('[data-switch="plane-tasks"]');
+      const past = page.locator('.adm-who[data-ended="true"]:visible');
+      assert.equal(await past.count(), 3);
+      assert.match(await past.first().innerText(), /Earlier 4/);
+      await page.getByText("Ver los 4", { exact: true }).click();
+      assert.equal(await past.count(), 4);
+      await plane.getByRole("heading", { name: "Tareas" }).waitFor();
       await plane.getByText("Ven las tareas de su persona y preparan cambios").waitFor();
       await page.getByText("Las personas lo siguen usando").waitFor();
       await page.getByText("Lo que ya habían propuesto espera").waitFor();
       assert.equal(await page.locator(".adm-effects").count(), 1);
       await page.getByRole("link", { name: "Qué pueden hacer y cómo se desconectan" }).waitFor();
-      await plane.getByRole("button", { name: /^Parar/ }).click();
+      await plane.getByRole("button", { name: /^Parar Tareas/ }).click();
       await plane.getByText(/Lo paraste/).waitFor();
       await page.reload();
-      await plane.getByRole("button", { name: /^Volver a dejarles/ }).click();
+      await plane.getByRole("button", { name: /^Volver a dejarles Tareas/ }).click();
       await plane.getByRole("button", { name: /^Parar/ }).waitFor();
     });
   });

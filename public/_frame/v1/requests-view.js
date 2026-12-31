@@ -311,7 +311,12 @@ export function askingView({ asking, me = "", name = "", timeZone, people, nameO
   }
   return { under, own, talks, first, office: officeQuestions(asking, here, people, when), waits: (client) => { const { waiting, talks: all } = asking.of(client); return waiting.length + all.length > 0; }, follow: () => { form(); lookAt(asking.eyes()); here.follow(); watch(); },
     /** `first`: there is nothing else to do there. With nobody else to answer there is no button, but for what was already half written. */
-    button: (client, first = false, words = "") => asking.alone(client) && !asking.half(client) ? null : button({ label: asking.half(client) ? Q.resume : words ? Client.office.ask : asking.of(client).waiting.length + asking.of(client).talks.length ? Q.ask.more : Q.ask.open, variant: first ? "primary" : undefined, click: () => asking.ask(client, words) }),
+    button: (client, first = false, words = "", label = null) => {
+      if (asking.alone(client) && !asking.half(client)) return null;
+      const { waiting, talks } = asking.of(client);
+      return button({ label: asking.half(client) ? Q.resume : label ?? (waiting.length + talks.length ? Q.ask.more : Q.ask.open),
+        variant: first ? "primary" : undefined, click: () => asking.ask(client, words) });
+    },
     /** Said where they would press, before they write: that nobody else can answer, and how it is solved. */
     alone: (client) => !asking.alone(client) ? nothing : html`<details class="ok-known-alone"><summary>${Q.alone.name}</summary>${quiet(alone(client))}${administration ? linkButton({ label: Q.alone.open, href: administration }) : nothing}</details>` };
 }

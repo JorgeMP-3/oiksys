@@ -165,6 +165,8 @@ def describe(manifest, address=None, routes=None, *, include_steps=True, private
     if is_mail(manifest):
         if address != LIST:
             package_line(TEXT["mailGoes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
+        if manifest["interfaz"].get("cliente"):
+            package_line(TEXT["mailRecent"])
         for line in server_lines(mail):
             package_line(line)
         if listed:

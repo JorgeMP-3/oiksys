@@ -17,8 +17,6 @@ import { dayOf } from "./proposed-texts-view.js";
 
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const whoOf = (person) => person?.display_name || K.someone;
-// With fewer than these, all of it is in sight: there is nothing to look for.
-const MANY = 4;
 // What the head of the page, and the bar of a phone with what has just been done over it, may cover.
 const HEAD = 150;
 
@@ -124,7 +122,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
   function officeNote(client, own) {
     const t = C.office, { title = "", text = "", saving = false, problem } = own ?? {};
     const bad = (...kinds) => kinds.includes(problem?.kind) ? "true" : nothing;
-    const close = () => { find.closed = true; find.writing = false; draw(); document.querySelector(".ok-office-top button")?.focus(); };
+    const close = () => { find.closed = true; find.writing = false; draw(); document.querySelector(".ok-office-top > .is-primary")?.focus(); };
     const send = (event) => {
       event.preventDefault();
       if (!title.trim()) return event.target.closest("form").querySelector("input").focus();
@@ -155,19 +153,19 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     const office = isCompany(nameOf(client)), hash = office ? location.hash : "";
     if (find.client !== client || find.hash !== hash) { find = { client, hash, words: new URLSearchParams(hash.slice(1)).get("q") ?? "" }; order = null; }
     const { texts, writes, deleted: [gone] } = answer, noted = context.noted(client), halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id) && id !== noted?.id), first = !texts.length && !loose.length && !asked.waits(client) && !offered.waits(client);
-    const words = !office && texts.length < MANY ? [] : wordsOf(find.words), answers = new Map(texts.map((one) => [one.id, answersUnder(one, client)])),
-      all = office ? [...texts].reverse() : inOrder(client, texts, answers), shown = words.length ? all.filter((one) => says(one, words)) : all, asks = asked.button(client, first && !writes);
+    const query = find.words.trim(), words = wordsOf(query), answers = new Map(texts.map((one) => [one.id, answersUnder(one, client)])),
+      all = office ? [...texts].reverse() : inOrder(client, texts, answers), shown = words.length ? all.filter((one) => says(one, words)) : all, asks = asked.button(client, first && !writes && !office && !query, query);
     const list = html`<ul class="ok-knowns">${repeat(shown, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id), words, answers.get(text.id)))}</ul>`;
     const search = html`<label class="ok-cl-find">${icon("search")}<input type="search" aria-label=${office ? C.office.find : C.known.find} placeholder=${office ? C.office.example : C.known.example} autocomplete="off" spellcheck="false" .value=${find.words} @input=${(event) => { find.words = event.target.value; draw(); }}></label>`;
+    const beside = html`<div class="ok-known-search">${search}${office && words.length && !shown.length ? nothing : asks}</div>`;
     const after = html`${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
       ${asked.own(client)}
-      ${asks && !(office && words.length && !shown.length) ? html`<div class="ok-known-do">${asks}</div>` : nothing}
       ${firstWriter ? nothing : asked.alone(client)}
       ${firstWriter ? nothing : offered.missing(client, !office && !folderOf(texts) ? C.folder : null)}
       ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}
       ${agentLine(client, texts.length > 0)}`;
     if (office) {
-      const t = C.office, query = find.words.trim();
+      const t = C.office;
       if (noted?.saving) find.writing = false;
       const add = () => {
         find.writing = true;
@@ -180,16 +178,16 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
         form?.scrollIntoView({ block: "nearest" });
         form?.querySelector(noted?.title || query ? "textarea" : "input")?.focus();
       };
-      return html`<header class="ok-office-top">${top}${search}${writes ? button({ label: noted && find.closed ? K.acts.go : t.add, icon: "plus", variant: "primary", click: add }) : nothing}</header>
+      return html`<header class="ok-office-top">${top}${beside}${writes ? button({ label: noted && find.closed ? K.acts.go : t.add, icon: "plus", variant: "primary", click: add }) : nothing}</header>
         <div class="ok-cl-scroll">
           ${writes && (find.writing || (noted && !find.closed)) ? officeNote(client, noted) : nothing}
-          ${words.length && !shown.length ? html`<div class="ok-office-none" role="status"><b>${t.none(query)}</b><div class="ok-known-do">${asked.button(client, true, query)}${writes ? button({ label: noted ? K.acts.go : t.write, click: add }) : nothing}</div></div>` : nothing}
+          ${words.length && !shown.length ? html`<div class="ok-office-none" role="status"><b>${t.none(query)}</b><div class="ok-known-do">${asked.button(client, true, query, t.ask)}${writes ? button({ label: noted ? K.acts.go : t.write, click: add }) : nothing}</div></div>` : nothing}
           ${!texts.length && !words.length ? html`<div class="ok-office-empty"><h4>${t.empty}</h4><p>${t.fills(offered.wholeTeam(client))}</p>${asked.first(client)}</div>` : nothing}
           ${offered.here(client)}${list}${extra}${asked.talks(client)}${after}
         </div>`;
     }
     return html`<div class="ok-cl-scroll">${asked.talks(client)}${top}${offered.here(client)}
-      ${texts.length < MANY ? nothing : search}
+      ${texts.length || query ? beside : asks ? html`<div class="ok-known-do">${asks}</div>` : nothing}
       ${list}
       ${words.length && !shown.length ? html`<p class="ok-cl-nothing" role="status">${C.known.none(find.words.trim())}${writes ? " " + C.known.write : ""}</p>` : nothing}
       ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
