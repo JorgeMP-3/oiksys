@@ -426,12 +426,12 @@ test("an application that was asleep is asked once more before anything is said,
 });
 
 test("only what a second look may cure is asked again, once, and then it is said at once", async () => {
-  for (const [error, times, missing] of [[lost(502), 2, ["app:tasks"]], [lost(503), 2, ["app:tasks"]], [lost(504), 2, ["app:tasks"]], [late(), 2, ["app:tasks"]], [lost(500), 1, ["app:tasks"]], [lost(401), 1, ["app:tasks"]], [lost(409), 1, ["app:tasks"]], [new TypeError("Failed to fetch"), 1, ["app:tasks"]], [lost(403), 1, []], [lost(404), 1, []]]) {
+  for (const [error, times, missing] of [[lost(502), 2, ["app:tasks"]], [lost(503), 2, ["app:tasks"]], [lost(504), 2, ["app:tasks"]], [late(), 2, ["app:tasks"]], [lost(500), 1, ["app:tasks"]], [Object.assign(new Error("tasks_invalid"), { status: 502 }), 1, ["app:tasks"]], [lost(401), 1, ["app:tasks"]], [lost(409), 1, ["app:tasks"]], [new TypeError("Failed to fetch"), 1, ["app:tasks"]], [lost(403), 1, []], [lost(404), 1, []]]) {
     const { home, soon, asked, wake } = asleep([error, error, [fromPlane("t")]]), all = home.start();
     await soon();
     if (times > 1) { assert.deepEqual(home.lacks().missing, []); await wake(); }
     await all;
-    assert.deepEqual([asked(), home.lacks().missing], [times, missing], `${error.name} ${error.status}`);
+    assert.deepEqual([asked(), home.lacks().missing], [times, missing], `${error.name} ${error.message} ${error.status}`);
   }
 });
 

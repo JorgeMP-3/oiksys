@@ -467,7 +467,7 @@ no letter, space or Intro is for the page, and those keys are dimmed.
 - **A list comes alone or as `{ items }`,** in `signals`. One with `state: "unavailable"`, or that is not there,
   could not be read.
 - **A source that was asleep is asked once more, four seconds later, before anything is said.** Only after a 502, a 503, a 504 or no answer in time: a 401, a 403, a 404 or a 409
-  says something, and is not asked again. Once for each reading. Meanwhile it is being read: the page says neither that it failed nor that nothing is left, and the rest of the list does not wait for it.
+  says something, and is not asked again, nor is an answer that comes and is not of this contract. Once for each reading. Meanwhile it is being read: the page says neither that it failed nor that nothing is left, and the rest of the list does not wait for it.
   What it brings then comes like that of any slow source. When the page has to be sure of all that is in front, as after a while out of sight, the rows that were there go until it answers. After
   a no to what this person has just done it is read only once: until it is known whether they may still see that row, it is not on screen. What somebody sends is never sent again by this.
 - **What could not be read has its name above the list, with «Reintentar»:** a whole source, a list of `signals` or an area of the
