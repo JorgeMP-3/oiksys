@@ -63,6 +63,26 @@ const PROVIDERS = {
   },
 };
 
+for (const name of ["Google", "Microsoft"]) test(`with ${name}, recent messages are the client's letters on both sides, with the link of each`, async t => {
+  const { there, letter, open } = await PROVIDERS[name](t);
+  const sent = { labels: ["SENT"], folder: "sentitems", to: [ines.address, noa.address] };
+  there.accounts[HERS].push(
+    { ...letter({ id: "us", at: NOW, from: { name: "", address: HERS }, subject: "Re: The offer" }), ...sent },
+    { ...letter({ id: "someone", at: NOW, from: noa, subject: "Another sender" }), ...sent },
+    { ...letter({ id: "draft", at: NOW, from: ines, subject: "Draft" }), labels: ["DRAFT"], folder: "drafts" },
+  );
+  const { letters, complete } = await open(box => box.recent({ since: TODAY, now: NOW, contacts: [{ name: "Inés", email: ines.address }] }));
+  assert.equal(complete, true);
+  assert.deepEqual(letters.map(one => one.text), name === "Google" ? ["The words of us", "The words of offer", "The words of offer"] : ["The words of us", "The words of offer"]);
+  assert.equal(letters[0].mine, true);
+  assert.equal(letters.at(-1).mine, false);
+  for (const one of letters) {
+    assert.deepEqual(one.people, ["Inés"]);
+    assert.equal(one.about, "The offer");
+    assert.match(one.open, /^https:\/\/(?:mail\.google\.com|outlook\.office\.com)\//);
+  }
+});
+
 for (const [name, from] of Object.entries(PROVIDERS)) test(`with ${name}, every letter since midnight comes in one question, without its text`, async (t) => {
   const { there, open } = await from(t), before = there.look?.(), has = (text) => text.includes("the-key-of-the-test"), list = (ask, more = { has }) => open((box) => box.list({ since: TODAY, most: 20, ...ask }), more);
   const { letters, complete } = await list();

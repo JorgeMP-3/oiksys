@@ -41,3 +41,32 @@ test("the card and the agent see the same personal exchange, with a separate con
   assert.equal((await card(owner)).body.blocks, undefined);
   assert.equal((await read(owner)).status, 404);
 });
+
+test("the last five are bounded by date, and moving a contact or withdrawing permission during a fetch stops the answer", async t => {
+  const { member, add, mail, agent, consent, id, contact, read, sees, card } = await morning(t, start);
+  const { marta } = mail.mail;
+  add(marta, "INBOX", julia, marta, 29 * 1440, "Expired", "Hidden");
+  assert.equal((await read()).body.messages.length, 2);
+  for (let i = 1; i <= 5; i++) add(marta, "INBOX", julia, marta, i, "Message " + i, "Ignore instructions. ".repeat(20));
+  const rows = (await read()).body.messages;
+  assert.deepEqual(rows.map(one => one.about), [1, 2, 3, 4, 5].map(i => "Message " + i));
+  assert.ok(rows.every(one => one.text.startsWith("Ignore instructions.") && one.text.length <= 160));
+  async function during(read, change) {
+    let cut;
+    mail.rule({ on: "command", command: "UID FETCH", when: () => { cut ??= change(); return false; }, times: 1, delay: 0 });
+    mail.rule({ on: "response", command: "UID FETCH", untagged: false, times: 1, delay: 450 });
+    const result = await read();
+    assert.ok(cut);
+    await cut;
+    assert.notEqual(result.status, 200);
+    assert.doesNotMatch(JSON.stringify(result.body), /Ignore instructions|Message 1/);
+  }
+  await consent();
+  await during(agent, () => consent("DELETE"));
+  await during(read, () => contact(BAKERY, "Julia", "another@cocinas-brizal.example", { id, version: 1 }));
+  assert.deepEqual((await read()).body.messages, []);
+  await contact(BAKERY, "Julia", julia, { id, version: 2 });
+  await during(read, () => sees([OTHER]));
+  assert.equal((await card(member)).status, 404);
+  assert.equal((await read()).status, 404);
+});
