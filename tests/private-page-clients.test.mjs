@@ -39,13 +39,15 @@ function labels() {
 }
 
 const style = `
+.ox-app.ox-app { display:block }
+.ox-app.ox-app::before { display:none }
 #root{font-family:var(--ox-font);color:var(--ox-fg);background:var(--ox-surface);min-height:100vh}
-#root header{display:flex;flex-wrap:wrap;gap:1.5rem;align-items:center;justify-content:space-between;padding:4vw}
-#root h1{font:850 clamp(2.5rem,5vw,7.5rem)/1 var(--ox-font);letter-spacing:-.055em;margin:0}
+#root header{display:flex;flex-wrap:wrap;gap:1.5rem;align-items:center;justify-content:space-between;padding:2.5vw 4vw}
+#root h1{font:850 clamp(2.25rem,4vw,6rem)/1 var(--ox-font);letter-spacing:-.055em;margin:0}
 #root p{color:var(--ox-fg-2);font-size:clamp(1rem,1.3vw,2rem);margin:1rem 0 0}
 #root button{font:650 clamp(1.125rem,1.2vw,2rem)/1 var(--ox-font);color:var(--ox-accent-ink);background:var(--ox-accent);padding:1em 2em;border:0}
 #root section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--ox-line)}
-#root article{display:grid;place-items:center;min-height:clamp(9rem,9vw,18rem);padding:1em;background:var(--ox-surface-2);text-align:center;overflow-wrap:anywhere;font:720 clamp(1.375rem,1.45vw,3rem)/1.08 var(--ox-font)}
+#root article{display:grid;place-items:center;min-height:clamp(8rem,8vw,16rem);padding:1em;background:var(--ox-surface-2);text-align:center;overflow-wrap:anywhere;font:720 clamp(1.375rem,1.45vw,3rem)/1.08 var(--ox-font)}
 @media(max-width:44rem){#root section{grid-template-columns:1fr}}
 @media print{#root header{display:none}#root article{font-size:13pt;min-height:32mm}}
 `;
@@ -176,11 +178,13 @@ test("the author alone switches one document to the writer's scope, prints, find
   assert.equal(await cover.locator("h3").textContent(), source.title);
   assert.equal(Date.parse(await cover.locator("time").getAttribute("datetime")), (await list())[0].expires);
   await shot("03-aplicaciones");
+  assert.ok(await page.evaluate(() => navigator.onLine), "the portal keeps this page in place while the browser is offline");
   await cover.getByText("Abrirla", { exact: true }).click();
   await simulated();
   await applications();
   const remove = () => cover.getByText("Borrar la mía", { exact: true }).click();
   await remove();
+  await cover.getByText("Sí, borrar", { exact: true }).waitFor();
   await shot("04-borrar");
   await cover.getByText("Cancelar", { exact: true }).press("Enter");
   assert.equal((await list()).length, 1);
@@ -194,6 +198,7 @@ test("the author alone switches one document to the writer's scope, prints, find
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: "light" });
     await applications();
+    await cover.scrollIntoViewIfNeeded();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await shot("applications-" + width);
     await page.goto(path);
