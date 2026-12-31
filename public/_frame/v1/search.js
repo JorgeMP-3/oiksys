@@ -9,11 +9,11 @@ import { el, read } from "./dom.js";
 import { ask } from "./session.js";
 import { lookOf } from "./search-look.js";
 import PAGES from "./pages.js";
-import { mostOf } from "./search-words.js";
-import { MOST, PAGES_GROUP, TIMEOUT, WAIT, clientsOf, fill, inHelp, inPlace, isNothing, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, together, withoutPages } from "./search-model.js";
+import { mostOf, shareOf } from "./search-words.js";
+import { MOST, PAGES_GROUP, TIMEOUT, WAIT, byTurns, clientsOf, fill, inHelp, inPlace, isNothing, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, together, withoutPages } from "./search-model.js";
 
 const t = T.search;
-// How long the first list waits for the clients, in ms.
+// How long the first list waits for the clients, and the second look for the applications, in ms.
 const WAITS = 600;
 
 /**
@@ -32,7 +32,7 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
   // timer: the wait after the last key, or before the one retry of a 429 (never both: there is one timer);
   // flight: the request in the air; shown: the query the BFF's results on screen answer (null: none, they were
   // kept from an older query or could not be asked).
-  // here: the pages found for what the field holds, always the first ones; there: the groups under them, and
+  // here: the pages found for what the field holds, always the first ones, but for the second look, that has one order for everything; there: the groups under them, and
   // answered: the last answer of the BFF whole, before the pages took out what they already show (null: none on screen).
   // alone: nothing had all the words of that query, and what is on screen, or on its way, was looked for with this one alone. Empty: with all of them.
   // eager: Enter came before any result; the first one that arrives is opened.
@@ -66,7 +66,7 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
   function refresh() {
     pages = pagesOf(known, addresses, t, groups, guides);
     if (!layer.open) return;
-    const query = queryOf(input.value), found = find(alone || query);
+    const query = queryOf(input.value), found = alone ? [] : find(query);
     if (found.length === here.length && found.every((page, i) => page.url === here[i].url)) return;
     const counts = answered && shown === query && !waiting();
     here = found;
@@ -84,8 +84,9 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     chosen = at >= 0;
     mark(chosen ? at : here.length || (options.length && shown === queryOf(input.value)) ? 0 : -1);
   }
-  // A source that was late has answered. It counts if what is on screen is still the answer to what the field holds.
-  const came = () => { if (layer.open && answered && shown === queryOf(input.value) && !waiting()) keeping(showAnswer); };
+  // A source that was late has answered. It counts if what is on screen is still the answer to what the field holds. `heard`: the second look waits for it.
+  let heard = null;
+  const came = () => { heard?.(); if (layer.open && answered && shown === queryOf(input.value) && !waiting()) keeping(showAnswer); };
   const nothing = (what) => ({ groups: [], failed: [], partial: [], more: [], pending: [], ...what });
   const NOTYET = { own: nothing({ pending: [t.groups.inicio] }), help: { found: [], pending: true, failed: false } };
   if (work) {
@@ -135,12 +136,13 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
   }
   // Everything that has answered, under the pages and without repeating them, and the line that counts it all.
   function showAnswer() {
-    const text = alone || shown, all = work ? together(answered, own ? own.find(text, answered.mark) : NOTYET.own, help ? help.find(text) : NOTYET.help, { page: PAGES.guias, t }) : answered;
-    const found = withoutPages(all, here), most = !alone && !unread && isNothing(found) && queryOf(mostOf(shown, first?.map(({ title }) => title)));
+    const text = alone || shown, order = alone ? shareOf(shown) : undefined, mine = alone ? find(alone) : here;
+    const all = work ? together(answered, own ? own.find(text, answered.mark, order) : NOTYET.own, help ? help.find(text, order) : NOTYET.help, { page: PAGES.guias, t }) : answered;
+    const found = withoutPages(all, mine), most = !alone && !unread && isNothing(found) && queryOf(mostOf(shown, first?.map(({ title }) => title)));
     if (most) return void look(shown, { word: most });
     const offer = inHelp(found, text, PAGES.guias, t), line = noteOf(found, t);
-    const ordered = inPlace(offer ? [{ id: "offer", items: [offer] }] : found.groups, placed);
-    placed = offer ? [] : ordered.map((group) => group.id);
+    const ordered = offer ? [{ id: "offer", items: [offer] }] : alone ? byTurns([{ id: PAGES_GROUP, items: mine }, ...found.groups].filter(({ items }) => items.length), placed, order) : inPlace(found.groups, placed);
+    placed = offer ? [] : ordered.map((group) => group.ids ?? group.id);
     late = Boolean(found.pending?.length);
     paint(ordered, alone && found.total ? fill(t.fewer, { word: alone }) : "");
     say(line.text, line.quiet);
@@ -209,7 +211,7 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     const mine = flight = new AbortController(), end = setTimeout(() => mine.abort(), TIMEOUT), text = word || query;
     timer = 0;
     alone = word;
-    here = find(text);
+    here = word ? [] : find(text);
     if (word) { shown = null; eager = false; list.setAttribute("aria-busy", "true"); if (!options.length) say(t.searching); }
     own?.ask?.(text);
     try {
@@ -226,7 +228,13 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
         return say(t.busy);
       }
       if (!response.ok) throw new Error("http_" + response.status);
-      const found = resultsOf(await response.json(), { clients: PAGES.clients }, t);
+      const found = resultsOf(await response.json(), { clients: PAGES.clients }, t, word ? shareOf(query) : null);
+      // What has more of the question goes first, whoever finds it: the ones that are about to answer are waited for, a moment.
+      if (word && own && help && flight === mine) await new Promise((done) => {
+        const late = setTimeout(done, WAITS);
+        heard = () => { if (flight === mine && (own.find(word, found.mark).pending.length || help.find(word).pending)) return; clearTimeout(late); done(); };
+        heard();
+      });
       if (flight !== mine) return;
       flight = null;
       shown = query;
@@ -280,7 +288,7 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     // The pages found answer what the field holds from the first moment. The rest does not while it is being replaced: none of it is taken then.
     const option = waiting() && active >= here.length ? null : options[active];
     if (option) go(option);
-    else eager = waiting() || late;
+    else eager = !alone && (waiting() || late);
   });
   part("close").addEventListener("click", () => layer.close());
   // A press outside closes it. Not a text that is being selected and ends outside.

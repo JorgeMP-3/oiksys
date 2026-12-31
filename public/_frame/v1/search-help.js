@@ -22,13 +22,13 @@ export function answersOf(about, data, session) {
   return guidesFor(known, hasOf(data, known), names).flatMap((group) => group.items);
 }
 /** The ones a text names: by their title, their line or the other words they have, never by a step. A title goes first. */
-export function answersFor(answers, text) {
-  const said = ({ title, about, also }) => [title, about, also].join(" "), order = orderOf(text), by = (one) => order(fold(one.title), fold(said(one)));
+export function answersFor(answers, text, order = orderOf(text)) {
+  const said = ({ title, about, also }) => [title, about, also].join(" "), by = (one) => order(fold(one.title), fold(said(one)));
   return having(answers, text, said).sort((a, b) => by(b) - by(a)).slice(0, FEW);
 }
 /**
  * @param {{ data: object, session: () => Promise<object>, page: string, changed: () => unknown, get?: typeof ask }} o  page: the address of Ayuda; changed: it has answered
- * @returns {{ find: (text: string) => { found: object[], pending: boolean, failed: boolean } }}
+ * @returns {{ find: (text: string, order?: (name: string, all: string) => number) => { found: object[], pending: boolean, failed: boolean } }}
  */
 export function createHelp({ data, session, page, changed, get = ask, parse }) {
   let answers = null, failed = false;
@@ -36,5 +36,5 @@ export function createHelp({ data, session, page, changed, get = ask, parse }) {
   Promise.all([written, session().catch(() => null)]).then(([html, own]) => {
     answers = answersOf(aboutIn(html, parse), data, own);
   }).catch(() => { failed = true; }).then(changed);
-  return { find: (text) => ({ found: answers && fold(text).trim() ? answersFor(answers, text) : [], pending: !answers && !failed, failed }) };
+  return { find: (text, order) => ({ found: answers && fold(text).trim() ? answersFor(answers, text, order) : [], pending: !answers && !failed, failed }) };
 }
