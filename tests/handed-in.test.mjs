@@ -976,22 +976,23 @@ test("a version that another one overtook between its two steps was never publis
 });
 
 test("a version whose publication was cut with another one in use is never said to be published, and what was in use always is", { timeout: 120_000 }, async t => {
-  const all = await cut(t, to("paid"), OWNER, { names: NAMES }), { owner, admin, next, first, only, env, interrupt, loseAnswer } = all;
-  // The answer of the publisher is lost: it is in use, and it says who approved it. The same press again changes nothing.
-  loseAnswer(); assert.equal((await admin.publish(first)).status, 503);
-  const before = await only(), [{ published }] = before.history;
-  assert.deepEqual([before.state, published.by], ["published", "Ada Ejemplo"]); assert.ok(Math.abs(Date.now() - published.at) < 60_000);
-  assert.equal((await owner.publish(first)).body.again, true); assert.deepEqual((await only()).history[0].published, published);
+  const all = await cut(t, to("paid"), OWNER, { names: NAMES }), { owner, admin, next, only, env, interrupt, loseAnswer } = all;
+  // The answer of the publisher is lost: it is in use, and it says who approved it. The one that was cut before says nothing. The same press again changes nothing.
   const second = await next("0.2.0", to("paid"));
-  interrupt(); assert.equal((await owner.publish(second)).status, 503);
-  assert.equal((await owner.publish(await next("0.3.0", to("paid")))).status, 200);
-  assert.deepEqual(await record(all), { by: [["0.3.0", "Olga Ejemplo"], ["0.2.0", null], ["0.1.0", "Ada Ejemplo"]], file: 200, back: [["0.3.0", true, 200], ["0.2.0", false, 404], ["0.1.0", true, 200]] });
-  const fourth = await next("0.4.0", to("paid"), { requested: "Ana", by: "Bea", restore: "0.2.0" });
-  assert.equal(fourth.history[0].restore, null, "nobody has used what it says that it brings back");
+  loseAnswer(); assert.equal((await admin.publish(second)).status, 503);
+  const before = await only(), [{ published }] = before.history;
+  assert.deepEqual([before.state, published.by, before.history[1].published], ["published", "Ada Ejemplo", null]); assert.ok(Math.abs(Date.now() - published.at) < 60_000);
+  assert.equal((await owner.publish(second)).body.again, true); assert.deepEqual((await only()).history[0].published, published);
+  const third = await next("0.3.0", to("paid"));
+  interrupt(); assert.equal((await owner.publish(third)).status, 503);
+  assert.equal((await owner.publish(await next("0.4.0", to("paid")))).status, 200);
+  assert.deepEqual(await record(all), { by: [["0.4.0", "Olga Ejemplo"], ["0.3.0", null], ["0.2.0", "Ada Ejemplo"], ["0.1.0", null]], file: 200, back: [["0.4.0", true, 200], ["0.3.0", false, 404], ["0.2.0", true, 200], ["0.1.0", false, 404]] });
+  const fifth = await next("0.5.0", to("paid"), { requested: "Ana", by: "Bea", restore: "0.3.0" });
+  assert.equal(fifth.history[0].restore, null, "nobody has used what it says that it brings back");
   // Whoever maintains the server goes back by hand (deploy/herramientas/README.md). What was in use before that goes on saying who published it.
-  await activateVersion(env.toolsRoot, "gasto", "0.1.0");
-  assert.equal((await owner.publish(await next("0.5.0", to("paid")))).status, 200);
-  assert.deepEqual((await record(all)).by, [["0.5.0", "Olga Ejemplo"], ["0.4.0", null], ["0.3.0", "Olga Ejemplo"], ["0.2.0", null], ["0.1.0", "Ada Ejemplo"]]);
+  await activateVersion(env.toolsRoot, "gasto", "0.2.0");
+  assert.equal((await owner.publish(await next("0.6.0", to("paid")))).status, 200);
+  assert.deepEqual((await record(all)).by, [["0.6.0", "Olga Ejemplo"], ["0.5.0", null], ["0.4.0", "Olga Ejemplo"], ["0.3.0", null], ["0.2.0", "Ada Ejemplo"], ["0.1.0", null]]);
 });
 
 test("a first publication that the earlier program noted and never finished is not said to be published either", { timeout: 120_000 }, async t => {
