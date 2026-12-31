@@ -114,8 +114,8 @@ export async function firstTasks(api, grants) {
   yes(await api("/api/admin/permisos", "PUT", { version, changes: grants(a.id, b.id).flatMap((one) => [one, { ...one, app: "clientes" }]) }), "permisos");
   return [a.id, b.id];
 }
-/** Tasks for each day of this week, of one person or both. */
-export function someTasks(day = (n) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10)) {
+/** Tasks for each day of this week, of one person or both. The day is the one of the company: at half past midnight in Madrid it is still yesterday in UTC. */
+export function someTasks(day = (n) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", dateStyle: "short" }).format(Date.now() + n * 86400_000)) {
   const mine = [ownerThere], his = [memberThere], members = { [ownerThere]: 20, [memberThere]: 15 };
   return { [bookshop]: { members, labels: labels(41), tasks: [task(1, { name: "Revisar el presupuesto de la estantería", assignees: mine, target_date: day(0), state: "En curso", priority: "high" }), task(2, { name: "Pedir las fotos nuevas", assignees: mine, target_date: day(2) }),
     task(3, { name: "Llamar al transportista", assignees: his, target_date: day(0) }), task(4, { name: "Factura de noviembre", assignees: mine, target_date: day(-1), priority: "urgent" }), task(5, { name: "Ya está hecha", assignees: mine, state: "Hecha" })] },

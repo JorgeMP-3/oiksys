@@ -8,6 +8,8 @@ import { browsers, openOn, wholeIn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), shots = process.env.OIKSYS_SHOTS, [chromium] = browsers();
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
+// A date says its year only when it is not the one of today.
+const YEAR = new Date().getFullYear() === 2027 ? "" : " de 2027";
 
 test("a task for somebody is read whole, its words are corrected in their place, and one press puts it in Plane as they were left", { skip: !chromium.launch, timeout: 110_000 }, async (t) => {
   const { company, owner, member, agent, connect, lists } = await agency(t, start, { hold: 1500 }), { plane } = company, browser = await chromium.launch();
@@ -25,12 +27,12 @@ test("a task for somebody is read whole, its words are corrected in their place,
       await page.screenshot({ path: `${shots}/give-${what}-${width}.png` });
     } if (shots) await page.setViewportSize({ width: 1440, height: 900 }); };
     await row.waitFor();
-    assert.match(await said(row), /Una tarea para Lucía Roble: «Enviar el presupuesto» Para el viernes 8 de enero de 2027 · Cubiertas Benimar/);
+    assert.ok((await said(row)).includes(`Una tarea para Lucía Roble: «Enviar el presupuesto» Para el viernes 8 de enero${YEAR} · Cubiertas Benimar`));
     await shot("1-list");
     await row.locator(".ok-row-main").click();
     await title.waitFor();
     const all = await said(panel);
-    for (const what of ["Una tarea para Lucía Roble", "Tu agente propone poner una tarea en Plane", "Cubiertas Benimar", "para el viernes 8 de enero de 2027", "La tendrá en su Inicio", "Ya hay otra tarea abierta con ese nombre. Si dices que sí, habrá dos.", "Se crea en Plane con tu nombre."]) assert.ok(all.includes(what), what + " · " + all);
+    for (const what of ["Una tarea para Lucía Roble", "Tu agente propone poner una tarea en Plane", "Cubiertas Benimar", "para el viernes 8 de enero" + YEAR, "La tendrá en su Inicio", "Ya hay otra tarea abierta con ese nombre. Si dices que sí, habrá dos.", "Se crea en Plane con tu nombre."]) assert.ok(all.includes(what), what + " · " + all);
     assert.deepEqual([await title.inputValue(), await text.inputValue()], [input.title, input.text]);
     await shot("2-read");
     // A long name is whole in its box, Intro in it says nothing, and what is pasted in several lines is one.
