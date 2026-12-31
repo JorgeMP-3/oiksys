@@ -158,7 +158,8 @@ for (const { name, wide, launch, context } of browsers()) {
         await down.waitFor({ state: "attached" });
         await page.locator(".ok-covered").waitFor({ state: "detached" });
       };
-      const again = async () => { await page.unroute(LIST); await down.getByRole("button", { name: "Reintentar" }).click(); await page.locator(".ok-client").first().waitFor({ state: "attached" }); };
+      // The first retry returns to the directory. The second opens the renamed client, without a list behind it.
+      const again = async () => { await page.unroute(LIST); await down.getByRole("button", { name: "Reintentar" }).click(); await down.waitFor({ state: "detached" }); };
       await page.getByRole("button", { name: "Nuevo cliente" }).click();
       await field.fill("Flores Estrella");
       await away();
