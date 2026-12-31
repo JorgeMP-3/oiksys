@@ -45,6 +45,17 @@ test("only the exact visible document, its text and whether it was cut", async t
   assert.equal((await get()).status, "several");
   fault("search_files", { files: [file], nextPageToken: "again" });
   assert.equal((await get()).status, "several");
+  let pages = 0;
+  chat.before = name => {
+    attempts.push(name);
+    if (name === "search_files") fault(name, ++pages === 1 ? { files: [file], nextPageToken: "second" }
+      : { files: [{ id: "2", title: title.toUpperCase() }] });
+  };
+  assert.equal((await get()).status, "several");
+  assert.equal(pages, 2);
+  chat.before = name => attempts.push(name);
+  fault("search_files", { files: [{ ...file, title: title + "\u200b" }] });
+  assert.equal((await get()).status, "unreachable");
   assert.equal(attempts.includes("read_file_content"), false);
   delete chat.faults.search_files;
   await read(mine, "L'été");
