@@ -61,7 +61,7 @@ export function google({ id = "google", name = "Google", sends, accepted = false
   }
 
   return {
-    id, name, accepted, page, key: "renewable", limit: "provider", asks: true, tie: [...new Set([places.token, places.door].map((one) => new URL(one).origin))].join(" "),
+    id, name, accepted, page, key: "renewable", limit: "provider", names: true, tie: [...new Set([places.token, places.door].map((one) => new URL(one).origin))].join(" "),
     servers: [...new Set([places.authorize, places.token, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
     /** Whether a key that has just come opens the mailbox by the door, before it is kept. Whose it is was said by the page. */
     async connect({ account, key, time, registration, may }) {
@@ -156,16 +156,11 @@ export function google({ id = "google", name = "Google", sends, accepted = false
       const stop = until(time, signal), { access } = await page.renew({ registration, key, what: "send", signal: stop, may });
       if (!message) return;
       const values = { to: [message.to], subject: message.subject, body: message.text, ...(message.thread ? { replyThreadId: message.thread.conversation } : {}) };
-      const go = (answer) => call("send_message", values, { access, signal: stop, may, answer });
-      // The first call may send it already: whether Google asks is of the company, and is not known before.
+      // This call may send it already: whether Google asks is of the company, and is not known before.
       await beforeData();
-      let { said, asks } = await go(null);
-      if (asks) {
-        // Its person has just read this address, this subject and this text, and that their yes answers Google too (`asks`). That is what is answered: for this letter, and never «always».
-        if (!asks.choices.some(({ id: one }) => one === "ALLOW_ONCE")) throw new Failure("needs_confirmation", { undone: true });
-        ({ said, asks } = await go({ state: asks.state, choice: "ALLOW_ONCE" }));
-        if (asks) throw new Failure("needs_confirmation", { undone: true });
-      }
+      const { said, asks } = await call("send_message", values, { access, signal: stop, may });
+      // Only its person answers Google, and nobody has shown them its question. Nothing has left.
+      if (asks) throw new Failure("needs_confirmation", { undone: true });
       if (typeof said.id !== "string" || !said.id) throw new Failure("unreachable");
     } : null,
   };

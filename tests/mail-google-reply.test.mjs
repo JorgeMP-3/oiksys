@@ -12,6 +12,8 @@ const withGoogle = async (t, agencyOf = mailAgency) => {
   let there;
   const agency = await agencyOf(t, async (options) => { const company = await start({ ...options, google: true }); there = company.google; return company; }), { owner, member, mail } = agency;
   await registerGoogle(owner.api);
+  // This company told Google not to ask when an agent sends.
+  there.policy.send = "allow";
   const sign = async (use, who = member) => {
     const { stamp } = (await who.api(KEY + "me")).body.providers.find(({ id }) => id === "google");
     const secret = randomBytes(32).toString("base64url"), { body } = await who.api(KEY + "sign-in", "POST", { use, provider: "google", stamp, address: mail.mail.marta, mark: createHash("sha256").update(secret).digest("base64url") });
@@ -34,7 +36,7 @@ test("Marta reads by Google, allows the sending apart, and one yes sends one ans
   assert.deepEqual(there.calls.filter(({ name }) => name === "send_message"), []);
   let one = await waiting();
   assert.deepEqual([one.subject, one.parts[0].reply.to, one.parts[0].reply.from, one.parts[0].reply.check, one.parts[0].reply.ready], ["Re: El cartel de Reyes", "luis@panaderia-sol.example", mail.mail.marta, "unknown", false], "she sees it, and it cannot leave yet");
-  assert.deepEqual([one.parts[0].reply.asks, one.parts[0].reply.name], ["Google", null], "it says that Google may ask, and promises no name: Google writes its own");
+  assert.deepEqual([one.parts[0].reply.name, "own_name" in one.parts[0].reply], [null, false], "no name is promised: Google writes its own");
   assert.equal((await approve(one)).status, 409);
   assert.equal((await member.api(KEY + "send", "PUT")).status, 409);
   assert.equal((await sign("send")).send, "connected");
@@ -54,15 +56,15 @@ test("Marta reads by Google, allows the sending apart, and one yes sends one ans
   assert.equal(there.wrong, undefined);
 });
 
-test("a new letter goes by Google too, with what its person read, and only for a yes to a screen that said that Google may ask", async (t) => {
+test("a new letter goes by Google too, with what its person read", async (t) => {
   const { there, sign, write, list, yes, result, db, smtp } = await withGoogle(t, writingAgency), last = async () => (await list()).filter(({ state }) => state === "prepared").at(-1);
   await sign("send");
   assert.equal((await write()).status, 200);
   const one = await last(), { letter } = one.parts[0];
-  assert.deepEqual([letter.to, letter.asks, letter.name, letter.ready], ["ines@obrador-lumbre.example", "Google", null, true]);
-  // What was prepared without that line on the screen is not answered to Google in her name.
-  const [{ id, seals }] = await db.query("SELECT id, seals FROM oiksys_proposal_parts WHERE proposal_id=$1", [one.id]), [{ asks, ...before }] = JSON.parse(seals);
-  assert.equal(asks, "Google");
+  assert.deepEqual([letter.to, letter.name, letter.ready], ["ines@obrador-lumbre.example", null, true]);
+  // A yes to a screen that promised another name of who sends is not for this letter.
+  const [{ id, seals }] = await db.query("SELECT id, seals FROM oiksys_proposal_parts WHERE proposal_id=$1", [one.id]), [{ own_name, ...before }] = JSON.parse(seals);
+  assert.equal(own_name, true);
   await db.run("UPDATE oiksys_proposal_parts SET seals=$2 WHERE id=$1", [id, JSON.stringify([before])]);
   assert.equal((await yes(one)).status, 200);
   assert.deepEqual([(await result(one.id)).outcome, there.calls.filter(({ name }) => name === "send_message").length], [["none"], 0]);
@@ -82,8 +84,11 @@ test("what Google did not do ends as not sent, and what nobody knows is never se
   assert.equal((await approve(one, "First")).status, 200);
   assert.deepEqual([(await result(one.id)).outcome, there.sent.length, keep.outcome(await partOf(one), member.id)], [["none"], 0, null], "its administrator does not let agents: the receipt is taken back");
   there.policy.send = "ask";
+  one = await waiting("Asked");
+  assert.equal((await approve(one, "Asked")).status, 200);
+  assert.deepEqual([(await result(one.id)).outcome, there.sent.length, there.calls.at(-1).choice, keep.outcome(await partOf(one), member.id)], [["none"], 0, null, null], "nobody answers Google in her place");
+  there.policy.send = "allow";
   there.faults.send_message = "cut";
-  // Asked for its person, it answers for this letter. What is cut is the second call, with the letter gone.
   one = await waiting("Second");
   assert.equal((await approve(one, "Second")).status, 200);
   assert.deepEqual([(await result(one.id)).outcome, there.sent.length, keep.outcome(await partOf(one), member.id)], [["unknown"], 1, "unknown"]);

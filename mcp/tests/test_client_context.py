@@ -504,6 +504,8 @@ def test_what_only_lacks_the_yes_of_its_person_is_said_with_its_name_and_where(c
         answer = discovery()['structuredContent']
         assert answer['not_allowed'] == [say] and answer['operations'] == operations and answer['changes'] == []
         assert 'never say that it does not exist' in answer['message'] and '«Mi perfil», «Tu agente», at https://' in answer['message']
+        # With several missing, one press there gives the whole list, and never the reading of their mail.
+        assert 'beside «Leer», or beside «Preparar cambios», allows at once' in answer['message'] and 'Reading their mail is never in it' in answer['message']
         assert 'Not available' not in answer['message'] and HIDDEN not in str(answer) and 'telegram.say' not in str(answer)
     for wrong in ([{'app': 'Telegram'}], [{**say, 'purpose': ''}], [{**say, 'purpose': {'client': HIDDEN}}], 'all', [say, 'x']):
         result['not_allowed'] = wrong
