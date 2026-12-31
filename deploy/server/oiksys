@@ -547,7 +547,14 @@ def write_pages(site, folder):
         "-v", f"{folder}:/output", "oiksys-local:" + revision(), "node", "deploy/server/build-site.mjs", "/output/dist")
 
 
+def forget_prepared():
+    """With no change halfway, what is still prepared is of an order that died before it closed."""
+    if not any((STATE / mark).exists() for mark in ("maintenance", "recovery")) and applications.forget_together(STATE):
+        print(TEXT["preparedGone"], flush=True)
+
+
 def start():
+    forget_prepared()
     clean_relay()
     tools.discard_staging(STATE)
     marker = STATE / "installing"
@@ -922,6 +929,7 @@ def opened(marker):
 
 def switch(rollback, with_applications=False):
     """`with_applications`: the ones that this release brings changed go in the same closing. All of it stays, or all goes back."""
+    forget_prepared()
     previous = STATE / "previous"
     with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
         candidate = previous if rollback else Path(folder) / "candidate"
@@ -951,9 +959,8 @@ def switch(rollback, with_applications=False):
             if rollback:
                 build(candidate)
             applications.catalogue(SITE, revision(candidate), names, switching=True)
-        coming = applications.changed(STATE, candidate) if with_applications else []
+        coming = applications.choose_together(STATE, candidate) if with_applications else []
         if coming:
-            print(TEXT["together"].format(names=", ".join(applications.application_label(SITE, name) for name in coming)), flush=True)
             applications.prepare_together(STATE, candidate, revision(candidate), coming, compose)
         if with_applications:
             # Only the operator still at the terminal can accept what they ask for.
@@ -978,6 +985,8 @@ def switch(rollback, with_applications=False):
             raise
         RELEASE.rename(old)
         candidate.rename(RELEASE)
+        # The mark and the two releases, before any package moves: without them, `start` would take what is halfway for something never begun.
+        flush_directory(STATE)
         try:
             applications.take_together(STATE)
             rebuild()

@@ -566,12 +566,16 @@ def confirm_update(manifest, address, actions, routes, reads, changes, previous,
                                  steps=len(steps) if first_outside or changes.steps_changed else 0,
                                  reads=sum(op["tipo"] != "accion" for op in reads.values()),
                                  changes=sum(op["tipo"] == "accion" for op in reads.values()), routes=len(routes)))
+    if not agreed(text["confirm"]):
+        raise ValueError(text["cancelled"])
+
+
+def agreed(question):
+    """Only a «sí» written at a terminal."""
     try:
-        if sys.stdin.isatty() and sys.stdout.isatty() and input(text["confirm"]).strip().casefold() in ("sí", "si"):
-            return
+        return sys.stdin.isatty() and sys.stdout.isatty() and input(question).strip().casefold() in ("sí", "si")
     except EOFError:
-        pass
-    raise ValueError(text["cancelled"])
+        return False
 
 
 def prepare(state, revision, args, *, release=None, pending=None, before=None):
@@ -622,7 +626,7 @@ def prepare(state, revision, args, *, release=None, pending=None, before=None):
                                               release, private_outside=args.private_outside, current=policies.get(name, {}),
                                               sign_in=getattr(args, "sign_in", None))
         if updating:
-            previous = read(module / MANIFEST)
+            previous, policy_before = read(module / MANIFEST), deepcopy(policies[name])
             address = accepted.get("outside")
             if address and "outside" not in policies[name]:
                 if (state / way_out.KEEP / name).exists() or (way_out.KEYS / name).exists():
@@ -642,8 +646,8 @@ def prepare(state, revision, args, *, release=None, pending=None, before=None):
                 store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
             if actions or routes or reads or any(changes):
                 confirm_update(manifest, address, actions, routes, reads, changes, previous, private_ip=private_ip)
-                store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
-                route["additions"] = {"actions": list(actions), "firstOutside": bool(address and way_out.declared(previous) is None)}
+                route["additions"] = {"actions": list(actions), "firstOutside": bool(address and way_out.declared(previous) is None),
+                                      "policy": {key: value for key, value in policies[name].items() if policy_before.get(key) != value}}
             store(pending / "plan", json.dumps(route).encode())
             flush_filesystem(pending)
             return
@@ -761,14 +765,16 @@ def apply(state, compose, recovering=False):
         for folder in (package, module):
             if folder.exists():
                 shutil.rmtree(folder)
+    # Only its entry. The rest may have changed since this was prepared, and stays as it is now.
     roles_file = state / "site/roles.json"
-    if cancelled:
-        # Do not rely on any of the candidate site's files during cancellation.
-        roles = read(roles_file)
-        roles.get("applications", {}).pop(name, None)
-        store(roles_file, json.dumps(roles, ensure_ascii=False).encode())
+    roles = read(roles_file)
+    policies = roles.setdefault("applications", {})
+    if plan["add"]:
+        policies.setdefault(name, policy(pending / "site")[name])
     else:
-        store(roles_file, (pending / "site/roles.json").read_bytes())
+        # Also when it is cancelled: nothing of the candidate's site is read.
+        policies.pop(name, None)
+    store(roles_file, json.dumps(roles, ensure_ascii=False).encode())
     # Keep retired addresses closed even for guests and signed-out visitors.
     path = plan["path"]
     withdrawn = state / "caddy/withdrawn"
@@ -859,6 +865,40 @@ def give_package_back(state, pending, name):
         (pending / "original.json").replace(state / "site/modules" / name / MANIFEST)
 
 
+def put_policy(state, pending, route):
+    """What the application adds to its entry in `roles.json`, over the file of now. Between the question and this somebody can have
+    taken a role out of it, or let one in: the yes was not for undoing that."""
+    file, new = state / "site/roles.json", pending / "site/roles.json"
+    now = file.read_bytes()
+    roles = json.loads(now)
+    roles["applications"][route["id"]].update(route["additions"]["policy"])
+    store(new, json.dumps(roles, ensure_ascii=False).encode())
+    store(pending / "original-roles.json", now)
+    flush_directory(pending)
+    store(file, new.read_bytes())
+
+
+def take_policy_back(state, pending, route):
+    """The file as it was or, if somebody has changed it since then, only without what was added. It can be repeated."""
+    file, original = state / "site/roles.json", pending / "original-roles.json"
+    # A change that the release of before left halfway does not say what it added.
+    added = route["additions"].get("policy", {}) if "additions" in route else {}
+    if not original.exists():
+        return
+    if file.read_bytes() == (pending / "site/roles.json").read_bytes():
+        original.replace(file)
+        return
+    now, before = read(file), read(original)["applications"]
+    entry = now.get("applications", {}).get(route["id"])
+    if entry is None:
+        return
+    kept = {key: value for key, value in entry.items() if key not in added}
+    kept.update({key: value for key, value in before[route["id"]].items() if key in added})
+    if kept != entry:
+        now["applications"][route["id"]] = kept
+        store(file, json.dumps(now, ensure_ascii=False).encode())
+
+
 def changed(state, release):
     """The installed applications that come with that release with another package."""
     names = []
@@ -868,6 +908,40 @@ def changed(state, release):
                 manifest_bytes(state / "site/modules" / name), state / "applications" / name / "server"):
             names.append(name)
     return names
+
+
+def choose_together(state, release):
+    """The ones that change with the portal, said with both versions. One that would go back to a lower version stays as it is, unless
+    somebody accepts that: the newer one can have changed its data."""
+    names, lines = [], []
+
+    def number(version):
+        return [int(part) for part in re.findall("[0-9]+", version)]
+
+    for name in changed(state, release):
+        old, new = (visible(str(read(folder / MANIFEST)["version"])) for folder in (state / "site/modules" / name, release / "deploy" / name))
+        label = application_label(state / "site", name)
+        if number(new) < number(old):
+            print(way_out.TEXT["olderComes"].format(name=label, old=old, new=new))
+            if not agreed(way_out.TEXT["goBack"].format(old=old, new=new)):
+                print(way_out.TEXT["newerStays"].format(name=label, old=old))
+                continue
+        names.append(name)
+        lines.append(way_out.TEXT["fromTo" if old != new else "sameVersion"].format(name=label, old=old, new=new))
+    if names:
+        print("\n".join([way_out.TEXT["together"], *lines]), flush=True)
+    return names
+
+
+def forget_together(state):
+    """What an order prepared, if it died before it closed anything. Nobody else asked for it, and what it was prepared from may have
+    changed. Whoever calls this has seen that no change is halfway. Says whether there was something."""
+    root = state / TOGETHER
+    if not root.exists():
+        return False
+    (root / "order").unlink(missing_ok=True)
+    shutil.rmtree(root, ignore_errors=True)
+    return True
 
 
 def prepare_together(state, release, revision, names, compose):
@@ -908,7 +982,7 @@ def take_together(state):
         module = Path("site/modules") / route["id"] / MANIFEST
         store(state / module, (pending / module).read_bytes())
         if "additions" in route:
-            store(state / "site/roles.json", (pending / "site/roles.json").read_bytes())
+            put_policy(state, pending, route)
     flush_filesystem(state)
 
 
@@ -916,8 +990,7 @@ def give_together_back(state):
     """Before the previous release returns, so that a cut in between finds the mark of that release and repeats this."""
     for pending, route in reversed(together(state)):
         give_package_back(state, pending, route["id"])
-        if (pending / "original-roles.json").exists():
-            (pending / "original-roles.json").replace(state / "site/roles.json")
+        take_policy_back(state, pending, route)
     flush_filesystem(state)
 
 
@@ -985,7 +1058,7 @@ def try_update(state, revision, compose, door):
     module = Path("site/modules") / name / MANIFEST
     if "additions" in route:
         store(state / module, (pending / module).read_bytes())
-        store(state / "site/roles.json", (pending / "site/roles.json").read_bytes())
+        put_policy(state, pending, route)
         (state / "dist").rename(pending / "original-dist")
         flush_directory(pending)
         flush_directory(state)
@@ -1029,8 +1102,7 @@ def finish_update(state, compose, confirmed, revision, door):
         stop_update(state, compose, route, door)
         give_package_back(state, pending, name)
         if "additions" in route:
-            if (pending / "original-roles.json").exists():
-                (pending / "original-roles.json").replace(state / "site/roles.json")
+            take_policy_back(state, pending, route)
             if (pending / "original-dist").exists():
                 if (state / "dist").exists():
                     shutil.rmtree(state / "dist")

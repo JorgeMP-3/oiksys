@@ -1007,9 +1007,12 @@ sudo deploy/server/oiksys update --applications
 
 **`--applications` updates the installed applications of OikSys too, in the same closing:** the ones that this checkout brings with another package. Run it in a terminal and stay until it has asked.
 
-1. With the company open it builds the image and asks for each application what [`update-app`](#update-an-application) asks. **Whatever is not a «sí» stops there, with nothing closed or changed.** So does a cut connection, and an application that now goes out for the first time, which needs `update-app` with its address. Update then without `--applications` and each application by itself.
-2. From there on it goes on without you, as any update does. The portal and those applications start and are checked together.
-3. **All of it stays, or all of it goes back:** if the portal or one of those applications does not start, the release of before returns with every application, its data and its permissions. After an interruption run `oiksys start` from the same checkout. It finishes in one of the two, and `oiksys status` says the release and the version of each application.
+1. With the company open it builds the image and says which applications change, from which version to which. **One that is newer than the one of this checkout goes back only if you write «sí»:** the older one may not understand what the newer one has saved. With any other answer that one stays as it is and the rest goes on.
+2. Then it asks for each application what [`update-app`](#update-an-application) asks. **Whatever is not a «sí» stops there, with nothing closed or changed.** So does a cut connection, and an application that now goes out for the first time, which needs `update-app` with its address. Update then without `--applications` and each application by itself.
+3. From there on it goes on without you, as any update does. The portal and those applications start and are checked together.
+4. **All of it stays, or all of it goes back:** if the portal or one of those applications does not start, the release of before returns with every application, its data and its permissions. After an interruption run `oiksys start` from the same checkout. It finishes in one of the two, and `oiksys status` says the release and the version of each application.
+
+**If the order dies before it closes the company,** nothing has changed, and what it had prepared is thrown away. The next `start`, `update` or `rollback` says so and never installs it: give the order again. **Who enters each application is not touched.** A role that you add to `roles.json` or take out of it after answering, or while it updates, stays as you left it, also if the update goes back.
 
 Applications of your own, from another directory, are not touched. A later `rollback` changes the portal alone, as always. Without `--applications` only the portal is updated.
 
