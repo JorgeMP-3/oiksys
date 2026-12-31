@@ -87,7 +87,7 @@ await listen(createServer(async (req, res) => {
   const timer = setTimeout(() => process.exit(1), draft ? 240_000 : 35_000);
   const start = draft && await cpu();
   const monitor = draft && setInterval(async () => {
-    if (await cpu() - start > 30) res.writeHead(422).end("cpu", () => process.exit(1));
+    if (await cpu() - start > 60) res.writeHead(422).end("cpu", () => process.exit(1));
   }, 1000);
   try {
     const digest = await run(req, draft);

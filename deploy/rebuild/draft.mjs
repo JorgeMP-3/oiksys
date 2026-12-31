@@ -49,7 +49,10 @@ export function check() {
   const { config } = ts.readConfigFile("tsconfig.json", ts.sys.readFile);
   const { fileNames, options } = ts.parseJsonConfigFileContent(config, ts.sys, process.cwd());
   const program = ts.createProgram(fileNames, options);
-  const errors = [...program.getSyntacticDiagnostics(), ...program.getSemanticDiagnostics()];
+  // Check every submitted file and main.tsx against the release's types. Rechecking the
+  // internals of all the unchanged kit components on every request tripled this step.
+  const errors = program.getSourceFiles().filter(file => file.fileName.startsWith("/work/tool/src/"))
+    .flatMap(file => [...program.getSyntacticDiagnostics(file), ...program.getSemanticDiagnostics(file)]);
   if (errors.length) why(errors.slice(0, 4).map(({ file, start, messageText }) =>
     (file ? file.fileName.split("/").pop() + ":" + (1 + file.getLineAndCharacterOfPosition(start ?? 0).line) + " " : "") +
     ts.flattenDiagnosticMessageText(messageText, " ")).join("\n"));

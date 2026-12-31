@@ -66,7 +66,7 @@ time, including jobs from the collector when enabled. The portal sends only the 
 `POST /draft` over the same Unix socket. It never gives the compiler a credential, service connection,
 database, network or socket. The image contains a prepared light template and fixed dependencies.
 The disposable process checks static imports and TypeScript, rejects loop statements before
-optimisation and never runs the submitted module. The whole job has a 30 CPU-second budget
+optimisation and never runs the submitted module. The whole job has a 60 CPU-second budget
 when the cgroup counter is available, with a four-minute wall deadline even without it.
 The compiler cannot establish that arbitrary browser code terminates.
 

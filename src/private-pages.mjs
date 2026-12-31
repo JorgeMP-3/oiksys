@@ -21,7 +21,7 @@ export async function compile(files, socketPath = "/run/rebuild/build.sock") {
     const req = request({ socketPath, path: "/draft", method: "POST", agent: false, timeout: 245000 }, async res => {
       try {
         if (res.statusCode === 503) return resolve(again);
-        if (res.statusCode === 422) return resolve(invalid("Compilation used over 30 CPU seconds. Simplify the page or its types."));
+        if (res.statusCode === 422) return resolve(invalid("Compilation used over 60 CPU seconds. Simplify the page or its types."));
         let text = "";
         for await (const part of res.setEncoding("utf8")) {
           text += part;

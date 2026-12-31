@@ -439,6 +439,8 @@ def compose(*args, initializing=False, connector=False, **options):
     config["PAGE_DRAFTS"] = "1" if drafts(RELEASE, config) else "0"
     if config["PAGE_DRAFTS"] == "1":
         files.extend(["-f", "drafts.yaml"])
+        if not tools.enabled(STATE):
+            files.extend(["-f", "drafts-builder.yaml"])
     overlay = STATE / applications.OVERLAY
     if overlay.is_file():
         files.extend(["-f", str(overlay)])
