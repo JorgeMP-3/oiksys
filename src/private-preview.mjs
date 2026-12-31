@@ -4,11 +4,13 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { boxConfig, DRAFT_CHECK, draftCsp, esc, NO_LOOKUPS, PAPER, toolPageCsp, withGuard } from "../devkit/modules/box.mjs";
 import { PEOPLE, inventedAnswer, inventedBox, inventedPerson } from "./invented.mjs";
-import { draftPath, liveAfter } from "./private-pages.mjs";
+import { draftPath, liveAfter, expiresAt } from "./private-pages.mjs";
 import { toolInFrame } from "./tools.mjs";
 import { UUID } from "./roles.mjs";
 import { CSP } from "./serve.mjs";
 import T from "./es.mjs";
+import { TIME_ZONE } from "./installation.mjs";
+import { privateView } from "./private-view.mjs";
 
 const API = "/api/bff/v1/private-pages", NAME = "mi-herramienta";
 const capabilities = ["bff.my-clients", "bff.my-name", "bff.my-team"].map(id => ({ id, version: "1" }));
@@ -19,9 +21,16 @@ const words = T.privatePages;
 // Stable ids keep the original three names recognisable across upgrades and reordering.
 const lists = Object.fromEntries(PEOPLE.map(({ alias }) => [alias, words.clients[alias].map(([number, name]) =>
   ({ id: "cl_" + String(number).padStart(26, "0"), name, plane_project_id: null, directory_only: true }))]));
-const notice = (id, person) => `<div class="caja-prueba" data-private-draft><p><b>${esc(words.private)}</b> ${esc(words.invented)}
+const date = new Intl.DateTimeFormat("es-ES", { timeZone: TIME_ZONE, day: "numeric", month: "long" });
+const author = session => (session?.tokens.provider === "oidc" || session?.tokens.oidc) && session.user.is_guest === false && session.user.role !== "client";
+function notice(id, person, offer, active, until) {
+  const button = active ? `<button type="button" aria-pressed="true" disabled>${esc(words.mine)}</button>`
+    : offer ? `<button type="button" data-with-clients="${offer}">${esc(words.mine)}</button>` : "";
+  return `<div class="caja-prueba" data-private-draft><p><b>${esc(words.private)}</b> ${esc(active ? words.personal : words.invented)}
+${offer ? `<span data-before-clients>${esc(words.explain)}</span>` : ""} ${esc(words.until(date.format(until)))}
 <span role="status" data-warn data-draft-warning><span hidden data-unreadable>${esc(words.unreadable)}</span> <span hidden data-overflow>${esc(words.overflow)}</span> <span hidden data-error>${esc(words.error)}</span> <span hidden data-tell>${esc(words.tell)}</span></span></p>
-<nav class="ok-seg" aria-label="${esc(words.as)}">${PEOPLE.map(one => `<a href="${draftPath(id)}?como=${one.alias}"${one === person ? ' aria-current="page"' : ""}>${esc(one.name)}</a>`).join("")}</nav></div>`;
+<form action="${draftPath(id)}" method="post" class="ok-seg" aria-label="${esc(words.as)}">${PEOPLE.map(one => `<a href="${draftPath(id)}?como=${one.alias}"${!active && one === person ? ' aria-current="page"' : ""}>${esc(one.name)}</a>`).join("")}${button}</form></div>`;
+}
 
 function documentOf({ script, style }) {
   // A fixed document. Refuse end tags before storage AND here at the HTML boundary.
@@ -34,16 +43,17 @@ function documentOf({ script, style }) {
 <body class="nx ox" data-oiksys-module="${NAME}"><div class="ox-app" data-oiksys-shell><div class="ox-main"><main id="root"></main></div></div></body></html>`);
 }
 
-export function preview({ db, now, origin, catalogue, sessionOf, render, sheet }) {
+export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, pages }) {
+  const personal = pages && privateView({ pages, origin, now });
   // Only published tools open the font routes to an opaque origin. Carry the frame's Archivo
   // in the existing hashed stylesheet instead. The print sheet copies the same style element.
   const face = readFileSync(new URL("../public/_frame/v1/fonts/archivo-latin-standard-5.3.0.woff2", import.meta.url), "base64");
   const type = `@font-face{font-family:"OK Archivo";font-weight:100 900;font-stretch:62% 125%;src:url(data:font/woff2;base64,${face}) format("woff2")}`;
 
   async function mine(session, id, code = false) {
-    if (!UUID.test(id) || !(session?.tokens.provider === "oidc" || session?.tokens.oidc) || session.user.is_guest !== false || session.user.role === "client") return null;
+    if (!UUID.test(id) || !author(session)) return null;
     const where = " WHERE person_id=$1 AND id=$2 AND displayed IS NOT NULL AND opened>$3";
-    const columns = "id, title, displayed" + (code ? ", script, style" : "");
+    const columns = "id, title, displayed, opened" + (code ? ", script, style" : "");
     const [row] = await db.query("SELECT " + columns + " FROM oiksys_private_pages" + where, [session.user.id, id, liveAfter(now())]);
     return row;
   }
@@ -54,7 +64,7 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet }
       const [, version, file] = /^\/([a-f0-9-]+)\/(index\.html|~paper\.html)$/.exec(rest) ?? [];
       if (!UUID.test(id) || !page && (!file || req.headers["sec-fetch-dest"] !== "iframe" || req.headers["sec-fetch-site"] !== "same-origin")) return notFound();
       const session = await sessionOf(req, res);
-      if (!session && page) return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: draftPath(id) }) }).end();
+      if (!session && page && req.method === "GET") return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: draftPath(id) }) }).end();
       const as = url.searchParams.getAll("como"), person = inventedPerson(as[0] ?? "vera");
       if (as.length > 1 || !person) return notFound();
       const row = await mine(session, id, file === "index.html");
@@ -66,9 +76,15 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet }
       if (page) {
         const manifest = { id, nombre: NAME, titulo: row.title, version: row.displayed, ruta: "/m/" + folder + "/", capacidades: capabilities };
         const known = await catalogue(), mine = { ...boxConfig(manifest, known), acceso: access(id) };
-        const own = inventedBox(mine, known, row.displayed, person, access(id));
+        const top = req.headers["sec-fetch-dest"] === "document";
+        const active = !url.search && req.method === "POST" && await personal?.open(req, session, row);
+        if (req.method === "POST" && !active) return res.writeHead(303, { location: draftPath(id) }).end();
+        const offer = top && req.method === "GET" && await personal?.offer(session, row);
+        const own = inventedBox(mine, known, row.displayed, active ? { alias: "mine" } : person, access(id));
+        if (active) own.draftView = active;
+        const until = expiresAt(active ? row.opened : now());
         res.setHeader("Content-Security-Policy", toolPageCsp(CSP, origin, folder));
-        html = await render(session, built => toolInFrame(built, manifest, own, notice(id, person)));
+        html = await render(session, built => toolInFrame(built, manifest, own, notice(id, person, offer, active, until)));
       } else {
         if (file === PAPER) return sheet(req, res, folder);
         if (!row.style) return notFound();
@@ -92,11 +108,39 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet }
       return res.end(req.method === "HEAD" ? undefined : html);
     },
 
-    async answer(session, path, search) {
-      const [, id, version, alias, capability] = /^\/api\/bff\/v1\/private-pages\/([a-f0-9-]+)(?:\/([a-f0-9-]+)\/(vera|leo)\/(bff\.my-[a-z]+))?$/.exec(path) ?? [];
+    async list(session) {
+      if (!author(session)) return null;
+      const rows = await db.query(`SELECT id, revision, displayed, title, source, opened, state FROM oiksys_private_pages
+        WHERE person_id=$1 AND opened>$2 ORDER BY opened DESC, id`, [session.user.id, liveAfter(now())]);
+      return { pages: rows.map(row => {
+        const { title, purpose } = JSON.parse(row.source);
+        return { id: row.id, revision: row.revision, title: row.title ?? title, purpose, expires: expiresAt(row.opened),
+          ...(row.displayed ? { href: draftPath(row.id) } : {}), state: row.state };
+      }) };
+    },
+
+    async erase(session, id, revision) {
+      if (!author(session) || !UUID.test(id) || !UUID.test(revision)) return false;
+      // Do not remove a new revision that arrived while its author decided. Build costs stay spent.
+      return await db.run("DELETE FROM oiksys_private_pages WHERE person_id=$1 AND id=$2 AND revision=$3 AND opened>$4",
+        [session.user.id, id, revision, liveAfter(now())]) === 1;
+    },
+
+    async answer(session, path, search, key, offer) {
+      const [, id, version, alias, capability] = /^\/api\/bff\/v1\/private-pages\/([a-f0-9-]+)(?:\/([a-f0-9-]+)\/(vera|leo|mine)\/(bff\.my-[a-z]+))?$/.exec(path) ?? [];
       const row = id && await mine(session, id);
       if (!row || version && version !== row.displayed) return null;
-      if (!version) return { status: 200, body: { id, nombre: NAME, version: row.displayed } };
+      if (alias === "mine" || key !== undefined) {
+        if (search || version && (alias !== "mine" || !capabilities.some(one => one.id === capability))) return null;
+        const allowed = await personal?.read(session, row, key);
+        if (!allowed) return null;
+        if (version) return { status: 200, body: allowed[capability] };
+      }
+      if (!version) {
+        const body = { id, nombre: NAME, version: row.displayed };
+        if (offer) body.offered = Boolean(await personal?.offered(session, row, offer));
+        return { status: 200, body };
+      }
       const answer = inventedAnswer({ manifest: { capacidades: capabilities }, person: inventedPerson(alias), capability, catalogue: await catalogue(), search, now: new Date(now()) });
       if (answer.status === 200 && capability === "bff.my-clients") answer.body.clients = lists[alias];
       return answer;

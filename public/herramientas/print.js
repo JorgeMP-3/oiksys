@@ -7,7 +7,7 @@ import { VERSION } from "./rele.js";
 const MAX_PAGE = 8 * 1024 * 1024, LONGEST_MS = 60_000, NO_SHEET_MS = 2000;
 const PRESS_MS = 5500; // a press counts for 5 s in the three browsers
 
-export function createPrinter(page, frame, notices) {
+export function createPrinter(page, frame, notices, mayPrint) {
   const view = page.defaultView;
   let busy = false, spent = -Infinity;
   // The browser counts a press for everything there is in the tab, so one on the menu or on the × that refuses this would print.
@@ -30,8 +30,9 @@ export function createPrinter(page, frame, notices) {
       if (data.tipo === "oiksys-caja.v1/printed") last(1000, end);
     };
     view.addEventListener("message", hear);
-    paper.addEventListener("load", () => {
+    paper.addEventListener("load", async () => {
       if (++loads > 1) return end();
+      if (mayPrint && (!await mayPrint() || !paper.isConnected || !frame.isConnected)) return end();
       // Without a session or the permission, what loads is not our sheet, and it answers nothing.
       last(NO_SHEET_MS, failed);
       paper.contentWindow.postMessage({ v: VERSION, tipo: "oiksys-caja.v1/paper", title, html }, "*");

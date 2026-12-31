@@ -87,6 +87,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `can` | What this person may do that does not depend on a row: `clients` (the registry: create, rename, archive), `tools` (creating a tool), `own_permissions` (changing the exceptions of their own: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
 | `blocks` | The blocks of a client's page: `context`, `ads`, `crm`, in this order, and one `app:<nombre>` for each [installed application](#installed-applications) that gives one. `href` is where it is opened whole. `endpoint`, only in those of an application, is where it is read. `context` has no `href`: it is there for everybody of the team, and [its own read](oiksys-context-v1.md) says for each client whether this person may see it. Without the permission the page has no such part, and whoever registers clients is told where it is given | Clientes, Ayuda |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
+| `private_pages` | `true` for signed-in team members where private drafts are on. A hint to read the author's list, with no client choice or access decision | Aplicaciones |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
 | `partial` | Only when something of this page did not arrive in time: `tools`, `order`, `links`, `photo`. Coming back to the tab does not compare it with a page that lacks something else. Aplicaciones says it of the tools and team links, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
@@ -116,6 +117,11 @@ the rest of the menu available and sets `partial` with `links`.
 keep Inicio, Clientes, Mi perfil, Ayuda, Contar un problema and, where allowed, Administración. The page keeps
 all permitted applications and tools, the creation guide where available and the administrator's Herramientas link.
 The search still finds the page by «Menú completo». The server writes the catalogue links even without scripts.
+
+An author with `private_pages` also gets [their own pages](oiksys-private-pages-v1.md#finding-and-erasing-a-draft)
+from a separate authenticated read. This section shows the request, title and expiry without starting page
+code. It offers **Abrirla** for a ready preview and **Borrar la mía** with confirmation for all copies.
+Nothing is added to the shared catalogue or search.
 
 Each application with `home` in the catalogue uses its own Inicio read below, except the adverts panel, which
 keeps just its link. A failure or partial answer is local to that application and can be retried on its own.
