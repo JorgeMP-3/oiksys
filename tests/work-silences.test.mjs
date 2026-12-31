@@ -31,7 +31,10 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
 
   open("Clientes: the figures and the work", "/next/clientes/?rol=admin", async ({ page }) => {
     const answers = await silence(page, ["/api/anuncios/v1", "/api/sections/plan", "/api/work/v1/todos"]);
-    await once(page, /Anuncios no responde.*Puede faltar/s, () => page.waitForSelector(".ok-client-n"), answers);
+    await once(page, /Anuncios no responde.*Puede faltar/s, async () => {
+      await page.getByText("Cifras de Anuncios", { exact: true }).click();
+      await page.locator(".ok-directory-figures .ok-client-n", { hasText: /\d/ }).first().waitFor();
+    }, answers);
   });
 
   open("Inicio: there are more tasks", "/next/?rol=admin", async ({ page }) => {

@@ -6,11 +6,13 @@
 // [need, step], with one need or several; with «!» before, it is for whoever does not. Nobody reads about something they, or their company, do not
 // have, and every place an answer names is there: tests/help-answers follows them one by one. `also`: other words people
 // look for it with, which it does not say.
+import { catalogue } from "./client-words.js";
+
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 // The permissions of an agent, in the guide that connects one: the button of each list gives what is missing in it, and reading the mail goes apart.
 const ALLOW = "Pulsa «Permitir» en cada cosa que quieras que lea o prepare. Hasta entonces no lee nada de tus aplicaciones. Para dar de una vez lo que falta, usa el botón que está junto a «Leer» o a «Preparar cambios».";
 
-export default {
+export default catalogue({
   title: "Ayuda", about: "Cómo se hace cada cosa, en pocos pasos.", least: (n) => `al menos ${n}`, tell: "Contar un problema",
   views: { guides: "Guías", problems: "Problemas", news: "Novedades" },
   filter: "Buscar en la ayuda", examples: "iPhone, permisos, tu agente…", only: (name) => `Solo ${name}.`, all: "Ver todo",
@@ -42,7 +44,7 @@ export default {
     menu: ["account", "Consultar tus permisos", "Qué clientes y aplicaciones puedes abrir", ["En Mi perfil, mira qué clientes ves y qué aplicaciones abres.", "En «Qué puedes ver y por qué» están los permisos de cada una.", "¿Te falta algo? {give}"], { when: "views", also: "ordenar tu menú", open: ["Abrir Mi perfil", "perfil"] }],
     "cuenta-plane": ["account", "Conectar tu cuenta de Plane", "Para ver tus tareas y tus avisos", ["Abre Inicio.", "En el aviso de arriba, pulsa «Conectar» y entra con tu cuenta.", "Si no sale ese botón, pídeselo a {who}."], { when: "connect_plane", open: ["Abrir Inicio", "home"] }],
     // Whether this person may connect one is said by the session, as in Mi perfil.
-    agente: ["account", "Conecta tu agente", "Tu programa de inteligencia artificial, con tu cuenta", ["Abre «Tu agente», en Mi perfil, en el ordenador donde usas el programa.", "En la aplicación de Claude, pulsa «Descargar para Claude». Ábrelo con doble clic e instálalo.", "Con Claude Code o Codex, pulsa «Ver la línea» y luego «Copiar».", "Pégala en el terminal de ese ordenador y pulsa Intro.", "Se abre el navegador. Entra con tu cuenta si te lo pide y pulsa «Conectar». Te avisa de que nadie ha comprobado el programa: es normal si acabas de pegar la línea.", "El programa te dice en inglés que ya está. Cierra esa pestaña y vuelve a «Tu agente»: ya sale en la lista. Si no sale, pulsa «Ver si ya está conectado».", [["from:changes", "!mail"], ALLOW], [["from:changes", "mail"], ALLOW + " Leer tu correo se permite aparte."], "Tu agente entra con tu cuenta, y nunca puede más que tú.", ["guides", "Para ChatGPT en el navegador, pulsa «Ver los pasos»."], "Para cortarlo, pulsa «Cortar mi agente» o, si tienes varios, «Desconectar» en el suyo."], { when: "agents", also: "claude codex chatgpt ia asistente mcp conector conectar", open: ["Abrir Tu agente", "/next/perfil/?ver=agente"] }],
+    agente: ["account", "Conecta tu agente", "Tu programa de inteligencia artificial, con tu cuenta", ["Abre «Tu agente», en Mi perfil, en el ordenador donde usas el programa.", "En la aplicación de Claude, pulsa «Descargar para Claude». Ábrelo con doble clic e instálalo.", "Con Claude Code o Codex, pulsa «Ver la línea» y luego «Copiar». Pégala en el terminal de ese ordenador y pulsa Intro.", "Se abre el navegador. Entra con tu cuenta si te lo pide y pulsa «Conectar». Te avisa de que nadie ha comprobado el programa: es normal si acabas de pegar la línea.", "El programa te dice en inglés que ya está. Cierra esa pestaña y vuelve a «Tu agente»: ya sale en la lista. Si no sale, pulsa «Ver si ya está conectado».", [["from:changes", "!mail"], ALLOW], [["from:changes", "mail"], ALLOW + " Leer tu correo se permite aparte."], "Tu agente entra con tu cuenta, y nunca puede más que tú.", ["guides", "Para ChatGPT en el navegador, pulsa «Ver los pasos»."], "Para cortarlo, pulsa «Cortar mi agente» o, si tienes varios, «Desconectar» en el suyo."], { when: "agents", also: "claude codex chatgpt ia asistente mcp conector conectar", open: ["Abrir Tu agente", "/next/perfil/?ver=agente"] }],
     clave: ["account", "Probar una herramienta con tus datos", "Con una clave de 8 horas", ["Abre «Claves de acceso», en Mi perfil.", "Pulsa «Crear clave» y cópiala: no se vuelve a enseñar.", "Si te pide que vuelvas a entrar, pulsa «Volver a entrar» y créala después.", "Puedes retirarla antes de que caduque."], { when: "keys", also: "token", open: ["Abrir Claves de acceso", "/next/perfil/?ver=claves"] }],
     // Where Plane keeps the accounts, its own guides say it.
     entrar: ["account", "Si alguien no puede entrar", "Ha perdido la contraseña, el móvil o la llave", [["!administration", "Díselo a {who}."], ["administration", "No se hace desde Administración: lo hace quien cuida del servidor de OikSys."], "Esa persona le envía un enlace nuevo a su correo. Sirve una vez, durante 24 horas.", "Con él se vuelve a poner la cara, la huella o el PIN, o una contraseña nueva."], { when: "!guides", also: "contraseñas recuperar olvidado cuenta clave segundo factor" }],
@@ -113,4 +115,4 @@ export default {
     grant: "Dar a leer otro", grantProject: "Dónde", grantNumber: "Número", grantCheck: "Comprobar", grantSave: "Dar a leer", grantMissing: "Escribe el número del problema.",
   },
   news: { house: "Aviso", filter: "Buscar en las novedades", noMatch: ["Ninguna novedad con esas palabras", "Prueba con otra, o con el nombre de la aplicación."], none: "Todavía no hay novedades publicadas. Saldrán aquí en cuanto las haya.", months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], unknown: ["Esa novedad ya no está", "Mira las últimas en la lista."] },
-};
+});

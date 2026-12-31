@@ -60,7 +60,7 @@
 .ok-telegram-code > span { flex-basis: 100%; }
 .ok-my-account button { font: inherit; color: inherit; background: none; padding: 0; border: 0; cursor: pointer; }
 .ok-my-account { display: grid; justify-items: start; margin-top: auto; padding-top: 1.25rem; }
-.ok-my-account :is(a, button) { display: flex; align-items: center; min-height: 2.75rem; text-align: left; font-weight: 620; }
+.ok-my-account :is(a, button) { display: flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; text-align: left; font-weight: 620; }
 .ok-my-account .ok-profile-code { font-size: 0.9375rem; font-weight: 400; }
 
 /* What needs the person's answer comes before the most recent reads and changes. */
@@ -140,7 +140,7 @@
 .ok-profile-apps li > :is(small, details) { margin-left: calc(var(--icon) + 1rem); }
 .ok-profile-ask { display: flex; align-items: center; gap: 1rem; margin-top: 1.375rem; line-height: 1.35; }
 .ok-profile-links { display: grid; justify-items: start; margin-top: 0.875rem; }
-.ok-work .ok-profile-access :is(.ok-profile-stored a, .ok-profile-links a, .ok-profile-ask a) { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; text-decoration-color: var(--ok-accent); text-underline-offset: 0.25rem; }
+.ok-work .ok-profile-access :is(.ok-profile-stored a, .ok-profile-links a, .ok-profile-ask a) { display: inline-flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; text-decoration: underline; text-decoration-color: var(--ok-accent); text-underline-offset: 0.25rem; }
 .ok-profile-stored { margin-top: 0.5rem; }
 .ok-profile-stored li { padding: 0.625rem 0; line-height: 1.35; border-bottom: 1px solid var(--ok-line); }
 .ok-profile-stored li:last-child { border: 0; }

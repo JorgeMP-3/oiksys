@@ -129,8 +129,32 @@ export function companyOf({ company, redraw }) {
     </figure>`;
   }
 
+  function bars(name, plural) {
+    return html`<figure class="co-bars"><figcaption>${C.look.bar}</figcaption>
+      ${["light", "dark"].map(ground => html`<div class="co-top" data-ground=${ground} aria-hidden=${ground === "dark" ? "true" : nothing}>
+        ${brand(name)}<ul><li>${T.titles.home}</li><li>${upper(plural)}</li><li>${T.frame.applications}</li></ul>
+      </div>`)}</figure>`;
+  }
+  function letter(name, hour) {
+    const L = C.look;
+    return html`<figure><figcaption>${L.mail}</figcaption>
+      <div class="co-mail">${icon("mail")}<span><b>${inviter ? L.sender(inviter, name) : name}</b>${L.subject(name)}</span><time>${hour}</time></div>
+    </figure>`;
+  }
+  function examples(word) {
+    return html`<figure class="co-reads"><figcaption>${C.look.reads}</figcaption>
+      <ul>${C.words.examples.map(phrase => {
+        // Find the word in the original phrase. The custom word may also occur elsewhere in the sentence.
+        const form = phrase.includes(PLAIN.plural) ? "plural" : "singular";
+        const end = phrase.split(PLAIN[form])[1], chosen = word[form];
+        const start = clientText(phrase, word).slice(0, -chosen.length - end.length);
+        return html`<li><span>${start}<b>${chosen}</b>${end}</span></li>`;
+      })}</ul>
+    </figure>`;
+  }
+
   function preview() {
-    const L = C.look, name = tidy(draft().name) || "…", length = [...name].length;
+    const L = C.look, name = tidy(draft().name) || "…", length = [...name].length, word = noun();
     const { server } = state(), signIn = server.sign_in;
     const hour = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: data.time_zone ?? undefined }).format(new Date());
     return html`<section class="co-look adm-main" aria-labelledby="co-title" data-length=${length > 34 ? "long" : length > 18 ? "medium" : nothing}>
@@ -139,9 +163,9 @@ export function companyOf({ company, redraw }) {
       ${C.signIn[signIn] && server.last ? html`<p class="ok-note">${C.signIn[signIn]}</p>` : nothing}
       <h2 id="co-title">${L.title(name)}</h2>
       <div class="co-examples">${invitation(name, hour, signIn !== null)}
-        <figure><figcaption>${L.bar}</figcaption><div class="co-top">${brand(name)}<ul><li>${T.titles.home}</li><li>${upper(noun().plural)}</li><li>${T.frame.applications}</li></ul></div></figure>
-        ${["yes", "later"].includes(signIn) ? html`<figure><figcaption>${L.mail}</figcaption><p class="co-mail">${icon("mail")}${L.subject(name)}</p></figure>` : nothing}
-        <figure class="co-reads"><figcaption>${L.reads}</figcaption><ul>${C.words.examples.map(text => html`<li>${clientText(text, noun())}</li>`)}</ul></figure>
+        ${bars(name, word.plural)}
+        ${["yes", "later"].includes(signIn) ? letter(name, hour) : nothing}
+        ${examples(word)}
       </div>
     </section>`;
   }

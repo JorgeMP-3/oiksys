@@ -298,7 +298,12 @@ test("connecting an agent, saying yes to what it prepares and taking somebody ou
   // Where the agents are stopped for everybody is said to whoever can do it, and the guides of an installation to whoever has them.
   const last = (id, data, about) => of(data, about).find((one) => one.id === id).steps.join(" ");
   assert.deepEqual([/Administración, en «Agentes»/.test(last("aprobar", { sources: ["changes"] })), /Administración, en «Agentes»/.test(last("aprobar", { ...admin, sources: ["changes"] }))], [false, true]);
-  assert.deepEqual([/Conectarlo/.test(last("agente", {}, { agents: true })), /Conectarlo/.test(last("agente", {}, { agents: true, guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }] }))], [false, true]);
+  // The profile opens in both companies. Only one has the browser instructions for ChatGPT.
+  const connect = (guides) => of({}, { agents: true, guides }).find((one) => one.id === "agente");
+  const without = connect([]), withGuide = connect([{ id: "x", group: "first", title: "", about: "", steps: [] }]);
+  for (const answer of [without, withGuide]) assert.deepEqual(answer.open, ["Abrir Tu agente", "/next/perfil/?ver=agente"]);
+  assert.doesNotMatch(without.steps.join(" "), /ChatGPT|«Ver los pasos»/);
+  assert.ok(withGuide.steps.some((step) => /ChatGPT.*«Ver los pasos»/.test(step)));
   // Until a permission is given an agent reads nothing of the applications: it is said where there is one to give. And where a task ends, only where there are tasks.
   assert.deepEqual([/«Permitir»/.test(last("agente", { sources: ["changes"] }, { agents: true })), /«Permitir»/.test(last("agente", {}, { agents: true }))], [true, false]);
   // One press gives a whole list, except the mail, that only whoever has it here reads about.
