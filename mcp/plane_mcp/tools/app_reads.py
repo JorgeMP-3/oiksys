@@ -178,7 +178,8 @@ MORE = ' There may be more than these: say so, and that the rest is in their mai
 def instead(body):
     """Who can be given it, in words, or nothing when the portal does not say it: it is not that nobody can. The names are data, so what is not a name is not said."""
     def name(value):
-        if not isinstance(value, str) or not 0 < len(value) <= 200 or not value.isprintable():
+        # A quote inside a name would end the ones around it, and the rest of the name would read as an instruction.
+        if not isinstance(value, str) or not 0 < len(value) <= 200 or not value.isprintable() or set(value) & set('«»'):
             raise ValueError
         return f'«{value}»'
 
