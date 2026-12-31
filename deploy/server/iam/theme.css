@@ -118,7 +118,7 @@ code, input[autocomplete="one-time-code"], input[name="code"] { font-family: "Je
   /* The language selector normally occupies the first 323 pixels, over the name. */
   ak-locale-select {
     inset-inline: auto 16px !important;
-    width: 140px !important;
+    width: 180px !important;
     min-width: 0 !important;
     overflow: hidden;
     filter: brightness(0) !important;
@@ -344,10 +344,9 @@ code, input[autocomplete="one-time-code"], input[name="code"] { font-family: "Je
   }
   form > ak-form-static { grid-row: 4; }
   form > ak-empty-state { color-scheme: inherit; }
-  /* The denial is plain text. Keep its first sentence together even on a phone. */
-  ak-empty-state > div { container-type: inline-size; }
+  /* The denial is plain text. Size its first line to fit the available column. */
   ak-empty-state p { white-space: pre-line; font: inherit; color: inherit; }
-  ak-empty-state p::first-line { font-size: min(var(--ok-heading), 7.2cqi); }
+  ak-empty-state p::first-line { font-size: min(37px, 2.45vw); }
   fieldset a.pf-c-button[href^="/flows/-/cancel/"]::before { content: "{enterPortal}"; font-size: var(--ok-action); }
   form:has(ak-form-static[username]) fieldset a.pf-c-button[href^="/flows/-/cancel/"]::before { content: "{backToPortal}"; }
   @media (max-height: 830px) and (min-width: 1000px) {
@@ -392,6 +391,7 @@ code, input[autocomplete="one-time-code"], input[name="code"] { font-family: "Je
     .ok-by b { width: 80px; }
     .ok-by small { font-size: 21px; }
     .ok-heading { margin-bottom: 30px; }
+    ak-empty-state p::first-line { font-size: min(62px, 2vw); }
     .ok-intro > .ok-ways { gap: 18px; margin: 36px 0 38px; }
     .ok-ways b { padding: 30px 26px 24px; font-size: 23px; gap: 20px; }
     .ok-ways b::before { width: 92px; }
@@ -412,6 +412,7 @@ code, input[autocomplete="one-time-code"], input[name="code"] { font-family: "Je
     }
     form > p:has(.ok-brand), :host(ak-stage-access-denied) form::before { grid-area: 1 / 2; padding: 6px 20px 28px; }
     .ok-brand { min-height: 64px; }
+    ak-empty-state p::first-line { font-size: min(34px, 6.4vw); }
     :host(ak-stage-access-denied) form::before { content: ""; height: 84px; background-position: 20px center; }
     .ok-place { margin-top: 20px; }
     .ok-by { margin-top: 18px; }
