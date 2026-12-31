@@ -1,3 +1,6 @@
+# The same host-side check and single Tailscale address as at sign-in.
+import /etc/caddy/login/visitor.caddy
+
 # As in tailnet-portal.caddy: on a shared name the browser sends every cookie to every port. Only the connector's own one passes.
 @own header_regexp own Cookie `(?:^|;[ \t]*)__Host-{$COOKIE_PREFIX:lab}-{$AGENTS_PORT}-mcp-connect=([A-Za-z0-9_-]+)`
 @others not header_regexp Cookie `(?:^|;[ \t]*)__Host-{$COOKIE_PREFIX:lab}-{$AGENTS_PORT}-mcp-connect=[A-Za-z0-9_-]+`

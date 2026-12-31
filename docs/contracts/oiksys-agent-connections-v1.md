@@ -57,6 +57,8 @@ since the program gets its first token. Each one:
 | `ended_by` | `person`, `administrator`, `access` (the access of the person ended), `program` (it signed itself out, or used a token already spent) or `expired` (90 days without coming in). `null` while it is connected |
 
 Ended ones stay in the list for 30 days. No token, code or content of a call is ever in an answer or in a log.
+Recovering [a lost renewal response](oiksys-mcp-connect-v1.md#a-renewal-whose-answer-was-lost) never starts a
+second connection or extends its expiry. The repeat is recorded separately. A reuse that ends it still says `program`.
 
 | Answer | When |
 |---|---|
