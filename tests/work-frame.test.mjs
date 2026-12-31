@@ -179,7 +179,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
 
     // The server takes its time to answer, and a read that was under way writes the title once more. The page notes it itself.
     open("the name of what was open leaves the tab too when somebody signs out in another one", "/next/clientes/", async ({ page, origin }) => {
-      await page.locator(".ok-row-main").first().click();
+      await page.locator("[data-visit]").click();
       await page.waitForFunction(() => document.title.split(" · ").length === 3);
       const name = await page.title(), other = await page.context().newPage();
       await page.evaluate((title) => {
