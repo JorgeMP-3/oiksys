@@ -56,6 +56,27 @@ export class ClientCards {
     return rows.map(row => ({ id: row.id, version: row.version, ...Object.fromEntries(CONTACT.map(key => [key, row[key]])), changed: { by: who(row.person), at: iso(row.at) } }));
   }
 
+  /** The portal directory only. Keep contacts out of the catalogue capability that tools and agents can call. */
+  async directory(identity, planeKnown) {
+    return this.permissions.snapshot(async tx => {
+      const clients = await seenClients(this.permissions, identity, planeKnown, tx);
+      const contacts = await tx.query(`SELECT client_id, name, role, phone, email FROM oiksys_client_contacts
+        WHERE client_id = ANY($1) ORDER BY client_id, created_at, id`, [clients.map(one => one.id)]);
+      const [person] = await this.permissions.amongAll([identity.id], tx);
+      const may_write = clients.filter(({ id }) => person?.may("context", "leer", id) && person.may("context", "editar", id)).map(one => one.id);
+      return { schema_version: "oiksys.my-contacts.v1", contacts, may_write };
+    });
+  }
+
+  /** In the registry's transaction. Without the same access as a card edit, neither the client nor its line is kept. */
+  async firstLine(tx, viewer, id, at, given) {
+    const text = line(given, "line");
+    if (!text) return;
+    await this.seen(tx, viewer, id);
+    if (!await this.mayWrite(tx, viewer.identity.id, id)) fail(403, "forbidden");
+    await this.keepCard(tx, viewer.identity.id, at, id, { version: 0, line: text, colour: null, logo: { id: null } });
+  }
+
   async page(viewer, clientId) {
     return this.permissions.snapshot(async tx => {
       const client = await this.seen(tx, viewer, clientId);

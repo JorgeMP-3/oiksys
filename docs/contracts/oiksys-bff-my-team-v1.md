@@ -27,7 +27,8 @@ two capabilities, so that a page gets only the one that it declares: `bff.my-nam
 - **whom they can ask in the portal about a client that they read** (`clientes · leer` and `context · leer` on that client). It is
   the same rule as [`request-areas`](oiksys-requests-v1.md#what-an-area-is), of all their clients at once: the people of an area
   that can answer about that client, who may write or confirm there. Somebody without a role is of no area, so they are not there.
-  A tool tells nobody a name that the portal keeps from them;
+  A tool tells nobody a name that the portal keeps from them. [Who else sees one client](oiksys-context-v1.md#who-else-sees-a-client), also without being able to answer
+  about it, is told to an agent of who sees it and not to a tool;
 - **everybody, if they administer,** as in Administración.
 
 Never a guest, whoever has left, or somebody without a name. The order is by name.

@@ -298,6 +298,9 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 | `/next/clientes/?cliente=<cl_…>&texto=<uuid>&version=<n>` | The same page focused on a text it can still show. [Search](oiksys-busqueda-v1.md) may add `desde` and `hasta` to mark a passage |
 | `/next/clientes/?cliente=<cl_…>&contacto=<uuid>` | The same page with who to call there. One that is not there any more opens the page, and says nothing |
 | `/next/clientes/?buscar=<text>` | The list, filtered, 80 characters at most |
+| `/next/clientes/#q=<text>` | The same search by client, contact or phone. The office is separate and its readable texts are searched too |
+| `/next/clientes/#nuevo=<name>` | Start registering a client with this name. Administrators only |
+| `/next/clientes/#archivados` | Archived clients and recovery. Administrators only |
 | `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue. `#crear`: the form. `#admin`: its administration |
 | `/next/noticias/?tipo=<application>` | The news of that application |
 | `/next/guias/?tipo=<application>` | The guides of that application |

@@ -3,6 +3,18 @@
 import { agree, catalogue, phrase } from "./client-words.js";
 
 export default catalogue({
+  office: {
+    line: "Cómo hacemos las cosas aquí", team: "Lo lee todo el equipo", more: "Más de la oficina", down: "No se ha podido leer lo que sabemos.",
+    find: "Busca en lo que sabemos de la oficina", example: "Vacaciones, furgoneta, impresora…",
+    add: "Apuntar algo", empty: "Se llena con lo que preguntáis", fills: (team) => team ? "Quien lo sabe contesta una vez, y se queda escrito para todos." : "Quien lo sabe contesta una vez, y se queda escrito aquí.",
+    mine: "Lo has preguntado tú. Aquí irá la respuesta", waits: (who) => `${who} lo ha preguntado. Aquí irá la respuesta`,
+    sign: "Confirmado con tu nombre", options: "Más opciones",
+    none: (words) => `Nadie ha escrito nada sobre «${words}»`, ask: "Preguntárselo al equipo", write: "Escribirlo yo",
+    title: "Qué te preguntan", text: "Qué contestas", about: "Qué día sale el contenedor del papel", how: "El martes. Hasta diciembre era el lunes",
+    close: "Dejarlo", escape: "Esc", secret: "Nada de contraseñas.", enter: "Intro",
+    asked: (who) => `${who} lo pregunta al equipo`, reply: (who) => `Escribe la respuesta para ${who}`, answer: (who) => `Contestar a ${who}`,
+    keeps: "Se queda escrito aquí, para el siguiente que lo pregunte.",
+  },
   who: "Quiénes son", write: "Escribirle", call: (name) => `Llamar a ${name}`, mail: (name) => `Escribir a ${name}`,
   lead: { due: (name, day) => `${name}, para ${day}`, late: (name, day) => `${name}, era para ${day}`, asks: (who, what) => `${who} ${what}`, large: "Verlo en grande", answer: "Contestar", see: "Verlo", open: (app) => `Verlo en ${app}`, others: "También te espera", waits: "Te espera", arrived: "Lo último que ha pasado", rest: (n) => `Ver ${n} más` },
   work: { name: "El trabajo", all: "Todo", going: "En marcha", done: "Terminado", show: "Qué trabajo se ve", none: { going: "No hay nada en marcha.", done: "Todavía no hay nada terminado." },
@@ -29,7 +41,7 @@ export default catalogue({
   // What went wrong when saving either of them.
   problems: {
     invalid: "Algo de lo escrito no se puede guardar. Escríbelo sin copiar y pegar.", unknown: "No ha llegado la respuesta y no se sabe si se ha guardado. Pulsa «Guardar» otra vez: no saldrá repetido.",
-    down: "No se ha guardado. Lo que has escrito sigue aquí.", denied: phrase`Ya no puedes cambiar los datos de ${agree("este", "esta")} cliente.`, gone: "Ya no está. Alguien lo ha quitado antes.",
+    down: "No se ha guardado. Lo que has escrito sigue aquí.", denied: phrase`Ya no puedes cambiar estos datos.`, gone: "Ya no está. Alguien lo ha quitado antes.",
     changed: (who) => `${who || "Alguien"} lo ha cambiado mientras escribías. Lo tuyo sigue aquí: si lo guardas, queda en su lugar.`, unread: "Alguien lo ha cambiado antes y no se ha podido leer qué pone. Prueba otra vez.",
   },
   down: phrase`No se han podido leer los datos de ${agree("este", "esta")} cliente.`,
@@ -42,7 +54,7 @@ export default catalogue({
     withThis: (from) => (from === "Tú" ? "Has propuesto contestarle con esto." : `${from} propone contestarle con esto.`), words: (from) => (from === "Tú" ? "Has escrito:" : `${from} ha escrito:`),
     changed: "La nota ha cambiado después: puede que la respuesta sea de antes.", send: (who) => `Enviárselo a ${who}`, sendNote: "Contestar con esta nota", see: "Ver la respuesta", other: "Contestar otra cosa",
     sending: (who) => `Se lo envías a ${who}…`, sent: "Respuesta enviada",
-    problems: { draft: "Alguien ha cambiado la respuesta mientras tanto. Mírala en Inicio.", context: "Alguien ha cambiado lo que sabemos de este cliente mientras tanto. Vuelve a mirarlo.", gone: "Ya está contestada.", denied: "Ya no puedes contestar a esto.", area: "Ahora no se puede contestar a esto.",
+    problems: { draft: "Alguien ha cambiado la respuesta mientras tanto. Mírala en Inicio.", context: "Alguien ha cambiado lo que sabemos mientras tanto. Vuelve a mirarlo.", gone: "Ya está contestada.", denied: "Ya no puedes contestar a esto.", area: "Ahora no se puede contestar a esto.",
       unknown: "No se sabe si se ha enviado. Puedes volver a intentarlo: no se envía dos veces.", down: "No se ha enviado." },
   },
 });
