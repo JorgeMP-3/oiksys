@@ -82,11 +82,11 @@ export function imap({ address, receiver = serverOf(address).host, tls, now = Da
           }
           return recentOf({ ...options, account, has }, candidates, complete, async ({ uid, folder, validity }) => {
             if ((await select(folder)).uidValidity !== validity) throw new Failure("gone");
-            const one = await client.fetchOne(String(uid), { ...fields, bodyStructure: true }, { uid: true });
+            const one = await client.fetchOne(String(uid), { ...fields, bodyStructure: true, ...(folder === FOLDER && { headers: ["authentication-results"] }) }, { uid: true });
             if (one?.uid !== uid) throw new Failure("gone");
-            const { body, words } = await contentOf(one, true), subject = one.envelope?.subject;
+            const envelope = envelopeOf(one, folder), { body, words } = await contentOf(one, true), subject = one.envelope?.subject;
             const secret = Boolean(body && !words || has && (has(JSON.stringify(one.envelope)) || body && has(body) || subject && has(subject)));
-            return { ...envelopeOf(one, folder), subject, text: words, secret };
+            return { ...envelope, ...senderCheck(envelope.from, one.headers, receiver), subject, text: words, secret };
           });
         },
         /** Which letters are from `who` in these days, the newest first. `complete`: there are no more. */

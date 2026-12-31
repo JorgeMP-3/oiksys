@@ -8,7 +8,7 @@ export default {
   failed: { mail: "No se ha podido leer tu correo.", channel: "No se ha podido leer Slack.", both: "No se han podido leer tu correo ni Slack." },
   again: "Probar otra vez",
   sent: names => `Escribiste a ${names}`,
-  received: names => `${names} te escribió`,
+  unchecked: "sin comprobar",
   wrote: "Escribiste",
   said: names => `${names} escribió`,
   slack: "Abrir en Slack",

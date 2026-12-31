@@ -10,6 +10,11 @@
 .ok-message[data-mine] .ok-message-words, .ok-message time, .ok-message-status, .ok-message-all header > span { color: var(--ok-fg-2); }
 .ok-message-status { white-space: normal; overflow-wrap: anywhere; }
 .ok-message-words time { margin-left: 0.375rem; font-size: 0.9375rem; }
+.ok-message-words .ok-message-author:has(.ok-message-check) { display: flex; align-items: baseline; }
+.ok-message-author > * { overflow: hidden; text-overflow: ellipsis; }
+.ok-message-check { margin-left: 0.5rem; color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok-message-check[data-signature="failed"] { flex: none; padding-inline: 0.375rem; background: var(--ok-bad-soft); color: var(--ok-bad); font-weight: 700; }
+.ok-message-check[data-signature="passed"] { flex-shrink: 4; }
 .ok-message-text b { font-weight: 640; }
 .ok-message-status button { min-height: 2.75rem; padding: 0 0.25rem; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .ok-message-strip .ok-message { grid-template-columns: auto minmax(0, 1fr); }
@@ -46,10 +51,13 @@ a.ok-message:is(:focus-visible, :hover) .ok-message-when u { display: inline; te
   .ok-messages-phone .ok-face, .ok-message-when { display: none; }
   .ok-messages-phone:has(.ok-message-status) .ok-message-text { -webkit-line-clamp: 1; }
   .ok-messages-phone:has(.ok-message-status) > button { padding: 0; min-height: 2.75rem; }
-  .ok-messages-phone .ok-message[data-mine] .ok-message-words, .ok-messages-phone time, .ok-messages-phone .ok-message-status { color: inherit; }
+  .ok-messages-phone .ok-message[data-mine] .ok-message-words, .ok-messages-phone time, .ok-messages-phone .ok-message-status,
+  .ok-messages-phone .ok-message-check:not([data-signature="failed"]) { color: inherit; }
   .ok-ask:has(.ok-message-list) { width: 100%; max-width: none; max-height: 86dvh; inset: auto 0 0; margin: 0; }
   .ok-message-list .ok-message { grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; }
   .ok-message-list .ok-message-words time { display: inline; }
+  .ok-message-list .ok-message-author { flex-wrap: wrap; }
+  .ok-message-list .ok-message-check[data-signature="passed"] { order: 1; width: 100%; margin-left: 0; white-space: normal; overflow-wrap: anywhere; }
   .ok-message-list .ok-message-text { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {

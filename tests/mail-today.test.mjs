@@ -84,6 +84,8 @@ for (const name of ["Google", "Microsoft"]) test(`with ${name}, recent messages 
   assert.equal(letters.at(-1).mine, false);
   for (const one of letters) {
     assert.deepEqual(one.people, ["Inés"]);
+    assert.equal(one.sender_check, one.mine ? null : "unknown");
+    assert.equal(one.signed_by, null);
     assert.equal(one.about, "The offer");
     assert.match(one.open, /^https:\/\/(?:mail\.google\.com|outlook\.office\.com)\//);
   }
