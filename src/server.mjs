@@ -258,7 +258,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // A list of changes of any program that declares them (oiksys.proposals.v1).
   const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold, requests }) : null;
   // What each person has written in Inicio and not sent (oiksys.unsent.v1). No service of an agent has it.
-  const unsent = new Unsent({ requests, changes });
+  const unsentWords = new Unsent({ requests, changes });
   const listService = createListService({ store: changes, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const mailGoneService = createMailGoneService({ store: changes, services: config.permissions?.services ?? null,
@@ -1494,7 +1494,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : unsentRoute(path) ? [handleUnsent, unsent] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : [handleContext, context];
+            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : unsentRoute(path) ? [handleUnsent, unsentWords] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : [handleContext, context];
             const result = await handle(store, { path, search: url.search, method: req.method, identity, personId: () => ownId(session), body: () => requestBody(req),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) });
             if (store === requests && result.request && req.method === "GET") await notices?.opened(identity.id, result.request);
