@@ -18,7 +18,7 @@ export default catalogue({
   asked: (who, when, program) => `${who}${program ? `, con su agente (${program})` : ""}, ${when}`, by: "Pregunta",
   down: "No se ha podido leer la pregunta.", gone: "Esto ya no está en tu lista.",
   // What is already written, before answering.
-  known: { name: "Ya está escrito", none: phrase`No hay nada escrito todavía.`, answers: "Esto ya lo contesta", only: "Si nada de esto lo contesta, lo escribirá otra persona." },
+  known: { name: "Ya está escrito", none: phrase`De este cliente no hay nada escrito todavía.`, office: "No hay nada escrito todavía.", answers: "Esto ya lo contesta", only: "Si nada de esto lo contesta, lo escribirá otra persona." },
   write: "Escribir la respuesta", resume: "Seguir escribiendo",
   form: {
     title: (who) => `Contestar a ${who}`, yours: "Lo que has escrito", name: "Título", text: "Respuesta", example: "Por ejemplo: a 30 días, por transferencia.", look: "Ver cómo queda", looking: "Guardando…",

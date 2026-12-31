@@ -73,10 +73,10 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
   const told = ({ problem, changed }) => (changed ? quiet(Q.kept.above) : problem && !CHANGED.includes(problem) ? problemLine(Q.acted[problem] ?? Q.acted.down) : nothing);
   /** The way to say that a note already answers, under its words. */
   const answersIt = (one, { busy, front }) => html`<span class="ok-known-do">${button({ label: busy === one.id ? Q.kept.approving : Q.known.answers, about: one.title, disabled: Boolean(busy), click: () => answers.approve({ choice: "still_right", text_id: one.id }, front) })}</span>`;
-  function known({ review, may }, state) {
+  function known({ client, review, may }, state) {
     const texts = review?.texts ?? [];
     if (!review) return nothing;
-    if (!texts.length) return quiet(Q.known.none);
+    if (!texts.length) return quiet(isCompany(client.name) ? Q.known.office : Q.known.none);
     return html`<section class="ok-block-of" aria-labelledby="ok-already"><header><h3 id="ok-already">${Q.known.name}</h3></header>
       ${texts.map((one) => box("", one, may.approve.still_right ? answersIt(one, state) : nothing))}
       ${may.draft ? nothing : quiet(Q.known.only)}</section>`;
@@ -143,7 +143,7 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
         ${quiet(author?.id === me ? Q.kept.yours(when(at), program) : Q.kept.wrote(whoOf(author), when(at), program))}
         ${source}
         ${review ? html`<p>${Q.kept.where(client.name, review.readers)}${office ? " " + Client.office.keeps : nothing}</p>` : nothing}`, rest = own ? mine(request, state, own) : html`
-      ${already ? html`<p>${Q.kept.already(already.title)}</p>` : several ? placed(request, may.approve, state) : known({ review, may: { ...may, draft: true } }, state)}
+      ${already ? html`<p>${Q.kept.already(already.title)}</p>` : several ? placed(request, may.approve, state) : known({ client, review, may: { ...may, draft: true } }, state)}
       ${could.approve.new || could.approve.replaces ? nothing : quiet(Q.kept.stuck)}
       ${/* What is wrong goes with the buttons, which stay in sight in the sheet of Inicio (home.css). */ acts.length ? html`<div class="ok-known-do">${told(state)}${acts}</div>` : told(state)}`;
     return said ? html`<section class="ok-talk-paper is-kept" aria-labelledby="ok-kept">${kept}${rest}</section>` : html`<section class="ok-kept" aria-labelledby="ok-kept">${kept}</section>${rest}`;
