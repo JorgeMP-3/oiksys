@@ -14,7 +14,7 @@ const calm = () => new Promise((done) => setImmediate(done));
 async function page(waiting = [fact(1), fact(2), fact(3)]) {
   const server = { waiting, answers: [], sent: [], stale: [], reads: 0, down: null }, store = new Map(), kept = [], timers = [], clock = { now: 10_000 };
   const proposed = createProposed({
-    read: async (url) => { server.reads++; if (server.down) throw Object.assign(new Error("down"), { status: server.down }); return says(url.includes(OTHER) ? OTHER : CLIENT, url.includes(OTHER) ? [] : server.waiting); },
+    read: async (url) => { server.reads++; if (server.down) throw Object.assign(new Error("down"), { status: server.down }); return says(url.includes(OTHER) ? OTHER : CLIENT, url.includes(OTHER) ? [] : server.waiting, server.extra); },
     send: async (url, body, method, { keepalive = false } = {}) => {
       // The one that was decided last goes as the page is left, and only then does the browser end it.
       if (!keepalive) throw new Error("cut");
@@ -113,6 +113,17 @@ test("a refusal says what happened, with what there is now, and nothing is said 
   server.waiting = [fact(1, over(2)), fact(2)]; proposed.again(CLIENT); await calm(); clock.now += READING;
   proposed.keep(CLIENT, "f1"); await rest();
   assert.deepEqual([server.sent.at(-1)[2].over, kept.length], [2, 1], "and pressed again it goes with that version");
+});
+
+test("the office stops saying that the whole team reads it when visibility cannot be checked again", async () => {
+  const { proposed, server } = await page();
+  server.extra = { whole_team: true };
+  await proposed.again(CLIENT);
+  assert.equal(proposed.of(CLIENT).wholeTeam, true);
+  server.down = 503;
+  await proposed.again(CLIENT);
+  assert.equal(proposed.of(CLIENT).wholeTeam, false);
+  assert.equal(proposed.of(CLIENT).waiting.length, 3);
 });
 
 test("a client that is not theirs says nothing, one that cannot be read says so, and one keeps what is of the other", async () => {

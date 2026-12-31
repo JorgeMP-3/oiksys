@@ -2,7 +2,7 @@
 // each one in Inicio and says yes once. The portal, Tareas, its way out and an invented Plane are the real ones of an installation.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agency, APP, at, COPY, FINISH, GIVE, grant, HAND, people, PIECE, work } from "../test-support/agency.mjs";
+import { agency, APP, at, colleagues, COPY, FINISH, GIVE, grant, HAND, people, PIECE, work } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks, memberThere, ownerThere } from "../test-support/company-with-tasks.mjs";
 import { stateId, uuid } from "../test-support/invented-plane.mjs";
 
@@ -118,6 +118,21 @@ test("what is refused of a task, or because there is no room, is the same for an
     FROM (SELECT * FROM oiksys_proposals WHERE result='prepared' ORDER BY made DESC LIMIT 1) last, generate_series(1, 7) n RETURNING id) SELECT count(*) FROM more`);
   for (const name of ["Lucía", "Rosa", "Roble", "Mateo"]) assert.equal(await said(at(bookshop, 70), name), "429 proposal_limit waiting_agent 0");
   assert.equal(await counted(), 1);
+});
+
+test("whom he can hand them over to is said of each client where somebody cannot have one, and of no other", { timeout: 90_000 }, async (t) => {
+  const [free] = colleagues("Nora Campos"), { company, owner, member, a, b, agent, connect, set, join } = await agency(t, start, { projects: work(), people: [...people, free.plane] });
+  await connect(owner, people[0]);
+  await set([owner, member].map(({ id }) => grant(id, "*", "leer", "context")));
+  // Lucía has only the first one, and Nora only the second.
+  await set(["clientes", APP].map((app) => grant(owner.id, [a], "leer", app)));
+  await join(free, (id) => ["clientes", "context", APP].map((app) => grant(id, [b], "leer", app)), cafe);
+  const said = async (...tasks) => { const { body } = await company.prepare(agent, { tasks: tasks.map(([item, to]) => ({ item, to })) }, HAND); return [body.reason ?? body.result, body.instead]; };
+  const first = { client: "Tejados Alameda", names: ["Lucía Roble"], administer: [], more: 0 }, second = { client: "Cubiertas Benimar", names: ["Nora Campos"], administer: [], more: 0 };
+  assert.deepEqual(await said([at(bookshop, 70), "Lucía"], [at(cafe, 80), "Lucía"]), ["no_person", [second]]);
+  const [reason, instead] = await said([at(bookshop, 70), "Nora"], [at(bookshop, 71), "Rosa"], [at(cafe, 80), "Lucía"]);
+  assert.deepEqual([reason, instead.toSorted((one, other) => other.client.localeCompare(one.client))], ["no_person", [first, second]]);
+  assert.deepEqual(await said([at(bookshop, 70), "Lucía"], [at(cafe, 80), "Nora"]), ["prepared", undefined]);
 });
 
 test("each name of nobody counts, also several in one call, and a right one never does", { timeout: 90_000 }, async (t) => {

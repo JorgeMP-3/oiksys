@@ -5,6 +5,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-work.js";
 import K from "./es-context.js";
 import C from "./es-client.js";
+import { isCompany } from "./known-topics.js";
 import { callsOf, marked, says, wordsOf } from "./client-model.js";
 import { face, glow } from "./faces.js";
 import { ask, askEnd, button, icon, linkButton, menu, problemLine } from "./work-controls.js";
@@ -97,27 +98,80 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     if (order || settled(client)) order = ids;
     return ids.map((id) => there.get(id));
   }
-  function column(answer, client) {
+  // In the office the title comes first. The same saved half and version checks as in the client column.
+  function officeNote(client, own) {
+    const t = C.office, { title = "", text = "", saving = false, problem } = own ?? {};
+    const bad = (...kinds) => kinds.includes(problem?.kind) ? "true" : nothing;
+    const close = () => { find.closed = true; find.writing = false; draw(); document.querySelector(".ok-office-top button")?.focus(); };
+    const send = (event) => {
+      event.preventDefault();
+      if (!title.trim()) return event.target.closest("form").querySelector("input").focus();
+      if (!text.trim()) return event.target.closest("form").querySelector("textarea").focus();
+      context.noteSave(client, confirms(client));
+    };
+    const keys = (event) => {
+      if (event.isComposing || saving) return;
+      if (event.key === "Escape") { event.preventDefault(); close(); }
+      if (event.key === "Enter" && event.target.tagName === "TEXTAREA" && !event.shiftKey && matchMedia("(hover: hover)").matches) send(event);
+    };
+    return html`<form class="ok-office-new ok-known-new" data-ok-kept novalidate @submit=${send} @keydown=${keys}>
+      <label>${t.title}<input autocomplete="off" enterkeyhint="next" placeholder=${t.about} .value=${title} ?readonly=${saving} aria-invalid=${bad("noTitle", "longTitle")} @keydown=${next} @input=${(event) => context.note(client, { title: event.target.value })}></label>
+      <label>${t.text}<textarea rows="2" placeholder=${t.how} .value=${text} ?readonly=${saving} aria-invalid=${bad("noText", "longText")} @input=${(event) => context.note(client, { text: event.target.value })}></textarea></label>
+      ${problem ? why(own) : nothing}
+      <div class="ok-known-do">${saves(confirms(client), saving, C.known.save, () => context.noteSave(client))}
+        ${button({ label: html`${t.close} <kbd aria-hidden="true">${t.escape}</kbd>`, click: close, keys: "Escape", disabled: saving })}
+        ${own ? button({ label: K.acts.drop, variant: "quiet", disabled: saving, click: () => { find.writing = false; drop(client, own); } }) : nothing}
+        <p>${offered.wholeTeam(client) ? `${t.team}. ` : nothing}${t.secret}</p></div>
+    </form>`;
+  }
+
+  function column(answer, client, extra = nothing) {
     link = new URLSearchParams(location.search);
     const top = html`<h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>`;
     if (answer.kind === "denied") return html`<div class="ok-cl-scroll">${top}${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}</div>`;
     call = callsOf((answer.texts ?? []).flatMap((one) => [one.written_by, one.confirmed?.by]).map((one) => one?.display_name));
-    if (find.client !== client) { find = { client, words: "" }; order = null; }
+    const office = isCompany(nameOf(client)), hash = office ? location.hash : "";
+    if (find.client !== client || find.hash !== hash) { find = { client, hash, words: new URLSearchParams(hash.slice(1)).get("q") ?? "" }; order = null; }
     const { texts, writes, deleted: [gone] } = answer, noted = context.noted(client), halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id) && id !== noted?.id), first = !texts.length && !loose.length && !asked.waits(client) && !offered.waits(client);
-    const words = texts.length < MANY ? [] : wordsOf(find.words), answers = new Map(texts.map((one) => [one.id, answersUnder(one, client)])),
-      all = inOrder(client, texts, answers), shown = words.length ? all.filter((one) => says(one, words)) : all, asks = asked.button(client, first && !writes);
-    return html`<div class="ok-cl-scroll">${asked.talks(client)}${top}${offered.here(client)}
-      ${texts.length < MANY ? nothing : html`<label class="ok-cl-find">${icon("search")}<input type="search" aria-label=${C.known.find} placeholder=${C.known.example} autocomplete="off" spellcheck="false" .value=${find.words} @input=${(event) => { find = { client, words: event.target.value }; draw(); }}></label>`}
-      <ul class="ok-knowns">${repeat(shown, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id), words, answers.get(text.id)))}</ul>
-      ${words.length && !shown.length ? html`<p class="ok-cl-nothing" role="status">${C.known.none(find.words.trim())}${writes ? " " + C.known.write : ""}</p>` : nothing}
-      ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
-      ${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
+    const words = !office && texts.length < MANY ? [] : wordsOf(find.words), answers = new Map(texts.map((one) => [one.id, answersUnder(one, client)])),
+      all = office ? [...texts].reverse() : inOrder(client, texts, answers), shown = words.length ? all.filter((one) => says(one, words)) : all, asks = asked.button(client, first && !writes);
+    const list = html`<ul class="ok-knowns">${repeat(shown, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id), words, answers.get(text.id)))}</ul>`;
+    const search = html`<label class="ok-cl-find">${icon("search")}<input type="search" aria-label=${office ? C.office.find : C.known.find} placeholder=${office ? C.office.example : C.known.example} autocomplete="off" spellcheck="false" .value=${find.words} @input=${(event) => { find.words = event.target.value; draw(); }}></label>`;
+    const after = html`${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
       ${asked.own(client)}
-      ${asks ? html`<div class="ok-known-do">${asks}</div>` : nothing}
+      ${asks && !(office && words.length && !shown.length) ? html`<div class="ok-known-do">${asks}</div>` : nothing}
       ${asked.alone(client)}
       ${offered.missing(client)}
       ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}
-      ${agentLine(client, texts.length > 0)}</div>
+      ${agentLine(client, texts.length > 0)}`;
+    if (office) {
+      const t = C.office, query = find.words.trim();
+      if (noted?.saving) find.writing = false;
+      const add = () => {
+        find.writing = true;
+        find.closed = false;
+        find.words = "";
+        if (find.hash) { history.replaceState(history.state, "", location.pathname + location.search); find.hash = ""; }
+        if (!noted && query) context.note(client, { title: query[0].toUpperCase() + query.slice(1) });
+        draw();
+        const form = document.querySelector(".ok-office-new");
+        form?.scrollIntoView({ block: "nearest" });
+        form?.querySelector(noted?.title || query ? "textarea" : "input")?.focus();
+      };
+      return html`<header class="ok-office-top">${top}${search}${writes ? button({ label: noted && find.closed ? K.acts.go : t.add, icon: "plus", variant: "primary", click: add }) : nothing}</header>
+        <div class="ok-cl-scroll">
+          ${writes && (find.writing || (noted && !find.closed)) ? officeNote(client, noted) : nothing}
+          ${words.length && !shown.length ? html`<div class="ok-office-none" role="status"><b>${t.none(query)}</b><div class="ok-known-do">${asked.button(client, true, query)}${writes ? button({ label: noted ? K.acts.go : t.write, click: add }) : nothing}</div></div>` : nothing}
+          ${!texts.length && !words.length ? html`<div class="ok-office-empty"><h4>${t.empty}</h4><p>${t.fills(offered.wholeTeam(client))}</p>${asked.first(client)}</div>` : nothing}
+          ${offered.here(client)}${list}${extra}${asked.talks(client)}${after}
+        </div>`;
+    }
+    return html`<div class="ok-cl-scroll">${asked.talks(client)}${top}${offered.here(client)}
+      ${texts.length < MANY ? nothing : search}
+      ${list}
+      ${words.length && !shown.length ? html`<p class="ok-cl-nothing" role="status">${C.known.none(find.words.trim())}${writes ? " " + C.known.write : ""}</p>` : nothing}
+      ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
+      ${after}</div>
     ${writes ? writing(client, first) : nothing}`;
   }
 
@@ -191,5 +245,5 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     const { top = 0, bottom = 0 } = seen?.getBoundingClientRect() ?? {};
     if (seen && (top < HEAD || bottom > innerHeight - HEAD)) seen.scrollIntoView({ block: long ? "end" : "center" });
   }
-  return { column, follow, opened: () => { order = null; } };
+  return { column, follow, opened: () => { order = null; find = { client: null, words: "" }; } };
 }

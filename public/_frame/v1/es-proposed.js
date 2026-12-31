@@ -5,6 +5,7 @@ const LETTERS = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete
 const many = (n) => (n === 1 ? "un dato" : `${n_(n)} datos`);
 
 export default catalogue({
+  office: { close: "Ver la oficina", reach: "Lleva un teléfono o un correo. Comprueba si lo quieres compartir." },
   title: (n) => `Tu agente propone ${many(n)} de este cliente`,
   from: (program, when, n) => (n === 1 ? `Lo dejó «${program}» ${when}. Solo lo ves tú` : `Los dejó «${program}» ${when}. Solo los ves tú`),
   later: "Seguir luego", reading: "Leyendo lo que propone tu agente…",
@@ -14,8 +15,8 @@ export default catalogue({
   // One client in «Te toca» of Inicio.
   row: { title: (n, client) => `Tu agente propone ${many(n)} de ${client}`, label: "Lo que sabemos", alone: "Solo lo ves tú" },
   // How many of the team read it now, this person among them.
-  readers: (n) => (n === null ? "" : n <= 1 ? "Por ahora, este cliente solo lo ves tú. Cuando alguien lo lleve contigo, también lo leerá." : `Lo que guardes lo leerán ${n_(n)} personas, contigo, y sus agentes.`),
-  noKeep: "Ya no tienes permiso para escribir de este cliente. Puedes tirarlas, o pedir ese permiso a quien administra.",
+  readers: (n) => (n === null ? "" : n <= 1 ? "Por ahora, solo lo ves tú. Cuando alguien más tenga acceso, también lo leerá." : `Lo que guardes lo leerán ${n_(n)} personas, contigo, y sus agentes.`),
+  noKeep: "Ya no tienes permiso para escribir aquí. Puedes tirarlas, o pedir ese permiso a quien administra.",
   // Around the day, which is drawn apart.
   said: { both: (by) => `Lo dijo ${by}, `, by: (by) => `Lo dijo ${by}. No se sabe qué día`, on: ["Se dijo ", ". No se sabe quién"], none: "No se sabe quién lo dijo" },
   proposal: "Propuesta. Solo la ves tú",

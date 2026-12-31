@@ -21,6 +21,7 @@ import tempfile
 import time
 import unicodedata
 import uuid
+import warnings
 from xml.etree import ElementTree
 
 SERVER = Path(__file__).resolve().parent
@@ -863,10 +864,18 @@ def list_from_plane(address, path, lock):
         plane_list.workspace(address)
         if path.exists():
             raise FileExistsError
-        rows = plane_list.projects(address, getpass.getpass(TEXT["planeKey"]).strip())
+        with warnings.catch_warnings():
+            # Where it cannot be hidden, Python warns before it asks, and would go on.
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            key = getpass.getpass(TEXT["planeKey"]).strip()
+        rows = plane_list.projects(address, key)
         if not rows:
             raise plane_list.Failed("planeNone")
         plane_list.write(path, rows, TEXT["planeColumns"])
+    except getpass.GetPassWarning:
+        raise OperatorError(TEXT["planeHidden"]) from None
+    except (EOFError, KeyboardInterrupt):
+        raise OperatorError("\n" + TEXT["planeCut"]) from None
     except plane_list.Failed as error:
         raise OperatorError(TEXT[str(error)]) from None
     except FileExistsError:
