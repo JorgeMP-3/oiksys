@@ -33,8 +33,8 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await title(page).filter({ hasText: "Tu menú" }).waitFor();
   });
 
-  open("the menu is put in order, the one of the page follows it at once, and the one of the post comes back", "/next/perfil/?rol=studio&ver=menu", ".ok-order li", async ({ page }) => {
-    const order = () => page.locator(".ok-order").first().locator("li[data-menu] b").allInnerTexts(), // The one at the foot of a phone: the first of their menu, in their order.
+  open("the menu is put in order, the foot stays in place, and the one of the post comes back", "/next/perfil/?rol=studio&ver=menu", ".ok-order li", async ({ page }) => {
+    const order = () => page.locator(".ok-order").first().locator("li[data-menu] b").allInnerTexts(), // The same three links for everyone.
       menu = () => page.locator("nav.ok-bar a").allTextContents();
     const first = await order(), before = await menu(), save = panel(page).getByRole("button", { name: "Guardar", exact: true });
     assert.equal(first[0], "Inicio");
@@ -45,30 +45,16 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await press(panel(page), `Quitar ${first[2]} del menú`);
     await save.click();
     await page.getByText("Tu menú, guardado").waitFor();
-    await page.waitForFunction((was) => [...document.querySelectorAll("nav.ok-bar a")].map((one) => one.textContent).join() !== was, before.join());
-    assert.equal((await menu())[1], first[1]);
-    assert.ok(!(await menu()).includes(first[2]), "what is left out is only in the whole menu");
-    await page.reload();
-    await page.locator(".ok-order li").first().waitFor();
-    assert.deepEqual([(await order())[1], (await menu())[1]], [first[1], first[1]]);
-    await press(panel(page), "Volver al de tu puesto");
-    await page.getByText("Vuelves al menú de tu puesto").waitFor();
-    await page.waitForFunction((was) => [...document.querySelectorAll("nav.ok-bar a")].map((one) => one.textContent).join() === was, before.join());
-    assert.deepEqual(await order(), first);
-  });
-
-  open("the menu of the page that is cut half way leaves the one there was, without an error", "/next/perfil/?rol=paid&ver=menu", ".ok-order li", async ({ page }) => {
-    const menu = () => page.locator("nav.ok-bar a").allTextContents(), before = await menu(), second = await page.locator(".ok-order").first().locator("li[data-menu] b").nth(1).innerText();
-    // The page answers and its text does not finish coming, as when it is left or the network goes. `route` can only cut it before it answers.
-    await page.evaluate(() => { const { text } = Response.prototype; Response.prototype.text = function () { if (new URL(this.url).pathname !== location.pathname) return text.call(this); document.documentElement.dataset.cut = ""; return Promise.reject(new TypeError("Load failed")); }; });
-    await press(panel(page), `Quitar ${second} del menú`);
-    await press(panel(page), "Guardar");
-    await page.getByText("Tu menú, guardado").waitFor();
-    await page.locator("html[data-cut]").waitFor({ state: "attached" });
     assert.deepEqual(await menu(), before);
     await page.reload();
     await page.locator(".ok-order li").first().waitFor();
-    assert.ok(!(await menu()).includes(second), "it was saved");
+    assert.equal((await order())[1], first[1]);
+    assert.ok(!(await order()).includes(first[2]));
+    assert.deepEqual(await menu(), before);
+    await press(panel(page), "Volver al de tu puesto");
+    await page.getByText("Vuelves al menú de tu puesto").waitFor();
+    assert.deepEqual(await menu(), before);
+    assert.deepEqual(await order(), first);
   });
 
   open("a saved menu is shared, another person follows it or takes a copy, and only its owner deletes it", "/next/perfil/?rol=accounts&ver=menu", ".ok-order li", async ({ page, origin }) => {

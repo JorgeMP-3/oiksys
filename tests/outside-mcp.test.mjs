@@ -128,13 +128,13 @@ test("what nobody knows whether it left is said so, and is never sent again", as
   assert.deepEqual(await send("Dice que son demasiados", 429), ["unknown", "interrupted", 0]);
   assert.deepEqual(await send("No lo deja pasar", 403), ["none", "unavailable", 0]);
   const REFUSED = ["No se ha enviado el mensaje.", "Canales no responde. Pídelo de nuevo más tarde."];
-  await told("Sin enviar · «No lo deja pasar» · Canales", ...REFUSED);
+  await told("No enviado · «No lo deja pasar» · Canales", ...REFUSED);
   // What its person corrected is only theirs, and where it goes is still told.
   assert.equal((await prepare(mine, "Obrador Lumbre", "Con las palabras del agente")).status, 200);
   const corrected = (await list()).find(({ state }) => state === "prepared");
   assert.equal((await approve(corrected, "Esto lo he escrito yo")).status, 200);
   assert.deepEqual((await ended(corrected.id)).outcome, ["none"]);
-  await told("Sin enviar · Canales", ...REFUSED);
+  await told("No enviado · Canales", ...REFUSED);
   assert.doesNotMatch(JSON.stringify((await home(mine)).body), /palabras del agente/);
   assert.equal(await send("Aviso a @Todos"), "calls_everybody");
   // Without the line to read there, that agent is still told what became of what it prepared itself. Without the one to prepare it too, only that there is something.

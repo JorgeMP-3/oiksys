@@ -27,15 +27,17 @@ export function apart(body) {
 
 /**
  * What the provider of a mailbox asks its person before a letter leaves (oiksys-mail-v1.md, «Google»), in its own words, or null: it is not a question.
- * `denies`: the choice with which nothing leaves. `cut`: it was so long that it is not whole, and then no choice that lasts comes with it.
+ * `denies`: the choice with which nothing leaves. `lasts`: it is for the next letters too. `cut`: it is not whole, and then no choice that lasts comes with it.
  */
 export function questionOf(asked) {
-  const said = (value, most) => typeof value === "string" && value.length <= most, choice = one => exact(one, ["id", "label", "denies"]) && /^[A-Z_]{1,40}$/.test(one.id) && said(one.label, 200) && one.label.trim() !== "" && typeof one.denies === "boolean";
+  const said = (value, most) => typeof value === "string" && value.length <= most, choice = one => exact(one, ["id", "label", "denies", ...one?.lasts === true ? ["lasts"] : []]) && /^[A-Z_]{1,40}$/.test(one.id) && said(one.label, 200) && one.label.trim() !== "" && typeof one.denies === "boolean";
   const { cut, ...rest } = asked ?? {};
   return [undefined, true].includes(cut) && exact(rest, ["id", "from", "title", "text", "choices"]) && typeof asked.id === "string" && UUID.test(asked.id) && said(asked.from, 60) && asked.from.trim() !== "" && said(asked.title, 300) && said(asked.text, 6000)
     && Array.isArray(asked.choices) && asked.choices.length > 0 && asked.choices.length <= 10 && asked.choices.every(choice) ? asked : null;
 }
 
+/** What could not leave is not prepared: their agent hears it at once, and what to do first, and not its person after having read it. */
+export const canLeave = ({ send }) => { if (send === null) fail(409, "refused", { reason: "sending_off" }); };
 export function replyOf(body, { ref, text }) {
   const { rest, own } = apart(body);
   const day = value => typeof value === "string" && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
@@ -44,6 +46,7 @@ export function replyOf(body, { ref, text }) {
     || typeof body.subject !== "string" || body.subject.length > 610 || !legible(body.subject) || /\p{Cf}/u.test(body.subject)
     || !["passed", "failed", "unknown"].includes(body.check) || typeof body.stamp !== "string" || !/^[a-f0-9]{64}$/.test(body.stamp)
     || body.send !== null && (typeof body.send !== "string" || !UUID.test(body.send))) fail(503, "unavailable");
+  canLeave(body);
   const { from, to, subject, check, received_at, answered, answered_at } = body;
   // The text is sealed only on approval. The agent gets no view of that seal or of subsequent edits.
   return { subject, parts: [{ client: { id: null }, do: {}, text, without: [], reply: { from, to, check, received_at, answered, answered_at, ...own, ready: body.send !== null },
