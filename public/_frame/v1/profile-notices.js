@@ -90,6 +90,6 @@ export function noticePreference(draw) {
       return change({ enabled: true, way: id });
     };
     return html`${set("notice", saving ? words.saving : N.name, N.name, [["mail", N.mail], ["telegram", N.telegram], ["off", N.off]], current.enabled ? current.way : "off", choose)}
-      <li class="ok-row is-set ok-telegram"><span class="ok-row-source">${icon("mobile")}</span><b class="ok-set-name">${N.mine}</b><div class="ok-telegram-now" aria-busy=${String(asking && !given)}>${told()}</div></li>`;
+      <li class="ok-row is-set ok-telegram"><span class="ok-row-source">${icon("chat")}</span><b class="ok-set-name">${N.mine}</b><div class="ok-telegram-now" aria-busy=${String(asking && !given)}>${told()}</div></li>`;
   };
 }

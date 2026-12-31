@@ -9,7 +9,7 @@ const refused = (reason) => ({ error: { code: "refused" }, reason }), soon = (ms
 async function writing(t, options = {}) {
   const company = await linked(t, start, { hold: 300, ...options }), mine = await company.agentOf(company.owner), before = company.phone.sent.length;
   const said = () => company.phone.sent.slice(before).map(({ chat_id: chat, text }) => [chat, text]);
-  const one = async (to = "Mateo", text = WORDS) => { const answer = await company.prepare(mine, to, text); assert.equal(answer.status, 200, JSON.stringify(answer.body)); return (await company.list())[0]; };
+  const one = async (to = "Mateo", text = WORDS) => { const answer = await company.prepare(mine, to, text); assert.equal(answer.status, 200, JSON.stringify(answer.body)); return (await company.list()).find(({ state }) => state === "prepared"); };
   return { ...company, mine, said, one };
 }
 

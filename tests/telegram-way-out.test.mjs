@@ -51,7 +51,7 @@ test("A notice says that somebody waits and where, and nothing else", { timeout:
   // Without a link, without the permission, or for somebody that is not there.
   await member.api(ME, "DELETE");
   assert.deepEqual(await notice(), [200, { mail: true }]);
-  assert.deepEqual(await notice({ id: "00000000-0000-4000-8000-000000000001" }), [200, { mail: true }]);
+  assert.deepEqual(await notice({ id: "99999999-0000-4000-8000-999999999999" }), [200, { mail: true }]);
   await permit([owner.id, "telegram", "leer", []]);
   assert.deepEqual(await notice(owner), [200, { mail: true }]);
   await permit([owner.id, "telegram", "leer"]);
