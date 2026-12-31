@@ -21,3 +21,7 @@ For a fresh company, run `node test-support/company-with-applications.mjs`. Open
 ## Its chat
 
 [Canales](chat/README.md) is the agency's invented chat with its own OAuth and MCP server. Install or update it with `test-support/agency-chat.sh`.
+
+## Its phones
+
+[Bolsillo de prueba](telegram/README.md) provides five invented phones and a local Telegram Bot API for messages and notices. Install or update it with `test-support/agency-telegram.sh`.
