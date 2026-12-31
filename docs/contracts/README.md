@@ -71,6 +71,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-way-out-v1`](oiksys-way-out-v1.md) | Accepted outside programs, personal keys and company reads | Built |
 | [`oiksys-mail-v1`](oiksys-mail-v1.md) | A person connects their mailbox and their agent reads what somebody wrote to them | Reading by IMAP, with an invented mail server. Not installed yet |
 | [`oiksys-outside-mcp-v1`](oiksys-outside-mcp-v1.md) | An agent reads and writes in a program that has an MCP of its own, with the account and the yes of its person | Being built |
+| [`oiksys-telegram-v1`](oiksys-telegram-v1.md) | A person links their Telegram, has their notices there, and sends a message to a colleague with their yes, from a bot of the company | Being built |
 | [`oiksys-adverts-v1`](oiksys-adverts-v1.md) | A company reader, the accounts tied to clients and the nightly figures and pictures | Invented Meta only |
 | [`oiksys-plane-tasks-v1`](oiksys-plane-tasks-v1.md) | The tasks of a person in Plane: seeing, finishing and handing over | Seeing: built and reviewed. Finishing and handing over: built, not reviewed |
 

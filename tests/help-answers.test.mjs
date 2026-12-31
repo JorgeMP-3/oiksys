@@ -160,9 +160,11 @@ const FOLLOW = {
   alta: async (s) => {
     await s.go(CLIENTS);
     const add = s.page.locator("[data-ok-action]:visible"), { x, y } = await add.evaluate((one) => { const { right, top } = one.getBoundingClientRect(); return { x: right / innerWidth, y: top / innerHeight }; });
-    assert.ok(x > 0.8 && y < 0.25, "at the top, on the right");
+    // On a computer, beside it there is what is of this person.
+    assert.ok(x > 0.7 && y < 0.25, "at the top, on the right");
     await add.click();
     await s.page.getByLabel("Nombre del cliente").waitFor();
+    assert.equal(await add.locator("svg").count(), 1, "with its +");
     await s.go(ADMIN);
     await s.person();
   },

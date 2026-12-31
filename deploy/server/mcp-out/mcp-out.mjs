@@ -3,6 +3,7 @@
 // program, and only the actions that whoever administers accepted go through. Nothing of a message, a key or an error of the outside goes to the output.
 import { createCipheriv, createDecipheriv, createHash, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { bare } from "../mail-out/letter.mjs";
 import { repeated } from "../way-out/way-out.mjs";
 import { conversation, textOf } from "./client.mjs";
 import { Failure } from "./failure.mjs";
@@ -29,6 +30,8 @@ function cleaned(value, most, lines = false) {
   const clean = (lines ? text : text.replace(/\s+/gu, " ")).trim();
   return clean ? { text: clean.length > most ? start(clean, most - 1) + "…" : clean, cut: clean.length > most } : null;
 }
+/** Whether a text has one of these keys, looking at it as whoever reads it would copy it. A key has no accents or spaces, so one look finds it as it is too. */
+const anyOf = (...keys) => (text) => { const copied = bare(text); return keys.some((key) => key && repeated(key)(copied)); };
 /** The field of an answer that the card names, with dots if it is inside another one. */
 const pick = (from, path) => path.split(".").reduce((at, name) => (at !== null && typeof at === "object" && Object.hasOwn(at, name) ? at[name] : undefined), from);
 /** The words of a name, without accents, capitals or the signs that a place has in its name. */
@@ -57,6 +60,13 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     done.then(() => { if (last.get(what) === done) last.delete(what); });
     return mine;
   }
+  /** Whoever asked stops waiting when `signal` ends. The work goes on. */
+  const orLeave = (signal, work) => new Promise((good, bad) => {
+    const leave = () => bad(new Failure("unreachable"));
+    if (signal.aborted) leave();
+    signal.addEventListener("abort", leave, { once: true });
+    work.then(good, bad).finally(() => signal.removeEventListener("abort", leave));
+  });
 
   // ---- Who asks
 
@@ -152,32 +162,34 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     } catch { throw new Failure("unreachable"); }
     const { access, refresh, expires, account, name } = card.sign_in.answer, key = pick(said, access), again = refresh && pick(said, refresh), seconds = Number(expires && pick(said, expires));
     if (typeof key !== "string" || !KEY.test(key)) return { refused: true };
-    return { keys: { access: key, refresh: typeof again === "string" && KEY.test(again) ? again : null, ends: seconds > 0 ? now() + seconds * 1000 : null },
-      account: cleaned(account && pick(said, account), 200)?.text ?? null, name: cleaned(name && pick(said, name), 200)?.text ?? null };
+    const fresh = typeof again === "string" && KEY.test(again) ? again : null, has = anyOf(key, fresh, secret), called = (path) => { const one = cleaned(path && pick(said, path), 200)?.text; return one && !has(one) ? one : null; };
+    return { keys: { access: key, refresh: fresh, ends: seconds > 0 ? now() + seconds * 1000 : null }, account: called(account), name: called(name) };
   }
-  /** The key of a person, renewed if it has ended or if the program has just refused `old`. One request at a time: the one before is good once. */
-  const accessOf = (one, signal, old = null) => inTurn(one.person, async () => {
+  /** The key of a person, renewed if it has ended or if the program has just refused `old`. One request at a time: the one before is good once.
+   *  Nor is it stopped with the question that needed it: the program may have changed the key already, and the new one would be lost. */
+  const accessOf = (one, signal, old = null) => orLeave(signal, inTurn(one.person, async () => {
     if (keep.own(one.person)?.id !== one.id || keep.own(one.person).state !== "connected") throw new Failure("reconnect");
     const keys = keep.keysOf(one);
     if (!keys) throw new Failure("reconnect");
     if (keys.access !== old && (!keys.ends || keys.ends - MINUTE > now())) return keys;
-    const said = keys.refresh ? await keysFrom({ grant_type: "refresh_token", refresh_token: keys.refresh }, signal) : { refused: true };
+    const said = keys.refresh ? await keysFrom({ grant_type: "refresh_token", refresh_token: keys.refresh }, AbortSignal.timeout(wait.sign)) : { refused: true };
     if (said.refused) { keep.refused(one); keep.note(null, "refused", one.id); throw new Failure("reconnect"); }
     const fresh = { ...said.keys, refresh: said.keys.refresh ?? keys.refresh };
+    // OikSys was registered again meanwhile, and nobody is connected.
+    if (keep.own(one.person)?.id !== one.id) throw new Failure("reconnect");
     // On the disk before it is used: the one before is no longer good.
     keep.renewed(one, fresh);
     return fresh;
-  });
+  }));
 
   // ---- One operation in the program
 
-  /** Enters with the account of a person, and gives `work` the conversation once every action of the operation is the one that was accepted. */
+  /** Enters with the account of a person, and gives `work` how to call an action. Every one of the operation has to be the one that was accepted, and it is looked at before each call: it may be turned off or change while the one before is done. */
   async function inside(one, actions, signal, work) {
     if (stateOf(one) !== "connected") throw new Failure(stateOf(one));
     const secret = keep.secretOf(keep.registration());
     const enter = async (keys) => {
-      const ours = [keys.access, keys.refresh, secret].filter(Boolean).map((key) => (text) => repeated(key)(text));
-      const talk = conversation({ address: outside, access: keys.access, signal, fetchImpl, has: (text) => ours.some((has) => has(text)) });
+      const talk = conversation({ address: outside, access: keys.access, signal, fetchImpl, has: anyOf(keys.access, keys.refresh, secret) });
       await talk.open();
       return talk;
     };
@@ -190,23 +202,25 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     }
     const found = await talk.actions();
     look(found);
-    const known = keep.actions();
-    if (!actions.every((name) => found.has(name) && known.get(name)?.state === "on" && known.get(name).accepted.print === found.get(name).print)) throw new Failure("action_closed", { undone: true });
-    return work(talk, found);
+    return work((name, say) => {
+      const known = keep.actions();
+      if (!actions.every((one_) => found.has(one_) && known.get(one_)?.state === "on" && known.get(one_).accepted.print === found.get(one_).print)) throw new Failure("action_closed", { undone: true });
+      return talk.call(name, say);
+    }, found);
   }
   /** Keeps what the program says of its actions. What changed closes for everybody. */
   function look(found) { for (const name of keep.saw(found, names)) keep.note(null, "action_changed", name); }
   const rowsOf = (said, list) => { const rows = pick(said, list); if (!Array.isArray(rows) || !rows.every((row) => row && typeof row === "object")) throw new Failure("unreachable"); return rows; };
   /** The places of this person, as the program calls them, among which `find` looks. */
-  async function placesOf(talk, { action, say, list, id, name }, where) {
-    return rowsOf(await talk.call(action, filled(say, { where })), list).flatMap((row) => {
+  async function placesOf(call, { action, say, list, id, name }, where) {
+    return rowsOf(await call(action, filled(say, { where })), list).flatMap((row) => {
       const key = pick(row, id), called = cleaned(pick(row, name), 200)?.text;
       return ["string", "number"].includes(typeof key) && String(key).length <= 200 && called ? [{ id: key, name: called }] : [];
     });
   }
   /** The place that a person means: the one with that whole name, or the only one that has those words. */
-  async function placeOf(talk, find, where) {
-    const all = await placesOf(talk, find, where), asked = plain(where), whole = all.filter((one) => plain(one.name) === asked);
+  async function placeOf(call, find, where) {
+    const all = await placesOf(call, find, where), asked = plain(where), whole = all.filter((one) => plain(one.name) === asked);
     const fit = !asked ? [] : whole.length ? whole : all.filter((one) => ` ${plain(one.name)} `.includes(` ${asked} `));
     if (fit.length !== 1) throw new Failure(fit.length ? "several" : "no_match");
     return fit[0];
@@ -230,8 +244,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     let place, rows, more;
     try {
       charge(pass.sub);
-      ({ place, rows, more } = await inside(one, actionsOf(op), within(closed, wait.work), async (talk) => {
-        const place = await placeOf(talk, find, where), said = await talk.call(how.action, filled(how.say, { where, id: place.id }));
+      ({ place, rows, more } = await inside(one, actionsOf(op), within(closed, wait.work), async (call) => {
+        const place = await placeOf(call, find, where), said = await call(how.action, filled(how.say, { where, id: place.id }));
         return { place, rows: rowsOf(said, how.list), more: how.more ? Boolean(pick(said, how.more)) : false };
       }));
       if (rows.some((row) => momentOf(pick(row, how.at)) === null)) throw new Failure("unreachable");
@@ -269,7 +283,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     let place;
     try {
       charge(pass.sub);
-      place = await inside(one, actionsOf(op), within(closed, wait.work), (talk) => placeOf(talk, op.mcp.find, where));
+      place = await inside(one, actionsOf(op), within(closed, wait.work), (call) => placeOf(call, op.mcp.find, where));
     } catch (error) { no(409, failureOf(error).code); }
     const after = await live(pass);
     if (alive(pass.sub, after.agents_generation)?.id !== one.id || !same(one)) no(409, "reconnect");
@@ -287,20 +301,21 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (stateOf(one) !== "connected") no(409, stateOf(one));
     if (one.id !== place.connection || place.name !== seal.where || one.name !== seal.account) no(409, "changed");
     try {
-      await inside(one, actionsOf(op), within(closed, wait.work), async (talk) => {
+      await inside(one, actionsOf(op), within(closed, wait.work), async (call) => {
         // Their yes was for a place with that name. If it is called another way or is not theirs any more, it is not what they read.
-        if (!(await placesOf(talk, op.mcp.find, place.name)).some((now_) => now_.id === place.id && now_.name === place.name)) no(409, "changed");
+        if (!(await placesOf(call, op.mcp.find, place.name)).some((now_) => now_.id === place.id && now_.name === place.name)) no(409, "changed");
         const fresh = await live(pass);
         if (fresh.agents_generation !== generation || JSON.stringify(fresh.approval) !== JSON.stringify(approval) || closed.aborted) no(403, "forbidden");
         if (!same(one)) no(409, "changed");
         // From here on nobody knows, until the program says that it is there.
         if (!keep.claim(id, pass.sub)) no(409, "already_asked");
-        await talk.call(op.mcp.send.action, filled(op.mcp.send.say, { where: place.name, id: place.id, text: seal.text }));
-        keep.settled(id, "sent");
+        const said = await call(op.mcp.send.action, filled(op.mcp.send.say, { where: place.name, id: place.id, text: seal.text })), proof = op.mcp.send.sent && pick(said, op.mcp.send.sent);
+        // An answer without an error may say inside that it was not done. It is there only if it has what the card says that a good one has.
+        if (typeof proof === "number" || typeof proof === "string" && proof.trim()) keep.settled(id, "sent");
       });
     } catch (error) {
       const known = keep.outcome(id, pass.sub);
-      // The program refused the request itself, so it did nothing with it.
+      // The program did not let the request in (HTTP 401, 403 or 429), so it did nothing with it.
       if (known === "unknown" && error instanceof Failure && error.undone) keep.settled(id, "none");
       else if (known) return receipt(pass);
       if (error instanceof Refused) throw error;
@@ -354,7 +369,10 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (typeof code !== "string" || !KEY.test(code)) no(422, "refused");
     await inTurn(who, async () => {
       const said = await keysFrom({ grant_type: "authorization_code", code, redirect_uri: back, code_verifier: begun.verifier }, AbortSignal.timeout(wait.sign)).catch(() => no(503, "outside_unavailable"));
-      if (said.refused) no(422, "refused");
+      // OikSys was registered again meanwhile: these keys are of the one before.
+      if (keep.registration()?.id !== begun.client) no(409, "sign_in_over");
+      // Without knowing whose the account is, two people could have the same one.
+      if (said.refused || card.sign_in.answer.account && !said.account) no(422, "refused");
       // It has taken a while outside: whoever left meanwhile is not connected.
       const current = await person(who);
       if (!current.may || current.generation !== generation) no(403, "forbidden");
@@ -372,7 +390,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
   async function lookAs(who) {
     const one = keep.own(who);
     if (stateOf(one) !== "connected") return null;
-    return inside(one, [], AbortSignal.timeout(wait.sign), (talk, found) => found);
+    return inside(one, [], AbortSignal.timeout(wait.sign), (call, found) => found);
   }
   const shown = (one) => {
     if (!one) return null;
