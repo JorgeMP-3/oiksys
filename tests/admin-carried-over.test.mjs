@@ -111,8 +111,35 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     const put = async (value, at) => { const { status, body } = await api("/api/admin/config", "PUT", { version: at, values: { "jev.imagenes": value } }); assert.equal(status, 200, JSON.stringify(body)); return body.version; };
     const next = await put(!one.value, version);
     await page.reload();
-    await page.locator(".adm-entry", { hasText: /antes, .*; ahora, / }).first().waitFor();
+    await page.locator(".adm-entry small", { hasText: /Antes, .*\. Ahora, / }).first().waitFor();
     await put(one.value, next);
+  });
+
+  open("the record keeps the name and the last event across older pages and a retry", TEAM.replace("&", "&ver=registro&"), ".adm-entry", async ({ page }) => {
+    let attempts = 0;
+    const actor = { id: "a", display_name: "Mónica" }, today = Date.now();
+    const first = { kind: "cliente", action: "client_created", actor, client: { id: "c", name: "Óptica Sol" }, at: today };
+    const older = { kind: "identidad", action: "user_disabled", actor, target: { id: "b", display_name: "Inés" }, at: today - 86400000 };
+    await page.route("**/api/admin/audit*", route => {
+      if (!new URL(route.request().url()).searchParams.has("before")) return route.fulfill({ json: { entries: [first], next: "before" } });
+      if (++attempts === 1) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: { entries: [older], next: null } });
+    });
+    await page.reload();
+    const lead = page.locator(".adm-log-last h2"), search = page.getByRole("searchbox", { name: "Busca en el registro" });
+    await lead.filter({ hasText: "Óptica Sol" }).waitFor();
+    const people = page.locator(".adm-log-filters").getByText("Personas");
+    await people.focus();
+    await people.press("Enter");
+    await search.fill("ines monica");
+    await page.getByText("Nada de eso.").waitFor();
+    await page.getByRole("button", { name: "Ver más antiguas" }).click();
+    await page.locator(".adm-main .ok-problem button").press("Enter");
+    await page.locator(".adm-entry").filter({ hasText: "Inés" }).waitFor();
+    assert.equal(await search.inputValue(), "ines monica");
+    assert.equal(await page.locator(".adm-entry").count(), 1);
+    assert.match(await lead.innerText(), /Óptica Sol/);
+    assert.equal(attempts, 2);
   });
 
   open("the analysis of the ads says up to where its budgets can go", TEAM.replace("&", "&ver=ajustes&abre=jev&"), ".ok-panel table", async ({ page }) => {

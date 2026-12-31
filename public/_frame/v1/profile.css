@@ -31,7 +31,6 @@
   .ok-work:not([data-ok-open]) .ok-crown, .ok-work:not([data-ok-open]) .ok-crown::before { background: var(--ok-hero); color: var(--ok-on-hero); }
   .ok-work:not([data-ok-open]) .ok-crown > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: inherit; }
   .ok-work:not([data-ok-open]) .ok-crown .ok-brand-company { color: inherit; }
-  .ok-work:not([data-ok-open]) .ok-crown .ok-agent-menu .is-agent { background: var(--ok-on-hero); color: var(--ok-hero); }
   .ok-work:not([data-ok-open]) .ok-band { position: absolute; width: 1px; min-height: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 

@@ -77,6 +77,63 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await row.first().waitFor({ state: "detached" });
     });
 
+    open("the phone agent and the company stay visible on the blue header", "/next/clientes/", async ({ page, origin }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.locator(".is-directory").waitFor();
+      const colours = () => page.locator(".ok-crown").evaluate(header => {
+        const company = getComputedStyle(header.querySelector(".ok-brand-company")), mark = getComputedStyle(header.querySelector(".is-agent"));
+        return { bar: getComputedStyle(header).backgroundColor, name: company.color, piece: mark.color, square: mark.backgroundColor };
+      });
+      const light = await colours();
+      assert.equal(light.bar, light.piece);
+      assert.equal(light.square, light.name);
+      assert.notEqual(light.square, light.bar);
+      await page.locator(".ok-crown .ok-agent-menu summary").click();
+      assert.deepEqual(await colours(), light);
+      await page.evaluate(() => { document.documentElement.dataset.okMode = "dark"; });
+      const dark = await colours();
+      assert.notEqual(dark.bar, dark.square);
+      assert.notEqual(dark.piece, dark.square);
+      await page.route("**/api/bff/v1/agents", route => route.fulfill({ json: {
+        schema_version: "oiksys.bff-agents.v1", address: "https://agentes.example/mcp", may_connect: true, agents: [],
+      } }));
+      await page.goto(origin + "/next/perfil/?rol=admin");
+      await page.locator(".ok-crown .ok-agent-menu[data-ok-unconnected]").waitFor();
+      const empty = await colours();
+      assert.equal(empty.piece, empty.name);
+      assert.equal(empty.square, "rgba(0, 0, 0, 0)");
+    });
+
+    open("the agent mark follows only the connections already read on that page", "/next/todo/", async ({ page, origin, quiet }) => {
+      const connected = { id: "00000000-0000-4000-8000-000000000001", program: "Assistant", verified: false, goes_to: null,
+        areas: { mcp: "read" }, allow_delete: false, created_at: 1800000000, last_used_at: null, connected: true, ended_at: null, ended_by: null };
+      let asked = 0, agents = [], may = true;
+      await page.route("**/api/bff/v1/agents", route => {
+        asked++;
+        return route.fulfill({ json: { schema_version: "oiksys.bff-agents.v1", address: "https://agentes.example/mcp", may_connect: may, agents } });
+      });
+      const mark = page.locator(".ok-topbar .ok-agent-menu"), outlined = mark.locator(".is-agent");
+      await page.reload();
+      await mark.locator("summary").click();
+      await quiet();
+      assert.equal(asked, 0, "opening the menu here asks for activity alone");
+      await page.goto(origin + "/next/perfil/?ver=agente");
+      await page.locator(".ok-topbar .ok-agent-menu[data-ok-unconnected]").waitFor();
+      await mark.locator("summary").click();
+      await mark.getByRole("link", { name: "Conecta tu agente" }).waitFor();
+      assert.equal(await outlined.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
+      assert.equal(asked, 1);
+      for (const [list, allowed, bare] of [[[connected], true, false], [[], false, true], [null, true, false]]) {
+        agents = list;
+        may = allowed;
+        await page.reload();
+        await quiet();
+        assert.equal(await mark.evaluate(el => el.hasAttribute("data-ok-unconnected")), bare);
+        assert.equal(await mark.locator("a").textContent(), "Lo que ha hecho y lo que le dejas");
+      }
+      assert.equal(asked, 4);
+    });
+
     open("where you are is marked once in the menu, and the title says the same", "/next/", async ({ page, origin }) => {
       for (const path of PAGES) {
         await page.goto(origin + path);
