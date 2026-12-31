@@ -55,7 +55,7 @@ test("the guide needs a session, and Ayuda answers it by itself instead of leadi
 test("the parts of the first day, in their order, with the names of the menu and of the pages", () => {
   const html = mainOf(firstDayGuidePage({ site, lockup: "", matrix })), text = textOf(html);
   assert.equal([...html.matchAll(/<h2 class="ok-h2" id="ok-s-[a-z]+">([^<]+)<\/h2>/g)].map((m) => m[1]).join(" | "),
-    "Entrar | El menú | Inicio y Tu menú | Para qué sirve cada aplicación | Si ves «Sin acceso» | Si algo falla | Tu agente de IA | Si ya usabas {marca}");
+    "Entrar | El menú | Inicio y Clientes | Para qué sirve cada aplicación | Si ves «Sin acceso» | Si algo falla | Tu agente de IA | Si ya usabas {marca}");
   // Entering: one account, the entry page's own button and the menu button of a phone.
   assert.ok(text.includes(`pulsa «${T.entry.login}»`) && text.includes(`«${W.frame.allShort}» reúne tus aplicaciones y herramientas`));
   assert.ok(text.includes("Tu cuenta de {marca} sirve para todo {marca}"));
@@ -65,13 +65,12 @@ test("the parts of the first day, in their order, with the names of the menu and
   assert.ok(text.includes("Respuestas cortas y guías. Ahí están también Aplicaciones, Novedades, Problemas y Cómo se conecta."));
   assert.ok(text.includes("arriba a la derecha: Administración, si administras, el modo claro u oscuro, Mi perfil y «Salir»."));
   assert.deepEqual(HELP.map(([id]) => T.frame.help[id]), ["Aplicaciones", "Guías", "Noticias", "Incidencias", "Cómo se conecta"]);
-  // «Tu menú» only where Views are on, as in «La interfaz nueva».
-  assert.deepEqual([...html.matchAll(/<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]), ["Tu menú"]);
-  assert.ok(text.includes("En Mi perfil › «Tu menú» lo pones en orden"));
+  // Even with saved views the profile no longer has a menu editor.
+  assert.doesNotMatch(html, /tu menú|menú completo|data-ok-if="views"/i);
   // Clientes says what the page of Clientes has.
   assert.ok(text.includes("La lista de clientes a la que tienes acceso."));
   // Without access: who to ask and where to see what one has, by the names of Mi perfil.
-  assert.ok(text.includes(`Mi perfil › «${P.can.title}»`) && text.includes(`Mi perfil › «${P.post.title}»`));
+  assert.ok(text.includes(`Mi perfil › «${P.can.detail}»`) && text.includes(`Mi perfil › «${P.post.title}»`));
   // A problem goes to Ayuda; the agent, to the written guide of the MCP by its title in Guías.
   assert.ok(html.includes(`<p>Cuéntalo en <a class="ok-link" href="${PAGES.guias}?ver=problemas">Ayuda, en «Problemas»</a>: qué hacías`));
   const [, mcp] = WRITTEN_GUIDES.find(([id]) => id === "mcp");

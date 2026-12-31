@@ -145,8 +145,7 @@ export default catalogue({
     missingPlain: "Díselo a quien administra {marca}: qué buscabas y dónde lo encontrabas antes.",
   },
   // The written guide «Tu primer día» (/next/guias/primer-dia/), for the office team. {name} marks are the menu's and
-  // the pages' own names (src/render-frame-first-day.mjs); a third element of an item says when it is true, as in
-  // interfaceGuide.
+  // the pages' own names (src/render-frame-first-day.mjs).
   firstDay: {
     pageTitle: "Tu primer día · {marca}",
     title: "Tu primer día",
@@ -160,16 +159,15 @@ export default catalogue({
     ],
     menuTitle: "El menú",
     menu: [
-      ["Lo de cada día", "Arriba, en el ordenador: {home}, {clients} y «Aplicaciones», que abre las tuyas y las herramientas del equipo."],
+      ["Lo de cada día", "Arriba, en el ordenador: {home}, {clients} y «{all}», que abre las tuyas y las herramientas del equipo."],
       ["{all}", "Qué pasa hoy en cada aplicación y para qué sirve cada herramienta del equipo."],
       ["{help}", "Respuestas cortas y guías. Ahí están también {helpList}."],
       ["Tu cuenta", "Es tu foto o tus iniciales, arriba a la derecha: {foot}el modo claro u oscuro, {profile} y «{logout}»."],
     ],
-    menuNote: "En tu menú solo sale lo que tu puesto incluye: no es raro que otra persona vea alguna entrada más o menos que tú.",
-    homeTitle: "{home} y {views}",
+    menuNote: "Las aplicaciones que ves dependen de tu puesto y de tus permisos.",
+    homeTitle: "{home} y {clients}",
     home: [
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado."],
-      ["{views}", "En {profile} › «{views}» lo pones en orden. No da ni quita acceso: lo que no pongas en él sigue en «{all}».", "views"],
       ["{clients}", agree("La lista de clientes a la que tienes acceso. Abre uno y verás al lado el trabajo pendiente y los datos de sus aplicaciones.", "La lista de clientes a la que tienes acceso. Abre una y verás al lado el trabajo pendiente y los datos de sus aplicaciones.")],
     ],
     appsTitle: "Para qué sirve cada aplicación",
@@ -180,9 +178,9 @@ export default catalogue({
     outside: "Se abre en otra pestaña",
     planeLink: "Si una página te dice «{planeTitle}», pulsa «{planeConnect}» una vez y listo. Si no te sale ese botón, pide a quien administra {marca} que vincule tu cuenta de Plane.",
     deniedTitle: "Si ves «Sin acceso»",
-    denied: "Tu puesto ordena tu menú; lo que puedes ver y hacer dentro de cada aplicación lo dan tus permisos, que son aparte. Por eso una aplicación de tu menú puede decirte «Sin acceso», y puedes tener permiso en una que tu menú no muestra: esa se abre desde su nombre, aquí arriba. Si una página te dice que no tienes permiso, pide el puesto o el permiso a quien administra {marca} y vuelve a abrirla.",
+    denied: "Puedes abrir una aplicación y tener acceso solo a una parte. Si te falta acceso a una página, pide el puesto o el permiso a quien administra {marca} y vuelve a abrirla.",
     // In the place of `denied` once the names of who administers are known ({who}: `admins`).
-    deniedNamed: "Tu puesto ordena tu menú; lo que puedes ver y hacer dentro de cada aplicación lo dan tus permisos, que son aparte. Por eso una aplicación de tu menú puede decirte «Sin acceso», y puedes tener permiso en una que tu menú no muestra: esa se abre desde su nombre, aquí arriba. Si una página te dice que no tienes permiso, pídele el puesto o el permiso a {who} y vuelve a abrirla.",
+    deniedNamed: "Puedes abrir una aplicación y tener acceso solo a una parte. Si te falta acceso a una página, pídele el puesto o el permiso a {who} y vuelve a abrirla.",
     deniedMore: "Lo que tus permisos ya te dejan ver y hacer está en {profile} › «{permissions}». Si todavía no tienes puesto, pídelo en {profile} › «{role}».",
     problemTitle: "Si algo falla",
     // [before the link, the link, after it]
@@ -552,8 +550,6 @@ export default catalogue({
       },
     },
   },
-  // Inicio with a view that has no blocks.
-  views: { empty: { title: "Tu vista no tiene bloques", text: "Elige qué quieres ver en Inicio desde Mi perfil.", open: "Ir a Tu menú" } },
   // The notice of Inicio for who has no confirmed role.
   role: {
     notice: {
@@ -699,8 +695,7 @@ export default catalogue({
       retry: "Reintentar",
     },
     updated: (time) => `Actualizado a las ${time}`,
-    // The row under the strip: the applications of the person's areas and their team tools.
-    quick: { title: "Accesos rápidos", text: "lo primero de tu menú" },
+    quick: { title: "Accesos rápidos" },
     notices: {
       title: "Avisos",
       text: "lo que espera, lo más importante primero",
