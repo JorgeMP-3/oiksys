@@ -21,6 +21,12 @@ NOT_ALLOWED = (' What is in not_allowed exists here, but the person has not allo
                'nor that it is not available, and prepare nothing: tell them its name, exactly as it is, and that they allow it in «Mi perfil», «Tu agente», '
                f'at {PROFILE}. If more than one is missing, say too that the button beside «Leer», or beside «Preparar cambios», allows at once all that is missing in that list. '
                'Reading their mail is never in it: that one has its own «Permitir». Once they say that they did, call list_app_reads again.')
+def line_off(app, purpose):
+    """A change refused because the person has not allowed that line, or has taken it away since the list was read: as the list says it."""
+    return (f'No change prepared. It is not a wrong name, nor a task or a client that was not found: do not ask for any of them again. The person has not allowed you «{purpose}», of {app}, or has taken it away. '
+            f'Tell them its name, exactly as it is, and that they allow it in «Mi perfil», «Tu agente», at {PROFILE}. Once they say that they did, call list_app_reads again, and then this once more.')
+
+
 # The person may read this there, so what failed is only the name. Of nobody, of several or of a client that is not theirs is one answer.
 NO_CLIENT = ('Nothing was read. Among the clients of this person there, none is found by that name: it may be another name, fit more than one, or not be theirs, and nobody can tell you which. '
              'Tell the person that you do not find it among their clients. Do not send them to look at permissions. '
@@ -224,6 +230,9 @@ def register(server, bridge):
             return f'No change prepared. The input is not the one that `list_app_reads` gives for this change.{where} Correct it once.'
         if status == 404 and reason == 'no_person':
             return NO_PERSON
+        app, purpose = (value if isinstance(value, str) and 0 < len(value) <= 300 else '' for value in (body.get('app'), body.get('purpose')))
+        if status == 404 and reason == 'not_allowed' and app and purpose:
+            return line_off(app, purpose)
         if status in (403, 404):
             return ('No change prepared. Explain all possibilities without guessing: no single client, task or item that this person has matches, '
                     'or permission is missing. Ask for the full name. Do not try other names.')
