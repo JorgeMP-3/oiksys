@@ -2,7 +2,7 @@
 // Classic script in <head>, before the stylesheets. The person's choice lives in this browser; without one,
 // the theme is the installation's default (<html data-ok-theme-default>) and the mode follows the system.
 // And the rest of the address a session ended at (session.js): the sign-in only brings back its path.
-// On a page of a module, its frame is asked for from here (mount.js), and a page whose script does not arrive says so.
+// On a page of a module, its frame is asked for from here (mount.js). And a page whose script does not arrive says so, of a module or of the portal.
 (() => {
   const THEMES = ["oiksys", "company"];
   const MODES = ["light", "dark"];
@@ -41,10 +41,14 @@
   } catch { /* private mode, or nothing kept */ }
   // A link without a version is of a page that the portal did not write: the one of a module. Its frame is asked for now, and not
   // when mount.js arrives, so that it is there when something is first painted.
-  if (document.currentScript?.getAttribute("src") === "/_frame/v1/pre.js") {
-    globalThis.oiksysFrame = fetch(`/_frame/v1/module.html?${new URLSearchParams({ at: location.pathname })}`, { credentials: "same-origin", cache: "no-store" }).catch(() => null);
-    // The script of the module, or one that it imports, did not arrive: nobody fills the page. The browser says it on its tag, and
-    // never of one that is only slow. Without mount.js or frame-link.js the module does open, and they have their own way back.
+  const own = document.currentScript?.getAttribute("src") ?? "", module = own === "/_frame/v1/pre.js";
+  if (module) globalThis.oiksysFrame = fetch(`/_frame/v1/module.html?${new URLSearchParams({ at: location.pathname })}`, { credentials: "same-origin", cache: "no-store" }).catch(() => null);
+  if (own.startsWith("/_frame/v1/pre.js")) {
+    // The script of the page, or one that it imports, did not arrive: nobody fills it. The browser says it on its tag, and never of
+    // one that is only slow. Without mount.js or frame-link.js a module does open, and they have their own way back.
+    // A page of the portal has one place that its script fills, with nothing in it or with what says that it is on its way. One that the
+    // server writes whole has none, and says nothing: it can be read.
+    const FILLED = ".ok-app-root, [data-ok-gallery-body], [data-ok-guest-status]";
     const WORDS = { lost: "No se ha podido cargar esta página.", still: "Todavía no se puede cargar. Prueba otra vez dentro de un momento.", retry: "Reintentar" };
     let over = false, frameless = false;
     document.addEventListener("oiksys:session-ended", () => { over = true; });
@@ -52,8 +56,8 @@
       if (target?.localName !== "script" || target.type !== "module") return;
       const file = new URL(target.src).pathname;
       if (file === "/_frame/v1/mount.js") frameless = true;
-      const host = document.querySelector("[data-ok-frame]"), ours = (node) => node.matches?.("[data-ok-lost], a.ok-link");
-      if (over || !host || /^\/_frame\/|\/frame-link\.js$/.test(file) || [...host.children].some((node) => !node.matches("a.ok-link")) || host.querySelector("[data-ok-lost]")) return;
+      const host = document.querySelector(module ? "[data-ok-frame]" : FILLED), ours = (node) => node.matches?.("[data-ok-lost], a.ok-link");
+      if (over || !host || module && (/^\/_frame\/|\/frame-link\.js$/.test(file) || [...host.children].some((node) => !node.matches("a.ok-link")) || host.querySelector("[data-ok-lost]"))) return;
       const make = (tag, more, ...children) => { const node = Object.assign(document.createElement(tag), more); node.append(...children); return node; };
       const line = make("p", {}, WORDS.lost), button = make("button", { type: "button", className: "ok-btn is-primary" }, WORDS.retry), box = make("div", { className: "ok-state" }, line, button);
       box.dataset.okLost = "";
@@ -68,6 +72,12 @@
         button.disabled = false;
         button.focus();
       });
+      if (!module) {
+        // As those pages say that something could not be read (`empty`, work-controls.js): their place has no margin of its own.
+        if (host.matches(".ok-app-root")) box.className = "ok-none";
+        host.removeAttribute("aria-busy");
+        return host.localName === "p" ? host.replaceWith(box) : host.replaceChildren(box);
+      }
       // What the module paints, if it arrives after all, takes its place.
       new MutationObserver((changes, watch) => { if (changes.some(({ addedNodes }) => [...addedNodes].some((node) => !ours(node)))) { box.remove(); watch.disconnect(); } }).observe(host, { childList: true });
       host.removeAttribute("aria-busy");

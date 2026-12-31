@@ -632,15 +632,28 @@ test("whoever begins uploads and stops keeps out nobody but themselves", { timeo
 });
 
 test("whoever uploads is told where nobody else can approve, and not when the portal does not know", async (t) => {
-  const may = story(), { call } = await serverWith(t, may), alone = async (person = uploader) => (await call(person, "lista")).body.alone;
+  const may = story(), { call, up } = await serverWith(t, may), alone = async (person = uploader, asking = "") => { const { body } = await call(person, "lista" + asking); return [body.nobody, body.alone]; };
   may[uploader] = { leer: ["cl_bakery", "cl_choir"], editar: ["cl_bakery", "cl_choir"], aprobar: ["cl_bakery"] };
-  assert.deepEqual(await alone(), [], "a portal of before says nothing of it");
-  may.others = { otros: ["cl_choir"] };
-  assert.deepEqual([await alone(), await alone(approver)], [["cl_bakery"], []], "their own permission does not count, and it is only for whoever uploads");
-  may.others = { otros: "cl_bakery" };
-  assert.deepEqual(await alone(), []);
+  const quiet = [false, []], upload = async (n, client) => { await up(uploader, 100 + n, { client }); assert.equal((await call(uploader, "pieza", { ...poster, id: id(n), picture: id(100 + n), client })).status, 201); };
+  // With nothing uploaded, only whether there is somebody. In a company of two, which clients would say what the other one may do.
+  for (const others of [["cl_choir"], ["cl_bakery"], ["cl_bakery", "cl_choir"]]) { may.others = { otros: others }; assert.deepEqual(await alone(), quiet, String(others)); }
   may.others = { otros: [] };
-  for (may.refuses of [400, 403, 503]) { const { status, body } = await call(uploader, "lista"); assert.deepEqual([status, body.alone, body.uploads], [200, [], ["cl_bakery", "cl_choir"]], `${may.refuses}: the rest of the page is there`); }
+  assert.deepEqual([await alone(), await alone(approver)], [[true, []], quiet], "it is only for whoever uploads");
+  // Of what they have uploaded they do need to know it, also while they look at another client.
+  await upload(1, "cl_bakery"); may.others = { otros: ["cl_choir"] };
+  assert.deepEqual([await alone(), await alone(uploader, "?client=cl_choir"), await alone(approver)], [[false, ["cl_bakery"]], [false, ["cl_bakery"]], quiet], "their own permission does not count");
+  may.others = { otros: ["cl_bakery"] };
+  assert.deepEqual(await alone(), quiet, "nothing of theirs waits in the other one");
+  may.others = { otros: "cl_bakery" };
+  assert.deepEqual(await alone(), quiet);
+  may.others = undefined;
+  assert.deepEqual(await alone(), quiet, "a portal of before says nothing of it");
+  may.others = { otros: [] };
+  for (may.refuses of [400, 403, 503]) { const { status, body } = await call(uploader, "lista"); assert.deepEqual([status, body.nobody, body.alone, body.uploads], [200, false, [], ["cl_bakery", "cl_choir"]], `${may.refuses}: the rest of the page is there`); }
+  may.refuses = undefined;
+  // Once it is decided on, it needs nobody.
+  assert.equal((await call(approver, "decision", { id: id(1), n: 1, key: id(30), decision: "approve" })).status, 200);
+  assert.deepEqual(await alone(), [true, []]);
 });
 
 test("whoever loses the client loses the picture too, with the address from before", async (t) => {

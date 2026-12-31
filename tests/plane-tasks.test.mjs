@@ -13,6 +13,7 @@ import { planeReader } from "../deploy/plane-tasks/server/plane.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { openRecord, recordAt } from "../deploy/plane-tasks/server/record.mjs";
 import { priceLike, pricesIn, textFor, told } from "../deploy/plane-tasks/server/text.mjs";
+import { foundOf } from "../public/_frame/v1/application-work.js";
 import { applicationRows, listsOf } from "../public/_frame/v1/home-model.js";
 import { inventedPlane, largeProject, listening, shortName, standInWayOut, stateId, task, uuid } from "../test-support/invented-plane.mjs";
 
@@ -26,7 +27,7 @@ function passFor(person, more = {}) {
   const text = [{ alg: "RS256", kid: "test", typ: "oiksys.identity.v1+jwt" }, claims].map((value) => Buffer.from(JSON.stringify(value)).toString("base64url")).join(".");
   return text + "." + sign("RSA-SHA256", Buffer.from(text), privateKey).toString("base64url");
 }
-/** Everything together. `can`, which clients each person may read, `finishes`, on which they may finish, `hands`, on which they may hand over, and `makes`, on which they may create; `kinds`, the file of the company; `linked`, the project of each client; `clock`, which moves the time of the application. */
+/** Everything together. `can`, which clients each person may read, `finishes`, on which they may finish, `hands`, on which they may hand over, and `makes`, on which they may create; `kinds`, the file of the company; `linked`, the project of each client; `agentSees`, the clients that the portal lets the agent of whoever asks look in; `clock`, which moves the time of the application. */
 async function company(t, { projects, recordPath, can = { [olga]: ["cl_a"] }, linked = { cl_a: mill, cl_b: bakery }, accounts = {}, granted = "*", perMinute, reader, finishes = {}, hands = {}, makes = {}, kinds, parts, times } = {}) {
   const world = { can, finishes, hands, makes, kinds, linked, granted, clock: NOW, portalDown: null, portalAsked: [] };
   world.plane = await inventedPlane(t, { people, projects, perMinute, now: () => world.clock });
@@ -39,7 +40,7 @@ async function company(t, { projects, recordPath, can = { [olga]: ["cl_a"] }, li
     world.portalAsked.push(req.url);
     if (world.portalDown && url.pathname.includes(world.portalDown)) return res.writeHead(503).end();
     if (world.ended && url.pathname.includes(world.ended)) return res.writeHead(401).end();
-    if (url.pathname === "/identity/v1/me") { const { sub } = JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")); return say({ user: { id: sub, member_type: "team" }, authorization_version: "v1" }); }
+    if (url.pathname === "/identity/v1/me") { const { sub } = JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")); return say({ user: { id: sub, member_type: "team" }, authorization_version: "v1", ...(world.agentSees ? { clientes: world.agentSees.map((id) => ({ id, nivel: "read" })) } : {}) }); }
     if (url.pathname.startsWith("/permisos/v1/personas/")) return say({ permisos: world.granted ? { "plane-tasks": { leer: world.granted } } : {} });
     const action = url.searchParams.get("accion");
     assert.deepEqual([url.pathname, url.searchParams.get("app"), url.searchParams.get("con"), req.headers.authorization], ["/permisos/v1/clientes", "plane-tasks", "proyectos", "Bearer service"]);
@@ -64,6 +65,7 @@ async function company(t, { projects, recordPath, can = { [olga]: ["cl_a"] }, li
   world.state = (n, project = mill) => world.plane.projects[project].tasks.find(({ id }) => id === uuid(7, n)).state;
   return world;
 }
+const OPERATIONS = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))).agent_operations;
 const titles = ({ items }) => items.map(({ title }) => title), project = (tasks, members = { [olgaThere]: 15, [hugoThere]: 15 }) => ({ members, tasks });
 
 test("each person sees the open tasks they have, of the clients they may read and the projects where they are", async (t) => {
@@ -243,6 +245,49 @@ test("a permission that is taken away counts on the next request, also with what
   // The memory is of one person: nobody else gets it.
   world.can[hugo] = ["cl_b"];
   assert.deepEqual((await world.list(hugo)).items, []);
+});
+
+test("whoever looks for a task finds the open ones that are theirs, by its words, its state or its client, also the ones that wait for another step", async (t) => {
+  const mine = { assignees: [olgaThere] }, his = { assignees: [hugoThere] };
+  const world = await company(t, { can: { [olga]: ["cl_a", "cl_b"], [hugo]: ["cl_a"] }, projects: {
+    [mill]: project([task(1, { ...mine, name: "Presupuesto de la cámara", target_date: "2026-12-30", state: "En curso" }), task(2, { ...his, name: "Presupuesto de Hugo" }), task(3, { ...mine, name: "Presupuesto cerrado", state: "Hecha" }), task(4, { ...mine, name: "\u3164" })]),
+    [bakery]: project([task(20, { ...mine, name: "Fotos del pan", target_date: "2026-12-29" })]), [choir]: project([task(30, { ...mine, name: "Presupuesto de nadie" })]) } });
+  const look = async (words, person = olga) => { const { status, body } = await world.ask("/api/tareas/v1/buscar?" + new URLSearchParams(words.map((word) => ["word", word])), { person }); return status === 200 ? body : [status, body.error.code]; };
+  const all = await look(["presupuesto"]);
+  assert.deepEqual(all, { schema_version: "oiksys-work.v1", more: false, found: [{ id: `${mill}.${uuid(7, 1)}`, title: "Presupuesto de la cámara", client: { id: "cl_a" }, state: "En curso", due: "2026-12-30" }] });
+  assert.deepEqual(foundOf(all, { id: "plane-tasks", label: "Tareas", icon: "apps", search: "/api/tareas/v1/buscar", href: "/tareas/" }).found.map(({ title, href }) => [title, href]), [["Presupuesto de la cámara", `/tareas/?item=${mill}.${uuid(7, 1)}`]]);
+  for (const [words, titles_] of [[["camara", "presupuesto"], ["Presupuesto de la cámara"]], [["curso"], ["Presupuesto de la cámara"]], [["obrador cl_b"], ["Fotos del pan"]], [["obrador cl_b", "camara"], []], [["tarea"], ["Fotos del pan", "Presupuesto de la cámara", "Tarea sin nombre"]], [["presupuesto cl_choir"], ["Presupuesto de la cámara"]]])
+    assert.deepEqual((await look(words)).found.map(({ title }) => title), titles_, String(words));
+  assert.deepEqual((await look(["presupuesto"], hugo)).found.map(({ title }) => title), ["Presupuesto de Hugo"]);
+  // Plane was asked once for each project and person, however many letters they wrote, and what Inicio reads is never older than thirty seconds.
+  assert.equal(world.plane.asked.length, 3);
+  world.clock += 60_000; await look(["pan"]); assert.equal(world.plane.asked.length, 3);
+  await world.home(olga); assert.equal(world.plane.asked.length, 5);
+  world.clock += 5 * 60_000; await Promise.all(["p", "pa", "pan"].map((word) => look([word]))); assert.equal(world.plane.asked.length, 7, "three at once are one reading");
+  // What was finished or taken away from here is not found, and a client that they lose, neither.
+  world.finishes[olga] = ["cl_b"]; assert.deepEqual(await world.finish(20, { project: bakery }), [200, true]);
+  assert.deepEqual((await look(["pan"])).found, []);
+  world.can[olga] = ["cl_b"]; assert.deepEqual((await look(["presupuesto"])).found, []);
+  // What is not right, who has no account and who has no permission.
+  assert.deepEqual([await look([]), await look([" cl_a"]), await look(["a".repeat(101)])], Array(3).fill([422, "invalid_request"]));
+  assert.equal((await world.ask("/api/tareas/v1/buscar?word=pan", { method: "POST", body: {} })).status, 405);
+  for (const state of ["not_named", "named", "refused", "ended"]) { world.accounts[hugo].state = state; assert.deepEqual(await look(["presupuesto"], hugo), { schema_version: "oiksys-work.v1", more: false, found: [] }, state); }
+  world.granted = null; world.can[hugo] = []; assert.deepEqual(await look(["presupuesto"], hugo), [403, "forbidden"]);
+});
+
+test("a search that could not read everything says so, does not ask Plane at every letter, and with nothing read it is a failure", async (t) => {
+  const mine = { assignees: [olgaThere] }, look = async (word) => { const { status, body } = await world.ask("/api/tareas/v1/buscar?word=" + word); return [status, body.incomplete, body.more, body.found?.length]; };
+  const world = await company(t, { can: { [olga]: ["cl_a", "cl_b"] }, projects: { [mill]: project(Array.from({ length: 12 }, (_, n) => task(n + 1, { ...mine, name: "Cartel " + n }))), [bakery]: project([]) } });
+  world.plane.fault = ({ project: one }) => (one === bakery ? 500 : null);
+  assert.deepEqual([await look("cartel"), await look("carteles")], [[200, true, true, 10], [200, true, false, 0]]);
+  const asked = world.plane.asked.length;
+  await look("car"); assert.equal(world.plane.asked.length, asked, "it rests for ten seconds");
+  world.clock += 11_000; world.plane.fault = () => null;
+  assert.deepEqual(await look("cartel"), [200, undefined, true, 10]);
+  world.clock += 6 * 60_000; world.plane.fault = () => 500;
+  assert.deepEqual(await look("cartel"), [503, undefined, undefined, undefined]);
+  world.clock += 11_000; world.plane.fault = ({ project: one }) => (one === bakery ? 403 : null);
+  assert.deepEqual(await look("cartel"), [200, undefined, true, 10], "a project where they are not: nobody can solve it here");
 });
 
 test("one task is opened as it is in Plane at that moment, and only if it is of this person", async (t) => {
@@ -569,6 +614,32 @@ test("the agent can never use a task pass for details, a page or a change", asyn
   assert.deepEqual([world.portalAsked, world.plane.asked], [[], []]);
 });
 
+test("the search of an agent finds the same as its person, only in the clients that the portal lets it look in, and opens nothing else", async (t) => {
+  const mine = { assignees: [olgaThere] }, world = await company(t, { can: { [olga]: ["cl_a", "cl_b"] }, projects: { [mill]: project([task(1, { ...mine, name: "Cartel de enero" }), task(2, { assignees: [hugoThere], name: "Cartel de Hugo" })]), [bakery]: project([task(20, { ...mine, name: "Cartel del pan" })]) } });
+  const pass = { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.search@1" }, look = async (more = {}) => { const { status, body } = await world.ask("/api/tareas/v1/buscar?word=cartel", { pass, ...more }); return status === 200 ? body.found.map(({ title }) => title) : [status, body.error.code]; };
+  const lists = () => world.plane.asked.filter(({ path }) => path.endsWith("/work-items/")).length;
+  world.agentSees = ["cl_a", "cl_b"];
+  assert.deepEqual(await look(), ["Cartel de enero", "Cartel del pan"]);
+  assert.ok(world.plane.asked.every(({ query }) => query === OPERATIONS[0].salida.query), "the list of the agents, that is what the way out lets it read");
+  await look(); assert.equal(lists(), 2, "Plane is not asked again");
+  // What it read serves no page: a page says what each task waits for.
+  await world.list(olga); assert.equal(lists(), 4);
+  world.clock += 60_000; await look(); assert.equal(lists(), 4, "and what its person read serves the agent");
+  // The portal has closed one to it, or to its person, and one that is only of the agent is not of the person.
+  world.agentSees = ["cl_a"]; assert.deepEqual(await look(), ["Cartel de enero"]);
+  world.agentSees = ["cl_a", "cl_b"]; world.can[olga] = ["cl_b"]; assert.deepEqual(await look(), ["Cartel del pan"]);
+  world.agentSees = []; assert.deepEqual(await look(), []);
+  world.agentSees = undefined; assert.deepEqual(await look(), [403, "forbidden"]);
+  world.agentSees = ["cl_a", "cl_b"]; world.can[olga] = ["cl_a", "cl_b"]; world.clock += 6 * 60_000; world.plane.fault = () => 429;
+  assert.deepEqual(await look(), [429, "try_later"]);
+  world.plane.fault = () => null;
+  const before = [world.portalAsked.length, world.plane.asked.length];
+  for (const path of ["/tareas/", "/api/tareas/v1/inicio", "/api/tareas/v1/lista", "/api/tareas/v1/buscar/", "/api/tareas/v1/tarea?item=x", "/api/tareas/v1/propuesta"]) assert.equal((await world.ask(path, { pass })).status, 403, path);
+  for (const [path, more] of [["/api/tareas/v1/buscar?word=cartel", { operation: "plane-tasks.mine@1" }], ["/api/tareas/v1/buscar?word=cartel", { canal: "approved" }], ["/api/tareas/v1/buscar?word=cartel", { connection_id: "x" }]]) assert.equal((await world.ask(path, { pass: { ...pass, ...more } })).status, 403, JSON.stringify(more));
+  assert.equal((await world.ask("/api/tareas/v1/buscar?word=cartel", { pass, method: "POST", body: {} })).status, 403);
+  assert.deepEqual([world.portalAsked.length, world.plane.asked.length], before, "nobody is asked for what a pass does not open");
+});
+
 // ---- Creating a piece, and copying it to another client
 
 const KINDS = readKinds(JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "image", name: "Imagen", steps: ["Diseño"] }, { id: "video", name: "Vídeo", labels: ["Vídeo"], steps: ["Diseño", "Montaje"] }],
@@ -730,6 +801,7 @@ test("a step appears in Inicio when the one it waits for is finished inside Plan
   assert.deepEqual(await shown(world, hugo), [["Diseño · Nimbo", "2027-01-07", "Pendiente"], ["Vídeo · Nimbo", "2027-01-07", "Pendiente"]], "what waits for nobody is as it was");
   const said = async () => (await world.list(olga)).items.map(({ title, waits, left, ready }) => [title, waits ?? left ?? ready?.where]);
   assert.deepEqual(await said(), [["Nimbo", ["Diseño", "Publicar", "Vídeo", "Publicar vídeo"]], ["Publicar · Nimbo", ["Diseño"]], ["Publicar vídeo · Nimbo", ["Vídeo"]]].map(([title, names]) => [title, names]));
+  assert.deepEqual((await world.ask("/api/tareas/v1/buscar?word=publicar", { person: olga })).body.found.map(({ title }) => title), ["Publicar · Nimbo", "Publicar vídeo · Nimbo"], "whoever looks for one finds it, although it waits");
   const first = world.clock;
   inside(world, "Diseño · Nimbo");
   assert.deepEqual(await shown(world), [["Publicar · Nimbo", today, `web y escaparate · espera desde las ${hour(first)} · vence el 7 ene 2027`]]);

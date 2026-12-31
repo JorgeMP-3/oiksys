@@ -71,10 +71,10 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
     if (looked?.text === text || !lookers.length) return;
     const mine = looked = { text, answers: new Map(), asked: new Set(byThemselves) };
     for (const app of lookers) clients().then(async (called) => {
-      const { url, cut } = askedOf(app.search, text, called), { found, more } = foundOf(await read(url, { timeout: ANSWERS }), app);
+      const { url, cut } = askedOf(app.search, text, called), { found, more, incomplete } = foundOf(await read(url, { timeout: ANSWERS }), app);
       await namePeople(read, found.map(({ shows }) => shows));
       for (const { client } of found) client.name = called.get(client.id) ?? "";
-      return { cut, more, found };
+      return { cut: cut || incomplete, more, found };
     }).catch((error) => (isAbsent(error) ? { found: [] } : null)).then((answer) => {
       if (looked !== mine) return;
       mine.asked.delete("app:" + app.id);

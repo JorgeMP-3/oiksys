@@ -7,6 +7,7 @@ import { answerOf } from "./app-read-schema.mjs";
 import { permitted, version } from "./app-reads.mjs";
 import { fail, invalid } from "./context.mjs";
 import T from "./es.mjs";
+import { keyOwner } from "./permissions.mjs";
 import { search } from "./search.mjs";
 import { searchRateLimit } from "./search-rate-limit.mjs";
 
@@ -28,9 +29,9 @@ function said({ tipo, id, titulo, asunto, contexto, telefono, cliente, anterior,
 }
 /** What an application found, as the page believes it: with one thing that is not right, or of a client that it was not asked for, nothing is believed. */
 function foundIn(body, { app }, clients, words) {
-  const names = new Map(clients.map(({ id, name }) => [id, name])), { found, more } = foundOf(body, app), named = ({ title }) => words.every(word => seen(title).includes(word));
+  const names = new Map(clients.map(({ id, name }) => [id, name])), { found, more, incomplete } = foundOf(body, app), named = ({ title }) => words.every(word => seen(title).includes(word));
   if (found.length > 10 || found.some(({ client }) => !names.has(client.id))) fail(503, "unavailable");
-  return { more, found: found.sort((a, b) => named(b) - named(a)).map(({ title, client: { id }, state, due, shows, href }) => ({ kind: "work", app: app.label, title, client: { id, name: names.get(id) },
+  return { more, partial: incomplete, found: found.sort((a, b) => named(b) - named(a)).map(({ title, client: { id }, state, due, shows, href }) => ({ kind: "work", app: app.label, title, client: { id, name: names.get(id) },
     ...(state ? { state } : {}), ...(due ? { for_day: due } : {}), ...(shows.hour ? { time: shows.hour } : {}), ...(shows.asks ? { asks: shows.asks } : {}), url: href })) };
 }
 
@@ -49,10 +50,13 @@ export class AgentSearch {
     if (!permitted(who, this.op) || !has(this.op)) hidden();
     return { who, grants, has };
   }
-  /** The active clients that this person reads in that application. */
+  /** The active clients that this person reads in that application. Of one that goes out with the key of each person, with the project of each client: its way out asks for it. */
   async #clients(tx, person, app = null) {
     const [listed, inside] = await this.reads.context.permissions.reaches(person, [["clientes", "leer"], ...(app ? [[app, "leer"]] : [])], tx);
-    return tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id", [[...listed].filter(id => !inside || inside.has(id))]);
+    const clients = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id", [[...listed].filter(id => !inside || inside.has(id))]);
+    if (!app || keyOwner(app) !== "persona") return clients;
+    const { proyectos } = await this.reads.context.permissions.clients(person, app, "leer", tx, true);
+    return clients.map(one => ({ ...one, project: proyectos[one.id] ?? null }));
   }
   /** Whether the search may look in that application, and why not. One that has a line of its own in «Permitir» stays closed until its person allows one. */
   async #inside(tx, given, { who, has }, op) {
@@ -95,7 +99,10 @@ export class AgentSearch {
       await requireProgram(tx, PORTAL);
       return (await this.#inside(tx, given, allowed, op)).clients ?? hidden();
     };
-    try { return { label: op.app.label, partial: cut, ...await this.reads.ask({ given, op, programVersion, access }, clients, url, null, async response => foundIn(await answerOf(response), op, clients, wordsOf(words)), ANSWERS) }; }
+    try {
+      const { partial, ...found } = await this.reads.ask({ given, op, programVersion, access }, clients, url, null, async response => foundIn(await answerOf(response), op, clients, wordsOf(words)), ANSWERS);
+      return { label: op.app.label, partial: cut || partial, ...found };
+    }
     catch { return { label: op.app.label, failed: true, found: [] }; }
   }
 

@@ -9,7 +9,7 @@ export class Refused extends Error { constructor(status, code) { super(code); Ob
 const no = (status, code) => { throw new Refused(status, code); };
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, EMAIL = /^[^\s@]{1,64}@[^\s@]{1,189}$/, KEY = /^[\x21-\x7e]{1,255}$/;
-const TASKS = "plane-tasks.mine@1";
+const TASKS = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1";
 const LIST = "?per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at";
 const PASS = 15_000, WAIT = 10_000, SHORT = 3000, PORTAL = 3000, MINUTE = 60_000, MOST = 4 * 1024 * 1024, CHANGE = 16 * 1024, AT_ONCE = 16;
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
@@ -76,6 +76,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   const taskRead = operations.find(op => op.id + "@" + op.version === TASKS)?.salida;
   const permitsList = taskRead?.metodo === "GET" && taskRead.accion === "leer" && taskRead.maxPages === 40
     && taskRead.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + taskRead.query === LIST;
+  // The search of an agent reads that same list and nothing else (docs/contracts/oiksys-agent-search-v1.md).
+  const lists = new Set(permitsList && application === "plane-tasks" ? [TASKS, ...operations.filter((op) => op.tipo === "busqueda").map((op) => op.id + "@" + op.version).filter((id) => id === SEARCH)] : []);
   const cards = new Map(operations.filter((op) => op.tipo === "accion" && op.salida).map((op) => [op.id + "@" + op.version, cardOf(op, new URL(address).pathname.slice(1))]));
   const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), accepted = new URL(address), own = salida.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
   const origin = accepted.origin, routes = routesOf(salida.rutas, own ? accepted.pathname.slice(1) : ""), { cabecera, quien, crear, pasos } = salida.clave;
@@ -110,8 +112,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (claims.member_type !== "team") no(403, "forbidden");
     if (["agent", "approved"].includes(claims.canal)) {
       // An agent reads its list or prepares a change. What its person approved is asked for by the portal, one part with each pass.
-      const does = claims.canal === "approved", list = !does && claims.operation === TASKS;
-      if (!(list ? permitsList && application === "plane-tasks" : cards.has(claims.operation)) || audience !== application
+      const does = claims.canal === "approved", list = !does && [TASKS, SEARCH].includes(claims.operation);
+      if (!(list ? lists.has(claims.operation) : cards.has(claims.operation)) || audience !== application
           || !UUID.test(claims.connection_id) || !UUID.test(claims.jti) || claims.herramienta !== undefined || claims.intento !== undefined
           || (does ? !UUID.test(claims.approval) || !UUID.test(claims.approved_part) : claims.approval !== undefined || claims.approved_part !== undefined)
           || !(req.method === "GET" && (req.url === "/_account" || !list && req.url === "/_accounts") || req.url.startsWith("/out/") && (does || req.method === "GET"))) no(403, "forbidden");

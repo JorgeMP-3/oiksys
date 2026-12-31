@@ -355,7 +355,7 @@ applications. Portal updates and rollbacks change the portal release
 and Node runtime, retaining application code and data. Before closing the portal, both commands ask the destination
 release to read the installed applications. If it cannot read one, the installer names it and leaves the current
 release running. Use a compatible release. For example, a release without agent reads cannot load Citas 1.2.0
-or Tareas 1.4.2 with their read declarations, nor one without the search of the agents Citas 1.6.0 or Campañas 1.6.0. Keep backups private, including those from before a removal.
+or Tareas 1.4.2 with their read declarations, nor one without the search of the agents Citas 1.6.0, Campañas 1.6.0 or Tareas 1.14.0. Keep backups private, including those from before a removal.
 
 **Disk space is shared with PostgreSQL.** There is no automatic quota on `/data`. An application can fill the
 filesystem and interrupt the whole installation. Monitor free space and retention before enabling writes.
@@ -511,12 +511,13 @@ closes. Repair the named route and repeat the missed backup.
 
 Then, in this order:
 
-1. In **Clientes**, each client needs its project of Plane.
-2. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
+1. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
    A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
    With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
    With **Crear y copiar tareas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
-3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
+2. In **Tareas**, whoever administers links each client to its project of Plane, with **Enlazar con Plane** in the notice that says how many have none. It asks for the address of the project, as the browser shows it in Plane.
+   They need the first permission too, for those clients. **A project is of one client for ever,** also after the link is taken away.
+3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 
 **Each person sees only what Plane also lets them see.** Someone who is not in a project there reads that they have to ask for it.
@@ -895,7 +896,7 @@ contains the date and time in the company zone. The reason remains private.
 **Finding what the person finds.** In **Mi perfil → Tu agente** choose «Permitir» beside «Buscar en OikSys lo mismo que encuentro yo», on each
 connection. Ask «¿Está aprobado ya el cartel de Reyes?» or «¿Qué cliente pide el número de pedido en la factura?». It answers with where it opens, and
 [only finds what that person may see](contracts/oiksys-agent-search-v1.md) at that moment. It works without any application. What is in Citas and in Campañas is found
-from 1.6.0 of each on, and Citas needs one of its own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
+from 1.6.0 of each on, and the open tasks of the person from Tareas 1.14.0. Citas and Tareas need one of their own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
 
 **Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.2 or later. Give the person **Agentes → Editar**
 and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora

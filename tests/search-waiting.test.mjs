@@ -262,6 +262,12 @@ test("a slow application does not hold the others back, what it says of another 
   blind.find("cartel", "m1");
   await settled();
   assert.deepEqual(titles(blind.find("cartel", "m1")), [["tasks", ["Cartel de otoño"]]]);
+  // One that could not look through everything gives what it has, and it is said, also with nothing found.
+  const half = page({ "/api/tasks/v1/buscar?word=cartel": foundBy([poster], { incomplete: true }), "/api/visits/v1/buscar?word=cartel": foundBy([], { incomplete: true }) }, looking);
+  half.find("cartel", "m1");
+  await settled();
+  const { groups, partial, failed } = half.find("cartel", "m1");
+  assert.deepEqual([titles({ groups }), partial, failed], [[["tasks", ["Cartel de otoño"]]], ["Campañas", "Citas"], []]);
 });
 
 test("the clients of a word go beside it, and when they do not fit it says that it was read by halves", () => {

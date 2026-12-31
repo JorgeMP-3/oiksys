@@ -259,6 +259,8 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       const done = all.filter((piece) => piece.what === "approve").sort((a, b) => b.decided_at - a.decided_at);
       return { today: day(), me: person, items: [...open, ...done.slice(0, approved)].map((piece) => shown(piece, person, can)), more: Math.max(0, done.length - approved) };
     },
+    /** The clients of the pieces whose last version is of this person and nobody has decided on. */
+    waitingFrom: (person) => new Set(every.all().filter(({ what, made_by }) => !what && made_by === person).map(({ client }) => client)),
     detail(id, person, can) {
       const piece = one.get(String(id));
       return { ...shown(piece, person, can), today: day(), versions: history.all(piece.id).map((row) => ({ n: row.n, picture: row.picture, file: row.file, width: row.width, height: row.height, at: row.made_at, own: row.made_by === person, by: row.made_by, decision: said(row, person) })) };

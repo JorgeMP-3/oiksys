@@ -397,6 +397,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-none { display: grid; justify-items: start; gap: 0.25rem; padding: 3rem var(--ok-gutter); color: var(--ok-fg-3); }
 .ok-none b { color: var(--ok-fg); font-weight: var(--ok-strong); }
 .ok-none p { max-width: 28rem; }
+.ok-app-root > .ok-none[data-ok-lost] { gap: 1rem; padding-inline: var(--ok-topbar-pad, var(--ok-gutter)); color: var(--ok-fg); }
 .ok-none-do { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 .ok-wait { padding-top: 2.25rem; }
 .ok-wait > span { display: grid; align-content: center; gap: 0.5rem; height: 4.25rem; padding: 0 var(--ok-gutter) 0 calc(var(--ok-gutter) + 1.875rem); border-bottom: 1px solid var(--ok-hair); }

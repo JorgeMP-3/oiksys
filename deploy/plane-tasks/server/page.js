@@ -4,6 +4,7 @@
 import { face, logo } from "/_frame/v1/faces.js";
 import { render } from "/_frame/v1/lib/lit-html.js";
 import { ask } from "/_frame/v1/session.js";
+import { openLinks } from "/tareas/link.js";
 import { finishPiece, openPiece } from "/tareas/piece.js";
 import t from "/tareas/es.mjs";
 
@@ -90,15 +91,18 @@ function task(one, { names, today, large = false }) {
     dueLine(one, today), el("small", { class: "tar-how" }, clientOf(one.client, names), el("span", {}, [one.state, one.priority === "none" ? "" : t.priority[one.priority]].filter(Boolean).join(" · "))), large ? opens(one.id, href) : null, leaf(one.due, today));
 }
 
-function drawList({ list, names }, ...notes) {
+/** The clients that have no project in Plane. Whoever administers links them here, also before connecting their own account; the rest read who does. */
+const lacks = ({ unlinked, place }, links) => (unlinked.length ? el("div", { class: "tar-lacks" }, el("p", {}, t.unlinked(unlinked.length, links)), links ? button(t.link.start, () => openLinks({ el, read, button, alert, unlinked, place,
+  done: (name) => load(false, alert(t.link.done(name), "is-good")), none: () => load(false, alert(t.link.none, "")) })) : null) : null);
+function drawList({ list, names, links }, ...notes) {
   if (list.waiting) return page([state(t.waiting[list.waiting])]);
-  if (list.state !== "connected") return page([...notes, state(t.states[list.state])]);
+  if (list.state !== "connected") return page([...notes, state(t.states[list.state]), links ? el("div", { class: "tar-foot" }, lacks(list, links)) : null]);
   // What was left half way asks for a decision, and leads. If not, the first one that does not wait for anybody.
   const [half, ...halves] = list.unfinished, { items, today } = list, first = half ? null : items.find((one) => !one.waits && !one.left) ?? items[0], rest = items.filter((one) => one !== first), show = { names, today };
   // «There are none» is only said when everything was read.
   const whole = !list.unread.length && !list.outside.length;
   const decide = (one) => el("div", { class: "tar-do" }, button(t.piece.go, () => goOn(one), "is-primary"), button(t.piece.leave, () => goOn(one, true)));
-  const foot = el("div", { class: "tar-foot" }, list.unlinked.length ? el("p", {}, t.unlinked(list.unlinked.length)) : null, el("p", {}, el("a", { class: "ok-link", href: KEY }, t.connection)));
+  const foot = el("div", { class: "tar-foot" }, lacks(list, links), el("p", {}, el("a", { class: "ok-link", href: KEY }, t.connection)));
   const lead = [el("div", { class: "tar-top" }, items.length ? el("p", {}, t.count(items.length)) : null, list.creates ? button(t.piece.start, () => write(), "is-primary") : null),
     ...notes, list.readOnly ? alert(t.readOnly) : null, list.unread.length ? alert(t.missing(joined(list.unread, names))) : null, list.outside.length ? alert(t.outside(joined(list.outside, names))) : null,
     list.renew ? alert(t.renew(list.renew, today) + " ", "", el("a", { class: "ok-link", href: KEY }, t.renewDo)) : null,
@@ -189,9 +193,14 @@ async function look() {
   const names = clientNames();
   if (item) {
     try { const one = await read(API + "tarea?item=" + encodeURIComponent(item)); return { one, names: await names }; }
-    catch (error) { if (![404, 409].includes(error.status)) throw error; return { list: await read(API + "lista"), names: await names, gone: error.code === "handed_over" ? t.handedOver : error.status === 404 ? t.gone : null }; }
+    catch (error) { if (![404, 409].includes(error.status)) throw error; return { ...await everything(), names: await names, gone: error.code === "handed_over" ? t.handedOver : error.status === 404 ? t.gone : null }; }
   }
-  return { list: await read(API + "lista"), names: await names };
+  return { ...await everything(), names: await names };
+}
+/** The list and, only when a client lacks its project, whether this person administers. */
+async function everything() {
+  const list = await read(API + "lista");
+  return { list, links: list.unlinked.length > 0 && await read("/auth/session").then(({ user }) => user?.can_manage_roles === true, () => false) };
 }
 /** `note`: what is said of what has just been done. `quiet`: it is read again by itself. Nothing moves if nothing has changed, and what is there stays if it cannot be read, but not if it is refused. */
 async function load(quiet = false, note = null) {

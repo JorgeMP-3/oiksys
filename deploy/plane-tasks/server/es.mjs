@@ -21,6 +21,8 @@ const and = (names) => new Intl.ListFormat("es").format(names);
 
 export default {
   day,
+  // Any of them is found by it in the search of the portal.
+  kind: "tarea",
   readOnly: "Puedes consultar tus tareas. Ahora no se pueden guardar cambios ni ver las tareas que se quedaron a medias. Avisa a quien administra OikSys.",
   // A step whose turn has come, in Inicio: where its piece goes out, since when it waits, and its day. A phone shows one line, so what matters most goes first. With `most`, only the places that fit, and it is said that there are more.
   ready({ since, where }, due, today, most = Infinity) {
@@ -78,7 +80,18 @@ export default {
   fields: { client: clientText("Cliente"), due: "Fecha", state: "Estado", priority: "Prioridad" }, open: "Abrir en Plane", openAbout: "Se abre Plane. Puede pedirte que entres.",
   // What there is to say of what was read. `who`, the names, already joined.
   missing: (who) => `Faltan tareas: no se han podido leer las de ${who}.`, outside: (who) => `En Plane no estás en el proyecto de ${who}. Pide a quien administra Plane que te añada.`,
-  unlinked: (n) => clientText(n === 1 ? agree("Uno de tus clientes no tiene proyecto en Plane. Lo enlaza quien administra, en Clientes.", "Una de tus clientes no tiene proyecto en Plane. La enlaza quien administra, en Clientes.") : `${n} de tus clientes no tienen proyecto en Plane. Los enlaza quien administra, en Clientes.`),
+  // `own`: whoever reads it administers, and has the button beside it.
+  unlinked: (n, own) => clientText(n === 1 ? agree("Uno de tus clientes no tiene", "Una de tus clientes no tiene") : `${n} de tus clientes no tienen`) + ` proyecto en Plane, así que aquí no salen sus tareas.${own ? "" : clientText(n === 1 ? agree(" Lo enlaza", " La enlaza") : agree(" Los enlaza", " Las enlaza")) + " quien administra."}`,
+  // Linking a client to its project, that is for ever: with the address that the browser shows in Plane.
+  link: {
+    start: "Enlazar con Plane", client: clientText("Cliente"), pick: clientText("Elige el cliente"), address: "Dirección de su proyecto en Plane", example: (place) => `${place}/projects/…`,
+    about: "Abre el proyecto en Plane y copia la dirección que sale arriba, en el navegador.", see: "Abrir Plane", forever: clientText("Comprueba antes el proyecto: se queda con ese cliente para siempre, también si después se quita el enlace."),
+    send: "Enlazar", sending: "Enlazando…", cancel: "Cancelar", loading: clientText("Mirando qué clientes faltan…"), unread: clientText("No se han podido leer los clientes."), done: (name) => `${name} ya tiene su proyecto de Plane.`, none: agree("Ya no falta ninguno: alguien lo ha enlazado antes.", "Ya no falta ninguna: alguien la ha enlazado antes."),
+    // What is missing, each beside its field.
+    missing: { client: clientText("Elige el cliente."), address: "Pega la dirección del proyecto.", wrong: (place) => `Esa no es la dirección de un proyecto de este Plane. Empieza por ${place}/projects/.` },
+    not: { taken: (name) => (name ? `Ese proyecto es, o fue, de ${name}. Un proyecto no cambia de cliente.` : clientText(agree("Ese proyecto es, o fue, de otro cliente. Un proyecto no cambia de cliente.", "Ese proyecto es, o fue, de otra cliente. Un proyecto no cambia de cliente."))),
+      changed: clientText(agree("Alguien ha cambiado ese cliente antes. Mira cómo está y prueba otra vez.", "Alguien ha cambiado esa cliente antes. Mira cómo está y prueba otra vez.")), agent: "Un agente de la empresa ya tiene permiso en ese proyecto. Lo enlaza un propietario.", forbidden: "Ya no administras, así que no se ha enlazado.", failed: "No se ha enlazado. Prueba otra vez.", unknown: "No ha llegado la respuesta y no se sabe si se ha enlazado. Prueba otra vez: no se hace dos veces." },
+  },
   renew: (until, today) => `Tu conexión con Plane se acaba el ${day(until, today)}.`, renewDo: "Renovarla",
   // Why there is nothing to read yet, and what to do about it.
   states: {
