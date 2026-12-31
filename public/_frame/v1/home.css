@@ -41,6 +41,8 @@
 .ok-work .ok-lead-do .ok-btn.is-primary { border-color: transparent; background: var(--on-lead); color: var(--lead); }
 .ok-work .ok-lead-do .ok-btn.is-primary:hover { background: color-mix(in srgb, var(--on-lead) 88%, var(--lead)); }
 .ok-lead-say :focus-visible { outline-color: currentColor; }
+/* The words of the full button have the colour of the ground: a line of that colour would not be seen on it. */
+.ok-work .ok-lead-do .ok-btn.is-primary:focus-visible { outline-color: var(--on-lead); outline-offset: 3px; }
 .ok-lead-later { display: inline-flex; }
 
 /* The work, and behind it the one before. */
