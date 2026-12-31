@@ -22,6 +22,7 @@ import { installedModules, teamRoles } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { oiksysDifferences } from "../bin/prepare.mjs";
 import { readDocument } from "../modules/document.mjs";
+import frame from "../frame/es.js";
 import es from "./es.mjs";
 import { stripComments, testCode, testsOf } from "./source.mjs";
 
@@ -177,6 +178,13 @@ const NETWORK = [
   [/\bnew\s+(Shared)?Worker\s*\(/, "Worker"], [/\bserviceWorker\b/, "serviceWorker"], [/\bdocument\s*\.\s*cookie\b/, "document.cookie"],
   [/\bpostMessage\s*\(/, "postMessage"],
 ];
+// What the frame of a tool does not let through or does in another way, by the notice that says it (oiksys-caja.v1, «What
+// stops, and what it says»). Whoever writes the page hears it here, before anybody opens it.
+const STOPS = [
+  [/\bwindow\s*\.\s*open\s*\(/, "window"], [/\btarget\s*=\s*\{?\s*["'`]_blank/, "link"], [/<a\b[^>]*\sdownload\b|\.\s*download\s*=/, "download"],
+  [/\b(?:localStorage|sessionStorage|indexedDB)\b/, "storage"], [/(?<![\w$.]|function\s)(?:window\s*\.\s*)?(?:alert|confirm|prompt)\s*\(/, "dialog"],
+  [/<(?:iframe|object|embed)\b/, "embed"], [/\bclipboard\s*\.\s*read/, "paste"],
+];
 const INTERNAL_PATH = /["'`][^"'`]*\/(api|internal|_shell|_sim)\/[^"'`]*["'`]/;
 
 export function checkReads(dir, manifest) {
@@ -190,6 +198,10 @@ export function checkReads(dir, manifest) {
     for (const [re, what] of NETWORK) {
       const m = t.match(re);
       if (m) errors.push(es.network(rel, line(t, m.index), what));
+    }
+    for (const [re, what] of STOPS) {
+      const m = t.match(re);
+      if (m) warnings.push(es.stops(rel, line(t, m.index), frame.notices[what]));
     }
     const r = t.match(INTERNAL_PATH);
     if (r) errors.push(es.handWrittenPath(rel, line(t, r.index)));

@@ -639,6 +639,30 @@ Then, in this order:
 The keys and the registration are in `/var/lib/oiksys-keys/<name>`, outside the installation, and **no copy has them**: after restoring on another server, OikSys is registered again and everybody connects again.
 A release from before this does not open with one installed: `remove-app` comes first.
 
+### Telegram, notices and messages by a bot of the company
+
+Whoever wants gets in their Telegram the notice that somebody waits for them, and an agent leaves prepared a message for somebody of the company, that goes out after the yes of its person. It goes out
+**by a bot of the company, and never by the personal account of anybody.** Its identifier is `telegram`. The package is only a card and comes with the release, so there is no digest to ask for:
+
+```sh
+sudo deploy/server/oiksys backup /root/before-telegram.tar.gz
+sudo deploy/server/oiksys add-app deploy/telegram --roles admin member \
+  --outside https://api.telegram.org --sign-in https://t.me
+sudo deploy/server/oiksys status
+```
+
+`--outside` is the only name that is called. `--sign-in` is the one that the browser of a person opens to link theirs, and nobody calls it from here. **They cannot be changed later.** In a rehearsal with [an invented Telegram](../test-support/agency/telegram/README.md)
+both are others, with `--private-outside` and one line in `private-outside/telegram/host`.
+
+1. In **Administración**, give **Telegram → Enlazar mi Telegram y recibir ahí avisos y mensajes** to whoever is going to use it, also to whoever administers. To write too, **Telegram → Escribir por Telegram tras revisar cada mensaje** and writing through the connector.
+2. Whoever administers opens **Administración → Programas para agentes → Ver el bot**, makes the bot in Telegram with the steps that it shows, and pastes its key there.
+3. Each person opens **Mi perfil → Tus avisos → Telegram** and presses **Iniciar** in Telegram, or writes the code there from the phone. From then on their notices come there.
+4. To send messages, they allow their agent in **Mi perfil → Tu agente**. It needs [the door for agents](#the-door-for-agents) open. The notices do not.
+
+**Turning it off** in «Programas para agentes» stops the messages, and the notices go by mail meanwhile. The links stay.
+The key and the links are in `/var/lib/oiksys-keys/telegram`, outside the installation, and **no copy has them**: after restoring on another server the key is pasted again, everybody links theirs again, and until then their notices go by mail.
+A release from before this does not open with it installed: `remove-app telegram` comes first. The bot goes on in Telegram until it is deleted in @BotFather. **It has been tested with an invented Telegram, and never with the real one.** [The contract](contracts/oiksys-telegram-v1.md) says the rest.
+
 ### Campañas, what somebody has to approve
 
 The release also brings **Campañas**, in `deploy/campaigns`. Somebody uploads the picture of a piece, a poster for example, for a client. Who

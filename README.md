@@ -161,7 +161,7 @@ New to the code? [How it is built](docs/architecture.md) also explains the names
 
 | What | Licence |
 |---|---|
-| OikSys: the portal, the connector, the example tool and the shared interface (`devkit/ui/`) | [AGPL-3.0-only](LICENSE): you can use it, change it and share it; whoever offers a changed version to others, also as a service over the network, shares those changes |
-| The kit and its templates: `devkit/`, except `devkit/ui/` | [Apache-2.0](devkit/LICENSE): you can use it in open and closed programs, keeping its notices |
+| OikSys: the portal, the connector, the example tool, the shared interface (`devkit/ui/`) and the frame of the tools (`devkit/frame/`) | [AGPL-3.0-only](LICENSE): you can use it, change it and share it; whoever offers a changed version to others, also as a service over the network, shares those changes |
+| The kit and its templates: `devkit/`, except `devkit/ui/` and `devkit/frame/` | [Apache-2.0](devkit/LICENSE): you can use it in open and closed programs, keeping its notices |
 
 The kit's templates use the shared interface, so a tool made from them contains AGPL code. A tool that must be closed needs an interface of its own. Work by other people keeps its own licence: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

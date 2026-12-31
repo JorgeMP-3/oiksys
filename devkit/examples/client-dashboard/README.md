@@ -16,7 +16,7 @@ All of it is in [`src/App.tsx`](src/App.tsx).
 | What | Where |
 |---|---|
 | Choose a client | `App`: `bff.clientes` with `FilterSelect` |
-| Choose a period | `App`: `Segmented`, and `localStorage` for that preference only |
+| Choose a period | `App`: `Segmented` |
 | Tabs that fail one by one | `ClientTabs`, and `StateMessage` for what is not ready |
 | Figures and a chart | `AdsView`: `Stat`, and Recharts with the theme of `@oiksys/ui` |
 | A dialog with the detail | `WorkView` opens it, and only then `WorkDetail` reads `plane.encargo` |

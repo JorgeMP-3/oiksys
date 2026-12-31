@@ -15,7 +15,7 @@ const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
 
 const names = /yellow|amarill[oa]|\borange|naranja|\brubik|octopus|\bpulpo/i;
 // Tools made before 2026-12-26 link /nexo-ui.css and go on working: these answer it. A page made now does not ask for it.
-const answersOldSheet = /(?:^|\/)(?:base|oiksys)\/vite\.mjs$|(?:^|\/)simulator\/(?:server|real)\.mjs$/;
+const answersOldSheet = /(?:^|\/)(?:base|oiksys)\/vite\.mjs$|(?:^|\/)(?:simulator\/(?:server|real)|modules\/box)\.mjs$/;
 
 const literal = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})\b|(?:rgb|hsl)a?\([\d.,%\s/_-]+(?:deg[\d.,%\s/_-]+)?\)/gi;
 /** Orange to yellow (hue 16–60°), also when it is dark or pale; not a grey. */
