@@ -157,7 +157,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
     page.on("response", r => {
       const { pathname } = new URL(r.url());
       // Nobody may read what is known of a client until somebody gives it, not even the owner: the page asks, and is told so.
-      if (r.status() >= 400 && !(r.status() === 403 && /^\/api\/bff\/v1\/clients\/cl_[0-9a-z]{26}\/context$/.test(pathname))) failures.push([r.status(), pathname]);
+      if (r.status() >= 400 && !(r.status() === 403 && /^\/api\/bff\/v1\/clients\/cl_[0-9a-z]{26}\/(context|proposed-texts)$/.test(pathname))) failures.push([r.status(), pathname]);
     });
     page.on("request", r => {
       const url = new URL(r.url());
@@ -215,7 +215,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         }
         await open("/next/clientes/?cliente=" + client.id);
         // Who has no application of the client can still take its reference.
-        await page.getByRole("button", { name: "Más acciones", exact: true }).click();
+        await page.getByRole("button", { name: "Más de este cliente", exact: true }).click();
         await page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button').filter({ hasText: "Copiar enlace", visible: true }).waitFor();
         await page.keyboard.press("Escape");
         await open("/next/noticias/");
