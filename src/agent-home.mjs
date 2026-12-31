@@ -96,9 +96,11 @@ export class AgentHome extends AgentLook {
     // Its page sends rows to Inicio, and nobody has told this agent how to ask for them: that is said, or it would be taken for nothing.
     for (const one of this.reads.unhomed) if (permitted(allowed.who, one) && (one.por_cliente === false || (await this.clients(tx, person, one.dueno)).length)) closed.not_offered.push(one.label);
     for (const app of new Set([...this.reads.actions.values(), ...[...this.reads.reads.values()].filter(isWritten)].map(({ dueno }) => dueno))) prepared[app] = await this.#opens(tx, allowed, app);
+    // Where somebody may be waiting for them that is not in Inicio: what this agent may read there, and leave here.
+    const beside = this.reads.left && allowed.has(this.reads.left.op) ? [...new Set([...this.reads.reads.values()].filter(op => isWritten(op) && prepared[op.dueno] === "open" && allowed.has(op) && permitted(allowed.who, op)).map(({ dueno }) => programs.get(dueno).label))] : [];
     const owns = await this.#owns(tx, allowed), had = [...new Set([...this.reads.reads.values(), ...this.reads.actions.values()].filter(allowed.has).map(({ dueno }) => dueno))].sort();
-    return { identity: { id: person, is_guest: false, ...effective }, clients, known, apps, prepared, owns, had, closed,
-      mark: version([allowed.who.role, allowed.who.permisos, effective, allowed.grants, program, known, clients, prepared, owns, had, closed, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
+    return { identity: { id: person, is_guest: false, ...effective }, clients, known, apps, prepared, owns, had, closed, beside,
+      mark: version([allowed.who.role, allowed.who.permisos, effective, allowed.grants, program, known, clients, prepared, owns, had, closed, beside, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
   }
 
   /** What one application sends to Inicio of this person. It asks the portal who it is for: the same is looked at again then, so what was taken away meanwhile closes it. */
@@ -183,7 +185,7 @@ export class AgentHome extends AgentLook {
     const words = homeWords({ data, timeZone: this.timeZone, now }), lacks = home.lacks(), state = Object.entries(home.state().sources);
     // An application that this person has and that is not in their page: who may read it could not be known.
     const unread = data.sources.includes("requests") ? scope.apps.filter(({ op }) => op.app.menu && !items.some(({ home: at }) => at === op.path)).map(({ op }) => op.app.label) : [];
-    return { lists: home.lists(), beyond: home.beyond().mine, words, became, names, closed: { ...closed, not_allowed: [...closed.not_allowed, ...(shut.length ? [T.agentSearch.known] : [])], not_offered: [...closed.not_offered, ...words.sourceNames(outside)] },
+    return { beside: scope.beside, lists: home.lists(), beyond: home.beyond().mine, words, became, names, closed: { ...closed, not_allowed: [...closed.not_allowed, ...(shut.length ? [T.agentSearch.known] : [])], not_offered: [...closed.not_offered, ...words.sourceNames(outside)] },
       failed: [...words.sourceNames([...lacks.missing, ...state.filter(([, { kind }]) => kind === "loading").map(([id]) => id)]), ...unread, ...(became ? [] : [T.agentHome.became])],
       partial: words.sourceNames([...lacks.partial, ...lacks.more.map(({ id }) => id), ...home.lacking()]) };
   }
@@ -215,6 +217,6 @@ export class AgentHome extends AgentLook {
     const once = list => [...new Set(list)], noun = this.reads.noun();
     return { schema_version: AGENT_HOME_SCHEMA, today, count, waits: waits.map(one => line(one)), more: Math.max(0, count - waits.filter(one => !isGone(one)).length), day: day.map(date), next: next.map(date), notices: notices.map(one => line(one, "arrived")),
       prepared: (became?.rows ?? []).map(({ id, ...one }) => ({ ...one, ...only(which(names.get(id))) })), prepared_more: became?.more ?? 0,
-      failed: once(seen.failed), partial: once(seen.partial), disabled: once(seen.closed.disabled), not_allowed: once(seen.closed.not_allowed), not_offered: once(seen.closed.not_offered), ...(noun ? { client_noun: noun } : {}) };
+      failed: once(seen.failed), partial: once(seen.partial), disabled: once(seen.closed.disabled), not_allowed: once(seen.closed.not_allowed), not_offered: once(seen.closed.not_offered), ...(seen.beside.length ? { outside: seen.beside } : {}), ...(noun ? { client_noun: noun } : {}) };
   }
 }

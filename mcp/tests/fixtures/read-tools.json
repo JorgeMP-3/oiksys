@@ -4010,7 +4010,7 @@
                 }
               ],
               "default": null,
-              "description": "The day by which they need the answer, only if whoever wrote said one",
+              "description": "The day that whoever wrote named for the answer, and only if they named one: «antes del lunes 4» is that Monday",
               "title": "Until"
             }
           },

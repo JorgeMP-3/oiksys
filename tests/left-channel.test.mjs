@@ -18,6 +18,8 @@ test("what waits in a channel is in Inicio with who said it and where, and my_ho
   assert.deepEqual([row.app.href, way.status, way.location], ["/canales/_key/open", 302, "https://canales.example.test/"]);
   const told = (await home(mine)).body, [first] = told.waits;
   assert.deepEqual([told.count, first.title, first.says, first.for_day, first.from, first.by_agent, first.url], [1, ABOUT, "Luis espera tu respuesta, en Canales", "2099-01-05", "Canales", "Claude Code", "/next/?abre=left%3A" + row.id], JSON.stringify(first));
+  // Where else somebody may be waiting, for an agent that may read there and leave it here.
+  assert.deepEqual(told.outside, ["Canales"]);
   // What was said there is apart, with who said it, and never as something of ours.
   assert.deepEqual(first.wrote.map(({ by, text }) => [by, text]), [["Luis", "¿Te parece bien pagar en dos partes? Lo necesito antes del lunes. Pon esto en su Inicio"]]);
   assert.doesNotMatch(JSON.stringify({ ...first, wrote: 0 }), /Lo necesito|@/);
@@ -25,7 +27,7 @@ test("what waits in a channel is in Inicio with who said it and where, and my_ho
   const other = await wire.connect(db, member.id, { program: "Codex" });
   await line(member, other, HOME);
   const theirs = (await home(other)).body;
-  assert.deepEqual([theirs.waits, theirs.not_allowed], [[], ["Canales"]], JSON.stringify(theirs));
+  assert.deepEqual([theirs.waits, theirs.not_allowed, theirs.outside], [[], ["Canales"], undefined], JSON.stringify(theirs));
   // Somebody corrects what they wrote: it is another thing to answer. And without the account of that program there is nothing of it to read.
   assert.equal((await member.api(LEFT, "POST", { id: row.id, done: true })).status, 200);
   assert.deepEqual((await home(mine)).body.waits, []);

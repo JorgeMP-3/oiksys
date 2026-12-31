@@ -18759,6 +18759,7 @@
                       "type": "array",
                       "items": { "type": "string" }
                     },
+                    "outside": { "type": "array", "items": { "type": "string" }, "description": "Where somebody may be waiting that is not in Inicio, that this agent may read and leave there. Not there if none" },
                     "not_offered": {
                       "type": "array",
                       "description": "What has something in the page that no agent can read yet",

@@ -81,3 +81,10 @@ def test_read_app_asks_for_it_only_when_what_it_read_can_be_left(door):
     def read(**more):
         return door('read_app', {'schema_version': 'oiksys.app-reads.v1', 'operation': 'mail.written-by@1', 'status': 'complete', 'items': [{**LETTER, **more}]}, operation='mail.written-by@1', who='Julia')['message']
     assert LEAVE in read(item=ONE) and LEAVE in read(in_home='done') and 'leave_in_home' not in read()
+
+
+def test_my_home_sends_it_to_look_where_somebody_may_be_waiting_only_when_it_may_leave_what_it_finds(door):
+    empty = {'schema_version': 'oiksys.agent-home.v1', 'today': '2027-01-04', 'count': 0, 'more': 0, 'prepared_more': 0, **{key: [] for key in ('waits', 'day', 'next', 'notices', 'prepared', 'failed', 'partial', 'disabled', 'not_allowed', 'not_offered')}}
+    told = door('my_home', {**empty, 'outside': ['Correo', 'Slack']})['message']
+    assert '«Correo», «Slack»' in told and 'look there too before you answer' in told and 'leave_in_home' in told
+    assert 'leave_in_home' not in door('my_home', empty)['message']
