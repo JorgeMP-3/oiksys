@@ -212,6 +212,61 @@ test("a piece goes whole, with its pictures, when nothing has happened to it for
   assert.equal(localDay(new Date(2027, 0, 5, 23, 59)), "2027-01-05");
 });
 
+test("whoever uploaded a piece by mistake withdraws it, and it is seen nowhere: its pictures go, and what it was stays in the record", () => {
+  let now = Date.parse("2026-12-29T10:00:00Z");
+  const db = new DatabaseSync(":memory:"), app = pieces(db, { retention: 730, day: () => TODAY, now: () => ++now }), count = (table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
+  const seen = (person) => [app.home({ reads: all, can: both, person }).items, app.list({ reads: all, can: both, person }).items, app.found({ reads: all, can: both, person, words: [{ word: "cartel", clients: new Set() }] }).found, app.record("cl_bakery").work, app.waiting(), app.waiting(true)].map((some) => some.length);
+  first(app); say(app, 1, 201, "changes", "Es de otro cliente"); waiting(app, 102); app.add({ id: id(1), after: 1, picture: id(102), file: "v2.psd" }, uploader); app.opened(id(102), approver);
+  assert.deepEqual([seen(approver), app.detail(id(1), uploader, both).can.withdraw, app.detail(id(1), approver, both).can.withdraw], [[1, 1, 1, 1, 1, 1], true, false]);
+  assert.deepEqual(app.withdraw({ id: id(1), n: 2 }, uploader), { id: id(1) });
+  assert.deepEqual([seen(approver), seen(uploader), app.find(id(1)), app.clientOf(id(102))], [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], null, null]);
+  assert.deepEqual(["pieces", "versions", "decisions", "pictures", "work_opened"].map(count), [0, 0, 0, 0, 0]);
+  const [{ made_at, versions, ...record }] = app.withdrawals();
+  assert.deepEqual([record, new Date(made_at).toISOString().slice(0, 16)], [{ id: id(1), client: "cl_bakery", name: "Cartel de Reyes", due: "2027-01-03", person: uploader }, "2026-12-29T10:00"]);
+  assert.deepEqual(versions.map(({ n, file, made_by, decision }) => [n, file, made_by, decision?.what, decision?.text, decision?.person]), [[2, "v2.psd", uploader, undefined, undefined, undefined], [1, "cartel-reyes-v1.psd", uploader, "changes", "Es de otro cliente", approver]]);
+  // The answer was lost and it is asked for again: the same one. And nothing that was on its way brings it back.
+  assert.deepEqual([app.withdraw({ id: id(1), n: 2 }, uploader), app.withdrawals()[0].made_at], [{ id: id(1) }, made_at]);
+  for (const late of [() => say(app, 2, 202), () => say(app, 1, 201, "changes", "Es de otro cliente"), () => app.add({ id: id(1), after: 2, picture: id(102), file: "v3.psd" }, uploader), () => first(app), () => app.withdraw({ id: id(1), n: 2 }, outsider)]) assert.throws(late, refused(409, "withdrawn"));
+  assert.equal(app.find(id(1)), null);
+  // The record lasts as long as a piece does.
+  now += 729 * 86400_000; app.forget(); assert.equal(count("withdrawn"), 1);
+  now += 2 * 86400_000; app.forget(); assert.equal(count("withdrawn"), 0);
+});
+
+test("nobody else withdraws a piece, nor whoever uploaded it once it has been approved, or while it has something that they have not seen or is of somebody else", () => {
+  const app = store(), withdraw = (n, person = uploader) => () => app.withdraw({ id: id(1), n }, person), can = (person) => app.detail(id(1), person, both).can.withdraw;
+  first(app);
+  for (const person of [approver, outsider]) assert.throws(withdraw(1, person), refused(403, "not_yours"));
+  for (const wrong of [{ id: id(1) }, { id: id(1), n: "1" }, { id: "x", n: 1 }, { id: [id(1)], n: 1 }]) assert.throws(() => app.withdraw(wrong, uploader), refused(422));
+  assert.throws(() => app.withdraw({ id: id(9), n: 1 }, uploader), refused(404));
+  assert.equal(app.detail(id(1), uploader, { edit: none, approve: all }).can.withdraw, false, "without the permission of uploading, neither");
+  // Another version came while they were being asked.
+  waiting(app, 102); app.add({ id: id(1), after: 1, picture: id(102), file: "v2.psd" }, uploader);
+  assert.throws(withdraw(1), refused(409, "newer_version"));
+  // Approved a moment before: it stays, with its approval. And a later version does not make it one that nobody has approved.
+  say(app, 2, 201);
+  assert.deepEqual([withdraw(2), withdraw(1)].map((late) => { try { late(); } catch ({ status, code }) { return [status, code]; } }), [[409, "already_answered"], [409, "already_answered"]]);
+  waiting(app, 103); app.add({ id: id(1), after: 2, picture: id(103), file: "v3.psd" }, uploader);
+  assert.throws(withdraw(3), refused(409, "already_answered"));
+  assert.deepEqual([can(uploader), app.detail(id(1), approver, both).good.n, app.withdrawals()], [false, 2, []]);
+  // With a version of somebody else in it, it is not only theirs: neither of the two takes away the work of the other.
+  const shared = store();
+  first(shared); waiting(shared, 102, outsider); shared.add({ id: id(1), after: 1, picture: id(102), file: "v2.psd" }, outsider);
+  for (const person of [uploader, outsider]) { assert.throws(() => shared.withdraw({ id: id(1), n: 2 }, person), refused(403, "not_yours")); assert.equal(shared.detail(id(1), person, both).can.withdraw, false); }
+});
+
+test("a database of before opens with what it had, and one with something withdrawn opens in the version of before", async (t) => {
+  const file = join(await tempDir(t, "campanas-"), "campaigns.db"), db = new DatabaseSync(file), app = pieces(db, { retention: 730, day: () => TODAY });
+  first(app); first(app, { id: id(2), picture: id(102), name: "Carta" });
+  db.exec("DROP TABLE withdrawn"); db.close();
+  const again = new DatabaseSync(file), now = pieces(again, { retention: 730, day: () => TODAY });
+  t.after(() => again.close());
+  assert.equal(now.list({ reads: all, can: both, person: uploader }).items.length, 2);
+  now.withdraw({ id: id(1), n: 1 }, uploader);
+  // What the version of before reads: the tables that it knows, whole.
+  assert.deepEqual([again.prepare("PRAGMA foreign_key_check").all(), again.prepare("PRAGMA user_version").get().user_version, now.list({ reads: all, can: both, person: uploader }).items.map(({ name }) => name)], [[], 1, ["Carta"]]);
+});
+
 test("root takes one piece away with the application open, after reading which one it is", async (t) => {
   const file = join(await tempDir(t, "campanas-"), "campaigns.db"), db = new DatabaseSync(file), app = pieces(db, { retention: 730, day: () => TODAY }), left = () => ["pieces", "versions", "decisions", "pictures"].map((table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n);
   const remove = (...args) => { const { status, stdout, stderr } = spawnSync(process.execPath, [new URL("../deploy/campaigns/server/remove.mjs", import.meta.url).pathname, ...args], { env: { CAMPAIGNS_DB: file }, encoding: "utf8" }); return [status, stdout + stderr]; };
@@ -221,6 +276,13 @@ test("root takes one piece away with the application open, after reading which o
   assert.deepEqual([remove(id(9))[0], remove(id(1))[0], left()], [1, 0, [2, 2, 1, 2]], "without «--yes» it only says which one");
   assert.equal(remove(id(1), "--yes")[0], 0);
   assert.deepEqual([left(), app.find(id(1)), app.find(id(2)).name], [[1, 1, 0, 1], null, "Carta"]);
+  // What somebody withdrew is read there, and root takes its record away too.
+  assert.match(remove("--withdrawn")[1], /Nothing has been withdrawn/);
+  app.withdraw({ id: id(2), n: 1 }, uploader);
+  for (const args of [["--withdrawn"], [id(2)]]) assert.match(remove(...args)[1], new RegExp(`${id(2)} {2}withdrawn 20.* by ${uploader} {2}cl_bakery {2}Carta {2}cartel-reyes-v1.psd`));
+  assert.equal(app.withdrawals().length, 1);
+  assert.equal(remove(id(2), "--yes")[0], 0);
+  assert.deepEqual(app.withdrawals(), []);
   db.close();
 });
 
@@ -276,12 +338,12 @@ function passOf(person, claims = {}, key = privateKey) {
   const now = Math.floor(Date.now() / 1000), text = [{ alg: "RS256", kid: "test", typ: "oiksys.identity.v1+jwt" }, { sub: person, aud: "campaigns", iss: "test", iat: now, nbf: now, exp: now + 15, member_type: "team", authorization_version: 1, ...claims }].map(encoded).join(".");
   return text + "." + sign("RSA-SHA256", Buffer.from(text), key).toString("base64url");
 }
-/** `may`: what each one may do and with which clients. It is read on every question, and can change half way. */
+/** `may`: what each one may do and with which clients, and `agent`, in which ones the portal lets an agent look. It is read on every question, and can change half way. */
 async function serverWith(t, may, { times, free, size, late = 0 } = {}) {
   const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => { server.closeAllConnections(); server.close(); }); return "http://127.0.0.1:" + server.address().port; };
   const app = store(), portal = await listen((req, res) => {
     const { pathname, searchParams: ask } = new URL(req.url, "http://portal"), mine = may[ask.get("persona") ?? pathname.split("/").at(-1)] ?? {}, theirs = mine[ask.get("accion")] ?? [], archived = may.archived ?? [];
-    const answer = pathname === "/identity/v1/me" ? { user: { id: JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")).sub, member_type: "team" }, authorization_version: 1 }
+    const answer = pathname === "/identity/v1/me" ? { user: { id: JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")).sub, member_type: "team" }, authorization_version: 1, ...(may.agent && { clientes: may.agent.map((id) => ({ id, nivel: "read" })) }) }
       : pathname === "/permisos/v1/clientes" ? { clientes: theirs.filter((client) => !archived.includes(client)), ...(ask.has("con") && may.others) } : pathname === "/permisos/v1/comprobar" ? { permitido: theirs.includes(ask.get("cliente")) } : { permisos: { campaigns: { leer: mine.given } } };
     if (!mine.given && !theirs.length && pathname === "/permisos/v1/personas/" + outsider) answer.permisos = {};
     // One of before does not know the question, and one that is in trouble does not answer it.
@@ -362,7 +424,7 @@ test("the story by its addresses, and whoever does not have that client finds no
   assert.equal(await statusOf(uploader, "decision", { id: id(1), n: 1, key: id(201), decision: "approve" }), 403);
   assert.equal((await up(approver, 103)).status, 403);
   assert.equal(await statusOf(approver, "version", { id: id(1), after: 1, picture: id(103), file: "x.psd" }), 403);
-  assert.deepEqual([(await call(uploader, "pieza?item=" + id(1))).body.can, (await call(approver, "pieza?item=" + id(1))).body.can], [{ upload: true, decide: false }, { upload: false, decide: true }]);
+  assert.deepEqual([(await call(uploader, "pieza?item=" + id(1))).body.can, (await call(approver, "pieza?item=" + id(1))).body.can], [{ upload: true, decide: false, withdraw: true }, { upload: false, decide: true, withdraw: false }]);
   assert.equal(await statusOf(approver, "decision", { id: id(1), n: 1, key: id(201), decision: "changes", text: "El precio es 12 €, no 21 €" }), 200);
   assert.equal(await statusOf(approver, "decision", { id: id(1), n: 1, key: id(202), decision: "approve" }), 409);
   assert.deepEqual((await call(uploader, "inicio")).body.items.map(({ text }) => text), ["El precio es 12 €, no 21 €"]);
@@ -373,12 +435,12 @@ test("what is answered in Inicio is the same decision as in Campañas, once, abo
   may[approver].editar = may[uploader].aprobar = ["cl_bakery"];
   const { app, call, up } = await serverWith(t, may), entry = { id: "campaigns", label: "Campañas", icon: "apps", href: "/campanas/", home: "/api/campanas/v1/inicio" }, KEY = "app:campaigns:" + id(1), sent = [];
   /** Inicio, as the page of that person has it. `lost`: the answer does not come back. */
-  async function homeOf(person, lost = () => false) {
+  async function homeOf(person, lost = () => false, key = KEY) {
     const read = async () => { const { status, body } = await call(person, "inicio"); if (status !== 200) throw Object.assign(Error(), { status }); return applicationRows(body, entry); };
     const home = createHome({ sources: { "app:campaigns": read }, address: { search: () => "", push() {}, replace() {} }, send: async (url, body) => { assert.equal(url, entry.home); sent.push(body); const answer = await call(person, "inicio", body); if (lost()) throw Error("cut"); return answer; } });
     await home.start();
-    const answer = (id_, words, seen = home.find(KEY)?.shows.picture.src) => home.act("answer", KEY, home.press(KEY, id_, { words, seen }).press);
-    return { home, answer, said: () => [home.state().problems.get(KEY)?.kind ?? null, home.state().done?.past ?? home.state().done?.action ?? null] };
+    const answer = (id_, words, seen = home.find(key)?.shows.picture.src) => home.act("answer", key, home.press(key, id_, { words, seen }).press);
+    return { home, answer, said: () => [home.state().problems.get(key)?.kind ?? null, home.state().done?.past ?? home.state().done?.action ?? null] };
   }
   const versions = () => app.detail(id(1), approver, both).versions.map(({ decision }) => decision && [decision.what, decision.text, decision.by]);
   const upload = async (n, person = uploader) => { await up(person, 100 + n); return call(person, n === 1 ? "pieza" : "version", n === 1 ? poster : { id: id(1), after: n - 1, picture: id(100 + n), file: `v${n}.psd` }); };
@@ -409,6 +471,13 @@ test("what is answered in Inicio is the same decision as in Campañas, once, abo
   assert.deepEqual([await second.answer("approve"), second.said(), second.home.find(KEY), second.home.recent().map(({ name }) => name)], [true, [null, "Aprobada"], null, []]);
   assert.deepEqual([await late.answer("changes", "Tarde"), late.said(), late.home.recent().map(({ name, state }) => [name, state])], [false, [null, "decided"], [["Cartel de Reyes", "Aprobada"]]]);
   assert.deepEqual(versions()[0], ["approve", "", other]);
+
+  // Whoever uploaded another one withdraws it while they look at it.
+  await up(uploader, 109);
+  await call(uploader, "pieza", { ...poster, id: id(9), picture: id(109), name: "Tarjeta" });
+  const mistaken = await homeOf(approver, undefined, "app:campaigns:" + id(9));
+  assert.equal((await call(uploader, "retirada", { id: id(9), n: 1 })).status, 200);
+  assert.deepEqual([await mistaken.answer("approve"), mistaken.said(), mistaken.home.find("app:campaigns:" + id(9))], [false, [null, "withdrawn"], null]);
 
   // With the page open they lose the permission, and then the client: nothing is written, and it is not offered again.
   await upload(4);
@@ -448,6 +517,44 @@ test("a pass that is not of this person, of this application and of now does not
   }
   assert.equal((await call(approver, "pieza?item=" + id(1))).body.state, "review");
   assert.equal((await fetch(own + "/api/campanas/salud")).status, 200);
+});
+
+test("by its addresses, only whoever uploaded a piece withdraws it, and whoever was about to approve it reads why it is not there", async (t) => {
+  const may = story(), { app, call, up } = await serverWith(t, may), withdraw = async (person, body = { id: id(1), n: 1 }, more) => { const { status, body: said } = await call(person, "retirada", body, more); return [status, said?.error?.code]; };
+  may[id(7)] = { leer: ["cl_bakery"], editar: ["cl_bakery"], aprobar: ["cl_bakery"] };
+  await up(uploader, 101); await call(uploader, "pieza", poster);
+  // Whoever does not see that client, whoever only approves, whoever uploads for it too, and an agent of whoever uploaded it.
+  assert.deepEqual([await withdraw(outsider), await withdraw(approver), await withdraw(id(7)), await withdraw(uploader, undefined, { claims: { canal: "mcp" } })], [[404, "not_found"], [403, "forbidden"], [403, "not_yours"], [403, "forbidden"]]);
+  assert.equal((await call(uploader, "retirada")).status, 405);
+  // The agent of whoever uploaded it, with the pass that the portal gives it: it searches with it, and withdraws nothing, whatever it says that it is for.
+  may.agent = ["cl_bakery"];
+  const agent = (operation) => ({ claims: { canal: "agent", connection_id: id(40), operation } });
+  assert.equal((await call(uploader, "buscar?word=cartel", undefined, agent("campaigns.search@1"))).body.found.length, 1);
+  for (const operation of ["campaigns.search@1", "campaigns.withdraw@1", undefined]) {
+    assert.deepEqual(await withdraw(uploader, undefined, agent(operation)), [403, "forbidden"], operation);
+    assert.deepEqual(await withdraw(uploader, { id: id(1), n: 1 }, { ...agent(operation), at: "/api/campanas/v1/buscar?/../" }), [403, "forbidden"], operation);
+  }
+  assert.deepEqual([app.find(id(1)) !== null, app.withdrawals().length], [true, 0]);
+  // Without the permission of now, neither whoever uploaded it.
+  may[uploader].editar = []; assert.deepEqual(await withdraw(uploader), [403, "forbidden"]); may[uploader].editar = ["cl_bakery"];
+  assert.ok(app.find(id(1)));
+  assert.deepEqual(await withdraw(uploader), [200, undefined]);
+  assert.deepEqual([(await call(approver, "inicio")).body.items, (await call(approver, "lista")).body.items, (await call(approver, "buscar?word=cartel")).body.found, (await call(approver, "cliente?client=cl_bakery")).body.work], [[], [], [], []]);
+  for (const path of ["pieza?item=" + id(1), "imagen?v=" + id(101), "miniatura?v=" + id(101)]) assert.equal((await call(uploader, path)).status, 404, path);
+  const press = { id: id(1), key: id(201) };
+  for (const [path, body] of [["decision", { ...press, n: 1, decision: "approve" }], ["inicio", { ...press, revision: 1, answer: "approve" }]]) { const { status, body: said } = await call(approver, path, body); assert.deepEqual([status, said.error.code], [409, "withdrawn"], path); }
+  assert.deepEqual([await withdraw(uploader), await withdraw(outsider)], [[200, undefined], [404, "not_found"]], "again, and whoever does not see that client learns nothing");
+});
+
+test("of an approval and a withdrawal at once one counts, and the other is told", async (t) => {
+  for (let turn = 0; turn < 6; turn++) {
+    const { app, call } = await serverWith(t, story());
+    first(app);
+    const asks = [() => call(uploader, "retirada", { id: id(1), n: 1 }), () => call(approver, "decision", { id: id(1), n: 1, key: id(201), decision: "approve" })];
+    const answers = await Promise.all((turn % 2 ? asks : asks.reverse()).map((ask) => ask())), [away, yes] = turn % 2 ? answers : answers.reverse();
+    if (app.find(id(1))) assert.deepEqual([yes.status, away.status, away.body.error.code, app.find(id(1)).good, app.withdrawals()], [200, 409, "already_answered", 1, []]);
+    else assert.deepEqual([away.status, yes.status, yes.body.error.code, app.withdrawals().length], [200, 409, "withdrawn", 1]);
+  }
 });
 
 test("a permission that is taken away while a picture is on its way is not one any more when the version is made", async (t) => {
@@ -566,12 +673,12 @@ test("a client with many pieces shows the ones that wait and the last ones appro
 
 test("nothing is written of a client that is archived while the request arrives", async (t) => {
   const may = story(); may[uploader].given = ["cl_bakery"];
-  const { app, call, up } = await serverWith(t, may), find = app.find;
+  const { app, call, up } = await serverWith(t, may), find = app.clientOfPiece;
   first(app);
   // Between who asks and the write: the piece is looked for in the middle.
-  app.find = (item) => { may.archived = ["cl_bakery"]; return find(item); };
+  app.clientOfPiece = (item) => { may.archived = ["cl_bakery"]; return find(item); };
   assert.equal((await call(approver, "decision", { id: id(1), n: 1, key: id(201), decision: "approve" })).status, 404);
-  app.find = find;
+  app.clientOfPiece = find;
   assert.deepEqual([app.find(id(1)).what, (await up(uploader, 102)).status], [null, 404]);
   may.archived = [];
   assert.equal((await call(approver, "decision", { id: [id(1)], n: 1, key: id(201), decision: "approve" })).status, 422, "a list is not an identifier");

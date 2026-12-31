@@ -453,6 +453,60 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual([await page.locator('[data-group="mine"] li').count(), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], [41, true]);
     });
 
+    open("a piece uploaded by mistake is withdrawn by whoever uploaded it, and whoever comes second reads what has happened", async (tools) => {
+      const { page, enter, company } = tools, { client, id } = await made(tools), db = company.pieces, { made_by: uploader } = db.find(id), OTHERS = "33333333-3333-4333-8333-333333333333";
+      const first = db.detail(id, uploader, { edit: new Set(), approve: new Set() }).versions[0], copy = { small: { bytes: db.small(first.picture) }, picture: { bytes: db.picture(first.picture), width: first.width, height: first.height } };
+      const take = press(page, "Retirar la pieza"), asked = page.getByText("¿Retirar «Cartel de Reyes», de " + BAKERY + "?"), there = () => [db.find(id) !== null, db.withdrawals().length];
+      const add = (name) => { const one = { id: crypto.randomUUID(), picture: crypto.randomUUID() }; db.keep({ id: one.picture, client, ...copy }, uploader); db.make({ ...one, name, client, due: "2027-01-08", file: name + ".psd" }, uploader); return one.id; };
+      // It asks first, saying which one and whose. The second of two quick presses is not the answer.
+      await take.dblclick();
+      await asked.waitFor();
+      assert.equal(await press(page, "Deshacer").count(), 0);
+      await page.keyboard.press("Escape");
+      await press(page, "Subir la versión 2").waitFor();
+      // And it can be taken back for six seconds.
+      const withdraw = async () => { await page.waitForTimeout(700); await take.click(); await page.waitForTimeout(700); await take.click(); };
+      await withdraw();
+      await press(page, "Deshacer").click();
+      await page.getByText("«Cartel de Reyes» sigue en Campañas.").waitFor();
+      assert.deepEqual(there(), [true, 0]);
+      await withdraw();
+      await sent(page);
+      await page.getByText("Retirada: Cartel de Reyes").waitFor();
+      await page.getByRole("heading", { name: "Aún no hay piezas" }).waitFor();
+      assert.deepEqual([there(), await piece(page).count(), new URL(page.url()).search], [[false, 1], 0, ""]);
+
+      // The answer is lost, and it is done once.
+      const card = add("Tarjeta"), sign = add("Rótulo"), menu = add("Carta");
+      await page.route("**/api/campanas/v1/retirada", unheard);
+      await enter("nora", "/campanas/?item=" + card);
+      await withdraw();
+      await sent(page);
+      await page.getByText("Retirada: Tarjeta").waitFor();
+      assert.equal(db.withdrawals().length, 2);
+      await page.unroute("**/api/campanas/v1/retirada");
+      // Somebody has approved it while she was being asked: it stays.
+      await enter("nora", "/campanas/?item=" + sign);
+      await take.click();
+      db.decide({ id: sign, n: 1, key: crypto.randomUUID(), decision: "approve" }, OTHERS);
+      await page.waitForTimeout(700);
+      await take.click();
+      await sent(page);
+      await page.getByText("No se ha retirado: Otra persona la ha aprobado antes. Si está mal, sube otra versión.").waitFor();
+      await page.getByText("La buena es la versión 1").waitFor();
+      assert.deepEqual([await take.count(), db.withdrawals().length], [0, 2]);
+
+      // Whoever was deciding on it reads why it is not there.
+      await enter("marta", "/campanas/?item=" + menu);
+      await shot(page).waitFor();
+      assert.equal(await take.count(), 0, "nobody else is offered it");
+      await approves(page).click();
+      db.withdraw({ id: menu, n: 1 }, uploader);
+      await sent(page);
+      await page.getByText("Carta: la ha retirado quien la subió. No se ha enviado nada.").waitFor();
+      assert.deepEqual([await piece(page).count(), await page.getByRole("link", { name: /Carta/ }).count()], [0, 0]);
+    });
+
     if (!wide) open("on a phone what decides is at hand, over the field when the keyboard is open, and nothing is wider than the screen", async (tools) => {
       const { page, enter } = tools, { id } = await made(tools), at = (place) => place.evaluate((node) => { const { top, bottom, height } = node.getBoundingClientRect(); return { top, bottom, height }; });
       const fits = async (where) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, where);

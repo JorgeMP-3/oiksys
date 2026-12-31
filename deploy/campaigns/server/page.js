@@ -31,8 +31,9 @@ let administers = null;
 // Whoever did something in what is on screen, by their identifier. With an empty name nobody may say it: a guest, or a portal of before.
 const who = new Map();
 // What this person is looking at: `shown`, the version in front; `last`, the one that was the last when they opened it; `series`,
-// the pieces that they go through with the arrows, in the order in which they were when the first one was opened.
-let shown = null, last = null, writing = false, note = null, asked = null, series = [], settled = null, calm = 0;
+// the pieces that they go through with the arrows, in the order in which they were when the first one was opened; `taking`, whether
+// they are being asked if they withdraw it.
+let shown = null, last = null, writing = false, taking = false, note = null, asked = null, series = [], settled = null, calm = 0;
 // What is said when it is not of the piece that is in front.
 let told = null, aside = null, hush, peek = false;
 
@@ -173,7 +174,7 @@ function enter() {
   if (phase === "ready") { draw(); if (item !== before) item ? opened() : back(before); }
   load();
 }
-function clear() { piece = undefined; lost = false; shown = last = null; writing = false; note = null; asked = null; settled = null; }
+function clear() { piece = undefined; lost = false; shown = last = null; writing = taking = false; note = null; asked = null; settled = null; }
 const opened = () => layer.querySelector(".ok-layer-see")?.focus({ preventScroll: true });
 const back = (id) => root.querySelector(`[data-id="${CSS.escape(id ?? "")}"] a`)?.focus({ preventScroll: true });
 const close = () => go({ item: null });
@@ -186,8 +187,8 @@ const giving = () => (administers ? html`<a href="/equipo/">${t.give}</a>` : t.g
 /** What could not be read: what is on screen may no longer be so. */
 const unsure = () => [old || (lost && piece) ? t.old : "", nameless ? t.nameless : ""].filter(Boolean).join(" ");
 /** What the two that draw need to know, as it is now. */
-const now = () => ({ list, clients, client, item, piece, lost, shown, last, writing, note, series, settled, field, peek, two: both.matches, says: unsure(), alone, giving, isLate, dayOf, moment, person, nameOf, pictures, pictureOf, small,
-  uploads: uploadable(), decisions, address, follow, go, look, close, load, write, decide, undo, uploading, larger, resting, going, retry: (id) => { pictures.delete(id); draw(); },
+const now = () => ({ list, clients, client, item, piece, lost, shown, last, writing, taking, note, series, settled, field, peek, two: both.matches, says: unsure(), alone, giving, isLate, dayOf, moment, person, nameOf, pictures, pictureOf, small,
+  uploads: uploadable(), decisions, address, follow, go, look, close, load, write, take, decide, undo, uploading, larger, resting, going, retry: (id) => { pictures.delete(id); draw(); },
   more: () => { approved += STEP; load(); }, waitsFor: () => waiting(item) });
 
 const heading = html`<div class="ok-ph"><div class="ok-ph-main"><h1 class="ok-h1">${t.title}</h1></div></div>`;
@@ -210,7 +211,7 @@ function draw(fill = true) {
 }
 /** What has just been done, over whatever is in front, with six seconds to take it back. */
 function saying() {
-  const held = decisions.held(), text = held ? t.sendingIt : aside?.text;
+  const held = decisions.held(), text = held ? (held.decision === "withdraw" ? t.withdrawing : t.sendingIt) : aside?.text;
   return html`<div class="cam-saying ok-layer-said" role="status">${text ? html`<p><span>${text}</span>${held ? html`<button type="button" @click=${undo}>${t.undo}</button>` : nothing}</p>` : nothing}</div>`;
 }
 function tell(text, kind) {
@@ -246,10 +247,17 @@ const going = (id) => ["held", "sending"].includes(decisions.of(id)?.kind);
 const waiting = (but) => { const ids = series.map((id) => list.items.find((one) => one.id === id)).filter(Boolean), from = ids.findIndex(({ id }) => id === but); return [...ids.slice(from + 1), ...ids.slice(0, Math.max(0, from)), ...list.items].find((one) => one.id !== but && one.can.decide && !going(one.id)) ?? null; };
 
 function write(on) {
-  writing = on; note = null;
+  writing = on; taking = false; note = null;
   if (on) writes();
   draw();
   if (on) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); } else layer.querySelector(".ok-layer-act button")?.focus({ preventScroll: true });
+}
+/** Asks whether they withdraw it, in the place of the buttons. The second of two quick presses is not the answer. */
+function take(on) {
+  taking = on; note = null;
+  calm = performance.now() + CALM;
+  draw();
+  layer.querySelector(on ? ".cam-take" : ".ok-layer-act .is-quiet")?.focus({ preventScroll: true });
 }
 function decide(decision) {
   const { id, n, name } = piece, text = decision === "changes" ? field.value.trim() : "";
@@ -258,7 +266,7 @@ function decide(decision) {
   if (asked?.id !== id || asked.n !== n || asked.decision !== decision || asked.text !== text) asked = { id, n, key: crypto.randomUUID(), decision, text };
   if (!decisions.hold({ key: id, title: name, n, decision, text, body: asked })) return;
   calm = performance.now() + CALM;
-  writing = false; note = null;
+  writing = taking = false; note = null;
   draw();
   layer.querySelector(".ok-layer-act button")?.focus({ preventScroll: true });
 }
@@ -273,14 +281,19 @@ function undo() {
 }
 /** Sends it, and says what came of it. When nobody knows, or it was too late, what is said is how the piece is now. */
 async function sent({ key: id, n, decision, text, body }) {
-  const { status, code } = await sendTwice("decision", body, { keepalive: true });
+  const takes = decision === "withdraw", { status, code } = await sendTwice(takes ? "retirada" : "decision", takes ? { id, n } : body, { keepalive: true });
   if (status === 200) return { ok: true };
+  if (code === "withdrawn") return { ok: false, problem: { text: t.late.withdrawn, gone: true } };
   let there = null, unread = false;
   try { there = await withNames(await read(API + "pieza?item=" + encodeURIComponent(id))); } catch (error) { unread = error.status !== 404; }
+  // No answer came, and what they had in front is no longer there: it has been withdrawn.
+  if (status === null && !there && !unread) return takes ? { ok: true } : { ok: false, problem: { text: t.late.withdrawn, gone: true } };
   const mine = there?.versions.find((one) => one.n === n)?.decision;
   if (mine?.own && mine.what === decision && mine.text === text) return { ok: true };
   if (unread && ![403, 404].includes(status)) return { ok: false, problem: { text: t.unsure, again: true } };
-  const late = !there || ![409, null].includes(status) ? null : there.n > n ? t.late.version(there.n) : mine ? t.late[mine.what === "approve" ? "approved" : "changes"](person(mine.by).name) : null;
+  // What somebody has approved stays, and so does what has a version that they had not seen.
+  if (takes && there && [409, null].includes(status) && (there.good || there.n > n)) return { ok: false, problem: { text: there.good ? t.late.stays(person(there.versions.find((one) => one.n === there.good.n).decision.by).name) : t.late.more(there.n) } };
+  const late = takes || !there || ![409, null].includes(status) ? null : there.n > n ? t.late.version(there.n) : mine ? t.late[mine.what === "approve" ? "approved" : "changes"](person(mine.by).name) : null;
   if (late) return { ok: false, problem: { text: text && there.can.decide ? `${late} ${t.late.draft}` : late, newer: there.n > n } };
   if (code === "own_version") return { ok: false, problem: { text: t.notMine } };
   return { ok: false, problem: [403, 404].includes(status) ? { text: t.denied } : { text: status === null ? t.unsure : t.failed, again: true } };
@@ -290,7 +303,16 @@ decisions.subscribe(() => {
   if (!one || one === told) return draw();
   told = one;
   const here = item === one.key;
-  if (one.kind === "undone") tell(t.undone(one.title), "undone");
+  if (one.kind === "undone") tell((one.decision === "withdraw" ? t.stays : t.undone)(one.title), "undone");
+  // It is no longer anywhere: whoever had it in front goes back to the rest, and reads there what has happened.
+  if ((one.kind === "done" && one.decision === "withdraw") || one.problem?.gone) {
+    const done = one.kind === "done";
+    draft.set("", one.key);
+    list.items = list.items.filter(({ id }) => id !== one.key);
+    series = series.filter((id) => id !== one.key);
+    tell(done ? `${t.past.withdraw}: ${one.title}` : `${one.title}: ${one.problem.text}`, one.kind);
+    return here ? go({ item: null }, { instead: true }) : load();
+  }
   if (one.kind === "done") {
     draft.set("", one.key);
     if (here) { asked = null; settled = one.key; } else tell(`${t.past[one.decision]}: ${one.title}`, "done");
@@ -377,6 +399,7 @@ function uploading(of = null) {
       busy = "";
       if (status === 410 && again) { arrived = false; continue; }
       if (status === 201) return finish(() => good(f.kept(n, alone(of?.client ?? body.client))));
+      if (code === "withdrawn") { box.close(); tell(`${of.name}: ${t.late.withdrawn}`, "refused"); return go({ item: null }, { instead: true }); }
       if (status === 409 && of) return finish(null);
       unsure = status === null;
       return draw(status === null ? t.unsure : status === 422 && code !== "invalid_picture" ? f.wrong : [403, 404].includes(status) ? f.refused : t.failed);
@@ -523,7 +546,7 @@ const pass = (step) => { const from = series.indexOf(item); if (series.length > 
 layer.className = "ok-layer ok-work cam-layer";
 layer.setAttribute("aria-labelledby", "cam-title");
 layer.addEventListener("click", (event) => { if (event.target === layer && !resting(event)) close(); });
-layer.addEventListener("cancel", (event) => { if (event.target !== layer) return; event.preventDefault(); writing ? write(false) : close(); });
+layer.addEventListener("cancel", (event) => { if (event.target !== layer) return; event.preventDefault(); writing ? write(false) : taking ? take(false) : close(); });
 layer.addEventListener("keydown", (event) => {
   // A key that is not for the page behind.
   event.stopPropagation();

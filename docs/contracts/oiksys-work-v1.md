@@ -569,17 +569,25 @@ answer is a `200` with `"done": true`.
 **The application checks everything again,** as when a row is finished: the pass, the client, `revision` in the same write, and the permission as the last question, asked at that
 moment. It also checks its own rules, that the page does not know: in Campañas, whoever uploaded a version does not decide on it.
 
-The page says the same as when a row is finished, and tells apart two ways of being late:
+The page says the same as when a row is finished, and tells apart three ways of being late:
 
 | Answer | What the page says |
 |---|---|
 | `409` `newer_version` | «Ha llegado una versión nueva y no se ha enviado nada. Mírala antes de decidir.», and the row with the new one |
 | `409` `already_answered` | «Ya estaba decidido antes de tu respuesta». It does not say who: it may have been this person, in another window |
+| `409` `withdrawn` | «Lo ha retirado quien lo subió», and the row leaves the list |
 | Any other `409` | «Alguien lo ha cambiado antes», or «Ya no está en tu lista» |
 
 [Campañas](../../deploy/campaigns) offers it. The buttons are in [the piece in large](oiksys-frame-v1.md#a-piece-in-large), beside its picture. An answer waits six seconds there too, and can be taken back with its words.
 
-*Proved:* (T) the two answers with the real Campañas and the state of Inicio; a newer version, one already decided, the same press twice, whoever uploaded it and whoever loses the permission or the client meanwhile; an answer
+**What was withdrawn is nowhere.** An application may let whoever uploaded something by mistake withdraw it. From that moment none of its answers has it: neither the rows of Inicio, nor
+[the record of a client](#4-clientes), nor what it finds for the search, nor the [work email](oiksys-work-notices-v1.md). It says so only to whoever was already deciding on it and may
+still see that client, with that `409`. In Campañas, only the person who uploaded the piece and all its versions withdraws it, and only while none has been approved. The withdrawal and
+an approval are each one write: the first one stays, and the second reads what has happened. Its pictures are deleted in that same write. What is kept, as long as a piece,
+is which one it was, the names of its files, what was said of it, who withdrew it and when. No page shows it: root reads it on the server
+([the guide](../install.md#campañas-what-somebody-has-to-approve)).
+
+*Proved:* (T) the two answers with the real Campañas and the state of Inicio; a newer version, one already decided, one withdrawn, the same press twice, whoever uploaded it and whoever loses the permission or the client meanwhile; an answer
 that is not right; the picture that has not loaded, or is another one.
 
 ## 4. Clientes
