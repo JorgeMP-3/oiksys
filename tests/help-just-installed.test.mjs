@@ -39,7 +39,7 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(Object.keys(said)[0], "Tu primer día");
       assert.doesNotMatch(said["Tu primer día"], /Guía completa/);
       assert.match(said["Falta algo que deberías ver"], /puede que no tengas permiso para verlo\. Dátelo en Administración\./);
-      assert.match(said["Crear una página en Clientes"], /Quien tiene permiso para ver todas las páginas de clientes también verá la nueva/);
+      assert.match(said["Crear una página en Clientes"], /Quien tiene permiso para ver todas las páginas también verá la nueva/);
       for (const title of ["Tu primer día", "Qué hay en cada sitio", "Falta algo que deberías ver"]) assert.doesNotMatch(said[title], /herramienta/);
       assert.match(said["Instalarlo en tu ordenador"], /Chrome o Edge.*«Instalar».*Safari.*«Archivo».*«Añadir al Dock»/);
       assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregunta a|\{|null|undefined/);

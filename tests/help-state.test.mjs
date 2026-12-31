@@ -226,7 +226,7 @@ test("a company without the module of the problems is offered none: no answer se
 test("the answers use the words of each company, and nobody reads about what they do not have", () => {
   const names = { who: "Ana", clients: "Pacientes", all: "Menú", me: "tu nombre", mine: "Te toca", arrived: "Avisos" };
   const said = (has) => guidesFor({ guides: [], tools: {} }, new Set(has), names).flatMap((group) => group.items.flatMap((one) => [one.title, one.about, ...one.steps, one.open?.[0]])).join(" ");
-  const clinic = said(["problems", "search", "clients", "administration", "tools", "tool"]);
+  const clinic = said(["problems", "search", "clients", "can:clients", "blocks", "administration", "tools", "tool"]);
   assert.match(clinic, /Pacientes/);
   assert.doesNotMatch(clinic, /\{[a-z]+\}|\b(?:clientes?|piezas?|proyectos?|plane|leads?|gasto|concesionarios?)\b/i);
   assert.match(said(["keys", "connect_plane"]), /Plane/);
