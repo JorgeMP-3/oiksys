@@ -44,7 +44,7 @@ When somebody leaves the company, OikSys closes the first kind by itself. For th
 7. The search finds what is in it.
 8. Agents can use it: they read, and propose what a person accepts.
 
-On 31 December 2026 Citas meets seven, and it is the example for the rest. It lacks part of the fourth: it does not say who changed or cancelled an appointment by hand. Campañas lacks the eighth, because no agent reads it. The panel of adverts meets 1, 2, 3 and 5.
+On 31 December 2026 Citas meets all eight, and it is the example for the rest. Campañas lacks the eighth, because no agent reads it. The panel of adverts meets 1, 2, 3 and 5.
 
 ### What a program already does
 
