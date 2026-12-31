@@ -746,7 +746,9 @@ export class Proposals {
       return this.#end(row, { ...part, outcome: JSON.stringify(outcome ?? ["unknown"]) }, accepted ? "done" : "stopped", accepted ? null : part.reason);
     }
     if (!outcome && op && this.now() - row.decided < 2 * DAY) return this.db.run("UPDATE oiksys_proposal_parts SET next=$2 WHERE id=$1", [part.id, this.now() + Math.min(60_000, 1000 * 2 ** Math.min(part.tries, 6))]);
-    return this.#end(row, { ...part, outcome: JSON.stringify(outcome ?? Array(part.things).fill("unknown")) }, "stopped", part.reason);
+    // All of it was there: only its answer was lost, and nothing was left undone, whatever was lost after it.
+    const whole = outcome?.every(one => one === "done") ?? false;
+    return this.#end(row, { ...part, outcome: JSON.stringify(outcome ?? Array(part.things).fill("unknown")) }, whole ? "done" : "stopped", whole ? null : part.reason);
   }
   async #end(row, part, state, reason) {
     await this.db.tx(async tx => {

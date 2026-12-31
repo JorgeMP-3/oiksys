@@ -99,11 +99,13 @@ const inside = value => typeof value === "string" && value.length <= 200 && /^[A
 const toolName = value => typeof value === "string" && /^[A-Za-z0-9_.-]{1,128}$/.test(value) && !Object.hasOwn(Object.prototype, value);
 function outsideMcp(out) {
   const at = "servidor.mcp";
-  fields(out, at, ["programa", "place", "everybody", "sign_in", "actions", "steps"]);
+  fields(out, at, ["programa", "place", "everybody", "sign_in", "actions", "steps"], ["adds"]);
   check(plain(out.programa, 60) && !/oiksys|nexo/i.test(out.programa), at + ".programa");
   check(plain(out.place, 30), at + ".place");
+  check(!("adds" in out) || plain(out.adds, 200), at + ".adds");
   check(unique(out.everybody, word => plain(word, 40) && word === word.trim(), 12), at + ".everybody");
-  fields(out.sign_in, at + ".sign_in", ["authorize", "token", "scope", "answer"]);
+  fields(out.sign_in, at + ".sign_in", ["authorize", "token", "scope", "answer"], ["resource"]);
+  check(!("resource" in out.sign_in) || out.sign_in.resource === "name", at + ".sign_in.resource");
   check([out.sign_in.authorize, out.sign_in.token].every(path => typeof path === "string" && path.length <= 200 && /^(?:\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)+\/?$/.test(path)), at + ".sign_in");
   check(typeof out.sign_in.scope === "string" && /^[\x21-\x7e](?:[\x20-\x7e]{0,1998}[\x21-\x7e])?$/.test(out.sign_in.scope), at + ".sign_in.scope");
   fields(out.sign_in.answer, at + ".sign_in.answer", ["access"], ["refresh", "expires", "account", "name"]);
@@ -123,6 +125,29 @@ function companyBot(out) {
   check(plain(out.programa, 60) && !/oiksys|nexo/i.test(out.programa), at + ".programa");
   check(unique(out.steps, step => plain(step, 280), 6) && out.steps.length, at + ".steps");
 }
+/** An answer that is written for an agent (section 1, «An answer in prose»): the lines that the program writes, with a blank where each thing is. Gives the names of what is in a row.
+ *  Every line begins with something of the program, and between two blanks there is something of it too. If not, what a person typed could pass for one of its lines. */
+function prose(how, at) {
+  const pieces = one => one.split(/\{([a-z]*)\}/), names = one => pieces(one).filter((_, n) => n % 2).filter(Boolean);
+  const template = one => plain(one, 200) && one === one.trimEnd() && !/[{}]/.test(pieces(one).filter((_, n) => n % 2 === 0).join("")) && pieces(one)[0].trim().length >= 3
+    && pieces(one).slice(1, -1).every((part, n) => n % 2 === 0 || part !== "") && new Set(names(one)).size === names(one).length;
+  const templates = (values, least, most) => check(unique(values, template, most) && values.length >= least, at);
+  const starts = one => plain(one, 40) && one.length >= 3 && !/[{}]/.test(one);
+  if (object(how) && "quoted" in how) {
+    fields(how, at, ["row", "then", "quoted"], ["before", "also"]);
+    check(typeof how.quoted === "string" && /^[!-~]{1,4} ?$/.test(how.quoted) && unique(how.also ?? [], starts, 6), at);
+    templates(how.before ?? [], 0, 4);
+  } else {
+    fields(how, at, ["row", "then", "count"], ["more"]);
+    templates(how.count, 1, 4);
+    check(how.count.every(one => names(one).join() === "count") && (!("more" in how) || starts(how.more)), at);
+  }
+  templates(how.row, 1, 4);
+  templates(how.then, 1, 4);
+  const under = how.then.flatMap(names), all = [...names(how.row[0]), ...under];
+  check(how.row.every(one => names(one).join() === names(how.row[0]).join()) && new Set(all).size === all.length && !all.includes("text"), at);
+  return "quoted" in how ? [...all, "text"] : all;
+}
 /** How one operation is done: `find` turns the words of a person into a place, and then it is read or written there. */
 function recipe(m, op, fillers) {
   const at = "agent_operations.mcp", reads = op.tipo === "lectura", step = (one, name, required, optional) => {
@@ -134,13 +159,16 @@ function recipe(m, op, fillers) {
     return Object.values(one.say);
   };
   fields(op.mcp, at, ["find", reads ? "read" : "send"]);
-  step(op.mcp.find, "find", ["list", "id", "name"], []);
-  check([op.mcp.find.list, op.mcp.find.id, op.mcp.find.name].every(inside), at + ".find");
+  // In an answer in prose, each thing is one of its blanks.
+  const known = (one, name, paths) => { const blanks = "prose" in one ? prose(one.prose, at + "." + name + ".prose") : null; return paths.every(path => inside(path) && (!blanks || blanks.includes(path))); };
+  step(op.mcp.find, "find", ["list", "id", "name"], ["prose"]);
+  check(inside(op.mcp.find.list) && known(op.mcp.find, "find", [op.mcp.find.id, op.mcp.find.name]), at + ".find");
   // Without `sent` nobody knows that a message is there: the card is good, and each one ends as unknown.
   if (!reads) return check(["{id}", "{text}"].every(one => step(op.mcp.send, "send", [], ["sent"]).includes(one)) && (!("sent" in op.mcp.send) || inside(op.mcp.send.sent)), at + ".send");
   const { read } = op.mcp, row = op.output.fields;
-  check(step(read, "read", ["days", "list", "at", "fields"], ["more"]).includes("{id}"), at + ".read.say");
-  check(Number.isInteger(read.days) && read.days >= 1 && read.days <= 90 && [read.list, read.at].every(inside) && (!("more" in read) || inside(read.more)), at + ".read");
+  check(step(read, "read", ["days", "list", "at", "fields"], ["more", "prose"]).includes("{id}"), at + ".read.say");
+  check(Number.isInteger(read.days) && read.days >= 1 && read.days <= 90 && inside(read.list) && known(read, "read", [read.at]) && (!("more" in read) || inside(read.more) && !("prose" in read)), at + ".read");
+  check(object(read.fields) && known(read, "read", Object.values(read.fields)), at + ".read.fields");
   // What the program wrote is always text of others. The day, the hour, the place and the note are given by the way out.
   const own = ["date", "time", "note", "where"], given = Object.keys(row).filter(name => !own.includes(name));
   check(row.date?.type === "date" && row.time?.type === "time" && row.note?.type === "string" && row.note.nullable && !row.note.outside && row.note.maxLength >= 100

@@ -177,17 +177,16 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   /** How the company is registered in a provider with a page of its own. The others have none. */
   const registrationOf = (provider, what) => { if (!provider.page) return undefined; const one = pages.registrationOf(provider, what); if (!one) throw new Failure("registration_expired"); return one; };
   /**
-   * For a provider that gives another key each time that one is renewed. `work` gets the one that is kept then, one at a time for each connection, and the new one is on the disk before anybody has what
-   * came with it: cut in the middle, there is always one that opens. `same`, whether the connection is still the one that it was.
+   * For a provider that gives another key each time that one is renewed. `work` gets the one that is kept then, one at a time for each connection, and `write`, that puts the new one on the disk before
+   * anybody has what came with it: cut in the middle, there is always one that opens. `same`, whether the connection is still the one that it was.
    */
   const renewing = (one, same) => (work) => inTurn("key " + one.id, async () => {
     const lost = () => { throw new Failure("unreachable"); };
     if (!same()) lost();
     const kept = keep.keyOf(one);
     if (kept === null) throw new Failure("reconnect");
-    const { key, ...said } = await work(kept);
+    const said = await work(kept, (key) => { if (!same()) lost(); keep.renewed(one, key); });
     if (!same()) lost();
-    if (key) keep.renewed(one, key);
     return said;
   });
   /** Opens a mailbox for `work`. What was read is given only if it is still connected in the same way at the end. */

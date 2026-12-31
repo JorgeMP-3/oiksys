@@ -64,7 +64,8 @@ export function conversation({ address, access, signal, has = () => false, fetch
     const stop = async (code, undone) => { await response.body?.cancel().catch(() => {}); throw new Failure(code, { undone }); };
     if (response.status === 401) return stop("reconnect", true);
     if (response.status === 403) return stop("unreachable", true);
-    if (response.status === 429) return stop("try_later", true);
+    // Too many questions is not that nothing was done: somebody saw their message there after this answer (31 December 2026).
+    if (response.status === 429) return stop("try_later", false);
     // A redirection is another address, and nobody accepted it.
     if (!response.ok) return stop("unreachable", false);
     return response;

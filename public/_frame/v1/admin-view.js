@@ -32,7 +32,9 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   const listLabel = () => thingOf(state().permits, LIST)?.label ?? "";
   /** What a permission covers, inside the list «Clientes» of whoever has it. */
   const covers = ({ thing, value, limit }) => (limit?.kind === "all" ? A.limit.all(listLabel(), limit.clients.length) : scope(thing, value));
-  const says = (thing, actions, value, which = scope(thing, value)) => { const what = A.list(actions.map((action, i) => (i ? verb(thing, action).toLowerCase() : verb(thing, action)))); return which ? `${what}, ${which}` : what; };
+  // Inside a sentence only the first letter changes: a name that is in it keeps its capital.
+  const small = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+  const says = (thing, actions, value, which = scope(thing, value)) => { const what = A.list(actions.map((action, i) => (i ? small(verb(thing, action)) : verb(thing, action)))); return which ? `${what}, ${which}` : what; };
   const status = (one) => A.status[one.unsure ? "unknown" : one.status];
   const leads = (one, view, text = name(one)) => html`<a href=${admin.href(one.id, view)} @click=${(event) => { if (plain(event)) { event.preventDefault(); admin.go({ view, open: one.id }); } }}>${text}</a>`;
   /** Who can, when it is not whoever is looking. */
@@ -100,7 +102,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   /** Taking away goes back to the role; what the role gives is taken from this person alone. */
   function take(target, line, group) {
     const { permits } = state(), value = target.kind === "person" && group === "role" ? [] : null, whose = target.kind === "person" ? roleName(target.role) : "";
-    const stays = target.kind === "person" && group === "given" && (line.role === "*" || line.role.length) ? f.take.role(whose, says(line.thing, line.actions, line.role)) : f.take.own(A.list(line.actions.map((action) => verb(line.thing, action).toLowerCase())), (line.thing.tool ? "" : "en ") + line.thing.label, covers(line));
+    const stays = target.kind === "person" && group === "given" && (line.role === "*" || line.role.length) ? f.take.role(whose, says(line.thing, line.actions, line.role)) : f.take.own(A.list(line.actions.map((action) => small(verb(line.thing, action)))), (line.thing.tool ? "" : "en ") + line.thing.label, covers(line));
     const list = line.thing.id === LIST && group !== "taken", own = list && target.kind === "role" ? target.people.filter((one) => ownsList(permits, one.id)) : [], end = [list && !(target.kind === "person" && group === "given") && A.limit.none, own.length && A.limit.own(own.map(name))].filter(Boolean).join(" ");
     admin.ask("permit", { target, thing: line.thing.id, actions: line.actions, taking: group !== "taken", giving: group === "taken", changes: line.actions.map((action) => permitChange(permits, target, line.thing, action, value)), title: (group === "taken" ? p.giveBack : f.take.title)(line.thing.label, name(target)),
       text: group === "idle" ? (target.kind === "role" ? p.takeIdleRole : p.takeIdle) : group === "taken" ? p.gives(whose, says(line.thing, line.actions, line.role)) : [stays, target.kind === "role" && f.take.of(target.people.filter((one) => !own.includes(one)).map(name)), end].filter(Boolean).join(" ") });

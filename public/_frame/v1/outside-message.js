@@ -18,5 +18,6 @@ export function outsideMessage(list, words, changes, disabled) {
     ${list.state === "prepared" ? html`<label class="ok-field">${words.words}
       <textarea class="ok-input" rows="4" maxlength="2048" required ?disabled=${disabled} .value=${changes.draft(list)} @input=${write} ${wholeBox()}></textarea></label>`
       : html`<p class="ok-panel-text">${text}</p>`}
+    ${message.adds && list.state === "prepared" ? html`<p class="ok-quiet">${message.adds}</p>` : nothing}
   </section>`;
 }

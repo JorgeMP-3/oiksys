@@ -214,7 +214,8 @@ changes, so asking again is how it goes on after a cut. The program creates each
 | `unknown` | It was asked for, and nobody knows whether it is there |
 | `none` | It is not there. An empty `items` says that nothing of the part was begun |
 
-A part ends as `done`, or as `stopped` with a reason:
+A part ends as `done`, or as `stopped` with a reason. One of clients that was going to stop and is there whole, because only its answer was lost, ends as `done`, whatever
+was lost meanwhile (T, `tests/appointment-proposals.test.mjs`).
 
 - What does not depend on the change is asked again, further and further apart up to a minute, until 24 hours after the yes: Plane or the portal are
   down, an answer was lost, or a key has to be connected again. Meanwhile the part says `unavailable` or `no_key` (T).
@@ -303,7 +304,7 @@ a task that somebody had opened meanwhile (T).
 An agent calls `prepare_change` with that operation and e.g. `{"client":"Obrador Lumbre","date":"2030-01-15","time":"12:00"}`.
 The new date and time are in the company's zone, in YYYY-MM-DD and 24-hour HH:MM. Without an original date and time,
 Citas chooses the [next appointment](oiksys-app-reads-v1.md) at preparation. To name another upcoming appointment, give both
-`from_date` and `from_time`. A malformed slot (`invalid_slot`), a destination that has passed (`past_slot`), no match
+`from_date` and `from_time`. A slot that is malformed or, from 1.10.1, that the clock of the company skips that day (`invalid_slot`), a destination that has passed (`past_slot`), no match
 (`no_appointment`), two at that time (`ambiguous_slot`) or the same destination (`same_slot`) give 409 `refused`
 after the portal has checked the input and the client. This operation never makes or cancels an appointment.
 
@@ -317,7 +318,7 @@ or a recorded arrival since preparation stops the part with `appointment_moved`,
 `appointment_arrived`. Even a move to the proposed destination by someone else is a conflict.
 
 Since 1.4.2, if the proposed time is already occupied, the title warns the person that the appointments
-will coincide. The seal records whether the time was occupied and, from 1.10.0, by which ones, only as the first
+will coincide and, from 1.10.1, if they cannot see any of the ones there in Citas, of a client that they do not have or that is archived, that they cannot. The seal records whether the time was occupied and, from 1.10.0, by which ones, only as the first
 eight characters of each identifier: neither the agent nor the page gets it. No details of another appointment are
 copied and the agent gets no indication of a clash. If the time becomes occupied after preparation, or another one
 comes to a time that already had one, Citas stops with `slot_taken` before writing. One that leaves stops nothing. A fresh proposal lets the person choose whether to overlap,
@@ -340,7 +341,8 @@ If one of them is of a client that this person sees in Citas, it is not prepared
 so and asks. Which one it is, it says only if [its search](oiksys-agent-search-v1.md) gives it. Only if its person wants both it calls again with `both_at`, that same time: with another time in it, or without it, the answer is the same.
 Each refusal counts among the ones of the day, [as any other](#2-consent-and-preparation), so an agent does not go through the agenda by asking.
 If all of them are of clients that this person does not see, the agent is told nothing, with `both_at` or without it. In both cases the person reads
-in Inicio, in the `notes` that the agent never gets, that it will coincide with another one (T, `tests/appointment-making.test.mjs`).
+in Inicio, in the `notes` that the agent never gets, that it will coincide with another one and, from 1.10.1, whether it is one that they cannot see in Citas (T, `tests/appointment-making.test.mjs`).
+**After a yes the agent can learn that much:** if somebody takes a free time before it is written, it hears `slot_taken`, and if asking again is not `slot_busy`, that one is of a client that this person does not see. Never whose, nor what for, and only after a yes: nobody goes through the agenda so.
 
 `subject` is the day and the hour, with the year if it is not this one, and the item's title, what it is for. The seal has the day, the hour, what it is for, and [whether the time was occupied and by which ones](#moving-an-appointment).
 The passes, the order in which Citas asks and what stops it are the ones of moving: consent, writing agent, permission, client and `program_off`.

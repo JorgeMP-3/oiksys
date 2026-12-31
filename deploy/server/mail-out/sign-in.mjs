@@ -102,15 +102,19 @@ export function pageOf({ authorize, token, at = () => ({ authorize, token }), re
       const { key, scope, identity } = await keysFrom({ grant_type: "authorization_code", code, redirect_uri: back, code_verifier: verifier }, registration, signal, may), { has, extra } = givenOf(scope, what), account = accountOf(identity, registration, nonce);
       return { key, account: account?.address ?? null, id: account?.id ?? null, missing: [...has ? [] : [what], ...account ? [] : ["account"], ...key ? [] : ["lasting"]], extra };
     },
-    /** A key for now, from the one that is kept, and for how long it `lasts`, or zero. `key`: another one in its place, if the provider changes it, which has to be on the disk before this one is used. */
-    async renew({ registration, key, what, signal, may }) {
-      const said = await keysFrom({ grant_type: "refresh_token", refresh_token: key }, registration, signal, may);
+    /**
+     * A key for now, from the one that is kept, and for how long it `lasts`, or zero. `key`: another one in its place, if the provider changes it. It is given to `write` before anything else is looked
+     * at, also if this one is then refused: the one before may be of no use any more.
+     */
+    async renew({ registration, key, what, signal, may, write = () => {} }) {
+      const said = await keysFrom({ grant_type: "refresh_token", refresh_token: key }, registration, signal, may), next = said.key === key ? null : said.key;
+      if (next) write(next);
       const { has, extra } = givenOf(said.scope, what);
-      // They took this permission away there, and left another.
-      if (said.scope !== undefined && !has) throw new Failure("reconnect", { ended: true });
+      // They took this permission away there, and left another. With a registration for each thing, what a key can do is what the company allowed to that registration, and nobody's key is to blame.
+      if (said.scope !== undefined && !has) throw apart ? new Failure("registration_expired") : new Failure("reconnect", { ended: true });
       // The company has given more to its registration than what it is for. It is of everybody, and nobody's key is to blame.
       if (extra) throw new Failure("registration_expired");
-      return { access: said.access, lasts: said.lasts, key: said.key === key ? null : said.key };
+      return { access: said.access, lasts: said.lasts, key: next };
     },
     /** Whose the account of this key is now, `{ address, id }`, or null if the provider has no place that says it. */
     async who({ access, signal, may = () => true }) {

@@ -15,19 +15,21 @@ const whole = (value) => Number.isSafeInteger(value) && value >= 0, moment = (va
 const words = (value) => typeof value === "string" && value.trim() !== "";
 // A character that is not seen, or that turns the line round, could make a text say something else. What joins several emojis in one stays, as when it is sent.
 const UNSEEN = new RegExp(`(?!${JOINED.source})[\\p{Cc}\\p{Cf}]`, "gu"), clean = (value) => value.replace(UNSEEN, " ").trim(), lines = (value) => visible(value.replace(/[^\P{Cc}\n]/gu, " "));
+/** What will be written as it is, in one line: as the program that gets it draws it. A name keeps the gap, that says that it is not the one that it looks like. */
+const drawn = (value) => typed(value.replace(/\p{Cc}/gu, " "));
 /** A name of the program, and who it is here, for their face: `{ name, id, photo }`. */
 const whoOf = (one) => ({ name: clean(one.name), id: words(one.id) ? one.id : null, photo: words(one.photo?.src) ? one.photo : null });
 const invalid = () => { throw Object.assign(new Error("proposals_invalid"), { status: 502 }); };
 
 const arrival = (iso, timeZone, dateStyle) => iso && new Intl.DateTimeFormat("es-ES", { timeZone, dateStyle, timeStyle: "short" }).format(new Date(iso));
 /** Where a message goes in a program of outside, and the words that call everybody there. What was written in that program is only a name. */
-function messageOf({ program, from, account, place, where, everybody } = {}) {
-  if (![program, place, where].every(words) || account !== null && !words(account) || from !== undefined && !words(from) || !Array.isArray(everybody) || !everybody.every(words)) invalid();
+function messageOf({ program, from, account, place, where, everybody, adds } = {}) {
+  if (![program, place, where].every(words) || account !== null && !words(account) || [from, adds].some((one) => one !== undefined && !words(one)) || !Array.isArray(everybody) || !everybody.every(words)) invalid();
   // `from`: it leaves by the bot of the company, with that name, for somebody who works here.
-  return { ...(from === undefined ? {} : { from: clean(from) }), program: clean(program), account: account && clean(account), place: clean(place), where: clean(where), everybody };
+  return { ...(from === undefined ? {} : { from: clean(from) }), program: clean(program), account: account && clean(account), place: clean(place), where: clean(where), everybody, ...(adds === undefined ? {} : { adds }) };
 }
 /** The beginning of the words, for a list where many go to the same place. */
-const brief = (text, most = 48) => { const all = [...clean((text ?? "").replace(/\s+/g, " "))]; return all.length > most ? all.slice(0, most - 1).join("").replace(/[\s,;:]+\S*$/, "").replace(/\.$/, "") + "…" : all.join(""); };
+const brief = (text, most = 48) => { const all = [...drawn((text ?? "").replace(/\s+/g, " "))]; return all.length > most ? all.slice(0, most - 1).join("").replace(/[\s,;:]+\S*$/, "").replace(/\.$/, "") + "…" : all.join(""); };
 /** A letter without the line of its greeting, «Hola, Inés:», that is the same in all the ones for that person. */
 const ungreeted = (text) => text.replace(/^[^\n]{1,40}[:,]\s*\n\s*(?=\S)/u, "");
 const folded = (text) => text.normalize("NFKC").toLowerCase();
@@ -64,7 +66,7 @@ function partOf(part, waits, mail, timeZone) {
     || without !== null && !Array.isArray(without) || text !== null && typeof text !== "string"
     || (waits ? !client && !mail && !message && !letter || !items && !lost : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
   return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), ...(letter ? { letter } : {}), question: waits && part.question ? questionOf(part.question) : null, answer: words(part.answer?.label) && words(part.answer.from) ? { from: clean(part.answer.from), label: clean(part.answer.label), denies: part.answer.denies === true } : null, client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
-    items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, notes: one.notes?.map(clean) ?? [] })) ?? null,
+    items: items?.map((one) => ({ title: drawn(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, notes: one.notes?.map(clean) ?? [] })) ?? null,
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
 
@@ -149,10 +151,10 @@ export function changeRows(body, timeZone) {
     // One for each client, also when two have the same name, and an empty one for whoever is not in sight.
     const clients = [...new Map(parts.map(({ client }) => [client?.id, client?.name ?? ""])).values()], people = [...new Set(parts.flatMap(({ items }) => (items ?? []).flatMap(({ who }) => who.map(({ name }) => name))))];
     if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject)) || (message || letter) && all !== 1 || one.operation === "mail.write@1" && !letter || letter && letter.why !== "client" && !words(one.subject)) invalid();
-    const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply, subject = words(one.subject) ? clean(one.subject) : null;
+    const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply, subject = words(one.subject) ? drawn(one.subject) : null;
     const own = wordsIn(one.words, waits, parts, subject), due = parts[0].items?.[0].due ?? null;
     const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject, leaves, disabled, parts, all, made, good, words: own };
-    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits && parts[0].question ? T.question.label(parts[0].question.from) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
+    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && drawn(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits && parts[0].question ? T.question.label(parts[0].question.from) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
       context: message || letter ? lineFor(list) : (reply ? [lineFor(list), arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.when?.(due && dayOf(due)) ?? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },

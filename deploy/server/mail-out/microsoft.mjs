@@ -65,15 +65,15 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
   const markOf = ({ tenant, client }, what, key) => createHash("sha256").update(JSON.stringify([tenant, client, what, key])).digest("base64url");
   /**
    * An access for now. Each renewal gives another key, that takes the place of the one before: `renewing` does it with the one that is kept, one at a time for each connection, and
-   * writes the new one before it gives the access. Without it the key has just come, is not kept yet, and the new one is given back in `key`.
+   * its `write` puts the new one on the disk before it is known what it allows. Without it the key has just come, is not kept yet, and the new one is given back in `key`.
    * `fresh`, not the one of before.
    */
-  const accessOf = ({ key, registration, what, signal, may, renewing = (work) => work(key) }, fresh = false) => renewing(async (current) => {
+  const accessOf = ({ key, registration, what, signal, may, renewing = (work) => work(key) }, fresh = false) => renewing(async (current, write) => {
     for (const [mark, one] of held) if (one.until <= now()) held.delete(mark);
     const mark = markOf(registration, what, current), one = held.get(mark);
     if (one && !fresh) return { access: one.access, again: true };
     held.delete(mark);
-    const { access, lasts, key: next } = await page.renew({ registration, key: current, what, signal, may });
+    const { access, lasts, key: next } = await page.renew({ registration, key: current, what, signal, may, write });
     if (what === "read") held.set(markOf(registration, what, next ?? current), { access, until: now() + Math.min(lasts, HOUR) - EARLY });
     return { access, key: next };
   });

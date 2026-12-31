@@ -20518,7 +20518,8 @@
               } },
               "message": { "type": "object", "description": "Only for a program with an MCP of its own (oiksys.outside-mcp.v1), a personal part without a client. account and where were written in the program", "required": ["program", "account", "place", "where", "everybody"], "properties": {
                 "program": { "type": "string" }, "account": { "type": ["string", "null"] }, "place": { "type": "string", "description": "What a place is called there, as Canal" }, "where": { "type": "string" },
-                "everybody": { "type": "array", "items": { "type": "string" }, "description": "The words that call everybody in that place" }
+                "everybody": { "type": "array", "items": { "type": "string" }, "description": "The words that call everybody in that place" },
+                "adds": { "type": "string", "description": "What that program adds by itself to a message, in the words of its card. Not there if it adds nothing" }
               } },
               "client": { "type": ["object", "null"], "description": "null for a personal change, or when the person no longer has it, and then nothing else of it is said than how many things and what became of them", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
               "things": { "type": "integer", "minimum": 1 },

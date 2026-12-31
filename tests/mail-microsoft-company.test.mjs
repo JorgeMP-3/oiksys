@@ -270,6 +270,18 @@ test("what the company changes in Microsoft stops whoever it is for, and nobody 
   assert.deepEqual([await world.read(owner), (await world.me(owner)).state, await world.read(ada)], [["not_allowed", []], "connected", ["complete", [INFO + " Pregunta desde la web"]]]);
   there.apps.read.only = null;
   assert.deepEqual(await world.read(owner), ["complete", LETTERS], "put back in the list, she does not have to go in again");
+  // Another permission by mistake in the registration to read, and in the one to send. It is of everybody: nobody signs in again when it is put back.
+  await world.sign(owner, { use: "send" });
+  for (const wrong of [["Mail.ReadWrite"], ["Mail.Read", "Mail.ReadWrite"], ["User.Read"]]) {
+    const { allowed } = there.apps.read;
+    there.apps.read.allowed = wrong;
+    world.clock += 2 * HOUR;
+    assert.deepEqual([await world.read(owner), await world.read(owner)], [["registration_expired", []], ["registration_expired", []]], wrong.join(" "));
+    const { state, send, provider } = await world.me(owner);
+    assert.deepEqual([state, send, provider.stopped], ["connected", "connected", true]);
+    there.apps.read.allowed = allowed;
+    assert.deepEqual([await world.read(owner), (await world.me(owner)).provider.stopped], [["complete", LETTERS], false]);
+  }
   // Her sessions are ended there, as when somebody loses a computer.
   there.forget(HERS);
   world.clock += 2 * HOUR;

@@ -7,3 +7,8 @@ export class Failure extends Error {
   /** `ended`: the provider itself said that the key is of no use any more. */
   constructor(code, more = {}) { if (!FAILURES.includes(code)) throw Error("unknown failure " + code); super(code); Object.assign(this, { code, ...more }); }
 }
+/**
+ * The answers by HTTP with which a provider says that it did nothing with a letter. The list is closed: after any other, a 408 too, the letter may have left, and nobody
+ * is told that it did not.
+ */
+export const NOT_TAKEN = [400, 401, 403, 404, 413, 429];

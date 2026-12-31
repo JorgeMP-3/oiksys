@@ -2,11 +2,11 @@
 
 Marta asks her agent «¿Qué han dicho hoy en el canal de Obrador Lumbre?» and it answers, with her own account of the program where the company talks. She says «Contesta que el cartel está mañana», reads the channel and the words in Inicio, says yes, and the message is there once.
 
-**State** Built on 31 December 2026, and used whole in an invented company with Canales, an invented program, a browser and a real Claude Code. It has not been used with a real program: [what nobody knows yet](#9-what-nobody-knows-yet).
+**State** Built on 31 December 2026, and used whole in an invented company with Canales, an invented program, a browser and a real Claude Code. The same day the release brought [the card of Slack](#slack), used whole with an invented Slack: two people, one message, one of them taken away, and an answer laid out in another way. **It has not been used with a real program:** [what nobody knows yet](#9-what-nobody-knows-yet).
 
 | Piece | What it does | Where |
 |---|---|---|
-| **The card** | The [manifest](oiksys-modulo-v1.md) of the program, and nothing else: no code. The next program is another card | its package |
+| **The card** | The [manifest](oiksys-modulo-v1.md) of the program, and nothing else: no code. The next program is another card | its package. The one of Slack, `deploy/slack` |
 | **The way out** | The only one with the keys. It signs each person in, calls the actions that were accepted, and serves the page where an account is connected. It is also the application: [there is no other container](#7-how-it-is-installed) | `deploy/server/mcp-out` |
 | **The portal** | Who asks, whether they may, what their person sees and the yes | `src/app-reads.mjs`, `src/proposals.mjs` |
 | **The connector** | The tools that every agent already has: `list_app_reads`, `read_app`, `prepare_change` | `mcp/plane_mcp/tools/app_reads.py` |
@@ -41,8 +41,10 @@ The agent never speaks with the MCP of the program, and never reads what that MC
 | `programa` | The name that people read, up to 60 characters |
 | `place` | What a place is called there, for the label of a screen: «Canal», «Lista» |
 | `everybody` | The words that, written in a message, call everybody in that place. Up to 12, compared without capitals. Their person sees it before the yes |
+| `adds` | Only if the program adds something of its own to each message: one sentence that says what, up to 200 characters. Their person reads it before the yes |
 | `sign_in.authorize`, `.token` | Two addresses without their name, that [whoever installs accepts](#2-which-names-it-goes-to). The first one is opened by the browser of the person, and the second one is asked by the way out |
 | `sign_in.scope` | One text, exactly as the program wants it |
+| `sign_in.resource` | Only `"name"`, and only if the program calls itself by its name without the rest of the address. Then the keys are asked for `https://mcp.example`, and not for `https://mcp.example/mcp` ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) |
 | `sign_in.answer` | Where each thing is in what `token` answers, with dots if it is inside another one: `user.name`. `access` is needed. Without `refresh` and `expires` the key does not change. `account` says whose it is, and `name` how they are called there, or null |
 | `actions` | From 1 to 12, with the exact name that the program gives them. `words` is what whoever administers reads, and `writes` whether it changes something. **An action that is not here cannot be called,** whatever is accepted |
 | `steps` | From 1 to 6 sentences for whoever registers OikSys in the program |
@@ -93,9 +95,38 @@ It needs `acceso.por_cliente: false`, the action `leer`, a menu entry, and one p
 - `find` turns the words of a person into one place. It is the same in both operations, so what was read is where it is written.
 - `sent` is the field that only a good answer has, when a message is there: a moment or an identifier. **Without it in the answer, nobody knows whether the message left,** also if the program gave no error. A card may leave it out, and then all its messages end like that.
 - A question costs two calls to the program, and a message three: one to prepare it and two to send it. Entering and asking for the list of actions are apart.
-- **What a card needs to know of an answer** is where the list is (`list`), and in each row its `id`, its `name`, its moment (`at`, in seconds or ISO 8601 with its zone) and the text of each field. `more`, that may be missing, is the field that says that there is more. `days` is how far back it is given, and it is counted here. An answer is the `structuredContent` of the action, or the JSON of its only text. An answer that is prose for an agent is not read yet: [section 9](#9-what-nobody-knows-yet).
+- **What a card needs to know of an answer** is where the list is (`list`), and in each row its `id`, its `name`, its moment (`at`, in seconds or ISO 8601 with its zone) and the text of each field. `more`, that may be missing, is the field that says that there is more. `days` is how far back it is given, and it is counted here. An answer is the `structuredContent` of the action, or the JSON of its only text. If it is a text for an agent, [the card says how it is laid out](#an-answer-in-prose).
 
 **An action with `por_cliente: false` is personal,** and that is all that a card has to say for three things, that until now were written in the portal with the name of the mail: it has no client, its `text` is the one of its person, who can correct it with the yes, and **it is never asked for twice.** `mail.reply@1` already said it, so its consents stay as they are.
+
+### An answer in prose
+
+Some programs answer with a text that is written for an agent. Slack does. Then `list` is where that text is, and `prose`, in `find` or in `read`, says how its lines are. Each one is written as the program writes it, with a blank where each thing is: `{name}` is given with that name, and `{}` is passed over. `id`, `name`, `at` and `fields` are then names of blanks.
+
+```json
+"find": { "action": "slack_list_user_channels", "say": { "types": "public_channel,private_channel" }, "list": "result",
+  "prose": { "count": ["## My Channels (showing {count} of {} total)"], "row": ["### #{name}"], "then": ["- **ID:** {id}"], "more": "Pagination: More results available" },
+  "id": "id", "name": "name" },
+"read": { "action": "slack_read_channel", "say": { "channel_id": "{id}" }, "days": 7, "list": "messages",
+  "prose": { "before": ["Channel: #{} ({})"], "row": ["=== Message from {name} <{}> ({}) at {} ===", "=== Message from {name} ({}) at {} ==="], "then": ["Message TS: {at}"], "quoted": "> ", "also": ["Files: "] },
+  "at": "at", "fields": { "name": "name", "text": "text" } }
+```
+
+| Field | Rule |
+|---|---|
+| `row` | From 1 to 4 ways of writing the line where a row begins, all with the same names |
+| `then` | From 1 to 4 lines that are always right under it |
+| `quoted` | The mark that the program puts before **every** line that somebody typed. What is behind it is `text` |
+| `before`, `also` | Only with `quoted`: the lines that may be above the first row, and how the other lines of the program begin, that are kept in `text` |
+| `count` | Without `quoted`: the first line, that says how many rows there are |
+| `more` | Only with `count`: how the line begins that says that there are more places. Then only a whole name says which one: with less it is `several` |
+
+**What a person typed must never pass for a line of the program:** a message that pretends to be of another person, or the topic of a channel that pretends to be another channel. So the program has to say which is which, in one of two ways, and a card needs one of them:
+
+- With `quoted`, a line without the mark that is not one of the known ones makes the whole answer `unreachable`. It is the same if the program stops putting the mark.
+- With `count`, one row more or less than the program says makes the whole answer `unreachable`.
+
+A line is looked at from its end, because a name is at its beginning and what the program adds comes after it. Nothing is a regular expression, so a card cannot make the way out slow. What is not laid out like this is not read, and nobody guesses. The log of the way out says then, once, how the first twelve lines are laid out, for whoever corrects the card: `{"not_understood": "slack_read_channel", "layout": ["=== Message by xxx xxxxx (x00xxx) ==="]}`. Only the words that the card already has are left in it.
 
 ## 2. Which names it goes to
 
@@ -123,7 +154,7 @@ So a return that somebody else began, that was begun in another browser, or that
 - **Each person connects their own.** An account that somebody else of OikSys has connected is `account_taken`. Nobody connects one for another person, and neither does whoever administers. If the card says where the account comes (`account`) and the answer does not have it, it is `refused`: two people could have the same one.
 - **If OikSys is registered again meanwhile,** the return is `sign_in_over`, and a key that was being renewed is not kept. With another `client_id` nobody is connected any more.
 - **The keys are in the way out,** in `/var/lib/oiksys-keys/<application>`, that no copy takes, with AES-256-GCM. Each file is tied to the accepted addresses, the connection and the person. They are in no answer, log, database or page, and neither the portal nor an agent ever has them.
-- A key that ends is renewed when it is needed, one request at a time for each person, and the new one is on the disk before it is used. The renewal has 8 seconds of its own: if the question that needed it gives up before, the new key is kept all the same. If the program refuses to renew it, it is `reconnect`, and it is not insisted on.
+- A key that ends is renewed when it is needed, one request at a time for each person, and the new one is on the disk before it is used. The renewal has 8 seconds of its own: if the question that needed it gives up before, the new key is kept all the same. If the program refuses to renew it, it is `reconnect`, and it is not insisted on. A program that says that it cannot now (429, 5xx, or a passing error inside a 200, as `ratelimited` or `internal_error`) has not refused: the connection stays and it is `unreachable`.
 - A connection lasts one year. It ends before if its person disconnects it, loses the permission, leaves, or has all their agents ended.
 - Disconnecting erases the key here. The page says where it is taken away there too.
 
@@ -184,6 +215,7 @@ It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part,
 ```
 
 - `account` is how the person is called there, or null: «tu cuenta de Canales». `account` and `where` were written in the program: they are shown as such, isolated in their direction, and never as words of OikSys.
+- `adds` is there if the card has it: «Slack añade debajo una línea que dice que se ha enviado con OikSys.»
 - `everybody` is there to look for in the words **as they are being written:** if one is in them, the person reads before the yes that it calls everybody in that place.
 - The yes is `{id, decision: "approve", seen, text}`, and `everybody: true` too when the words call everybody. Without it, 409 `calls_everybody` and nothing happens. So a page that did not say it cannot send it.
 - Six seconds to take it back, `begins_at`, `undo`, `discard` and `read`, as in every list.
@@ -196,7 +228,7 @@ It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part,
 | It did not leave | `none` | `reconnect`, `not_connected`, `action_closed`, `changed` (the place is called another way or is not theirs any more), `program_off`, `access`, `try_later`, `unavailable`, `refused` (the way out says that it is not good any more, and the portal does not find why) |
 | **Nobody knows** | `unknown` | `interrupted` |
 
-- It did not leave when it stopped before that line on the disk, or when the program did not let the request in: HTTP 401, 403 or 429. **Any other thing is that nobody knows:** a cut, a slow answer, a 500, an action that says that it failed, any JSON-RPC error, or an answer that does not say what a good one says. The official SDK answers -32602 also after running the action, when what it gives back is not as it had said.
+- It did not leave when it stopped before that line on the disk, or when the program did not let the request in: HTTP 401 or 403. **Any other thing is that nobody knows:** a cut, a slow answer, a 429, a 500, an action that says that it failed, any JSON-RPC error, or an answer that does not say what a good one says. The official SDK answers -32602 also after running the action, when what it gives back is not as it had said. And [somebody saw their messages in Slack](https://github.com/slackapi/slack-skills-plugin/issues/251) after each 429 that it answered: Slack could not repeat it, and a person who is told that it did not leave sends it twice.
 - **It is never sent again,** not even after a restart: the portal asks once, and from then on it only asks for the receipt. The receipt has the part, the person, the moment and the result, no word of the message, and lasts 400 days.
 - It is in the record of what its person's agents have done, with the yes and how it ended, and only that person has it: [what is only of its person](oiksys-agent-reads-v1.md#what-is-only-of-its-person). So is that the agent read there. Neither the place nor the words are in it.
 
@@ -264,9 +296,27 @@ The switch for everybody is the one that there is: `agent_program.<application>`
 
 ## 9. What nobody knows yet
 
-- **How a real program writes what it answers.** Canales answers with JSON in one text, and Slack does not say what it does in its public pages. With prose instead of fields, a card will need a way to find each thing in a text, and that is not built. The day of the first real one its card is adjusted, and perhaps this section.
+- **How a real program writes what it answers,** until somebody connects one. [What is known of Slack](#slack) comes from its public pages and from what others have published of its answers. The day of the first real one its card is adjusted, and perhaps this section.
 - **Registering by itself** (dynamic registration, RFC 7591), that ClickUp needs, is not built. It will be another way of filling in `…/registration`, and the rest does not change: PKCE is always sent, and a registration without a secret is only one field less.
 - Whether a program gives a different text for the same action depending on who asks. If it did, the action would close again and again, and the card could not be used.
+
+### Slack
+
+Its card is `deploy/slack`, and [the guide](../install.md#slack) says how it is installed. Read on 31 December 2026:
+
+| What | Where it comes from |
+|---|---|
+| One address, `https://mcp.slack.com/mcp`, only for an application of the same workspace or of its Marketplace, that has the MCP turned on. No dynamic registration | [Its MCP](https://docs.slack.dev/ai/slack-mcp-server) |
+| It signs in at `slack.com/oauth/v2_user/authorize` and `slack.com/api/oauth.v2.user.access`, with S256 and the secret in the body, and calls itself `https://mcp.slack.com` | [Its metadata](https://mcp.slack.com/.well-known/oauth-protected-resource) |
+| The key answer has `ok`, and an error comes inside a 200. With rotation, a key lasts 12 hours and each renewal gives another one | [Rotation](https://docs.slack.dev/authentication/using-token-rotation), [the method](https://docs.slack.dev/reference/methods/oauth.v2.user.access) |
+| Reading a channel needs `channels:history` or `groups:history`, listing the own ones `channels:read` or `groups:read`, and writing `chat:write`. Searching needs more, and the card does not search | [Its scopes](https://docs.slack.dev/ai/slack-mcp-server#oauth-scopes) |
+| It answers in natural language, and asks nothing of its own before a message leaves: that is left to each program | [Its announcement](https://docs.slack.dev/changelog/2026/02/17/slack-mcp) |
+| **How that text is laid out.** Not in its pages. From what two other projects read of the true server and published in December 2026 | Others |
+| It adds a line under each message, «Sent using» and the application. It cannot be turned off. It does not write in a channel shared with another company | [Its tracker](https://github.com/slackapi/slack-skills-plugin/issues/25), [and here](https://github.com/slackapi/slack-skills-plugin/issues/33) |
+
+**Not known without a workspace:** whether the layout is still that one, how it writes a private channel, a file, a bot or a channel where nobody has written, how that line reads in Spanish, and whether a free workspace always lets an application in. Slack does not say that it needs a paid plan, nor that it does not.
+
+`test-support/invented-slack.mjs` does what this table says, and refuses what Slack says that it refuses.
 
 ## 10. What it does not protect from
 

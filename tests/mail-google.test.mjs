@@ -272,10 +272,10 @@ test("a letter that did not go out is told from one that nobody knows about", as
   there.policy.send = "block";
   await failsWith(one.send(key, MESSAGE), "not_allowed", { undone: true });
   there.policy.send = "allow";
-  for (const [fault, code] of [[401, "not_allowed"], [403, "not_allowed"], [429, "try_later"], [400, "unreachable"], [{ error: { code: -32021, message: "x" } }, "needs_confirmation"]]) { there.faults.send_message = fault; await failsWith(one.send(key, MESSAGE), code, { undone: true }); }
+  for (const [fault, code] of [[401, "not_allowed"], [403, "not_allowed"], [429, "try_later"], [400, "unreachable"], [404, "unreachable"], [413, "unreachable"], [{ error: { code: -32021, message: "x" } }, "needs_confirmation"]]) { there.faults.send_message = fault; await failsWith(one.send(key, MESSAGE), code, { undone: true }); }
   assert.deepEqual(there.sent, []);
   // Google keeps quiet about these: it may have gone out, and nobody says that it did not.
-  for (const fault of [500, { error: { code: -32603, message: "x" } }, { result: { isError: true, content: [{ type: "text", text: "Something went wrong" }] } }, { result: {} }, { result: { structuredContent: {} } }]) { there.faults.send_message = fault; await failsWith(one.send(key, MESSAGE), "unreachable", { undone: false }).catch((error) => { throw Object.assign(error, { message: JSON.stringify(fault) + " " + error.message }); }); }
+  for (const fault of [408, 409, 421, 499, 500, { error: { code: -32603, message: "x" } }, { result: { isError: true, content: [{ type: "text", text: "Something went wrong" }] } }, { result: {} }, { result: { structuredContent: {} } }]) { there.faults.send_message = fault; await failsWith(one.send(key, MESSAGE), "unreachable", { undone: false }).catch((error) => { throw Object.assign(error, { message: JSON.stringify(fault) + " " + error.message }); }); }
   there.faults.send_message = "cut";
   await failsWith(one.send(key, MESSAGE), "unreachable", { undone: false });
   assert.equal(there.sent.length, 1, "this one did go out");
