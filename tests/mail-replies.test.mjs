@@ -176,6 +176,16 @@ test("a lost acceptance is unknown forever and repeated approvals never submit a
   assert.equal(keep.claim(id, member.id, "again"), false);
   assert.equal((await approve(one)).status, 404);
   assert.equal(smtp.received.length, 1);
+  // The same if the server takes the letter whole and then says that it does not, for now or for ever.
+  smtp.cut = false;
+  for (const said of ["421 4.4.2 timeout", "451 4.3.0 try again later", "554 5.7.1 refused"]) {
+    smtp.after = said;
+    assert.equal((await prepare({ text: said })).status, 200);
+    const next = (await list()).find(({ state }) => state === "prepared");
+    assert.equal((await approve(next, said)).status, 200);
+    assert.deepEqual((await result(next.id)).outcome, ["unknown"], said);
+  }
+  assert.equal(smtp.received.length, 4);
 });
 
 test("a reply cannot leave after the letter, connection or permission changes, even during DATA", async t => {

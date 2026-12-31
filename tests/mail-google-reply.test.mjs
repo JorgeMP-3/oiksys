@@ -95,4 +95,9 @@ test("what Google did not do ends as not sent, and what nobody knows is never se
   const calls = there.calls.filter(({ name }) => name === "send_message").length;
   assert.equal((await approve(one, "Second")).status, 404);
   assert.equal(there.calls.filter(({ name }) => name === "send_message").length, calls);
+  // It says that it got tired of waiting for a letter that it may have taken.
+  there.faults.send_message = 408;
+  one = await waiting("Third");
+  assert.equal((await approve(one, "Third")).status, 200);
+  assert.deepEqual([(await result(one.id)).outcome, keep.outcome(await partOf(one), member.id)], [["unknown"], "unknown"]);
 });

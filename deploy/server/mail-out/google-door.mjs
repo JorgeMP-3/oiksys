@@ -1,7 +1,7 @@
 // The door that Google has made for agents, in Gmail (docs/contracts/oiksys-mail-v1.md, «Google»): an MCP without sessions, where each call says everything again. Google may answer a call
 // with a question for the person whose mail it is. That question is given to whoever called, and it is never answered here.
 import { messageOf, textOf } from "../mcp-out/client.mjs";
-import { Failure } from "./failure.mjs";
+import { Failure, NOT_TAKEN } from "./failure.mjs";
 
 export const VERSION = "2026-07-28";
 const MOST = 2 * 1024 * 1024, ABOUT = "io.modelcontextprotocol/", FIELD = "approval_choice";
@@ -53,7 +53,7 @@ export function doorOf({ address, fetchImpl = fetch }) {
       // The key was renewed a moment ago, so it is not to blame: the company does not allow it, or its registration is not of an agent. Gmail also says 403 to too many questions.
       if (status === 401 || status === 403) no(/rate limit|quota/i.test(await textOf(response, 65536).catch(() => "")) ? "try_later" : "not_allowed", { undone: true });
       // A redirection is another address, and nobody accepted it.
-      if (!response.ok) no("unreachable", { undone: status >= 400 && status < 500 });
+      if (!response.ok) no("unreachable", { undone: NOT_TAKEN.includes(status) });
       const { id: whose, error, result } = await messageOf(response, id, MOST);
       if (whose !== id) no("unreachable");
       // It asks for something that this program said that it can do. Nothing was done.
