@@ -9,6 +9,7 @@ import { claimed } from "./characters.mjs";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
 import { letterNow, WRITE } from "./first-letter.mjs";
 import { LETTERS, REPLY } from "./mail-reply.mjs";
+import { corrected, ownWords, sealed, textOf, titleOf } from "./own-words.mjs";
 import { personalOf, wordsOf } from "./personal-change.mjs";
 import { personCalled } from "./person-called.mjs";
 import { photosOf } from "./photos.mjs";
@@ -50,8 +51,9 @@ const unordered = value => (Array.isArray(value) ? value.map(one => JSON.stringi
  * `project` and with `does`, whether they may do this change there. It writes in `named` each client that is named. One that does not
  * exist, one that this person does not have and a name of two are the same answer. In `asked` it leaves each person that is named, with
  * the clients named beside them and `set`, to write their identifier once they are looked for, or null: it is nobody that can be.
+ * `own`: the title and the text are the ones of its person, and are read as everything that somebody writes.
  */
-function resolve(fields, given, clients, named, asked, at = "") {
+function resolve(fields, given, clients, named, asked, { at = "", own = null } = {}) {
   if (!given || typeof given !== "object" || Array.isArray(given)) fail(400, "invalid_request", { field: at || "input" });
   const wrong = name => fail(400, "invalid_request", { field: at + name });
   for (const name of Object.keys(given)) if (!Object.hasOwn(fields, name)) wrong(name);
@@ -67,7 +69,9 @@ function resolve(fields, given, clients, named, asked, at = "") {
       beside.push(client);
       return client;
     };
-    if (spec.type === "string") { try { out[name] = plain(value, spec.maxLength, "") || wrong(name); } catch { wrong(name); } }
+    if (own && name === "title") out[name] = titleOf(own.title, value, name);
+    else if (own && name === "text") { const said = textOf(own.text, value); if (said !== null) out[name] = said; }
+    else if (spec.type === "string") { try { out[name] = plain(value, spec.maxLength, "") || wrong(name); } catch { wrong(name); } }
     else if (spec.type === "date") out[name] = realDay(value) ? value : wrong(name);
     else if (spec.type === "client") {
       if (!text(value, 200) || /[\p{Cc}\p{Cf}]/u.test(value)) wrong(name);
@@ -83,7 +87,7 @@ function resolve(fields, given, clients, named, asked, at = "") {
       people.push({ name: value, clients: beside, set: id => { out[name] = id; } });
     } else {
       if (!Array.isArray(value) || !value.length || value.length > spec.maxItems) wrong(name);
-      out[name] = value.map((one, n) => resolve(spec.fields, one, clients, named, asked, `${at}${name}.${n}.`));
+      out[name] = value.map((one, n) => resolve(spec.fields, one, clients, named, asked, { at: `${at}${name}.${n}.` }));
     }
   }
   asked.push(...people);
@@ -103,7 +107,7 @@ function preparedOf(body, op, named, people) {
       && (!people.length || list(part.people, 20, id => people.some(one => one.id === id && one.client === part.client.id)))
       && named.get(part.client.id)?.does && object(part.do, 8192) && list(part.items, 1000, item) && part.items.length
       && (part.text === null || typeof part.text === "string" && part.text.length <= 65536) && list(part.without, 200, one => left(one, part.items.length)))
-    || !body.parts.length) unavailable();
+    || !body.parts.length || ownWords(op) && !sealed(body)) unavailable();
   if (body.parts.reduce((all, part) => all + part.items.length, 0) > op.maxItems) fail(409, "refused", { reason: "too_many" });
   return body;
 }
@@ -300,7 +304,7 @@ export class Proposals {
       await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         grant = await this.allowed(tx, given, op, undefined, op.id === REPLY || op.id === WRITE && Boolean(given.input?.ref));
-        input = personal ? personal.input(given.input) : resolve(op.input, given.input, await this.clients(tx, person, op), named, asked);
+        input = personal ? personal.input(given.input) : resolve(op.input, given.input, await this.clients(tx, person, op), named, asked, { own: ownWords(op) });
         programVersion = await requireProgram(tx, op.dueno);
         // It is one that this person sees, so saying what it lacks tells them nothing new.
         for (const one of named.values()) if (op.leaves && !one.project) fail(409, "refused", { reason: "no_project", client: one.name });
@@ -432,7 +436,7 @@ export class Proposals {
     const faces = await this.#faces(tx, [...texts.values()].flatMap(words => words?.items?.flatMap(item => item.people ?? []) ?? []));
     const itemOf = ({ people, who, ...item }) => ({ ...item, who: who.map((name, n) => ({ name, ...faces.get(people?.[n]) ?? { id: null, photo: null } })) });
     const shown = { id: row.id, operation: row.operation, purpose: op?.purpose ?? null, program: row.program, verified: Boolean(one?.verified) && one.program === row.program,
-      at: iso(row.made), state: row.result, leaves: op?.leaves ? op.program : null, undo: op?.undo ?? false,
+      at: iso(row.made), state: row.result, leaves: op?.leaves ? op.program : null, undo: op?.undo ?? false, ...(waits && ownWords(op) ? { words: ownWords(op) } : {}),
       ...(waits ? {} : { yes_at: iso(row.decided), begins_at: iso(row.decided + this.hold) }),
       parts: parts.map(part => {
         const client = clients.get(part.client_id), words = texts.get(part.id), outcome = part.outcome ? JSON.parse(part.outcome) : null;
@@ -521,7 +525,15 @@ export class Proposals {
         // The text and the yes commit together. Undo leaves this exact text on the screen.
         await tx.run("UPDATE oiksys_proposal_parts SET shown=$2, seals=$3 WHERE proposal_id=$1",
           [row.id, JSON.stringify({ ...was, text, own }), JSON.stringify([{ ...seal, text, ...(titled ? { subject } : {}) }])]);
-      } else if (editing) invalid();
+      } else if (editing) {
+        const most = ownWords(op);
+        // Both or neither. A page of before does not let them be corrected, and then they are as they were read.
+        if (!most || !titled || everybody) invalid();
+        const [part] = await tx.query("SELECT shown, seals FROM oiksys_proposal_parts WHERE proposal_id=$1", [row.id]), words = { title: titleOf(most.title, input.subject), text: textOf(most.text, input.text) };
+        const now = corrected({ shown: JSON.parse(part.shown), seals: JSON.parse(part.seals) }, words, row.decided === null);
+        await tx.run("UPDATE oiksys_proposals SET subject=$2 WHERE id=$1", [row.id, words.title]);
+        await tx.run("UPDATE oiksys_proposal_parts SET shown=$2, seals=$3 WHERE proposal_id=$1", [row.id, JSON.stringify(now.shown), JSON.stringify(now.seals)]);
+      }
       await requireProgram(tx, op.dueno);
       this.reads.check({ given: identity(row) });
       await tx.run("UPDATE oiksys_proposals SET result='approved', decided=$2 WHERE id=$1", [row.id, this.now()]);

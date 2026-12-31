@@ -13250,8 +13250,8 @@
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "oneOf": [
           { "type": "object", "additionalProperties": false, "required": ["id", "decision", "seen"],
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "approve" }, "seen": { "type": "string", "description": "The one of the list that was on the screen" },
-              "text": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Required only for a personal change, as mail.reply. The full final words as the person left them" },
-              "subject": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Required only for mail.write, one line as the person left it" },
+              "text": { "type": "string", "maxLength": 2048, "description": "Required for a personal change, as mail.reply: the full final words as the person left them. Of a list with words, the text as they left it, together with subject, and empty for none" },
+              "subject": { "type": "string", "minLength": 1, "maxLength": 255, "description": "One line as the person left it. Required for mail.write, 200 at most. Of a list with words, its title, together with text" },
               "everybody": { "const": true, "description": "The person has read that these words call everybody in that place. Without it, 409 calls_everybody" } } },
           { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["undo", "discard", "read"] } } }
@@ -20460,6 +20460,7 @@
           "yes_at": { "type": "string", "format": "date-time", "description": "After the yes: when it was. What is missing is tried until 24 hours later" },
           "begins_at": { "type": "string", "format": "date-time", "description": "After the yes: until then nothing has been asked for, and undo takes the yes back" },
           "disabled": { "const": true, "description": "Only while it waits for a yes and the company has its program turned off for agents" },
+          "words": { "type": "object", "additionalProperties": false, "required": ["title", "text"], "description": "Only while it waits for a yes, of a change whose title and text its person can correct: the most characters of each one", "properties": { "title": { "type": "integer", "minimum": 1 }, "text": { "type": "integer", "minimum": 1 } } },
           "parts": { "type": "array", "minItems": 1, "items": {
             "type": "object", "required": ["client", "things", "items", "text", "without"], "properties": {
               "reply": { "type": "object", "description": "Only for mail.reply, a personal part without a client", "required": ["from", "to", "check", "received_at", "ready"], "properties": {

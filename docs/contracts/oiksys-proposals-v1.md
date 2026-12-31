@@ -4,7 +4,7 @@ A connected agent can leave a change **prepared** in any program that declares i
 everything that is going to be done and says yes **once**. OikSys then does it, piece by piece, and finishes what
 was cut without asking again. An agent never says yes, by any way.
 
-**State:** Tareas 1.11.1 offers copying a piece with its steps, [saying when it was already copied](#the-same-copy-again), and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment), and 1.10.0, [making one](#making-an-appointment). (T) marks what a test proves, in
+**State:** Tareas 1.11.1 offers copying a piece with its steps, [saying when it was already copied](#the-same-copy-again), and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over); 1.16.0, [giving somebody a new one](#giving-somebody-a-task). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment), and 1.10.0, [making one](#making-an-appointment). (T) marks what a test proves, in
 `tests/proposals-company.test.mjs` unless another one is named.
 
 ## 1. The card
@@ -136,7 +136,7 @@ If somebody is called another way, or another person comes to look the same, a l
 |---|---|
 | 400 `invalid_request`, with `field` | The input is not the one of the card. `field` says where: `copies.0.due` |
 | 404 `not_found` | The consent is not there, or a client or a person that was named is of nobody, of two or out of the reach of this person. It never says which. A person, only once the limits and the rest of the change have been looked at |
-| 409 `refused`, with `reason` | It cannot be done like that, and the clients were right. `no_project` and `no_permission`, with the `client`, that this person sees, and `too_many` are of the portal. Tareas has `no_kinds` and `kinds_unreadable`, when the company [has not said its kinds of piece](oiksys-plane-tasks-v1.md#the-kinds-of-piece) or the file cannot be read, `not_theirs`, of a task of somebody else or that is not there, `same_client`, `repeated`, `is_over`, `only_inside`, `shared`, `cannot_receive`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
+| 409 `refused`, with `reason` | It cannot be done like that, and the clients were right. `no_project` and `no_permission`, with the `client`, that this person sees, and `too_many` are of the portal. Tareas has `no_kinds` and `kinds_unreadable`, when the company [has not said its kinds of piece](oiksys-plane-tasks-v1.md#the-kinds-of-piece) or the file cannot be read, `not_theirs`, of a task of somebody else or that is not there, `same_title`, when [another open one is called the same](#giving-somebody-a-task), `same_client`, `repeated`, `is_over`, `only_inside`, `shared`, `cannot_receive`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
 | 409 `already_proposed` | The same change waits for a yes, or is being done, also with its clients or tasks in another order |
 | 409 `program_off` | The company has the program [turned off for agents](oiksys-app-reads-v1.md#company-switches). Only for whoever could do it: the permission, the client and the consent are looked at first (T) |
 | 429 `proposal_limit`, with `reason` | A list waits for 24 hours, and there is an end to how many. `waiting_agent`: ten of this connection wait for a yes. `waiting`: fifteen of this person, of all their agents. Both with the number in `waiting`, and deciding one makes room. `day`: this connection has prepared forty today, or all of the person eighty, or it is the limit of the ones that a program refuses. `one_at_a_time`: another one of this person is being prepared at this moment. It is of the person themselves, so their agent tells them which one it is |
@@ -175,6 +175,18 @@ An `undo` and the first part cannot both win (T, `tests/proposals-tasks.test.mjs
 What is not done 24 hours after `yes_at` stops.
 
 Only for [a personal change](#a-personal-change) the approval also requires `text`, the complete reviewed message, and for a [new letter](oiksys-mail-v1.md#writing-first) `subject` too. If it has one of the words of `message.everybody` it needs `everybody: true` too, or it is 409 `calls_everybody`. The server stores them in the displayed part and its seal in the approval transaction, with whether they are still the ones that the agent prepared, for [its agent](oiksys-agent-home-v1.md#which-one-it-is). A reply or a letter prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
+
+### Words that its person can correct
+
+A change of a client has it too when its card is of **one** thing, `maxItems: 1`, with a `title` and a `text` among its input: today, [giving somebody a task](#giving-somebody-a-task).
+Nothing else in the card says so, so a portal from before reads the same card. While that list waits it has `words`, `{"title", "text"}`: how long each one may be, as in the input of the card.
+
+- The yes may carry `subject`, the title, and `text`, **both or neither**. Without them, what is done is what the agent prepared. An empty `text` is none. The title is one line, neither of them has a character that is not seen, and what does not fit is 400.
+  Any other change with one of the two is 400.
+- They are saved in the transaction of the yes, in the subject, in what is shown and in the `seal`, whose `title` and `text` have to be the ones that were read when it was prepared: a program that puts others there prepares nothing.
+  So what is done is what its person left written, and the way out compares it with that.
+- For whom, for which client and by when are not corrected here: they are of the agent's input, and to change one its person says no and asks again.
+- If one of the two changed, [its agent](oiksys-agent-home-v1.md#which-one-it-is) hears that it is done and for whom, and not the words (T, `tests/give-a-task.test.mjs`, `tests/agent-home.test.mjs`).
 
 ## 4. Doing it
 
@@ -325,6 +337,37 @@ It stops with `past_slot` if its time has passed, and with `slot_taken` if someb
 The new appointment is called as its part and noted by whoever said yes. It is saved in one SQLite transaction with a receipt like the one of moving.
 Asking again for the same part makes nothing, also if somebody has cancelled it, moved it or marked the arrival meanwhile (T, `tests/appointment-making.test.mjs`,
 `tests/appointments-application.test.mjs`).
+
+### Giving somebody a task
+
+From 1.16.0, [`plane-tasks.give@1`](../../deploy/plane-tasks/oiksys-modulo.json) needs `plane-tasks:crear` and its own consent, off at first. The other cards of Tareas are the same ones, so nobody loses the consent that they gave
+for finishing, handing over or copying, and none of those is good for this. An agent calls `prepare_change` with that operation and e.g.
+`{"client": "Cocinas Brizal", "to": "Luis", "title": "Enviar el presupuesto", "due": "2030-01-18"}`: one task, for one person, for each yes. `due` and `text`, without any format, are only there if they were said.
+It creates a task of Plane like any other, with the account of whoever says yes. Neither its state nor its labels are chosen.
+
+It says what is wrong in this order, so that nothing that it says of a task depends on the name of a person:
+
+| It is not prepared | When |
+|---|---|
+| 404 `not_found` | The client is not there, is not theirs, or they may not create tasks in it: the three are the same. And, last of all, a name of nobody, [as in any list](#2-consent-and-preparation) |
+| `outside` | Whoever asks is not in that project of Plane, or only looks at it |
+| `same_title` | That project has an open task with that name already, that whoever asks sees there. Accents, capitals, spaces, a character that is not seen and the point at the end do not count. The agent says so and asks. Only if its person wants both it calls again with `same_title`, **that same title**: with another one in it, or without it, the answer is the same |
+| `cannot_receive` | The person has not connected their account, is not in that project of Plane or only looks at it, or does not reach the client in Tareas. It is looked at when everything else is right |
+
+Each refusal counts among the ones of the day, so an agent does not go through the names of the tasks or the people by asking.
+If there was another one with that name, its person reads it in `notes`, that the agent never gets: «Ya hay otra tarea abierta con ese nombre. Si dices que sí, habrá dos.»
+
+The `seal` has `title`, `text`, `due`, `to`, who receives it, `people`, with their account, `by`, the account of whoever asked, and `same`, which open ones had that name already.
+[The title and the text can be corrected](#words-that-its-person-can-correct) with the yes.
+
+**Two yeses for the same make one task.** Just before creating it Tareas reads that project again, one task at a time for each project. It stops with `same_title` if there is an open one with that name that is not in `same`: another list of the
+same person, the one of somebody else at the same moment, or one that somebody wrote in Plane by hand. If one with that name has left and nobody knows yet whether it is there, it waits until that is known.
+With an account that is not `by`, `changed`; and if whoever was going to receive it no longer can, `cannot_receive`. In all of them nothing is created (T, `tests/give-a-task.test.mjs`).
+
+The task has the `external_id` of its part, so an answer that is lost, a cut or an older copy of Tareas put back never makes a second one: it is looked for by it first. If Plane says that it is there without the person who was going to have it, it is `differs`.
+Whoever receives it is in the same request that creates it, and Plane tells nobody of that: they find it in Inicio, like any other of theirs.
+
+*Not covered:* a task that somebody writes in Plane by hand in the moment between that last reading and the creation. Then there are two, as there would be without OikSys.
 
 ## 5. What is kept
 

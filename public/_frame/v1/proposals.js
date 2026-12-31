@@ -5,14 +5,13 @@ import { button, closeButton, icon, problemLine } from "./work-controls.js";
 import { firstLetter } from "./first-letter.js";
 import { mailReply, replyResult } from "./mail-reply.js";
 import { outsideMessage } from "./outside-message.js";
+import { ownWords } from "./own-words.js";
 import { momentOf } from "./clients-context.js";
 import { longDay, namedDay } from "./work-dates.js";
 import { agentFace, face, logo } from "./faces.js";
-import { apartIn, callsIn, whyOf } from "./proposals-model.js";
+import { apartIn, callsIn, dayOf, whyOf } from "./proposals-model.js";
 import T, { kindOf, letterKind, messageKind } from "./es-proposals.js";
 
-// The day is part of what they say yes to: also its year, when it is not this one.
-const dayOf = (due) => { const year = due.slice(0, 4); return longDay(due) + (year === String(new Date().getFullYear()) ? "" : ` de ${year}`); };
 const said = (one, program) => (typeof one === "function" ? one(program) : one);
 const monthOf = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UTC" });
 const DAY = 86_400_000;
@@ -59,7 +58,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
   }
 
   /** Everything of one client. `list` is the whole one, and `others` what the rest of the clients would have. `reads`: nothing has begun, and what would be done is read. */
-  function sheet(parts, list, { reads: waits, going, others, logoOf }) {
+  function sheet(parts, list, { reads: waits, going, others, logoOf, off }) {
     const kind = kindOf(list.operation), [{ client, text, without }] = parts, rows = rowsOf(parts), things = parts.reduce((n, one) => n + one.things, 0), made = parts.reduce((n, one) => n + one.made, 0), whole = !waits && made === things && parts.every(({ state, outcome }) => state === "done" && outcome?.every((what) => what === "done"));
     const days = new Set(rows.map(({ item }) => item.due)), [due] = days.size === 1 ? days : [null], alike = others.filter((one) => one.length === rows.length), piece = rows[0]?.item.title;
     const apart = (n, of) => alike.map((one) => of(one[n].item)), changed = (n) => apart(n, (item) => item.due).some((day) => day !== rows[n].item.due), marked = (what, is) => (is ? html`<mark class="ok-apart">${what}</mark>` : what);
@@ -67,7 +66,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
     const many = T.many(things, kind.things(things)), said_ = !waits ? kind.made(made, things) : due ? html`${many}, ${marked(`para ${dayOf(due)}`, changed(0))}` : kind.app ? "" : html`${many}${days.size === 1 ? html`, ${marked(T.noDay.toLowerCase(), changed(0))}` : nothing}`;
     return html`<section class="ok-changes-sheet" data-state=${waits ? "prepared" : whole ? "done" : stopped ? "stopped" : "waiting"}>
       <header>${client ? logo({ name: client.name, logo: logoOf(client) }) : html`<span class="ok-changes-empty" aria-hidden="true"></span>`}<div><h3>${client ? html`<bdi>${client.name}</bdi>` : kind.app ?? T.hidden}</h3>${said_ === "" ? nothing : html`<p>${said_}</p>`}</div>${due ? leaf(due) : nothing}</header>
-      ${rows.length ? html`<ol>${rows.map((one, i) => {
+      ${list.words ? ownWords(list, kind, changes, off) : rows.length ? html`<ol>${rows.map((one, i) => {
         const { item, gone, n } = one, how = waits ? null : stands(one, list, going), names = item.who.map(({ name }) => name), alone = gone.map(({ name }) => T.without.person(name)).join(". ");
         const about = [
           names.length ? (kind.to ? kind.to(T.list(names)) : T.list(names)) : kind.each || kind.app ? "" : html`<em>${T.nobody}.</em>`,
@@ -75,7 +74,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
         ].filter(Boolean), line = how?.hint ? how.hint : about.map((what, at) => html`${at ? (names.length || at > 1 || !alone ? " · " : " ") : ""}${what}`);
         return html`<li data-state=${how?.state ?? nothing}>${signOf(one, kind)}<div>${titleOf(item.title, n || kind.each ? piece : "", apart(i, (other) => other.title))}${about.length || how?.hint ? html`<small>${line}</small>` : nothing}${waits ? item.notes.map((note) => html`<small><em>${note}</em></small>`) : nothing}</div>${how ? html`<span class="ok-changes-how">${how.state === "done" ? icon("check") : nothing}${how.word}</span>` : nothing}</li>`;
       })}</ol>` : nothing}
-      ${waits && text ? html`<p class="ok-changes-text">${compared(text, alike.map(([{ part }]) => part.text ?? ""))}</p>` : nothing}
+      ${waits && text && !list.words ? html`<p class="ok-changes-text">${compared(text, alike.map(([{ part }]) => part.text ?? ""))}</p>` : nothing}
       ${waits && rest.length ? html`<div class="ok-changes-left"><h4>${kind.compares ? T.without.name : T.without.other}</h4><ul>${rest.map((one) => html`<li>${T.without[one.kind](one.name ?? one.count)}</li>`)}</ul></div>` : nothing}
       ${stopped ? html`<p class="ok-changes-why">${whyOf(list.operation, stopped.reason, list)}</p>` : nothing}
     </section>`;
@@ -99,10 +98,11 @@ export function changesView({ changes, me = null, timeZone, close }) {
   /** The title, and the line of who under it, as the list is now. */
   function saying(row, { held, waits, going, lacks }) {
     const { list } = row, { state, all, made, good, leaves } = list, kind = kindOf(list.operation), where = T.where(leaves), yes = list.yes ? momentOf(list.yes, Date.now(), timeZone) : "";
-    if (waits) return [row.title, kind.asks(all, where), `${row.proposal.program} · ${momentOf(row.at, Date.now(), timeZone)}`];
+    // While its title is being corrected below, it is said only there.
+    if (waits) return [list.words ? kind.title(null, [row.client?.name ?? ""], all, list.parts[0].items[0].who.map(({ name }) => name)) : row.title, kind.asks(all, where), `${row.proposal.program} · ${momentOf(row.at, Date.now(), timeZone)}`];
     if (held) return [row.title, T.held, T.soon];
     if (state === "approved") { const why = going?.reason; return [kind.doing(made, all, where), why ? (T.waits[why] ?? T.waits.unavailable)(leaves ?? kind.app) : row.title, why ? (T.meanwhile[why] ?? T.meanwhile.unavailable)(until(list.yes)) : T.accepted(yes)]; }
-    return good ? [kind.done(all, where), row.title, T.both(yes)] : [kind.part(made, all), lacks.said || row.title, T.accepted(yes)];
+    return good ? [kind.done(all, where), row.title, T.both(yes)] : [kind.part(made, all, list.parts[0].outcome?.[0]), lacks.said || row.title, T.accepted(yes)];
   }
   function panel(row, view, { logoOf = () => null, later = nothing } = {}) {
     const { list } = row, { state, all, leaves, parts, disabled: off } = list, kind = kindOf(list.operation), waits = state === "prepared", held = changes.holds(row), doing = changes.busy(row.key), problem = changes.problem(row.key);
@@ -122,9 +122,8 @@ export function changesView({ changes, me = null, timeZone, close }) {
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${title}</bdi></h2>
       <div class="ok-changes-by">${agentFace(me, "l")}<p role="status"><b>${who}</b><small>${small}</small></p></div>
       ${note ? html`<p class="ok-changes-note">${note}</p>` : nothing}
-      <div class="ok-changes-sheets">${sheets.map((those, i) => sheet(those, list, { reads, going, others: compares ? rows.filter((_, n) => n !== i) : [], logoOf }))}</div>
-      ${wrong}
-      <footer class="ok-changes-foot">${buttons === nothing ? nothing : html`<div class="ok-changes-do">${buttons}</div>`}${about ? html`<p>${about}</p>` : nothing}</footer>
+      <div class="ok-changes-sheets">${sheets.map((those, i) => sheet(those, list, { reads, off: doing || off, going, others: compares ? rows.filter((_, n) => n !== i) : [], logoOf }))}</div>
+      <footer class="ok-changes-foot">${wrong}${buttons === nothing ? nothing : html`<div class="ok-changes-do">${buttons}</div>`}${about ? html`<p>${about}</p>` : nothing}</footer>
     </article>`;
   }
   /** The reply to a letter, a new one and the message for a program of outside are written here, so they stay on paper. */

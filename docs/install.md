@@ -936,6 +936,11 @@ in **Mi perfil**: it is a line of its own, and starts off. Ask «Apunta una cita
 If that hour already has another one that the person sees, the agent says so and asks whether they want both. Check the client, the day, the hour
 and what it is for in **Inicio**. Only «Apuntar la cita» there [makes it](contracts/oiksys-proposals-v1.md#making-an-appointment).
 
+**Giving somebody a task.** Update Tareas to 1.16.0 or later. Give the person **Agentes → Editar** and «Crear y copiar tareas» in Tareas. Whoever will have the task needs to see Tareas of that client,
+to be in its project of Plane and to have connected their account. On a connection that can write, allow «Preparar una tarea nueva para otra persona» in **Mi perfil**: it is a line of its own, and starts off.
+Ask «Ponle a Luis una tarea en Cocinas Brizal: enviar el presupuesto, para el viernes». If that client already has an open one with that name, the agent says so and asks. Check the person, the client, the day and the words in **Inicio**,
+where the title and the text can be corrected. Only «Poner la tarea» there [creates it in Plane](contracts/oiksys-proposals-v1.md#giving-somebody-a-task), under that person's name. OikSys does not take it back afterwards: it is deleted in Plane.
+
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that
 agent is refused, and so is renewing its access. To come back, the person pastes the same line again. In the one of

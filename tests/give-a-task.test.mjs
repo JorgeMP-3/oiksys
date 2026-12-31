@@ -1,0 +1,192 @@
+// Giving somebody a task with one yes (docs/contracts/oiksys-proposals-v1.md, «Giving somebody a task»): the agent of Mateo prepares it, he reads in Inicio
+// what, for whom, for which client and by when, corrects the words if he wants, and it is in Plane once, made by him. The portal, Tareas, its way out and
+// an invented Plane are the real ones of an installation.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { agency, at, GIVE, grant, people, projects, stranger, workshop } from "../test-support/agency.mjs";
+import { bookshop, cafe, companyWithTasks, memberThere, ownerThere } from "../test-support/company-with-tasks.mjs";
+import { task, uuid } from "../test-support/invented-plane.mjs";
+
+const start = await companyWithTasks({ after: (fn) => test.after(fn) }), limit = { timeout: 120_000 };
+const LIST = "/api/bff/v1/proposals", B = "Cubiertas Benimar", ended = ({ state }) => state === "ended";
+const outcomes = (one) => one.parts.map(({ state, reason, outcome }) => [state, reason, outcome]);
+
+/** The agency with both of them connected to Plane. `give(more)`: what the agent of Mateo is answered when it prepares one for Lucía. `yes(words)`: he says yes to the last one, with these words or as it is. */
+async function open(t, options = {}) {
+  const all = await agency(t, start, options), { company, member, owner, agent, lists, connect } = all, { plane } = company;
+  const hers = await connect(owner, people[0]);
+  const give = async (more = {}, who = agent) => {
+    const { status, body } = await company.prepare(who, { client: B, to: "Lucía Roble", title: "Enviar el presupuesto", due: "2027-01-08", ...more }, GIVE);
+    return status === 200 ? body : [status, body.error?.code, body.reason ?? body.field ?? null].filter(Boolean).join(" ");
+  };
+  const waits = async (who = member) => (await lists(who)).findLast(({ state }) => state === "prepared");
+  const yes = async ({ title, text, ...more } = {}, one = null, who = member) => { const it = one ?? await waits(who); return (await who.api(LIST, "POST", { id: it.id, decision: "approve", seen: it.seen, ...(title === undefined ? {} : { subject: title }), ...(text === undefined ? {} : { text }), ...more })).status; };
+  const over = async (one, who = member) => { for (const end = Date.now() + 60_000; ;) { const it = (await lists(who)).find(({ id }) => id === one.id); if (ended(it)) return it; if (Date.now() > end) assert.fail(JSON.stringify(it)); await new Promise((go) => setTimeout(go, 60)); } };
+  const read = async () => { for (const one of (await lists()).filter(ended)) assert.equal((await member.api(LIST, "POST", { id: one.id, decision: "read" })).status, 200); };
+  const sent = () => plane.asked.filter(({ method }) => method !== "GET");
+  return { ...all, hers, plane, give, waits, yes, over, read, sent };
+}
+
+test("a task for somebody else is read whole, corrected and made once, in the name of whoever says yes", limit, async (t) => {
+  const { company, owner, member, b, agent, give, waits, yes, over, made, sent, lists } = await open(t);
+  const { changes } = (await company.listReads(agent)).body, card = changes.find(({ id }) => id === GIVE);
+  assert.deepEqual([card.app, Object.keys(card.input)], ["Tareas", ["client", "to", "title", "due", "text", "same_title"]]);
+  // By part of the names, as a person says them. The agent hears of nobody.
+  assert.deepEqual({ ...await give({ client: "Benimar", to: "lucia", text: "Con el alero nuevo.\nY sin la chapa." }), until: null },
+    { result: "prepared", operation: GIVE, subject: "Enviar el presupuesto", things: 1, until: null, clients: [{ name: B, things: 1, without: false }] });
+  assert.equal(sent().length, 0, "preparing changes nothing");
+  const one = await waits(), [part] = one.parts;
+  assert.deepEqual([one.words, one.leaves, one.undo, part.client, part.text, part.items], [{ title: 255, text: 500 }, "Plane", false, { id: b, name: B }, "Con el alero nuevo.\nY sin la chapa.",
+    [{ title: "Enviar el presupuesto", who: [{ name: "Lucía Roble", id: owner.id, photo: null }], due: "2027-01-08", labels: [] }]]);
+  assert.deepEqual([await lists(owner), (await owner.api(LIST, "POST", { id: one.id, decision: "approve", seen: one.seen })).status], [[], 404]);
+  // What is made has the words that he leaves, and what is a sign for a page is only a sign.
+  const both = await Promise.all([1, 2].map(() => yes({ title: "Enviar el presupuesto <b>final</b> & firmarlo", text: "Con el alero.\n\n<i>Sin</i> la chapa." }, one)));
+  assert.deepEqual(both.sort(), [200, 404]);
+  const it = await over(one);
+  assert.deepEqual([outcomes(it), it.words, it.subject], [[["done", null, ["done"]]], undefined, "Enviar el presupuesto <b>final</b> & firmarlo"]);
+  const [task_, ...more] = made(cafe);
+  assert.deepEqual([more, task_.created_by, task_.assignees, task_.name, task_.target_date, task_.description_html, task_.labels],
+    [[], memberThere, [ownerThere], "Enviar el presupuesto <b>final</b> & firmarlo", "2027-01-08", "<p>Con el alero.</p><p></p><p>&lt;i&gt;Sin&lt;/i&gt; la chapa.</p>", []]);
+  assert.deepEqual(sent().map(({ method, key }) => [method, key]), [["POST", "plane_api_mateo"]]);
+  // She has it as any other of hers, and it is not one of his.
+  const list = async (who) => (await who.api("/api/tareas/v1/lista")).body.items.map(({ title, due }) => [title, due]);
+  assert.deepEqual([(await list(owner)).filter(([title]) => title.startsWith("Enviar")), (await list(member)).filter(([title]) => title.startsWith("Enviar"))], [[["Enviar el presupuesto <b>final</b> & firmarlo", "2027-01-08"]], []]);
+  const log = await company.db.query("SELECT event, receiver_id FROM oiksys_proposal_log WHERE operation=$1 AND part_id IS NOT NULL", [GIVE]);
+  assert.deepEqual(log.map(({ event, receiver_id: id }) => [event, id]), [["done", owner.id]]);
+  assert.equal((await member.api(LIST, "POST", { id: it.id, decision: "read" })).status, 200);
+  assert.deepEqual((await company.db.query("SELECT body, shown, seals, people FROM oiksys_proposal_parts")).flatMap(Object.values).filter(Boolean), [], "no words are kept");
+});
+
+test("what cannot be is said before anything waits, the person last, and of what he does not see nothing", limit, async (t) => {
+  const { company, owner, member, a, b, hers, plane, give, waits, set, sent } = await open(t), closed = task(90, { name: "Enviar el presupuesto", state: "Hecha", assignees: [ownerThere] });
+  plane.projects[cafe].tasks.push(closed, task(91, { name: "en\u200bviar  el PRESUPUÉSTO.", assignees: [ownerThere] }));
+  // One that is open there, of whoever it is, and that he sees in Plane. With the person who cannot have it, the same.
+  assert.deepEqual([await give(), await give({ to: "Nadie Conocido" }), await give({ same_title: "Otra cosa" })], Array(3).fill("409 refused same_title"));
+  plane.projects[cafe].tasks.at(-1).archived = true;
+  assert.equal((await give()).result, "prepared", "one that Plane does not show him is as if there was none");
+  plane.projects[cafe].tasks.at(-1).archived = false;
+  assert.deepEqual([await give({ client: "Obrador Inventado", title: "Otra" }), await give({ to: "Nadie Conocido", title: "Otra" }), await give({ to: "Mateo Lino", title: "Otra" })], Array(3).fill("404 not_found"));
+  // Only he can want both, and he reads that there is another one.
+  assert.equal((await give({ same_title: "Enviar el presupuesto", title: "Enviar el presupuesto", due: null })).result, "prepared");
+  const two = await waits();
+  assert.deepEqual([two.parts[0].items[0].notes, two.parts[0].items[0].due], [["Ya hay otra tarea abierta con ese nombre. Si dices que sí, habrá dos."], null]);
+  // What is not as the card says.
+  assert.deepEqual([await give({ title: "Dos\nlíneas" }), await give({ title: " " }), await give({ title: "x".repeat(256) }), await give({ text: "x".repeat(501) }), await give({ due: "2027-02-30" }), await give({ state: "Hecha" }), await give({ title: undefined })],
+    ["title", "title", "title", "text", "due", "state", "title"].map((field) => "400 invalid_request " + field));
+  // She sees that client and cannot be given anything there: out of its project in Plane, or without her account.
+  plane.projects[cafe].left = [ownerThere];
+  assert.equal(await give({ title: "Otra" }), "409 refused cannot_receive");
+  plane.projects[cafe].left = [memberThere];
+  assert.equal(await give({ title: "Otra" }), "409 refused outside");
+  plane.projects[cafe].left = [];
+  // Where he may not create, that he sees, it is said. And of a client that she does not see, she is nobody.
+  await set([grant(member.id, [a], "crear")]);
+  assert.equal(await give({ title: "Otra" }), "409 refused no_permission");
+  await set([grant(member.id, "*", "crear"), grant(owner.id, [a])]);
+  assert.equal(await give({ title: "Otra" }), "404 not_found");
+  assert.deepEqual([sent().length, Boolean(hers), Boolean(b), Boolean(company)], [0, true, true, true]);
+});
+
+test("two that wait for the same make one, and another one with that name that nobody had read about stops it", limit, async (t) => {
+  const { plane, give, waits, yes, over, made, read, member, lists } = await open(t);
+  assert.equal((await give()).result, "prepared");
+  assert.equal(await give(), "409 already_proposed");
+  assert.equal((await give({ due: "2027-01-09" })).result, "prepared");
+  // Both yeses at once. The first one reaches Plane, that takes its time and says nothing.
+  let first = true;
+  plane.fault = ({ method }) => { if (method !== "POST" || !first) return null; first = false; return "lost"; };
+  const some = await lists();
+  assert.deepEqual(await Promise.all(some.map((one) => yes({}, one))), [200, 200]);
+  const ends = await Promise.all(some.map((one) => over(one)));
+  assert.deepEqual(ends.map(outcomes).sort(), [[["done", null, ["done"]]], [["stopped", "same_title", ["none"]]]]);
+  assert.equal(made(cafe).length, 1);
+  await read();
+  // He corrects the title, and with the new one there is another that he had not read about.
+  plane.projects[cafe].tasks.push(task(92, { name: "Llamar al perito", assignees: [ownerThere] }));
+  assert.equal((await give({ title: "Pedir la chapa" })).result, "prepared");
+  const it = await waits();
+  assert.equal(await yes({ title: "Llamar al perito", text: "" }), 200);
+  assert.deepEqual([outcomes(await over(it)), made(cafe).length], [[["stopped", "same_title", ["none"]]], 1]);
+  await read();
+  // One that was there when he read it does not stop it, and there are two.
+  assert.equal((await give({ title: "Llamar al perito", same_title: "llamar al perito" })).result, "prepared");
+  const both = await waits();
+  assert.equal(await yes(), 200);
+  assert.deepEqual([outcomes(await over(both)), made(cafe).length, Boolean(member)], [[["done", null, ["done"]]], 2, true]);
+});
+
+test("two people who say yes at the same moment to the same task make one", limit, async (t) => {
+  const { company, owner, member, hers, plane, give, waits, yes, over, made, connect, set } = await open(t);
+  // A third one, of the team, who both can give it to.
+  const { status } = await company.prepare(hers, { client: B, to: "Mateo Lino", title: "Medir la terraza" }, GIVE);
+  assert.equal((await give({ title: "Medir la terraza", due: null })).result, "prepared");
+  assert.equal(status, 200);
+  plane.before = async ({ method }) => { if (method === "POST") await new Promise((go) => setTimeout(go, 400)); };
+  const [mine, theirs] = [await waits(member), await waits(owner)];
+  assert.deepEqual(await Promise.all([yes({}, mine, member), yes({}, theirs, owner)]), [200, 200]);
+  const ends = await Promise.all([over(mine, member), over(theirs, owner)]);
+  assert.deepEqual(ends.map(outcomes).sort(), [[["done", null, ["done"]]], [["stopped", "same_title", ["none"]]]]);
+  assert.deepEqual([made(cafe).length, Boolean(connect && set)], [1, true]);
+});
+
+test("an answer that is lost, a cut and Tareas put back from an older copy make it once, and it is said", limit, async (t) => {
+  const { company, plane, give, waits, yes, over, made, read, sent } = await open(t), { written } = company;
+  const done = [[["done", null, ["done"]]]][0], one = async (title, way) => { assert.equal((await give({ title })).result, "prepared"); const it = await waits(); way(); assert.equal(await yes({}, it), 200); const last = await over(it); plane.fault = () => null; plane.after = () => {}; await read(); return outcomes(last); };
+  // Plane saves it and nobody hears it.
+  let times = 0;
+  assert.deepEqual(await one("Primera", () => { plane.fault = ({ method }) => (method === "POST" && !times++ ? "lost" : null); }), done);
+  // It is cut before it leaves.
+  let cuts = 0;
+  assert.deepEqual(await one("Segunda", () => { plane.fault = ({ query }) => (query.includes("state__group") && !cuts++ ? 503 : null); }), done);
+  // What Tareas had written down is not there any more, and the answer neither.
+  let back = 0;
+  assert.deepEqual(await one("Tercera", () => { plane.fault = ({ method }) => { if (method !== "POST" || back++) return null; setTimeout(() => { for (const table of ["creations", "parts", "pieces"]) written.exec("DELETE FROM " + table); }, 200); return "lost"; }; }), done);
+  assert.deepEqual([made(cafe).map(({ name }) => name), sent().length], [["Primera", "Segunda", "Tercera"], 3]);
+  // Plane says no to it: nothing is there, and that is known.
+  assert.deepEqual(await one("Cuarta", () => { plane.fault = ({ method }) => (method === "POST" ? 400 : null); }), [["stopped", "refused", ["none"]]]);
+  assert.equal(made(cafe).length, 3);
+});
+
+test("what changes between the reading and the yes stops it, and nothing is made", { timeout: 200_000 }, async (t) => {
+  const { company, wire, owner, member, a, plane, give, waits, yes, over, made, read, set, lists } = await open(t);
+  /** Something happens when it is about to be done. */
+  const meanwhile = async (change, back) => {
+    assert.equal((await give()).result, "prepared");
+    const it = await waits();
+    let once = true;
+    wire.gateway = async (url, options) => { if (url.endsWith("/aprobada") && once) { once = false; await change(); } return fetch(url, options); };
+    assert.equal(await yes({}, it), 200);
+    const last = await over(it);
+    wire.gateway = undefined;
+    await back(); await read();
+    return outcomes(last)[0];
+  };
+  // She loses the client, or leaves the project in Plane only.
+  assert.deepEqual(await meanwhile(() => set([grant(owner.id, [a])]), () => set([grant(owner.id, "*")])), ["stopped", "cannot_receive", ["none"]]);
+  assert.deepEqual(await meanwhile(() => { plane.projects[cafe].left = [ownerThere]; }, () => { plane.projects[cafe].left = []; }), ["stopped", "cannot_receive", ["none"]]);
+  // He may not create there any more.
+  assert.deepEqual(await meanwhile(() => set([grant(member.id, [a], "crear")]), () => set([grant(member.id, "*", "crear")])), ["stopped", "client", ["none"]]);
+  // Somebody makes one by hand with the same name.
+  assert.deepEqual(await meanwhile(() => { plane.projects[cafe].tasks.push(task(93, { name: "Enviar el presupuesto" })); }, () => { plane.projects[cafe].tasks.pop(); }), ["stopped", "same_title", ["none"]]);
+  // With another account in the middle it would not be made by who he was.
+  plane.projects[cafe].members[stranger] = 15;
+  assert.deepEqual(await meanwhile(async () => {
+    assert.equal((await owner.api("/api/tareas/_key/people/" + member.id, "PUT", { account: "iria@example.test" })).status, 200);
+    assert.equal((await member.api("/api/tareas/_key/me", "PUT", { key: "plane_api_iria" })).status, 200);
+  }, () => {}), ["stopped", "changed", ["none"]]);
+  assert.deepEqual([made(cafe), await lists(), Boolean(company)], [[], [], true]);
+});
+
+test("only the title and the text of one's own are corrected, both or none, and nothing that is not seen goes in", limit, async (t) => {
+  const { company, agent, give, waits, yes, over, made, member } = await open(t, { projects: projects() });
+  assert.equal((await give()).result, "prepared");
+  const it = await waits(), post = async (more) => (await member.api(LIST, "POST", { id: it.id, decision: "approve", seen: it.seen, ...more })).status;
+  assert.deepEqual([await post({ text: "Solo el texto" }), await post({ subject: "Solo el título" }), await post({ subject: "", text: "" }), await post({ subject: "Dos\nlíneas", text: "" }), await post({ subject: "x".repeat(256), text: "" }), await post({ subject: "Bien", text: "x".repeat(501) }), await post({ subject: "Bien\u202emal", text: "" }), await post({ subject: "Bien", text: "", everybody: true })], Array(8).fill(400));
+  assert.deepEqual((await waits()).parts, it.parts);
+  // An invisible space goes out by itself, and with no text there is none.
+  assert.equal(await yes({ title: "Enviar\u200b el presupuesto ", text: "  " }), 200);
+  assert.deepEqual([outcomes(await over(it)), made(cafe).map(({ name, description_html: html }) => [name, html])], [[["done", null, ["done"]]], [["Enviar el presupuesto", undefined]]]);
+  // A copy has no words to correct.
+  assert.equal((await company.prepare(agent, { item: at(bookshop, 50), copies: [{ client: "Cierzo" }] })).status, 200);
+  assert.deepEqual([await yes({ title: "Otro cartel", text: "" }), made(workshop).length, uuid(3, 3) === workshop], [400, 0, true]);
+});

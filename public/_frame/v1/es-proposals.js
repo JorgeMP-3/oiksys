@@ -37,6 +37,18 @@ const KINDS = {
     part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} tareas` : "No se ha pasado ninguna tarea"),
     outcomes: { done: ["Pasada"], differs: ["Pasada"], unknown: ["No se sabe", "Míralo antes de repetirla"], none: ["Sigue siendo tuya"] },
   },
+  // One new thing for somebody, whose words are of the person who says yes (own-words.js).
+  "plane-tasks.give": {
+    each: true, label: "Tarea para otra persona", to: (name) => `Para ${name}`,
+    title: (name, _clients, _n, people) => `Una tarea para ${people[0] || "otra persona"}${name ? `: «${name}»` : ""}`, when: (day) => (day ? `Para ${day}` : "Sin fecha"),
+    has: "La tendrá en su Inicio", title_: "Tarea", text: "Texto, si hace falta",
+    asks: (_n, where) => `Tu agente propone poner una tarea${where}`,
+    things: (n) => count(n, "tarea", "tareas"), made: (n) => (n ? "Tarea puesta" : "Tarea nueva"),
+    yes: () => "Poner la tarea", will: (_n, where) => `Se crea${where} con tu nombre. OikSys no puede deshacerlo después: si sobra, se borra allí.`,
+    doing: (_made, _all, where) => `Poniendo la tarea${where}`, done: (_n, where) => `La tarea está${where || " puesta"}`,
+    part: (_made, _all, what) => (what === "unknown" ? "No se sabe si la tarea está puesta" : "No se ha puesto la tarea"),
+    outcomes: { done: ["Puesta"], differs: ["Puesta", "No la lleva esa persona. Revísala"], unknown: ["No se sabe", "Búscala antes de repetirla"], none: ["No está"] },
+  },
   "mail.reply": {
     app: "Buzón", icon: "mail", label: "Respuesta preparada", title: subject => subject,
     // Two answers to the same letter are told apart by their words, and the same words for two letters by when each one came.
@@ -210,13 +222,14 @@ export default catalogue({
     slot_taken: "Alguien ha apuntado otra cita a esa hora. Pide a tu agente que lo prepare de nuevo si quieres que coincidan.",
     client: phrase`Ya no tienes permiso para esto en ${agree("este", "esta")} cliente, así que no se ha seguido.`, access: "Ya no tienes el permiso, o el agente ya no está conectado, así que no se ha seguido.",
     program_off: (program) => `La empresa desactivó ${program ?? "este programa"} para los agentes y no se ha podido terminar en un día.`, late: "No se ha podido terminar en un día.", unavailable: (program) => `${program ?? "El programa"} no ha respondido en un día.`, no_key: (program) => `Tu cuenta${program ? ` de ${program}` : ""} ha estado un día sin conectar.`,
-    cannot_receive: "Esa persona ya no puede recibirla.", already_copied: "Esta pieza ya se copió aquí después de prepararlo, y no se ha copiado otra vez.", changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,
+    cannot_receive: "Esa persona ya no puede recibirla.", same_title: "Ya hay otra tarea abierta con ese nombre, que no estaba cuando se preparó o que no habías visto. Si quieres las dos, pídeselo a tu agente.", already_copied: "Esta pieza ya se copió aquí después de prepararlo, y no se ha copiado otra vez.", changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,
   },
   discard: "Descartar", understood: "Entendido", busy: "Un momento…",
-  moved: "Algo ha cambiado mientras escribías. Tu texto sigue como lo dejaste: mira a quién va antes de enviarlo.",
+  moved: "Algo ha cambiado mientras escribías. Tu texto sigue como lo dejaste: mira a quién va antes de decir que sí.",
   problems: {
     reply: "Escribe la respuesta en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
     letter: "Escribe el asunto en una línea y el correo en texto sencillo, sin caracteres ocultos y con un máximo de 200 y 2048 caracteres.",
+    words: "Escribe qué hay que hacer en una sola línea, y el texto sin caracteres ocultos.",
     message: "Escribe el mensaje en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
     everybody: "Esas palabras avisan a todas las personas de ese sitio, y no se ha enviado nada. Léelo antes de decidir.",
     changed: "Algo ha cambiado desde que lo abriste, y no se ha hecho nada. Esto es lo que hay ahora: míralo antes de decidir.",
