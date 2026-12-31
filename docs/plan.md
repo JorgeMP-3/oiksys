@@ -27,7 +27,7 @@ Under way. A limit is when the work stops and what there is gets shown:
 
 | What | Ends when | Limit |
 |---|---|---|
-| **The owner walks through the invented agency** | Six stops, about sixteen minutes: Inicio, their agent, a task that it finishes, a client, somebody who leaves, and what each agent did. What they correct goes in the same day | 31 December. The agency closes some minutes at 14:00 and at 18:00 |
+| **The owner walks through the invented agency** | Six stops, about sixteen minutes: Inicio, their agent, a task that it finishes, a client, somebody who leaves, and what each agent did. What they correct goes in the same day: the agency closes some minutes for it at 14:00 and at 18:00 | 31 December, 10:00 |
 | **Block 2, one house for everything** | The same bar on every page, and Citas, Campañas and Tareas in the look of Inicio | 31 December, 18:00 |
 | **Block 2, the pages that are left** | Clientes, Aplicaciones, Administración, the own profile and the first day. They are drawn, and wait for the owner's yes | 1 January, 18:00 |
 | **Block 3, a program of outside behind the door** | An agent reads a channel of [a program with an MCP of its own](contracts/oiksys-outside-mcp-v1.md) and prepares a message, that goes out once with a yes. Joined, and used whole with an invented program. A review looks at who can read and send what | 31 December, 20:00 |
