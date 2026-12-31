@@ -263,9 +263,12 @@ sudo deploy/server/oiksys tools-off --close-pages
 
 - **Nothing is deleted.** The pages, what was waiting, the permissions and the key stay on the server and in its copies. You can go from one choice to the other with the same order.
 - **It takes some seconds,** in which the portal does not answer. If it is cut, `sudo deploy/server/oiksys start` finishes what was ordered.
-- **It stays off** after a restart, an update, a rollback and a restored copy. A copy made *before* you turned them off brings them back on: the restore says so, and you give the order again.
+- **It stays off** after a restart, an update, a rollback and a restored copy. A copy made *before* you turned them off, or closed the pages, brings them back as they were that day.
+  The restore says so before the portal opens. To have them closed from the first moment, ask for it in the same order: `restore COPY --close-pages`.
 - **After a rollback to a release from before this order,** they are off and the published pages are closed too, whatever you chose. They open again with the next update.
 - **`sudo deploy/server/oiksys status`** says whether they are on or off. Whoever administers reads it in **Administración → Ajustes**.
+- **There can be another folder of tools,** if a release from before this order turned them on again. `status` names each one, and the application or the
+  token that it left in GitHub. Nothing deletes it: keep it until you know that nothing in it is needed.
 
 `sudo deploy/server/oiksys tools` turns them on again, with the pages, the deliveries, the permissions and the connection
 that there were. With the name of the organisation it also asks for a new token. What the team handed in meanwhile arrives then.
@@ -970,6 +973,8 @@ Leave a failed restore offline and restore the complete cold archive on an empty
 ```sh
 sudo deploy/server/oiksys restore /root/workshop-01.tar.gz
 ```
+
+With `--close-pages`, the [tools of the team](#turn-them-off-and-on-again) come back off and with their pages closed, whatever the copy says.
 
 The command refuses to overwrite an installation. If the terminal disconnects, reconnect and check `sudo deploy/server/oiksys status`. Wait for any maintenance in progress to finish.
 
