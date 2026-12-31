@@ -179,6 +179,14 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
   application with the same `?client=`, and there the application shows what the block says of that client. Beside `items` it can
   bring [the pieces themselves](#the-pieces-of-a-client).
+- **Personal messages** use `interfaz.cliente` on the [card](oiksys-client-card-v1.md) of a single client.
+  `blocks: [{"id":"messages","sources":[{"id":"mail","name":"Buzón","kind":"mail","endpoint":"/api/buzon/v1/mensajes"}]}]`
+  is absent without a source. The page reserves the space, then asks each source independently with its session and
+  `?client=cl_…`. In up to 12 seconds it expects `{schema_version:"oiksys-work.v1", client_id, messages}` for this same client.
+  A message is `{at, mine, people, about, text, opens}` with an ISO timestamp, direction, names from the card, subject,
+  beginning and a link or null. [Mail](oiksys-mail-v1.md#the-last-messages-with-a-client) defines the limits.
+  A 403 or 404 withdraws that source. On failure, timeout or `incomplete:true`, name the unreadable source and offer a retry.
+  Only a successful empty answer means there are no messages. Nothing enters search, client facts or history.
 - **`interfaz.busqueda`** with `leer` becomes `search` on the entry of the application in the catalogue: `/api/<path>/v1/buscar`, where the search of
   the portal asks [what it finds](#what-an-application-finds). It does not need Inicio.
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without

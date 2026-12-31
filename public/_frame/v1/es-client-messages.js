@@ -11,7 +11,6 @@ export default {
   received: names => `${names} te escribió`,
   open: "Abrir este correo",
   mailbox: "Abrir tu correo",
-  where: "Correo",
   date: (day, time) => `${day}, ${time}`,
   list: names => new Intl.ListFormat("es").format(names),
   none: names => names.length > 3 ? "sus contactos" : names.join(" ni con "),

@@ -2,7 +2,8 @@
 // addresses and the time. A name, Reply-To, quoted letter or another message of a thread is never a match.
 import { AHEAD, lineOf, readable } from "./letter.mjs";
 
-const address = (value) => typeof value === "string" ? value.toLowerCase() : "";
+// Contact local parts are ASCII. Case folding a lookalike such as the Kelvin sign would turn it into a match.
+const address = value => typeof value === "string" && /^[!-~]+@[^@\s]+$/u.test(value) ? value.toLowerCase() : "";
 export const WEEKS = 4;
 
 /** Leave out standalone greetings, the usual start of a quote and signature separators. Never invent missing words. */
@@ -13,7 +14,10 @@ export function beginning(body) {
     if (!line) continue;
     if (/^(?:>|--+\s*$|_{4,}|-{2,}\s*(?:original message|mensaje original|forwarded message)|(?:on|el) .*(?:wrote|escribió)\s*:|(?:from|de):\s.*@|(?:sent from|enviado desde) )/iu.test(line)) break;
     if (/^(?:un saludo|saludos(?: cordiales)?|atentamente|best regards|kind regards|regards)[!.,: ]*$/iu.test(line)) break;
-    if (!lines.length && /^(?:[¡!]?hola|buen[oa]s(?: días| tardes| noches)?|hello|hi)(?:[, ]+\p{Lu}[\p{L}'-]{0,40}){0,2}[!.,: ]*$/iu.test(line)) continue;
+    if (!lines.length) {
+      const greeting = /^(?:¡?hola|buen[oa]s(?: días| tardes| noches)?|hello|hi)\b/iu.exec(line);
+      if (greeting && /^(?:[, ]+\p{Lu}[\p{L}'-]{0,40}){0,2}[!.,: ]*$/u.test(line.slice(greeting[0].length))) continue;
+    }
     lines.push(line);
   }
   return lineOf(lines.join(" "), 160);
@@ -29,7 +33,7 @@ export async function recentOf({ account, contacts, since, now, has }, envelopes
   function who({ sent, at, from, to }) {
     if (!(at >= since && at <= now + AHEAD) || sent && address(from) !== mine) return null;
     const matched = (sent ? to : [from]).flatMap(one => names.get(address(one)) ?? []);
-    return matched.length ? [...new Set(matched)].slice(0, 5) : null;
+    return matched.length ? [...new Set(matched)] : null;
   }
   const letters = [];
   for (const one of envelopes.filter(who).sort((a, b) => b.at - a.at).slice(0, 5)) {

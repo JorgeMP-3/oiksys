@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { companyWithMail } from "../test-support/company-with-mail.mjs";
 import { BAKERY } from "../test-support/mail-agency.mjs";
-import { MAIL, julia, morning } from "../test-support/client-messages.mjs";
+import { MAIL, contactEmail, morning } from "../test-support/client-messages.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS;
@@ -18,7 +18,7 @@ test("the last messages keep their place, belong to whoever looks, and distingui
     if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: page.viewportSize().width === 390 && !await page.locator("dialog[open]").count() });
   };
   const { marta } = mail.mail;
-  for (const [ago, subject, text] of [[15, "La tienda", "Nos vemos el viernes."], [20, "El plano", "Ya tenemos las medidas."], [25, "Las fotos", "<img src=x>"]]) add(marta, "INBOX", julia, marta, ago, subject, text);
+  for (const [ago, subject, text] of [[15, "La tienda", "Nos vemos el viernes."], [20, "El plano", "Ya tenemos las medidas."], [25, "Las fotos", "<img src=x>"]]) add(marta, "INBOX", contactEmail, marta, ago, subject, text);
   await on("empleado", async ({ page }) => {
     page.setDefaultTimeout(12_000);
     const hold = Promise.withResolvers();

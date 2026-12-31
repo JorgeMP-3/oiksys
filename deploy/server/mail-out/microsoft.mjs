@@ -129,14 +129,14 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
         return { said, files };
       }
       /** The envelopes that came since that moment and are `wanted`, the newest first, until there are more than `most`. `whole`: there are no more. */
-      async function came(since, most_, wanted, { folder = "inbox", select = LISTED, date = "receivedDateTime" } = {}) {
+      async function came(since, most_, wanted, { folder = "inbox", select = LISTED, date = "receivedDateTime", pick = one => one.id } = {}) {
         const found = [];
         let next = "/me/mailFolders/" + folder + "/messages" + query({ select, filter: date + " ge " + new Date(since).toISOString().replace(/\.\d+Z$/, "Z"), orderby: date + " desc", top: String(Math.min(most, envelopes)) }), looked = 0;
         while (next && looked < envelopes && found.length <= most_) {
           const said = await use(next), some = listOf(said.value);
           // One page after another with nothing in them would never end.
           looked += Math.max(some.length, 50);
-          found.push(...some.filter((one) => typeof one.id === "string" && wanted(one)).map((one) => ({ message: one.id, at: atOf(one) })));
+          found.push(...some.filter((one) => typeof one.id === "string" && wanted(one)).map((one) => ({ message: pick(one), at: Date.parse(one[date]) })));
           next = typeof said["@odata.nextLink"] === "string" ? said["@odata.nextLink"] : null;
         }
         return { found: found.sort((a, b) => b.at - a.at).slice(0, most_).map(({ message }) => message), whole: !next && found.length <= most_ };
@@ -158,10 +158,10 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
           const candidates = [];
           let complete = true;
           for (const folder of ["inbox", "sentitems"]) {
-            const { whole } = await came(options.since, envelopes, one => {
-              if (!one.isDraft && one.parentFolderId === (folder === "inbox" ? inbox : sent.id)) candidates.push(envelope(one));
-              return false;
-            }, { folder, select: fields, date: folder === "inbox" ? "receivedDateTime" : "sentDateTime" });
+            const here = one => !one.isDraft && one.parentFolderId === (folder === "inbox" ? inbox : sent.id);
+            const { found, whole } = await came(options.since, envelopes, here,
+              { folder, select: fields, date: folder === "inbox" ? "receivedDateTime" : "sentDateTime", pick: envelope });
+            candidates.push(...found);
             if (!whole) complete = false;
           }
           return recentOf({ ...options, account, has }, candidates, complete, async ({ id, sent: mine }) => {

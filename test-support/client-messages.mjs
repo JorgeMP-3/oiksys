@@ -3,23 +3,23 @@ import assert from "node:assert/strict";
 import { BAKERY, writingAgency } from "./mail-agency.mjs";
 
 export const SENT = "Delivered here", MAIL = "/api/buzon/v1/mensajes", RECENT = "mail.recent@1";
-export const julia = "julia@cocinas-brizal.example", name = "Cocinas Brizal";
+export const contactEmail = "julia@cocinas-brizal.example", name = "Cocinas Brizal";
 export async function morning(t, start, options = {}) {
   const company = await writingAgency(t, args => start({ ...args, sent: SENT, ...options }));
   const { db, mail, member, owner, mine, connect, contact, ask } = company;
   await db.run("UPDATE oiksys_clients SET name=$1 WHERE id=$2", [name, BAKERY]);
-  const id = await contact(BAKERY, "Julia Brizal", julia);
+  const id = await contact(BAKERY, "Julia Brizal", contactEmail);
   const { marta, luis, info } = mail.mail;
   const add = (box, folder, from, to, ago, subject, text) => mail.box(box).addMessage(folder, {
     internaldate: new Date(Date.now() - 60000 * ago),
     raw: [`From: ${from}`, `To: ${to}`, `Subject: ${subject}`, "Content-Type: text/plain; charset=utf-8", "", text].join("\r\n"),
   });
-  add(marta, "INBOX", `Otra persona <${julia.toUpperCase()}>`, marta, 8, "Re: RV: Los carteles", "Hola, Marta:\r\n\r\nLa hora del viernes\r\nno nos va bien.\r\n\r\nUn saludo,\r\nJulia\r\n> Quoted");
-  add(marta, SENT, marta, julia, 5, "Re: Los carteles", "Podemos ir el lunes a las diez.\r\n-- \r\nMarta");
-  add(marta, "INBOX", `Julia Brizal <${julia}.test>`, marta, 3, "Wrong address", "Hidden");
-  add(marta, SENT, luis, julia, 2, "Another sender", "Hidden");
-  add(marta, "Sent", marta, julia, 1, "Wrong folder", "Hidden");
-  add(info, "INBOX", julia, info, 1, "Company mailbox", "Hidden");
+  add(marta, "INBOX", `Otra persona <${contactEmail.toUpperCase()}>`, marta, 8, "Re: RV: Los carteles", "Hola, Marta:\r\n\r\nLa hora del viernes\r\nno nos va bien.\r\n\r\nUn saludo,\r\nJulia\r\n> Quoted");
+  add(marta, SENT, marta, contactEmail, 5, "Re: Los carteles", "Podemos ir el lunes a las diez.\r\n-- \r\nMarta");
+  add(marta, "INBOX", `Julia Brizal <${contactEmail}.test>`, marta, 3, "Wrong address", "Hidden");
+  add(marta, SENT, luis, contactEmail, 2, "Another sender", "Hidden");
+  add(marta, "Sent", marta, contactEmail, 1, "Wrong folder", "Hidden");
+  add(info, "INBOX", contactEmail, info, 1, "Company mailbox", "Hidden");
   assert.equal((await connect(owner, luis)).status, 200);
   const shared = await connect(owner, info, "shared");
   const box = shared.body.mailboxes[0].id;

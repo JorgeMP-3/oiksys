@@ -63,6 +63,12 @@ const PROVIDERS = {
   },
 };
 
+test("a missing Sent flag leaves the answer incomplete even if nothing matched in the inbox", async t => {
+  const { open } = await PROVIDERS["a password"](t);
+  const result = await open(box => box.recent({ since: TODAY, now: NOW, contacts: [{ name: "Joe", email: "joe@example.test" }] }));
+  assert.deepEqual(result, { letters: [], complete: false });
+});
+
 for (const name of ["Google", "Microsoft"]) test(`with ${name}, recent messages are the client's letters on both sides, with the link of each`, async t => {
   const { there, letter, open } = await PROVIDERS[name](t);
   const sent = { labels: ["SENT"], folder: "sentitems", to: [ines.address, noa.address] };
