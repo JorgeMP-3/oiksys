@@ -337,10 +337,10 @@ export function agentDoor({ services, isProxy, scope, allows = service => servic
 }
 
 const READ = "/internal/context/v1/read";
-/** `requests`: the AgentRequests, that say who else sees a client. It reads the permissions of everybody, so it takes the turns of the questions of the agents. */
+/** `requests`: the AgentRequests, that say who else sees a client. For that the permissions of everybody may have to be read, so only a few do it at once. */
 export const createContextService = ({ store, cards, requests, ...door }) => agentDoor({ ...door, scope: "context:read", most: 4096, routes: path => path === READ && (body => {
   const given = connected(body, "client_id");
   if (!(given.client_id === null || typeof given.client_id === "string" && given.client_id.length <= 64)) invalid();
   if (given.client_id === null) return store.forAgent(given, cards);
-  return requests.turn(given, () => requests.few(() => store.forAgent(given, cards, requests.seenBy)));
+  return requests.few(() => store.forAgent(given, cards, requests.seenBy));
 }) });

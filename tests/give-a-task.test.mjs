@@ -91,13 +91,13 @@ test("what cannot be is said before anything waits, the person last, and of what
 
 /** The agency with some colleagues more. Luis has another client. Bea has this one, and no account in Tareas. Nora has it and can be given a task there. */
 async function withColleagues(t) {
-  const crew = colleagues("Luis Vega", "Bea Soto", "Nora Campos", "Hugo Rey", "Iria Paz", "Iria P\u0430z"), [luis, bea, nora] = crew, whole = ["clientes", "context", "plane-tasks"];
+  const crew = colleagues("Luis Vega", "Bea Soto", "Nora Campos", "Hugo Rey", "Iria Paz", "Iria P\u0430z"), [luis, bea, free] = crew, whole = ["clientes", "context", "plane-tasks"];
   const all = await open(t, { people: [...people, ...crew.map(({ plane }) => plane)] }), { company, owner, member, a, b, agent, set, join } = all;
   const sees = (client, ...apps) => (id) => apps.map((app) => grant(id, client, "leer", app));
   const said = async (to) => { const { status, body } = await company.prepare(agent, { client: B, to, title: "Enviar el presupuesto" }, GIVE); return [status, body.reason ?? body.error?.code ?? body.result, body.instead]; };
   await join(luis, sees([a], ...whole), cafe);
   await join(bea, sees([b], ...whole));
-  await join(nora, sees([b], ...whole), cafe);
+  await join(free, sees([b], ...whole), cafe);
   /** Lucía and Mateo also see what is known of every client. */
   const known = () => set([owner, member].map(({ id }) => grant(id, "*", "leer", "context")));
   return { ...all, crew, sees, whole, said, known, can: [{ client: B, names: ["Nora Campos"], administer: ["Lucía Roble"], more: 0 }] };
@@ -118,13 +118,13 @@ test("who cannot have it is not the end: the agent is told who of the colleagues
 });
 
 test("whom they can name is of this moment, is told to nobody who has lost the client, and what is not known is not said", limit, async (t) => {
-  const { wire, member, a, b, agent, set, plane, crew, said, known, can } = await withColleagues(t), nora = crew[2], only = (client) => [grant(member.id, client, "leer", "clientes")];
+  const { wire, member, a, b, agent, set, plane, crew, said, known, can } = await withColleagues(t), free = crew[2], only = (client) => [grant(member.id, client, "leer", "clientes")];
   await known();
   /** `change` happens once Tareas has answered, and may be of its answer. */
   const after = async (change) => { let once = true; wire.gateway = async (...o) => { const answer = await fetch(...o), body = await answer.json(); if (once && body.error) { once = false; await change(body); } return Response.json(body, { status: answer.status }); }; const answer = await said("Bea"); wire.gateway = undefined; return answer; };
   // Nora leaves the client, and then Mateo does.
-  assert.deepEqual(await after(() => set([grant(nora.id, [], "leer", "clientes")])), [409, "cannot_receive", [{ ...can[0], names: [] }]]);
-  await set([grant(nora.id, [b], "leer", "clientes")]);
+  assert.deepEqual(await after(() => set([grant(free.id, [], "leer", "clientes")])), [409, "cannot_receive", [{ ...can[0], names: [] }]]);
+  await set([grant(free.id, [b], "leer", "clientes")]);
   assert.deepEqual(await after(() => set(only([a]))), [404, "not_found", undefined]);
   await set(only("*"));
   // An agent that may not read what is known of the clients is not told of them this way either.
@@ -135,7 +135,7 @@ test("whom they can name is of this moment, is told to nobody who has lost the c
   for (const change of [(body) => { delete body.able; }, (body) => { body.able[0].client.id = a; }, (body) => { body.able[0].people.push("Nora"); }, (body) => { body.able = []; }])
     assert.deepEqual(await after(change), [409, "cannot_receive", undefined]);
   // Nobody can: that is known, and it is not the same.
-  plane.projects[cafe].left = [ownerThere, nora.plane.id];
+  plane.projects[cafe].left = [ownerThere, free.plane.id];
   assert.deepEqual(await said("Bea"), [409, "cannot_receive", [{ client: B, names: [], administer: [], more: 0 }]]);
 });
 

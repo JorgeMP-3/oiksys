@@ -241,11 +241,20 @@ export class RequestStore {
     });
   }
 
+  /** What each of the team may do, about any client. To read it for everybody is what takes longest here, so the last one is kept for as long as nothing that it depends on
+   * has changed: the mark is read each time, in the snapshot of whoever asks. Not for a transaction that has changed a permission itself. */
+  async team(tx) {
+    const standing = await this.standing(tx), kept = this.lastTeam;
+    if (kept?.standing === standing) return kept.people;
+    const people = await this.permissions.amongAll(await this.known(tx), tx);
+    this.lastTeam = { standing, people };
+    return people;
+  }
   /** Who else of the team sees this client and what is known of it now, `[{ id, name, administers }]`: the same people that the portal counts as who will read a text of it.
    * **The only place that says it, and only to one of them:** for whoever does not see both it is null, which is not nobody (oiksys-context-v1, «Who else sees a client»).
    * `administers`: they see it because they administer and see every client, and nobody gave them this one. Who is in charge of it, nobody knows here. */
   async colleagues(tx, person, clientId) {
-    const all = await this.crowd(tx, clientId), others = all.filter(one => one.id !== person), { roles } = this.permissions;
+    const all = (await this.team(tx)).filter(one => one.may("clientes", "leer", clientId) && one.may("context", "leer", clientId)), others = all.filter(one => one.id !== person), { roles } = this.permissions;
     if (all.length === others.length) return null;
     const admins = await roles.adminRoles(tx);
     const who = await this.context.people(tx, others.map(one => one.id));

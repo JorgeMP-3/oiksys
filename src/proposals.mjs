@@ -198,8 +198,7 @@ export class Proposals {
   async #instead(call, able, named, known) {
     const { given: { person_id: person }, op } = call;
     if (!able || !known || !this.requests) return {};
-    const { own, few } = this.requests.turns;
-    return own("agent " + person.toLowerCase(), () => few(() => this.permissions.snapshot(async tx => {
+    return this.requests.turns.few(() => this.permissions.snapshot(async tx => {
       await this.reads.current(tx, call);
       const all = await this.#everybody(tx), names = new Map(all.map(({ id, name }) => [id, name])), instead = [];
       for (const { client: { id: client }, people } of able) {
@@ -213,7 +212,7 @@ export class Proposals {
         instead.push({ client: named.get(client).name, ...byName(theirs) });
       }
       return { instead };
-    })));
+    }));
   }
   /** The people that an agent named, `[{ id, name, client }]`, and in `nobody` how many of the names are of nobody that can be: those go as null. */
   async #found(tx, person, op, asked) {

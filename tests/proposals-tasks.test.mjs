@@ -121,12 +121,12 @@ test("what is refused of a task, or because there is no room, is the same for an
 });
 
 test("whom he can hand them over to is said of each client where somebody cannot have one, and of no other", { timeout: 90_000 }, async (t) => {
-  const [nora] = colleagues("Nora Campos"), { company, owner, member, a, b, agent, connect, set, join } = await agency(t, start, { projects: work(), people: [...people, nora.plane] });
+  const [free] = colleagues("Nora Campos"), { company, owner, member, a, b, agent, connect, set, join } = await agency(t, start, { projects: work(), people: [...people, free.plane] });
   await connect(owner, people[0]);
   await set([owner, member].map(({ id }) => grant(id, "*", "leer", "context")));
   // Lucía has only the first one, and Nora only the second.
   await set(["clientes", APP].map((app) => grant(owner.id, [a], "leer", app)));
-  await join(nora, (id) => ["clientes", "context", APP].map((app) => grant(id, [b], "leer", app)), cafe);
+  await join(free, (id) => ["clientes", "context", APP].map((app) => grant(id, [b], "leer", app)), cafe);
   const said = async (...tasks) => { const { body } = await company.prepare(agent, { tasks: tasks.map(([item, to]) => ({ item, to })) }, HAND); return [body.reason ?? body.result, body.instead]; };
   const first = { client: "Tejados Alameda", names: ["Lucía Roble"], administer: [], more: 0 }, second = { client: "Cubiertas Benimar", names: ["Nora Campos"], administer: [], more: 0 };
   assert.deepEqual(await said([at(bookshop, 70), "Lucía"], [at(cafe, 80), "Lucía"]), ["no_person", [second]]);

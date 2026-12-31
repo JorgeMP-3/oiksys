@@ -602,23 +602,23 @@ export class PermissionsStore {
     };
     return tx ? read(tx) : this.snapshot(read);
   }
-  /** Of these people, the active ones of the team: `[{ id, role, every, may(app, action) }]` about one client, by the rule of `check`
-   * and in the transaction of whoever calls. The registry is read once for all of them. `every`: they see all the clients, and not this one by its name. */
+  /** Of these people, the active ones of the team: `[{ id, role, may(app, action) }]` about one client, by the rule of `check`
+   * and in the transaction of whoever calls. The registry is read once for all of them. */
   async among(people, client, tx) {
     const registry = await tx.query(REGISTRY), index = registryIndex(registry), listed = registry.some(row => row.id === client && row.state === "active");
     // All of them at once: they go one after the other in the same connection, without waiting for each answer to send the next.
     const found = await Promise.all([...new Set(people)].map(async id => [id, await this.person(id, tx)]));
-    return found.filter(([, person]) => person?.member_type === "team").map(([id, person]) => ({ id, role: person.role, every: person.permisos.clientes?.leer === "*", may: (appId, action) => {
+    return found.filter(([, person]) => person?.member_type === "team").map(([id, person]) => ({ id, role: person.role, may: (appId, action) => {
       const granted = person.permisos[appId]?.[action];
       return granted !== undefined && (appId !== "clientes" || listed) && clientAllowed(granted, client, index);
     } }));
   }
-  /** The same about every active client: `may(app, action, client)`. Each one's permissions are read once. */
+  /** The same about every active client: `may(app, action, client)`. Each one's permissions are read once. `every`: they see all the clients, and not each one by its name. */
   async amongAll(people, tx) {
     const registry = await tx.query(REGISTRY), found = await Promise.all([...new Set(people)].map(async id => [id, await this.person(id, tx)]));
     return found.filter(([, person]) => person?.member_type === "team").map(([id, person]) => {
       const open = new Map(), clients = (appId, action) => new Set(allowedClients(person.permisos[appId]?.[action], registry).clientes);
-      return { id, role: person.role, may: (appId, action, client) => {
+      return { id, role: person.role, every: person.permisos.clientes?.leer === "*", may: (appId, action, client) => {
         const key = `${appId}.${action}`;
         if (!open.has(key)) open.set(key, clients(appId, action));
         return open.get(key).has(client);

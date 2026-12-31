@@ -222,7 +222,8 @@ needs what the table above says to read, and also `mcp · leer`.
   and does not say which colleagues were named.
 - [The refusal of a task](oiksys-proposals-v1.md#whom-they-can-name-instead) takes the names from the same place, `colleagues()` of `src/requests.mjs`. A page does not have it:
   [`my-team`](oiksys-bff-my-team-v1.md) goes on being what a tool gets.
-- To know it, the permissions of everybody are read. So a read of one client takes the turns of [the questions](oiksys-requests-v1.md): one at a time for the agents of each person.
+- To know it, the permissions of everybody are read. What each one may do is kept until a permission, a role, a person or a client changes, and that is looked at in the same snapshot as
+  the texts, so the answer is always the one of that moment. Three of these reads go at once, with [the questions](oiksys-requests-v1.md), and the rest wait for their turn.
 
 (T, `tests/context.test.mjs`.)
 

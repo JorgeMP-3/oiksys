@@ -74,6 +74,10 @@ test("who else sees a client: its colleagues of now by name, apart who administe
   const not = [404, { error: { code: "not_found" } }];
   assert.deepEqual([await seen(OTHER), await seen(READER, hidden), await seen(READER, MISSING), await seen(WITHOUT_TEXTS)], [not, not, not, [403, { error: { code: "forbidden" } }]]);
   assert.deepEqual(await seen(SEES_ALL, hidden), { names: [], administer: ["Luis Pardo"], more: 0 });
+  // Whoever gets it, and whoever begins to administer or stops, are as they are now on the very next question.
+  await give(person(OTHER), [bakery]);
+  await f.db.run("DELETE FROM role_assignments WHERE user_id=$1", [SEES_ALL]);
+  assert.deepEqual(await seen(READER), { names: ["Álex Admin", "Ana Olmo"], administer: ["Luis Pardo"], more: 2 });
   // Only of one client, and only to an agent: neither the list of clients nor the page has them.
   assert.deepEqual([Object.keys((await f.agent(READER, null)).body), Object.keys((await f.page(READER, bakery)).body).includes("seen_by")], [["schema_version", "clients"], false]);
 });
