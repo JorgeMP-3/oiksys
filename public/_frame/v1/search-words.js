@@ -28,6 +28,11 @@ export const wordsOf = (text, between) => [...new Set(writtenOf(text, between).m
 export const formsOf = (word) => (/..z$/.test(word) ? [word, word.slice(0, -1) + "ce"] : /..ce$/.test(word) ? [word, word.slice(0, -2) + "z"] : [word]);
 /** Whether a folded text has that word, whole or in part. */
 export const has = (text, word) => formsOf(word).some((form) => text.includes(form));
+/** Whether a folded name has all the words of a text that count. */
+export function namesOf(text) {
+  const words = wordsOf(text);
+  return (name) => words.every((word) => has(name, word));
+}
 /**
  * How well something answers a text, for the order of what was found: what is called as the text says; what has its words as they were written, in its name
  * and then anywhere; and of the rest, what has them in its name.

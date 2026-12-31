@@ -76,7 +76,7 @@ export function resultsOf(body, { clients } = {}, t, order = null) {
 }
 /** The clients of `bff.my-clients.v1` as the search says them, for whoever has not written anything yet. */
 export const clientsOf = (body, page, t) => (Array.isArray(body?.clients) ? body.clients : []).map(({ id, name, line, logo, colour }) => ({ ...SAID.clientes({ titulo: name, contexto: line, cliente: { nombre: name, logo, colour } }, t), url: clientPageOf(id, page) })).filter(({ title, url }) => title && url);
-const count = (groups) => groups.reduce((sum, group) => sum + group.items.length, 0);
+export const count = (groups) => groups.reduce((sum, group) => sum + group.items.length, 0);
 
 /**
  * The answer of the BFF with what waits for this person (search-waiting.js) and with the answers of Ayuda (search-help.js). Whoever
@@ -84,7 +84,7 @@ const count = (groups) => groups.reduce((sum, group) => sum + group.items.length
  * @param {object} own  what search-waiting.js finds; @param {{ found: object[], pending: boolean, failed: boolean }} [help]
  */
 export function together(found, own, help = { found: [], pending: false, failed: false }, { page = "", t } = {}) {
-  const first = found.groups.filter(({ id }) => ["clientes", "contactos"].includes(id));
+  const first = found.groups.filter(({ id }) => TOP.includes(id));
   const helps = help.found.map(({ id, title, about }) => ({ title, context: sentences(t.said.help, about), url: `${page}?abrir=${encodeURIComponent(id)}`, look: { icon: "help" } }));
   const groups = [...first, ...own.groups, ...found.groups.filter((group) => !first.includes(group)), ...(helps.length ? [{ id: "ayuda", items: helps }] : [])];
   return { ...found, groups, total: count(groups), failed: [...found.failed, ...own.failed, ...(help.failed ? ["ayuda"] : [])], more: [...found.more, ...own.more], partial: own.partial, pending: [...own.pending, ...(help.pending ? ["ayuda"] : [])],
@@ -94,8 +94,17 @@ export function together(found, own, help = { found: [], pending: false, failed:
 export const isNothing = (found) => !found.total && ![found.pending, found.failed, found.partial].some((names) => names?.length);
 /** When everything has answered and there is nothing: the same words, asked in Ayuda. */
 export const inHelp = (found, text, page, t) => (found.total || found.pending?.length ? null : { title: fill(t.inHelp, { text }), context: t.said.help, url: `${page}?buscar=${encodeURIComponent(text.slice(0, 80))}`, look: { icon: "help" } });
-/** The groups in the order they already have on screen (`placed`, their ids), and after them the ones that come later: nothing moves under whoever is about to press. */
-export const inPlace = (groups, placed) => [...placed.flatMap((id) => groups.filter((group) => group.id === id)), ...groups.filter((group) => !placed.includes(group.id))];
+const TOP = ["clientes", "contactos"];
+/**
+ * The groups in the order they already have on screen (`placed`, their ids), and after them the ones that come later: nothing moves under whoever is about to press.
+ * Of the ones that come together, the clients and who to call there, then what is called as they wrote, and then what only speaks of it.
+ * @param {(name: string) => boolean} [named]  whether a name has the words; @param {boolean} [whole]  false: what only speaks of it is left for later, because somebody has not answered yet
+ */
+export function inPlace(groups, placed, named = () => true, whole = true) {
+  const turn = ({ id, items }) => (TOP.includes(id) ? 0 : items.some((item) => named(seen(item.name ?? item.title))) ? 1 : 2);
+  const late = groups.filter(({ id }) => !placed.includes(id)).map((group) => ({ group, turn: turn(group) })).filter((one) => whole || one.turn < 2).sort((a, b) => a.turn - b.turn);
+  return [...placed.flatMap((id) => groups.filter((group) => group.id === id)), ...late.map(({ group }) => group)];
+}
 
 /** Things of the list, the ones that `order` gives more first. It looks at what is read of each one. */
 const inOrder = (items, order) => items.map((item) => ({ item, by: order(seen(item.name ?? item.title), seen(item.title + " " + item.context)) })).sort((a, b) => b.by - a.by).map(({ item }) => item);
