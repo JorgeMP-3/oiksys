@@ -213,7 +213,8 @@ function recipe(m, op, fillers) {
   const known = (one, name, paths) => { const blanks = "prose" in one ? prose(one.prose, at + "." + name + ".prose") : null; return paths.every(path => inside(path) && (!blanks || blanks.includes(path))); };
   const { find, read } = op.mcp;
   const document = reads && object(read) && "document" in read;
-  step(find, "find", ["list", "id", "name"], document || week ? ["more", "next", "equals", "incomplete"] : ["prose", "next"]);
+  const search = document || week ? ["more", "next", "equals", "incomplete"] : ["prose", "next"];
+  step(find, "find", ["list", "id", "name"], document ? [...search, "owned", "trashed"] : search);
   if ("equals" in find) {
     fields(find.equals, at + ".find.equals", ["argument", "field"]);
     check(field(find.equals.argument) && field(find.equals.field) && !Object.hasOwn(find.say, find.equals.argument)
@@ -230,8 +231,9 @@ function recipe(m, op, fillers) {
     check(row.where?.type === "string" && row.where.maxLength === 200 && row.where.outside && !row.where.nullable
       && row.note?.type === "string" && row.note.nullable && !row.note.outside && row.note.maxLength >= 200, at + ".read.fields");
     if (document) {
-      check(step(read, "read", ["document"], ["title", "unsupported", "more"]).includes("{id}")
-        && ["document", "title", "unsupported", "more"].every(key => !(key in read) || inside(read[key])), at + ".read.document");
+      check(["owned", "trashed"].every(key => !(key in find) || inside(find[key])), at + ".find");
+      check(step(read, "read", ["document", "title"], ["id", "unsupported", "more"]).includes("{id}")
+        && ["document", "title", "id", "unsupported", "more"].every(key => !(key in read) || inside(read[key])), at + ".read.document");
       fields(row, at + ".read.fields", ["where", "note", "text"]);
       check(op.output.maxItems === 1 && row.text.type === "string" && row.text.outside && row.text.nullable, at + ".read.document");
       return;

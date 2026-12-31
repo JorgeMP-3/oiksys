@@ -283,6 +283,13 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
             if (exactName(called) === exactName(where)) throw new Failure("unreachable");
             continue;
           }
+          if (exactName(called) !== exactName(where)) continue;
+          const owned = find.owned && pick(row, find.owned), trashed = find.trashed && pick(row, find.trashed);
+          if ([owned, trashed].some(value => value !== undefined && typeof value !== "boolean")) throw new Failure("unreachable");
+          // A repeated result on a later page cannot erase a warning or bring a discarded file back.
+          const index = JSON.stringify([key, called]), before = all.get(index);
+          all.set(index, { id: key, name: called, shared: owned === false || before?.shared, trashed: trashed || before?.trashed });
+          continue;
         }
         // A place may move from one page to the next one while they are asked for.
         if (["string", "number"].includes(typeof key) && String(key).length <= 200 && called) all.set(JSON.stringify([key, called]), { id: key, name: called });
@@ -297,7 +304,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
   async function placeOf(call, find, where, exact = false) {
     const { all, more } = await placesOf(call, find, where, { exact });
     if (exact) {
-      const matches = all.filter(one => exactName(one.name) === exactName(where));
+      const matches = all.filter(one => !one.trashed);
       if (more || matches.length > 1) throw new Failure("several");
       if (!matches.length) throw new Failure("no_match");
       return matches[0];
@@ -378,7 +385,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       ({ place, rows, more, result } = await inside(one, actionsOf(op), within(closed, wait.work), async (call) => {
         const place = find && await placeOf(call, find, where, exact), said = await call(how.action, filled(how.say, { where, id: place?.id, ...range }));
         if (exact || how.columns) {
-          try { return { result: structured(said, op, place?.name, range) }; }
+          try { return { result: structured(said, op, place?.name, range, place) }; }
           catch (error) { tellOnce({ not_understood: how.action }, { fields: fieldsOf(said, "", 1) }); throw error; }
         }
         return { place, ...rowsOf(said, how) };

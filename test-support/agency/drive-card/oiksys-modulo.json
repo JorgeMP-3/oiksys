@@ -28,9 +28,9 @@
       "find": { "action": "search_files", "say": { "excludeContentSnippets": true },
         "equals": { "argument": "query", "field": "title" },
         "list": "files", "id": "id", "name": "title", "more": "nextPageToken", "next": "pageToken",
-        "incomplete": ["incompleteSearch", "next_page_token", "hasMore"] },
+        "incomplete": ["incompleteSearch", "next_page_token", "hasMore"], "owned": "ownedByMe", "trashed": "trashed" },
       "read": { "action": "read_file_content", "say": { "fileId": "{id}" },
-        "document": "fileContent", "title": "title", "unsupported": "textFormattingNotSupported", "more": "truncated" }
+        "document": "fileContent", "title": "title", "id": "id", "unsupported": "textFormattingNotSupported", "more": "truncated" }
     }
   }],
   "datos_propios": null,

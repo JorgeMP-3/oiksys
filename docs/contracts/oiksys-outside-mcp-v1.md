@@ -135,8 +135,11 @@ For a program with a query language, `find.equals: {"argument":"query","field":"
 one equality with the name as a single-quoted literal. Backslashes and single quotes are escaped.
 The card can only name a field and an argument. Neither a template nor a query from the agent is accepted.
 
-* **Document.** `read.document` is the path to one string in an object. `say` takes `{id}`.
-  Optional `title` must match the name found. Optional `unsupported` names a flag that refuses
+* **Document.** Optional `find.owned` and `find.trashed` name boolean fields on each result.
+  False ownership adds a note. Trashed files are excluded. An absent flag makes no claim.
+  `read.document` is the path to one string in an object. `say` takes `{id}`.
+  The required `read.title` must match the name found. Where `read.id` names a field, a returned
+  ID must also match. Optional `unsupported` names a flag that refuses
   the read when true. Optional `more` names a flag for truncated content. There is one item with
   `written_outside: {where, text}` and the way out's `note`. An explicit empty string gives null
   and a note. Missing or non-text content is `unreachable`. If the flag is true or the text exceeds

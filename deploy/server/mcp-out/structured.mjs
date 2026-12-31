@@ -51,15 +51,16 @@ export function structuredList(said, how) {
   return { rows, more: marks.some(Boolean), next };
 }
 
-function documentOf(said, how, fields, name) {
+function documentOf(said, how, fields, name, place) {
   checkAnswer(said);
-  const value = pick(said, how.document), title = how.title && pick(said, how.title);
-  requireShape(typeof value === "string" && (!how.title || title === name));
+  const value = pick(said, how.document), id = how.id && pick(said, how.id);
+  requireShape(typeof value === "string" && how.title && pick(said, how.title) === name && (id === undefined || id === place?.id));
   if (how.unsupported) requireShape([false, undefined].includes(pick(said, how.unsupported)));
   const text = cleaned(value, fields.text.maxLength, true), more = how.more && pick(said, how.more);
   requireShape(more === undefined || typeof more === "boolean");
   const cut = text?.cut || more;
-  return { status: cut ? "incomplete" : "complete", items: [{ where: name, text: text?.text ?? null, note: cut ? t.cut : text ? null : t.empty }] };
+  const note = [place?.shared && t.shared, cut ? t.cut : text ? null : t.empty].filter(Boolean).join(" ") || null;
+  return { status: cut ? "incomplete" : "complete", items: [{ where: name, text: text?.text ?? null, note }] };
 }
 
 const day = (value) => typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
@@ -106,8 +107,8 @@ function columnsOf(row, columns, fields) {
 }
 
 /** Validate every row before applying a limit. Nobody receives a plausible partial answer to a malformed list. */
-export function structured(said, { mcp: { read }, output: { fields, maxItems } }, name, range) {
-  if (read.document) return documentOf(said, read, fields, name);
+export function structured(said, { mcp: { read }, output: { fields, maxItems } }, name, range, place) {
+  if (read.document) return documentOf(said, read, fields, name, place);
   const { rows, more } = structuredList(said, read);
   const items = [];
   let partial = false;

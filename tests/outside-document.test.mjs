@@ -43,6 +43,12 @@ test("only the exact visible document, its text and whether it was cut", async t
     assert.equal((await get()).status, "unreachable");
   }
   assert.doesNotMatch(lines.join(" "), /lino|private|Lumbre/);
+});
+
+test("incomplete or ambiguous searches never reach the document", async t => {
+  const { mine, read, chat } = await reading(t, start);
+  const get = async () => (await read(mine, title)).body;
+  const fault = (what, data) => { chat.faults[what] = { result: { structuredContent: data } }; };
   const attempts = [];
   chat.before = name => attempts.push(name);
   const file = { id: "1", title };
@@ -77,6 +83,26 @@ test("only the exact visible document, its text and whether it was cut", async t
   assert.equal((await get()).status, "action_closed");
 });
 
+test("shared documents carry a note, discarded ones stay out and identifiers must agree", async t => {
+  const { mine, read, chat } = await reading(t, start);
+  const get = async () => (await read(mine, title)).body;
+  const file = { id: "brief", title }, shared = { ...file, ownedByMe: false }, discarded = { ...file, trashed: true };
+  const files = (...files) => { chat.faults.search_files = { result: { structuredContent: { files } } }; };
+  files(discarded, file);
+  assert.equal((await get()).status, "no_match");
+  assert.deepEqual(chat.calls.map(one => one[1]), ["search_files"]);
+  files(shared, file);
+  assert.match((await get()).items[0].note, /otra persona/);
+  files({ ...file, trashed: "false" });
+  assert.equal((await get()).status, "unreachable");
+  files(file);
+  const content = { title, id: "another", fileContent: "wrong" };
+  chat.faults.read_file_content = { result: { structuredContent: content } };
+  assert.equal((await get()).status, "unreachable");
+  content.id = file.id;
+  assert.equal((await get()).status, "complete");
+});
+
 test("an unidentified account is flagged until renewal and cannot take over another connection", async t => {
   const { chat, owner, connect, agentOf, read } = await reading(t, start);
   const me = async () => (await owner.api("/api/filing/_key/me")).body;
@@ -107,6 +133,7 @@ test("an unidentified account is flagged until renewal and cannot take over anot
 
 test("fixed sign-in words, exact matching and the outside text cannot be redefined", () => {
   for (const change of [
+    (_, op) => delete op.mcp.read.title, (_, op) => op.mcp.read.id = "[id]", (_, op) => op.mcp.find.owned = true,
     (sign) => { delete sign.answer.account; delete sign.optional_account; }, (sign) => sign.optional_account = "yes",
     (_, op) => { delete op.mcp.find.more; delete op.mcp.find.next; }, (_, op) => op.mcp.find.incomplete = ["files[0]"],
     (sign) => sign.fixed.state = "override", (sign) => sign.fixed.redirect_uri = "override", (sign) => sign.fixed.access_type = "online",
