@@ -97,7 +97,7 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
   }
   const server = createServer(async (req, res) => {
     if (builds && req.url === "/api/instances/") return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ instance: { current_version: builds } }));
-    const url = new URL(req.url, "http://plane"), request = { method: req.method, path: url.pathname, page: Number(url.searchParams.get("cursor")?.split(":")[1] ?? 0), project: url.pathname.split("/projects/")[1]?.split("/")[0], key: req.headers["x-api-key"], n: asked.length };
+    const url = new URL(req.url, "http://plane"), request = { method: req.method, path: url.pathname, query: url.search.slice(1), page: Number(url.searchParams.get("cursor")?.split(":")[1] ?? 0), project: url.pathname.split("/projects/")[1]?.split("/")[0], key: req.headers["x-api-key"], n: asked.length };
     asked.push(request);
     if (["PATCH", "POST"].includes(req.method)) { let text = ""; for await (const chunk of req) text += chunk; Object.assign(request, { text, type: req.headers["content-type"] }); }
     plane.most = Math.max(plane.most, ++open);

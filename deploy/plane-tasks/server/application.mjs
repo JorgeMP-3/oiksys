@@ -28,7 +28,7 @@ const CONTEXT = 120;
 const FOUND = 10, REST = 10_000;
 const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // What an agent of a person asks for, and what it prepares (docs/contracts/oiksys-proposals-v1.md): saying what would be done, doing one part, and what became of it.
-const MINE = "plane-tasks.mine@1", COPY = "plane-tasks.copy@1", PLAN = "/api/tareas/v1/propuesta", DO = "/api/tareas/v1/aprobada", LEFT = "/api/tareas/v1/hecha";
+const MINE = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1", FIND = "/api/tareas/v1/buscar", COPY = "plane-tasks.copy@1", PLAN = "/api/tareas/v1/propuesta", DO = "/api/tareas/v1/aprobada", LEFT = "/api/tareas/v1/hecha";
 const PREPARED = new Set([COPY, FINISH, HAND]);
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, STATES = new Set(["not_named", "named", "connected", "refused", "ended"]);
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
@@ -83,12 +83,12 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (at >= pass.exp) throw new Refused(401, "expired");
     // An agent reads and prepares. What its person approved is asked for by the portal, one part at a time.
     const known = app === "plane-tasks" && UUID.test(pass.connection_id) && UUID.test(pass.jti) && UUID.test(pass.sub) && !("herramienta" in pass || "intento" in pass)
-      && (pass.canal === "agent" ? pass.operation === MINE || PREPARED.has(pass.operation) : pass.canal === "approved" && PREPARED.has(pass.operation) && UUID.test(pass.approval) && UUID.test(pass.approved_part));
+      && (pass.canal === "agent" ? pass.operation === MINE || pass.operation === SEARCH || PREPARED.has(pass.operation) : pass.canal === "approved" && PREPARED.has(pass.operation) && UUID.test(pass.approval) && UUID.test(pass.approved_part));
     if (pass.member_type !== "team" || pass.canal !== undefined && !known) throw new Refused(403, "forbidden");
     return pass;
   }
   /** The only thing that each pass without a person in front is good for. */
-  const onlyFor = (pass) => (pass.canal === "agent" ? PREPARED.has(pass.operation) ? "POST " + PLAN : "GET /api/tareas/v1/inicio" : null);
+  const good = ({ operation }, asks) => (operation === SEARCH ? asks.split("?")[0] === "GET " + FIND : asks === (PREPARED.has(operation) ? "POST " + PLAN : "GET /api/tareas/v1/inicio"));
   /** On which clients they may do something now, and which project each one has. */
   async function clientsFor(person, action, signal) {
     const { clientes, proyectos } = await portal("permisos/v1/clientes?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action], ["con", "proyectos"]]), { authorization }, signal);
@@ -111,6 +111,12 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       const { approval } = me;
       if (pass.canal === "approved" && (approval?.id !== pass.approval || approval.part !== pass.approved_part || approval.operation !== pass.operation || !Array.isArray(approval.seal))) throw new Refused(403, "forbidden");
       return { person, token, projects, agent, approval, operation: pass.operation, unlinked: [], waiting: null };
+    }
+    // The search of the portal for an agent (docs/contracts/oiksys-agent-search-v1.md): only the clients for which the portal has let it ask.
+    if (pass.operation === SEARCH) {
+      if (!Array.isArray(me.clientes)) throw new Refused(403, "forbidden");
+      for (const id of [...projects.keys()]) if (!me.clientes.some((one) => one.id === id)) projects.delete(id);
+      return { person, token, projects, agent, unlinked: [], waiting: null };
     }
     if (agent && (!Array.isArray(me.clientes) || clientes.some(id => !me.clientes.some(one => one.id === id)
       || me.proyectos?.[id] !== proyectos[id]) || me.clientes.length !== clientes.length)) throw new Refused(403, "forbidden");
@@ -160,10 +166,10 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   }
   // Whoever writes a word asks several times in a second, and Plane counts what is asked of it: it is read once for all of them.
   const looking = new Map();
-  function toLookThrough({ person, token, projects }, { account }) {
-    const key = JSON.stringify([person, account, ...projects]), one = looking.get(key);
+  function toLookThrough({ person, token, projects, agent }, { account }) {
+    const key = JSON.stringify([person, account, agent, ...projects]), one = looking.get(key);
     if (one && one.until > now()) return one.read;
-    const mine = { until: Infinity, read: reader.list({ person, account, projects, keep: LOOK, ask: asker(token) }) }, over = () => { if (looking.get(key) === mine) looking.delete(key); };
+    const mine = { until: Infinity, read: reader.list({ person, account, projects, fresh: agent, keep: LOOK, ask: asker(token) }) }, over = () => { if (looking.get(key) === mine) looking.delete(key); };
     looking.set(key, mine);
     mine.read.then((read) => { if (!read.some(({ why }) => why === "unread")) return over(); mine.until = now() + REST; setTimeout(over, REST).unref(); }, over);
     return mine.read;
@@ -414,7 +420,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     try {
       if (!token && req.url === "/api/tareas/salud" && req.method === "GET") return json(200, { ok: true });
       const pass = passOf(token), asks = req.method + " " + req.url;
-      if (pass.canal === "agent" && asks !== onlyFor(pass)) throw new Refused(403, "forbidden");
+      if (pass.canal === "agent" && !good(pass, asks)) throw new Refused(403, "forbidden");
       if (pass.canal === "approved") {
         // What is written down here of its own part, for the portal. Nothing leaves, and nobody has to have any permission left.
         if (asks === `GET ${LEFT}?id=${pass.approved_part}`) { if (!record) throw new Refused(503, "unavailable"); return json(200, { items: (pass.operation === COPY ? making : record).became(pass.sub, pass.approved_part) }); }

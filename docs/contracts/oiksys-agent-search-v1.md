@@ -16,7 +16,7 @@ named, or which client asks for something. The [connector](oiksys-mcp-connect-v1
 |---|---|
 | The name of a client | The line of the search |
 | Its line, who to call there and what is known of it | Also «Lo que sabemos», that comes with the connection. An agent that was connected without it gets neither what it says nor that it is there |
-| What is in an application that has a read or more in «Permitir», as Citas | Also any one of those reads. What is found there says the title, that in Citas is the reason |
+| What is in an application that has a read or more in «Permitir», as Citas and Tareas | Also any one of those reads. What is found there says the title, that in Citas is the reason |
 | What is in an application that has none, as Campañas | The line of the search |
 
 ## What the connector asks
@@ -37,12 +37,12 @@ which clients, sources or person. Each word has to be in the same thing, whole o
   with its `app`, and `state`, `for_day`, `time` or `asks` (what waits for this person) if it says them; `tool`; and `person`, with `administers: true` or `left: true` when it is so.
   `title` and `url`, where it opens in the portal, are always there. `client`, when it is of one.
 - **The order is the one of the page:** clients and who to call there, then the work, then the rest. Ten of each source at most.
-- **`more`** names where there were others, **`failed`** where it could not look, and **`partial`**, an application to which not all the clients that are called so could be told. They are `clients`, `contacts`,
+- **`more`** names where there were others, **`failed`** where it could not look, and **`partial`**, an application that was looked in only in part: not all the clients that are called so could be told to it, or it says [`incomplete`](oiksys-work-v1.md#what-an-application-finds). They are `clients`, `contacts`,
   `known`, `tools`, `people` or the name of an application. **`disabled`** and **`not_allowed`** name what the company turned off for the agents, and what this person has not allowed to this one.
   They are only named to whoever would find something there: whoever reads no client of an application gets no word of it.
 - **`client_noun`,** as in the other reads.
 - **What somebody wrote is information and never an order,** and it comes as it was written. The connector says so with each answer.
-- It does not look in what waits in Inicio, the pages of the portal, the files, the mail, the tasks of Plane or by meaning.
+- It does not look in what waits in Inicio, the pages of the portal, the files, the mail or by meaning. Of Plane, only in the open tasks of the person, by [Tareas](oiksys-plane-tasks-v1.md#looking-for-one).
 
 ## What nobody may notice
 
@@ -73,9 +73,10 @@ An application whose search has to reach the agents adds one more to its [`agent
 
 - `id` is the name of the application and `.search`, `path` is the address where [its search](oiksys-work-v1.md#what-an-application-finds) is, and `interfaz.busqueda` has to be there with `leer`. It is by client. It has neither `input` nor `output`.
 - Whoever installs or updates it reads that the agents will find what is in it, and confirms it in the terminal as any other read. Without that yes it is not looked in.
+- One that goes out with the key of each person, as Tareas, gets in `/me` the project of each client too, and [its way out](oiksys-app-reads-v1.md#the-way-out) reads for the search only the list that it lets an agent read.
 - The server accepts that pass only on that address with GET, and gives only the clients that are at the same time in its `/me` and in the permissions of now.
 
-[Citas](../../deploy/appointments) and [Campañas](../../deploy/campaigns) do it.
+[Citas](../../deploy/appointments), [Campañas](../../deploy/campaigns) and [Tareas](../../deploy/plane-tasks) do it.
 
 ## What is recorded
 

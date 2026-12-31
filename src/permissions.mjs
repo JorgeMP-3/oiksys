@@ -52,7 +52,7 @@ export function scope(appId, clients, max = most(appId)) {
 function stored(appId, text) { try { return scope(appId, JSON.parse(text), appId === "clientes" ? Infinity : MAX_CLIENTS); } catch { return undefined; } }
 const LIMITED = APPS.filter(a => a.por_cliente && a.id !== "clientes");
 /** Only an installed application with an accepted address has a key owner. */
-const keyOwner = appId => {
+export const keyOwner = appId => {
   const installed = INSTALLED.get(appId);
   return installed?.outside && installed.keyOf;
 };

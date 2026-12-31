@@ -33,7 +33,7 @@ NOTHING = ('Nothing has all those words. Search once more with one or two others
            'you do not find it: it may not exist or not be for this person, and nobody can tell you which. Do not say that it does not exist.')
 MORE = ' There is more than what is here in {names}: say so, or search with one more word.'
 FAILED = ' Could not look in {names}: say so, and never that there is nothing there.'
-PARTIAL = ' Too many clients fit in {names}, so some were left out: search with one more word.'
+PARTIAL = ' Only a part of {names} was looked in: say so, and search with one more word, or again in a moment.'
 OFF_THERE = ' The company has turned off {names} for agents, so it was not looked in: say so if what they ask may be there.'
 CLOSED = f' The person has not allowed you to look in {{names}}: if what they ask may be there, say so. They allow it in «Mi perfil», «Tu agente», at {PROFILE}.'
 SOURCES = {'clients': 'the clients', 'contacts': 'the contacts', 'known': 'what is known of the clients', 'tools': 'the tools of the team', 'people': 'the people'}
@@ -63,7 +63,7 @@ def told(body):
 def register(server, bridge):
     @server.tool(structured_output=True, annotations=READ)
     async def search_oiksys(words: Annotated[str, Field(max_length=200)]) -> dict[str, Any]:
-        """Search OikSys as the person does: pieces of work and their state (is that poster approved?), appointments, what is known of every client, who to call there, and people. Use it when they name a thing without saying its client, or ask which client. `words`: two or three key words, not the whole question. All of them have to be in the same thing, whole or in part. For everything known of one client, get_client_context."""
+        """Search OikSys as the person does: pieces of work and their state (is that poster approved?), appointments, their open tasks, what is known of every client, who to call there, and people. Use it when they name a thing without saying its client, or ask which client. `words`: two or three key words, not the whole question. All of them have to be in the same thing, whole or in part. For everything known of one client, get_client_context."""
         connection, reads, _ = connection_of(bridge, ('mcp', 'read'))
         if not reads:
             raise ToolError(REFUSED)

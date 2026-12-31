@@ -54,7 +54,7 @@ def test_nothing_found_is_not_that_there_is_nothing_and_what_was_not_looked_in_i
     assert (nothing['result'], nothing['found']) == ('nothing_found', [])
     assert 'it may not exist or not be for this person' in nothing['message'] and 'Search once more' in nothing['message']
     told = search('reyes', {'found': [POSTER], 'more': ['known', 'Campañas'], 'failed': ['contacts'], 'partial': ['Citas'], 'disabled': ['Plane'], 'not_allowed': ['Citas', 'Lo que sabemos']})['message']
-    for said in ('more than what is here in what is known of the clients, «Campañas»', 'Could not look in the contacts', 'Too many clients fit in «Citas»', 'turned off «Plane»', 'not allowed you to look in «Citas», «Lo que sabemos»'):
+    for said in ('more than what is here in what is known of the clients, «Campañas»', 'Could not look in the contacts', 'Only a part of «Citas» was looked in', 'turned off «Plane»', 'not allowed you to look in «Citas», «Lo que sabemos»'):
         assert said in told, told
 
 

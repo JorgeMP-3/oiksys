@@ -90,7 +90,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 
 ### What every request does first
 
-1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent read of Inicio](oiksys-app-reads-v1.md) and [a list of copies](#prepared-by-an-agent).
+1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent read of Inicio](oiksys-app-reads-v1.md), [its search](#looking-for-one) and [a list of copies](#prepared-by-an-agent).
 2. At the same time, it asks the portal `/me`, for the session and the team, and `clientes` with `con=proyectos`, for the clients and their projects; and the way out `_account`, for the account and its key.
 3. A client or a project that is not in that answer does not exist: 404.
 
@@ -162,6 +162,8 @@ title, in the state or in «tarea», or that are of a client called so. Also the
 - With a project that could not be read, `incomplete: true`, and Plane rests for ten seconds before it is asked again. With none, 503.
 - Without the account or the key, or without clients, nothing is found: Inicio already says what is missing.
 - A title with nothing to see in it is «Tarea sin nombre», here and in the list.
+- **The agent of a person [finds the same](oiksys-agent-search-v1.md),** with the operation `plane-tasks.search@1`: only the clients that are both in its `/me` and in the permissions of now. It reads [its own list](oiksys-app-reads-v1.md#the-way-out),
+  that says nothing of the steps, so a page does not use what an agent read. The agent does use what its person has read.
 
 *Proved:* (T) by its words in any order and without accents, its state and its client; a task that waits; one of somebody else, a closed one, and one of a client that is lost between two searches; three searches at once; a project that fails, all of them, and one that Plane closes.
 
