@@ -1,6 +1,7 @@
 // OikSys frame v1 · Clients: the list of the person's clients and, with ?cliente=<cl_…>, one of them beside it. What it
 // reads is in clients-reads.js, what it remembers in clients-state.js, and clients-view.js draws it.
 import { data, session, read, send, drafts, leaving, band, returned, said, startFrame, PAGES, T } from "./work-frame.js";
+import { isCompany } from "./known-topics.js";
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
@@ -41,7 +42,7 @@ sentOnLeaving(proposed.decisions, { out: leaving });
 let proposedDone = null;
 proposed.decisions.subscribe(() => { const last = proposed.decisions.last(); if (last?.kind === "done" && last.key !== proposedDone) { proposedDone = last.key; clients.ended("proposed"); } });
 // What this person asks about a client, from its page.
-const asking = createAsking({ read, send, drafts, done: (...did) => clients.tell(...did), told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
+const asking = createAsking({ read, send, drafts, done: (...did) => { clients.tell(...did); clients.ended("requests"); }, told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
 
 let drawn = () => {};
 // What is decided here waits six seconds, one thing at a time: the answers that come from a note of the client, and the ones about a
@@ -75,12 +76,17 @@ const openPiece = async (series, at, { find, there, back }) => (await import("./
 let fresh = null;
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
+const backName = document.querySelector(".ok-band-back span");
+const current = document.querySelectorAll('.ok-topnav [aria-current="page"], .ok-bar [aria-current="page"]');
 const show = () => {
   const { list, chosen, registered } = clients.state(), one = clients.client();
   // A zero says that there is none: whoever registers them sees it when the registry says so.
   top.count(list.kind === "ready" && (list.clients.length || !manages || registered === 0) ? list.clients.length : null);
   top.open(chosen.kind !== "list");
-  document.title = one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
+  const office = isCompany(one?.name);
+  if (backName) backName.textContent = office ? T.close : T.titles.clients;
+  for (const link of current) office ? link.removeAttribute("aria-current") : link.setAttribute("aria-current", "page");
+  document.title = office ? `${one.name} · OikSys` : one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
 };
 clients.subscribe(show);
 // With the list read, a page that has been loaded again goes back to what was being written, without waiting for the rest.
@@ -89,7 +95,7 @@ clients.subscribe(() => {
   const one = clients.client();
   if (!began && clients.state().list.kind === "ready") { began = true; if (one) context.back(one.id); }
   context.seen(one?.id);
-  asking.seen(one?.id ?? null, one && clients.said(one.id, "context"));
+  asking.seen(one?.id ?? null, one && clients.said(one.id, "context"), isCompany(one?.name));
   // What a yes needs is read with the page, and not when the buttons are already in front.
   if (one && has("context")) { proposed.seen(one.id); proposed.decisions.can(); }
 });

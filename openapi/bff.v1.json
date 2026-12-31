@@ -18544,6 +18544,10 @@
                         "type": "boolean",
                         "description": "Whether their yes also confirms it"
                       },
+                      "whole_team": {
+                        "type": "boolean",
+                        "description": "Only for the office. Every active team member may read the entry and its texts."
+                      },
                       "readers": {
                         "oneOf": [
                           {

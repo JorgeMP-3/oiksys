@@ -50,6 +50,7 @@ shown.
 | `said` | Who said it and which day, as the agent read it. Each one may be `null`, and `said` too: it is unknown, and never invented |
 | `over` | The text that it would take the place of, as it is now: `{"id", "version", "title", "text"}`. `null` when it is a new one, or when that text was deleted |
 | `readers` | How many people of the team read what is known of that client now. `null` when nothing waits |
+| `whole_team` | Only in the portal and only for the exact company name below. True when the active team is nonempty and every member can read both the entry and its texts in this snapshot. No names or individual permissions. If absent, do not claim everyone can read it. |
 | `missing` | [What nobody has written](#what-is-missing) |
 | `program` | The name that the agent gives itself |
 
