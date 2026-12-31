@@ -96,7 +96,10 @@ function describe(entry, state) {
     const thing = [...permits.apps, ...permits.tools].find((one) => one.id === entry.app) ?? { label: entry.app, byClient: true, names: {} };
     const value = (one) => one == null ? (entry.scope === "persona" ? r.asRole : r.nothing) : one === true ? A.yes.toLowerCase() : one === false ? A.no.toLowerCase() : scope(thing, one) || A.yes.toLowerCase();
     const whose = entry.scope === "rol" ? r.roleOf(roleName(entry.role)) : entry.scope === "agente" ? r.agentOf(permits.agentList.find((one) => one.id === entry.target?.id)?.name ?? target) : target;
-    return change(r.what(thing.label, verb(thing, entry.operation).toLowerCase(), whose), value(entry.before), value(entry.after));
+    // A module may give a whole label in the first person. Keep it as a quote, outside the actor's sentence.
+    const action = verb(thing, entry.operation);
+    const what = action.includes(" ") ? r.permission(thing.label, quoted(action), whose) : r.what(thing.label, action.toLowerCase(), whose);
+    return change(what, value(entry.before), value(entry.after));
   }
   if (entry.action === "problem_deleted" && entry.actor?.id && entry.actor.id === entry.target?.id) return r.deleted(by);
   return Object.hasOwn(r.verbs, entry.action) ? r.said(by, r.verbs[entry.action], target) : r.other(by, entry.action, entry.target ? target : "");

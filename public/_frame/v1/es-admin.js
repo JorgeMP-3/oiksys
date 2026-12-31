@@ -8,7 +8,7 @@ const plural = (n, one, many) => `${n} ${clientText(n === 1 ? one : many)}`;
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
 /** Who can: an owner of the portal, with the names of the ones there are. */
 const owners = (names) => ["un propietario", ...(names.length ? [new Intl.ListFormat("es", { type: "disjunction" }).format(names)] : [])].join(": ");
-const first = (names, max) => (names.length > max ? `${names.slice(0, max).join(", ")} y ${names.length - max === 1 ? agree("uno", "una") : names.length - max} más` : list(names));
+const first = (names, max, one = 1) => (names.length > max ? `${names.slice(0, max).join(", ")} y ${names.length - max === 1 ? one : names.length - max} más` : list(names));
 
 export default catalogue({
   title: "Administración", invite: "Invitar", views: { people: "Personas", programs: "Aplicaciones", agents: "Agentes", roles: "Puestos", record: "Registro", settings: "Ajustes", company: "Empresa" }, list, first,
@@ -54,7 +54,7 @@ export default catalogue({
     title: "Lo que puede ver", none: "Todavía nada. Dale un puesto o un permiso.", noneRole: "Este puesto no da ninguna aplicación.", noneAgent: "Este agente no puede consultar nada.",
     given: (n) => (n === 1 ? "Un permiso solo suyo" : "Permisos solo suyos"), role: (role) => `Por su puesto, ${role}`, taken: "Su puesto lo da, pero se le ha quitado",
     idle: (role) => (role ? `Guardado, pero no le sirve: no es para su puesto, ${role}` : "Guardado, pero no le sirve mientras no tenga un puesto"), idleRole: "Guardado, pero no sirve: no es para este puesto", takeIdle: "Hoy no le da nada: esa aplicación no es para su puesto.", takeIdleRole: "Hoy no da nada: esa aplicación no es para este puesto.", pages: "Páginas de OikSys", noPages: "Ninguna",
-    all: "de todos los clientes", some: (names) => `de ${first(names, 3)}`, count: (n) => `de ${plural(n, "cliente", "clientes")}`, yes: "", named: { known: (name) => name, archived: (name) => `${name}, ${clientText("cliente archivado")}`, other: (id) => `${clientText("cliente")} ${id}`, unread: (id) => `${clientText("cliente")} ${id}` }, registry: "No se ha podido leer la lista de clientes: ahora no se puede elegir.", noClients: "Todavía no hay clientes: se crean en su página.", instead: (what) => `Su puesto da ${what}`, invalid: "No se entiende lo que hay guardado, y mientras tanto no da nada. Cámbialo o quítalo.", gone: { unpublished: "La herramienta no está publicada", retired: "La herramienta se ha retirado", orphan: "La herramienta ya no existe" },
+    all: "de todos los clientes", some: (names) => `de ${first(names, 3, agree("uno", "una"))}`, count: (n) => `de ${plural(n, "cliente", "clientes")}`, yes: "", named: { known: (name) => name, archived: (name) => `${name}, ${clientText("cliente archivado")}`, other: (id) => `${clientText("cliente")} ${id}`, unread: (id) => `${clientText("cliente")} ${id}` }, registry: "No se ha podido leer la lista de clientes: ahora no se puede elegir.", noClients: "Todavía no hay clientes: se crean en su página.", instead: (what) => `Su puesto da ${what}`, invalid: "No se entiende lo que hay guardado, y mientras tanto no da nada. Cámbialo o quítalo.", gone: { unpublished: "La herramienta no está publicada", retired: "La herramienta se ha retirado", orphan: "La herramienta ya no existe" },
     actions: { leer: "Ver", editar: "Editar", borrar: "Borrar", usar: "Usar", contexto: "Dar contexto", crear: "Crear", administrar: "Administrar" },
     giveBack: (thing, name) => `¿Devolver ${thing} a ${name}?`, gives: (role, what) => `Volverá a tener lo que da su puesto, ${role}: ${what}.`, give: "Dar un permiso", change: "Cambiar", take: "Quitar", back: "Devolver", save: "Guardar", start: "Con lo que empieza todo el equipo",
     giveTo: (name) => `Dar un permiso a ${name}`, changeFor: (thing, name) => `${thing}, para ${name}`, thing: "Qué", pickThing: "Elige una aplicación", notFor: (names) => `Las que no son para su puesto no salen: ${first(names, 4)}. Eso se decide al instalar cada una.`, noRoleYet: (names) => `Para estas necesita antes un puesto: ${first(names, 4)}.`, notForRole: (names) => `Las que no son para este puesto no salen: ${first(names, 4)}. Eso se decide al instalar cada una.`, apps: "Aplicaciones", tools: "Herramientas del equipo", what: "Qué puede hacer",
@@ -174,7 +174,9 @@ export default catalogue({
     gave: (who, name, client) => `${who ? `${who} dio` : "Diste"} ${client} a ${name}`,
     took: (who, name, client) => `${who ? `${who} quitó` : "Quitaste"} ${client} a ${name}`,
     changed: (who, what) => `${who ? `${who} cambió` : "Cambiaste"} ${what}`,
-    what: (app, action, whose) => `lo que ${whose} puede ${action} en ${app}`, section: (section, role) => `la página ${section} para ${role}`,
+    what: (app, action, whose) => `lo que ${whose} puede ${action} en ${app}`,
+    permission: (app, action, whose) => `el permiso ${action} en ${app} para ${whose}`,
+    section: (section, role) => `la página ${section} para ${role}`,
     values: (before, after) => `Antes, ${before}. Ahora, ${after}`,
     install: "La instalación del portal", update: "La actualización del portal", host: "Quien lleva el servidor", system: "El servidor", someone: "Alguien",
     none: ["Todavía no hay nada", "Aquí queda quién cambia qué, y no se puede borrar."], down: "No se ha podido leer el registro.", more: "Ver más antiguas",

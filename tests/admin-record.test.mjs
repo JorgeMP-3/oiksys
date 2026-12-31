@@ -91,6 +91,7 @@ test("the record separates the values, finds the client in them and uses the sec
   const sentence = one => sentenceOf({ ...entry, ...one }, own);
   const change = { ...entry, kind: "permiso", app: "Lo que sabemos", operation: "confirmar", scope: "persona", before: ["Óptica Sol", "Sur", "Norte", "Teatro"], after: null };
   assert.deepEqual(sentence(change), { text: "Cambiaste lo que Bea puede confirmar en Lo que sabemos", detail: "Antes, de Óptica Sol, Sur, Norte y uno más. Ahora, lo de su puesto" });
+  assert.equal(sentence({ ...change, app: "Tareas", operation: "Ver mis tareas" }).text, "Cambiaste el permiso «Ver mis tareas» en Tareas para Bea");
   assert.equal(daysOf([change], { filter: "people", query: "optica ana", sentence, who: context.who, timeZone: "Europe/Madrid" }).days.length, 1);
   assert.equal(sentence({ kind: "identidad", action: "identity_linked" }).text, "Uniste la cuenta de Bea");
   assert.match(sentence({ kind: "invitacion", action: "enrollment_factor_optional_by_role" }).text, /^No exigiste segundo factor/);
