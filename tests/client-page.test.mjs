@@ -327,6 +327,13 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await named("Preguntar", bar).click();
     assert.equal(await form.locator("textarea").inputValue(), "horarios de verano");
     await form.getByRole("radio").first().waitFor();
+    const mark = form.locator(".ok-whom-faces .ok-face").first();
+    assert.deepEqual(await mark.evaluate((node) => [node.offsetWidth, node.offsetHeight]), [36, 36]);
+    assert.ok(await form.locator(".ok-pick strong").first().evaluate((node) => Number(getComputedStyle(node).fontWeight) >= 700));
+    assert.ok(await form.locator(".ok-ask-end").evaluate((row) => {
+      const main = row.querySelector(".is-primary").getBoundingClientRect(), other = row.querySelector(".is-quiet").getBoundingClientRect();
+      return main.left === row.getBoundingClientRect().left && (main.right <= other.left || main.bottom <= other.top);
+    }), "the primary action comes first on the left");
     if (await form.getByRole("radio").count() > 1) assert.equal(await form.getByRole("radio", { checked: true }).count(), 0);
     await form.locator("textarea").fill("¿Cuándo empieza el horario de verano?");
     await page.keyboard.press("Escape");

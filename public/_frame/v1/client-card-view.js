@@ -7,7 +7,7 @@ import { readLogo } from "./company-logo.js";
 import { colourOf, colours, MOST } from "./client-card-model.js";
 import { logo } from "./faces.js";
 import { dialog } from "./requests-view.js";
-import { button, problemLine } from "./work-controls.js";
+import { askEnd, button, problemLine } from "./work-controls.js";
 
 const c = T.card, k = T.contact;
 
@@ -21,7 +21,7 @@ export function cardView({ card, nameOf }) {
   }
   const field = (own, name, o = {}) => html`<label><span>${T[own.kind][name]}</span><input type=${o.type ?? "text"} inputmode=${o.mode ?? nothing} maxlength=${MOST[name]} autocomplete="off" ?autofocus=${o.first} ?readonly=${own.saving} .value=${own.fields[name]} placeholder=${o.example ?? nothing}
     aria-invalid=${bad(own, name)} aria-describedby=${own.problem ? "ok-said" : nothing} @input=${(event) => card.type({ [name]: event.target.value })}></label>`;
-  const end = (own, shut, more = nothing) => html`${why(own)}<div class="ok-ask-end">${more}${button({ label: W.close, click: shut })}${button({ label: own.saving ? T[own.kind].saving : own.problem?.kind === "changed" ? T[own.kind].mine : T[own.kind].save, type: "submit", variant: "primary", disabled: own.saving })}</div>`;
+  const end = (own, shut, more = nothing) => html`${why(own)}${askEnd(shut, [button({ label: own.saving ? T[own.kind].saving : own.problem?.kind === "changed" ? T[own.kind].mine : T[own.kind].save, type: "submit", variant: "primary", disabled: own.saving }), more], W.close)}`;
   const form = (own, body) => html`<form class="ok-fill ok-card-form" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); card.save(); }}>${body}</form>`;
 
   async function chosen(event) {
