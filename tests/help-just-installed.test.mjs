@@ -47,7 +47,7 @@ for (const { name, launch, context } of browsers()) {
       await follow("Añadir una ficha en Clientes", "Abrir Clientes");
       await page.getByRole("button", { name: "Nuevo cliente" }).waitFor();
       await follow("Dejar entrar a otra persona", "Abrir Administración");
-      await page.getByRole("button", { name: "Invitar", exact: true }).waitFor();
+      await page.locator(".adp-put").getByRole("button", { name: "Invitar", exact: true }).waitFor();
       await page.locator(".adm-row", { hasText: "Lucía Roble" }).waitFor();
       await follow("Consultar tus permisos", "Abrir Mi perfil");
       await page.locator("[data-part=permisos]").first().waitFor();

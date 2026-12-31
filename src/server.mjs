@@ -1,4 +1,4 @@
-import { programs, personalPrograms, teamLinks, handleDepartures } from "./departures.mjs";
+import { programs, personalPrograms, teamLinks, handleDepartures, leavingQuery } from "./departures.mjs";
 import { personCache } from "./person-cache.mjs";
 import { homeTiming, homeTimingRoute } from "./home-timing.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -1704,8 +1704,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (path === "/api/admin/departures") {
           if (identity.is_guest !== false || !identity.can_manage_roles) throw new OAuthError(403, "forbidden");
           if (!["GET", "POST"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
-          if (url.search) throw new OAuthError(400, "invalid_request");
-          const result = await handleDepartures({ db, permissions, actor: identity.id, now, fetchImpl,
+          const asked = req.method === "GET" ? leavingQuery(url.search) : url.search ? null : {};
+          if (!asked) throw new OAuthError(400, "invalid_request");
+          const result = await handleDepartures({ db, permissions, actor: identity.id, now, fetchImpl, ...asked,
             input: req.method === "GET" ? undefined : await requestBody(req, 4096),
             authorized: tx => currentActor(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))),
             issue: target => identityHandler.issueForMembership(req, res, session, target) });
