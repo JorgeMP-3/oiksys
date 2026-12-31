@@ -24,6 +24,8 @@ The same goes for the key of the application that an owner [connects from Admini
 
 `proponer` retains the commit from which the work started in the local `.oiksys-repository.json`. Saving a draft does not advance it. The confirmation covers the destination, the starting point, the source including the audience and the built tree. A new delivery requires the expected tip of `main` and an atomic fast-forward of the branch with a new tag. A retry of an identical tag and tree succeeds without another commit.
 
+`guardar` separately remembers the last draft saved or cloned in this folder. A copy from a publication alone has seen no draft. A save extends exactly that remembered draft, or creates one if none exists. If it has changed, the person keeps their local work and is told to compare both copies. Retrying identical files records the existing commit.
+
 For a colleague, the private ZIP carries a versioned `oiksys-transfer-v2` header in `PROPUESTA.md`: tool reference, tree, source commit, expected tip and previous proposed tree (`-` for absent fields), then optionally base64url of a JSON pair of requester and restored version. A maker without an account can continue if the last file they prepared has exactly the tree now at the tip. The colleague confirms the header and tree together. Older files must be proposed again. These are safeguards against accidentally losing work. They grant no authority and cannot prevent a writer bypassing the kit.
 
 ## Changing a published tool
