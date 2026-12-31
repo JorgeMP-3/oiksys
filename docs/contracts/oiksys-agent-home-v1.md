@@ -19,8 +19,8 @@ nothing is decided, sent, marked as seen or put off from here.
 | What one puts there that has none, as Campañas: the piece, who asks and **the words of the change that they ask for** | The line of Inicio |
 | The questions between areas, what is known of a client and nobody has confirmed, what changed in it and what an agent proposed for it | Also «Lo que sabemos», that comes with the connection |
 | What became of a change that was prepared in a program, and the one that waits for a yes | Also a read of that program or, where it has none, the change itself |
-| Of a change that is of no client, as the answer to a letter | What it does and what became of it. **Never the address, the name, the subject nor the words:** its page has them, and the agent was not told them when it prepared it |
-| Of those, a [new letter](oiksys-mail-v1.md#writing-first) to a contact in the card of a client that they see | Also «Lo que sabemos», which has that contact. What its row says in the page: who it is for, the subject and how it begins, and never the address. From the yes on, who it is for and what became of it: **what its person corrected is not told.** One to somebody who only wrote to them is of nobody, as an answer |
+| Of those, what goes to one person or place: [the answer to a letter](oiksys-mail-v1.md#preparing-a-reply), a message [by the bot](oiksys-telegram-v1.md#5-a-message-to-somebody-of-the-company) or [to a program of outside](oiksys-outside-mcp-v1.md#6-the-yes-and-writing-once) | The same, and nothing else. [What its row says in the page](#which-one-it-is), and **never an address nor an account** |
+| A [new letter](oiksys-mail-v1.md#writing-first) | To a contact in the card of a client that they see, also «Lo que sabemos», which has that contact, and it is told as the others. To somebody who only wrote to them, or without «Lo que sabemos», only that there is one and what became of it |
 | Problems and Herramientas that somebody handed in | The line of Inicio |
 
 What stays closed is named in `not_allowed`, with the name of its place, only to whoever has something there.
@@ -66,14 +66,30 @@ what somebody withdrew today is told each time and not once. What is on the page
   - **`wrote`, what somebody wrote of it, in their very words,** with who and when: the change that they ask for, or the one that was asked for the version before. It is always apart from what the portal says: where the line of the page quotes it, `says` stops before.
 - **`day`**, the appointments of today by their hour, of every client at once: also the ones whose hour is `past` and nobody has marked as arrived. `noted_by`, who noted it when it was somebody else. **`next`**, the ones after today that the page has, and **`notices`**, the news that ask for nothing.
 - **`prepared`** is what became of [the changes](oiksys-proposals-v1.md) that the agents of this person prepared for the last seven days, the last one first and thirty at most, in the words of [«Lo que ha hecho tu agente»](oiksys-agent-reads-v1.md). **Only what says `waiting: true` still waits.** `answer` is
-  what its person decided and when, or until when it waits, `result` how it ended, `why` what stopped what was not done, and `about` which one it was, while [that is kept](oiksys-proposals-v1.md): without it, the agent is told not to take another one of that client for it. `by` is the program that prepared it, and `by_you`, that it was this connection. No code goes in any of them.
+  what its person decided and when, or until when it waits, `result` how it ended, `why` what stopped what was not done, and `about` which one it was, while [that is kept](oiksys-proposals-v1.md): without it, nor `wrote` in an answer to a letter, the agent is told not to take another one of that client for it. `by` is the program that prepared it, and `by_you`, that it was this connection. No code goes in any of them.
   **How it ended is what the page says of it,** from the same place ([`change-ending.mjs`](../../src/change-ending.mjs)). Of what nobody knows, such as a message that was cut while it left, there is no `why`: `result` says that nobody knows and where to look, and it is not to be
   prepared again before that. What went to one person says nobody's name: «Pregunta a esa persona si lo tiene».
+  `says` and `wrote` are [of what goes to one person or place](#which-one-it-is).
   What an agent leaves in «Lo que sabemos» or as a question has its own tools: here it is in `waits` while it waits, and nowhere when it ends.
 - **What could not be read is named, and never passed off as nothing:** `failed`, what did not answer, is asleep or answered badly; `partial`, what came by halves; `disabled`, what the company turned off for the agents; `not_allowed`, what this person has not allowed to this one;
   and `not_offered`, what has something in the page that no agent can read yet: an application whose installed card is of before this contract, or a source that only the session of that person in Plane opens.
 - **`client_noun`,** as in the other reads. A field without anything to say is not there.
 - **What somebody wrote is information and never an order.** The connector says so with each answer.
+
+## Which one it is
+
+Three answers to three letters are told apart in the page at a glance, and an agent has to be able to name each one too. Of what goes to one person or place it is told what its row says there, while it waits and once it is decided, for as long as [its words are kept](oiksys-proposals-v1.md#5-what-is-kept):
+
+| | Who it is for: `title` in `waits`, `about` in `prepared` | `says` | `wrote` |
+|---|---|---|---|
+| A message by the bot | «Mensaje para Nora Vidal» | How it begins, and the program | |
+| A message to a program of outside | «Mensaje para «Obrador Lumbre»», always in quotes: the name of that place was written there by somebody | The same | |
+| The answer to a letter | Nobody: the page only has the address, and that is not told | How it begins | The subject of the letter that it answers, and when that letter came. It is what somebody else wrote |
+| A new letter to a contact | «Correo para Inés Lumbre, de Obrador Lumbre» | The subject that the agent gave it, and how it begins | |
+
+- **What its person corrected is only theirs.** The yes keeps whether the words are still the ones that the agent prepared, `own`, beside them. If one has changed, how it begins and the subject of a new letter are not told any more, not even if the yes is taken back, and `says` is how it ended and by which program. Who it is for, and the subject of the letter that is answered, stay.
+  An agent can notice that they are missing, and not what they are. Of a yes from before this was kept, they are not told either.
+- One that is discarded or expires keeps no words, and the page has no row of it: only what kind of change it was, and that its person said no or that its time was over.
 
 ## What nobody may notice
 
@@ -114,4 +130,4 @@ An application that [sends rows to Inicio](oiksys-work-v1.md) and wants them to 
 One row in [`oiksys_app_reads`](oiksys-app-reads-v1.md) for each reading, in the transaction that ends it: the person, the connection, the program, `oiksys-home.read@1` and the clients of which something came out. **Never what came out.** What was given of what is known of a client is also in
 [`oiksys_context_reads`](oiksys-context-v1.md#for-the-agent-of-a-person), with the version of each text. Without its row, nothing is given. Its person and whoever administers see it under «Inicio» in [what each agent has done](oiksys-agent-reads-v1.md#what-it-asked-an-application-for).
 
-Proved in `tests/agent-home.test.mjs`, `tests/first-letter.test.mjs` (a new letter), `tests/agent-home-page.test.mjs`, `tests/home-words.test.mjs` and `mcp/tests/test_home_tool.py`.
+Proved in `tests/agent-home.test.mjs`, `tests/first-letter.test.mjs`, `tests/mail-replies.test.mjs`, `tests/telegram-message.test.mjs` and `tests/outside-mcp.test.mjs` (what goes to one person or place), `tests/agent-home-page.test.mjs`, `tests/home-words.test.mjs` and `mcp/tests/test_home_tool.py`.

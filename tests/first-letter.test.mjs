@@ -187,7 +187,7 @@ test("of what waits in Inicio the agent is told a letter to a contact as the pag
   assert.match(by(told, stranger.id).title, /^Preparar un correo nuevo/);
   assert.equal(by(told, stranger.id).says, undefined);
   assert.doesNotMatch(JSON.stringify(told), /Ferrer|panaderia|visita|jueves|\.example/);
-  assert.deepEqual(told.prepared.map(({ what, waiting: waits, about }) => [what, waits, about]), [["Enviar un correo", true, undefined], ...Array(2).fill(["Enviar un correo", true, "Correo para Inés Lumbre, de Obrador Lumbre"])]);
+  assert.deepEqual(told.prepared.map(({ what, waiting: waits, about, says }) => [what, waits, about, says]), [["Enviar un correo", true, undefined, undefined], ...["El cartel de Reyes · «El cartel está listo.»", "Fotos del obrador · «Las fotos del obrador son el…»"].map(says => ["Enviar un correo", true, "Correo para Inés Lumbre, de Obrador Lumbre", says])]);
   const [{ clients }] = await db.query("SELECT clients FROM oiksys_app_reads WHERE operation='oiksys-home.read@1' ORDER BY at DESC LIMIT 1");
   assert.deepEqual(JSON.parse(clients), [BAKERY], "that something of this client was read is kept");
 
@@ -196,6 +196,15 @@ test("of what waits in Inicio the agent is told a letter to a contact as the pag
   other.areas.context = "none";
   await letHome(other);
   assert.doesNotMatch(JSON.stringify(await look(other)), /Inés|Lumbre|cartel|Fotos/);
+
+  // Corrected and taken back, it waits with the words of its person, and those are only theirs.
+  const { id: taken } = page.find(({ list }) => list.subject === "El cartel de Reyes"), of = async () => (await member.api(LIST)).body.proposals.find(({ id }) => id === taken);
+  assert.equal((await yes(await of(), { subject: "Solo mío", text: "Lo he cambiado antes." })).status, 200);
+  assert.equal((await member.api(LIST, "POST", { id: taken, decision: "undo" })).status, 200);
+  assert.deepEqual([(await of()).state, (await of()).subject], ["prepared", "Solo mío"]);
+  const back = await look(), waits = by(back, taken);
+  assert.deepEqual([waits.title, waits.says], ["Correo para Inés Lumbre, de Obrador Lumbre", undefined]);
+  assert.doesNotMatch(JSON.stringify(back), /Solo mío|cambiado antes/);
 
   // What its person corrects is theirs, also when it is not known whether it left.
   smtp.cut = true;

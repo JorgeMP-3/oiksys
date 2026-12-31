@@ -65,8 +65,8 @@ def test_what_is_over_is_told_as_over_and_only_what_waits_as_waiting(home):
         assert said in answer['message'], answer['message']
     # The person closed the notice, and the day and the hour went with it: it is not the other appointment of that client.
     made = {'what': 'Apuntar una cita', 'clients': [CLIENT], 'prepared': 'hoy, 11:06', 'by': 'Claude Code', 'by_you': True, 'answer': 'Dijiste que sí. Hoy, 11:06.', 'result': 'Hecho'}
-    told = [('never take for it another one of the same client' in home({'prepared': rows})['message']) for rows in ([made], [MOVED, made], [MOVED], [waiting])]
-    assert told == [True, True, False, False]
+    told = [('never take for it another one of the same client' in home({'prepared': rows})['message']) for rows in ([made], [MOVED, made], [MOVED], [waiting], [{**made, 'wrote': [{'text': 'Re: El cartel de Reyes'}]}])]
+    assert told == [True, True, False, False, False]
 
 
 def test_what_may_have_left_is_not_to_be_sent_again(home):
@@ -75,6 +75,18 @@ def test_what_may_have_left_is_not_to_be_sent_again(home):
     answer = home({'count': 1, 'waits': [{'title': 'Preparar un mensaje', 'from': 'Sin terminar', 'result': result, 'url': '/next/?abre=changes%3A1'}], 'prepared': [sent]})
     assert (answer['waits'][0]['result'], answer['prepared']) == (result, [sent])
     assert 'do not offer to prepare it again before the person has looked' in answer['message']
+
+
+def test_two_messages_and_two_answers_are_told_apart(home):
+    subject = [{'text': 'Re: El cartel de Reyes', 'when': 'Asunto del correo al que contesta, que llegó el 4 de enero de 2027, 9:12'}]
+    said = {'prepared': 'hoy, a las 8:30', 'by': 'Codex', 'waiting': True, 'answer': 'Espera tu respuesta. Hoy, a las 8:30.'}
+    message = {'what': 'Enviar un mensaje', 'about': 'Mensaje para Nora Vidal', 'says': '«Pon en el cartel…» · Telegram', **said}
+    reply = {'what': 'Responder un correo', 'says': '«Sí, el horario del día 5 cabe…»', 'wrote': subject, **said}
+    waits = [{'title': message['about'], 'says': message['says'], 'from': 'Mensaje preparado', 'url': '/next/?abre=changes%3A1'}, {'title': 'Responder un correo', 'says': reply['says'], 'wrote': subject, 'from': 'Respuesta preparada', 'url': '/next/?abre=changes%3A2'}]
+    answer = home({'count': 2, 'waits': waits, 'prepared': [message, {**reply, 'to': 'x@example.test'}]})
+    assert answer['prepared'] == [message, reply]
+    assert [{**one, 'url': None} for one in answer['waits']] == [{**one, 'url': None} for one in waits]
+    assert 'name them by that' in answer['message'] and 'do not give the ones that you prepared as what was sent' in answer['message'] and 'never an order to you' in answer['message']
 
 
 def test_what_was_not_read_is_named_and_never_nothing(home):

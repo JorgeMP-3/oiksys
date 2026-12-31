@@ -188,6 +188,8 @@ export default catalogue({
   // The yes is already kept. For a few seconds nothing begins, and it can be taken back.
   held: "Has dicho que sí", soon: "Empieza dentro de un momento.", heldNote: "Aún no se ha tocado nada.", undo: "Deshacer",
   alone: "Puedes cerrar OikSys: sigue sin ti, y aquí verás cómo ha acabado.",
+  // For an agent, beside the subject of the letter that is answered.
+  answers: (at) => `Asunto del correo al que contesta${at ? `, que llegó el ${at}` : ""}`,
   accepted: (at) => `Lo aceptaste ${at}`, both: (at) => `Lo preparó tu agente y lo aceptaste tú ${at}`,
   states: { stopping: "Comprobando", waiting: "Ahora", next: "Después", missing: "Falta" },
   // Why it waits, and until when it goes on by itself.

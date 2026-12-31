@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { listsOf } from "../public/_frame/v1/home-model.js";
-import { apartIn, callsIn, changeRows, createChanges, PROPOSALS } from "../public/_frame/v1/proposals-model.js";
+import { apartIn, callsIn, changeRows, createChanges, PROPOSALS, toldOf } from "../public/_frame/v1/proposals-model.js";
 
 const person = (name, id = null, photo = null) => ({ name, id, photo });
 const item = (title, who = [person("Mateo")]) => ({ title, who, due: null, labels: [] });
@@ -81,6 +81,17 @@ test("two answers to the same letter are told apart in the list by how they begi
   assert.deepEqual(rows.map(({ title }) => title), Array(4).fill("Re: El cartel de Reyes"));
   const rest = " · 30/12/26, 13:20 · ines@lumbre.test";
   assert.deepEqual(rows.map(({ context }) => context), ["«El roscón lo cambiamos hoy.»", "«El horario queda como dices…»", "«Uno ' de ' dos»", "«Hola, Inés:»"].map((words) => words + rest));
+  // Its agent has the subject apart, because somebody else wrote it, and never the address. What its person corrected, neither.
+  const wrote = [{ text: "Re: El cartel de Reyes", when: "Asunto del correo al que contesta, que llegó el 30 de diciembre de 2026 a las 13:20" }];
+  assert.deepEqual([toldOf(rows[0], true), toldOf(rows[0], false)], [{ says: "«El roscón lo cambiamos hoy.»", wrote }, { says: "", wrote }]);
+});
+
+test("the agent of whoever has a message is told the title and the line of its row, and of one that its person corrected only how it ended", () => {
+  const cut = { ...begun, seen: undefined, state: "ended" }, ended = (outcome) => { const { parts: [part], ...one } = talk("El cartel está listo"); return { ...one, ...cut, parts: [{ ...part, state: "stopped", made: 0, outcome, reason: null }] }; };
+  for (const [list, line, left] of [[talk("El cartel está listo"), "«El cartel está listo» · Canales", "Canales"], [ended(["unknown"]), "No se sabe si salió · «El cartel está listo» · Canales", "No se sabe si salió · Canales"], [ended(["none"]), "Sin enviar · «El cartel está listo» · Canales", "Sin enviar · Canales"]]) {
+    const [row] = rowsOf(list), title = "Mensaje para «Obrador Lumbre»";
+    assert.deepEqual([row.title, row.context, toldOf(row, true), toldOf(row, false)], [title, line, { title, says: line }, { title, says: left }]);
+  }
 });
 
 const BAKERY = { id: "c1", name: "Obrador Lumbre" };

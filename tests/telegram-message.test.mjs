@@ -4,6 +4,7 @@ import test from "node:test";
 import { companyWithTelegram, linked, ME } from "../test-support/company-with-telegram.mjs";
 
 const start = await companyWithTelegram(test), WORDS = "El cartel está listo";
+const { changeRows } = await import("../public/_frame/v1/proposals-model.js");
 const refused = (reason) => ({ error: { code: "refused" }, reason }), soon = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Everything ready, and the agent of Lucía. `hold`: what is waited after the yes. */
 async function writing(t, options = {}) {
@@ -151,21 +152,47 @@ test("A name of nobody and a colleague who has not linked theirs cost the same, 
   Object.assign(db, { tx: real, query, run });
 });
 
-test("Of a message that may have arrived her agent is told what her page says, and neither a reason nor for whom it was", { timeout: 60_000 }, async (t) => {
-  const { post, mine, owner, one, approve, ended, phone } = await writing(t, { hold: 100 });
-  const { reads } = (await owner.api("/api/bff/v1/agents")).body.agents.find(({ id }) => id === mine.id), line = reads.find(({ purpose }) => purpose.startsWith("Leer lo que me espera en Inicio"));
-  assert.equal((await owner.api(`/api/bff/v1/agents/${mine.id}/reads/${line.stamp}`, "PUT")).status, 200);
+test("Of each message her agent is told what her page says: who it is for, how it begins and how it ended, and never what she corrected", { timeout: 60_000 }, async (t) => {
+  const { post, mine, owner, one, prepare, list, approve, ended, phone, wire, db } = await writing(t, { hold: 1500 }), decide = (id, decision) => owner.api("/api/bff/v1/proposals", "POST", { id, decision });
+  const letHome = async ({ id: agent }) => { const { reads } = (await owner.api("/api/bff/v1/agents")).body.agents.find(({ id }) => id === agent); assert.equal((await owner.api(`/api/bff/v1/agents/${agent}/reads/${reads.find(({ purpose }) => purpose.startsWith("Leer lo que me espera en Inicio")).stamp}`, "PUT")).status, 200); };
+  const look = async (agent = mine) => { const { status, body } = await post("/internal/app-reads/v1/home", agent, {}); assert.equal(status, 200, JSON.stringify(body)); return body; };
+  await letHome(mine);
+  // Two for the same person are told apart, as in the page, in what waits and in what was prepared.
+  for (const words of [WORDS, "¿Pasas tú por la imprenta?"]) assert.equal((await prepare(mine, "Mateo", words)).status, 200);
+  const page = changeRows((await owner.api("/api/bff/v1/proposals")).body, "Europe/Madrid").map(({ title, context }) => [title, context]).sort(), two = await look();
+  assert.deepEqual(page, [["Mensaje para Mateo Lino", "«El cartel está listo» · Telegram"], ["Mensaje para Mateo Lino", "«¿Pasas tú por la imprenta?» · Telegram"]].sort());
+  assert.deepEqual([two.waits.map(({ title, says }) => [title, says]).sort(), two.prepared.map(({ about, says }) => [about, says]).sort()], [page, page]);
+  // An agent of hers that may not prepare here is told that there is something, and nothing of it.
+  const other = await wire.connect(db, owner.id);
+  await letHome(other);
+  const closed = await look(other);
+  assert.deepEqual([closed.waits, closed.prepared, closed.not_allowed], [[], [], ["Telegram"]]);
+  assert.doesNotMatch(JSON.stringify(closed), /Mateo|cartel|imprenta/);
+  // One that she corrects, says yes to and takes back waits with her words, and they are only hers. Also after the next yes, that corrects nothing.
+  const [first, second] = await list(), hers = "Esto lo he escrito yo";
+  assert.equal((await decide(second.id, "discard")).status, 200);
+  assert.deepEqual([(await approve(first, { text: hers })).status, (await decide(first.id, "undo")).status], [200, 200]);
+  const back = await look();
+  assert.deepEqual([back.waits.map(({ title, says }) => [title, says]), back.prepared.map(({ about, says, waiting }) => [waiting, about, says]).sort()], [[["Mensaje para Mateo Lino", "Telegram"]], [[undefined, undefined, undefined], [true, "Mensaje para Mateo Lino", "Telegram"]].sort()]);
+  const [again] = await list();
+  assert.equal(again.parts[0].text, hers);
+  phone.faults.sendMessage = "cut";
+  assert.equal((await approve(again)).status, 200);
+  assert.deepEqual((await ended(again.id)).outcome, ["unknown"]);
+  const gone = await look();
+  assert.deepEqual([gone.waits[0].title, gone.waits[0].says], ["Mensaje para Mateo Lino", "No se sabe si salió · Telegram"]);
+  assert.doesNotMatch(JSON.stringify([back, gone]), /escrito yo/);
+  await decide(again.id, "read");
+  // How each one ended. Of what nobody knows there is no reason: it would pass for one that did not arrive.
   const UNKNOWN = ["No sabemos si salió. No se volverá a enviar. Pregunta a esa persona si lo tiene.", undefined], REFUSED = ["No se ha enviado el mensaje.", "Telegram no responde. Pídelo de nuevo más tarde."];
-  for (const [fault, outcome, words] of [["cut", "unknown", UNKNOWN], [500, "unknown", UNKNOWN], [400, "none", REFUSED]]) {
+  for (const [fault, outcome, words, begins] of [["cut", "unknown", UNKNOWN, "No se sabe si salió"], [500, "unknown", UNKNOWN, "No se sabe si salió"], [400, "none", REFUSED, "Sin enviar"]]) {
     const row = await one("Mateo Lino", `${WORDS}, ${fault}`);
     phone.faults.sendMessage = fault;
     assert.equal((await approve(row)).status, 200);
     assert.deepEqual((await ended(row.id)).outcome, [outcome], String(fault));
     phone.faults = {};
-    const { status, body } = await post("/internal/app-reads/v1/home", mine, {}), [waits] = body.waits, [prepared] = body.prepared;
-    assert.equal(status, 200);
-    assert.deepEqual([[waits.result, waits.why], [prepared.result, prepared.why], waits.says, body.waits.length], [words, words, undefined, 1], String(fault));
-    assert.doesNotMatch(JSON.stringify(body), /Mateo|Lino|cartel/);
-    await owner.api("/api/bff/v1/proposals", "POST", { id: row.id, decision: "read" });
+    const { waits: [waits, ...more], prepared: [prepared] } = await look(), says = `${begins} · «${WORDS}, ${fault}» · Telegram`;
+    assert.deepEqual([[waits.title, waits.says, waits.result, waits.why], [prepared.about, prepared.says, prepared.result, prepared.why], more], [["Mensaje para Mateo Lino", says, ...words], ["Mensaje para Mateo Lino", says, ...words], []], String(fault));
+    await decide(row.id, "read");
   }
 });

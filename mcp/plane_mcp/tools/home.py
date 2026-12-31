@@ -29,8 +29,10 @@ NOTHING = 'Nothing waits for this person in «Inicio» now. '
 LATER = 'What they left for later in their browser is here too: if they say that they put it off, it is so. '
 PREPARED = ('`prepared` is what became of what their agents left prepared these days; `by_you`, what you did. Only what says `waiting` still waits for their yes. The rest is over: '
             'never tell it as pending, and do not advise with it. `result` says how it ended and, if something was not done, `why`. '
-            'If nobody knows whether it left or was done, it may be: say it so, with what `result` says to do, and do not offer to prepare it again before the person has looked. ')
-WHICH = 'Where there is no `about`, which one it was is not kept here any more: say so if you tell it, and never take for it another one of the same client that you see here or read somewhere else. '
+            'If nobody knows whether it left or was done, it may be: say it so, with what `result` says to do, and do not offer to prepare it again before the person has looked. '
+            'Two messages or two answers are told apart by who each one is for, `about`, by how it begins, `says`, and by the subject of the letter that it answers, in `wrote`: name them by that. '
+            'If how it begins is not here, only their page has its words: say so, and do not give the ones that you prepared as what was sent. ')
+WHICH = 'Where there is neither `about` nor `wrote`, which one it was is not kept here any more: say so if you tell it, and never take for it another one of the same client that you see here or read somewhere else. '
 MORE = 'There are {count} more that did not fit: say how many wait in all, `count`. '
 MORE_PREPARED = 'There are {count} more changes before these. '
 FAILED = 'Could not read {names}: say so, and never that there is nothing there. '
@@ -43,7 +45,7 @@ NOT_YET = 'No agent can read {names} yet, and their page may have something of i
 ROW = ('title', 'says', 'asks', 'from', 'for_day', 'text', 'since', 'by_agent', 'result', 'why')
 MARKS = ('late', 'urgent', 'withdrawn')
 DATE, WROTE = ('time', 'title', 'for_day', 'noted_by', 'text'), ('by', 'text', 'when')
-CHANGE, OVER = ('what', 'about', 'prepared', 'by', 'answer', 'result', 'why'), ('by_you', 'waiting')
+CHANGE, OVER = ('what', 'about', 'says', 'prepared', 'by', 'answer', 'result', 'why'), ('by_you', 'waiting')
 
 
 def only(one, texts, marks=()):
@@ -62,9 +64,12 @@ def url_of(one):
     return {'url': installation.PORTAL_ORIGIN + url}
 
 
+def wrote_of(one):
+    return {'wrote': [only(each, WROTE) for each in one['wrote']]} if one.get('wrote') else {}
+
+
 def row(one):
-    wrote = {'wrote': [only(each, WROTE) for each in one['wrote']]} if one.get('wrote') else {}
-    return {**only(one, ROW, MARKS), **client_of(one), **wrote, **url_of(one)}
+    return {**only(one, ROW, MARKS), **client_of(one), **wrote_of(one), **url_of(one)}
 
 
 def date(one):
@@ -72,7 +77,7 @@ def date(one):
 
 
 def change(one):
-    return {**only(one, CHANGE, OVER), **({'clients': [only(each, ('id', 'name')) for each in one['clients']]} if one.get('clients') else {})}
+    return {**only(one, CHANGE, OVER), **wrote_of(one), **({'clients': [only(each, ('id', 'name')) for each in one['clients']]} if one.get('clients') else {})}
 
 
 def told(body):
@@ -85,7 +90,7 @@ def told(body):
         message += LATER
     if body['prepared']:
         message += PREPARED
-        if any('about' not in one and one.get('waiting') is not True for one in body['prepared']):
+        if any(not one.get('about') and not one.get('wrote') and one.get('waiting') is not True for one in body['prepared']):
             message += WHICH
     for key, text in (('more', MORE), ('prepared_more', MORE_PREPARED)):
         if body[key]:
