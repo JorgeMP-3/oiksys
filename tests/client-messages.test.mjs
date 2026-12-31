@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { companyWithMail } from "../test-support/company-with-mail.mjs";
+import { BAKERY, HIDDEN, OTHER } from "../test-support/mail-agency.mjs";
+import { MAIL, RECENT, julia, morning, name } from "../test-support/client-messages.mjs";
+
+const start = await companyWithMail({ after });
+test("the card and the agent see the same personal exchange, with a separate consent and never the shared mailbox", async t => {
+  const { member, owner, mine, db, mail, ask, agentOf, card, read, agent, consent } = await morning(t, start);
+  const before = mail.look();
+  assert.deepEqual((await card()).body.blocks, [{ id: "messages", sources: [{ id: "mail", name: "Buzón", kind: "mail", endpoint: MAIL }] }]);
+  const result = await read(), messages = result.body.messages;
+  assert.equal(result.status, 200);
+  assert.deepEqual(messages.map(({ at, ...line }) => line), [
+    { mine: true, people: ["Julia Brizal"], about: "Los carteles", text: "Podemos ir el lunes a las diez.", opens: null },
+    { mine: false, people: ["Julia Brizal"], about: "Los carteles", text: "La hora del viernes no nos va bien.", opens: null },
+  ]);
+  assert.ok(messages[0].at > messages[1].at);
+  assert.deepEqual((await read(owner)).body.messages, []);
+  assert.deepEqual((await read(member, OTHER)).body.messages, []);
+  assert.equal((await read(member, HIDDEN)).status, 404);
+  assert.equal((await read(member, "cl_" + "9".repeat(26))).status, 404);
+  assert.equal((await member.api(MAIL + "?client=" + BAKERY + "&who=" + julia)).status, 403);
+  assert.equal((await agent()).status, 404, "the old consent cannot read Sent");
+  assert.ok((await ask(mine)).body.not_allowed.find(one => one.id === RECENT));
+  await consent();
+  const said = await agent();
+  assert.equal(said.status, 200);
+  assert.equal(said.body.status, "complete");
+  assert.deepEqual(said.body.items.map(({ direction, written_outside }) => [direction, written_outside]), messages.map(one => [one.mine ? "sent" : "received", { contact: one.people[0], subject: one.about, text: one.text }]));
+  assert.equal((await agent(HIDDEN)).status, 404);
+  assert.deepEqual((await agent(HIDDEN)).body, (await agent("Nobody")).body);
+  const other = await agentOf(owner);
+  await consent("PUT", owner, other);
+  assert.deepEqual((await agent(name, other)).body.items, []);
+  assert.deepEqual(mail.look(), before);
+  assert.deepEqual((await db.query("SELECT clients FROM oiksys_app_reads WHERE operation=$1", [RECENT])).map(row => JSON.parse(row.clients)), [[BAKERY], [BAKERY]]);
+  await consent("DELETE");
+  assert.equal((await agent()).status, 404);
+  assert.equal((await owner.api("/api/buzon/_key/me", "DELETE")).status, 200);
+  assert.equal((await card(owner)).body.blocks, undefined);
+  assert.equal((await read(owner)).status, 404);
+});
