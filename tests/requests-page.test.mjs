@@ -317,7 +317,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const twice = async (at, one) => { await one.scrollIntoViewIfNeeded(); const where = await middle(one); await quickly(at, [...where, 0], [...where, 180]); await calm(at); };
     const id = await client(page, QUICK);
     assert.equal((await olga.api(`/api/bff/v1/clients/${id}/context/${crypto.randomUUID()}`, "PUT", { version: 0, title: TEXT, text: "De siete a tres." })).status, 200);
-    for (const one of [page, desk]) one.on("request", (own) => own.method() !== "GET" && own.url().includes("/requests/") && sent.push(own.method() + own.url().replace(/.*\/requests\/[^/]+/, "")));
+    // That Bea has had in sight an answer from before is told by itself (oiksys-requests-v1.md, «That it was answered»): no press sends it.
+    for (const one of [page, desk]) one.on("request", (own) => own.method() !== "GET" && own.url().includes("/requests/") && !own.url().endsWith("/opened") && sent.push(own.method() + own.url().replace(/.*\/requests\/[^/]+/, "")));
 
     await block(page).getByText(TEXT, { exact: true }).or(button(block(page), "Preguntar")).first().waitFor();
     await twice(page, button(block(page), "Preguntar"));
