@@ -6,12 +6,14 @@ import test from "node:test";
 import { connector } from "../test-support/connected-agents.mjs";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
-const { company } = await import("../test-support/context-company.mjs");
+const { company } = await import("../test-support/context-company.mjs"), { attachToolFixtures, publishTool, toolManifest } = await import("../test-support/tools.mjs"), { tempDir } = await import("../test-support/tmp.mjs");
 const [OWNER, READER, GUEST] = [randomUUID(), randomUUID(), randomUUID()], ALL = ["clientes.leer", "context.leer", "context.editar"], FIND = "/internal/app-reads/v1/search";
 const LINE = "Buscar en OikSys lo mismo que encuentro yo", HIDDEN = { error: { code: "not_found" } };
 
-async function office(t) {
-  const wire = connector(), f = await company(t, { names: { [OWNER]: "Marta Roble", [READER]: "Luis Pardo", [GUEST]: "Eva Prado" }, guests: [GUEST], search: true, wire });
+async function office(t, own = {}) {
+  const wire = connector(), answers = wire.fetch;
+  wire.fetch = async (...asked) => { await wire.meanwhile?.(); return answers(...asked); };
+  const f = await company(t, { ...own, names: { [OWNER]: "Marta Roble", [READER]: "Luis Pardo", [GUEST]: "Eva Prado" }, guests: [GUEST], search: true, wire });
   const here = await f.client("Óptica del Río"), there = await f.client("Academia");
   await f.give(OWNER, [here, there], ...ALL);
   await f.give(READER, here, ...ALL);
@@ -63,6 +65,50 @@ test("an agent without «Lo que sabemos» finds only the name of a client, and i
   assert.deepEqual(await f.records(), []);
   await f.give(READER, f.here, "clientes.leer");
   assert.deepEqual((await f.find(agent, "optica")).body.not_allowed, []);
+});
+
+/** What the agent is answered with something given once it has been seen what its person may do, and taken away before that is looked at again. */
+async function amid({ db, wire, server: { permisosStore: store }, find }, agent, words, give, take) {
+  const { tx } = db, { lock } = store;
+  let step = "before", seen = false;
+  store.lock = handle => { seen = step === "before"; return lock.call(store, handle); };
+  db.tx = async run => { const answer = await tx.call(db, run); if (seen && step === "before") { step = "giving"; await give(); step = "given"; } return answer; };
+  // The connector is asked again just before the second look.
+  wire.meanwhile = async () => { if (step === "given") { step = "taking"; await take(); step = "taken"; } };
+  const answer = await find(agent, words);
+  Object.assign(store, { lock }); Object.assign(db, { tx }); wire.meanwhile = null;
+  assert.equal(step, "taken");
+  return answer;
+}
+
+test("what is given to a person and taken away again inside one search is not found: a client, only its texts, or a tool", async t => {
+  const folder = await tempDir(t, "tools-"), f = await office(t, { tools: folder }), agent = await f.connect(READER), text = randomUUID(), [here, both] = [[f.here], [f.here, f.there]];
+  attachToolFixtures(t, folder, f.db);
+  await publishTool(folder, toolManifest("notas", { titulo: "Notas de Academia" }));
+  await f.write(OWNER, f.there, text, 0, { title: "Pagos de Academia", text: "Paga a 90 días." });
+  assert.equal((await f.as(OWNER, "PUT", `/api/bff/v1/clients/${f.there}/contacts/${randomUUID()}`, { version: 0, name: "Inés Marín", role: null, phone: "600 111 222", email: null })).status, 200);
+  const may = async (clients, texts, tool) => {
+    const { version } = (await f.as(OWNER, "GET", "/api/admin/permisos")).body, changes = Object.entries({ clientes: clients, context: texts }).map(([app, all]) => ({ kind: "persona", user_id: READER, app, action: "leer", clients: all }));
+    assert.equal((await f.as(OWNER, "PUT", "/api/admin/permisos", { version, changes })).status, 200);
+    await f.db.run("INSERT INTO permisos_herramientas_persona SELECT $1, id, $2, $3, 0 FROM tool_registry ON CONFLICT (user_id, herramienta) DO UPDATE SET permitido=excluded.permitido", [READER, tool, OWNER]);
+  };
+  const page = async () => (await f.as(READER, "GET", "/api/bff/v1/buscar?q=academia")).body.fuentes.flatMap(({ resultados }) => resultados.map(({ tipo }) => tipo));
+  for (const [what, before, meanwhile, theirs, found] of [
+    ["a client", [here, here, false], [both, both, false], ["cliente", "contacto", "respuesta"], []],
+    ["only its texts", [both, here, false], [both, both, false], ["cliente", "contacto", "respuesta"], ["client: Academia", "contact: Inés Marín"]],
+    ["a tool", [here, here, false], [here, here, true], ["herramienta"], []],
+  ]) {
+    await may(...before);
+    const usual = await f.find(agent, "academia"), met = [];
+    assert.deepEqual(names(usual), found, what);
+    // For that moment it was theirs: their own page finds it.
+    const answer = await amid(f, agent, "academia", () => may(...meanwhile), async () => { met.push(...await page()); await may(...before); });
+    assert.deepEqual([met, answer], [theirs, usual], what);
+  }
+  assert.ok(!JSON.stringify(await f.records()).includes(text), "a text that was not given is in no record");
+  assert.deepEqual((await f.asked()).map(({ clients }) => JSON.parse(clients)), [[], [], [f.there], [f.there], [], []]);
+  await may(both, both, true);
+  assert.deepEqual(names(await f.find(agent, "academia")), ["client: Academia", "contact: Inés Marín", "tool: Notas de Academia", "known: Pagos de Academia"]);
 });
 
 test("a guest, somebody without a role in it, another person's agent and another service get nothing, and one that asks badly is told only that", async t => {

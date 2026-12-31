@@ -49,7 +49,8 @@ which clients, sources or person. Each word has to be in the same thing, whole o
 - **The clients are the active ones of `clientes · leer`,** and in an application, of them, the ones of its `leer`. A client that the person sees only by a project of Plane is not found by the agent.
   Whatever was left out for being of another client is not said, nor counted in `more`, nor does it make a source fail.
 - **The answer is of one moment.** Role, permissions, clients, what the person allowed, the switches and the connection are read before and after the search, and with any change in the middle nothing is given:
-  503 `unavailable`, and asking again works. The connection is asked to the connector both times.
+  503 `unavailable`, and asking again works. The connection is asked to the connector both times. What is given and taken away again between the two is not found either:
+  each source looks only at the clients, the texts and the tools that the person had when the search began.
 - An application is asked with [a pass of the agent](oiksys-identity-v1.md#the-pass) for its operation `busqueda` and nothing else. Its `/me` looks again at the connection, the line, the two switches and the clients.
   An answer that is not right, or with a client that was not asked for, is a source that failed. Each one has five seconds, and does not hold the others back.
 

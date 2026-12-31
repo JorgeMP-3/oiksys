@@ -182,6 +182,12 @@ test("what is taken away while it searches is not given: a permission, a client,
   await f.give(MEMBER, [f.bakery], ...all);
   assert.deepEqual(await during(() => f.give(MEMBER, [], "clientes.leer")), AGAIN);
   await f.give(MEMBER, [f.bakery], ...all);
+  // Another client, given before the application is asked and taken away after: the pass was made for the ones of the beginning.
+  f.piece(f.kitchens, "Folleto de Reyes");
+  f.wire.gateway = async (url, options) => { await f.give(MEMBER, [f.bakery, f.kitchens], ...all); const answer = await fetch(url, options), copy = new Response(await answer.text(), answer); await f.give(MEMBER, [f.bakery], ...all); return copy; };
+  const { body: moved } = await f.find(his, "reyes");
+  f.wire.gateway = null;
+  assert.deepEqual([moved.found, moved.failed], [[], ["Campañas"]]);
   assert.deepEqual(await during(() => f.turn("agent_program.campaigns", false)), AGAIN);
   await f.turn("agent_program.campaigns", true);
   assert.equal((await during(() => f.turn("agent_program.oiksys", false))).body.error.code, "program_off");

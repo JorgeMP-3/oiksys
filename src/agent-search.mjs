@@ -78,10 +78,10 @@ export class AgentSearch {
       else if (why !== "none") (why === "disabled" ? disabled : closed).push(programs.get(op.app.id).label);
     }
     // Only where there is something to allow.
-    const [texts] = await permissions.reaches(person, [["context", "leer"]], tx);
-    if (!known && clients.some(({ id }) => texts.has(id))) closed.push(T.agentSearch.known);
+    const [read] = await permissions.reaches(person, [["context", "leer"]], tx), texts = new Set(clients.map(({ id }) => id).filter(id => read.has(id)));
+    if (!known && texts.size) closed.push(T.agentSearch.known);
     const { who, grants } = allowed, tools = [...await permissions.allowedTools(person, tx)].sort();
-    return { identity: { id: person, is_guest: false, ...effective }, clients, known, apps, disabled, closed,
+    return { identity: { id: person, is_guest: false, ...effective }, clients, texts, tools: new Set(tools), known, apps, disabled, closed,
       mark: version([who.role, who.permisos, effective, grants, portal, known, clients, tools, disabled, closed, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
   }
   /** `run(tx, scope)`, with the connection asked again to whoever keeps it and nothing of the permissions moving meanwhile. */
@@ -111,7 +111,7 @@ export class AgentSearch {
     if (words.length < 2 || words.length > 100 || /[\p{Cc}\p{Cf}]/u.test(words)) invalid();
     if (!this.may(given.person_id)) fail(429, "try_later");
     const before = await this.#held(given, (_, scope) => scope), sources = this.adapters().filter(({ fuente }) => before.known || !KNOWN.has(fuente));
-    const asking = { identity: before.identity, session: { tokens: { provider: "agent" }, planeIdentity: false }, query: words, only: new Set(before.clients.map(({ id }) => id)), named: !before.known };
+    const asking = { identity: before.identity, session: { tokens: { provider: "agent" }, planeIdentity: false }, query: words, only: new Set(before.clients.map(({ id }) => id)), texts: before.texts, usable: before.tools, named: !before.known };
     const [{ fuentes }, apps] = await Promise.all([search(sources, asking), Promise.all(before.apps.map(app => this.#ask(given, words, app)))]);
     const rows = first => fuentes.filter(({ fuente }) => FIRST.has(fuente) === first).flatMap(({ resultados }) => resultados);
     const found = [...rows(true).map(said), ...apps.flatMap(one => one.found), ...rows(false).map(said)];
