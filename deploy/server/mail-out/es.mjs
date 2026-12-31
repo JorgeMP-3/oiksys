@@ -18,6 +18,7 @@ export default {
   },
   connected: (address) => `${address} está conectado.`,
   mail: "Tu correo", which: "¿Dónde tienes tu correo?", only: "Tu correo está en ", at: (name) => `En ${name}.`, goes: (servers) => `Tu clave irá solo a ${together(servers)}.`,
+  absent: "¿Tu correo no está aquí? Pide a quien administra que lo añada.", absentYet: "¿Falta alguno? Márcalo más abajo, en «Qué correos se pueden conectar».",
   noProvider: "Tu empresa todavía no ha dicho qué correos se pueden conectar. Pídeselo a quien administra.", noProviderYet: "Di más abajo qué correos se pueden conectar en tu empresa. Después podrás conectar el tuyo.",
   // How a key is made in each one that comes with the release, as its own help says it (docs/contracts/oiksys-mail-v1.md, section 3).
   how: {
@@ -58,7 +59,10 @@ export default {
   },
   shared: { title: "También puedes leer", state: { connected: "", reconnect: " (desconectado: díselo a quien administra)", not_connected: " (sin conectar)" } },
   allowing: {
-    title: "Qué correos se pueden conectar", text: "Cada persona elige el suyo entre estos.", connected: (n) => (n === 1 ? "1 buzón conectado" : `${n} buzones conectados`),
+    title: "Qué correos se pueden conectar", text: "Marca los que usa tu equipo. Cada persona podrá elegir el suyo en su Buzón y conectarlo. Al marcar uno no se conecta ningún buzón.",
+    // What each person will need, before it is ticked.
+    needs: { ionos: "Cada persona pega una clave que crea en su Webmail de IONOS.", gmail: "Para cuentas de Gmail con contraseña de aplicación. Cada persona crea la suya en Google y la pega.",
+      google: "Para Google Workspace y cuentas que solo entran con la página de Google. Tú registras la empresa en Google una vez. Después, cada persona entra con su cuenta y da permiso." }, key: "Cada persona pega una clave de su correo.", connected: (n) => (n === 1 ? "1 buzón conectado" : `${n} buzones conectados`),
     ends: (name, n) => (n === 1 ? `Hay 1 buzón conectado con ${name}. Se desconectará y OikSys borrará su clave y lo que su agente ha preparado.` : `Hay ${n} buzones conectados con ${name}. Se desconectarán y OikSys borrará sus claves y lo que sus agentes han preparado.`),
     cut: (name, n) => (n === 1 ? `Quitar ${name} y desconectarlo` : `Quitar ${name} y desconectar los ${n}`), on: (name) => `Ya se puede conectar el correo de ${name}.`, off: (name) => `${name} ya no se puede conectar.`,
   },

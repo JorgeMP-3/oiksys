@@ -4,7 +4,7 @@
 import { ask } from "/_frame/v1/session.js";
 import t from "./es.mjs";
 
-const host = document.querySelector(".mail"), [, path] = location.pathname.split("/"), PAGE = `/${path}/_key/`, API = "/api" + PAGE, KEPT = `oiksys.sign-in.${path}`, AGENT = "/next/perfil/?ver=agente";
+const host = document.querySelector(".mail"), [, path] = location.pathname.split("/"), PAGE = `/${path}/_key/`, API = "/api" + PAGE, KEPT = `oiksys.sign-in.${path}`, AGENT = "/next/perfil/?ver=agente", READS = "mail.written-by@1";
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -99,7 +99,7 @@ function asking(at, name, first = null) {
  * Where the mail is, its address and its key. **Its person says where before there is a place for a key,** and reads to which servers it goes.
  * `providers`, the ones allowed; `chosen`, the one of now; `fixed`: which mailbox it is, when only its key changes; `steps`, how a key is made where this page does not know it.
  */
-function connecting({ url, id, address, providers, chosen, fixed, label, steps, more }) {
+function connecting({ url, id, address, providers, chosen, fixed, label, steps, more, absent }) {
   const last = tried.get(id) ?? {}, rest = el("div", { class: "mail-rest" }), box = el("input", { class: "ok-input", id: id + "-address", type: "email", autocomplete: "off", autocapitalize: "none", spellcheck: "false", required: true, maxlength: 254, value: fixed ? address : last.address ?? address, readonly: fixed });
   const key = el("input", { class: "ok-input mail-key", id: id + "-key", type: "text", autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false", required: true, maxlength: 255, "aria-describedby": id + "-goes" });
   document.addEventListener("oiksys:session-ended", () => { key.value = ""; }, { once: true });
@@ -126,7 +126,7 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
     tried.set(id, { provider: body.provider, address: body.address });
     if (await press(url, "PUT", body, t.done, to.name)) tried.delete(id);
   } }, providers.length > 1 ? el("fieldset", { class: "mail-choice" }, el("legend", {}, t.which), providers.map((one) => el("label", {}, el("input", { type: "radio", name: id + "-provider", value: one.id, required: true, checked: one === now, onchange: () => choose(one) }), el("span", {}, one.name))))
-    : el("p", { class: "mail-one" }, t.only, el("b", {}, providers[0].name)), rest);
+    : el("p", { class: "mail-one" }, t.only, el("b", {}, providers[0].name)), absent && el("p", { class: "ok-meta" }, absent), rest);
 }
 
 function sending(state, { name: whom, page }, address) {
@@ -137,9 +137,10 @@ function sending(state, { name: whom, page }, address) {
       : available && button(s.connect, () => (page ? leave("send", "send", { address, name: whom }) : press("send", "PUT", null, s.ready, whom))));
 }
 
-function mine(me, first) {
+/** `may`: an agent of this person has already been allowed to read it. */
+function mine(me, first, may) {
   const { name, page, asks, stopped } = me.provider ?? {};
-  const form = (more) => (me.providers.length ? connecting({ url: "me", id: "mine", address: me.address ?? me.suggested ?? "", providers: me.providers, chosen: me.provider?.id, label: t.address, steps: me.steps, more }) : el("div", {}, el("p", {}, me.administers ? t.noProviderYet : t.noProvider), more));
+  const form = (more) => (me.providers.length ? connecting({ url: "me", id: "mine", address: me.address ?? me.suggested ?? "", providers: me.providers, chosen: me.provider?.id, label: t.address, steps: me.steps, more, absent: me.administers ? t.absentYet : t.absent }) : el("div", {}, el("p", {}, me.administers ? t.noProviderYet : t.noProvider), more));
   // What goes with it is read before the press that does it.
   const changing = () => el("p", { class: "ok-meta" }, t.another);
   const cut = () => {
@@ -150,7 +151,7 @@ function mine(me, first) {
   if (me.state !== "connected") return el("section", {}, me.state === "reconnect" ? alert(t.lost) : el("p", { class: "mail-state" }, el("b", {}, t.none)), el("p", {}, t.why), form(me.state === "reconnect" && cut()), me.state === "reconnect" && changing());
   const other = button((page ? t.there : t).change(me.providers.length > 1), () => { part.replaceChildren(form(button(t.cancel, () => { tried.delete("mine"); load(); }, "is-quiet")), changing()); (part.querySelector("input:checked") ?? part.querySelector("input, button"))?.focus(); });
   const part = el("section", {}, el("p", { class: "mail-state" }, el("b", {}, t.connected(me.address))), el("p", { class: "ok-meta" }, `${t.at(name)} ${(page ? t.there : t).until(me.until)}`),
-    stopped && alert(t.there.stopped(name)), asks ? asking("question", name, first) : el("p", { class: "mail-ask" }, t.ask, el("b", {}, t.example)), el("p", {}, t.allow), el("div", { class: "mail-do" }, el("a", { class: asks ? "ok-btn" : "ok-btn is-primary", href: AGENT }, t.agent), other, cut()), sending(me.send, me.provider, me.address));
+    stopped && alert(t.there.stopped(name)), asks ? asking("question", name, first) : el("p", { class: "mail-ask" }, t.ask, el("b", {}, t.example)), !may && el("p", {}, t.allow), el("div", { class: "mail-do" }, !may && el("a", { class: asks ? "ok-btn" : "ok-btn is-primary", href: AGENT }, t.agent), other, cut()), sending(me.send, me.provider, me.address));
   return part;
 }
 const side = (me) => el("aside", { class: "mail-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, t.reads.lines(me.days).map((line) => el("li", {}, line))),
@@ -176,8 +177,8 @@ function allowing({ providers, return_address: back }, note, pressed) {
   const c = t.allowing;
   return el("section", { class: "mail-company" }, el("h2", { class: "ok-h2" }, c.title), el("p", {}, c.text), providers.map((one) => {
     // Its servers under its name, unless they are its name.
-    const id = "provider-" + one.id, where = one.servers.join(" · "), box = el("input", { type: "checkbox", checked: one.allowed, "aria-labelledby": id, "aria-describedby": id + "-at" });
-    const row = el("div", { class: "mail-provider" }, el("label", {}, box, el("span", {}, el("b", { id }, one.name), where !== one.name && el("small", { id: id + "-at" }, where))), one.connected > 0 && el("span", { class: "ok-meta" }, c.connected(one.connected)));
+    const id = "provider-" + one.id, where = one.servers.join(" · "), box = el("input", { type: "checkbox", checked: one.allowed, "aria-labelledby": id, "aria-describedby": `${id}-at ${id}-needs` });
+    const row = el("div", { class: "mail-provider" }, el("label", {}, box, el("span", {}, el("b", { id }, one.name), where !== one.name && el("small", { id: id + "-at" }, where), el("small", { id: id + "-needs" }, c.needs[one.id] ?? c.key))), one.connected > 0 && el("span", { class: "ok-meta" }, c.connected(one.connected)));
     if (note && pressed === one.id) row.append(note);
     if (one.page && one.allowed) row.append(registering(one, back));
     const send = (yes) => press("providers/" + one.id, yes ? "PUT" : "DELETE", null, yes ? one.page && !one.registration ? null : c.on(one.name) : c.off(one.name), t.mail, one.id);
@@ -211,8 +212,10 @@ async function load(note, row = null, first = null) {
   host.setAttribute("aria-busy", "true");
   try {
     const me = await read(API + "me");
+    // If that cannot be read, the page says how it is allowed.
+    const may = me.state === "connected" && await read("/api/bff/v1/agents").then(({ agents }) => agents.some((one) => one.ended_at === null && one.reads?.some(({ id, allowed, disabled }) => id === READS && allowed && !disabled)), () => false);
     const others = me.administers && await Promise.all([read(API + "shared"), read("/api/admin/people"), read(API + "providers")]).then(([list, { users }, all]) => [allowing(all, note, row), company(list, users, me)], () => [row && note, alert(t.company.unread)].filter(Boolean));
-    host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...[row === null && note, me.taken && alert(t.taken(me.taken)), el("div", { class: "mail-two" }, mine(me, first), side(me)), others && el("div", { class: "mail-admin" }, others)].filter(Boolean));
+    host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...[row === null && note, me.taken && alert(t.taken(me.taken)), el("div", { class: "mail-two" }, mine(me, first, may), side(me)), others && el("div", { class: "mail-admin" }, others)].filter(Boolean));
     // Whoever goes on with the keyboard is where they were.
     if (row !== null) host.querySelector(`[aria-labelledby="provider-${CSS.escape(row)}"]`)?.focus();
   } catch (error) {

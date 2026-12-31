@@ -21,7 +21,7 @@ import { providersFor } from "./invented-providers.mjs";
 import { justInstalled } from "./just-installed.mjs";
 
 export const APP = "mail", READ = "mail.written-by@1";
-const MINE = /^\/(?:api\/)?buzon(?:\/|$)/, KEY = /^\/(?:api\/)?buzon\/_key\//;
+const GONE = "/internal/proposals/v1/mail-gone", MINE = /^\/(?:api\/)?buzon(?:\/|$)/, KEY = /^\/(?:api\/)?buzon\/_key\//;
 const { servidor: { correo } } = JSON.parse(readFileSync(new URL("../deploy/mail/oiksys-modulo.json", import.meta.url), "utf8"));
 
 /** Prepares the installation and gives what starts a company in it, as justInstalled(). */
@@ -68,9 +68,14 @@ export async function companyWithMail(t, options = {}) {
     };
     /** What the connector asks for an agent: `ask(connection)` lists, and `ask(connection, { operation, who })` reads. `home(connection)`, the Inicio of its person. */
     const ask = (connection, input) => post(connection, ["mail.reply@1", "mail.write@1"].includes(input?.operation) ? "proposals/v1/prepare" : "app-reads/v1/" + (input ? "read" : "list"), input), home = connection => post(connection, "app-reads/v1/home");
+    /** What the way out says when a mailbox is not connected any more. `as`, with which credential. */
+    async function tell(person_id, address, at, as = APP) {
+      const response = await fetch(portal + GONE, { method: "POST", headers: { authorization: "Bearer " + ({ [APP]: token, mcp: secret }[as] ?? as), "content-type": "application/json" }, body: JSON.stringify({ person_id, address, at }) });
+      return { status: response.status, body: await response.json() };
+    }
     const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
     if (there) Object.assign(there, { onward: (address) => address.replace(PUBLIC_ORIGIN, company.address) }).registration.back = PUBLIC_ORIGIN + "/buzon/_key/return";
-    return { ...company, mail, google: there, smtp, keep, ask, home, keys: () => readdirSync(folder), round: () => way?.round(),
+    return { ...company, mail, google: there, smtp, keep, ask, home, tell, keys: () => readdirSync(folder), round: () => way?.round(),
       close: async () => { await company.close(); for (const { server } of [app, out]) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } await there?.stop(); await smtp.stop(); await mail.stop(); rmSync(folder, { recursive: true, force: true }); } };
   };
 }
