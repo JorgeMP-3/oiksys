@@ -466,6 +466,31 @@ def test_missing_permissions_explain_a_change_without_offering_it_or_naming_anyo
     assert 'missing_permissions' not in discovery()['structuredContent']
 
 
+def test_what_only_lacks_the_yes_of_its_person_is_said_with_its_name_and_where(client, ask, monkeypatch):
+    say = {'app': 'Telegram', 'purpose': 'Preparar un mensaje de Telegram'}
+    read = {'id': 'plane-tasks.mine@1', 'purpose': 'Read', 'inputs': []}
+    result = {'operations': [], 'changes': [], 'not_allowed': [{**say, 'id': 'telegram.say@1', 'client': HIDDEN}]}
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _: httpx.Response(200, json=result))))
+
+    def discovery():
+        return rpc(client, ask.pair, 'tools/call', name='list_app_reads', arguments={}).json()['result']
+
+    # With nothing allowed, which is how everybody begins, and with something.
+    for operations in ([], [read]):
+        result['operations'] = operations
+        answer = discovery()['structuredContent']
+        assert answer['not_allowed'] == [say] and answer['operations'] == operations and answer['changes'] == []
+        assert 'never say that it does not exist' in answer['message'] and '«Mi perfil», «Tu agente», at https://' in answer['message']
+        assert 'Not available' not in answer['message'] and HIDDEN not in str(answer) and 'telegram.say' not in str(answer)
+    for wrong in ([{'app': 'Telegram'}], [{**say, 'purpose': ''}], [{**say, 'purpose': {'client': HIDDEN}}], 'all', [say, 'x']):
+        result['not_allowed'] = wrong
+        assert discovery()['isError'], wrong
+    # A portal of before.
+    del result['not_allowed']
+    answer = discovery()['structuredContent']
+    assert 'not_allowed' not in answer and 'not_allowed' not in answer['message']
+
+
 def test_company_switch_is_an_answer_for_discovery_reads_and_proposals(client, ask, monkeypatch):
     allow(ask.connection, mcp='write')
 

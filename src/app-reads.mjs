@@ -239,14 +239,15 @@ export class AppReads {
         const who = await this.holder(tx, given);
         const grants = await tx.query(`SELECT operation, stamp FROM oiksys_app_read_grants
           WHERE person_id=$1 AND connection_id=$2 AND generation=$3`, [given.person_id, given.connection_id, given.agents_generation]);
-        const changes = [...this.actions.values()];
-        const allowed = [...this.reads.values(), ...changes].filter(op => permitted(who, op) && mayPropose(who, op, one)
-          && (op.id !== REPLY || grants.some(g => g.operation === LETTERS && g.stamp === this.reads.get(LETTERS)?.stamp))
-          && grants.some(g => g.operation === op.id && g.stamp === op.stamp));
+        const changes = [...this.actions.values()], granted = op => grants.some(g => g.operation === op.id && g.stamp === op.stamp);
+        // What this person may allow to this connection: the same as Mi perfil offers.
+        const may = [...this.readable, ...changes].filter(op => permitted(who, op) && mayPropose(who, op, one));
+        const allowed = may.filter(op => op !== this.search?.op && granted(op)
+          && (op.id !== REPLY || grants.some(g => g.operation === LETTERS && g.stamp === this.reads.get(LETTERS)?.stamp)));
         const ids = new Set(allowed.map(op => op.dueno));
         const visible = await this.#visiblePrograms(tx, given.person_id, ids);
         const enabled = new Set(), disabled = new Set();
-        for (const id of ids) {
+        for (const id of new Set(may.map(op => op.dueno))) {
           if ((await programState(tx, id)).enabled) enabled.add(id);
           else if (visible.has(id)) disabled.add(programs.get(id).label);
         }
@@ -255,6 +256,9 @@ export class AppReads {
           (op.tipo === "accion" ? result.changes : result.operations).push(op.listed);
         }
         if (disabled.size) result.disabled = [...disabled];
+        // What only lacks «Permitir», with the name that it has in Mi perfil. A name allows nothing: no operation and no input goes with it.
+        const waiting = may.filter(op => enabled.has(op.dueno) && !granted(op));
+        if (waiting.length) result.not_allowed = waiting.map(op => ({ app: programs.get(op.dueno).label, purpose: op.purpose }));
         // A missing personal permission is different from consent withheld on this connection.
         // Only give labels for a program the agent can already use. No targets or callable inputs.
         const missing = changes.filter(op => enabled.has(op.dueno) && visible.has(op.dueno)
