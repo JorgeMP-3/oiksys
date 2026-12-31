@@ -137,7 +137,8 @@ export class IdentityMap {
       check(user, "not_found");
       if (user.plane_user_id === planeUserId) return false;
       check(user.plane_user_id === null, "user_conflict");
-      check(!(await q.query("SELECT 1 FROM oiksys_users WHERE plane_user_id = $1", [planeUserId])).length, "plane_user_taken");
+      // Also when it is who somebody else is here: what is of a person goes by both identifiers, and whoever leaves takes it away (views.mjs).
+      check(!(await q.query("SELECT 1 FROM oiksys_users WHERE plane_user_id = $1 OR (id = $1 AND id <> $2)", [planeUserId, userId])).length, "plane_user_taken");
       await q.run("UPDATE oiksys_users SET plane_user_id = $1 WHERE id = $2", [planeUserId, userId]);
       await this.audit(q, actor, "plane_linked", userId, null, null, planeUserId);
       return true;

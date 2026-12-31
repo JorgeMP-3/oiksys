@@ -245,13 +245,17 @@ test("map: a new person without Plane, later link, deactivation and withdrawal a
   assert.equal(await m.linkPlane(id, PLANE, ADMIN), false);
   await fails(() => m.linkPlane(id, "00000000-0000-4000-8000-000000000003", ADMIN), "user_conflict");
   await fails(() => m.linkPlaneUser("https://otro.oiksys.test/", "y", PLANE, ADMIN), "plane_user_taken");
+  // Who somebody else is here is not a free user of Plane, whether that person has one or not. Their own is.
+  const other = await m.createUser(ISSUER, "otra-persona", ADMIN), third = await m.createUser(ISSUER, "tercera-persona", ADMIN);
+  for (const taken of [id, third.id]) await fails(() => m.linkPlane(other.id, taken, ADMIN), "plane_user_taken");
+  assert.equal(await m.linkPlane(other.id, other.id, ADMIN), true);
   assert.equal(await m.setStatus(id, "disabled", ADMIN), true);
   assert.equal(await m.resolve(ISSUER, SUB), null, "a deactivated person does not come in");
   assert.equal(await m.setStatus(id, "active", ADMIN), true);
   assert.equal(await m.unlink(ISSUER, SUB, ADMIN), true);
   assert.equal(await m.resolve(ISSUER, SUB), null);
   const actions = (await m.db.query("SELECT action FROM oiksys_identity_audit ORDER BY id")).map(r => r.action);
-  assert.deepEqual(actions, ["user_created", "identity_linked", "plane_linked", "user_disabled", "user_active", "identity_unlinked"]);
+  assert.deepEqual(actions, ["user_created", "identity_linked", "plane_linked", ...Array(2).fill(["user_created", "identity_linked"]).flat(), "plane_linked", "user_disabled", "user_active", "identity_unlinked"]);
   await assert.rejects(m.db.query("DELETE FROM oiksys_identity_audit"), "the audit is only added to");
 });
 
