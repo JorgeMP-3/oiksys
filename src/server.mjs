@@ -1600,7 +1600,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (url.search) throw new OAuthError(400, "invalid_request");
           if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           let result;
-          try { result = await myTeam(permissions, membership, roles, identity); } catch { throw new OAuthError(503, "unavailable"); }
+          try { result = await myTeam(requests, membership, roles, identity); } catch { throw new OAuthError(503, "unavailable"); }
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }

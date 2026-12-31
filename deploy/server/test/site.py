@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Rehearse file generation and the standalone build without a Docker daemon or an SMTP relay."""
 from copy import deepcopy
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import nullcontext, redirect_stderr, redirect_stdout
 from io import BytesIO, StringIO
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -1740,7 +1741,7 @@ class Installation(unittest.TestCase):
         outside = candidate["servidor"]["salida"]
         for n, step in enumerate(outside["clave"]["pasos"], 1):
             self.assertEqual(said.count(f"{n}. {step}"), 1)
-        self.assertIn(f"Pasos: 6  Lecturas: 1  Cambios de agentes: 3  Rutas: {len(outside['rutas'])}", said)
+        self.assertIn(f"Pasos: 6  Lecturas: 2  Cambios de agentes: 3  Rutas: {len(outside['rutas'])}", said)
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1962,6 +1963,7 @@ class Installation(unittest.TestCase):
                 # What agents can do in it arrives with the release, so somebody has to accept it.
                 del manifest["agent_operations"]
             (package / module.MANIFEST).write_text(json.dumps(manifest))
+            shutil.copytree(package, release / "deploy" / name)
             args.directory, args.action = package, "add-app"
             args.outside = "https://plane.example.test/demo" if name == "plane-tasks" else None
             args.digest = module.digest(module.manifest_bytes(package), package / "server")
@@ -1975,6 +1977,7 @@ class Installation(unittest.TestCase):
             shutil.copytree(release, folder)
             (folder / "revision").write_text("after")
             for name in ("plane-tasks", "appointments"):
+                shutil.rmtree(folder / "deploy" / name)
                 shutil.copytree(REPO / "deploy" / name, folder / "deploy" / name)
 
         # Reading the catalogue starts Node, and here it is read hundreds of times.
@@ -2070,6 +2073,205 @@ class Installation(unittest.TestCase):
         did = [call[0] for call in self.did]
         self.assertLess(max(i for i, call in enumerate(did) if call == "asked"), did.index("detach"))
         self.assertTrue(self.whole(module))
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_what_an_order_prepared_and_did_not_close_for_is_never_installed_by_another(self, *_):
+        """It dies before it closes anything, a role is taken out of an application, and somebody gives another order."""
+        class Cut(BaseException):
+            pass
+
+        module = self.coming_together()
+        roles, ops = self.site / "roles.json", self.setup.__globals__
+        shutil.copytree(self.state / "release", self.state / "previous")
+        (self.state / "previous/revision").write_text("earlier")
+        again, detach = self.again_from_the_start(), ops["detach"]
+        for half, (order, then) in product((False, True), {"start": lambda: self.ops["start"](), "update": lambda: self.ops["switch"](False),
+                                                           "rollback": lambda: self.ops["switch"](True)}.items()):
+            with self.subTest(order=order, half=half):
+                again()
+                if half:
+                    # With one application prepared and not the other.
+                    with patch.object(module, "check_unused", side_effect=Cut), self.assertRaises(Cut):
+                        self.update_all()
+                else:
+                    ops["detach"] = MagicMock(side_effect=Cut)
+                    with self.assertRaises(Cut):
+                        self.update_all()
+                    ops["detach"] = detach
+                self.assertTrue((self.state / module.TOGETHER).exists())
+                matrix = module.read(roles)
+                matrix["applications"]["appointments"]["roles"] = ["admin"]
+                roles.write_text(json.dumps(matrix, indent=1))
+                now = roles.read_bytes()
+                self.confirm.reset_mock()
+                with redirect_stdout(StringIO()) as said, redirect_stderr(said):
+                    then()
+                self.assertEqual(roles.read_bytes(), now)
+                self.assertEqual([self.version(name) for name in ("appointments", "plane-tasks")], ["0.0.1"] * 2)
+                self.assertFalse((self.state / module.TOGETHER).exists())
+                self.assertIn("lo que había preparado se ha descartado", said.getvalue())
+                self.confirm.assert_not_called()
+
+    def changes_roles(self):
+        """By hand, as whoever administers the server: a role goes out of one application, another out of the other, and one more administers."""
+        file = self.site / "roles.json"
+        matrix = json.loads(file.read_text())
+        matrix["applications"]["appointments"]["roles"], matrix["applications"]["plane-tasks"]["roles"] = ["admin"], ["member"]
+        matrix["administrators"] = ["admin", "member"]
+        file.write_text(json.dumps(matrix, indent=1))
+        return matrix
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_permission_changed_after_the_question_stays_as_it_is_now(self, *_):
+        module = self.coming_together()
+        again, ops, plain = self.again_from_the_start(), self.setup.__globals__, self.setup.__globals__["compose"]
+        # Before it closes, while it closes, and with the release that comes already in its place.
+        for moment, fails in product(("detach", "down", "invitations"), (False, True)):
+            with self.subTest(moment=moment, fails=fails):
+                again()
+                changed, failed = [], []
+
+                def compose(*args, **options):
+                    if moment in args and not changed:
+                        changed.append(self.changes_roles())
+                    if fails and "bootstrap.mjs" in args and not failed:
+                        failed.append(args)
+                        raise subprocess.CalledProcessError(1, "compose")
+                    return plain(*args, **options)
+
+                ops.update(compose=compose, detach=lambda: compose("detach"))
+                with self.assertRaises(subprocess.CalledProcessError) if fails else nullcontext():
+                    self.update_all()
+                self.assertEqual(self.whole(module), not fails)
+                expected, now = changed[0], module.read(self.site / "roles.json")
+                # `whole` has seen whether what the application adds is there.
+                for matrix in (expected, now):
+                    matrix["applications"]["plane-tasks"].pop("read_instances", None)
+                self.assertEqual(now, expected)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_permission_changed_while_one_application_changes_stays_too(self, *_):
+        module = self.coming_together()
+        state, ops = self.state, self.setup.__globals__
+        module.configure(state, "before")
+        (state / "dist").mkdir()
+        again = self.again_from_the_start()
+
+        def order(action, name):
+            source = REPO / "deploy" / name
+            return SimpleNamespace(action=action, id=name, directory=source, roles=["admin", "member"], outside=None, private_outside=False,
+                                   digest=module.digest(module.manifest_bytes(source), source / "server"))
+
+        for fails in (False, True):
+            again()
+            changed = []
+            ops["detach"] = lambda: changed.append(self.changes_roles())
+            with self.subTest(action="update-app", fails=fails), redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=True), \
+                    patch("sys.stdout.isatty", return_value=True), patch.object(module, "probe_service", side_effect=ValueError if fails else None), \
+                    self.assertRaises(ValueError) if fails else nullcontext():
+                self.ops["change_application"](order("update-app", "plane-tasks"))
+            now = module.read(self.site / "roles.json")
+            self.assertEqual(bool(now["applications"]["plane-tasks"].pop("read_instances", None)), not fails)
+            self.assertEqual(now, changed[0])
+        again()
+        for action in ("remove-app", "add-app"):
+            with self.subTest(action=action), redirect_stdout(StringIO()):
+                module.prepare(state, "before", order(action, "appointments"))
+                matrix = module.read(self.site / "roles.json")
+                matrix["administrators"] = ["admin", "member"] if action == "remove-app" else ["member"]
+                matrix["applications"]["plane-tasks"]["roles"] = [matrix["administrators"][-1]] if action == "remove-app" else ["admin"]
+                (self.site / "roles.json").write_text(json.dumps(matrix))
+                with patch("subprocess.run"):
+                    module.apply(state, MagicMock())
+                now = module.read(self.site / "roles.json")
+                self.assertEqual(now["applications"].pop("appointments", None) is None, action == "remove-app")
+                matrix["applications"].pop("appointments", None)
+                self.assertEqual(now, matrix)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_application_goes_back_to_a_lower_version_only_if_somebody_says_so(self, *_):
+        module = self.coming_together()
+        file, comes = self.site / "modules/appointments" / module.MANIFEST, module.read(REPO / "deploy/appointments" / module.MANIFEST)["version"]
+        major, minor, _ = comes.split(".")
+        # As words, 1.17.0 goes before 1.7.0.
+        newer = f"{major}.{int(minor) + 10}.0"
+        file.write_text(json.dumps({**module.read(file), "version": newer}))
+        again = self.again_from_the_start()
+        for answer, stays in (("no", newer), ("", newer), (EOFError(), newer), ("sí", comes)):
+            with self.subTest(answer=answer):
+                again()
+                asked = []
+
+                def confirm(question):
+                    asked.append(question)
+                    if "Volver" not in question:
+                        return "sí"
+                    if isinstance(answer, EOFError):
+                        raise answer
+                    return answer
+
+                self.confirm.side_effect = confirm
+                self.update_all()
+                self.assertEqual([self.version("appointments"), self.ops["revision"]()], [stays, "after"])
+                self.assertNotEqual(self.version("plane-tasks"), "0.0.1")
+                self.assertEqual(comes in (self.state / "applications/appointments/data/record").read_text(), stays == comes)
+                self.assertEqual([newer in question and comes in question for question in asked], [True, False])
+                self.assertIn(f"Tareas (plane-tasks): de la versión 0.0.1 a la {self.version('plane-tasks')}", self.said)
+                self.assertEqual(f"Citas (appointments): de la versión {newer} a la {comes}" in self.said, stays == comes)
+                self.assertEqual(f"Citas (appointments) se queda en la {newer}" in self.said, stays == newer)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_application_that_the_company_changed_is_replaced_only_if_somebody_says_so(self, *_):
+        """With our manifest and our version, and code of its own."""
+        module = self.coming_together()
+        release, own = self.state / "release/deploy/appointments", self.state / "applications/appointments/server/own.mjs"
+        comes = module.read(REPO / "deploy/appointments" / module.MANIFEST)["version"]
+        again = self.again_from_the_start()
+        for change, answer, stays in (("code", "no", True), ("code", "sí", False), ("the portal was updated alone", None, False)):
+            with self.subTest(change=change, answer=answer):
+                again()
+                if change == "code":
+                    own.write_text("export const own = true;\n")
+                else:
+                    # What is installed came with the release before the one that there is.
+                    shutil.copytree(release, self.state / "previous/deploy/appointments")
+                    (release / module.MANIFEST).write_text(json.dumps({**module.read(release / module.MANIFEST), "version": "0.0.2"}))
+                asked = []
+                self.confirm.side_effect = lambda question: asked.append(question) or (answer if "cambiarla" in question else "sí")
+                self.update_all()
+                self.assertEqual((own.exists(), self.version("appointments")), (stays, "0.0.1" if stays else comes))
+                self.assertEqual([comes in question for question in asked], [True, False] if answer else [False])
+                self.assertEqual("Si tu empresa ha hecho cambios en esta aplicación, se pierden" in self.said, bool(answer))
+                self.assertEqual(self.ops["revision"](), "after")
+                self.assertNotEqual(self.version("plane-tasks"), "0.0.1")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_whoever_cannot_go_back_afterwards_reads_it_before_the_first_question(self, *_):
+        module = self.coming_together()
+        again, reader = self.again_from_the_start(), module.catalogue
+        for older in (True, False):
+            with self.subTest(older=older):
+                again()
+                self.confirm.side_effect = lambda _: print("ASKED") or "sí"
+
+                def reads(site, revision, names, *, switching=False):
+                    # The portal that is leaving, with what `rollback` will give it to read.
+                    if older and revision == "before" and "read_instances" in module.policy(site)["plane-tasks"]:
+                        self.assertIn("agent_operations", module.read(site / "modules/plane-tasks" / module.MANIFEST))
+                        raise module.incompatible(site, names)
+                    return reader(site, revision, names, switching=switching)
+
+                with patch.object(module, "catalogue", reads):
+                    self.update_all()
+                self.assertEqual("no se podrá volver con oiksys rollback" in self.said.split("ASKED")[0], older)
+                self.assertIn("ASKED", self.said)
+                self.assertTrue(self.whole(module))
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -2183,7 +2385,7 @@ class Installation(unittest.TestCase):
 
         def start():
             with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-                self.ops["repair"]() if (self.state / "maintenance").exists() or (self.state / "recovery").exists() else self.ops["applications"].end_together(self.state)
+                self.ops["repair" if (self.state / "maintenance").exists() or (self.state / "recovery").exists() else "start"]()
 
         for owner, name in ((Path, "rename"), (Path, "replace"), (Path, "unlink"), (Path, "write_text"), (shutil, "rmtree")):
             each = patch.object(owner, name, cutting(getattr(owner, name)))

@@ -191,6 +191,7 @@ client. The same rule covers a [first link](oiksys-client-registry-v1.md#adminis
 | 403 `agent_grant_out_of_scope` | A change would give an agent more access than the administrator can grant. The whole batch is refused |
 | 403 `forbidden` | Whoever writes does not administer, looked at again when saving |
 | 409 `version_conflict`, with `version` | Somebody changed something after it was read. Read it again |
+| 503 `updating`, with `Retry-After: 30` | The proxy answers it, and nothing is saved. OikSys is being updated and the portal is already open, but the release is not confirmed: if it went back, a permission for an action that only the new applications have would stay without anybody being able to take it away, and close the way to their updates (T) with the real proxy |
 
 These errors are `{"error": "<code>"}`. Each change is written in the log of the panel with who, when, the previous value
 and the new one. `version` goes up with each.

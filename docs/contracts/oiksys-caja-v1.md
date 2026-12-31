@@ -130,7 +130,8 @@ in its own frame, a tool could stop the whole portal.
    `sandbox="allow-scripts allow-modals"`. Its policy is that of the document with two changes: the only scripts are the guard
    and `/herramientas/paper.js`, and it admits the styles that the page had written on its elements. **No code of the tool runs
    where a dialog can be opened.**
-3. `paper.js` takes out scripts, handlers and addresses, puts the light theme, waits for the pictures and the fonts and opens
+3. `paper.js` takes out scripts, handlers, the address of every link and the animations of a drawing, which could write one
+   again: a PDF goes to other people, and an address can carry what the page reads. It puts the light theme, waits for the pictures and the fonts and opens
    the print dialog of the browser. The frame goes away afterwards.
 4. It prints only just after a press of the person. If the page asks by itself, the page around offers a button, «Imprimir»,
    and once the person closes it, it is not offered again. Without a session or the permission nothing is printed, and that is said.

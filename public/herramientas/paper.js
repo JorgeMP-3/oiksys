@@ -6,14 +6,18 @@
   if (globalThis.parent === globalThis) return;
   const home = parent, { origin } = new URL(document.currentScript.src), WAIT_MS = 8000;
   const loaded = (node) => new Promise((ok) => { node.addEventListener("load", ok, { once: true }); node.addEventListener("error", ok, { once: true }); });
+  // What needs an address to be seen: it can only be of the page itself, by the policy. Any other one is a link.
+  const SEEN = /^(link|image|feimage|use)$/i, XLINK = "http://www.w3.org/1999/xlink";
   const attributes = (from, to) => { for (const { name, value } of [...from.attributes]) if (!/^on/i.test(name)) to.setAttribute(name, value); };
 
   async function lay({ title, html }) {
     const page = new DOMParser().parseFromString(html, "text/html");
     for (const node of page.querySelectorAll("script, noscript, template, meta, base, title, iframe, frame, object, embed, audio, video, link:not([rel='stylesheet'])")) node.remove();
+    // An animation of SVG can write an address again on a link, and it stays in the PDF. On paper nothing moves.
+    for (const node of page.querySelectorAll("svg *")) if (node instanceof SVGAnimationElement) node.remove();
     for (const node of page.querySelectorAll("*")) {
       for (const { name } of [...node.attributes]) if (/^on/i.test(name)) node.removeAttribute(name);
-      if (/^(a|area)$/i.test(node.localName) && !(node.getAttribute("href") ?? "").startsWith("#")) { node.removeAttribute("href"); node.removeAttributeNS("http://www.w3.org/1999/xlink", "href"); }
+      if (!SEEN.test(node.localName)) for (const space of [null, XLINK]) if (!(node.getAttributeNS(space, "href") ?? "").startsWith("#")) node.removeAttributeNS(space, "href");
     }
     document.title = title;
     attributes(page.documentElement, document.documentElement); attributes(page.body, document.body);
