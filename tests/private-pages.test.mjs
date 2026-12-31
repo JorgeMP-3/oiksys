@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { agencyWithAgents } from "../test-support/agency-agents.mjs";
 import { companyWithApplications } from "../test-support/company-with-applications.mjs";
@@ -44,6 +46,17 @@ test("only the connected author can build and see a read-only private draft", as
   const path = "/api/bff/v1/private-pages/" + id;
   assert.equal((await f.api.marta(path)).status, 404);
   assert.equal(f.ok(await f.api.nora(path)).version, revision);
+  const signIn = await fetch(f.address + "/__entrar?quien=nora", { redirect: "manual" });
+  const cookie = signIn.headers.getSetCookie().map(line => line.split(";")[0]).join("; ");
+  const frame = await fetch(f.address + new URL(first.url).pathname + revision + "/index.html",
+    { headers: { cookie, "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" } });
+  assert.equal(frame.status, 200);
+  const css = /<style>([\s\S]*?)<\/style>/.exec(await frame.text())[1];
+  const font = await readFile(new URL("../public/_frame/v1/fonts/archivo-latin-standard-5.3.0.woff2", import.meta.url), "base64");
+  assert.ok(css.includes('font-family:"OK Archivo"') && css.includes("data:font/woff2;base64," + font));
+  const policy = frame.headers.get("content-security-policy");
+  assert.ok(policy.includes("'sha256-" + createHash("sha256").update(css).digest("base64") + "'"));
+  assert.ok(policy.includes("connect-src 'none'") && !policy.includes("'unsafe-inline'"));
   const clients = async alias => f.ok(await f.api.nora(path + "/" + revision + "/" + alias + "/bff.my-clients")).clients;
   const firstClients = await clients("vera"), secondClients = await clients("leo");
   assert.equal(firstClients.length, 9);

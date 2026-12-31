@@ -79,7 +79,9 @@ Only the author's signed-in browser may open `/m/~draft-<id>/`. The two options 
 including its guard, opaque sandbox and printing controls. The inner document and print sheet
 require the session again, an iframe request from the same origin and the displayed revision.
 There is no public JavaScript or stylesheet URL for a draft. The authenticated document carries
-both bundles under their individual CSP hashes. The outer frame checks for a new revision
+both bundles under their individual CSP hashes. Its style includes the portal's Archivo font as a
+data URL so the opaque frame and print sheet can use it without enabling published tools, changing
+CORS or allowing another style source. The outer frame checks for a new revision
 every four seconds while visible and reloads the same address.
 
 `GET /api/bff/v1/private-pages/<id>` gives only `id`, `nombre` and the displayed `version`.
