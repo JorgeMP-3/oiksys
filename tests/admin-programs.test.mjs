@@ -20,6 +20,7 @@ test("only an address of the key of an application is asked, and an answer that 
   assert.deepEqual(addressesOf([{ actions: AT }, {}, { actions: "https://x.example/api/a/_key/actions" }, { actions: "/api/a/../admin/_key/actions" }, { actions: "/api/a/b/_key/actions" }]), [AT, "/api/a/b/_key/actions"]);
   assert.equal(accountAt(AT), "/canales/_key/");
   for (const wrong of [null, {}, body({}), body(action({ state: "open" })), body(action({ writes: "no" })), body(action({ now: null })), body(action({ print: null })), body(action({ state: "changed" })), body(action({ now: { description: "x" } })), { ...body(), actions: [] }]) assert.throws(() => programOf(wrong));
+  assert.deepEqual([true, "yes", undefined].map((back) => programOf(body(action({ state: "changed", before: said("x"), back }))).actions[0].back), [true, false, false]);
   const { seen, others, actions: [on, unseen] } = programOf({ ...body(action(), action({ name: "b", state: "unseen", print: null, now: null, accepted_at: null })), others: undefined, seen_at: "soon" });
   assert.deepEqual([seen, others, on.state, unseen.state, unseen.now, unseen.print], [null, null, "on", "unseen", null, null]);
 });
