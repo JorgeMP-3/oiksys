@@ -16172,6 +16172,100 @@
           }
         }
       },
+      "/api/bff/v1/clients/{client}/colleagues": {
+        "get": {
+          "operationId": "context.colleagues",
+          "summary": "Who else can read this client and its texts",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "For the portal. The team member must be able to read both the active client and its texts.",
+          "responses": {
+            "200": {
+              "description": "All the other current readers, counted when their names cannot be shown",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "client_id",
+                      "people",
+                      "unnamed"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.client-colleagues.v1"
+                      },
+                      "client_id": {
+                        "type": "string",
+                        "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                      },
+                      "people": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      },
+                      "unnamed": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "Unknown, archived or hidden client"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
       "/api/bff/v1/clients/{client}/request-areas": {
         "get": {
           "operationId": "request.areas",
