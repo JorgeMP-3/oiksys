@@ -55,7 +55,11 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     return one.unsure ? s.unsure : s[one.status];
   }
   /** The end of an invitation is ahead: «mañana a las 10:05». */
-  const until = (at) => { if (!at) return ""; const date = new Date(Number(at)), days = Math.round((new Date(date).setHours(12, 0, 0, 0) - new Date().setHours(12, 0, 0, 0)) / 86400_000); return `${days === 0 ? "hoy" : days === 1 ? "mañana" : "el " + new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" }).format(date)} a las ${new Intl.DateTimeFormat("es-ES", { hour: "numeric", minute: "2-digit" }).format(date)}`; };
+  function until(at) {
+    if (!at) return "";
+    const date = new Date(Number(at)), noon = (one) => new Date(one).setHours(12, 0, 0, 0), says = (parts) => new Intl.DateTimeFormat("es-ES", parts).format(date);
+    return P.until(Math.round((noon(date) - noon(new Date())) / 86400_000), says({ day: "numeric", month: "long" }), says({ hour: "numeric", minute: "2-digit" }));
+  }
   const dot = (text) => (/[.!?]$/.test(text) ? text : text + ".");
 
   // ── Their clients ──

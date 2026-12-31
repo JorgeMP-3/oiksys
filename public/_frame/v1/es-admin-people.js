@@ -21,6 +21,7 @@ export default catalogue({
   waits: { out: (names) => `Falta quitarle ${list(names)}`, unknown: "¿Es del equipo o de fuera?", role: "Falta darle un puesto", failed: "Su invitación no ha salido", departure: "Falta cerrar su acceso en Plane", invalid: "Tiene un permiso que no se entiende",
     plane: (name) => `Sigue en ${name}, en Plane`, maybe: (name) => `Puede que siga en ${name}, en Plane`, hidden: "Puede que siga en un proyecto de Plane" },
   line: { out: "No puede entrar", unsure: "no se sabe si ha entrado", guest: "Solo ve lo suyo", sent: (when) => `Invitación enviada ${when}`, can: (what) => `y puede ${what}`, canMany: (n) => `y ${said(n)} permisos más`, without: (what) => `sin ${what}`, withoutMany: (n) => `sin ${said(n)}${clientText(" clientes")}`, less: (n) => `menos en ${said(n)} aplicaciones`, in: (what, app) => `${small(what)} en ${app}` },
+  until: (days, day, hour) => `${days === 0 ? "hoy" : days === 1 ? "mañana" : `el ${day}`} a ${hour.startsWith("1:") ? "la" : "las"} ${hour}`,
   cancel: "Anular", ofInvite: (name) => `la invitación de ${name}`,
 
   // ── Somebody who does not come in any more ──
