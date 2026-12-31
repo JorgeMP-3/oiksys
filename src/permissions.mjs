@@ -613,12 +613,12 @@ export class PermissionsStore {
       return granted !== undefined && (appId !== "clientes" || listed) && clientAllowed(granted, client, index);
     } }));
   }
-  /** The same about every active client: `may(app, action, client)`. Each one's permissions are read once. */
+  /** The same about every active client: `may(app, action, client)`. Each one's permissions are read once. `every`: they see all the clients, and not each one by its name. */
   async amongAll(people, tx) {
     const registry = await tx.query(REGISTRY), found = await Promise.all([...new Set(people)].map(async id => [id, await this.person(id, tx)]));
     return found.filter(([, person]) => person?.member_type === "team").map(([id, person]) => {
       const open = new Map(), clients = (appId, action) => new Set(allowedClients(person.permisos[appId]?.[action], registry).clientes);
-      return { id, role: person.role, may: (appId, action, client) => {
+      return { id, role: person.role, every: person.permisos.clientes?.leer === "*", may: (appId, action, client) => {
         const key = `${appId}.${action}`;
         if (!open.has(key)) open.set(key, clients(appId, action));
         return open.get(key).has(client);
