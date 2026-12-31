@@ -29,7 +29,7 @@ test("a letter that waits is left with who, when and the subject that the letter
   const { letters, leave, states, member, owner, db } = await waiting(t), [letter] = await letters();
   assert.match(letter.item, /^[0-9a-f]{12}$/);
   const { status, body } = await leave([{ item: letter.item, about: ABOUT, due: "2099-01-05" }]);
-  assert.deepEqual([status, body], [200, { schema_version: "oiksys.left-waiting.v1", items: [{ item: letter.item, state: "left" }], waiting: [{ item: letter.item, about: ABOUT }], limit: 5 }]);
+  assert.deepEqual([status, body], [200, { schema_version: "oiksys.left-waiting.v1", items: [{ item: letter.item, state: "left" }], waiting: [{ item: letter.item, about: ABOUT }], others: 0, limit: 5 }]);
   const [row, ...rest] = await inHome(member), outside = letter.written_outside;
   assert.deepEqual([rest, row.who, row.address, row.subject, row.place, row.checked, row.about, row.due, row.program, row.answered, row.app], [[], outside.name, outside.address, outside.subject, letter.mailbox, letter.sender_check, ABOUT, "2099-01-05", "Claude Code", false, { id: "mail", name: "Correo", opens: "Buzón", href: "/buzon/_key/open" }]);
   const at = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid", dateStyle: "short", timeStyle: "short" }).format(new Date(row.written_at));
@@ -100,6 +100,29 @@ test("five wait at most, the ones that somebody answered leave room, and after s
   await db.run("UPDATE oiksys_left_waiting SET done_at=done_at-$1", [100 * DAY]);
   await states([{ item: all[1].item, about: "Cosa 1" }]);
   assert.equal((await db.query("SELECT 1 FROM oiksys_left_waiting")).length, 1);
+});
+
+test("an agent that may not read the mail is told how many lines of it another agent left, and never what they say", async (t) => {
+  const { letters, leave, states, member, mail, wire, db } = await waiting(t), other = await wire.connect(db, member.id, { program: "Codex" });
+  await line(member, other, LEAVE);
+  more(mail, 6);
+  const all = (await letters({ since: "today" })).filter(({ written_outside: { name } }) => name?.startsWith("Persona")), left = all.slice(0, 5).map(({ item }, n) => ({ item, about: "Zafiro " + n }));
+  assert.deepEqual(await states(left), Array(5).fill("left"));
+  // With a mark that it made up, with one of the other agent, and with one that it says that is answered.
+  const asks = async (...given) => { const { status, body } = await leave(...given, other); assert.equal(status, 200, JSON.stringify(body)); return body; };
+  for (const given of [[[{ item: "0123456789ab", about: "x" }]], [[{ item: left[0].item, about: "x" }]], [[], [left[0].item]]]) {
+    const body = await asks(given[0], given[1] ?? []);
+    assert.deepEqual([body.waiting, body.others, body.items[0].state], [[], 5, "unknown"]);
+    assert.doesNotMatch(JSON.stringify(body), /Zafiro/);
+  }
+  // Its person lets it read that mail: now it has the five, chooses among them, and there is no room for the sixth.
+  await line(member, other, READ);
+  const sixth = (await letters({ since: "today" }, other)).find(({ item }) => item === all[5].item), full = await asks([{ item: sixth.item, about: "La sexta" }], []);
+  assert.deepEqual([full.items[0].state, full.waiting.toSorted((a, b) => (a.about < b.about ? -1 : 1)), full.others], ["full", left, 0]);
+  // And no more once it is taken away: what it was told before was with their yes.
+  await line(member, other, READ, "DELETE");
+  assert.deepEqual((({ waiting: there, others }) => [there, others])(await asks([{ item: sixth.item, about: "La sexta" }], [])), [[], 5]);
+  assert.equal((await inHome(member)).length, 5);
 });
 
 test("it goes with its mailbox, with its line, with the line that reads the mail, and with its agent", async (t) => {

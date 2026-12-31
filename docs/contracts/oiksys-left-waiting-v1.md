@@ -38,7 +38,7 @@ It is given by the reads whose output has a `name` from outside, a `date` and a 
 
 ```json
 { "schema_version": "oiksys.left-waiting.v1", "items": [{ "item": "9f7d186a14f6", "state": "answered" }, { "item": "57f02ec8113f", "state": "left" }],
-  "waiting": [{ "item": "57f02ec8113f", "about": "Invitaciones para 60 personas" }], "limit": 5 }
+  "waiting": [{ "item": "57f02ec8113f", "about": "Invitaciones para 60 personas" }], "others": 1, "limit": 5 }
 ```
 
 | `state` | What it is |
@@ -46,9 +46,11 @@ It is given by the reads whose output has a `name` from outside, a `date` and a 
 | `left` | It is in Inicio now |
 | `waiting` | It was there: the same one twice is once, and what it said stays |
 | `done` | Not left. Its person said «Hecho», or an agent saw that they had answered |
-| `full` | Not left. **Five wait at most**, and `waiting` says which, so that the agent chooses |
+| `full` | Not left. **Five wait at most**, whoever left them, and `waiting` says which, so that the agent chooses |
 | `answered`, `not_there` | Of the ones in `answered`: it does not wait any more, or it was not there |
 | `unknown` | Nobody read that mark with this connection in the last hour, or it may not read it now |
+
+**What one agent read does not reach another that may not read it.** `waiting` has only the lines that came from a read that this connection may do now: allowed by its person, with a program that is on. Of the rest, `others` says how many, and nothing else: `about` is also what somebody wrote.
 
 `answered` goes first, and makes room. 400 `invalid_request` says in `place` which one of `waiting` is wrong, from 0, and in `reason`, `address` or `day`, and then nothing is left. 404, 409 `program_off`, 429 and 503 are [as in the read of Inicio](oiksys-agent-home-v1.md#what-nobody-may-notice).
 

@@ -1,7 +1,7 @@
 // What an agent leaves in the Inicio of its person from a channel of a program of outside (docs/contracts/oiksys-left-waiting-v1.md): the real portal and Canales, an invented program.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { companyWithChat, talking } from "../test-support/company-with-chat.mjs";
+import { companyWithChat, READ, talking } from "../test-support/company-with-chat.mjs";
 
 const start = await companyWithChat({ after }), LEFT = "/api/bff/v1/left-waiting", LEAVE = "oiksys-home.leave@1", HOME = "oiksys-home.read@1", ABOUT = "El pago en dos partes";
 const line = async (who, agent, id, method = "PUT") => { const { reads } = (await who.api("/api/bff/v1/agents")).body.agents.find((one) => one.id === agent.id); assert.equal((await who.api(`/api/bff/v1/agents/${agent.id}/reads/${reads.find((one) => one.id === id).stamp}`, method)).status, 200); };
@@ -28,6 +28,12 @@ test("what waits in a channel is in Inicio with who said it and where, and my_ho
   await line(member, other, HOME);
   const theirs = (await home(other)).body;
   assert.deepEqual([theirs.waits, theirs.not_allowed, theirs.outside], [[], ["Canales"], undefined], JSON.stringify(theirs));
+  // Nor does it get its line by leaving something, until its person lets it read there.
+  await line(member, other, LEAVE);
+  const asks = async () => { const { status, body: { waiting, others } } = await leave(other, [{ item: "0123456789ab", about: "x", due: null }]); return [status, waiting, others]; };
+  assert.deepEqual(await asks(), [200, [], 1]);
+  await line(member, other, READ);
+  assert.deepEqual(await asks(), [200, [{ item: message.item, about: ABOUT }], 0]);
   // Somebody corrects what they wrote: it is another thing to answer. And without the account of that program there is nothing of it to read.
   assert.equal((await member.api(LEFT, "POST", { id: row.id, done: true })).status, 200);
   assert.deepEqual((await home(mine)).body.waits, []);
