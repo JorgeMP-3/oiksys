@@ -79,7 +79,12 @@ export function helpPage({ site, lockup, guides = null, news = { items: [] }, ap
   const about = { guides: guides ? [...guidesOf(guides), ...written(), ...sheets] : [], tools: guides ? { ...guides.tools, aplicaciones: F.apps.title } : {}, projects: site.issueProjects ?? {}, issues: site.issuesEnabled === true,
     tokens: SERVICES.plane, connections: Boolean(connections), whole: guides ? { "primer-dia": FIRST_DAY_GUIDE, iphone: PAGES["guia-movil"], android: PAGES["guia-movil"] } : {}, team: INSTALLATION.name };
   const kit = kitOf(site), views = [["guides", "?"], ["problems", "?ver=problemas"], ...(items.length ? [["news", "?ver=novedades"]] : [])];
-  return workDocument({ site, lockup, current: "help", title: H.title, script: "/_frame/v1/help.js", styles: ["/_frame/v1/help.css"],
-    views: views.map(([id, href]) => ({ id, label: H.views[id], href })), action: { id: "tell", label: H.tell },
-    main: `<div class="ok-app-root" data-ok-help="${esc(JSON.stringify(about))}"${kit ? ` data-ok-kit="${esc(kit)}"` : ""} ${newsAttribute(items, apps)}></div>\n${connections ? `<template data-ok-connections>${connections}</template>\n` : ""}${newsBodies(items)}` });
+  return workDocument({ site, lockup, sheet: false, current: "help", title: H.title, script: "/_frame/v1/help.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/help.css"],
+    views: views.map(([id, href]) => ({ id, label: H.views[id], href })),
+    main: `<aside class="ok-help-lead" aria-label="${esc(H.title)}">
+<h2>${esc(H.title)}</h2><p>${esc(H.about)}</p>
+<div class="ok-help-end"><div data-ok-help-contact></div>
+<button type="button" class="ok-btn" data-ok-action="tell" hidden>${esc(H.tell)}</button></div>
+</aside>
+<div class="ok-app-root" data-ok-help="${esc(JSON.stringify(about))}"${kit ? ` data-ok-kit="${esc(kit)}"` : ""} ${newsAttribute(items, apps)}></div>\n${connections ? `<template data-ok-connections>${connections}</template>\n` : ""}${newsBodies(items)}` });
 }
