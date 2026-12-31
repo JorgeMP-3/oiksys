@@ -8,8 +8,8 @@
 .mail li { margin: var(--ok-sp-2) 0; }
 .mail form { display: grid; gap: var(--ok-sp-4); }
 .mail-rest { display: grid; gap: var(--ok-sp-4); }
-.mail-rest .ok-h2, .mail-rest ol, .mail-rest .ok-meta { margin-bottom: 0; }
-.mail-one { margin: 0; }
+.mail .mail-rest :is(.ok-h2, ol, .ok-meta) { margin-block: 0; }
+.mail-one, .mail-goes { margin: 0; }
 /* The names, one beside the other, each as large as what is pressed. The chosen one has the ground of what is chosen. */
 .mail-choice { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--ok-sp-2); min-width: 0; margin: 0; padding: 0; border: 0; }
 .mail-choice legend { padding: 0; margin-bottom: var(--ok-sp-3); font-size: var(--ok-t-lead); font-weight: 600; }
@@ -21,6 +21,7 @@
 .mail-provider small { display: block; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 .mail-asks { flex-basis: 100%; padding: var(--ok-sp-4); background: var(--ok-surface-2); }
 .mail-asks > p { margin: 0 0 var(--ok-sp-3); }
+.mail-provider > .ok-alert { flex-basis: 100%; max-width: none; margin: 0 0 var(--ok-sp-3); }
 .mail-state { margin: 0 0 var(--ok-sp-2); font-size: var(--ok-t-lead); }
 .mail-ask { margin: var(--ok-sp-5) 0; padding: var(--ok-sp-5); background: var(--ok-surface-2); font-size: var(--ok-t-lead); }
 .mail-ask b { display: block; }
@@ -37,5 +38,13 @@
 .mail-readers legend { padding: 0; margin-bottom: var(--ok-sp-2); }
 .mail-readers label { display: inline-flex; align-items: center; gap: var(--ok-sp-2); min-height: 2.75rem; }
 .mail-add { max-width: 38rem; margin-top: var(--ok-sp-4); }
+/* In the widest windows, what whoever administers decides goes beside, and nothing is under what is in sight. */
+@media (min-width: 137.5rem) {
+  .mail:has(.mail-admin) { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 6rem; align-content: start; align-items: start; }
+  .mail:has(.mail-admin) > * { grid-column: 1 / -1; }
+  .mail:has(.mail-admin) > .mail-two { grid-column: 1; grid-template-columns: 38rem 26rem; }
+  .mail:has(.mail-admin) > .mail-admin { grid-column: 2; }
+  .mail-admin > .mail-company:first-child { margin-top: 0; }
+}
 @media (max-width: 60rem) { .mail-two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 37.5rem) { .mail-do .ok-btn { width: 100%; } }

@@ -582,37 +582,44 @@ An installation that already has Tareas gets the one of a new release in this or
 
 The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me ha escrito Luis?», «Dile que sí» and «Escribe a Inés que las fotos son el viernes».
 IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Buzón needs [the door for agents](#the-door-for-agents) open.
-**It has been tested with an invented mail server and never with a real account.**
+**It has been tested with invented mail servers and never with a real account.**
 
-It reads through IMAP over TLS. Replies use the same host and login on SMTP port 465 with implicit TLS and AUTH PLAIN. This is separate from the invitation relay. Use a provider that allows both on that host for replies.
+It reads through IMAP and sends through SMTP on port 465, both with TLS from the first byte, with the address and one password of each person. This is separate from the invitation relay.
 
 ```sh
 deploy/server/oiksys review-app deploy/mail
 sudo deploy/server/oiksys backup /root/before-buzon.tar.gz
 printf 'Reviewed digest of Buzón? '
 read -r REVIEWED_SHA256
-sudo deploy/server/oiksys add-app deploy/mail --digest "$REVIEWED_SHA256" --roles admin member \
-  --outside imaps://mail.example.test
+sudo deploy/server/oiksys add-app deploy/mail --digest "$REVIEWED_SHA256" --roles admin member
 ```
 
-`--outside` is the name of the server that receives the mail, without a port if it is 993 and with nothing behind. **It cannot be changed later.** With another name for the
-same server the mail is read, and every sender says «sin comprobar»: the check is the one that the server signs with its own name. A server on a private network
-goes [as in Tareas](#tareas-the-tasks-of-plane), with `private-outside/mail/` and `--private-outside`.
+**The release brings a list of providers,** IONOS and Gmail today. Nobody types a server for them: whoever administers allows them by their names in Buzón. With a server of the company there are two ways, and both are possible:
+
+- `--outside imaps://mail.example.test`, when installing. It is the name of a server that receives and sends with the same name, without a port if it is 993 and with nothing behind. People can choose it from the first day.
+  With another name for the same server the mail is read, and every sender says «sin comprobar»: the check is the one that the server signs with its own name.
+- `--mail "NAME" imaps://imap.example.test smtps://smtp.example.test`, when installing or later. `NAME` is what people read, and the last address is only for a provider that sends with another name. Write it once for each one, up to eight. Whoever administers still has to allow it.
+  Later, it is the same package with one more server, and it asks for a yes: `sudo deploy/server/oiksys update-app mail deploy/mail --mail "NAME" imaps://imap.example.test`.
+
+**None of them can be changed later,** because the keys of the people are tied to it. It can be turned off in Buzón. The servers of the company on a private network go [as in Tareas](#tareas-the-tasks-of-plane), with
+`private-outside/mail/` and `--private-outside`: one row in `host` for each name, before accepting it. The providers of the list go on being public.
 
 Then, in this order:
 
 1. In **Administración**, whoever is going to use it needs **Buzón → Conectar mi correo y leerlo con mi agente**.
-2. Each person opens **Buzón**, makes a key in their mail with the steps it shows, and pastes it.
-3. In **Mi perfil → Tu agente** they allow their agent to read it. Without that yes, the agent reads nothing.
-4. For draft replies, also grant **Buzón → Responder desde mi buzón tras revisar cada respuesta** and writing through the connector. On a writing connection allow preparing replies in **Mi perfil → Tu agente**. To send, open **Buzón → Conectar el envío**. This checks the same key separately. Only replies prepared after that can be sent. Review both addresses and edit the full text in Inicio, then press **Enviar respuesta**. A new letter, that answers none, has its own permission, **Buzón → Escribir desde mi buzón tras revisar cada correo**, and its own line in **Tu agente**: it goes only to a contact with an address in the card of a client that the person sees, or to somebody who has written to them. Whoever has their mail connected goes on as they are. Acceptance by the mail server does not prove delivery. An uncertain submission is never repeated. A Sent copy depends on the provider.
-5. For a mailbox that several people read, such as `info`, whoever administers connects it at the end of the same page and says who reads it.
+2. Whoever administers opens **Buzón → Qué correos se pueden conectar** and ticks the providers of the company. Turning one off ends what is connected with it, and the page says before how many mailboxes there are.
+3. Each person opens **Buzón**, chooses their provider by its name, makes a key with the steps it shows, and pastes it.
+4. In **Mi perfil → Tu agente** they allow their agent to read it. Without that yes, the agent reads nothing.
+5. For draft replies, also grant **Buzón → Responder desde mi buzón tras revisar cada respuesta** and writing through the connector. On a writing connection allow preparing replies in **Mi perfil → Tu agente**. To send, open **Buzón → Conectar el envío**. This checks the same key separately. Only replies prepared after that can be sent. Review both addresses and edit the full text in Inicio, then press **Enviar respuesta**. A new letter, that answers none, has its own permission, **Buzón → Escribir desde mi buzón tras revisar cada correo**, and its own line in **Tu agente**: it goes only to a contact with an address in the card of a client that the person sees, or to somebody who has written to them. Whoever has their mail connected goes on as they are. Acceptance by the mail server does not prove delivery. An uncertain submission is never repeated. A Sent copy depends on the provider.
+6. For a mailbox that several people read, such as `info`, whoever administers connects it at the end of the same page and says who reads it.
 
 **Nobody else reads the mailbox of a person,** and neither does whoever administers. It ends at once when the person presses **Desconectar**, when their agent is cut or when they lose the permission.
 What nobody can promise from here: a key of IMAP opens the whole mailbox. OikSys limits how it is used. Turning off submission leaves reading connected. Taken away here, the key still works in the mail until it is deleted there.
 
 The keys are in `/var/lib/oiksys-keys/mail`, outside the installation, and **no copy has them**: after restoring on another server everybody connects again.
 A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail --keep-data` comes first.
-Google and Microsoft accounts that no longer take a key by IMAP cannot be connected yet. [The contract](contracts/oiksys-mail-v1.md) says the rest.
+**An update leaves the mailboxes as they are:** they go on with the server of `--outside`, and nobody connects again.
+A Gmail account needs an application password. The accounts of Google and Microsoft that only sign in with their own page cannot be connected yet. [The contract](contracts/oiksys-mail-v1.md) says the rest.
 
 ### A program with an MCP of its own
 

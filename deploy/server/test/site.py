@@ -1531,6 +1531,106 @@ class Installation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no way out for mail"):
             module.require_support(self.state / "release", self.site)
 
+    def mail_host(self, **chosen):
+        """A company that is going to install Buzón, with the release that brings a list of providers."""
+        module, args = self.application_host()
+        args.directory, folder = REPO / "deploy/mail", (self.state / "release" / self.way_out.MAIL).parent
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        folder.mkdir(parents=True)
+        (folder / "index.mjs").touch()
+        shutil.copy(REPO / "deploy/server/mail-out/providers.json", folder)
+        for key, value in chosen.items():
+            setattr(args, key, value)
+        return module, args
+
+    def installed_mail(self, module, args):
+        with redirect_stdout(StringIO()) as output:
+            module.prepare(self.state, "test", args)
+            module.apply(self.state, MagicMock())
+        module.configure(self.state, "test")
+        return " ".join(output.getvalue().replace("| ", "").split()), module.read(self.state / module.OVERLAY)["services"]["way-out-mail"]
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_the_mail_goes_to_the_list_of_the_release_and_to_more_servers_by_their_names(self, *_):
+        module, args = self.mail_host()
+        text, names = self.way_out.TEXT, ["IONOS", "Gmail"]
+        # Nobody types a server: whoever administers chooses one of the list by its name.
+        said, service = self.installed_mail(module, args)
+        self.assertIn(text["mailList"].format(names=", ".join(names)), said)
+        self.assertNotIn("imaps://", said)
+        self.assertEqual((module.policy(self.site)["mail"]["outside"], "mail" in module.policy(self.site)["mail"]), ("list", False))
+        self.assertEqual((service["environment"]["OIKSYS_OUTSIDE"], "OIKSYS_MAIL" in service["environment"]), ("list", False))
+        # Another one, with two servers, is accepted later, by a person at a terminal, with the same package.
+        args.action, args.id = "update-app", "mail"
+        mill, workshop = ["Correo del Molino", "imaps://imap.molino.test", "smtps://smtp.molino.test"], ["Taller", "imaps://correo.taller.test:1993"]
+        self.confirm.reset_mock()
+        with redirect_stdout(StringIO()), self.assertRaisesRegex(ValueError, "Sin confirmación"):
+            args.mail = [mill]
+            module.prepare(self.state, "test", args)
+        self.assertNotIn("mail", module.policy(self.site)["mail"], "without a yes nothing is accepted")
+        self.confirm.return_value = "sí"
+        with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch.object(output, "isatty", return_value=True, create=True):
+            module.prepare(self.state, "test", args)
+        said = " ".join(output.getvalue().replace("| ", "").split())
+        self.assertIn(text["mailServer"].format(name=mill[0], read=mill[1], send=mill[2]), said)
+        self.assertIn(text["publicRoute"], said)
+        route = module.read(self.state / module.CHANGE / "plan")
+        self.assertEqual(route["additions"]["policy"], {"mail": [dict(zip(("name", "read", "send"), mill))]})
+        module.put_policy(self.state, self.state / module.CHANGE, route)
+        module.configure(self.state, "test")
+        service = module.read(self.state / module.OVERLAY)["services"]["way-out-mail"]
+        self.assertEqual(json.loads(service["environment"]["OIKSYS_MAIL"]), [dict(zip(("name", "read", "send"), mill))])
+        # A second one goes behind the first, which stays as it is. The same one again is nothing new.
+        manifest = module.read(args.directory / module.MANIFEST)
+
+        def accept(*more, **other):
+            return self.way_out.accept(manifest, None, True, self.state / "release", private_outside=False, current=module.policy(self.site)["mail"], mail_servers=list(more), **other)[0]
+        self.assertEqual([one["name"] for one in accept(workshop, mill)["mail"]], ["Correo del Molino", "Taller"])
+        self.assertEqual(accept(mill)["mail"], module.policy(self.site)["mail"]["mail"])
+        # The people choose by the name, so none of them can pass for another.
+        for name in ("IONOS", " ionos", "ＩＯＮＯＳ", "gmail", "correo  DEL molino"):
+            with self.subTest(name), self.assertRaisesRegex(ValueError, "Ese nombre ya lo tiene"):
+                accept([name, "imaps://otro.example.test"])
+        for wrong in (["Otro"], ["Otro", "imap://otro.test"], ["Otro", "https://otro.test"], ["Otro", "imaps://otro.test", "smtp://otro.test"], ["Otro", "imaps://a.test", "smtps://b.test", "x"]):
+            with self.subTest(wrong), self.assertRaisesRegex(ValueError, "--mail"):
+                accept(wrong)
+        # What is not a name of a server does not get past the catalogue either.
+        for address in ("imaps://10.0.0.1", "imaps://otro.test/inbox", "imaps://marta@otro.test", "imaps://imap.molino.test"):
+            with self.subTest(address), patch.object(args, "mail", [["Otro", address]]), redirect_stdout(StringIO()), redirect_stderr(StringIO()), \
+                    self.assertRaises((ValueError, StopIteration)):
+                module.prepare(self.state, "test", args)
+        with self.assertRaisesRegex(ValueError, re.escape(text["noMail"])):
+            self.way_out.accept(module.read(REPO / "deploy/plane-tasks" / module.MANIFEST), None, True, self.state / "release", private_outside=False, current={}, mail_servers=[mill])
+        # A release from before the list takes none of this, and says so.
+        (self.state / "release" / self.way_out.MAIL).with_name("providers.json").unlink()
+        with self.assertRaisesRegex(ValueError, re.escape(text["updateFirst"])):
+            accept(workshop)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_private_servers_of_mail_keep_their_authority_to_themselves(self, *_):
+        module, args = self.mail_host(outside="imaps://correo.taller.test", private_outside=True, mail=[["Correo del Molino", "imaps://imap.molino.test", "smtps://smtp.molino.test"]])
+        folder = self.state / "private-outside/mail"
+        folder.mkdir(parents=True)
+        (folder / "root.crt").write_bytes(Path("/etc/ssl/certs/ca-certificates.crt").read_bytes())
+        (folder / "root.crt").chmod(0o644)
+        hosts = {"correo.taller.test": "10.10.30.12", "imap.molino.test": "10.10.30.13", "smtp.molino.test": "10.10.30.14"}
+        # Every accepted name is there. One that nobody has accepted can wait, and nothing goes to it.
+        for missing in hosts:
+            (folder / "host").write_text("\n".join(f"{host} {ip}" for host, ip in hosts.items() if host != missing))
+            with self.subTest(missing), redirect_stdout(StringIO()), self.assertRaisesRegex(ValueError, "salida privada"):
+                module.prepare(self.state, "test", args)
+        (folder / "host").write_text("\n".join(f"{host} {ip}" for host, ip in {**hosts, "luego.example.test": "10.10.30.15"}.items()))
+        said, service = self.installed_mail(module, args)
+        self.assertIn("Salida privada a " + ", ".join(hosts.values()), said)
+        self.assertEqual(service["extra_hosts"], hosts)
+        # The providers of the list are public: their names are asked for outside, and the private authority says nothing of them.
+        self.assertNotIn("dns", service)
+        self.assertNotIn("NODE_EXTRA_CA_CERTS", service["environment"])
+        self.assertEqual(service["volumes"][-1]["target"], "/run/outside.crt")
+        self.assertIn('existsSync(authority)', (REPO / self.way_out.MAIL).read_text())
+
     @patch("os.fchown")
     @patch("os.chown")
     def test_a_program_with_an_mcp_is_only_its_card_and_has_one_container(self, *_):

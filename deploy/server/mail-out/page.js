@@ -31,11 +31,11 @@ async function change(url, method, body) {
 const alert = (text, look = "is-warn") => el("p", { class: `ok-alert ${look}`, role: "status" }, el("span", {}, text));
 const button = (label, press, look = "") => el("button", { type: press ? "button" : "submit", class: "ok-btn " + look, onclick: press }, label);
 
-/** Does something once, with every button waiting, and paints how it is left. `whom`: the provider that answers, by its name. */
-async function press(url, method, body, done, whom = t.mail) {
+/** Does something once, with every button waiting, and paints how it is left. `whom`: the provider that answers, by its name. `row`: the provider beside which it is said, and not above. */
+async function press(url, method, body, done, whom = t.mail, row = null) {
   for (const control of host.querySelectorAll("button, input")) control.disabled = true;
   const { said, code } = await change(API + url, method, body), wrong = Object.hasOwn(t.errors, code ?? "") ? t.errors[code] : t.errors.other;
-  await load(code ? alert(typeof wrong === "string" ? wrong : wrong(whom), "is-bad") : said.still_works ? alert(`${done} ${t.still}`) : done && alert(done, "is-good"));
+  await load(code ? alert(typeof wrong === "string" ? wrong : wrong(whom), "is-bad") : said.still_works ? alert(`${done} ${t.still}`) : done && alert(done, "is-good"), row);
   return !code;
 }
 // What was being connected when it did not work: which provider and which address. Never the key.
@@ -53,8 +53,9 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
     to = one;
     // What was pasted for one provider is not for another.
     key.value = "";
-    rest.replaceChildren(el("h2", { class: "ok-h2" }, t.steps), el("ol", {}, (t.how[one.id] ?? steps).map((step) => el("li", {}, step))),
-      el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("div", { class: "ok-field" }, el("label", { for: key.id }, t.key), key, el("p", { class: "ok-meta", id: key.id.replace(/key$/, "goes") }, t.goes(one.servers), one.limit === "oiksys" && ` ${t.limit}`)),
+    // Where it goes, before how it is made and before there is a place for it.
+    rest.replaceChildren(el("p", { class: "mail-goes", id: id + "-goes" }, t.goes(one.servers)), el("h2", { class: "ok-h2" }, t.steps), el("ol", {}, (t.how[one.id] ?? steps).map((step) => el("li", {}, step))),
+      el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("div", { class: "ok-field" }, el("label", { for: key.id }, t.key), key, one.limit === "oiksys" && el("p", { class: "ok-meta" }, t.limit)),
       el("div", { class: "mail-do" }, button(t.connect, null, "is-primary"), more));
   };
   const now = providers.find((one) => one.id === (last.provider ?? chosen)) ?? (providers.length === 1 ? providers[0] : null);
@@ -91,11 +92,14 @@ const side = (me) => el("aside", { class: "mail-side" }, el("h2", { class: "ok-h
   me.shared.length > 0 && [el("h2", { class: "ok-h2" }, t.shared.title), el("ul", {}, me.shared.map((one) => el("li", {}, one.address + t.shared.state[one.state])))]);
 
 /** Which providers the people can choose. Whoever administers reads their servers, and what ends with each one before taking it off. */
-function allowing({ providers }) {
+function allowing({ providers }, note, pressed) {
   const c = t.allowing;
   return el("section", { class: "mail-company" }, el("h2", { class: "ok-h2" }, c.title), el("p", {}, c.text), providers.map((one) => {
-    const box = el("input", { type: "checkbox", checked: one.allowed }), row = el("div", { class: "mail-provider" }, el("label", {}, box, el("span", {}, el("b", {}, one.name), el("small", {}, one.servers.join(" · ")))), one.connected > 0 && el("span", { class: "ok-meta" }, c.connected(one.connected)));
-    const send = (yes) => press("providers/" + one.id, yes ? "PUT" : "DELETE", null, yes ? c.on(one.name) : c.off(one.name));
+    // Its servers under its name, unless they are its name.
+    const id = "provider-" + one.id, where = one.servers.join(" · "), box = el("input", { type: "checkbox", checked: one.allowed, "aria-labelledby": id, "aria-describedby": id + "-at" });
+    const row = el("div", { class: "mail-provider" }, el("label", {}, box, el("span", {}, el("b", { id }, one.name), where !== one.name && el("small", { id: id + "-at" }, where))), one.connected > 0 && el("span", { class: "ok-meta" }, c.connected(one.connected)));
+    if (note && pressed === one.id) row.append(note);
+    const send = (yes) => press("providers/" + one.id, yes ? "PUT" : "DELETE", null, yes ? c.on(one.name) : c.off(one.name), t.mail, one.id);
     box.addEventListener("change", () => {
       if (box.checked || !one.connected) return send(box.checked);
       const back = () => { box.checked = true; asks.remove(); box.focus(); }, asks = el("div", { class: "mail-asks", role: "group", "aria-label": c.title }, el("p", {}, c.ends(one.name, one.connected)), el("div", { class: "mail-do" }, button(c.cut(one.name, one.connected), () => send(false)), button(t.cancel, back, "is-quiet")));
@@ -121,13 +125,15 @@ function company({ mailboxes, left }, users, { providers, steps }) {
     left.length > 0 && [el("h3", { class: "ok-h3" }, c.left), el("p", {}, c.leftText), el("ul", {}, left.map((one) => el("li", {}, c.line(one.address, one.at))))]);
 }
 
-/** Reads and paints everything. `note`: what has just happened, said above. */
-async function load(note) {
+/** Reads and paints everything. `note`: what has just happened, said above or, with `row`, beside that provider. */
+async function load(note, row = null) {
   host.setAttribute("aria-busy", "true");
   try {
     const me = await read(API + "me");
-    const others = me.administers && await Promise.all([read(API + "shared"), read("/api/admin/people"), read(API + "providers")]).then(([list, { users }, all]) => [allowing(all), company(list, users, me)], () => [alert(t.company.unread)]);
-    host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...[note, me.taken && alert(t.taken(me.taken)), el("div", { class: "mail-two" }, mine(me), side(me)), ...others || []].filter(Boolean));
+    const others = me.administers && await Promise.all([read(API + "shared"), read("/api/admin/people"), read(API + "providers")]).then(([list, { users }, all]) => [allowing(all, note, row), company(list, users, me)], () => [row && note, alert(t.company.unread)].filter(Boolean));
+    host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...[row === null && note, me.taken && alert(t.taken(me.taken)), el("div", { class: "mail-two" }, mine(me), side(me)), others && el("div", { class: "mail-admin" }, others)].filter(Boolean));
+    // Whoever goes on with the keyboard is where they were.
+    if (row !== null) host.querySelector(`[aria-labelledby="provider-${CSS.escape(row)}"]`)?.focus();
   } catch (error) {
     host.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", {}, error.status === 403 ? t.forbidden : t.unread), button(t.retry, () => load())));
   } finally { host.removeAttribute("aria-busy"); }
