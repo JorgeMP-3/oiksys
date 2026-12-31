@@ -21,9 +21,9 @@ const PREPARE = "/internal/proposals/v1/prepare", MAIL_GONE = "/internal/proposa
 const DAY = 86_400_000, WEEK = 7 * DAY;
 // How many can wait for the same person, and how many can be prepared in a day: of all their agents, and of each one. A whole morning of work fits, and an
 // agent gone mad does not fill Inicio. What a program refuses says something of what is there, so of that there are fewer (`refused`).
+const LIMITS = { waiting: 15, day: 80, refused: 20, connectionWaiting: 10, connectionDay: 40, connectionRefused: 10 };
 // How many of the contacts that a name could be of are told, to ask which one.
 const WHICH = 5, asWhich = found => (found.length ? { contacts: found.slice(0, WHICH).map(({ name, client }) => ({ name, client })), ...(found.length > WHICH ? { more: found.length - WHICH } : {}) } : {});
-const LIMITS = { waiting: 15, day: 80, refused: 20, connectionWaiting: 10, connectionDay: 40, connectionRefused: 10 };
 // How long a part belongs to the request that is asking for it, and how long the answer is waited for.
 const LEASE = 30_000, ANSWER = 13_000;
 // How often it is looked at whether the company has turned the program on again.
