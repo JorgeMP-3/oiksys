@@ -1,0 +1,6 @@
+# With the deliveries off and the published pages closed: `oiksys tools-off --close-pages`. The portal only learns that it was decided.
+services:
+  portal:
+    environment:
+      OIKSYS_TOOLS_OFF: closed
+      OIKSYS_TOOLS_LEFT: ${TOOLS_LEFT}

@@ -67,7 +67,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-shell-v1`](oiksys-shell-v1.md) | The menu and the look that the pages of tools and modules load | In force |
 | [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool or application | In force |
 | [`oiksys-caja-v1`](oiksys-caja-v1.md) | The box where a tool runs | Off: `OIKSYS_BFF_HERRAMIENTAS` |
-| [`oiksys-handed-in-v1`](oiksys-handed-in-v1.md) | How a tool goes from its repository to the portal: looking, trying it, publishing it, returning it, withdrawing it, and connecting GitHub | Off by default. `oiksys tools` for invented data only |
+| [`oiksys-handed-in-v1`](oiksys-handed-in-v1.md) | How a tool goes from its repository to the portal: looking, trying it, publishing it, returning it, withdrawing it, and connecting GitHub | Off by default. `oiksys tools` for invented data only, and `oiksys tools-off` |
 | [`oiksys-way-out-v1`](oiksys-way-out-v1.md) | Accepted outside programs, personal keys and company reads | Built |
 | [`oiksys-mail-v1`](oiksys-mail-v1.md) | A person connects their mailbox and their agent reads what somebody wrote to them | Reading by IMAP, with an invented mail server. Not installed yet |
 | [`oiksys-outside-mcp-v1`](oiksys-outside-mcp-v1.md) | An agent reads and writes in a program that has an MCP of its own, with the account and the yes of its person | Being built |

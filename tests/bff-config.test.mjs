@@ -6,7 +6,7 @@ import { cp, readFile, writeFile, chmod, symlink, link, rm, glob } from "node:fs
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { manifest, put } from "../test-support/appointment-application.mjs";
-import { loadConfig, loadPermissionsConfig, loadClientRegistryConfig } from "../src/config.mjs";
+import { loadConfig, loadPermissionsConfig, loadClientRegistryConfig, loadToolsOff } from "../src/config.mjs";
 import { sectionParams } from "../src/sections.mjs";
 import { currentSettings, RENAMED } from "../src/settings.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -199,6 +199,14 @@ test("after the last application is removed each independent service can still s
   });
 });
 
+test("the tools turned off on the server: the state, and what is left in GitHub or that it could not be read", () => {
+  const off = (OIKSYS_TOOLS_OFF, OIKSYS_TOOLS_LEFT) => loadToolsOff({ OIKSYS_TOOLS_OFF, OIKSYS_TOOLS_LEFT });
+  assert.deepEqual([off(), off("")], [null, null]);
+  assert.deepEqual(off("closed", ""), { state: "closed", left: [] });
+  assert.deepEqual(off("kept", "Workshop/oiksys-one workshop/oiksys-two"), { state: "kept", left: [{ organisation: "Workshop", application: "oiksys-one" }, { organisation: "workshop", application: "oiksys-two" }] });
+  for (const left of [undefined, "?", "workshop/oiksys-one ?", "workshop", "workshop/<b>"]) assert.equal(off("kept", left).left, null, left);
+  assert.throws(() => off("on"), /OIKSYS_TOOLS_OFF/);
+});
 test("section filters preserve opaque cursor and restrict dates and identity",()=>{
   const read=(section,query)=>sectionParams(section,new URLSearchParams(query));
   assert.deepEqual(read("paid","mine=1&cursor_alerts=.opaque%3Asigned"),{mine:"1",cursor_alerts:".opaque:signed"});
