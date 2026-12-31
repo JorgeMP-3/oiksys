@@ -298,6 +298,41 @@ test("a reading that began before the answer does not put back what is finished"
   }
 });
 
+test("a reading that began before another one and comes after it covers nothing", async () => {
+  const older = { "one reading": (home) => home.load("cards"), "more of them": (home) => home.load("cards", true), "coming back to the tab": (home) => home.fresh() };
+  const newer = { "the one after a yes": (home) => home.load("cards"), "coming back to the tab": (home) => home.fresh() };
+  for (const [was, first] of Object.entries(older)) for (const [is, second] of Object.entries(newer)) {
+    if (first === second || was === is) continue; // Two rounds go one after the other.
+    let title = "Sin decidir", release, slow = null;
+    const page = (id, next) => Object.assign([{ ...CARD, id, key: "cards:" + id, title }], { next });
+    const { home } = await setup({ sources: { agents: async () => [], cards: async (from) => { const now = from ? page("e2", null) : page("e1", "2"), late = slow; await late; return now; } } });
+    const seen = () => home.state().sources.cards.rows.map((row) => row.title);
+    slow = new Promise((go) => { release = go; });
+    const late = first(home);
+    await new Promise((next) => setImmediate(next));
+    slow = null;
+    title = "Aprobada";
+    await second(home);
+    assert.deepEqual(seen(), ["Aprobada"], `${was}, and then ${is}`);
+    release();
+    await late;
+    assert.deepEqual(seen(), was === "more of them" ? ["Aprobada", "Aprobada"] : ["Aprobada"], `${was}, and then ${is}`);
+  }
+  // That it does not answer brings nothing, and the older one is all that there is. That they may not read it is an answer.
+  for (const [status, kind, ids] of [[503, "ready", ["e1", "e3"]], [403, "absent", []]]) {
+    let release, slow = null, no = false;
+    const { home } = await setup({ sources: { agents: async () => [], cards: async () => { if (no) throw Object.assign(new Error(), { status }); await slow; return cards("e1", "e3"); } } });
+    slow = new Promise((go) => { release = go; });
+    const late = home.load("cards");
+    await new Promise((next) => setImmediate(next));
+    no = true;
+    await home.load("cards");
+    release();
+    await late;
+    assert.deepEqual([home.state().sources.cards.kind, home.state().sources.cards.rows.map((row) => row.id)], [kind, ids], String(status));
+  }
+});
+
 test("what an application says is missing is said when its answer comes late, also while its rows wait", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let arrive; const slow = new Promise((done) => { arrive = done; });
