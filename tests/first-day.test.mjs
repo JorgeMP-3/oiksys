@@ -7,8 +7,8 @@ import { COMPANY } from "../public/_frame/v1/es-known-topics.js";
 
 const timeZone = "Europe/Madrid", now = new Date("2026-12-30T11:00:00Z"), day = "2026-12-30", clock = "12:00", picture = { src: "/a", small: "/a", width: 4, height: 5, alt: "x" };
 const [bakery, shop, school] = [{ id: "cl_1", name: "Obrador" }, { id: "cl_2", name: "Librería" }, { id: "cl_3", name: "Autoescuela" }];
-const who = (id, name, photo = null) => ({ id, name, photo }), [bea, nora, luis, owner, ME] = [who("b", "Bea Soto"), who("n", "Nora Vidal"), who("l", "Luis Pardo"), who("m", "Marta Roble"), "me"];
-const work = (own) => ({ name: "Cartel de Reyes", picture, state: "Por aprobar", done: false, due: null, person: nora, since: "2026-12-30T10:40:00Z", ...own });
+const who = (id, name, photo = null) => ({ id, name, photo }), [bea, maker, luis, owner, ME] = [who("b", "Bea Soto"), who("n", "Nora Vidal"), who("l", "Luis Pardo"), who("m", "Marta Roble"), "me"];
+const work = (own) => ({ name: "Cartel de Reyes", picture, state: "Por aprobar", done: false, due: null, person: maker, since: "2026-12-30T10:40:00Z", ...own });
 const date = (client, hour, person = bea, own = {}) => ({ client, title: hour + " · Enseñar los carteles", shows: { hour, person, name: "Enseñar los carteles" }, ...own });
 
 test("the title names whoever gave the clients only when it was one person", () => {
@@ -49,9 +49,9 @@ test("each person comes once, by their appointment of today or by the last thing
   assert.deepEqual(team({ works, today: [date(bakery, "09:00"), date(bakery, "12:30"), date(school, "12:10", luis)] })[0], ["Bea Soto", "A las 12:30: Enseñar los carteles", "cl_1"]);
   // Whoever gives access goes last and says that, and with them there are four at most.
   assert.deepEqual(team({ works, ask: { id: "b", name: "Bea Soto" } }).map(([name, line]) => [name, line]).at(-1), ["Bea Soto", "Administra. Si te falta algo, pídeselo"]);
-  assert.equal(team({ works, ask: { name: "Marta" }, askable: [bea, nora, luis, owner, who("p", "Pau")] }).length, 4);
+  assert.equal(team({ works, ask: { name: "Marta" }, askable: [bea, maker, luis, owner, who("p", "Pau")] }).length, 4);
   assert.deepEqual(team({ works, here: (one) => one.id !== "n" }).map(([name]) => name), ["Bea Soto", "Luis Pardo"], "of somebody who may have left nothing is said");
-  assert.deepEqual(team({ askable: [who(ME, "Nuria"), nora] }), [["Nora Vidal", "Puedes preguntarle por tus clientes", null]]);
+  assert.deepEqual(team({ askable: [who(ME, "Nuria"), maker] }), [["Nora Vidal", "Puedes preguntarle por tus clientes", null]]);
   assert.deepEqual(team({ works: new Map([["cl_1", [work({ state: "Publicada", done: true }), work({ since: null }), work({ since: "2027-01-05T10:00:00Z" })]]]) }), [], "what it says cannot be told of a person, or has no moment");
 });
 

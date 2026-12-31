@@ -52,13 +52,13 @@ for (const { name, launch, context } of browsers()) test(`the first day of someb
     await page.reload();
     await lead.first().waitFor();
     // A week later it is over, and the clients are where everybody has them.
-    const lumbre = (await db.query("SELECT id FROM oiksys_clients WHERE name='Obrador Lumbre'"))[0].id;
+    const bakery = (await db.query("SELECT id FROM oiksys_clients WHERE name='Obrador Lumbre'"))[0].id;
     await db.run("UPDATE oiksys_identities SET first_seen=$2 WHERE user_id=$1", [id, now() - 7 * 86_400_000]);
     await page.reload();
     await homeReady(page);
     await page.locator(".ok-theirs li").first().waitFor();
     assert.equal(await lead.count(), 0);
-    assert.ok(await page.locator(`.ok-theirs a[href*="${lumbre}"]`).count());
+    assert.ok(await page.locator(`.ok-theirs a[href*="${bakery}"]`).count());
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), "ok-settled:" + id), "1");
   });
 });
