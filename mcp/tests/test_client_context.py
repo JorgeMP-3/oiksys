@@ -421,6 +421,8 @@ def test_what_sends_a_message_is_found_by_the_words_of_who_asks():
     assert 'only what `list_app_reads` gives now' in says['prepare_change'] and 'send by Telegram' in says['list_app_reads']
     assert 'by Telegram, by mail or in another program: that is prepare_change' in says['prepare_message']
     # «Dile a Luis y a Nora»: with all of it in one call, nobody is called «Luis y Nora».
+    # Codex asked «¿por Telegram o por correo?» and never got to hear that there are two called Inés.
+    assert 'Who a message or a mail is for is asked here, not searched before' in says['prepare_change'] and 'Do not ask before by which way to write' in says['prepare_change']
     assert 'one call for each, and never two names in one' in says['prepare_change'] and 'or once for each person who gets a message' in mcp_server.instructions()
 
 
