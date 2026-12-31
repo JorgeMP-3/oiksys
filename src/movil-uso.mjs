@@ -3,7 +3,8 @@ import { createRequire } from 'node:module';
 const require = createRequire('/srv/oiksys/node_modules/.pnpm/playwright-core@1.62.1/node_modules/playwright-core/package.json');
 const { chromium } = require('playwright-core');
 const d = 'file://' + process.cwd() + '/d/', b = await chromium.launch({ headless: true }); let bad = 0, good = 0;
-const P = ['index.html', 'cliente.html', 'clientes.html', 'clientes-vacio.html', 'oficina.html', 'aplicaciones.html', 'administracion.html', 'perfil.html', 'agentes.html', 'primer-dia.html', 'cliente-nuevo.html', 'cambios.html#leer', 'diez-datos.html#cuarto', 'diez-datos-nuevo.html#primero', 'conversacion.html#te-toca', 'conversacion-cliente.html#te-toca'];
+const P = ['index.html', 'cliente.html', 'clientes.html', 'clientes-vacio.html', 'oficina.html', 'aplicaciones.html', 'administracion.html', 'perfil.html', 'agentes.html', 'primer-dia.html', 'cliente-nuevo.html', 'cambios.html#leer', 'diez-datos.html#cuarto', 'diez-datos-nuevo.html#primero', 'conversacion.html#te-toca', 'conversacion-cliente.html#te-toca', 'cliente-equipo.html'];
+if (process.argv[2]) P.splice(0, P.length, ...process.argv.slice(2)); // only some pages: movil-uso.sh cliente.html perfil.html
 const uno = async (pg, w, h, mode) => {
   const name = `${pg} ${w} ${mode}`, c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: mode, locale: 'es-ES', reducedMotion: 'reduce' }), p = await c.newPage(); p.setDefaultTimeout(5000);
   const is = (what, ok, got = '') => { ok ? good++ : (bad++, console.log(`MAL ${name}: ${what} ${got}`)); }; p.on('pageerror', e => is('error de la página', false, e.message));

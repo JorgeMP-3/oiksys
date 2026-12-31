@@ -9,13 +9,11 @@ import pc
 
 AQUI = pathlib.Path(__file__).resolve().parent
 OUT, PORTAL, HOME = AQUI.parent, AQUI.parent.parent, pathlib.Path.home()
-T = {x["abre"]: x for g in ("clientes", "administracion", "primer-dia", "agentes") for x in json.loads((AQUI / f"{g}.json").read_text(encoding="utf-8"))}
+T = {x["abre"]: x for g in ("clientes", "administracion", "primer-dia", "agentes", "equipo") for x in json.loads((AQUI / f"{g}.json").read_text(encoding="utf-8"))}
 CL = "img/pc-light-cliente.png"
-# The hours are Arthur's (31 December, 05:29, and 08:33 for La oficina), of the clock, for a yes at 10:00 on the 31st: if it comes later, they all move by the same. The agency is updated at 14:00 and at 18:00.
-CUANDO = {"1": ("Primero · 13 horas de trabajo, sin La oficina", [("31 dic", "18:00", "Clientes, Aplicaciones y el menú de tu cara"), ("1 ene", "10:00", "La oficina")]),
-          "2": ("Segundo · 13 horas de trabajo", [("1 ene", "10:00", "Personas, y quien se va"), ("", "14:00", "Lo demás")]),
-          "3": ("Tercero · 22 horas de trabajo", [("1 ene", "10:00", "Tu perfil, el primer Inicio y el cliente nuevo"), ("", "18:00", "El correo y la cuenta")]),
-          "4": ("Ya está construido", [("31 dic", "3:45", "En la agencia")])}
+# Decided by the Home chat on 31 December, at 19:20, inside «de forma autónoma, sin depender de mí»: they are built that night as they are drawn, in this order. What is whole at 5:00 goes into the agency at 7:30.
+CUANDO = {"1": ("Lo primero de esta noche", []), "2": ("Personas, después. Lo demás, al final", []), "3": ("Después. El correo de invitación, al final", []),
+          "4": ("Ya está construido", [("31 dic", "3:45", "En la agencia")]), "5": ("Para saber a quién pasarle una llamada", [])}
 # group, its place in CUANDO, and its screens: (page, its other states, the picture of today when it is not the one of the list)
 G = [
     ("Clientes y Aplicaciones", "1", [
@@ -40,9 +38,11 @@ G = [
         ("diez-datos.html#cuarto", ["diez-datos.html#primero", "diez-datos.html#reciente", "diez-datos.html#final"], "hoy/ya-diez-datos.png"),
         ("conversacion.html#te-toca", ["conversacion.html#guardar", "conversacion.html#visto", "conversacion-cliente.html#te-toca"], "hoy/ya-conversacion.png"),
         ("agentes.html#todos", ["agentes.html#bea", "agentes.html#apagadas"], "hoy/ya-agentes.png")]),
+    ("Añadido el 31 de diciembre", "5", [
+        ("cliente-equipo.html#tres", ["cliente-equipo.html#tres.luis", "cliente-equipo.html#nueve", "cliente-equipo.html#uno", "cliente-equipo.html#solo"], None)]),
 ]
 # what exists today and changes place or goes away: his yes covers it, so he reads it beside the screen
-VA = {"oficina.html": "Hoy sale como un cliente, y tres agentes que hacían de empleados nuevos no la habrían buscado ahí. Yo la pondría además en la barra de arriba.",
+VA = {"oficina.html": "Hoy sale como un cliente, y tres agentes que hacían de empleados nuevos no la habrían buscado ahí. Yo la pondría además en la barra de arriba. Esta noche se construye sin eso, porque la barra la aceptaste con tres palabras.",
       "aplicaciones.html": "«Menú completo» deja de ser una página: lo que tenía está aquí y en el menú de tu cara.",
       "perfil.html": "Se va «Colores», porque el portal lleva siempre los de OikSys, y «Tu menú», porque ya no hay menú lateral. «Qué ve cada puesto» pasa a Administración.",
       "administracion.html#puestos": "«Ajustes» desaparece: lo que tenía está en Puestos y en Agentes."}
@@ -79,7 +79,7 @@ def par(i, g, s, a, otros, h):
 <div class="dos"><figure><figcaption>{"Construida esta noche" if s == "4" else "Hoy"}</figcaption>{antes}</figure><figure><figcaption>Dibujada</figcaption><a href="{a}">{img(slug(a), "Dibujada")}</a></figure></div>{f'<ul class="mas">{mas}</ul>' if mas else ""}</section>'''
 
 
-body = f'''<main class="jt"><div id="todas"><header><div><h1 class="big">Lo que faltaba del portal, dibujado</h1><p>Las horas cuentan desde un sí a las 10:00 del 31, con ocho agentes y cuatro pantallas a la vez. Si lo dices más tarde, se retrasan lo mismo. Nada de lo que tienes prometido espera por esto.</p></div><p>Pulsa una y la ves al lado de la de hoy. Con las flechas ← → pasas a otra.<br>Desde ahí se abre y se prueba con el ratón.</p><p class="pide"><strong>¿Las construimos así?</strong><br>Contesta en la ficha de Orca. Vale un sí, también a una parte.</p></header>{mapa}</div>
+body = f'''<main class="jt"><div id="todas"><header><div><h1 class="big">Lo que faltaba del portal, dibujado</h1><p>Se construye esta noche, tal como está dibujado. Lo que esté entero a las 5:00 lo abres en la agencia desde las 7:30.</p></div><p>Pulsa una y la ves al lado de la de hoy. Con las flechas ← → pasas a otra.<br>Desde ahí se abre y se prueba con el ratón.</p><p class="pide"><strong>¿Algo no te gusta?</strong><br>Dilo en la ficha de Orca o en el chat, y se cambia.</p></header>{mapa}</div>
 {"".join(par(i, *p) for i, p in enumerate(PARES))}<p class="pie">También: <a href="aprendido.html">lo que he copiado de otros</a> y <a href="antes.html">lo de antes</a>.</p></main>
 <script>addEventListener('keydown',e=>{{const d={{ArrowRight:1,ArrowLeft:-1}}[e.key];if(!d||e.altKey||e.ctrlKey||e.metaKey)return;const s=[document.getElementById('todas'),...document.querySelectorAll('.par')],y=scrollY+60;let i=s.findLastIndex(x=>x.offsetTop<=y);i=Math.max(0,Math.min(s.length-1,i+d));e.preventDefault();s[i].scrollIntoView()}})</script>'''
 CSS = """

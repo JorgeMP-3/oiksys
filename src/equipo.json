@@ -1,0 +1,32 @@
+[
+  {
+    "titulo": "Quién más ve un cliente",
+    "cambia": "En la página del cliente salen las caras de los compañeros que también lo ven. Lo que ya aceptaste no se mueve.",
+    "hoy": "hoy/cliente-31.png",
+    "abre": "cliente-equipo.html#tres"
+  },
+  {
+    "titulo": "Pulsas una cara",
+    "cambia": "Lees lo último que hizo cada uno aquí, y sabes a quién pasarle la llamada.",
+    "hoy": "hoy/cliente-31.png",
+    "abre": "cliente-equipo.html#tres.luis"
+  },
+  {
+    "titulo": "Si lo ven nueve",
+    "cambia": "En tu ventana caben las nueve. En una más baja se lee «Nora, Luis y 7 más».",
+    "hoy": "hoy/cliente-31.png",
+    "abre": "cliente-equipo.html#nueve"
+  },
+  {
+    "titulo": "Si lo ve una sola persona",
+    "cambia": "Una línea, con su nombre y su apellido.",
+    "hoy": "hoy/cliente-31.png",
+    "abre": "cliente-equipo.html#uno"
+  },
+  {
+    "titulo": "Si solo lo ves tú",
+    "cambia": "Lo dice, y quién puede dárselo a alguien más.",
+    "hoy": "hoy/cliente-31.png",
+    "abre": "cliente-equipo.html#solo"
+  }
+]

@@ -5,7 +5,7 @@ mkdir -p "$O"; python3 "$S/../juntas.py" lista > "$L"
 python3 - "$L" "$O" "$@" <<'P'
 import json, pathlib, shutil, sys
 if sys.argv[3:]:
-    x = json.load(open(sys.argv[1])); x["dibujo"] = [d for d in x["dibujo"] if d[1].split(".html")[0] in sys.argv[3:]]; x["hoy"] = {}; json.dump(x, open(sys.argv[1], "w"))
+    x = json.load(open(sys.argv[1])); x["dibujo"] = [d for d in x["dibujo"] if d[1].split(".html")[0] in sys.argv[3:]]; x["hoy"] = {n: p for n, p in x["hoy"].items() if not (pathlib.Path(sys.argv[2]) / f"{n}.webp").exists()}; json.dump(x, open(sys.argv[1], "w"))
 for n, p in json.load(open(sys.argv[1]))["hoy"].items(): shutil.copyfile(p, pathlib.Path(sys.argv[2]) / f"{n}.png")
 P
 incus exec $C -- sh -c "rm -rf $R; mkdir -p $R/d $R/hoy $R/o"
