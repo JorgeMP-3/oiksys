@@ -1,7 +1,7 @@
 // Which words a text is looked for by (search-words.js): the same for the box, the portal and the agent of a person.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fold, formsOf, has, mostOf, orderOf, shareOf, wordsOf } from "../public/_frame/v1/search-words.js";
+import { fold, namesOf, formsOf, has, mostOf, orderOf, shareOf, wordsOf } from "../public/_frame/v1/search-words.js";
 
 const finds = (query, text) => wordsOf(query).every((word) => has(fold(text), word));
 
@@ -28,6 +28,9 @@ test("first what is called as it was written, and last what only has the words i
   const order = orderOf("Los paquetes"), rank = (name, all) => order(fold(name), fold(`${name} ${all ?? ""}`));
   assert.deepEqual([rank("Los paquetes grandes"), rank("Paquetes"), rank("Envíos", "Tres paquetes"), rank("Un paquete"), rank("Envíos", "Un paquete")], [4, 3, 2, 1, 0]);
   assert.equal(orderOf(" ")("paquetes"), 0);
+  // It is called so with all the words that count, in any order and number.
+  const named = namesOf("los paquetes de Reyes");
+  assert.deepEqual(["Reyes: un paquete", "Paquetes de Reyes", "Paquetes"].map((name) => named(fold(name))), [true, true, false]);
 });
 
 test("the second look: first what has more of the question, and with as much, what has it in its name", () => {

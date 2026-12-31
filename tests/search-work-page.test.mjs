@@ -46,6 +46,18 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
       assert.ok(posters.every((text) => whose(text)), "each says of which client it is");
       await page.locator(".ok-search-piece").waitFor();
       assert.equal(await page.locator(".ok-search-piece").evaluateAll((all) => all.filter((one) => one.complete && one.naturalWidth > 0 && one.getBoundingClientRect().height <= 56).length), 1, "the piece is seen, whole and in its place");
+      // Citas answers first, with one that only speaks of the poster: the poster is above it. If Campañas takes too long, what is on screen does not move.
+      const visits = { schema_version: "oiksys-work.v1", found: [{ id: "z", title: "Llamar a la imprenta", state: "Por el cartel de Reyes" }] }, order = () => option.locator("b").allInnerTexts();
+      await page.route("**/api/citas/v1/buscar?**", (route) => route.fulfill({ json: visits }));
+      for (const late of [250, 2500]) {
+        await page.route("**/api/campanas/v1/buscar?**", async (route) => { await new Promise((done) => setTimeout(done, late)); await route.continue(); }, { times: 1 });
+        const whole = find("cartel reyes"), before = late > 600 ? await option.filter({ hasText: "imprenta" }).waitFor().then(order) : [];
+        await whole;
+        const names = await order(), only = names.indexOf("Llamar a la imprenta"), piece = await option.evaluateAll((all) => all.findIndex((one) => one.querySelector(".ok-search-piece")));
+        assert.ok(piece >= 0 && only >= 0 && piece < only === late < 600, names.join(" / "));
+        assert.deepEqual(names.slice(0, before.length), before, "nothing moves");
+      }
+      await page.unroute("**/api/citas/v1/buscar?**");
       // Who to call there: the telephone is read without opening anything.
       const [client, ...people] = await find("lumbre");
       assert.match(client, /^Obrador Lumbre\s+Cliente\. /);

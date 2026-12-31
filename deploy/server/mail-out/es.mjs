@@ -38,7 +38,7 @@ export default {
   there: {
     // `company`: there it is the company that allows it, for everybody and once, so nobody is asked again.
     goes: (name, company) => (company ? `Entras con tu cuenta en la página de ${name}, y OikSys podrá leer tu correo. OikSys no ve tu contraseña.` : `Entras en la página de ${name} y le dices que OikSys puede leer tu correo. OikSys no ve tu contraseña.`), enter: (name) => `Entrar con ${name}`,
-    done: "Permiso guardado.", denied: (name) => `No has dado permiso en ${name}. No se ha guardado nada.`, finishing: (name) => `Terminando de conectar con ${name}…`,
+    done: "Permiso guardado.", denied: (name) => `No has dado permiso en ${name}. No se ha guardado nada.`, unfinished: "No has terminado de entrar y no se ha conectado nada. Vuelve a empezar aquí.", finishing: (name) => `Terminando de conectar con ${name}…`,
     until: (at, now = Date.now()) => (new Date(at) - now < MONTH ? `La conexión se acaba el ${day(at)}. Vuelve a entrar antes.` : `La conexión dura hasta el ${day(at)}.`),
     change: (several) => (several ? "Volver a entrar o cambiar de correo" : "Volver a entrar"),
     send: (name, company) => `${company ? `Entras otra vez en ${name}, solo para enviar.` : `${name} te pedirá otro permiso, solo para enviar.`} Después, permite a tu agente preparar respuestas o correos nuevos en Mi perfil. Cada envío lo decides tú en Inicio.`,

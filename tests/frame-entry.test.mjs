@@ -275,7 +275,7 @@ test("frameRoute: a page asks for a session, and without it the sign-in returns 
     for (const path of ["/next/noticias/x", "/next/noticias/index.htm", "/next/no-portada/", "/next/noticias/entrada/", "/next/conectar/otra/"]) assert.deepEqual(frameRoute(path, { live }), { status: 404 }, path);
   }
   // The entry accepts that way back: the same rule that entry.js writes.
-  assert.match("/next/noticias/", /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\/?$/);
+  for (const path of ["/next/noticias/", "/buzon/_key/"]) assert.match(path, /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+(?:\/|\/_key\/)?$/);
 });
 
 test("the menu leads to the page of each entry", () => {

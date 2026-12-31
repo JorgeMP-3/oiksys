@@ -572,6 +572,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       const { status, code, more } = error instanceof Refused ? error : { status: 503, code: "unavailable" };
       // The page of whoever took a while to open it asks for a new pass by itself.
       if (code === "expired" && ["GET", "HEAD"].includes(req.method) && route.startsWith(`/${path}/_key/`)) return res.writeHead(302, { location: req.url, "cache-control": "private, no-store" }).end();
+      // What they brought from the page of a provider does not stay in the address of an answer that is not the page.
+      if (["GET", "HEAD"].includes(req.method) && route === `/${path}/_key/return` && req.url !== route) return res.writeHead(302, { location: route, "cache-control": "private, no-store" }).end();
       out = json(status, { error: { code, ...more } });
     }
     res.writeHead(out.status, { "content-type": out.type, "cache-control": "private, no-store", ...out.headers }).end(req.method === "HEAD" ? undefined : out.body);

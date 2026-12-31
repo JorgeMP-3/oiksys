@@ -83,7 +83,9 @@ face or an icon), its name, and a line with what it is and of whom. A telephone 
 
 - Before anything is written it has the clients of the person, read at that moment, and then the pages of their menu.
 - The order is: pages, clients, contacts, what waits, answers, tools, people and help. Six of each at most, and the line under them
-  says where there are more.
+  says where there are more. After the contacts, a group with something called as they wrote, with [all the words that count](#the-words) in its name,
+  goes before the ones that only speak of it: with «cartel de reyes», the piece «Cartel de Reyes» goes before a message that says it inside. What only speaks of it waits
+  for the applications that have not answered, 0.6 seconds at most; the rest is shown at once. What answers after that goes at the end.
 - The first one is in hand, and Enter opens it. ↓ and ↑ choose another. Nothing found offers the same words to Ayuda.
 - **When nothing has all the words that count, the page looks once more, with the one that says most alone,** and says it before the results: «Nada con todas esas palabras. Con
   «vacaciones»:». It is the word that names a client of the person or, without one, what comes after an article, and then the longest; and a day or a month, only if there is nothing else. It is one search more for each text, and

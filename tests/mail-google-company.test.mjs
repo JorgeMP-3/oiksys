@@ -121,6 +121,9 @@ test("what comes back is only for whoever left, in their tab, once, and nothing 
   there.extra = [];
   assert.deepEqual([world.keep.own(luis), readdirSync(world.folder).length], [null, 2], "nothing of Luis was kept");
   assert.deepEqual([(await world.key("sign-in", luis, "POST", { use: "me", provider: "google", stamp: world.stamp("google"), address: HIS, mark: "x" })).status, (await world.key("sign-in", luis, "POST", { use: "me", provider: "google", stamp: world.stamp("google"), address: "x", mark: sha("x") })).status, (await world.key("sign-in", luis)).status], [422, 422, 405]);
+  // The way back is the page. With a pass that is not good, or with another address, what they brought does not stay in the address of the answer.
+  const at = (address, pass = passFor(owner, world.clock, { aud: "clave:mail" })) => fetch(world.own + address, { redirect: "manual", headers: { "x-oiksys-identity": pass } }).then(async (one) => { await one.text(); return [one.status, one.headers.get("location")]; });
+  assert.deepEqual([await at("/buzon/_key/return?code=x&state=y"), await at("/buzon/_key/return?code=x&state=y", "x"), await at("/buzon/_key/return", "x")], [[200, null], [302, "/buzon/_key/return"], [401, null]]);
   // The program starts again while somebody is there.
   const half = await world.go(luis, { address: HIS });
   await world.start();
