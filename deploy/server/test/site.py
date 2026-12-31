@@ -3208,6 +3208,72 @@ class Installation(unittest.TestCase):
         self.assertIn("clave de empresa", (folder / way.LEFT).read_text())
         self.assertFalse((state / "way-out/adverts").exists())
 
+    def leave_record(self, file, kind):
+        """What the program of a way out can leave in the place of its record."""
+        if kind == "bytes":
+            file.write_bytes(b"not a database")
+        elif kind == "pipe":
+            os.mkfifo(file)
+        elif kind == "link":
+            file.symlink_to("/etc/passwd")
+        else:
+            with closing(sqlite3.connect(file)) as db, db:
+                db.executescript({
+                    "no tables": "CREATE TABLE another(one)",
+                    "words": "CREATE TABLE people(email, since, state); CREATE TABLE outside(email, at); CREATE TABLE rounds(at);"
+                             "INSERT INTO people VALUES('a', 'yesterday', 'connected'); INSERT INTO rounds VALUES('yesterday');",
+                    "far": "CREATE TABLE people(email, since, state); CREATE TABLE outside(email, at); CREATE TABLE rounds(at);"
+                           "INSERT INTO people VALUES('a', 9000000000000000000, 'connected'); INSERT INTO rounds VALUES(9000000000000000000);",
+                    "endless": "CREATE VIEW rounds AS WITH RECURSIVE n(at) AS (SELECT 1 UNION ALL SELECT 1 FROM n) SELECT at FROM n WHERE at = 2;"
+                               "CREATE TABLE outside(email, at); CREATE VIEW people AS SELECT '' AS email, at AS since, 'connected' AS state FROM rounds;",
+                }[kind])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_whatever_a_way_out_leaves_its_application_is_taken_out_and_the_record_is_kept(self, *_):
+        for kind in ("bytes", "pipe", "link", "no tables", "words", "far", "endless"):
+            with self.subTest(kind):
+                # An installation of its own for each one.
+                self.doCleanups()
+                self.setUp()
+                module, args = self.going_out()
+                state, way = self.state, self.way_out
+                with redirect_stdout(StringIO()):
+                    module.prepare(state, "test", args)
+                module.apply(state, lambda *cmd: None)
+                record = state / "way-out/plane-tasks/accounts.db"
+                record.parent.mkdir(parents=True)
+                self.leave_record(record, kind)
+                before = record.lstat()
+                with patch.object(way, "SECONDS", 0.2), patch("subprocess.run"), redirect_stdout(StringIO()) as output:
+                    way.warn_restored(state)
+                    self.assertEqual(output.getvalue(), way.TEXT["unreadRestored"].format(name="plane-tasks") + "\n")
+                    module.prepare(state, "test", SimpleNamespace(action="remove-app", id="plane-tasks"))
+                    # The portal is closed here, and `start` comes back to the same step.
+                    with patch.object(way, "erase", side_effect=InterruptedError()), self.assertRaises(InterruptedError):
+                        module.apply(state, lambda *cmd: None)
+                    module.apply(state, lambda *cmd: None)
+                [folder] = (state / "retired").glob("plane-tasks-*-keys")
+                said = way.TEXT["unreadLeft"].format(name="plane-tasks", folder=folder / "unread")
+                self.assertIn(said, output.getvalue())
+                self.assertEqual((folder / way.LEFT).read_text(), said + "\n")
+                self.assertEqual((folder / "unread/accounts.db").lstat().st_ino, before.st_ino)
+                self.assertFalse((state / "way-out/plane-tasks").exists())
+                self.assertFalse((state / "applications/plane-tasks").exists())
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_address_of_the_record_does_not_move_the_terminal(self, *_):
+        folder = self.state / "way-out/plane-tasks"
+        folder.mkdir(parents=True)
+        (folder / "accounts.db").touch()
+        self.assertEqual(self.way_out.write_left(self.state, "plane-tasks", self.state / "left"), [])
+        with closing(sqlite3.connect(folder / "accounts.db")) as db, db:
+            db.executescript("CREATE TABLE people(email, since, state); CREATE TABLE outside(email, at);")
+            db.execute("INSERT INTO people VALUES(?, 1798455600000, 'connected')", ("nora\x1b[2J\u202e@workshop.test\nMARTA",))
+        [_, line] = self.way_out.write_left(self.state, "plane-tasks", self.state / "left")
+        self.assertTrue(line.startswith("  nora?[2J?@workshop.test?MARTA · "), line)
+
     @patch("os.fchown")
     @patch("os.chown")
     def test_the_way_out_has_its_own_network_and_its_keys_are_outside_every_copy(self, *_):

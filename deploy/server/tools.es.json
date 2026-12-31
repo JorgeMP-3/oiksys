@@ -34,5 +34,9 @@
   "on": "Para encenderlas otra vez: oiksys tools. Vuelve todo lo que había, y llega lo que se haya entregado mientras tanto.",
   "keepOlder": "Esta versión no sabe dejar abiertas las páginas con las herramientas apagadas. No se ha cambiado nada. Actualiza antes el portal, o ciérralas con --close-pages.",
   "pagesWait": "Las herramientas siguen apagadas. Esta versión no sabe dejar abiertas las páginas publicadas: quedan cerradas hasta que se instale una que sepa.",
-  "aside": "Había otra carpeta de herramientas de antes. Se ha guardado entera en {folder}."
+  "aside": "Había otra carpeta de herramientas de antes. Se ha guardado entera en {folder}.",
+  "other": "Hay otra carpeta de herramientas de antes, que no se usa y no se borra sola: {folder}.",
+  "restoredOn": "Esta copia trae encendidas las herramientas del equipo. Cuando se abra el portal, quien tenía permiso el día de la copia vuelve a abrir sus páginas, también las que se cerraron después. Para cerrarlas al terminar: oiksys tools-off --close-pages. Para que una copia vuelva con ellas ya cerradas: oiksys restore COPIA --close-pages.",
+  "restoredKept": "En esta copia las herramientas del equipo están apagadas, con sus páginas abiertas. Cuando se abra el portal, quien tenía permiso el día de la copia vuelve a abrirlas, también las que se cerraron después. Para cerrarlas al terminar: oiksys tools-off --close-pages. Para que una copia vuelva con ellas ya cerradas: oiksys restore COPIA --close-pages.",
+  "restoredClosed": "Las herramientas del equipo vuelven apagadas y con sus páginas cerradas, como has pedido. No se ha borrado nada."
 }
