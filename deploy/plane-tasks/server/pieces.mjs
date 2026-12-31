@@ -1,7 +1,7 @@
 // Creates a piece with its steps, or copies one to another client («Creating» and «Copying», docs/contracts/oiksys-plane-tasks-v1.md).
 // One request may not be enough, and it may be cut half way: what was asked is kept until it is whole, and each part is created once.
 import { createHash } from "node:crypto";
-import t from "./es.mjs";
+import t, { onDay } from "./es.mjs";
 import { MARK, Refused } from "./plane.mjs";
 import { lineOf, nameFor, priceLike, pricesIn, readable, swapping, textFor, told } from "./text.mjs";
 
@@ -90,8 +90,8 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
   /** A piece as it is now with its steps, to copy it to several clients at once. */
   const original = async (from, account) => { const [source, steps] = await Promise.all([sourceOf(from, account), reader.steps(from)]); return { source, steps }; };
   /**
-   * One copy, decided before it is asked for: `what`, as it will be asked for; `parts`, each task as its person reads it, with its seal; `text`, and
-   * `without`, what does not go. `copy`: the client and, if somebody said so, another `title`, a day and some words for others.
+   * One copy, decided before it is asked for: `what`, as it will be asked for; `parts`, each task as its person reads it, with its seal; `text`; `last`, when
+   * this piece was last copied there, which its person also reads; and `without`, what does not go. `copy`: the client and, if somebody said so, another `title`, a day and some words for others.
    */
   async function planned({ client, title, due = null, replace: asked_ = [] }, { source, steps }, { from, item, place, account }) {
     // Whoever says «en ese, a 45 €» does not say which price there is now, and their agent does not see it.
@@ -106,9 +106,9 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     const before = readable(textFor(source.text, { outside, people })), html = textFor(source.text, { outside, people, swap: words.swap }), all_ = [nameFor(source.name, { outside }), ...steps.map((one) => nameFor(one.name, { outside })), before];
     replace.forEach((_, n) => { if (!all_.some((one) => words.found(one)[n])) no(409, "text_missing"); if (words.found(before)[n] !== swapped(source.text, people, replace)[n]) no(409, "text_split"); });
     const { all } = bodiesOf(what, { said, labels, people, source, from, account, external: "0".repeat(32) }), called_ = new Map([...labels].map(([name, id]) => [id, name])), who = new Map(called(people).map(({ id, name }) => [id, name]));
-    const absent = steps.flatMap((one, n) => one.people.filter((id) => !people.has(id)).map((id) => ({ id, item: n + 1 }))), here = absent.length ? await reader.members(from) : null;
-    return { what, subject: nameFor(source.name, { outside }) || t.untitled, text: told(html, (id) => who.get(id) || t.nameless) || null,
-      parts: all.map((one) => ({ title: one.name, who: one.assignees.map((id) => ({ name: who.get(id) || t.nameless, account: id })), due: one.target_date ?? null, labels: (one.labels ?? []).map((id) => called_.get(id)).sort((a, b) => a.localeCompare(b, "es")), seal: sealOf(one) })),
+    const absent = steps.flatMap((one, n) => one.people.filter((id) => !people.has(id)).map((id) => ({ id, item: n + 1 }))), here = absent.length ? await reader.members(from) : null, last = record.copied(item, client);
+    return { what, last: last?.at ?? 0, subject: nameFor(source.name, { outside }) || t.untitled, text: told(html, (id) => who.get(id) || t.nameless) || null,
+      parts: all.map((one, n) => ({ ...(last && !n ? { notes: [t.copied(last, onDay(new Date(now())))] } : {}), title: one.name, who: one.assignees.map((id) => ({ name: who.get(id) || t.nameless, account: id })), due: one.target_date ?? null, labels: (one.labels ?? []).map((id) => called_.get(id)).sort((a, b) => a.localeCompare(b, "es")), seal: sealOf(one) })),
       without: [...absent.map(({ id, item: n }) => ({ kind: "person", ...(here.get(id)?.name ? { name: here.get(id).name } : {}), item: n })), ...left.map((name) => ({ kind: "label", name })), ...["pictures", "mentions", "links"].filter((kind) => tally[kind]).map((kind) => ({ kind, count: tally[kind] }))] };
   }
   function onlyPrice(source, steps) {
@@ -258,14 +258,16 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
   }
   /**
    * Does one part of an approved list, or goes on with it. `copy`: what was asked for. What was seen is worked out again from what there is now, and only
-   * if it gives the same is anything created.
+   * if it gives the same is anything created. `last`: when its person read that the piece had last been copied there. The same copy made since then, by another
+   * list or by hand, is one that nobody read about.
    */
-  async function fulfil(id, { item, ...copy }, o) {
+  async function fulfil(id, { item, last, ...copy }, o) {
     const { person, account, ask, may, taskNamed, seal, since } = o;
     if (!record.creation(person, id)) {
       const project = await may(copy.client) ?? no(404, "not_found"), end = AbortSignal.timeout(Math.max(1, Math.round(times.last - since()))), from = { ...taskNamed(item), ask, end };
       const { what, parts: now_ } = await planned(copy, await original(from, account), { from, item, account, place: { client: copy.client, project, ask, end } }).catch((error) => { throw error.status === 422 || ["text_missing", "text_split"].includes(error.code) ? new Refused(409, "changed") : error; });
       if (JSON.stringify(now_.map((one) => one.seal)) !== JSON.stringify(seal)) no(409, "changed");
+      if (record.copied(item, copy.client, digestOf(what))?.at > last) no(409, "already_copied");
       return outcome(await make({ id, ...what }, o), person, id);
     }
     return outcome(await make({ id }, o), person, id);

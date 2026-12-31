@@ -41,6 +41,8 @@
 .ok-work .ok-lead-do .ok-btn.is-primary { border-color: transparent; background: var(--on-lead); color: var(--lead); }
 .ok-work .ok-lead-do .ok-btn.is-primary:hover { background: color-mix(in srgb, var(--on-lead) 88%, var(--lead)); }
 .ok-lead-say :focus-visible { outline-color: currentColor; }
+/* The words of the full button have the colour of the ground: a line of that colour would not be seen on it. */
+.ok-work .ok-lead-do .ok-btn.is-primary:focus-visible { outline-color: var(--on-lead); outline-offset: 3px; }
 .ok-lead-later { display: inline-flex; }
 
 /* The work, and behind it the one before. */
@@ -199,6 +201,8 @@
   .ok-lead:not(.is-whole) { min-height: var(--stage); padding: 0.5rem var(--pad) 2.75rem; }
   .ok-lead[data-kind="panel"] { align-items: stretch; }
   .ok-lead[data-kind="panel"] > * { align-self: center; }
+  /* Beside a conversation longer than the window, its name is in sight too. */
+  .ok-lead[data-kind="panel"] > .ok-lead-say { position: sticky; top: calc(var(--ok-topbar-h) + 1rem); bottom: 2.75rem; }
   /* Its yes is in sight however long what it is about is: the words go under it. In a grid it could not leave its row. */
   .ok-lead-paper { scroll-padding-bottom: 6rem; }
   .ok-lead-paper > .ok-panel:not([data-talk]), .ok-lead-paper .ok-talk-paper.is-kept { display: flex; flex-direction: column; }

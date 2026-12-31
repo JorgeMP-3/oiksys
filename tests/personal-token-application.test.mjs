@@ -21,6 +21,7 @@ test("a personal token gets no pass for an application the person may not use", 
   const { INSTALLED } = await import("../src/modules.mjs");
   assert.ok(INSTALLED.has("cita"));
   const { createBffServer } = await import("../src/server.mjs");
+  const { NAME_READS } = await import("../src/my-team.mjs");
   const { createPersonalTokens } = await import("../src/personal-tokens.mjs");
   const { createIdentitySigner } = await import("../src/identity/jwt.mjs");
   const db = await testDb(t), now = Date.now(), person = "00000000-0000-4000-8000-000000000001", owner = "00000000-0000-4000-8000-000000000002";
@@ -40,7 +41,7 @@ test("a personal token gets no pass for an application the person may not use", 
     dist: await tempDir(t, "token-dist-"), personalTokens: true, membershipMode: "1", clientsPanel: "1",
     identity: { signer, isInternalRequest: async () => true } }, { db, now: () => now,
     catalogue: () => ({ oiksys_sha: "a".repeat(40), catalogo: { openapi: "3.1.0", info: { "x-oiksys-catalogo": "oiksys-capacidades.v1" },
-      paths: { "/api/cita/v1/lista": { get: { operationId: "cita.lista", summary: "Synthetic", "x-oiksys-capacidad": capability } } } } }),
+      paths: { "/api/cita/v1/lista": { get: { operationId: "cita.lista", summary: "Synthetic", "x-oiksys-capacidad": capability } }, ...NAME_READS } } }),
     fetchImpl: async (url, options) => {
       pass = options.headers["x-oiksys-identity"];
       me = (await fetch(base + "/internal/identity/v1/me", { headers: { "x-oiksys-identity": pass } })).status;
@@ -68,4 +69,9 @@ test("a personal token gets no pass for an application the person may not use", 
   assert.equal(await read(), 200);
   assert.ok(pass);
   assert.equal(me, 200, "whoever may use it reads it as before");
+
+  for (const id of ["bff.my-name", "bff.my-team"]) {
+    const names = await fetch(`${base}/api/kit/v1/capacidades/${id}/1`, { headers: { authorization: "Bearer " + token.token } });
+    assert.deepEqual([names.status, await names.json()], [404, { error: { code: "not_found" } }], "names of people do not go out of the portal");
+  }
 });

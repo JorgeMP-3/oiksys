@@ -50,9 +50,18 @@ A module serves its own page and asks for the frame:
 
 - **Order.** As above: the sheets of the module after those of the frame, and its scripts after `mount.js`. `marca.js` gives the visible name of the product ([`oiksys-shell.v1`](oiksys-shell-v1.md)).
 - **The host** is the one element with `data-ok-frame`. It becomes the sheet of the page and gets the class `ok-sheet`, so `:not(.ok-sheet)` styles it until then, or if the frame never comes. Use `<main>`, or a `<div>` if the content already has its own `<main>`. `data-ok-current` is the entry of the menu to mark.
+- **On a computer the frame is [the bar at the top](#the-bar-at-the-top)** (from 60 rem), with the name of this page lit in it, and under the bar one sheet with its margins. The module changes nothing for that. One that lays out its first screen up to the edges of the window says so in the host:
+
+  | In the host | What it does |
+  |---|---|
+  | `data-ok-wide` | No sheet and no margins, at any width: the module draws its own. The ground of the page is `--ok-bg` |
+  | `data-ok-ground="hero"` | The first half of the bar is over the blue ground: its text is `--ok-on-hero`. The module gives the ground, as below |
+  | `data-ok-ground="hero-whole"` | Both halves are over it, with `--ok-hero` already given. From 137.5 rem by 56.25 rem only the first one, because a page has one more column there |
+
+  Its own sheet sets the columns and the grounds of the bar in `.ok-work[data-ok-current="…"]`, with the four `--ok-topbar-*` of [the bar at the top](#the-bar-at-the-top), and only from 60 rem: under that width there is no bar.
 - **Until the frame comes** the content is not seen, and in its place there is the shape of the frame. After 4 seconds without it, the content is seen as it is.
-- **The title** of the page is in the band, with the name that the entry has in the menu. A `.ok-ph h1` that says the same is only for a screen reader; one that says something else is seen too.
-- **The window scrolls,** not a box inside the page. What the module keeps in sight with `position: sticky` or `fixed` in its own sheets stays free of the frame on a phone: what is at the `bottom` goes over the tabs, and what is `sticky` at the `top` goes down by the height of the clock. Count 3.75 rem for the band. A `<dialog>` goes over everything, and nothing in it is moved.
+- **The title** of the page is in the band, and on a computer in the bar, with the name that the entry has in the menu. A `.ok-ph h1` that says the same is only for a screen reader; one that says something else is seen too.
+- **The window scrolls,** not a box inside the page. What the module keeps in sight with `position: sticky` or `fixed` in its own sheets stays free of the frame on a phone: what is at the `bottom` goes over the tabs, and what is `sticky` at the `top` goes down by the height of the clock. Count 3.75 rem for the band, and nothing for the bar of a computer, which goes up with the page. A `<dialog>` goes over everything, and nothing in it is moved.
 - **When the person comes back** to a page that was open, the menu is put as it is for them now, without touching the content. If this entry is not theirs any more, the page is loaded again.
 - **If the frame fails, the content stays,** without a menu: when `mount.js` cannot read `module.html`, also for lack of a session (401), or the sheet of the frame, the host gets `data-ok-frame-error` and a link to `/`. A session that ends later, with the page open, is [another matter](#the-end-of-the-session): the content goes.
 - **A guest** has no menu: the page takes them to `/`, which is theirs.
@@ -176,17 +185,18 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 
 ## The bar at the top
 
-On a computer, from 60 rem, a page of the portal can have the menu in a bar at the top instead of at the side: Inicio has it. The rest keep the side menu
-until each one is laid out for it, and **both open the same**: what is not in the bar is one press away, in «Aplicaciones», which ends in «Menú completo»,
-or under the face of the person. On a phone nothing changes.
+On a computer, from 60 rem, every page has the menu in a bar at the top. What is not in it is one press away: in «Aplicaciones», which ends in «Menú completo»,
+or under the face of the person, with Mi perfil, Ayuda and, for who administers, Administración. On a phone the menu is at the foot.
 
-`workDocument({ bar: true, ground })` of `src/render-layout.mjs` writes it, and `writeFrame` fills it for each person: Inicio and Clientes,
+`workDocument({ ground, sheet })` of `src/render-layout.mjs` writes it, and `writeFrame` fills it for each person: Inicio and Clientes,
 «Aplicaciones» with each application and tool of theirs in their order, the search, the day of the company, their notices, their agent and their menu.
+**The page that is open has its own name lit.** One that is neither Inicio nor Clientes has it after «Aplicaciones». A page has one sheet under the bar,
+with its margins, and what moves is that sheet; with `sheet: false` it has columns of its own, up to the edges of the window, and the window moves.
 
 | What a page may set, on its `.ok-work` | What for |
 |---|---|
 | `--ok-topbar-cols` | The columns of the bar, the same as the ones of the page: the first is the bar, and the last holds the day and the person |
-| `--ok-topbar-ground`, `--ok-topbar-me-ground` | The ground of each half. `ground: "hero"` gives the first one `--ok-hero`, with its text in `--ok-on-hero` |
+| `--ok-topbar-ground`, `--ok-topbar-me-ground` | The ground of each half. With `ground: "hero"` the text of the first one is `--ok-on-hero`. The ground comes from the page, and is `--ok-hero` |
 | `--ok-topbar-pad` | The space at its sides |
 
 `--ok-topbar-h`, its height, is only read: what stays in sight goes under it. A `<details data-ok-drop>` in the bar closes with Escape, with a press outside

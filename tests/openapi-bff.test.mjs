@@ -147,7 +147,7 @@ function bffRoutes(routers) {
     if (line.startsWith('//') || !['/api', '/internal', '\\/api', '\\/internal'].some(prefix => line.includes(prefix))) continue;
     if (Object.hasOwn(ROUTER_LINES[file] ?? {}, line)) continue;
     if (file === 'permisos' && line.includes('\\/agentes\\/')) continue;
-    if (file === 'server' && ['if (path === "/api/bff/v1/buscar") {', 'if (path === "/api/bff/v1/clientes") {', 'if (path === "/api/bff/v1/administrators") {', 'if (path === "/api/bff/v1/people") {', 'if (path === "/api/bff/v1/my-tools") {', 'if (path === "/api/bff/v1/my-pieces") {', 'if (path === "/api/bff/v1/my-permissions") {', 'if (path === "/api/bff/v1/my-clients") {', 'if (path === "/api/bff/v1/csp-informes") {'].includes(line)) continue;
+    if (file === 'server' && ['if (path === "/api/bff/v1/buscar") {', 'if (path === "/api/bff/v1/clientes") {', 'if (path === "/api/bff/v1/administrators") {', 'if (path === "/api/bff/v1/people") {', 'if (path === "/api/bff/v1/my-tools") {', 'if (path === "/api/bff/v1/my-name") {', 'if (path === "/api/bff/v1/my-team") {', 'if (path === "/api/bff/v1/my-pieces") {', 'if (path === "/api/bff/v1/my-permissions") {', 'if (path === "/api/bff/v1/my-clients") {', 'if (path === "/api/bff/v1/csp-informes") {'].includes(line)) continue;
     if (file === 'server' && /^const (registryPath|invitationPath|adoptedResendPath) = path\.match\(\/.*\/\);$/.test(line)) continue;
     if (file === 'server') {
       const remainder = line.replace(/\bpath\s*===\s*(["'])\/api\/admin\/[^"']+\1/g, '');
@@ -267,7 +267,7 @@ function bffRoutes(routers) {
   const bffStart = code.indexOf(`if (path === "${bffClients}") {`), bffEnd = code.indexOf('\n        }', bffStart);
   add(capture(code.slice(bffStart, bffEnd), /req\.method !== "([A-Z]+)"/, 'method of the clients'), bffClients);
   // Self-reads.
-  for (const own of ['my-tools', 'my-permissions', 'my-clients', 'my-pieces', 'administrators', 'people']) {
+  for (const own of ['my-tools', 'my-name', 'my-team', 'my-permissions', 'my-clients', 'my-pieces', 'administrators', 'people']) {
     const ownPath = capture(code, new RegExp(`if \\(path === "(\\/api\\/bff\\/v1\\/${own})"\\) \\{`), own);
     const ownStart = code.indexOf(`if (path === "${ownPath}") {`), ownEnd = code.indexOf('\n        }', ownStart);
     add(capture(code.slice(ownStart, ownEnd), /req\.method !== "([A-Z]+)"/, `${own} method`), ownPath);
@@ -414,12 +414,12 @@ test('every operation keeps its identity and declares a real authorization', asy
     if (!cap) { assert.ok(op['x-oiksys-sin-capacidad']?.length > 30, `${op.operationId}: a reason is missing`); continue; }
     assert.equal(op.operationId, cap.id);
     assert.equal(cap.dueno, 'bff'); assert.equal(cap.version, '1');
-    const own = ['bff.my-tools', 'bff.my-permissions', 'bff.my-clients', 'bff.my-pieces'].includes(cap.id);
+    const names = ['bff.my-name', 'bff.my-team'].includes(cap.id), own = names || ['bff.my-tools', 'bff.my-permissions', 'bff.my-clients', 'bff.my-pieces'].includes(cap.id);
     if (cap.id === 'bff.clientes' || own) assert.deepEqual(op.security, [{ sesion: [] }]);
     assert.deepEqual(cap.permisos, cap.id === 'bff.clientes' ? ['anuncios:leer'] : []); assert.ok(cap.documento && cap.contrato && op.responses);
     assert.equal(cap.acceso, cap.id === 'bff.clientes' ? 'persona' : own ? 'propio' : path.startsWith('/internal/') ? 'servicio' : 'administracion');
     if (own) {
-      assert.deepEqual([cap.por_cliente, cap.datos_personales, cap.visibilidad, method], [false, false, 'equipo', 'get']);
+      assert.deepEqual([cap.por_cliente, cap.datos_personales, cap.visibilidad, method], [false, names, 'equipo', 'get']);
       assert.equal(op.responses['200'].content['application/json'].schema.properties.schema_version.const, cap.contrato);
     }
     if (cap.acceso === 'servicio') assert.ok(cap.alcance_servicio);

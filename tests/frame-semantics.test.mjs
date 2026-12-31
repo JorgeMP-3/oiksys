@@ -52,13 +52,13 @@ test("each page under /next/: one h1, levels with no jumps, one main, a language
   }
 });
 
-test("the landmarks of the frame: the side bar, its navigation and the top bar, each with its name", async (t) => {
+test("the landmarks of the frame: the bar at the top, the one of a phone and the band, each with its name", async (t) => {
   const dist = await tempDir(t, "frame-semantics-");
   await build(dist);
   const html = await readFile(join(dist, "next/guias/index.html"), "utf8"), frame = JSON.parse(await readFile(join(dist, "_frame/v1/frame.json"), "utf8"));
   // A page of the portal: each navigation has a name of its own, so a list of landmarks never says the same thing twice.
-  const names = [...html.matchAll(/<nav class="ok-(?:menu|bar)[^"]*" aria-label="([^"]+)">/g)].map((found) => found[1]);
-  assert.deepEqual([names.length, new Set(names).size], [3, 3], names.join(", "));
+  const names = [...html.matchAll(/<nav class="ok-(?:topnav|bar)" aria-label="([^"]+)">/g)].map((found) => found[1]);
+  assert.deepEqual([names.length, new Set(names).size], [2, 2], names.join(", "));
   assert.match(html, /<header class="ok-band">/);
   assert.equal(html.match(/<main\b/g).length, 1);
   // The page of a module mounts the parts of frame.json.

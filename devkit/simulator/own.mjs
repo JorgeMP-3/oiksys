@@ -10,7 +10,7 @@ export const idOf = (c) => c.oiksys_id ?? `cl_${"0".repeat(25)}3`;
 const linkedToPlane = (person) => person.plane_linked !== false;
 const nothingAsked = (search) => { if ([...search].length) throw new ApiError(400, "invalid_request"); };
 
-/** By capability id. `tools`: the manifests this person can open. `apps`: those of oiksys.permisos.v1 with a name on the screen. */
+/** By capability id. `people`: those of the team, with their name. `tools`: the manifests this person can open. `apps`: those of oiksys.permisos.v1 with a name on the screen. */
 export const HANDLERS = {
   "bff.clientes": ({ person, search }) => {
     nothingAsked(search);
@@ -39,6 +39,17 @@ export const HANDLERS = {
     nothingAsked(search);
     // There are no permissions for each tool here: a person of the team can use every one that there is.
     return { schema_version: "oiksys.bff-my-tools.v1", tools: tools.map((m) => ({ name: m.nombre, title: m.titulo, description: m.descripcion, path: `/m/${m.nombre}/` })) };
+  },
+  "bff.my-name": ({ person, search }) => {
+    nothingAsked(search);
+    return { schema_version: "oiksys.bff-my-name.v1", id: person.id, name: person.name };
+  },
+  // Nobody administers here, and there is no permission to write what is known of a client: whoever has one in common.
+  "bff.my-team": ({ person, search, people }) => {
+    nothingAsked(search);
+    const reads = (one) => CLIENTS.filter((c) => can(one, "clientes", "leer", c)).map((c) => c.alias), mine = reads(person);
+    return { schema_version: "oiksys.bff-my-team.v1", people: people.filter((one) => one.id === person.id || reads(one).some((alias) => mine.includes(alias)))
+      .map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "es")) };
   },
   "bff.my-permissions": ({ person, search, apps }) => {
     nothingAsked(search);

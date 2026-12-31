@@ -15,7 +15,7 @@ export function askedPeople(params) {
 }
 
 /** A name as it is read: one line, and nothing in it that turns round the words beside it. Empty when there is nothing to see. */
-const readable = name => { const said = name.replace(UNSEEN, '').replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim(); return legible(said) ? said : ''; };
+export const readable = name => { const said = name.replace(UNSEEN, '').replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim(); return legible(said) ? said : ''; };
 
 /** Whoever has left the company keeps their name in what they did, so their account is not looked at. Their photo is gone (photos.mjs). Of a guest, or of whoever is
  * not known, nothing is said. */
