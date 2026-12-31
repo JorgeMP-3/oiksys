@@ -488,6 +488,8 @@ no letter, space or Intro is for the page, and those keys are dimmed.
 - **A source that answers late moves nothing.** The rows it brings wait behind a line, «Hay 3 pendientes más», with «Ver». When some
   of them are late or urgent the line says how many, in red the late ones: «Hay 3 pendientes más, 1 con retraso y 1 urgente». While nobody has touched the page, on a
   computer it goes to its place by itself. On a phone it always waits: a finger gives no notice before it presses.
+- **A reading that comes late covers nothing newer.** Of two readings of one source, what stays is what the one that began last
+  brought, also when the other one arrives after it: what somebody has just said yes to is not offered again. One that got no answer brings nothing.
 - `/next/#por-clasificar`, an address of the previous home, puts the focus on the first conversation without a client.
 
 ## 3. What a button asks for
