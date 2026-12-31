@@ -697,7 +697,7 @@ Opening it in Campañas stops the notice for that version. Its picture in a list
 
 **A piece uploaded by mistake can be withdrawn** by whoever uploaded it, in Campañas, while nobody has approved it and every version of it is theirs. Nobody else can, not even an
 administrator. It leaves Campañas, Inicio, the page of the client, the search and the work email for everybody at once, and **its pictures are deleted, with no way back** once the six seconds of
-«Deshacer» have gone by. What it was stays for 730 days, without its pictures: its client, its name, its day, the names of its files, what was said of it, who withdrew it and when. No page shows
+«Deshacer» have gone by. Whoever was going to approve it reads in Inicio, once and only that day, its name, who withdrew it and at what time. What it was stays for 730 days, without its pictures: its client, its name, its day, the names of its files, what was said of it, who withdrew it and when. No other page shows
 it, and root reads it on the server. The backups that were already made still have the pictures:
 
 ```sh

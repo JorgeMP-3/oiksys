@@ -2,7 +2,7 @@
 // with each row. No DOM and no React: whoever draws it subscribes (tests/home-state.test.mjs).
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place.
 import T from "./es-work.js";
-import { about, bareOf, cannotWait, isAbsent, listsOf, flat, nextTo, placeOf, addressOf } from "./home-model.js";
+import { about, bareOf, cannotWait, isAbsent, isWithdrawn, listed, listsOf, flat, nextTo, placeOf, addressOf } from "./home-model.js";
 import { onTheWay, perform, pressOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
@@ -65,7 +65,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   const find = (key) => rows().find((row) => row.key === key) ?? null;
   /** A row with what the list knows of it: the day it was compared with, and how near it is. Also one that is not in the list now. */
   const dressed = (key) => {
-    const row = key && find(key), of = (all) => [...all.mine.flatMap((group) => group.rows), ...all.coming, ...all.past].find((one) => one.key === key);
+    const row = key && find(key), of = (all) => [...all.mine.flatMap((group) => group.rows), ...all.coming, ...all.past, ...all.withdrawn].find((one) => one.key === key);
     return row ? of(lists) ?? of(listsOf([row], { now: now(), timeZone })) ?? row : null;
   };
   // The read a row came from: a row of Anuncios is `offers:…` or `ads:…`, and both come from `signals`.
@@ -119,14 +119,16 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   const withHeld = (more = []) => listsOf([...rows(), ...held(), ...more].filter(waitsHere), { now: now(), timeZone });
   /** What cannot wait of what came late: behind a line that only counts, nobody would hurry. It is looked at row by row: one that is on screen can change its group when another source brings it too. */
   const pressing = (more) => { const seen = new Set(flat(lists, "mine").map((row) => row.key)); return flat(withHeld(more), "mine").filter((row) => !seen.has(row.key) && cannotWait(row)); };
-  const pushes = (answer) => state.together && flat(lists, state.view).length > 0 && !answer.rows.some((row) => row.key === state.open) && flat(withHeld(answer.rows), state.view).length > flat(lists, state.view).length;
-  const waiting = () => flat(withHeld(), state.view).length - flat(lists, state.view).length;
+  const pushes = (answer) => state.together && listed(lists, state.view).length > 0 && !answer.rows.some((row) => row.key === state.open) && listed(withHeld(answer.rows), state.view).length > listed(lists, state.view).length;
+  const waiting = () => listed(withHeld(), state.view).length - listed(lists, state.view).length;
   const letIn = () => (held().length ? { sources: Object.fromEntries(Object.entries(state.sources).map(([id, source]) => [id, source.held ?? source])) } : {});
   /** What is open and is in no list any more, once everything has answered: the list as always, and one line that says it. */
   function stillThere() {
     const kinds = Object.values(state.sources).map((source) => source.kind), key = state.open;
     if (!key || find(key) || kinds.includes("loading")) return;
     go({ open: null }, { replace: true });
+    // What was withdrawn is told once, and they have read it.
+    if (isWithdrawn(key)) return;
     // What could not be read, or was read by halves, may still be waiting, and the list already says that something is missing.
     if (!kinds.includes("down") && !partly(key)) lost(key);
   }
@@ -158,7 +160,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     const found = await Promise.all(ids.map(async (id) => {
       try { return await whole(id, before[id].pages); } catch (error) { return failed(error, strict ? [] : unkept(before[id].rows)); }
     }));
-    const keys = () => flat(lists, state.view).map((row) => row.key).join(" "), seen = keys();
+    const keys = () => listed(lists, state.view).map((row) => row.key).join(" "), seen = keys();
     // What the person has done meanwhile in a source is newer than what was read of it.
     const kept = ids.map((id, i) => [id, holding(id, found[i])]).filter(([id]) => state.sources[id] === before[id] && !before[id].rows.some((row) => state.busy.has(row.key)));
     set({ sources: { ...state.sources, ...Object.fromEntries(kept) }, ...(kept.some(([, answer]) => answer.kind === "ready") ? { read: now() } : {}) });
@@ -296,7 +298,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     /** How many of those are past their day, and how many more somebody marked as urgent. */
     overdue: () => (state.view === "mine" ? Math.min(pressing().filter((row) => row.urgency === "late").length, waiting()) : 0),
     urgent: () => (state.view === "mine" ? Math.min(pressing().filter((row) => row.urgency !== "late").length, waiting()) : 0),
-    show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
+    show: () => { const seen = new Set(listed(lists, state.view).map((row) => row.key)), first = listed(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
     /** Puts the focus on the first row of «Te toca» that is one of these, also when it is one that came late. */
     point: (is) => { const first = state.view === "mine" && !state.open && flat(withHeld(), "mine").find(is); if (first) set({ ...letIn(), focus: { key: first.key, at: Date.now() } }); },
     /** The network is back: what could not be read is asked for again. */
