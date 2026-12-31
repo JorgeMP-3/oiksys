@@ -60,7 +60,7 @@ APP_READS = (
 )
 CLIENTS = (
     "Except for Citas, when the person names a customer, a shop or another company, or asks how one "
-    "pays, whom to call or what was agreed, call get_client_context with that name as `client` before you answer, also if they do not mention "
+    "pays, who has it, whom to call or what was agreed, call get_client_context with that name as `client` before you answer, also if they do not mention "
     "{brand}. Call it again for each question, because what is written changes. "
     "When they name a thing and not its client («¿está aprobado ya el cartel?»), or ask which client does or asks for something, call search_oiksys with two or three key words. "
     "Also for how the company itself does something («¿cómo pedimos las vacaciones?», the keys, who orders paper): do what its answer says of that. "

@@ -221,3 +221,55 @@ test("a logo says over which ground it is seen, from its own pixels", async t =>
   for (const [colour, edge, on] of [[[255, 255, 255], 8, "dark"], [[10, 10, 12], 8, "light"], [[255, 255, 255], 0, "any"], [[200, 60, 40], 8, "any"]])
     assert.equal((await f.write(WRITER, bakery, version++, { logo: sent(picture(colour, { edge })) })).body.card.logo.on, on, colour.join());
 });
+
+test("The directory is exactly the contacts on the pages I can open, including after a revocation and an archive", async t => {
+  const f = await company(t), bakery = await f.client("Calamiga"), cafe = await f.client("Café Taza"), both = [bakery, cafe];
+  const directory = id => f.as(id, "GET", "/api/bff/v1/my-contacts"), archive = id => f.as(id, "GET", "/api/bff/v1/archived-clients");
+  await f.give(WRITER, both, ...WRITES);
+  await f.give(READER, bakery, "clientes.leer");
+  for (const id of both) assert.equal((await f.contact(WRITER, id, randomUUID(), 0, { ...BAKER, name: id === bakery ? BAKER.name : "Luis Taza" })).status, 200);
+  const own = await directory(READER);
+  assert.deepEqual([own.status, own.stored, own.body], [200, "private, no-store", { schema_version: "oiksys.my-contacts.v1", may_write: [], contacts: [{ client_id: bakery, ...BAKER }] }]);
+  const writable = (await directory(WRITER)).body;
+  assert.equal(writable.contacts.length, 2);
+  assert.deepEqual(writable.may_write.sort(), both.sort());
+  assert.deepEqual([(await directory(GUEST)).status, (await archive(WRITER)).status, (await archive(GUEST)).status], [403, 403, 403]);
+  await f.give(READER, bakery);
+  assert.deepEqual((await directory(READER)).body.contacts, []);
+  const change = async (version, patch) => assert.equal((await f.as(OWNER, "PATCH", "/api/admin/client-registry/" + bakery, { version, ...patch })).status, 200);
+  const at = new Date(f.clock.now).toISOString();
+  await change(1, { state: "archived" });
+  f.clock.now += 1000;
+  await change(2, { name: "Calamiga Dos" });
+  const past = await archive(OWNER);
+  assert.deepEqual([past.stored, past.body], ["private, no-store", { schema_version: "oiksys.archived-clients.v1", clients: [
+    { id: bakery, name: "Calamiga Dos", version: 3, state: "archived", archived: { by: { id: OWNER, display_name: NAMES[OWNER] }, at } },
+  ] }]);
+  assert.deepEqual((await directory(WRITER)).body.contacts.map(one => one.client_id), [cafe]);
+  await change(3, { state: "active" });
+  assert.deepEqual((await archive(OWNER)).body.clients, []);
+  assert.equal((await directory(WRITER)).body.contacts.length, 2);
+});
+
+test("The optional line on a new client is one write with the registry and needs the same access as any card edit", async t => {
+  const f = await company(t), path = "/api/admin/client-registry";
+  const add = line => f.as(OWNER, "POST", path, { name: "Taza", line });
+  const invalid = await add("Dos\nlíneas");
+  assert.deepEqual(refused(invalid), [400, "client_line"]);
+  const change = async clients => {
+    const { version } = (await f.as(OWNER, "GET", "/api/admin/permisos")).body;
+    const changes = WRITES.map(item => {
+      const [app, action] = item.split(".");
+      return { kind: "persona", user_id: OWNER, app, action, clients };
+    });
+    assert.equal((await f.as(OWNER, "PUT", "/api/admin/permisos", { version, changes })).status, 200);
+  };
+  await change("*");
+  const made = await add(" Café y té ");
+  assert.equal(made.status, 201);
+  assert.equal((await f.card(OWNER, made.body.id)).body.card.line, "Café y té");
+  await change([]);
+  assert.deepEqual(refused(await add("Otra tienda")), [403, "client_line"]);
+  assert.deepEqual((await f.as(OWNER, "GET", path)).body.clients.map(item => item.id), [made.body.id]);
+  assert.equal((await f.as(OWNER, "POST", path, { name: "Taza chica" })).status, 201);
+});

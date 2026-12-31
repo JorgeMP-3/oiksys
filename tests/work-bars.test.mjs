@@ -66,7 +66,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
     for (const [width, height] of [[320, 568], [1024, 700]]) open(`what has just been done stays until it is closed, and the end of no page is left under it at ${width} × ${height}`, { width, height }, `${SAY[0][0]}?rol=admin`, ".ok-row", async ({ page, origin }) => {
       for (const [path, item, acts] of SAY) {
         await page.goto(origin + path);
-        if (item) await page.locator(item).first().click();
+        if (item) await page.locator(item).first().press("Enter");
         await page.locator(item ? ".ok-panel, .ok-lead, .ok-cl-do" : ".ok-row, .ok-client").first().waitFor();
         await page.waitForLoadState("networkidle");
         assert.deepEqual(await under(page, LONG), { over: [], acts: Boolean(acts) }, `${path} ${item ?? ""}`);

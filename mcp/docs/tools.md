@@ -5,7 +5,7 @@ there are and what is not obvious from it.
 
 ## The person's tools
 
-- `whoami` reads the OikSys profile. `get_client_context` answers from what the team has recorded.
+- `whoami` reads the OikSys profile. `get_client_context` answers from what the team has recorded, and says [who else sees that client](../../docs/contracts/oiksys-context-v1.md#who-else-sees-a-client).
 - `search_oiksys(words)` finds what the person finds with the search of the portal, when they name a thing without its client or ask which client. Two or three key words, all of them in the same thing.
   Also for how something is done in the company itself: it says where that is written, to whoever may read it, and `ask_area` leaves ready what is not.
   Nothing found never means that there is nothing. See [the contract](../../docs/contracts/oiksys-agent-search-v1.md).

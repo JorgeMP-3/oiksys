@@ -449,7 +449,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     } catch (error) {
       // Whoever opens the page does not read a code: it is asked for again, and the portal gives another pass, or the sign-in.
       if (error.code === "expired" && file && ["GET", "HEAD"].includes(req.method)) return res.writeHead(302, { location: url.pathname + url.search, "cache-control": "no-store" }).end();
-      return error instanceof Refused ? json(error.status, { error: { code: error.code } }) : json(503, { error: { code: "unavailable" } });
+      return error instanceof Refused ? json(error.status, { error: { code: error.code }, ...error.more }) : json(503, { error: { code: "unavailable" } });
     }
   };
 }
