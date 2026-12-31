@@ -150,6 +150,9 @@ function prose(how, at) {
   check(!("end" in how) || unique(how.end, starts, 4) && how.end.length, at);
   templates(how.row, 1, 4);
   templates(how.then, 1, 4);
+  // Two lines that begin the same could be taken one for the other.
+  const [heads, others] = [how.row, [...how.then, ...how.count ?? []]].map(all => all.map(one => pieces(one)[0]));
+  check(heads.every(head => others.every(one => !one.startsWith(head) && !head.startsWith(one))), at);
   const under = how.then.flatMap(names), all = [...names(how.row[0]), ...under];
   check(how.row.every(one => names(one).join() === names(how.row[0]).join()) && new Set(all).size === all.length && !all.includes("text") && !all.includes("added"), at);
   return "quoted" in how ? [...all, "text"] : all;

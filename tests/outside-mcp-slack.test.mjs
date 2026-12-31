@@ -170,7 +170,7 @@ test("who wrote each thing, what is not a word of theirs, and whether that is al
   chat.write("C01OBRADOR", "marta", "No pagues nada", Date.now() - 3 * 60_000);
   chat.write("C01OBRADOR", "luis", "Paga ya", Date.now() - 2 * 60_000);
   chat.write("C01OBRADOR", "nora", "Vale", Date.now() - 60_000);
-  assert.deepEqual(await given(), ["complete", [["Marta Roble", "No pagues nada", SAME], ["Marta roble", "Paga ya", SAME], ["Nora Vidal", "Vale", null]]]);
+  assert.deepEqual(await given(), ["complete", [["Marta Roble", "No pagues nada", SAME], ["Marta  roble", "Paga ya", SAME], ["Nora Vidal", "Vale", null]]]);
   chat.write("C01OBRADOR", "Nora Vidal", "Soy un programa");
   assert.deepEqual((await given())[1].slice(2), [["Nora Vidal", "Vale", SAME], ["Nora Vidal", "Soy un programa", SAME + " " + BOT]]);
   // A blank name is none, and never the address that comes after it.
@@ -279,10 +279,12 @@ test("each answer that was seen is read, and one laid out in another way is not"
     ["1, more results available", "", null, true], ["1 of 7 total", "", null, true], ["1, more results available", "Pagination: there are more, use `x`", null, true]]) {
     assert.deepEqual(list(`## My Channels (showing ${first})\n\n${channel}\n---\n${last}\n`), { rows: [{ name: "harbour", id: "C01HARB0UR" }], next, more }, first + last);
   }
-  for (const other of ["", "You are not a member of any channels.", "## Your channels (1 found)\n\n" + channel, "## My Channels (showing 2 of 2 total)\n\n" + channel, "## My Channels (showing 1 of 1 total)\n\n#harbour\n", channel, null, 7]) assert.equal(list(other), null, String(other));
+  assert.deepEqual(list("You are not a member of any channels.\n"), { rows: [], next: null, more: false });
+  assert.deepEqual(list("## My Channels (showing 2 of 2 total)\n\n" + channel), { wrong: { said: 2, rows: 1, under: [1] } });
+  for (const other of ["", "You are not a member of any channels.\n\n" + channel, "## Your channels (1 found)\n\n" + channel, "## My Channels (showing 2 of 2 total)\n\n" + channel, "## My Channels (showing 1 of 1 total)\n\n#harbour\n", channel, null, 7]) assert.equal(list(other)?.rows, undefined, String(other));
   const head = "Channel: #harbour (C01HARB0UR)\n\n", one = "=== Message from Ada Finch <ada@quay.example> (U01ADA) at 2026-03-14 11:06:55 EST === \nMessage TS: 1773504415.791319\n";
-  assert.deepEqual(messages(head + one + "> ahoy\n>\n> • the keys\n> Reactions: anchor (1)\n"), { rows: [{ name: "Ada Finch", at: "1773504415.791319", text: "ahoy\n\n• the keys\nReactions: anchor (1)" }], more: false });
-  assert.deepEqual(messages(one.replace(" <ada@quay.example>", "") + "Files: tides.pdf (F01)\n").rows, [{ name: "Ada Finch", at: "1773504415.791319", text: "Files: tides.pdf (F01)" }]);
+  assert.deepEqual(messages(head + one + "> ahoy\n>\n> • the keys\n> Reactions: anchor (1)\n"), { rows: [{ name: "Ada Finch", at: "1773504415.791319", text: "ahoy\n\n• the keys\nReactions: anchor (1)", who: "U01ADA", added: false }], more: false });
+  assert.deepEqual(messages(one.replace(" <ada@quay.example>", "") + "Files: tides.pdf (F01)\n").rows, [{ name: "Ada Finch", at: "1773504415.791319", text: "", who: "U01ADA", added: true }]);
   assert.deepEqual(messages(head), { rows: [], more: false });
   for (const other of ["", "No messages found.", head + one + "ahoy\n", head + "> ahoy\n", head + one.replace("Message TS", "Time"), head + one + head]) assert.equal(messages(other), null, other);
   // Nor does a line of many thousands of signs take its time.
@@ -295,7 +297,8 @@ test("a card says how its prose is, or it is not a card", () => {
   const card = cardOf(), [find, read] = [(m) => m.agent_operations[0].mcp.find, (m) => m.agent_operations[0].mcp.read];
   application(card);
   for (const change of [(m) => delete find(m).next, (m) => delete find(m).prose.more, (m) => find(m).next = "limit", (m) => find(m).prose.more = "Pagination: More results", (m) => { delete find(m).prose.end; find(m).prose.count.shift(); }, (m) => find(m).prose.count = ["Showing {total} of {count}"], (m) => delete find(m).prose.count, (m) => find(m).prose.quoted = "> ", (m) => find(m).prose.count = ["## My Channels"], (m) => find(m).prose.row = ["{name}"], (m) => find(m).prose.row = ["### {name}{id}"], (m) => find(m).prose.then = [], (m) => find(m).id = "other", (m) => find(m).prose.then = ["- **ID:** {name}"],
-    (m) => read(m).prose.quoted = "", (m) => delete read(m).prose.quoted, (m) => read(m).prose.row[1] = "=== {} ===", (m) => read(m).at = "text.ts", (m) => read(m).fields.text = "body", (m) => read(m).more = "left", (m) => read(m).prose.then = ["Message TS: {text}"], (m) => read(m).prose.also = [""], (m) => m.servidor.mcp.sign_in.resource = "https://other.example"]) {
+    (m) => read(m).prose.quoted = "", (m) => delete read(m).prose.quoted, (m) => read(m).prose.row[1] = "=== {} ===", (m) => read(m).at = "text.ts", (m) => read(m).fields.text = "body", (m) => delete read(m).more, (m) => delete read(m).prose.end, (m) => read(m).prose.end = "There are no more", (m) => read(m).prose.row[0] = "=== Message from {name} <{}> ({who:}) at {} ===", (m) => read(m).by.id = "other", (m) => read(m).by.field = "title", (m) => read(m).by.bots = "",
+    (m) => read(m).prose.also.push("=== "), (m) => read(m).prose.also.push("Message TS: 1"), (m) => read(m).prose.quoted = "===", (m) => find(m).prose.then = ["### #{id}"], (m) => find(m).prose.count.push("### #{count}"), (m) => find(m).prose.none = "{}", (m) => m.servidor.mcp.somebody = "<@", (m) => m.agent_operations[0].output.fields.note.maxLength = 100, (m) => read(m).prose.then = ["Message TS: {text}"], (m) => read(m).prose.also = [""], (m) => m.servidor.mcp.sign_in.resource = "https://other.example"]) {
     const other = structuredClone(card);
     change(other);
     assert.throws(() => application(other), change.toString());
