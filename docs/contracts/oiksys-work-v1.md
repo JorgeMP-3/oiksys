@@ -597,6 +597,7 @@ same field. With `synthetic`, the list and the block say «Datos de ejemplo». W
 
 **The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
 the order of Inicio, and how many more there are: what is theirs to do and, last, what has arrived. A client with nothing says nothing.
+Of an appointment it says «Cita», and not «Te toca», and whose it is when somebody else noted it.
 A source that fails, whole or in part, is said once above the list, with «Reintentar»; one that has more than what is here, with a link to Inicio.
 While one has not answered, a line at the foot says that something may be missing beside a name; it moves none of them.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the

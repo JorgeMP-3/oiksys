@@ -557,7 +557,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await enter("empleado", "/next/clientes/");
       const beside = page.locator(".ok-client-next", { hasText: "Ensayo" });
       await beside.waitFor();
-      assert.equal(await beside.locator("small").first().innerText(), "hoy");
+      assert.match((await beside.innerText()).replace(/\s+/g, " "), /^Cita: 0?9:10 · Ensayo hoy, la apuntó Lucía y /);
     }, { timezoneId: "America/Los_Angeles" });
   });
 }
