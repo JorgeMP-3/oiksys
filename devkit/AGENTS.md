@@ -159,6 +159,7 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 - The server is `server/index.ts`. It uses the library `oiksys/server`, which is not edited, and reaches only its database and, with scope `cliente`, the portal to ask which clients the person sees. It cannot call other services, use `fetch`, open connections or import other network modules.
 - `pnpm dev` starts the server once, with a new database in memory. After a change in `server/`, `migrations/` or the manifest, stop it and start it again.
 - **It checks the scope in each request.** With `cliente`, both when it reads and when it writes.
+- **Who wrote a row is their `id`, never their name:** the server receives it in each request (`claims.sub`, in `server/index.ts`), and the page puts the name with `bff.my-team` («Say who is looking»). A name sent by the page can be anybody's.
 - Migrations go in `migrations/`, numbered from `0001` without gaps, and only add. The template has `0001_initial.sql`: yours starts at `0002`.
 - The server deletes each day what is older than `retencion_dias`.
 - **Storing something never widens who can see it.** Rows of `herramienta` hold only what people write in the tool, never the result of `readCapability()` or something worked out from it. A result goes in `cliente` only if the one permission of its capability is `<clientes_de>:leer`; otherwise, only in `persona`. The kit cannot see where a value comes from: try it with two people.
@@ -166,6 +167,20 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 - `comprobar` says that its cover is partial: write tests for the other routes in `server/index.test.mjs`. That file has to keep a test of «isolation» and one of «retention», with those words in their names. A comment or a test with nothing inside does not count.
 - Publishing a full module needs the installation administrator's approval and a separate server, database and proxy configuration for its UUID.
 - The data belongs to the publication, not to the name: using the name of a retired tool again does not bring its data back.
+
+## Say who is looking
+
+| To | Declare | It gives |
+|---|---|---|
+| Say «Hola, Marta», or mark what is theirs | `bff.my-name` | `{ id, name }`. `name` can be `null`: write the sentence so that it also works without it |
+| Put a name beside what somebody wrote, or choose a colleague | `bff.my-team` | `{ people: [{ id, name }] }`, in order |
+
+Both are read with `readCapability("bff.my-team", {})` or `useCapability("bff.my-team", {})`: no parameters and no permissions. In the manifest, `{ "id": "bff.my-team", "version": "1" }`. Declare only the one that the page uses: whoever publishes the tool sees it written.
+
+- **It is not a list of the company.** Each person gets themselves and the colleagues who write what is known of a client that they also see, and whoever administers gets everybody. Two people get different lists: try with `ana` and with `carla`, who only gets herself.
+- **Keep the `id`, never the name.** Somebody whose `id` is not in the list is «Alguien del equipo», not a fault.
+- Two people can have the same name. When somebody is chosen, what is kept is the `id`.
+- There is no mail, photo, role or telephone, and choosing somebody does not tell them: if the person expects that, say so.
 
 ## Areas and blocks
 

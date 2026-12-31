@@ -32,6 +32,8 @@ import says from "../frame/es.js";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEVKIT = path.resolve(HERE, "..");
 const PEOPLE = JSON.parse(readFileSync(path.join(HERE, "people.json"), "utf8"));
+for (const one of PEOPLE.people) one.name = es.people[one.alias].name;
+const TEAM = PEOPLE.people.filter((one) => one.member_type === "team");
 
 /** Which kinds of person each module admits (like the core's policy) and who answers its capabilities. */
 const MODULES = {
@@ -81,7 +83,7 @@ function controlPage(back, person, fault, tools) {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const v = encodeURIComponent(back);
   const people = PEOPLE.people
-    .map((p) => `<li><a href="/_sim/persona?alias=${p.alias}&amp;volver=${v}">${esc(es.people[p.alias].name)}</a>${person?.alias === p.alias ? es.now : ""}<br><small>${esc(es.people[p.alias].explanation)}</small></li>`)
+    .map((p) => `<li><a href="/_sim/persona?alias=${p.alias}&amp;volver=${v}">${esc(p.name)}</a>${person?.alias === p.alias ? es.now : ""}<br><small>${esc(es.people[p.alias].explanation)}</small></li>`)
     .join("");
   const faults = Object.entries(es.fault)
     .map(([type, label]) => `<li><a href="/_sim/fallo?tipo=${type}&amp;volver=${v}">${esc(label)}</a>${(fault ?? "ninguno") === type ? es.now : ""}</li>`)
@@ -246,7 +248,7 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
     if (p === "/_sim/yo") {
       const me = personOf(req, defaultPerson);
       return send(res, 200, {
-        person: me && { alias: me.alias, name: es.people[me.alias].name, role: me.role }, fault: faultOf(req),
+        person: me && { alias: me.alias, name: me.name, role: me.role }, fault: faultOf(req),
         tools: mounted.map(({ manifest: m }) => ({ title: m.titulo, path: m.ruta, area: m.area?.titulo ?? es.tools, blocks: m.bloques ?? [] })),
       });
     }
@@ -358,7 +360,7 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
     if (!route) return finish(404, "not_found");
     const args = url.pathname.match(route.pattern).slice(1).map(decodeURIComponent);
     try {
-      const body = mod.handlers[route.id]({ person, claims: v.claims, search: url.searchParams, args, fault, now: now?.(), tools: mounted.map((one) => one.manifest), apps: permissionApps() });
+      const body = mod.handlers[route.id]({ person, claims: v.claims, search: url.searchParams, args, fault, now: now?.(), people: TEAM, tools: mounted.map((one) => one.manifest), apps: permissionApps() });
       return finish(200, body);
     } catch (e) {
       if (e instanceof ApiError) return finish(e.status, e.code);

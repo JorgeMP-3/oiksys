@@ -24,6 +24,9 @@ function patternOf(schema) {
   return pattern;
 }
 
+/** Nothing that a tool reads has data about people, except the names that the portal gives of its own team (oiksys-capacidades.v1, «Own reads»). */
+export const namesAllowed = cap => cap.datos_personales === false
+  || cap.datos_personales === true && ["bff.my-name", "bff.my-team"].includes(cap.id) && cap.dueno === "bff" && cap.acceso === "propio";
 export function readBoxCatalogue(snapshot, { teamAction = () => true } = {}) {
   const capabilities = new Map(), paths = snapshot?.catalogo?.paths;
   if (snapshot?.catalogo?.info?.["x-oiksys-catalogo"] !== "oiksys-capacidades.v1" || !isObject(paths)) return capabilities;
@@ -43,7 +46,7 @@ export function readBoxCatalogue(snapshot, { teamAction = () => true } = {}) {
       if (!/^\/api\/[a-z0-9-]+\/v[1-9][0-9]*(?:\/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*|\{[a-z_][a-z0-9_]*\}))+$/.test(route) || route.includes("..")
         || route.includes('/internal/') || route.includes('/servicio/') || route.includes('/ingesta/')
         || cap.visibilidad !== "equipo" || (action ? method !== "post" || cap.acceso !== "persona" : method !== "get" || cap.tipo !== "lectura" || !["persona", "propio"].includes(cap.acceso)) || cap.estabilidad !== "estable"
-        || cap.datos_personales !== false || typeof cap.id !== "string" || !CAPABILITY.test(cap.id) || op.operationId !== cap.id
+        || !namesAllowed(cap) || typeof cap.id !== "string" || !CAPABILITY.test(cap.id) || op.operationId !== cap.id
         || typeof cap.version !== "string" || !/^[1-9][0-9]{0,3}$/.test(cap.version) || route.split("/")[2] !== cap.dueno) throw new Error();
       // Those of the operation win over those of the path (OpenAPI); a $ref only to #/components/parameters/<name>.
       const declared = new Map();

@@ -46,6 +46,10 @@ Events go in `webhooks`, with exactly one `<app>:leer` and `acceso: servicio`. H
 data, without names, emails or identifiers. They have `permisos: []` and `por_cliente: false`. An empty list with
 `acceso: persona` is an error.
 
+**Two of them, of the portal alone, give names of people:** [who is looking, and whom they may know of](oiksys-bff-my-team-v1.md).
+They say so with `datos_personales: true`, which no other capability of a tool may have. The portal adds them to the catalogue of
+each installation by itself. **They do not go in its `capabilities.json`:** a version of before would refuse the whole file.
+
 **Usual answers:** 400 a wrong parameter; 401 no identity; 403 an identity that may not use it; 404 it does not exist
 **or this person cannot see it**, without saying which; 424 something it depends on failed; 503 identity, permissions or
 database are down. Nobody answers with an assumed permission. Errors are `{"error": {"code": "…"}}`. `null` is «not
@@ -55,7 +59,7 @@ known», never zero.
 
 | `visibilidad` | Who | It needs |
 |---|---|---|
-| `equipo` | The team's tools, and all of OikSys | A read, `estable`, `acceso` `persona` or `propio`, a public route `/api/…` and no personal data |
+| `equipo` | The team's tools, and all of OikSys | A read, `estable`, `acceso` `persona` or `propio`, a public route `/api/…` and no personal data, except the two reads of names above |
 | `oiksys` | The portal, the connector and the modules | Whatever does not meet the above and is not for services |
 | `servicio` | Only the full index | `/internal/*` or service routes |
 
