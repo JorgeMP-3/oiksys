@@ -70,6 +70,9 @@ A missing identifier leaves the read off.
 
 ## Consent
 
+Where the operator has opened [private page drafts](oiksys-private-pages-v1.md), each connection has a separate line here for them. It is the only permission to create, read or change the author’s private working copies.
+
+
 In Mi perfil → Tu agente the person can allow each read separately on each connection. The own connection list
 includes `reads` with `id`, `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
 declaration. It is public and grants no access. A stale page cannot allow a different declaration.

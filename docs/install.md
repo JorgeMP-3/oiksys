@@ -978,6 +978,12 @@ grants. Repeat any later removals before opening the restored host to the team.
 
 ## The door for agents
 
+**Private page drafts are off by default.** With the door open, run `sudo deploy/server/oiksys open-drafts` to let each person allow a connected agent to create their own read-only previews with invented data.
+It starts the networkless rebuilder. The tools, collector and publisher remain off unless enabled separately.
+Run `sudo deploy/server/oiksys close-drafts` to close the previews and their MCP operations.
+[Limits, expiry, consent and the two invented people](contracts/oiksys-private-pages-v1.md).
+
+
 People connect their own agent, such as Claude Code or Codex, to the company. The agent enters as that person and does
 nothing that they cannot do. **The door has an address of its own and is closed until you give it one.** While it is closed
 nothing of it runs, no address answers and no page speaks of it. It needs no application and no Plane.
