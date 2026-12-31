@@ -1,7 +1,7 @@
 // Aplicaciones. The pictures, dates, faces, marks, words and links are those of Inicio.
 import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
-import { button, doneLine, icon, linkButton, plain } from "./work-controls.js";
+import * as controls from "./work-controls.js";
 import { problemText } from "./work-actions.js";
 import { face, logo } from "./faces.js";
 import { shot } from "./wall.js";
@@ -16,7 +16,9 @@ import I from "./es-home.js";
 import H from "./es-handed-in.js";
 
 const t = T.all, month = new Intl.DateTimeFormat("es", { timeZone: "UTC", month: "short" });
-const mark = (app) => html`<span class="ok-programs-sign">${icon(app.icon)}</span>`;
+// The frame can be rolled back separately from this page.
+const { button, doneLine, linkButton, plain, programIcon = controls.icon } = controls;
+const mark = (app) => html`<span class="ok-programs-sign">${programIcon(app.icon, app.label)}</span>`;
 const date = (row, words) => html`<time datetime=${row.due} title=${longDay(row.due, row.today)}>${words}</time>`;
 const title = (app, line = "") => html`<div class="ok-app-name"><a href=${app.href} target=${app.out ? "_blank" : nothing} rel=${app.out ? "noopener" : nothing}>
   ${mark(app)}<b>${app.label}</b></a>${line ? html`<small>${line}</small>` : nothing}</div>`;
