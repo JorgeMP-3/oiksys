@@ -39,17 +39,17 @@ export async function finishPiece({ read, body, say }) {
  * The form. `from`, the task that is copied, or null; `names`, the ones of the clients, that are on their way; `draw`, puts something in the
  * page; `made`, what is done when the only one that was asked for is in Plane. A copy can go to several clients: each one is a piece of its own, with its own result.
  */
-export async function openPiece({ el, read, button, alert, from, draw, names: coming, leave, made }) {
+export async function openPiece({ el, read, button, alert, refused, from, draw, names: coming, leave, made }) {
   // The identifier is of this form and of each client, and not of each press: however many times it is asked for, it is one piece.
   const ids = new Map(), idOf = (client) => ids.get(client) ?? ids.set(client, crypto.randomUUID()).get(client), path = from ? `copiar?item=${encodeURIComponent(from.id)}` : "crear?";
   let names = new Map(), chosen = [], turn = 0, began = false, steps = [], done = [];
   // What each client has, once it is read, and what has already left for it: that is asked for again as it was.
   const places = new Map(), left = new Map(), kept = { title: from?.title ?? "", due: "", people: new Map(), marks: null };
   const back = button(p.back, () => leave()), screen = (...body) => draw(el("section", { class: "tar-piece" }, el("h2", {}, from ? p.copying(from.title) : p.create), ...body));
-  const unread = (error, again) => screen(alert(t.piece.not[error.code] ?? p.unread), el("div", { class: "tar-do" }, button(t.retry, again), back));
+  const unread = (error, again) => screen(refused(p.not, error.code, p.unread), el("div", { class: "tar-do" }, button(t.retry, again), back));
   screen(el("p", { role: "status" }, p.loading));
   let clients;
-  try { [{ clients }, names] = await Promise.all([read(API + path), coming]); } catch (error) { return unread(error, () => openPiece({ el, read, button, alert, from, draw, names: coming, leave, made })); }
+  try { [{ clients }, names] = await Promise.all([read(API + path), coming]); } catch (error) { return unread(error, () => openPiece({ el, read, button, alert, refused, from, draw, names: coming, leave, made })); }
   if (!clients.length) return screen(alert(from ? p.none : p.nowhere, ""), back);
   clients = clients.filter((one) => names.has(one)).sort((a, b) => names.get(a).localeCompare(names.get(b), "es"));
   if (!clients.length) return screen(alert(p.unread), back);
@@ -81,7 +81,7 @@ export async function openPiece({ el, read, button, alert, from, draw, names: co
       const read_ = await Promise.allSettled(missing.map((one) => read(`${API}${path}&client=${encodeURIComponent(one)}`).then((said) => places.set(one, said))));
       if (mine !== turn) return;
       const failed = missing.filter((_, n) => read_[n].status === "rejected"), code = read_.find(({ status }) => status === "rejected")?.reason.code;
-      if (failed.length) return rest.replaceChildren(alert((several ? listed(failed.map((one) => names.get(one))) + ": " : "") + (t.piece.not[code] ?? p.unread)), button(t.retry, () => choose(these)));
+      if (failed.length) { rest.replaceChildren(refused(p.not, code, p.unread, several ? listed(failed.map((one) => names.get(one))) + ": " : ""), button(t.retry, () => choose(these))); return code; }
     }
     fill();
   }
@@ -159,10 +159,11 @@ export async function openPiece({ el, read, button, alert, from, draw, names: co
     back.disabled = false;
     if (!chosen.length) return form.replaceChildren(el("div", { class: "tar-do" }, back));
     if (several) pickers();
-    const why = failed.map(([client, code]) => alert((several ? names.get(client) + ": " : "") + (code === "unknown" ? p.unknown : p.not[code] ?? p.not.failed)));
+    const why = failed.map(([client, code]) => { const of = several ? names.get(client) + ": " : ""; return code === "unknown" ? alert(of + p.unknown) : refused(p.not, code, p.not.failed, of); });
     if (chosen.every((one) => left.has(one))) { go.disabled = false; go.textContent = p.go; for (const one of where.querySelectorAll("input")) one.disabled = true; return notes.replaceChildren(...why); }
     for (const one of form.elements) one.disabled = false;
-    await choose(chosen);
-    notes.replaceChildren(...why);
+    // What stopped it may not let its place be read either, and then it is already said there.
+    const again = await choose(chosen);
+    notes.replaceChildren(...why.filter((_, n) => !again || failed[n][1] !== again));
   }
 }
