@@ -37,7 +37,10 @@ describe("Aplicaciones", { skip: computer.launch ? false : "the engine is not in
     await page.getByText("Dos citas hoy").waitFor();
     assert.equal(await page.locator(".ok-visits a").count(), 2);
     assert.deepEqual(seen.sort(), ["/api/campanas/v1/inicio", "/api/citas/v1/inicio", "/api/citas/v1/inicio", "/api/tareas/v1/inicio"]);
-    await page.getByRole("link", { name: "Ver la conexión" }).tap();
+    // Once the administrator has named the account the same read offers the real connection, even if it is incomplete.
+    await page.route("**/api/tareas/v1/inicio", (route) => route.fulfill({ json: { schema_version: "oiksys-work.v1", incomplete: true, items: [{ id: "aviso.conectar", title: "Conectar" }] } }));
+    await go();
+    await page.getByRole("link", { name: "Conectar mi cuenta" }).tap();
     await page.waitForURL("**/tareas/_key/");
   });
 
@@ -66,6 +69,36 @@ describe("Aplicaciones", { skip: computer.launch ? false : "the engine is not in
       }
     });
   }
+
+  open("a delivery is tried under its own name, held once and refused if the readers have changed", "dueno", computer, async ({ page, go }) => {
+    // This company has no collector. Give the page the catalogue entry, and the same two responses as Herramientas gets.
+    const digest = "a".repeat(64), who = "b".repeat(64), writes = [], trial = "/m/~" + digest + "/";
+    await page.route("**/next/todo/", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(/(<script [^>]+id="ok-data">)([^<]+)/, (_, mark, text) => {
+        const data = JSON.parse(text);
+        data.catalogue.find((one) => one.id === "pages").items.push({ id: "tools", label: "Herramientas", href: "/next/herramientas/" });
+        return mark + JSON.stringify(data);
+      });
+      await route.fulfill({ response, body });
+    });
+    const tool = { repository: 91, digest, who, version: "1.0.0", state: "new", name: "medidas", title: "Medidas", owner: "Nora", text: "Los tamaños de papel", everybody: true, open: trial };
+    await page.route("**/api/admin/handed-in", (route) => route.fulfill({ json: { schema_version: "oiksys-handed-in.v1", state: "ok", tools: [tool] } }));
+    await page.route("**/api/admin/handed-in/publish", (route) => {
+      writes.push(route.request().postDataJSON());
+      return route.fulfill({ status: 409, json: { error: "who_changed" } });
+    });
+    await go();
+    const team = page.locator(".ok-team"), publish = team.getByRole("button", { name: /^Que la use el equipo/ });
+    assert.equal(await team.getByRole("link", { name: "Probarla" }).getAttribute("href"), trial);
+    assert.equal(await team.locator(".ok-face").count(), 0);
+    await publish.click();
+    await team.getByRole("button", { name: "Deshacer" }).click();
+    assert.deepEqual(writes, []);
+    await publish.dblclick();
+    await team.locator("[role=status]").filter({ hasText: /cambiad|vuelve|Mira/i }).waitFor();
+    assert.deepEqual(writes, [{ repository: 91, digest, who }]);
+  });
 
   open("a draft survives closing, the keyboard opens the series and a double press decides once", "dueno", computer, async ({ page, writes, go }) => {
     const layer = page.locator(".ok-layer[open]"), press = (name) => layer.getByRole("button", { name }).first();
