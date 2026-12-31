@@ -1,10 +1,12 @@
 """«Lo que sabemos» through the agent of a person: what it answers, and what it never says. Invented people and clients."""
+import asyncio
 import json
 import re
 from pathlib import Path
 
 import httpx
 import pytest
+from mcp.server.mcpserver import MCPServer
 from sqlmodel import Session
 
 from plane_mcp import installation, mcp_server
@@ -253,7 +255,9 @@ def test_the_instructions_begin_with_when_to_call_it():
             said = mcp_server.instructions()
         assert said.startswith('For live data always call `list_app_reads`, then `read_app`.')
         # All that Codex shows its model of a connector: what is not named here, it does not look for.
-        assert all(name in said[:247] for name in ('list_app_reads', 'read_app', 'search_oiksys', 'propose_client_facts', 'tareas', 'ppointments', 'prepare_change.')), said[:247]
+        assert all(name in said[:247] for name in ('list_app_reads', 'read_app', 'search_oiksys', 'propose_client_facts', 'tareas', 'ppointments', 'Telegram', 'prepare_change.')), said[:247]
+        # Claude Code shows them to its model, that only then looks among the tools.
+        assert 'to send a message by Telegram or in a channel of another program' in said and 'nor in list_app_reads, say that it is not available' in said
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:640]), said[:600]
         assert 'whoami mismatch once per user per chat' in said[:1200] and 'another name there is normal: a short note, never a warning' in said
         assert all(name in said[:1600] for name in ('ask_area', 'my_requests', 'prepare_message', 'draft_answer')), said[:1600]
@@ -363,6 +367,14 @@ def test_a_program_where_a_person_has_their_account_is_not_the_mail_and_what_was
                                                             {'id': 'plane-tasks.mine@1', 'purpose': 'Leer', 'inputs': []}]}))
     assert call('list_app_reads')['structuredContent']['operations'] == [
         {'id': operation, 'purpose': 'Leer', 'inputs': ['where'], 'help': {'where': 'The channel'}}, {'id': 'plane-tasks.mine@1', 'purpose': 'Leer', 'inputs': []}]
+
+
+def test_what_sends_a_message_is_found_by_the_words_of_who_asks():
+    # Claude Code gives its model the names of the tools and lets it search the rest: what a person asks for has to be said in what does it, and in what only sounds like it.
+    says = {tool.name: tool.description for tool in asyncio.run(MCPServer.list_tools(mcp.server))}
+    assert says['prepare_change'].startswith('Send a message by Telegram or in a channel of another program, answer a letter, finish or hand over tasks, move an appointment, copy a piece')
+    assert 'only what `list_app_reads` gives now' in says['prepare_change'] and 'send by Telegram' in says['list_app_reads']
+    assert 'by Telegram, by mail or in another program: that is prepare_change' in says['prepare_message']
 
 
 def test_a_message_in_a_program_waits_for_its_person_and_its_place_does_not_come_back(client, ask, monkeypatch):

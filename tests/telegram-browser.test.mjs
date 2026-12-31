@@ -70,6 +70,8 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       await group.getByRole("button", { name: "Telegram", exact: true }).press("Enter");
       const open = row.getByRole("link", { name: "Abrir Telegram" }), code = async () => (await row.locator("strong").innerText()).trim();
       await open.waitFor();
+      // It joins the two rows: the one that was pressed has not changed yet.
+      await row.getByText("Enlaza primero tu Telegram. Después tus avisos te llegarán ahí.").waitFor();
       const first = await code(), href = new URL(await open.getAttribute("href"));
       assert.match(first, /^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
       assert.deepEqual([href.origin + href.pathname, href.searchParams.get("start")], ["https://t.example.test/AlamedaAvisosBot", first.replace("-", "")]);

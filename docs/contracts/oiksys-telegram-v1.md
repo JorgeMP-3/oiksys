@@ -9,7 +9,7 @@ Marta links her Telegram once, in «Mi perfil», and chooses it for her notices.
 | **The card** | The [manifest](oiksys-modulo-v1.md) of the application `telegram`, and nothing else: no code | `deploy/telegram` |
 | **The way out** | The only one with the key of the bot and with the chat of each person. It links, it sends, and it is also the application: [there is no other container](#7-how-it-is-installed) | `deploy/server/telegram-out` |
 | **The portal** | Whose turn it is, who may, what is read before the yes, and where each person wants their notices | `src/work-notices.mjs`, `src/proposals.mjs`, `src/personal-change.mjs` |
-| **The connector** | Nothing new: `list_app_reads` and `prepare_change` | `mcp/plane_mcp/tools/app_reads.py` |
+| **The connector** | No tool of its own: `list_app_reads` and `prepare_change`, whose descriptions name Telegram, so that whoever is asked for it finds them. Whether this company has it is said only by `list_app_reads` | `mcp/plane_mcp/tools/app_reads.py` |
 
 **The account is a bot of the company,** never the personal Telegram of anybody: that key would open all their conversations. A bot cannot write first, so only who has linked theirs gets anything.
 
