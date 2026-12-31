@@ -87,7 +87,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
       ${inPlane()}${outside()}`;
   }
   const admins = () => state().admins ?? [];
-  const roles = () => html`${lacks()}${head([A.facts.role, A.facts.people, A.cols.sees, "", A.facts.admins])}<ul class="ok-rows">${repeat(admin.roles(), (one) => one.id, (one) => { const sees = seesOf(reasons(state().permits, one), one.id); return row(one, html`<b>${one.label}</b><span class="adm-role">${A.roles.people(one.people.length)}</span><span class="adm-sees">${sees.length ? A.sees(sees) : A.nothing}</span>${admins().includes(one.id) ? html`<span class="adm-status">${A.roles.admins}</span>` : nothing}`); })}</ul>`;
+  const roles = () => html`${lacks()}${head([A.facts.role, A.facts.people, A.cols.sees, "", A.facts.admins])}<ul class="ok-rows">${repeat(admin.roles(), (one) => one.id, (one) => { const why = reasons(state().permits, one), sees = seesOf(why, one.id); return row(one, html`<b>${one.label}</b><span class="adm-role">${A.roles.people(one.people.length)}</span><span class="adm-sees">${sees.length ? A.sees(sees) : A.nothing}</span>${why.taken.length ? html`<span class="adm-apart is-ask" data-late>${A.asks.invalid}</span>` : nothing}${admins().includes(one.id) ? html`<span class="adm-status">${A.roles.admins}</span>` : nothing}`); })}</ul>`;
   function list() {
     const { kind, view } = state();
     if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
@@ -146,7 +146,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     return html`<section class="ok-block-of" aria-labelledby="ok-permits"><header><h3 id="ok-permits">${target.kind === "role" ? A.roles.apps : p.title}</h3></header>
       ${none && !role ? quiet(target.kind === "role" ? p.noneRole : target.kind === "agent" ? p.noneAgent : p.none) : nothing}
       ${lines(target, target.kind === "person" ? p.given(why.given.length) : "", why.given, "given", fixed)}
-      ${lines(target, p.taken, why.taken, "taken", fixed)}
+      ${lines(target, target.kind === "role" ? "" : p.taken, why.taken, "taken", fixed)}
       ${lines(target, target.kind === "role" ? p.idleRole : p.idle(role ? roleName(role) : ""), why.idle, "idle", fixed)}
       ${role ? lines(target, p.role(roleName(role)), why.role, "role", fixed, pagesOf(role)) : lines(target, p.start, why.role, "role", fixed)}</section>`;
   }

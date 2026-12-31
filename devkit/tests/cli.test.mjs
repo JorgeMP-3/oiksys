@@ -86,7 +86,7 @@ test("proponer checks, refuses the sample texts, and prepares and opens the issu
   writeFileSync(manifestFile, JSON.stringify(m, null, 2));
   result = execute("proponer", tool, "--seco");
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /bff\.clientes v1: anuncios:leer/);
+  assert.match(result.stdout, /bff\.my-clients v1: ninguno/);
   assert.match(result.stdout, /gh issue create -R example-company\/devkit/);
   assert.equal(existsSync(log), false, "--seco does not call gh");
   assert.equal(existsSync(sent), false, "--seco leaves no file");
@@ -100,7 +100,7 @@ test("proponer checks, refuses the sample texts, and prepares and opens the issu
   assert.equal(interactive.status, 0, interactive.stdout);
   assert.match(readFileSync(log, "utf8"), /^auth status\nissue create/);
   assert.match(readFileSync(log, "utf8"), /Nueva herramienta: test-cli-/);
-  assert.match(readFileSync(log, "utf8"), /bff\.clientes v1: anuncios:leer/);
+  assert.match(readFileSync(log, "utf8"), /bff\.my-clients v1: ninguno/);
   rmSync(log);
   const failed = inTerminal({ env: { ...env, GH_FAKE_FAIL: "1" }, input: "s\n", encoding: "utf8" });
   assert.equal(failed.status, 0, failed.stdout);

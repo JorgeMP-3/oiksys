@@ -29,6 +29,14 @@ test("what somebody sees says why: theirs, by their role, or taken away", () => 
   assert.deepEqual(reasons(permitsWith({ crm: { leer: "everything" } }), ana).given, []);
 });
 
+test("a permission that cannot be read is named where it is: in its role or in its person", () => {
+  const body = { schema_version: "oiksys.permisos.v1", version: 4, actions: ["leer"], apps: [{ id: "crm", label: "CRM", por_cliente: true }], templates: { studio: {} }, exceptions: {} };
+  const read = (invalid) => permitsOf({ ...body, invalid }), role = { kind: "role", id: "studio" }, named = (permits, one) => reasons(permits, one).taken.map((line) => [line.thing.id, line.invalid]);
+  const ofRole = read([{ role: "studio", app: "crm", action: "leer" }]), ofAna = read([{ user_id: ANA, app: "crm", action: "leer" }]);
+  assert.deepEqual([named(ofRole, role), named(ofRole, ana), asks(ana, ofRole)], [[["crm", true]], [], null]);
+  assert.deepEqual([named(ofAna, role), named(ofAna, ana), asks(ana, ofAna)], [[], [["crm", true]], "invalid"]);
+});
+
 test("giving a permission adds what is ticked and nothing else", () => {
   const form = { target: ana, thing: "tableros", actions: ["editar"], scope: "some", clients: [NORTH], give: true };
   assert.deepEqual(permitValues(permits, form).map(({ action, value }) => [action, [...value].sort()]), [["editar", [NORTH, SOUTH]]]);

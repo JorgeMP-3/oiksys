@@ -142,6 +142,15 @@ test("an expired answer search never starts reading and a timeout is local to th
 
 test("an unreadable permission fails only the answers, and a box opened before the update still works", async t => {
   const f = await office(t);
+  // As it is stored: one of another application changes nothing, and the one of the answers is said, not «there is none».
+  const answers = async () => (await f.as(READER, "GET", "/api/bff/v1/buscar?q=rio")).body.fuentes.find(source => source.fuente === "respuestas").estado;
+  for (const [app, state] of [["crm", "ok"], ["context", "error"]]) {
+    const [had] = await f.db.query("SELECT clients FROM permisos_persona WHERE user_id=$1 AND app=$2 AND action='leer'", [READER, app]);
+    const put = clients => f.db.run("INSERT INTO permisos_persona VALUES ($1,$2,'leer',$4,$3,0) ON CONFLICT (user_id,app,action) DO UPDATE SET clients=excluded.clients", [READER, app, OWNER, clients]);
+    await put('["not-a-client"]');
+    assert.equal(await answers(), state, app);
+    await put(had?.clients ?? "[]");
+  }
   await f.write(OWNER, f.here, randomUUID(), 0, { title: "Río", text: "Reservado" });
   const store = f.server.permisosStore, original = store.clients.bind(store);
   store.clients = async (id, app, ...rest) => {
