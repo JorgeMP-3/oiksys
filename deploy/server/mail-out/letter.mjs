@@ -23,7 +23,7 @@ export function isFrom(who, { name, address }) {
 }
 
 // What no screen draws or changes the order of what is read, and nothing that src/characters.mjs refuses stays. An emoji keeps the one that gives it its colours.
-const UNSEEN = /[\p{Cf}\p{Co}\p{Cn}\u2800\ufffc]|(?![\ufe0e\ufe0f])\p{Default_Ignorable_Code_Point}|(?<!(?![\d#*])\p{Emoji})(?<![\d#*](?=\ufe0f\u20e3))[\ufe0e\ufe0f]/gu;
+export const UNSEEN = /[\p{Cf}\p{Co}\p{Cn}\u2800\ufffc]|(?![\ufe0e\ufe0f])\p{Default_Ignorable_Code_Point}|(?<!(?![\d#*])\p{Emoji})(?<![\d#*](?=\ufe0f\u20e3))[\ufe0e\ufe0f]/gu;
 /** One line without what is not seen or changes the order of what is read, or null. */
 export function lineOf(text, most) {
   const line = String(text ?? "").toWellFormed().replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").replace(UNSEEN, "").replace(/\s+/gu, " ").trim();

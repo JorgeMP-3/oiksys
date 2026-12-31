@@ -3,7 +3,7 @@
 // program, and only the actions that whoever administers accepted go through. Nothing of a message, a key or an error of the outside goes to the output.
 import { createCipheriv, createDecipheriv, createHash, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { bare } from "../mail-out/letter.mjs";
+import { bare, UNSEEN } from "../mail-out/letter.mjs";
 import { repeated } from "../way-out/way-out.mjs";
 import { conversation, textOf } from "./client.mjs";
 import { Failure } from "./failure.mjs";
@@ -23,8 +23,6 @@ const part = (text) => JSON.parse(Buffer.from(text, "base64url")), sha = (text) 
 // ---- What the program wrote, for whoever reads it
 
 const start = (text, most) => (text.length <= most ? text : text.slice(0, most).replace(/[\uD800-\uDBFF]$/, ""));
-// What no screen draws or changes the order of what is read, and nothing that src/characters.mjs refuses stays. An emoji keeps the one that gives it its colours.
-const UNSEEN = /[\p{Cf}\p{Co}\p{Cn}\u2800\ufffc]|(?![\ufe0e\ufe0f])\p{Default_Ignorable_Code_Point}|(?<!(?![\d#*])\p{Emoji})(?<![\d#*](?=\ufe0f\u20e3))[\ufe0e\ufe0f]/gu;
 /** Without what is not seen or changes the order of what is read. `lines`: with its lines. */
 export function cleaned(value, most, lines = false) {
   if (typeof value !== "string" && typeof value !== "number") return null;

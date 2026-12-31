@@ -1,8 +1,8 @@
 // What a screen draws and what it does not, in one place, because what somebody reads before their yes has to be what leaves with it. Every character
 // that no screen draws is here: it is of the sign beside it (OWN and JOINED), it goes out by itself (`bare`), or the text is refused (UNSEEN).
 // The others that need it have a copy of their own, and a test compares each with this one, character by character: the pages
-// (public/_frame/v1/typed.js), what comes from a program or a letter (deploy/plane-tasks/server/text.mjs, deploy/server/mcp-out/mcp-out.mjs and
-// deploy/server/mail-out/letter.mjs) in tests/characters.test.mjs, and the installer (deploy/server/applications.py) in deploy/server/test/site.py.
+// (public/_frame/v1/typed.js), what is copied from one task to another (deploy/plane-tasks/server/text.mjs) and what comes from a letter or a program of
+// outside (deploy/server/mail-out/letter.mjs) in tests/characters.test.mjs, and the installer (deploy/server/applications.py) in deploy/server/test/site.py.
 
 // The alphabets that are written joined, as the one of Persian and those of India. There, what joins or parts two letters changes how both are drawn.
 const LETTER = `[${["Arab", "Deva", "Beng", "Guru", "Gujr", "Orya", "Taml", "Telu", "Knda", "Mlym", "Sinh"].map((name) => `\\p{scx=${name}}`).join("")}]`;
