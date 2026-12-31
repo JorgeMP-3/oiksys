@@ -26,7 +26,10 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
         if (wide) await page.keyboard.press("/");
         else await page.locator("[data-ok-search-open]").tap();
         await input.fill(text);
-        await page.waitForFunction(() => { const said = document.querySelector("[data-ok-search-note]").textContent; return said && !/^Buscando|Buscando todavía/.test(said); });
+        await page.waitForFunction(() => {
+          const said = document.querySelector("[data-ok-search-note]").textContent;
+          return !!document.querySelector(".ok-search-empty > [role=status]") || (said && !/^Buscando|Buscando todavía/.test(said));
+        });
         assert.ok(await page.locator(".ok-search-panel").evaluate((node) => node.scrollWidth <= node.clientWidth), "it fits");
         return option.allInnerTexts();
       };
@@ -90,7 +93,8 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
       await page.goto(company.address + "/campanas/");
       const [offer, ...none] = await find("factura");
       assert.ok(OFFER.test(offer) && !none.length, "the task of another person is not found");
-      assert.equal(await note.innerText(), "Nada con ese nombre");
+      assert.equal(await page.locator(".ok-search-empty > [role=status]").innerText(), "Nada sobre «factura»");
+      assert.equal(await note.textContent(), "", "no second announcement below the help link");
       const theirs = await find("presupuesto"), client = whose(theirs[0]);
       assert.equal(theirs.length, 1);
       assert.match(theirs[0], /^Repasar el presupuesto\s+Cita de .+\. Hoy, a las 17:15$/);
