@@ -41,7 +41,9 @@ export function openRecord(db, { retention, now = Date.now }) {
     late = db.prepare("UPDATE creations SET over = ?, asked = NULL WHERE over IS NULL AND at < ?"), gone = ["creations WHERE at < ?", "parts WHERE NOT EXISTS (SELECT 1 FROM creations c WHERE c.person = parts.person AND c.id = parts.id)"].map((what) => db.prepare("DELETE FROM " + what)),
     named = db.prepare("UPDATE parts SET people = ? WHERE person = ? AND id = ? AND part = ?"), origin = db.prepare("SELECT origin FROM pieces WHERE project = ? AND task = ?"), kind = db.prepare("SELECT kind FROM pieces WHERE project = ? AND task = ?"), stepIs = db.prepare("SELECT piece, step, kind FROM pieces WHERE project = ? AND task = ? AND part > 0"), others = db.prepare("SELECT task, step FROM pieces WHERE project = ? AND piece = ? AND part > 0 AND task <> ?"),
     keep = db.prepare(KEEP + " AND p.person = ? AND p.id = ? AND p.part = ?"),
-    never = db.prepare("DELETE FROM creations WHERE person = ? AND id = ?");
+    never = db.prepare("DELETE FROM creations WHERE person = ? AND id = ?"),
+    copied = db.prepare(`SELECT c.at, count(p.task) AS made, count(*) AS total FROM creations c JOIN parts p ON p.person = c.person AND p.id = c.id
+      WHERE c.source = ? AND c.client = ? AND c.digest = coalesce(?, c.digest) GROUP BY c.person, c.id HAVING max(p.part = 0 AND p.task IS NOT NULL) ORDER BY c.at DESC LIMIT 1`);
   const together = (work) => { db.exec("BEGIN"); try { work(); db.exec("COMMIT"); } catch (error) { db.exec("ROLLBACK"); throw error; } };
   /**
    * A piece that was asked for, or null. `sent`, when each part left, and `tasks`, which ones are in Plane; `asked`, only while something is missing.
@@ -81,6 +83,8 @@ export function openRecord(db, { retention, now = Date.now }) {
     people({ person, id, part: n, is }) { named.run(is, person, id, n); },
     /** The first one of which this task, or the piece that it is a step of, is a copy: `project.task`, or null. */
     origin: (project, task) => origin.get(project, task)?.origin ?? null,
+    /** The last time that a task was copied to a client, whoever did it, or null: when, and how many of its tasks are there (`made`, of `total`). `digest`, only one that was asked for with the same words. */
+    copied: (source, client, digest = null) => copied.get(source, client, digest) ?? null,
     kindOf: (project, task) => kind.get(project, task)?.kind ?? null,
     /** Which step of which kind this task was created as, with the `others` of its piece, or null: it was not created here, or it is no step. */
     stepOf(project, task) { const one = stepIs.get(project, task); return one ? { step: one.step, kind: one.kind, others: others.all(project, one.piece, task) } : null; },
