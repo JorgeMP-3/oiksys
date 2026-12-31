@@ -27,12 +27,17 @@ for (const { name, launch, context } of browsers(["computer"])) {
           seen.push(await page.evaluate(() => {
             const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = document.querySelector("[data-ok-search-open]");
             const bar = Boolean(document.querySelector(".ok-topbar")) && innerWidth >= 960;
-            // The bar at the top does not write the title: its pages say which one it is.
-            return { bar, title: box(document.querySelector(bar ? ".ok-topnav a" : ".ok-band-title")), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
+            // On a phone the name of Aplicaciones is in its tab, without an extra title below the brand.
+            const tab = !bar && document.querySelector("[data-ok-applications]");
+            const title = document.querySelector(bar ? ".ok-topnav a" : tab ? ".ok-bar [aria-current]" : ".ok-band-title");
+            return { bar, title: tab ? title.innerText : box(title), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
           }));
         }
         // The pages with the bar at the top are the same among them, and so are the ones with the menu at the side.
-        for (const [i, one] of seen.entries()) assert.deepEqual(one, { ...seen.find(({ bar }) => bar === one.bar), wide: 0 }, `${PAGES[i]} at ${width}`);
+        for (const [i, one] of seen.entries()) {
+          const first = seen.find(({ bar }) => bar === one.bar);
+          assert.deepEqual(one, { ...first, ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), wide: 0 }, `${PAGES[i]} at ${width}`);
+        }
       }
     });
 
@@ -75,7 +80,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       for (const path of PAGES) {
         await page.goto(origin + path);
         const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(".ok-topnav > ul > li > [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
-        assert.deepEqual(marked, [path === "/next/todo/" ? "Aplicaciones" : title], `${path} has its own name lit in the bar`);
+        assert.deepEqual(marked, [title], `${path} has its own name lit in the bar`);
         assert.equal(h1, 1, `${path} has one title`);
       }
     });
@@ -98,15 +103,14 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.locator(".ok-list-area[aria-label=Novedades]").waitFor();
     });
 
-    open("Todo leaves what is written in its filter, and Enter opens the first", "/next/todo/", async ({ page }) => {
-      const input = page.getByRole("searchbox", { name: "Filtrar" });
-      await input.fill("zzz");
-      await page.getByText("Nada con ese nombre").waitFor();
-      await input.fill("guia");
-      assert.ok(await page.locator(".ok-all li:visible").count() < 5);
-      await input.fill("clientes trabajo");
-      await input.press("Enter");
-      await page.waitForURL(/\/next\/clientes\/$/);
+    open("the old full menu address opens applications with the links the server gives", "/next/todo/", async ({ page }) => {
+      await page.locator(".ok-applications").waitFor();
+      const missing = await page.evaluate(() => {
+        const { catalogue } = JSON.parse(document.querySelector("#ok-data").textContent);
+        const links = [...document.querySelectorAll("a[href]")].map((link) => link.getAttribute("href"));
+        return catalogue.flatMap(({ items }) => items).filter((entry) => !links.includes(entry.href)).map((entry) => entry.id);
+      });
+      assert.deepEqual(missing, []);
     });
 
     open("light and dark are chosen in the menu of the person and stay", "/next/todo/", async ({ page }) => {

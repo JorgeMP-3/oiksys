@@ -1,7 +1,7 @@
 // OikSys frame v1 · what Administración remembers: what each source answered, what is open, the form being filled in and
 // what went wrong. No DOM: whoever draws it subscribes (tests/admin-state.test.mjs). What is open lives in the address,
 // so Back, a refresh and a copied link lead to the same place.
-import { LIST, addressOf, agentIn, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
+import { LIST, homeOf, addressOf, agentIn, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
 import { createGithub, saidIn } from "./admin-github.js";
 import { addressesOf, createPrograms } from "./admin-programs.js";
@@ -28,7 +28,15 @@ const SHOWS = { people: [...REST, ...WITH_PLANE], programs: ["config"], agents: 
 export function createAdmin({ read, send, address, me, where, kept = { get: () => null, set() {} } }) {
   const listeners = new Set(), { local, uuid = () => crypto.randomUUID() } = where;
   /** An address with a tab of the page before is turned into the one of now, on arriving and with the page already open. */
-  const fromTab = () => { const old = placeOfTab(address.hash()); if (old) address.replace(addressOf(old)); return Boolean(old); };
+  const fromTab = () => {
+    const old = placeOfTab(address.hash());
+    if (old) return address.replace(addressOf(old));
+    const query = new URLSearchParams(address.search());
+    if (query.get("ver") === "ajustes" && !query.get("abre")) {
+      query.set("ver", "puestos");
+      address.replace("?" + query);
+    }
+  };
   fromTab();
   let state = { ...placeOf(address.search()), kind: "loading", filter: "", people: [], inPlane: [], roles: [], clients: [], archived: new Map(), permits: null, access: null, config: null, missing: [], has: {}, plane: undefined, form: null, done: null, focus: null,
     record: { kind: "loading", rows: [], next: null }, reads: { kind: "loading", lines: [], total: 0, asked: { lines: [], total: 0 }, changes: { lines: [], total: 0 }, agents: [], clients: [], agent: "" }, topics: [], tokens: null, jev: null, github: null, programs: {}, connected: null, stale: false, admins: null, agentsPage: false, adoption: null, adoptionBack: false };
@@ -111,7 +119,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   }
   /** The actions of the programs of outside, that say themselves which ones they have. Their list says that one has changed, without opening it. */
   const programs = createPrograms({ read, send, get: () => state.programs, set: (all) => set({ programs: all }) });
-  const readPrograms = () => { if (["settings", "programs", "agents"].includes(state.view) && [null, "programs"].includes(state.open)) for (const address of addressesOf(state.topics.find(({ id }) => id === "programs")?.settings ?? [])) programs.load(address); };
+  const readPrograms = () => { if (["settings", "programs", "agents", "roles"].includes(state.view) && [null, "programs"].includes(state.open)) for (const address of addressesOf(state.topics.find(({ id }) => id === "programs")?.settings ?? [])) programs.load(address); };
   /** What only one place needs is read when somebody goes there. */
   function readHere() {
     // Without a door for the agents, what they read when there was one is still there: whether there is any is asked too.
@@ -136,22 +144,23 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
 
   // One setting at a time. Keep the saved switch on screen until the fresh read, including on double press.
   let changing = false;
-  async function switchSetting(topic, key, value, version) {
+  async function switchSetting(topic, key, value, version, subject) {
     if (changing || state.stale || state.config?.version !== version || state.form?.saving || state.form?.problem?.kind === "unknown") return;
     changing = true;
     try {
-      ask("config", { topic, values: { [key]: value }, quiet: true });
+      ask("config", { topic, subject, values: { [key]: value }, quiet: true });
       await save();
     } finally { changing = false; }
   }
 
   function go(place) {
     const before = state.open;
+    if (place.view === "settings" && !place.open) place = { view: homeOf(state.view === "settings" ? before : null), open: null };
     address.push(addressOf(place));
     set({ ...place, form: null, ...(place.view === state.view ? {} : { filter: "", done: null }), ...(place.open ? {} : { focus: { key: before, at: Date.now() } }) });
     readHere();
   }
-  // Until the last settings have their own page, old links still open the very same controls.
+  // A link to one of the former settings still opens its detail and the full list.
   const topics = () => state.topics.filter(({ id }) => state.view === "settings" ||
     (state.view === "programs" && ["programs", "teamTools", "github", "jev"].includes(id)) ||
     (state.view === "agents" && ["connected", "agents", "tokens"].includes(id)));
