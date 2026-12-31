@@ -1,12 +1,10 @@
 // OikSys frame v1 · somebody asked something, and the answer that was prepared comes from a note of this client: it is seen under that
 // note, and whoever may approve it answers with the note as it is (docs/contracts/oiksys-requests-v1.md, «The source of a draft»). To
 // answer with other words, Inicio. No DOM here (tests/note-answers.test.mjs): note-answers-view.js draws it.
-import { addressOf, problemOf, SCHEMA, yes } from "./requests.js";
-import { clean } from "./typed.js";
+import { addressOf, problemOf, sameWords, SCHEMA, yes } from "./requests.js";
 
 /** The questions of a client that wait for whoever looks, from what Inicio has: the ones that their own agent has prepared to send are not answers. */
 export const askedOf = (rows) => rows.filter(({ row, place }) => place === "mine" && row.source === "requests" && row.kind === "decision" && !row.prepared).map(({ row }) => row);
-const same = (a, b) => clean(a).replace(/\s+/g, " ") === clean(b).replace(/\s+/g, " ");
 
 /**
  * What is said under a note about one question, or null when that question is not of this note.
@@ -17,7 +15,7 @@ export function underNote(request, text) {
   const { draft, may, review } = request ?? {}, source = draft?.source;
   if (request?.state !== "drafted" || source?.text?.id !== text.id) return null;
   // Whoever says yes has this version in front, and it is the one that would go.
-  const now = source.text.version === text.version, own = same(draft.text, source.text.text);
+  const now = source.text.version === text.version, own = sameWords(draft.text, source.text.text);
   return { id: request.id, question: request.question, asker: request.asked_by, at: request.asked_at, by: request.drafted_by, program: request.drafted_program, changed: source.changed === true,
     words: own ? null : draft.text, press: now && may?.approve?.still_right && review?.known ? { url: addressOf(request.id, "/approve"), body: { draft_id: draft.id, known: review.known, choice: "still_right", text_id: text.id } } : null };
 }

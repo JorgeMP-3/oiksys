@@ -160,7 +160,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await nothing(id);
   });
 
-  open("with something already written, whoever approves says where it goes, and nothing is chosen for them", "accounts", async ({ page, as }) => {
+  open("with something already written, one more text comes marked, and nothing of what there is changes unless somebody chooses it", "accounts", async ({ page, as }) => {
     const QUESTION = "¿Cómo paga ahora?", olga = await as("admin"), id = await asks(page, KNOWN, QUESTION), at = `/api/bff/v1/clients/${id}/context`;
     const texts = async () => (await olga.api(at)).body.texts.map(({ title, text }) => [title, text]);
     for (const [title, text] of [["Cómo paga", "A 30 días."], ["Quién decide", "Elena, la dueña."]]) assert.equal((await olga.api(`${at}/${crypto.randomUUID()}`, "PUT", { version: 0, title, text })).status, 200);
@@ -168,13 +168,17 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     // What is written comes first: it may be enough.
     assert.deepEqual(await panel(olga.page).locator(".ok-known-before b").allInnerTexts(), ["Cómo paga", "Quién decide"]);
     await writes(olga.page, "A 45 días desde enero.", "Cómo paga");
-    const where = panel(olga.page).getByRole("radio");
-    assert.deepEqual([await where.count(), await panel(olga.page).getByRole("radio", { checked: true }).count()], [3, 0]);
-    await button(panel(olga.page), "Aprobar").click();
-    await panel(olga.page).getByText("Elige dónde va.").waitFor();
-    // What there is to choose comes to sight, and nothing of it is chosen.
-    assert.deepEqual([await where.first().evaluate((it) => { const { left, top, width, height } = it.getBoundingClientRect(); return it.closest("fieldset").contains(document.elementFromPoint(left + width / 2, top + height / 2)); }), await panel(olga.page).getByRole("radio", { checked: true }).count()], [true, 0]);
+    const where = panel(olga.page).getByRole("radio"), marked = panel(olga.page).getByRole("radio", { checked: true }), others = panel(olga.page).locator(".ok-pick-more > summary");
+    // The notes that there are take one line, and one press would finish.
+    assert.deepEqual([await where.count(), await marked.count(), await panel(olga.page).getByRole("radio", { name: "Como un texto más" }).isChecked(), await others.innerText()], [1, 1, true, "Cambiar una nota que ya hay"]);
+    await others.click();
     await panel(olga.page).getByRole("radio", { name: /En lugar de «Cómo paga»\s*Ahora dice: A 30 días\./ }).check();
+    // Folded again, its line says which one was chosen. It is read again, and it is still that one.
+    assert.equal(await others.innerText(), "Cambiar una nota que ya hay: «Cómo paga»");
+    const again = olga.page.waitForResponse((answer) => /\/requests\/[^/?]+$/.test(answer.url()));
+    await olga.page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await again;
+    assert.deepEqual([await where.count(), await panel(olga.page).getByRole("radio", { name: /En lugar de «Cómo paga»/ }).isChecked()], [3, true]);
     // Somebody else writes meanwhile: it is read again before anything is approved.
     assert.equal((await olga.api(`${at}/${crypto.randomUUID()}`, "PUT", { version: 0, title: "Horario", text: "Cierra en agosto." })).status, 200);
     await button(panel(olga.page), "Aprobar").click();
@@ -183,7 +187,13 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await reads(olga.page);
     await button(panel(olga.page), "He leído el cambio").click();
     await reads(olga.page);
-    assert.deepEqual([await where.count(), await panel(olga.page).getByRole("radio", { checked: true }).count()], [4, 0]);
+    // They had chosen, and they choose again: one more text is not what they asked for.
+    assert.deepEqual([await where.count(), await marked.count()], [4, 0]);
+    await others.click();
+    await button(panel(olga.page), "Aprobar").click();
+    await panel(olga.page).getByText("Elige dónde va.").waitFor();
+    // What there is to choose comes to sight, unfolded, and nothing of it is chosen.
+    assert.deepEqual([await where.first().evaluate((it) => { const { left, top, width, height } = it.getBoundingClientRect(); return it.closest("fieldset").contains(document.elementFromPoint(left + width / 2, top + height / 2)); }), await where.count(), await marked.count()], [true, 4, 0]);
     await panel(olga.page).getByRole("radio", { name: /En lugar de «Cómo paga»/ }).check();
     // The answer to the approval is lost: it says so, and pressing again repeats nothing.
     await olga.page.route("**/approve", async (route) => { await route.fetch(); await route.abort(); }, { times: 1 });
@@ -203,6 +213,30 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await block(page).getByText(`Contesta a tu pregunta: «${QUESTION}»`).waitFor();
     const { body } = await olga.api(`/api/bff/v1/clients/${id}/context`);
     assert.deepEqual([body.texts.length, body.texts.find(({ title }) => title === "Quién decide").confirmed.by.display_name], [3, "Olga Ejemplo"]);
+  });
+
+  open("the note that the answer comes from is in sight: one press answers with it as it is, and its own words are not written twice", "accounts", async ({ page, as }) => {
+    const olga = await as("admin"), own = panel(olga.page), id = await client(page, KNOWN), at = `/api/bff/v1/clients/${id}/context`, texts = async () => (await olga.api(at)).body.texts.map(({ title, text, version }) => [title, text, version]).sort();
+    assert.equal((await olga.api(`${at}/${crypto.randomUUID()}`, "PUT", { version: 0, title: "Encargos", text: "Se cierran el 4 de enero. Lo dijo Elena." })).status, 200);
+    const note = (await olga.api(at)).body.texts.find(({ title }) => title === "Encargos"), before = await texts();
+    for (const [question, text, same] of [["¿Hasta cuándo se puede encargar?", "Hasta el 4 de enero.", false], ["¿Cuándo se cierran los encargos?", "Se cierran el 4 de enero. Lo dijo Elena.", true]]) {
+      await asks(page, KNOWN, question);
+      const one = "/api/bff/v1/requests/" + (await olga.api("/api/bff/v1/requests")).body.to_answer.find((it) => it.question === question).id;
+      assert.equal((await olga.api(one + "/draft", "PUT", { draft_id: null, title: "Cuándo se cierran", text, source: { id: note.id, version: note.version } })).status, 200);
+      await opens(olga.page, question);
+      await calm(olga.page);
+      if (same) {
+        await own.getByText("Ya está escrito así en «Encargos»: no se escribe otra vez.").waitFor();
+        assert.equal(await own.getByRole("radio").count(), 0);
+        await button(own, "Aprobar").click();
+      } else {
+        assert.deepEqual(await own.getByRole("radio").evaluateAll((them) => them.filter((it) => it.checkVisibility()).map((it) => [it.closest("label").innerText.replace(/\s+/g, " "), it.checked])), [["Como un texto más", true], ["En lugar de «Encargos» Ahora dice: Se cierran el 4 de enero. Lo dijo Elena.", false]]);
+        await button(own, "Esto ya lo contesta: Encargos").click();
+      }
+      await olga.page.locator(".ok-done", { hasText: "Contestado" }).waitFor();
+      const { answer } = (await olga.api(one)).body.request;
+      assert.deepEqual([answer.choice, answer.text.id, await texts()], ["still_right", note.id, before]);
+    }
   });
 
   open("what is half written stays, going away and loading the page again, and a question can be withdrawn", "accounts", async ({ page, as }) => {

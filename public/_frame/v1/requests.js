@@ -43,6 +43,20 @@ const textsOf = (request) => JSON.stringify(request?.review?.texts ?? null);
 /** What somebody has in front when they approve or throw away: that answer, what is written of that client and the last thing that was said. Only that goes. */
 export const frontOf = (request) => ({ draft: request?.draft?.id ?? null, known: request?.review?.known ?? null, texts: textsOf(request), last: lastId(request) });
 const same = (a, b) => a.draft === b.draft && a.texts === b.texts && a.last === b.last;
+/** Whether two texts say it with the same words, whatever their spaces. */
+export const sameWords = (a, b) => clean(a).replace(/\s+/g, " ") === clean(b).replace(/\s+/g, " ");
+/** The note that the draft comes from, as it is now, when whoever approves has it in front. */
+export const sourceOf = ({ review, draft }) => review?.texts.find(({ id }) => id === draft?.source?.text.id) ?? null;
+/**
+ * Where an answer goes until somebody says another thing: one more text, that takes nothing from what was written. With the very words
+ * of the note that it comes from, that note answers, and it is not written twice. Whoever may not write a new one has to say it.
+ */
+function usualOf(request) {
+  const { may: { approve }, draft } = request, note = approve.still_right ? sourceOf(request) : null;
+  if (!approve.new) return null;
+  return note && sameWords(note.text, draft.text) ? { choice: "still_right", text_id: note.id } : { choice: "new", text_id: null };
+}
+const samePlace = (a, b) => a?.choice === b?.choice && a?.text_id === b?.text_id;
 /** What is kept in this tab under a key, if it has the shape it should. */
 export const halfOf = (drafts, key, ...fields) => { try { const one = JSON.parse(drafts.get(key) ?? "null"); return one && fields.every((name) => typeof one[name] === "string") ? one : null; } catch { return null; } };
 
@@ -106,11 +120,11 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
   const { tell, subscribe } = heard(), key = (id) => "request:" + id, half = (id) => halfOf(drafts, key(id), "title", "text");
   let now = null, turn = 0, eyes = null;
   const amend = (change) => { now = { ...now, ...change }; tell(); }, inForm = (change) => amend({ form: { ...now.form, ...change } });
-  /** Where the answer goes. With one way, it is that one. With several, whoever approves says it: what they said counts while they have the same in front. */
+  /** Where the answer goes. What somebody said counts while they have the same in front. After that they say it again: what they get is not what comes marked for whoever said nothing. */
   function placeOf(request) {
-    const { may: { approve }, review, draft } = request;
-    if (now.place && textsOf(now.request) === textsOf(request) && now.request?.draft?.id === draft?.id) return now.place;
-    return approve.new && !approve.replaces ? { choice: "new", text_id: null } : null;
+    const { request: before, place } = now;
+    if (place && textsOf(before) === textsOf(request) && before?.draft?.id === request.draft?.id) return place;
+    return before && request.may.approve.replaces && !samePlace(place, usualOf(before)) ? null : usualOf(request);
   }
   const show = (request, { box = now.box, ...change } = {}) => { amend({ kind: "ready", request, place: placeOf(request), front: frontOf(request), changed: null, unread: false, had: now.had ?? request.messages?.length ?? 0, box: talk.boxOf(request, box), ...change }); if (request.state === "answered" && !now.form) told(request.id); };
   /** What has been read is not what they had in front, by itself or because the server refused what they pressed: it is said, and nothing is approved or thrown away until they say that they have read it (`accept`). */

@@ -365,9 +365,14 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
   with the tab out of sight nor with a form open. When it could not be read, what is on the screen stays.
 - **It is answered in** [Inicio](oiksys-work-v1.md), by whoever has `your_turn`. The question opens in a panel of its own, which
   first shows what was said and what is already written. Writing the answer and approving it are two steps, also for the same person: the button
-  «Aprobar», or «Guardarla y terminar» once there was a conversation, comes after the exact text, the client, how many people may read it and what is already written. When there is more than one way to
-  approve, none is chosen beforehand. The title that the form suggests is the question, and it loses its marks only when it names
+  «Aprobar», or «Guardarla y terminar» once there was a conversation, comes after the exact text, the client, how many people may read it and what is already written. The title that the form suggests is the question, and it loses its marks only when it names
   what is asked («Cómo pagan»): in any other case it could say the opposite of the answer.
+- **One press finishes, and changes nothing of what was written.** `new` comes marked, «Como un texto más». The other notes are in one line,
+  «Cambiar una nota que ya hay», and one of them changes only if somebody chooses it. Whoever has `replaces` and not `new` has to choose. What
+  they chose stays while the page reads the same, and is asked again when it reads something else.
+- **The note that the answer comes from is not in that line.** [`draft.source`](#the-source-of-a-draft) is in sight with its words, as they are now, and with
+  «Esto ya lo contesta», which answers with it as it is, `still_right`, so that the same is not written twice. If the words of the draft are the very
+  words of that note, «Aprobar» sends `still_right` too, and the page says that nothing is written again. With any other words it does not decide that they say the same.
 - **A question that their agent prepared is sent from Inicio too,** in a panel of its own with «Enviar», «Cambiar» and «Descartar». What is half corrected stays in that tab, and what «Enviar» sends from the panel
   is what the panel says. If it was sent or thrown away from another place, the page says that it does not wait any more.
 - **The conversation has no page of its own.** It is read and written where its question is: in that panel, for the two sides, and in the page of the client, before what is known, because what is agreed ends there. The

@@ -10,18 +10,19 @@ import Q from "../public/_frame/v1/es-requests.js";
 const BEA = { id: "bea", display_name: "Bea Ejemplo" }, OLGA = { id: "olga", display_name: "Olga Ejemplo" }, LUIS = { id: "luis", display_name: "Luis Pardo" };
 const HOTEL = { id: "cl_hotel", name: "Hotel Cala Surna" }, AT = "2026-12-28T20:40:00.000Z", NOW = Date.parse("2026-12-29T09:00:00.000Z"), SCHEMA = "oiksys.requests.v1";
 const ASKED = "¿Cómo paga?", SAID = { title: "Cómo paga", text: "A 30 días." }, tick = () => new Promise((done) => setTimeout(done));
+const MORE = { choice: "new", text_id: null };
 const no = (status, code) => ({ status, body: { error: { code } } });
 
 /** One question and the texts of the hotel. `way.next`: what happens to the next write: "lost before", "lost after" or an answer. */
 function company({ may = { edit: true, confirm: true } } = {}) {
   const way = { next: [], writes: [], reads: [], refuse: null }, all = new Map(), withdrawn = new Set(), texts = [];
   let n = 0;
-  const known = () => texts.map(({ id, text }) => id + text).join(" ");
+  const known = () => texts.map(({ id, text }) => id + text).join(" "), cited = ({ source }) => texts.find(({ id }) => id === source);
   const view = (one, who) => {
     const asked = one.asked_by.id === who.id, open = !one.answered, draft = one.draft && (may.confirm || one.draft.by.id === who.id) && !asked ? one.draft : null, words = Boolean(open && draft && may.confirm && !asked);
-    const approve = { new: words, replaces: words && may.edit && texts.length > 0, still_right: open && may.confirm && !asked && texts.length > 0 };
+    const approve = { new: words && may.new !== false, replaces: words && may.edit && texts.length > 0, still_right: open && may.confirm && !asked && texts.length > 0 };
     return { id: one.id, kind: "question", state: one.answered ? "answered" : one.draft ? "drafted" : "waiting", client: HOTEL, area: { id: "admin", name: "Administrador" }, question: one.question, about: null, asked_by: one.asked_by, asked_at: AT,
-      drafted_by: one.draft?.by ?? null, drafted_at: one.draft ? AT : null, draft: draft && { id: draft.id, title: draft.title, text: draft.text }, can_be_answered: open ? true : null,
+      drafted_by: one.draft?.by ?? null, drafted_at: one.draft ? AT : null, draft: draft && { id: draft.id, title: draft.title, text: draft.text, ...(cited(draft) ? { source: { text: cited(draft), changed: false } } : {}) }, can_be_answered: open ? true : null,
       answer: one.answered ? { by: one.answered.by, at: AT, choice: one.answered.choice, version: 1, text: texts.find(({ id }) => id === one.answered.text_id) ?? null, deleted: null } : null,
       may: { draft: open && may.edit && !asked && (!one.draft || Boolean(draft)), discard: Boolean(open && one.draft && may.confirm && !asked), approve, delete: asked },
       ...(Object.values(approve).includes(true) ? { review: { known: known(), readers: 4, texts: [...texts] } } : {}) };
@@ -183,26 +184,51 @@ test("somebody else writes the answer meanwhile: theirs is in front, and one's o
   assert.deepEqual([one.now().form, one.now().request.draft.text], [null, "A 60."]);
 });
 
-test("what is known changes while it is looked at: nothing is approved, and where it goes is chosen again", async () => {
+test("what is known changes while it is looked at: nothing is approved, and what they had chosen is chosen again", async () => {
   const store = company();
   store.ask();
   const one = await panel(store);
   await one.write();
   store.texts.push({ id: "pays", title: "Cómo paga", text: "A 15 días." });
   await one.answers.approve();
-  assert.deepEqual([one.now().problem, one.now().place, one.now().request.review.texts.length, one.done], ["context", null, 1, []]);
+  assert.deepEqual([one.now().problem, one.now().place, one.now().request.review.texts.length, one.done], ["context", MORE, 1, []]);
   // The press of somebody who waits, on what has just come: it approves nothing, whatever it says.
-  one.answers.choose("new");
+  one.answers.choose("replaces", "pays");
   for (const place of [undefined, { choice: "new", text_id: null }, { choice: "still_right", text_id: "pays" }]) await one.answers.approve(place);
-  assert.deepEqual([one.now().problem, one.now().place, store.way.writes.length, one.done], ["context", null, 2, []]);
+  assert.deepEqual([one.now().problem, one.now().place, store.way.writes.length, one.done], ["context", MORE, 2, []]);
   one.answers.accept();
-  await one.answers.approve();
-  assert.deepEqual([one.now().problem, store.way.writes.length], ["choice", 2], "with two ways, none is taken for granted");
   one.answers.choose("replaces", "pays");
   await one.answers.look();
   assert.deepEqual(one.now().place, { choice: "replaces", text_id: "pays" }, "with the same in front, what they chose stays");
+  // They chose to change a note. With something else in front they do not get one more text in its place: they say it again, however often it is read.
+  store.texts.push({ id: "hours", title: "Horario", text: "Cierra en agosto." });
+  for (let n = 0; n < 2; n++) { await one.answers.look(); assert.equal(one.now().place, null); }
+  one.answers.accept();
   await one.answers.approve();
-  assert.deepEqual([one.done, store.texts], [[["one", "answered"]], [{ id: "pays", ...SAID }]]);
+  assert.deepEqual([one.now().problem, store.way.writes.length], ["choice", 2]);
+  one.answers.choose("replaces", "pays");
+  await one.answers.approve();
+  assert.deepEqual([one.done, store.texts], [[["one", "answered"]], [{ id: "pays", ...SAID }, { id: "hours", title: "Horario", text: "Cierra en agosto." }]]);
+});
+
+test("one press finishes: one more text comes marked, and with the very words of its note nothing is written twice", async () => {
+  const NOTE = { id: "pays", title: "Los pagos", text: "A 30 días." };
+  const ready = async (draft, may) => { const store = company({ may: { edit: true, confirm: true, ...may } }); store.texts.push({ ...NOTE }, { id: "other", title: "Otra", text: "A 30 días." }); store.ask(); store.all.get("one").draft = { id: "draft-0", title: "Cómo paga", by: LUIS, ...draft }; return [store, await panel(store)]; };
+  for (const [draft, may, place] of [
+    [{ text: "A 45 días." }, {}, MORE],
+    [{ text: "A 45 días.", source: "pays" }, {}, MORE],
+    [{ text: "A 30 días." }, {}, MORE], // Nobody says that it comes from there: the same «Sí.» answers many things.
+    [{ text: " A 30\n días. ", source: "pays" }, {}, { choice: "still_right", text_id: "pays" }],
+    [{ text: "A 30 días.", source: "gone" }, {}, MORE],
+    // Whoever may only change what there is goes on having to say what.
+    [{ text: "A 30 días.", source: "pays" }, { new: false }, null],
+  ]) {
+    const [store, one] = await ready(draft, may), said = JSON.stringify([draft, may]);
+    assert.deepEqual(one.now().place, place, said);
+    await one.answers.approve();
+    assert.deepEqual([one.now().problem, one.done.length, store.texts.length], place ? [null, 1, place === MORE ? 3 : 2] : ["choice", 0, 2], said);
+    assert.deepEqual(store.texts[0], NOTE, "what was written is as it was");
+  }
 });
 
 test("what changes by itself is said, and nothing of it is approved or thrown away before they say that they have read it", async () => {

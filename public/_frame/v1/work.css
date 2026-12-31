@@ -837,6 +837,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-work .ok-fill .ok-pick { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; border-top: 1px solid var(--ok-line); cursor: pointer; }
 .ok-work .ok-fill .ok-pick > span { color: var(--ok-fg); font-size: var(--ok-t-body); font-weight: 400; }
 .ok-pick input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; padding: 0; color-scheme: var(--ok-scheme); accent-color: var(--ok-accent); }
+/* The way to answer with a note as it is goes under its words, and not under its mark. */
+.ok-fill fieldset > .ok-known-do { padding: 0 0 0.75rem 1.875rem; }
+.ok-work .ok-pick-more > summary { min-height: 2.75rem; padding: 0.625rem 0; border-top: 1px solid var(--ok-line); color: var(--ok-link); font-size: var(--ok-t-body); cursor: pointer; overflow-wrap: anywhere; }
 @media (min-width: 60rem) and (pointer: fine) {
   .ok-fill :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { min-height: var(--ok-h); font-size: var(--ok-t-body); }
   .ok-work .ok-fill .ok-pick { min-height: 2.5rem; }
