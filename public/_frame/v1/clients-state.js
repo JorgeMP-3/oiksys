@@ -225,13 +225,13 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   }
 
   // ── The open client ──
-  /** Reads a block again. What it said stays on screen meanwhile, and an answer that another one overtook is dropped. */
+  /** Reads a block again. Except for current permissions, what it said stays on screen meanwhile, and an answer that another one overtook is dropped. */
   async function readBlock(one, id) {
     const block = reads.block(id);
     if (!block || (one.directoryOnly && !ofAnyClient(id))) return;
     const key = keyOf(one, id), run = Symbol();
     runs.set(key, run);
-    if (!answers.has(key) || answers.get(key).kind === "down") { answers.set(key, { kind: "loading" }); set({}); }
+    if (block.current || !answers.has(key) || answers.get(key).kind === "down") { answers.set(key, { kind: "loading" }); set({}); }
     const answer = await block.read(one, state.period).catch((error) => ({ kind: blockFailure(error, block), refused: [403, 404].includes(error?.status) }));
     if (runs.get(key) !== run) return;
     answers.set(key, answer);

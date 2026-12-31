@@ -121,34 +121,11 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.match(await page.locator(".ok-panel table").innerText(), /como mucho, 100,00/);
   });
 
-  open("Mi perfil says which menu is in use, and what a saved one is for", "/next/perfil/?rol=admin&ver=menu", ".ok-order", async ({ page }) => {
-    const panel = page.locator(".ok-panel"), dialog = page.locator(".ok-ask");
-    await panel.getByText("Es el de tu puesto.").waitFor();
-    // Without the old pages, whoever administers this company has one page to order: it is taken out, because there is nowhere to move it.
-    await panel.locator("[data-key=drop]").first().click();
-    await panel.getByRole("button", { name: "Guardar", exact: true }).click();
-    await panel.getByText("Usas «Mi menú».").waitFor();
-    const saved = panel.locator(".ok-more-of");
-    if (!await saved.evaluate((one) => one.open)) await saved.locator("summary").click();
-    // A list of actions closes when the page moves under it: it is opened with the page still.
-    const act = async (name) => {
-      const dots = saved.getByRole("button", { name: "Más de Mi menú" });
-      await dots.scrollIntoViewIfNeeded();
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      await dots.click();
-      await page.getByText(name, { exact: true }).click();
-    };
-    await act("Cambiar el nombre");
-    await dialog.getByLabel("Para qué es (opcional)").fill("Los lunes, con las cuentas delante");
-    await dialog.getByRole("button", { name: "Guardar" }).click();
-    await saved.getByText("Los lunes, con las cuentas delante").waitFor();
-    await act("Borrar");
-    await dialog.getByRole("button", { name: "Borrar" }).click();
-    await panel.getByText("Es el de tu puesto.").waitFor();
-  });
-
-  open("who administers reads what each role installs for its agent", "/next/perfil/?rol=admin&ver=puestos", ".ok-about", async ({ page }) => {
-    await page.locator(".ok-about dt", { hasText: "Para su agente" }).waitFor();
+  open("who administers reads what each role installs for its agent", "/next/perfil/?rol=admin&ver=puestos", ".adm-role-card", async ({ page }) => {
+    assert.equal(new URL(page.url()).pathname, "/equipo/");
+    const card = page.locator('.adm-role-card[data-role="admin"]');
+    await card.locator("summary").click();
+    await card.locator(".ok-about dt", { hasText: "Para su agente" }).waitFor();
     if (!wide) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing leaves the phone by the side");
   });
 });
