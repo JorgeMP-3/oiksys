@@ -175,7 +175,7 @@ from any page of that person, leaves the list as it was, waiting for a yes. It i
 An `undo` and the first part cannot both win (T, `tests/proposals-tasks.test.mjs`).
 What is not done 24 hours after `yes_at` stops.
 
-Only for [a personal change](#a-personal-change) the approval also requires `text`, the complete reviewed message, and for a [new letter](oiksys-mail-v1.md#writing-first) `subject` too. If it has one of the words of `message.everybody` it needs `everybody: true` too, or it is 409 `calls_everybody`. The server stores them in the displayed part and its seal in the approval transaction, with whether they are still the ones that the agent prepared, for [its agent](oiksys-agent-home-v1.md#which-one-it-is). A reply or a letter prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
+Only for [a personal change](#a-personal-change) the approval also requires `text`, the complete reviewed message, and for a [new letter](oiksys-mail-v1.md#writing-first) `subject` too. If it has one of the words of `message.everybody` or `message.somebody` it needs `everybody: true` too, or it is 409 `calls_everybody`. The server stores them in the displayed part and its seal in the approval transaction, with whether they are still the ones that the agent prepared, for [its agent](oiksys-agent-home-v1.md#which-one-it-is). A reply or a letter prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
 
 ### When the program asks its person
 

@@ -52,7 +52,9 @@ async function comingBack() {
   const given = new URLSearchParams(location.search), secret = sessionStorage.getItem(KEPT);
   sessionStorage.removeItem(KEPT);
   history.replaceState(null, "", PAGE);
-  if (given.has("error") || !given.get("code")) return load(alert(t.not_connected));
+  // Its code is only a word of the program, that whoever helps needs. It came in an address that anybody can write, so it is shown only if it looks like one.
+  const said = given.get("error") ?? "", why = /^[a-z_]{1,40}$/.test(said) && said !== "access_denied" ? " " + t.said(said) : "";
+  if (given.has("error") || !given.get("code")) return load(alert(t.not_connected + why));
   const { code } = secret ? await change("me", "PUT", { code: given.get("code"), state: given.get("state") ?? "", secret }) : { code: "sign_in_over" };
   return load(code ? failed(code) : alert(t.done, "is-good"));
 }
