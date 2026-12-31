@@ -22,7 +22,8 @@ const monday = (day) => move(day, -((at(day).getUTCDay() + 6) % 7));
  * says its day, because on a phone neither its heading nor the top of the page may be in sight.
  */
 const good = (text) => ({ text, look: "is-good" });
-const when = ({ date, time, arrived }) => t.at(at(date).toLocaleDateString("es-ES", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).replace(",", ""), time, arrived);
+const written = (date, more = { month: "long" }) => at(date).toLocaleDateString("es-ES", { timeZone: "UTC", weekday: "long", day: "numeric", ...more }).replace(",", "");
+const when = ({ date, time, arrived }) => t.at(written(date), time, arrived);
 /**
  * What comes by itself, or when the page is opened again, stays at the foot of the screen: it is read wherever the page is,
  * which each browser decides after a reload, and nothing moves under this person.
@@ -175,6 +176,9 @@ const decisions = createDecisions({ ready: token, run: ({ key, revision }) => { 
 /** What came of it is said in the week where it was asked for: whoever goes to another one waits for it, and stays if there is something to read. */
 const settled = async () => { decisions.flush(); return (await sending)?.ok !== false; };
 sentOnLeaving(decisions, { out: leaving });
+// «Anular» waits for what a sending needs, which is read as soon as the page opens: whoever presses it and leaves at once loses nothing.
+const early = decisions.subscribe(() => { if (!decisions.can()) return; early(); for (const one of host.querySelectorAll("[data-cancel]")) one.disabled = false; });
+decisions.can();
 /** Draws again only what is done with one, and leaves this person on its button. */
 function mark(id, focused = false) {
   const visit = week.items.find((one) => one.id === id), before = rowOf(id)?.querySelector(".cit-do");
@@ -203,13 +207,14 @@ function arrive(visit) {
 const drawn = (template) => { const place = document.createDocumentFragment(); render(template, place); return place; };
 /** What can be done with one: while it is being cancelled, only to take it back. */
 function acts(visit) {
-  const name = names.get(visit.client) ?? t.hidden, may = (what) => visit.can.includes(what), state = going.get(visit.id);
-  if (state) return el("div", { class: "cit-do", "data-going": true }, el("span", { role: "status" }, state === "held" ? t.going : t.cancelling),
-    state === "held" ? button(t.undo, uncancel, "is-sm", { "data-cancel": true, "aria-label": `${t.undo}: ${name}, ${visit.time}` }) : null);
+  // Two of the same client, also at the same hour, are told apart by whoever only hears the buttons.
+  const of = `${names.get(visit.client) ?? t.hidden}, ${visit.time}, ${written(visit.date)}, ${visit.reason}`, may = (what) => visit.can.includes(what), state = going.get(visit.id);
+  if (state) return el("div", { class: "cit-do", "data-going": true }, el("span", { role: "status" }, state === "held" ? t.going(written(visit.date, {})) : t.cancelling),
+    state === "held" ? button(t.undo, uncancel, "is-sm", { "data-cancel": true, "aria-label": `${t.undo}: ${of}` }) : null);
   return el("div", { class: "cit-do" }, visit.arrived ? el("span", { class: "ok-badge is-good" }, t.arrived) : null,
-    may("llegada") ? button(visit.arrived ? t.undo : t.arrived, () => arrive(visit), visit.arrived ? "is-sm is-quiet" : "is-sm", { "aria-label": `${visit.arrived ? t.undo : t.arrived}: ${name}` }) : null,
-    may("editar") && !visit.arrived ? button(t.move, () => form(visit), "is-sm is-quiet", { "aria-label": `${t.move}: ${name}, ${visit.time}` }) : null,
-    may("editar") && !visit.arrived ? button(t.cancel, () => cancel(visit), "is-sm is-quiet", { "data-cancel": true, "aria-label": `${t.cancel}: ${name}, ${visit.time}` }) : null);
+    may("llegada") ? button(visit.arrived ? t.undo : t.arrived, () => arrive(visit), visit.arrived ? "is-sm is-quiet" : "is-sm", { "aria-label": `${visit.arrived ? t.undo : t.arrived}: ${of}` }) : null,
+    may("editar") && !visit.arrived ? button(t.move, () => form(visit), "is-sm is-quiet", { "aria-label": `${t.move}: ${of}` }) : null,
+    may("editar") && !visit.arrived ? button(t.cancel, () => cancel(visit), "is-sm is-quiet", { "data-cancel": true, disabled: !decisions.can(), "aria-label": `${t.cancel}: ${of}` }) : null);
 }
 /** `note`: what is said of this one. Its logo goes after the words, for whoever has them read aloud or copies them. */
 function row(visit, note) {

@@ -7,7 +7,7 @@ import { html, nothing, render } from "/_frame/v1/lib/lit-html.js";
 import { ask } from "/_frame/v1/session.js";
 import { leaving } from "/_frame/v1/work-frame.js";
 import { gallery, groupsOf, FEW } from "/campanas/gallery.js";
-import { large } from "/campanas/large.js";
+import { asked as askedFor, large } from "/campanas/large.js";
 import { readPicture } from "/campanas/picture.js";
 import t from "/campanas/es.mjs";
 
@@ -311,12 +311,23 @@ decisions.subscribe(() => {
 function uploading(of = null) {
   const f = t.form, id = of?.id ?? crypto.randomUUID(), n = of ? of.n + 1 : 1, title = of ? f.next(n, of.name) : f.first;
   let chosen = null, preview = "", upload = crypto.randomUUID(), arrived = false, busy = "", unsure = false, own = "", stop = null;
-  const wrong = el("p", { role: "alert", hidden: true }), label = (text, control, hint) => el("label", { class: "ok-field" }, el("span", { class: "ok-field-label" }, text), control, hint ? el("span", { class: "ok-hint" }, hint) : null);
+  const wrong = el("p", { role: "alert", hidden: true }), lines = new Map();
+  /** The place for what is wrong with one field, beside it. It goes when the field is changed. */
+  const beside = (control, more = {}) => {
+    const line = el("p", { class: "ok-field-error cam-wrong", id: "cam-wrong-" + control.name, hidden: true, ...more });
+    lines.set(control, line); control.setAttribute("aria-describedby", line.id); control.addEventListener("input", () => mark(control));
+    return line;
+  };
+  const mark = (control, problem = "") => { const line = lines.get(control); line.hidden = !problem; line.textContent = problem; problem ? control.setAttribute("aria-invalid", "true") : control.removeAttribute("aria-invalid"); return problem !== ""; };
+  const label = (text, control, { inside = control, hint } = {}) => el("div", { class: "cam-field" }, el("label", { class: "ok-field" }, el("span", { class: "ok-field-label" }, text), inside, hint ? el("span", { class: "ok-hint" }, hint) : null), beside(control));
   const input = el("input", { type: "file", accept: "image/*", name: "image", "aria-label": f.image, onchange: () => choose(input.files[0]) }), shot = el("img", { alt: f.chosen, hidden: true }), pick = el("span", { class: "ok-btn" }, f.pick), drop = matchMedia("(pointer: fine)").matches ? f.drop : "", says = el("small", {}, drop);
   const name = el("input", { class: "ok-input", name: "name", required: true, maxlength: 120, autocomplete: "off", placeholder: f.example });
   const allowed = uploadable(), who = el("select", { name: "client", required: true }, ...(allowed.length > 1 ? [el("option", { value: "" }, f.choose)] : []), ...allowed.map((one) => el("option", { value: one, selected: one === client }, nameOf(one))));
   const due = el("input", { class: "ok-input", type: "date", name: "due", required: true, min: list.today, oninput: () => day.toggleAttribute("data-empty", !due.value) }), day = el("span", { class: "cam-day", "data-empty": true }, due, el("span", { "aria-hidden": "true" }, f.day)), file = el("input", { class: "ok-input", name: "file", required: true, maxlength: 160, autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
-  const fields = el("fieldset", { class: "cam-fields" }, el("div", { class: "cam-pick" }, input, shot, pick, says), ...(of ? [] : [label(f.name, name), label(f.who, el("span", { class: "ok-select" }, who)), label(f.due, day)]), label(f.file, file, f.about));
+  const fields = el("fieldset", { class: "cam-fields" }, el("div", { class: "cam-pick" }, input, shot, pick, says, beside(input, { role: "alert" })), ...(of ? [] : [label(f.name, name), label(f.who, who, { inside: el("span", { class: "ok-select" }, who) }), label(f.due, due, { inside: day })]), label(f.file, file, { hint: f.about }));
+  // What was asked for stays in sight while they choose the file that answers it.
+  const before = of?.versions.find((one) => one.n === of.n), request = el("div", { hidden: true });
+  if (before?.decision?.what === "changes") { request.hidden = false; render(askedFor(before, { person, moment }), request); }
   const save = el("button", { class: "ok-btn is-primary", type: "submit", form: "cam-new" }), leave = button(f.leave, () => (stop ? stop.abort() : box.close()));
   const draw = (problem = "") => {
     fields.disabled = Boolean(busy) || unsure;
@@ -331,7 +342,7 @@ function uploading(of = null) {
   async function choose(picked) {
     if (!picked) return;
     // The name of the original is the one of the picture until somebody writes another. That of a file that cannot be opened here is probably it.
-    if (!file.value || file.value === own) file.value = own = picked.name.slice(0, 160);
+    if (!file.value || file.value === own) { file.value = own = picked.name.slice(0, 160); mark(file); }
     const mine = chosen = {};
     says.textContent = f.reading;
     draw();
@@ -347,12 +358,16 @@ function uploading(of = null) {
     drawn ? shot.setAttribute("src", preview) : shot.removeAttribute("src");
     pick.textContent = drawn ? f.change : f.pick;
     says.textContent = drawn ? f.chosen : drop;
-    draw(problem);
+    mark(input, problem);
+    draw();
   }
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    if (!chosen?.large) { draw(chosen ? f.reading : f.missing); return input.focus(); }
+    // All that is missing is said at once, each beside its field, and the first one is ready to be filled in.
+    const wrongs = [[input, chosen?.large ? "" : chosen ? f.reading : f.missing.image], ...(of ? [] : [[name, name.value.trim() ? "" : f.missing.name], [who, who.value ? "" : f.missing.client], [due, !due.value ? f.missing.due : due.value < list.today ? f.missing.past : ""]]), [file, file.value.trim() ? "" : f.missing.file]];
+    const [first] = wrongs.filter(([control, problem]) => mark(control, problem));
+    if (first) { draw(); return first[0].focus(); }
     const body = { id, picture: upload, file: file.value, ...(of ? { after: of.n } : { name: name.value, client: who.value, due: due.value }) };
     // What is kept for a day may have gone, if this was left open: then it is sent once more.
     for (let again = true; ; again = false) {
@@ -388,7 +403,7 @@ function uploading(of = null) {
     clear();
     load(() => { opened(); return said?.() ?? bad(f.ahead(piece?.n ?? n)); });
   }
-  const box = dialog(title, el("form", { id: "cam-new", class: "ok-dialog-b", onsubmit: submit }, fields, wrong), el("div", { class: "ok-dialog-f" }, leave, save), { look: "is-form", leave: () => !busy });
+  const box = dialog(title, el("form", { id: "cam-new", class: "ok-dialog-b", novalidate: true, onsubmit: submit }, request, fields, wrong), el("div", { class: "ok-dialog-f" }, leave, save), { look: "is-form", leave: () => !busy });
   box.addEventListener("close", () => { URL.revokeObjectURL(preview); if (unsure) load(); });
   draw();
 }

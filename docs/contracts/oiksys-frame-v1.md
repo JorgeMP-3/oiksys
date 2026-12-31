@@ -241,7 +241,7 @@ A page that [links the frame](#a-page-of-a-module) can draw the people, the clie
 | `faces.js` | `face(person, size)`, `agentFace(person, size)` and `logo(client, size)`, with what [people](oiksys-bff-people-v1.md) and [my-clients](oiksys-bff-my-clients-v1.md) answer |
 | `wall.js` | `shot(picture)`: a picture, or its frame when there is none |
 | `set-vars.js` | `vars({ "--r": 0.7 })`, on an element of a template: the content policy takes no `style=` |
-| `decisions.js` | `createDecisions({ run })` and `sentOnLeaving(decisions, { out })`: six seconds with «Deshacer», one decision at a time, and it is sent when the page is left |
+| `decisions.js` | `createDecisions({ run, ready })` and `sentOnLeaving(decisions, { out })`: six seconds with «Deshacer», one decision at a time, and it is sent when the page is left. `ready` reads what a sending needs, and until `decisions.can()` the buttons that decide are off: nothing is held before |
 | `work-frame.js` | Only `leaving`, for that `out`: what has to be sent before whoever signs out has no session |
 | `lib/lit-html.js`, `lib/directives/repeat.js` | `html`, `svg`, `nothing`, `render` and `repeat`, to draw what the ones above return |
 

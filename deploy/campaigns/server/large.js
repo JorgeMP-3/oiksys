@@ -37,6 +37,8 @@ function history(s) {
     one ? line(person(one.by), t.did[one.what](one.own, person(one.by).name, n), { words: one.what === "changes" ? one.text : "", at: one.at, when: moment(one.at) }) : nothing,
     line(person(by), t.did.sent(own, person(by).name, n), { file, at, when: moment(at), extra: !one && n < piece.n ? t.noDecision : "" })])}</ol>`;
 }
+/** What was asked for in the version before, for whoever is uploading the next one. */
+export const asked = ({ decision: one }, { person, moment }) => html`<ul class="ok-layer-hist cam-asked" tabindex="0">${line(person(one.by), t.did[one.what](one.own, person(one.by).name), { words: one.text, at: one.at, when: moment(one.at) })}</ul>`;
 /** Which one is good, or which one goes on being it meanwhile: what whoever has to print it opens this for. */
 function goodOne({ piece, person, moment }) {
   const { state, good, decision, n } = piece, file = (name) => html`<strong class="cam-file">${name}</strong>`;
@@ -49,16 +51,16 @@ function about(s, one) {
     <h2 id="cam-title">${one.name}</h2>${one.due ? html`<p class="ok-layer-due ${late ? "is-late" : ""}">${t.due(dayOf(one.due), late)}</p>` : nothing}`;
 }
 
-/** The buttons. While somebody writes a change there is no «Aprobar»: only what sends it, and the way out. */
+/** The buttons. While somebody writes a change there is no «Aprobar»: only what sends it, and the way out. `early`: what a sending needs has not been read yet. */
 function acts(s) {
-  const { piece, shown, writing, settled, going, resting, field, pictureOf, person, giving, alone } = s, front = piece.versions.find(({ n }) => n === shown) ?? piece.versions[0], inFront = front.n === piece.n, calm = (does) => (event) => { if (!resting(event)) does(); };
+  const { piece, shown, writing, settled, going, resting, field, pictureOf, person, giving, alone, decisions } = s, early = !decisions.can(), front = piece.versions.find(({ n }) => n === shown) ?? piece.versions[0], inFront = front.n === piece.n, calm = (does) => (event) => { if (!resting(event)) does(); };
   if (going(piece.id) || settled === piece.id) {
     const next = s.waitsFor(), thumb = next && s.small.get(next.picture);
     return next ? html`<button type="button" class="ok-btn is-primary ok-layer-next" @click=${calm(() => s.go({ item: next.id }, { instead: true }))}><img data-small=${next.picture} src=${thumb || nothing} alt=""><span><small>${t.upNext}</small>${next.name}</span></button>` : html`<button type="button" class="ok-btn is-primary" @click=${calm(s.close)}>${t.ready}</button>`;
   }
   if (writing) return html`<label class="ok-sr" for="cam-what">${t.what}</label>${field}<p class="cam-hint" id="cam-hint">${t.draft}</p>
-    <button type="button" class="ok-btn is-primary" ?disabled=${!inFront} @click=${calm(() => s.decide("changes"))}>${t.send(front.own ? "" : person(piece.by).name)}${key(t.enter)}</button><button type="button" class="ok-btn" @click=${() => s.write(false)}>${t.leave}${key(t.esc)}</button>`;
-  if (piece.can.decide) return !inFront ? nothing : html`<button type="button" class="ok-btn is-primary" ?disabled=${!pictureOf(front).ready} @click=${calm(() => s.decide("approve"))}>${t.approve(piece.n)}</button><button type="button" class="ok-btn" @click=${calm(() => s.write(true))}>${field.dataset.of === piece.id && field.value ? t.resume : t.changes}</button>`;
+    <button type="button" class="ok-btn is-primary" ?disabled=${!inFront || early} @click=${calm(() => s.decide("changes"))}>${t.send(front.own ? "" : person(piece.by).name)}${key(t.enter)}</button><button type="button" class="ok-btn" @click=${() => s.write(false)}>${t.leave}${key(t.esc)}</button>`;
+  if (piece.can.decide) return !inFront ? nothing : html`<button type="button" class="ok-btn is-primary" ?disabled=${!pictureOf(front).ready || early} @click=${calm(() => s.decide("approve"))}>${t.approve(piece.n)}</button><button type="button" class="ok-btn" @click=${calm(() => s.write(true))}>${field.dataset.of === piece.id && field.value ? t.resume : t.changes}</button>`;
   const waits = piece.state !== "review" ? nothing : html`<p class="cam-hint">${!piece.own ? t.waits : alone(piece.client) ? html`${t.alone} ${giving()}` : t.notMine}</p>`;
   return html`${waits}${piece.can.upload ? html`<button type="button" class="ok-btn ${piece.state === "changes" ? "is-primary" : ""}" @click=${() => s.uploading(piece)}>${t.another(piece.n + 1)}</button>` : nothing}`;
 }

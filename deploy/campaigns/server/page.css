@@ -171,7 +171,12 @@
 
 /* ── The forms ──────────────────────────────────────────────────────────── */
 .cam-dialog .ok-dialog-h > .ok-h2:last-child { margin-left: 0; overflow-wrap: anywhere; }
-.cam-dialog .ok-field + .ok-field { margin-top: var(--ok-sp-4); }
+.cam-field + .cam-field { margin-top: var(--ok-sp-4); }
+.ok .cam-dialog .cam-wrong { margin: var(--ok-sp-1) 0 0; font-size: 1rem; }
+.ok .cam-dialog .cam-wrong[hidden] { display: none; }
+.cam-dialog [aria-invalid] { border-color: var(--ok-bad); }
+/* What was asked for: a long one is read in its place, and the picture stays in sight. */
+.ok .cam-asked { max-height: 14rem; margin: 0 0 var(--ok-sp-4) !important; padding: 0; overflow-y: auto; list-style: none; }
 .cam-dialog :is(input, select) { width: 100%; }
 .cam-dialog .ok-dialog-b { overflow-wrap: anywhere; }
 /* What it sends stays in sight however long the form is. */

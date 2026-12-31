@@ -48,7 +48,9 @@ export default {
     first: "Subir una pieza", next: (n, name) => `Versión ${n} de «${name}»`, image: "Imagen", pick: "Elegir imagen", change: "Cambiar la imagen", drop: "o arrástrala aquí", reading: "Preparando la imagen…", chosen: "Así se verá",
     name: "Nombre de la pieza", example: "Cartel de Reyes", who: clientText("Cliente"), choose: clientText("Elige un cliente"), due: "Para cuándo", day: "Elige el día",
     file: "Nombre del archivo original", about: "El que hay que abrir para imprimirla o cambiarla, como cartel-reyes-v1.psd. Aquí solo se guarda su nombre.",
-    save: "Subir", sending: "Subiendo la imagen…", saving: "Guardando…", leave: "Cancelar", missing: "Elige una imagen.",
+    save: "Subir", sending: "Subiendo la imagen…", saving: "Guardando…", leave: "Cancelar",
+    // What is missing, each beside its field and all at once.
+    missing: { image: "Elige una imagen.", name: "Escribe el nombre de la pieza.", client: clientText("Elige un cliente."), due: "Elige el día.", past: "Ese día ya ha pasado.", file: "Escribe el nombre del archivo original." },
     unreadable: (name) => `Aquí no se puede abrir «${name}». Guárdala como JPG o PNG y elígela otra vez.`, heavy: "Esa imagen pesa demasiado. Guárdala más pequeña y elígela otra vez.",
     cut: "La imagen no ha llegado entera. No se ha guardado nada: prueba otra vez.", slow: "La imagen no ha llegado a tiempo. No se ha guardado nada: prueba otra vez, si puedes con mejor conexión.",
     noRoom: "No se ha guardado: queda poco sitio en el servidor. Díselo a quien administra.", wrong: "No se ha guardado. Revisa el nombre, el día y el archivo original.", invalid: "El servidor no ha aceptado esa imagen. Guárdala como JPG y elígela otra vez.",
