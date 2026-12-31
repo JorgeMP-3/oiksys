@@ -137,13 +137,14 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 - `name` is the repository, and the page shows it on each card. `twins`: the other repositories whose tool, not refused,
   has the same name or a title that looks the same. Spaces, capitals, accents, invisible signs and letters of another
   alphabet do not make two titles different.
-- `stops` and `begins`, only in an `update`: who stops having the tool if it is published, and who begins. `people` are
+- `stops` and `begins`, in an `update` and with `unfinished`: who stops having the tool if it is published, and who begins. `people` are
   the ones with a permission of their own; their `label` is `null` if they have no name that can be shown. `who` names
   that change, and is `null` if there is none.
 - `has` and `holds`, only with something `published`: who has it now, and the name of that, for withdrawing it.
+- `unfinished`, only in a `new` or an `update`: the version whose first publication [was cut](#publishing-it). Nobody has it, so `published` is `null` and `stops` is empty.
 - `withdrawn` is `{version, at, by}` while the tool is withdrawn, also in an `update`. There, `begins` is everybody who will have it.
 - `owner` is what the manifest says. It proves nothing and gives no permission, so the pages say it as «Según su archivo, responde…». `owner_before`, only in an
-  `update`: `{name, same_name}`, who made the version in use by its own file, if it is not the same name and address, and `null` if it is. Whoever administers reads both
+  `update`: `{name, same_name}`, who made the version in use, or the `unfinished` one, by its own file, if it is not the same name and address, and `null` if it is. Whoever administers reads both
   names before publishing. `same_name` is true if only the address is another. The responsible person can differ from the requester or submitter.
 - `history` is the accepted deliveries in a private, available repository, newest first. Each has `version`, `requested`, `submitted`, `owner`, `restore` (a version number), `published` (null or `{by, at}`) and `recoverable`. Unknown names and source versions are null. The collector reads the kit’s `Delivery:` JSON line on the tag commit and the responsible person from its manifest. These names are claims. The publisher comes from the authenticated registration in `tool_bundles`. A moved tag is ineligible for recovery. A reclaimed trial keeps its history. Older entries may have no attribution.
 - `reader` and `returned`, only in a `new` or an `update`: who would read why it is returned, and what was said if it was
@@ -182,10 +183,17 @@ It is not a way to look as a real person of the company.
 
 `digest` names what was opened, so a version that arrives meanwhile is not published by mistake. In one transaction, the
 role of whoever asks is read again, the version is registered, the tool is tied to its repository and the permission is
-given. The publisher prepares a checked copy before commit and switches the link afterwards. A first
-publication left between these steps can be finished by the same or a later delivery, using the original grants.
-Two concurrent requests for the same first version share its identity. The second answers `again: true`.
+given. The publisher prepares a checked copy before commit and switches the link afterwards.
+Two concurrent requests for the same first version share its identity. The last to finish answers `again: true`.
 A live version with the same number and different files is refused as `other_version`.
+
+**A first publication that was cut between these steps is in use for nobody,** and its row says `unfinished`. Only an accepted request puts something in use:
+
+- **Whatever is refused moves nothing.** The page, the permissions and the registration of the one that was cut stay as they were.
+- **The same version** is finished by whoever publishes it again. If it would go to exactly the roles of its manifest, `who` is `null`, as in any `new` one. If the
+  permissions changed since, `begins` says who will have it and `who` has to come back.
+- **A later version** takes its place, and the one that was cut is never in use: nobody published it, and it cannot be recovered. `begins` is everybody who will have it, and `who` always has to come back.
+- In both, whoever does not own the company cannot finish what gives something to those who administer: 403 `own_permissions`.
 
 - **The first version gives the permission** to the roles of its manifest, or to all with `general`. It is the permission
   of [each tool](oiksys-permisos-herramientas-v1.md), and it is in the log. As there, only an owner gives it to a role
@@ -309,8 +317,8 @@ metadata is ignored. The collector compares the whole page, including extra or m
   even if the tag moved. If the commit is unavailable, submit a new version. A lost connection to the builder is
   retried. It can never count as a match.
 
-Already published copies and grants survive upgrades. A later delivery can complete an interrupted publication
-without activating an unchecked earlier page. A successful comparison establishes reproducibility. The code
+Already published copies and grants survive upgrades. A later delivery takes the place of an interrupted publication
+without activating its page. A successful comparison establishes reproducibility. The code
 itself can still be harmful. Use invented data only and [review what it does](oiksys-caja-v1.md#known-limit).
 
 ### What the compiler can do

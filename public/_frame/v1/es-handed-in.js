@@ -26,8 +26,8 @@ export default {
   states: { new: ["Nueva", "is-accent"], update: ["Cambio", "is-info"], published: ["Publicada", "is-good"], refused: ["No se puede publicar", "is-bad"], withdrawn: ["Retirada", "is-warn"] },
   // Nobody proves who made it: that is what its file says, and it is said that way wherever the name is.
   by: (owner, version) => `Versión ${version}. Según su archivo, responde ${owner}.`,
-  otherMaker: (owner, { name, same_name: same }) => (same ? `Según su archivo, responde ${owner}, pero con otro correo que la versión que se usa ahora. Pregúntale si es suya antes de publicar.`
-    : `Según su archivo, de esta versión responde ${owner}. De la que se usa ahora responde ${name}. Pregunta a ${name} antes de publicar.`),
+  otherMaker: (owner, { name, same_name: same }, cut = null) => (same ? `Según su archivo, responde ${owner}, pero con otro correo que ${cut ? `la ${cut}, que no llegó a usarse` : "la versión que se usa ahora"}. Pregúntale si es suya antes de publicar.`
+    : `Según su archivo, de esta versión responde ${owner}. ${cut ? `De la ${cut}, que no llegó a usarse,` : "De la que se usa ahora"} responde ${name}. Pregunta a ${name} antes de publicar.`),
   history: "Historial de versiones",
   edit: "Ficha para tu agente",
   active: version => `Se usa la ${version}`,
@@ -69,6 +69,8 @@ export default {
   open: "Abrir",
   // One that was taken away, and taking it.
   withdrawn: ({ when, by }) => `${by ? `La retiró ${by}` : "Se retiró"} ${when}. Ahora no la tiene nadie.`,
+  // One whose first publication was cut half way.
+  unfinished: (version) => `La publicación de la ${version} se cortó antes de terminar. Ahora no la tiene nadie.`,
   comesBack: (who) => (who.length ? `Al publicarla ${who.length > 1 ? "volverán" : "volverá"} a tenerla ${list(who)}.` : "Aunque la publiques, nadie tiene permiso para usarla."),
   willHave: (who) => (who.length ? `Al publicarla ${who.length > 1 ? "la tendrán" : "la tendrá"} ${list(who)}.` : "Aunque la publiques, nadie tiene permiso para usarla."),
   again: "Publicar otra vez",
