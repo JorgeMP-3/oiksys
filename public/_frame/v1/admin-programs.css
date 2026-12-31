@@ -178,6 +178,9 @@
 }
 
 /* The bulk form keeps its changes together until the administrator presses Save. */
+/* Keep the space after the last row outside the scrollport padding, so Save sits at its bottom. */
+.ok-split.is-admin > .ok-panel[data-tabs]:has(> .adm-program-settings) { padding-bottom: 0; }
+.ok-panel.is-admin:has(> .adm-program-settings) > :last-child { margin-bottom: 7rem; }
 .adm-program-settings { min-width: 0; }
 .adm-program-settings .adm-program-card { align-self: stretch; padding-block: 1.25rem 0.5rem; }
 .adm-program-settings .adm-program-card > header { margin-bottom: 1rem; }
