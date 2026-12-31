@@ -73,6 +73,14 @@ def reset(db):
     # Keep sequence numbers increasing past any offset already held by a client.
 
 
+def week(db):
+    """A week without a message. The Bot API then chooses the number of the next update at random: here, a lower one."""
+    db.execute("DELETE FROM updates")
+    row = db.execute("SELECT seq FROM sqlite_sequence WHERE name='updates'").fetchone()
+    if row and row[0] > 1:
+        db.execute("UPDATE sqlite_sequence SET seq=? WHERE name='updates'", (secrets.randbelow(row[0] - 1),))
+
+
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 

@@ -2,7 +2,7 @@
 
 Marta links her Telegram once, in «Mi perfil», and chooses it for her notices. She tells her agent «dile a Luis por Telegram que el cartel está listo», reads the words and who gets them in Inicio, says yes, and Luis has the message once, with her name.
 
-**State** Being built, 31 December 2026. Against an invented Telegram only.
+**State** Joined on 31 December 2026, and used with an invented Telegram only.
 
 | Piece | What it does | Where |
 |---|---|---|
@@ -33,14 +33,15 @@ One operation, `telegram.say@1`, a [personal change](oiksys-proposals-v1.md#a-pe
 Whoever administers makes it with @BotFather and pastes its key in `/telegram/_key/`, that «Programas para agentes» leads to. The way out asks the program whose key it is, and keeps it only if it is of a bot, and if no other program is reading it (`bot_in_use`).
 
 - **The key is in the way out,** encrypted, in `/var/lib/oiksys-keys/telegram`, that no copy takes. No page, agent, portal, log, error or database has it. In the Bot API it is inside the address, so an error of the network is thrown away whole, no address is written anywhere, and an answer with the key inside counts as one that nobody understands.
-- Another key of the same bot keeps every link. Another bot ends them all: nobody has spoken to it yet.
+- Another key of the same bot keeps every link. Another bot ends them all, once its key is kept: nobody has spoken to it yet. If it cannot be kept, the bot and the links stay as they were.
+- Telegram takes some seconds to answer. Whoever does not administer any more when it does puts nothing.
 - If Telegram refuses the key, nothing goes out until there is another one, and the page says so.
 
 ## 3. How a person links theirs
 
 In «Mi perfil», «Tus avisos» → «Telegram»:
 
-1. The page asks for a code: 8 characters, good for 10 minutes and **once.** Only the last one that was asked for is good. It is in the memory of the way out and nowhere else.
+1. The page asks for a code: 8 characters, good for 10 minutes and **once.** Only the last one that was asked for is good. It is in the memory of the way out and nowhere else. Asking for another one, or undoing the link, also ends the one that is being used at that moment.
 2. «Abrir Telegram» opens the bot with it (`<name>/<bot>?start=<code>`), and the person presses «Iniciar». It can also be typed there by hand.
 3. The page says whose Telegram it is, by its name there, chooses it for their notices, and lets them undo it. In Telegram the bot says of which person of OikSys it is now, so a link that somebody else sent is seen for what it is.
 
@@ -57,7 +58,9 @@ In «Mi perfil», «Tus avisos» → «Telegram»:
 
 After five wrong codes from one conversation, its codes are not looked at for 10 minutes.
 
-**A link ends** when its person undoes it, loses `telegram · leer`, leaves the company, or has [all their agents ended](oiksys-way-out-v1.md#6-how-a-key-ends). That is asked each hour, and also before anything is sent to them. If the portal does not answer whole, nothing ends and nothing is sent. A link has the chat encrypted beside the key, so a copy brings none back.
+**A link ends** when its person undoes it, loses `telegram · leer`, leaves the company, or has [all their agents ended](oiksys-way-out-v1.md#6-how-a-key-ends). That is asked each hour, and also before anything is sent to them. If the portal does not answer whole, nothing ends and nothing is sent. A link has the chat encrypted beside the key, so a copy brings none back. The database only has a mark, to know the same Telegram again. The secret that it is made with is also beside the key: from a copy, the number of nobody comes out. A link that does not open holds no Telegram, so whoever has that one now links it.
+
+**Which messages are read.** The way out asks with `offset` only once after each group, to say what it has read, and then without a number. After a week without messages Telegram [chooses the next number at random](https://core.telegram.org/bots/api#update), and whatever is below `offset` counts as read.
 
 **Telegram says that it cannot write to them,** with a 403 (they blocked the bot, or closed that account): the link stays as `blocked`, nothing more is sent there, and «Mi perfil» says it. They unblock it and link again. A 400 is of that one message, and the link goes on.
 
@@ -65,14 +68,14 @@ After five wrong codes from one conversation, its codes are not looked at for 10
 
 One value more in `oiksys_notice_preferences`, `way`: `mail`, that is what everybody has, or `telegram`. `enabled: false` is still neither. The version before ignores it and sends mail.
 
-The page is [«Mi perfil»](#3-how-a-person-links-theirs). `GET /api/bff/v1/work-notices` gives `{"enabled": true}` as before. **With Telegram installed, and only to who has `telegram · leer`,** also `way` and `telegram`: `on`, or `off` while whoever administers has it turned off. `PUT` takes `{"enabled"}` as before, or `{"enabled": true, "way"}`. A change of `way` does not lose what was already waiting.
+The page is [«Mi perfil»](#3-how-a-person-links-theirs). `GET /api/bff/v1/work-notices` gives `{"enabled": true}` as before. **With Telegram installed, and only to who has `telegram · leer`,** also `way`, `telegram`: `on`, or `off` while whoever administers has it turned off, and `mail`: whether they have a verified address. Without one, what does not reach their Telegram goes nowhere, and «Mi perfil» says so. `PUT` takes `{"enabled"}` as before, or `{"enabled": true, "way"}`. A change of `way` does not lose what was already waiting.
 
 What sends it is [the same as by mail](oiksys-work-notices-v1.md): the same work, ten minutes, once, the same sentence and the same link, without names or words. Only the last step changes. The portal asks `POST http://gateway-telegram:8080/internal/notice` with a signed header of its own type, `oiksys.work-notices.v1+jwt`, for `telegram`, 15 seconds, with the person in `sub` and good for one call. No agent, person or tool can have one. The words are of the way out.
 
 | It answers | When | The portal |
 |---|---|---|
 | `{"sent": true}` | Telegram has it | Nothing more |
-| `{"retry": true}` | It surely did not leave, and it may later: too many requests | Tries again after 2, 5 and 15 minutes, as by mail |
+| `{"retry": true}` | It surely did not leave, and it may later: too many requests | Tries again after 2, 5 and 15 minutes. If the last one does not leave either, it goes by mail |
 | `{"mail": true}` | It surely did not leave, and it will not: not linked, blocked, no bot | Sends it by mail **now,** in that same attempt |
 | Anything else, or nothing | Nobody knows | Nothing more. It can cost one notice, never a second one |
 
@@ -84,7 +87,7 @@ While Telegram is turned off, or the person has lost the permission, their notic
 
 **The portal looks for the name** [as in any change that names somebody](oiksys-proposals-v1.md#2-consent-and-preparation): whole words are enough when they are of one person alone, and two who are called or look the same are nobody. Then it asks the way out, with their identifier or with none, whether they have linked theirs.
 
-**There is one answer for a name of nobody, for a name of two and for who has not linked their Telegram or has blocked it:** 409 `refused`, `not_linked`. So nobody learns who works in the company by asking. Each one counts as a name that did not match, and after five in ten minutes that connection gets 429 `too_many_names`. The agent is told to say that it may be any of them, and that whoever it is links theirs in «Mi perfil».
+**There is one answer for a name of nobody, for a name of two and for who has not linked their Telegram or has blocked it:** 409 `refused`, `not_linked`. So nobody learns who works in the company by asking, nor by the time that it takes: for a name of nobody the same is looked at, of whoever asks. Each one counts as a name that did not match, and after five in ten minutes that connection gets 429 `too_many_names`. The same words again for somebody who has them waiting are `already_proposed`, and that counts too, because with two names it says that they are of one person. The agent is told to say that it may be any of them, and that whoever it is links theirs in «Mi perfil».
 
 Other reasons: `not_ready` (there is no bot, or its key was refused), `sender_name` (the person who sends is called or looks the same as somebody else, so the message would not say who it is from) and `program_off`.
 
@@ -117,7 +120,7 @@ El cartel está listo
 
 - **It surely did not leave** only when it stopped before that line on the disk, or when Telegram says it itself: JSON with `"ok": false` and the HTTP status 400, 401, 403, 404 or 429. The number inside (`error_code`) is not looked at, because Telegram says that it may change. Any other thing is that nobody knows: a cut, a 500, a page of somebody in the middle, or an answer with the key inside.
 - **It is never sent again,** not even after a restart. The receipt has the part, the person, the moment and the result, no word of it, and lasts 400 days.
-- After a 429 nothing is sent before what it says in `retry_after`. A person sends 20 messages a minute at most.
+- After a 429 nothing is sent before what it says in `retry_after`, not even after a restart, and a day at most. The one of `getUpdates` only stops asking for what arrives. The page of the bot says until when. A person sends 20 messages a minute at most.
 
 ## 6. Turning it off
 
@@ -147,7 +150,7 @@ Their answers have `schema_version: "oiksys.telegram.v1"`. Those of `_key` have 
 | `GET /api/telegram/_key/me` | The same | `{program, state, account, since, bot, code, administers}`. `state` is `not_ready`, `not_linked`, `linked` or `blocked`. `account` is the name there. `code` is null, or `{until, state}` with `waiting` or `taken` (it came from a Telegram of somebody else), and never the code itself |
 | `POST …/me` `{}` | The same | A new code: `{code, open, until}`. The one before is over |
 | `DELETE …/me` | The same | Undoes the link |
-| `GET …/registration` | Whoever administers | `{program, bot, open, since, state, steps}`, with `open` the address of the bot in Telegram. `state` is `none`, `on`, `refused` or `taken` (another program is reading the same bot). Never the key |
+| `GET …/registration` | Whoever administers | `{program, bot, open, since, state, wait, steps}`, with `open` the address of the bot in Telegram. `wait` is `{messages, links}`: until when Telegram has asked not to send, or not to ask for what arrives, or null. `state` is `none`, `on`, `refused` or `taken` (another program is reading the same bot). Never the key |
 | `PUT …/registration` `{key}` | The same | Keeps it. `key_refused` (422), `bot_in_use` (409), `outside_unavailable` (503): nothing was kept |
 | `DELETE …/registration` | The same | Takes it out |
 | `POST http://gateway-telegram:8080/internal/notice` | Only the portal | Section 4 |

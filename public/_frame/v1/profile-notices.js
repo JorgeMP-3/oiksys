@@ -64,7 +64,7 @@ export function noticePreference(draw) {
   function told() {
     if (unread) return html`<span role="alert">${N.unread}</span>${press(N.retry, () => { telegram(); draw(); })}`;
     if (!mine) return html`<span role="status">${N.loading}</span>`;
-    const link = (label) => press(label, () => telegram("POST", {})), mail = current.enabled && current.way === "telegram" ? " " + N.meanwhile : "";
+    const link = (label) => press(label, () => telegram("POST", {})), mail = current.enabled && current.way === "telegram" ? " " + (current.mail === false ? N.nowhere : N.meanwhile) : "";
     if (current.telegram === "off") return html`<span>${N.closed}${mail}</span>`;
     if (mine.state === "not_ready") return html`<span>${N.not_ready}${mail}</span>${mine.administers ? html`<a class="ok-btn" href=${BOT}>${N.put}</a>` : nothing}`;
     if (given) { const at = new URL(given.open);
