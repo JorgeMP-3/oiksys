@@ -115,7 +115,7 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
     const rows = team.map(({ person, client, text, line }) => row({ sign: face(person.photo ? person : people.of({ id: person.id, display_name: person.name }), "l"), name: person.name, line,
       href: client ? clientPageOf(client, PAGES.clients, text) : null, mark: client ? clientMark(byId.get(client)) : nothing }));
     const own = [...(data.person?.photo ? [] : [row({ sign: face({ name: data.person?.name }, "l"), name: T.photo[0], line: T.photo[1], press: photo })]),
-      ...(seen.agent ? [row({ sign: html`<span class="ok-first-agent">${agentFace(null, "l")}</span>`, name: T.agent[0], line: T.agent[1], href: `${PAGES.perfil}?ver=agente` })] : []), ...repairs().map((one) => row({ ...say(one), href: one.href }))];
+      ...(seen.agent ? [row({ sign: html`<span class="ok-first-agent">${agentFace(null, "l")}</span>`, name: T.agent[0], line: T.agent[1], href: `${PAGES.perfil}?ver=agente` })] : []), ...repairs().map((one) => row({ ...say(one), line: one.id === "aviso.nombrar" ? T.repairs(arrival.ask && firstName(arrival.ask.name)) : one.context, href: one.href }))];
     return html`<section class="ok-list-area ok-turns ok-first-team" aria-labelledby="ok-turns" aria-busy="false"><header class="ok-turns-top"><h2 id="ok-turns">${rows.length ? T.team : T.you}</h2></header>
       ${trouble}${rows.length ? html`<ul class="ok-rows">${rows}</ul>` : nothing}
       ${rows.length && (own.length || notes.length) ? html`<h3 class="ok-turns-later">${T.you}</h3>` : nothing}${notes}${own.length ? html`<ul class="ok-rows">${own}</ul>` : nothing}

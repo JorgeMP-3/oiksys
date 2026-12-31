@@ -18,6 +18,8 @@ export default catalogue({
   did: (did, name, ago) => (ago === "now" ? `Acaba de ${DID[did][1]} «${name}»` : `${ago ? `${first(ago)} ${DID[did][0]}` : first(DID[did][0])} «${name}»`),
   gives: "Administra. Si te falta algo, pídeselo", askable: phrase`Puedes preguntarle por tus clientes`,
   you: "Y tú", photo: ["Pon tu foto", "Hoy te ven con tus iniciales"], agent: ["Conecta tu agente", "Lee lo que tú ves y te propone. Decides tú"],
+  /** Whoever says which account is theirs. Their own part is said by the application. */
+  repairs: (name) => (name ? `Lo arregla ${name}, que administra` : "Lo arregla quien administra"),
   calm: "Hoy no te espera nada. Lo que te pidan saldrá en esta columna.", will: "Lo que te pidan saldrá en esta columna.",
   dates: (n) => (n === 1 ? phrase`Una cita de tus clientes` : phrase`${first(n === 1 ? "una" : some(n))} citas de tus clientes`),
   known: "Lo último que sabemos de ellos", confirmed: (name, day) => (name ? `Lo confirmó ${name} ${day}` : `Se confirmó ${day}`),

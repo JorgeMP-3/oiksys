@@ -28,6 +28,8 @@
 
 /* ── Who they are going to work with ────────────────────────────────────── */
 .ok-first-team .ok-turn-see { background: none; }
+/* What an application asks to connect: its mark on a quiet square, of the size of the agent. */
+.ok-first-team .ok-turn-see > .ok-ic { box-sizing: border-box; width: 3.5rem; height: 3.5rem; padding: 0.9375rem; background: var(--ok-surface-2); }
 .ok-work .ok-first-team .ok-turn-see > .ok-face.is-l { --s: 3.75rem; }
 .ok-work .ok-first-agent .ok-agent.is-l { --s: 3.5rem; background: none; color: var(--ok-fg-2); box-shadow: inset 0 0 0 2px var(--ok-fg-3); }
 .ok-first-agent .ok-face { display: none; }
@@ -39,7 +41,7 @@
 
 /* ── What was last confirmed ────────────────────────────────────────────── */
 .ok-first-known ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.75rem; }
-.ok-first-known a { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.875rem; color: var(--ok-fg); line-height: 1.36; text-decoration: none; }
+.ok-first-known a { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.875rem; color: var(--ok-fg); font-size: 1rem; line-height: 1.36; text-decoration: none; }
 .ok-work .ok-first-known .ok-client-mark { width: 2.5rem; height: 2.5rem; font-size: 1.25rem; }
 .ok-first-known b { display: block; margin-bottom: 0.125rem; font-weight: 700; overflow-wrap: anywhere; }
 .ok-first-known b + span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow-wrap: anywhere; }
@@ -65,8 +67,9 @@
   .ok-first-name small { font-size: 1.0625rem; }
   .ok-work .ok-first-team .ok-turn-see > .ok-face.is-l { --s: 5.5rem; }
   .ok-work .ok-first-agent .ok-agent.is-l { --s: 4.875rem; }
+  .ok-first-team .ok-turn-see > .ok-ic { width: 4.875rem; height: 4.875rem; padding: 1.25rem; }
   .ok-work .ok-first-team .ok-first-foot { font-size: 1.0625rem; }
-  .ok-first-known a { font-size: 1.0625rem; }
+  .ok-first-known a { font-size: 1.125rem; }
   .ok-work .ok-first-known .ok-client-mark { width: 3rem; height: 3rem; }
 }
 /* ── A phone: two and two, with their feet in one line ──────────────────── */

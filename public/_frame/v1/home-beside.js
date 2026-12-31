@@ -7,13 +7,13 @@ import F from "./es-first-day.js";
 import PAGES from "./pages.js";
 import { worksOf } from "./application-work.js";
 import { clientPageOf, refsOf } from "./client-id.js";
-import { flat, notedBy, ofDay } from "./home-model.js";
+import { asksToRepair, flat, notedBy, ofDay } from "./home-model.js";
 import { isCompany } from "./known-topics.js";
 import { shot, wall } from "./wall.js";
 import { vars } from "./set-vars.js";
 import { shortDay } from "./work-dates.js";
 import { FIVE, firstClients, hoursOf, lineOfClient, rulerOf } from "./home-around.js";
-import { icon, plain } from "./work-controls.js";
+import { icon, plain, programIcon } from "./work-controls.js";
 
 // How many of each thing are in one look.
 const AT_ONCE = 2, APPS = 10;
@@ -81,16 +81,17 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
     const series = all.map((one) => ({ ...one, label: one.app })), now = today(), of = (at) => new Intl.DateTimeFormat("sv-SE", { timeZone: data.time_zone }).format(new Date(at));
     return html`<section class="ok-recent" aria-labelledby="ok-recent"><h2 id="ok-recent">${I.recent(all.map((one) => one.state))}</h2>${wall(all.map((one) => ({ ...one, line: I.was(one.state, shortDay(of(one.at), now)) })), { open: (key) => openPieces(series, key) })}</section>`;
   }
-  function programs() {
+  /** `begins`: in somebody's first days what an application asks to connect is not their work, and the way to the rest is there only when there is more. */
+  function programs(begins) {
     const all = [...applications, ...tools];
     if (!all.length) return nothing;
-    const lists = home.lists(), waits = (id) => flat(lists, "mine").filter((row) => row.source === "app:" + id).length;
-    return html`<section class="ok-programs" aria-labelledby="ok-programs"><h2 id="ok-programs">${I.applications}</h2><ul>${all.slice(0, APPS).map((one) => { const n = waits(one.id), line = n ? I.waiting(n) : one.out ? one.about : briefly(one.about); return html`<li><a href=${one.href} target=${one.out ? "_blank" : nothing} rel=${one.out ? "noopener" : nothing}><span class="ok-programs-sign">${icon(one.icon)}</span><span><b>${one.label}</b>${line ? html`<small ?data-address=${isAddress(line)} title=${isAddress(line) ? line : nothing}>${line}</small>` : nothing}</span></a></li>`; })}
-      <li><a href=${PAGES.all}><span class="ok-programs-sign is-all">${icon("apps")}</span><span><b>${I.all}</b><small>${I.allAbout}</small></span></a></li></ul></section>`;
+    const lists = home.lists(), waits = (id) => flat(lists, "mine").filter((row) => row.source === "app:" + id && !(begins && asksToRepair(row))).length;
+    return html`<section class="ok-programs" aria-labelledby="ok-programs"><h2 id="ok-programs">${I.applications}</h2><ul>${all.slice(0, APPS).map((one) => { const n = waits(one.id), line = n ? I.waiting(n) : !one.out ? briefly(one.about) : isAddress(one.about ?? "") ? I.apart : one.about; return html`<li><a href=${one.href} target=${one.out ? "_blank" : nothing} rel=${one.out ? "noopener" : nothing}><span class="ok-programs-sign">${programIcon(one.icon, one.label)}</span><span><b>${one.label}</b>${line ? html`<small>${line}</small>` : nothing}</span></a></li>`; })}
+      ${begins && all.length <= APPS ? nothing : html`<li><a href=${PAGES.all}><span class="ok-programs-sign is-all">${icon("apps")}</span><span><b>${I.all}</b><small>${I.allAbout}</small></span></a></li>`}</ul></section>`;
   }
   return {
     /** `first`: what somebody's first days have in the place of their clients, that lead (first-day-view.js). */
-    draw(first = null) { if (!home.state().together) return nothing; return html`${day(Boolean(first))}${first ? nothing : their(everyRow())}${recent()}${first ? first.facts() : nothing}${programs()}`; },
+    draw(first = null) { if (!home.state().together) return nothing; return html`${day(Boolean(first))}${first ? nothing : their(everyRow())}${recent()}${first ? first.facts() : nothing}${programs(Boolean(first))}`; },
     /** After the rows are in sight, and only for the clients that are: the latest work of whoever has none here. */
     follow() {
       const all = theirs();

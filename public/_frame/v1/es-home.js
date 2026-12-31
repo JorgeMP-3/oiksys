@@ -34,5 +34,5 @@ export default catalogue({
   // What there is of a client, the first that is true.
   has: { date: (day, hour) => `Cita ${day}, a las ${hour}`, late: (day) => `Una tarea venció ${day.replace(/^era para /, "")}`, piece: (n) => (n === 1 ? "Una pieza te espera" : `${first(some(n))} piezas te esperan`), other: (n) => (n === 1 ? "Una cosa te espera" : `${first(some(n))} cosas te esperan`), nothing: "Aún no tiene piezas" },
   recent: (states) => (states.length && states.every((one) => /^aprobad/i.test(one)) ? "Aprobado desde ayer" : "Hecho desde ayer"), was: (state, day) => `${state} ${day}`,
-  applications: "Aplicaciones", waiting: (n) => (n === 1 ? "Una te espera" : `${first(some(n))} te esperan`), all: "Todas las aplicaciones", allAbout: "Lo que pasa hoy en cada una",
+  applications: "Aplicaciones", waiting: (n) => (n === 1 ? "Una te espera" : `${first(some(n))} te esperan`), all: "Todas las aplicaciones", allAbout: "Lo que pasa hoy en cada una", apart: "Se abre aparte",
 });

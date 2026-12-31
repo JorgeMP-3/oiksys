@@ -31,7 +31,8 @@ for (const { name, launch, context } of browsers()) test(`the first day of someb
     assert.equal(await last.locator("a, button").count(), 0);
     assert.equal(await page.locator(".ok-first-known li").count(), 3);
     // What Tareas asks to connect does not take their first day away, and it is where it can be opened.
-    assert.equal(await page.locator('.ok-first-team a[href^="/tareas/"]').count(), 1);
+    assert.match(await page.locator('.ok-first-team li:has(a[href^="/tareas/"])').innerText(), /Tus tareas de Plane aún no están conectadas\s+Lo arregla Marta, que administra$/);
+    assert.doesNotMatch(await page.locator(".ok-programs").innerText(), /te espera|\.test|Todas las aplicaciones/);
     assert.ok(!(await page.locator(".ok-home").innerText()).includes("Tus clientes"));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     // Their photo is put from here, and closing it leaves them where they were.
