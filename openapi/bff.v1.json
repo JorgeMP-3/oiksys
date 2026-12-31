@@ -9704,10 +9704,7 @@
                       ],
                       "properties": {
                         "invited": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
+                          "type": "object",
                           "additionalProperties": false,
                           "required": [
                             "by",

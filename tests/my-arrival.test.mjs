@@ -10,14 +10,14 @@ const U = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, [OWNE
 
 async function start(t) {
   const c = await company(t, { names: { [OWNER]: "Olga", [ADMIN]: "Marta", [NEW]: "Nuria", [OTHER]: "Luis", [GUEST]: "Visita" }, guests: [GUEST], roles: { [ADMIN]: "admin" } });
-  let mails = 0;
-  /** What sending the mail of an invitation writes. */
-  const invited = async (id, by, at, action = "sent") => {
-    const invitation = U(900 + ++mails);
-    await c.db.run(`INSERT INTO invitations (id,user_id,name,email,role,actor,state,operation_id,next_attempt,created,updated,subject,plane_requested)
-      VALUES ($1,$2,'x',$3,'member',$4,'sent',$5,0,$6,$6,$7,false)`, [invitation, id, `p${mails}@example.test`, by, U(800 + mails), at, "s-" + id]);
+  const sent = new Map();
+  /** What sending the mail of an invitation writes, and sending it again. */
+  const invited = async (id, by, at) => {
+    const invitation = sent.get(id) ?? U(900 + sent.size), action = sent.has(id) ? "resent" : "sent", n = sent.size;
+    if (!sent.has(id)) await c.db.run(`INSERT INTO invitations (id,user_id,name,email,role,actor,state,operation_id,next_attempt,created,updated,subject,plane_requested)
+      VALUES ($1,$2,'x',$3,'member',$4,'sent',$5,0,$6,$6,$7,false)`, [invitation, id, `p${n}@example.test`, by, U(800 + n), at, "s-" + id]);
+    sent.set(id, invitation);
     await c.db.run("INSERT INTO invitation_audit (at,actor,invitation_id,action) VALUES ($1,$2,$3,$4)", [at, by, invitation, action]);
-    return invitation;
   };
   const read = async (id) => { const { status, body, stored } = await c.as(id, "GET", PATH); assert.deepEqual([status, stored, body.schema_version], [200, "private, no-store", "oiksys.bff-my-arrival.v1"]); return body.arrival; };
   return { ...c, invited, read };
@@ -37,7 +37,9 @@ test("each one reads their own arrival, for seven days since they came in", asyn
   await give(NEW, hotel, "clientes.leer");
   assert.deepEqual((await read(NEW)).given.map((one) => one.client), [hotel]);
   // Somebody else sees nothing of it, with their own or with a parameter.
-  assert.deepEqual(await read(OTHER), { invited: null, ask: { name: "Marta" }, given: [] });
+  await invited(OTHER, OWNER, sent);
+  assert.deepEqual(await read(OTHER), { invited: { by: giver, at: at(sent) }, ask: giver, given: [] });
+  assert.equal(await read(OWNER), null, "nobody invited them");
   assert.equal((await as(OTHER, "GET", PATH + "?id=" + NEW)).status, 400);
   assert.equal((await as(GUEST, "GET", PATH)).status, 403);
   assert.equal((await as(NEW, "POST", PATH, {})).status, 405);
@@ -55,6 +57,7 @@ test("each one reads their own arrival, for seven days since they came in", asyn
 
 test("what was not given by a person who can be named has nobody", async (t) => {
   const { db, clock, as, give, client, invited, read } = await start(t), bakery = await client("Panadería"), hotel = await client("Hotel");
+  await invited(NEW, ADMIN, clock.now);
   const { version } = (await as(OWNER, "GET", "/api/admin/permisos")).body;
   assert.equal((await as(OWNER, "PUT", "/api/admin/permisos", { version, changes: [{ kind: "rol", role: "carpentry", app: "clientes", action: "leer", clients: [bakery] }] })).status, 200);
   await db.run("INSERT INTO role_assignments VALUES ($1,'carpentry',$2,0)", [NEW, OWNER]);
@@ -65,21 +68,21 @@ test("what was not given by a person who can be named has nobody", async (t) => 
   // A name that is an address is no name. Whoever has left keeps theirs, and nobody can ask them.
   await db.run("UPDATE identities SET name='olga@example.test' WHERE user_id=$1", [OWNER]);
   assert.deepEqual(await by(), [null, null]);
-  const first = await invited(NEW, ADMIN, clock.now);
   await db.run("UPDATE identities SET name='Olga' WHERE user_id=$1", [OWNER]);
   await db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [ADMIN]);
   let arrival = await read(NEW);
   assert.deepEqual([arrival.invited.by, arrival.ask], [{ id: ADMIN, name: "Marta" }, { name: "Olga" }]);
   // Of two mails, the last. An invitation that was withdrawn does not count.
-  await invited(NEW, OWNER, clock.now, "resent");
+  await invited(NEW, OWNER, clock.now);
   arrival = await read(NEW);
   assert.deepEqual([arrival.invited.by.name, arrival.ask], ["Olga", { id: OWNER, name: "Olga" }]);
-  await db.run("UPDATE invitations SET state='cancelled' WHERE id <> $1", [first]);
-  assert.equal((await read(NEW)).invited.by.name, "Marta");
+  await db.run("UPDATE invitations SET state='cancelled'");
+  assert.equal(await read(NEW), null);
 });
 
 test("whoever was here before, or lost their sign-in and got another, is not new", async (t) => {
-  const { db, read } = await start(t), { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs"), { INSTALLATION } = await import("../src/installation.mjs");
+  const { db, clock, invited, read } = await start(t), { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs"), { INSTALLATION } = await import("../src/installation.mjs");
+  for (const id of [NEW, OTHER]) await invited(id, ADMIN, clock.now);
   // As the version before leaves it: they were seen, and nobody wrote down since when.
   await db.run("UPDATE oiksys_identities SET last_seen=1 WHERE user_id=$1", [OTHER]);
   assert.equal(await read(OTHER), null);

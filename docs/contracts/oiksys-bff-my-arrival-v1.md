@@ -11,9 +11,9 @@ has the same facts of everybody in [the log](oiksys-team-v1.md#the-log-get-apiad
   "given": [{"client": "cl_…", "by": {"id": "<uuid>", "name": "Marta"}, "at": "2026-12-31T09:04:10.000Z"}]}}
 ```
 
-- **`arrival` is `null`** when they are not new. The seven days count from the first time that they came in, not from the invitation. It is
+- **`arrival` is `null`** when they are not new, or when nobody invited them, as whoever installed the company. The seven days count from the first time that they came in, not from the invitation. It is
   written since database migration 68, so it is `null` for whoever came in before, and for whoever lost their sign-in and got another.
-- **`invited`** is who sent the last mail of their invitation, and when. `null` if nobody sent one.
+- **`invited`** is who sent the last mail of their invitation, and when.
 - **`ask`** is whoever invited them, if that person can still give access. Otherwise the first of
   [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), by its rule and with only the name. `null` when there is nobody else.
 - **`given`** has every client that they see now, by the rule of `bff.my-clients@1`, and no other: a client that was taken away is not
