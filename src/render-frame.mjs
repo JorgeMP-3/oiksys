@@ -105,7 +105,7 @@ ${doorplate(name, company)}
 <p>${esc(t.text)}</p>
 ${notices}
 <div class="ok-entry-actions">
-<a class="ok-btn is-primary is-lg" href="/auth/oidc/login" data-ok-login${ownOnly ? " autofocus" : " hidden"}>${esc(t.login)} <kbd aria-hidden="true">${esc(t.enterKey)}</kbd></a>
+<a class="ok-btn is-primary is-lg" href="/auth/oidc/login" data-ok-login${ownOnly ? "" : " hidden"}>${esc(t.login)} <kbd aria-hidden="true">${esc(t.enterKey)}</kbd></a>
 ${ownOnly ? "" : `<a class="ok-btn is-primary is-lg" href="/auth/login" data-ok-login-plane>${esc(t.loginPlane)}</a>`}
 </div>
 <p class="ok-entry-small">${esc(t.first)}</p>
