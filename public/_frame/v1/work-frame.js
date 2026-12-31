@@ -149,8 +149,9 @@ function person() {
     const list = $("ul", target);
     if (!list) return;
     if (!target.open) { list.replaceWith(list.cloneNode(false)); return; }
-    const menu = await import("./agent-menu.js");
-    if (list.isConnected && target.open) await menu.showLatest(list, read);
+    // It may be on its way when the page is left. Below it there is always the way to the whole record.
+    const menu = await import("./agent-menu.js").catch(() => null);
+    if (menu && list.isConnected && target.open) await menu.showLatest(list, read);
   }, true);
   document.addEventListener("oiksys:theme", mark);
   mark();

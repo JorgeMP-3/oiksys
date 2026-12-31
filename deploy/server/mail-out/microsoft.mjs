@@ -38,8 +38,8 @@ const query = (all) => "?" + Object.entries(all).map(([name, value]) => `$${name
 const listOf = (value) => (Array.isArray(value) ? value.filter((one) => one && typeof one === "object") : []);
 const text = (value) => (typeof value === "string" ? value : "");
 const senderOf = ({ from }) => ({ name: text(from?.emailAddress?.name), address: text(from?.emailAddress?.address) });
-function atOf({ receivedDateTime }) {
-  const at = Date.parse(receivedDateTime);
+function atOf(said, date = "receivedDateTime") {
+  const at = Date.parse(said[date]);
   if (!Number.isFinite(at)) throw new Failure("unreachable");
   return at;
 }
@@ -136,7 +136,7 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
           const said = await use(next), some = listOf(said.value);
           // One page after another with nothing in them would never end.
           looked += Math.max(some.length, 50);
-          found.push(...some.filter((one) => typeof one.id === "string" && wanted(one)).map((one) => ({ message: pick(one), at: Date.parse(one[date]) })));
+          found.push(...some.filter((one) => typeof one.id === "string" && wanted(one)).map((one) => ({ message: pick(one), at: atOf(one, date) })));
           next = typeof said["@odata.nextLink"] === "string" ? said["@odata.nextLink"] : null;
         }
         return { found: found.sort((a, b) => b.at - a.at).slice(0, most_).map(({ message }) => message), whole: !next && found.length <= most_ };
@@ -152,7 +152,7 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
           const fields = LISTED + ",sentDateTime,parentFolderId,toRecipients,ccRecipients,bccRecipients,isDraft";
           const envelope = one => ({
             id: one.id, sent: one.parentFolderId === sent.id, from: senderOf(one).address,
-            at: one.parentFolderId === sent.id ? Date.parse(one.sentDateTime) : atOf(one),
+            at: one.parentFolderId === sent.id ? atOf(one, "sentDateTime") : atOf(one),
             to: ["toRecipients", "ccRecipients", "bccRecipients"].flatMap(key => listOf(one[key]).map(to => to.emailAddress?.address)),
           });
           const candidates = [];
