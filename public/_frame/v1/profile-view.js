@@ -20,12 +20,12 @@ import { clientPageOf, refsOf } from "./client-id.js";
 import pages from "./pages.js";
 import { vars } from "./set-vars.js";
 import { face, logo, agentFace } from "./faces.js";
-import { named, saidOf } from "./agent-record.js";
+import { consulted, named, saidOf } from "./agent-record.js";
 import { recordView } from "./agent-record-view.js";
 import D from "./es-agent-record.js";
 import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile-model.js";
 import { connectHref, planeProjectCount } from "./plane-link.js";
-import { addressOf, canDo, directoryOf, keysOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
+import { addressOf, canDo, directoryOf, keysOf, placesOf, postOf, readSummary, roleMenu, untilOf, usesOf } from "./profile-rows.js";
 import { longMoment, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, doneLine, empty, icon, inHand, linkButton, plain, problemLine } from "./work-controls.js";
 
@@ -106,8 +106,8 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     if (!grants.length) return nothing;
     const reason = ({ kind, at, by }) => {
       if (kind !== "personal") return c[kind];
-      const when = longMoment(at);
-      return clientCount ? c.clientsFrom(clientCount, by, when.split(",")[0]) : c.personal(by, when);
+      const day = longMoment(at).split(",")[0];
+      return clientCount ? c.clientsFrom(clientCount, by, day) : c.personal(by, day);
     };
     const reasons = [...new Set(grants.map(cell => reason(cell.origin)))];
     if (reasons.length === 1) return html`<small>${reasons[0]}</small>`;
@@ -162,7 +162,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
   const chosen = ({ profile: own }) => (storedOf(own.value) ?? []).filter((one) => one.values.length);
   // ── What is open ──────────────────────────────────────────────────────────
   // The seven second pages all have the same way back. Keep Escape for the field being edited.
-  function panel({ title, does = nothing }, body) {
+  function panel({ title, lead, does = nothing }, body) {
     const back = event => {
       if (event.key === "Escape" && !event.defaultPrevented && !event.target.closest("input, select, textarea, video")) go(null);
     };
@@ -171,6 +171,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
         <a href=${at(null)} @click=${jump(null)}>${T.title}</a>
         <h2 class="ok-panel-title" id="ok-profile-title" tabindex="-1"><a href=${at(profile.state().open)} aria-current="page" @click=${jump(profile.state().open)}>${title}</a></h2>
       </nav>
+      ${lead ? html`<h3 class="ok-profile-statement">${lead}</h3>` : nothing}
       ${does === nothing ? nothing : html`<div class="ok-panel-do">${does}</div>`}
       ${body}
     </article>`;
@@ -191,8 +192,10 @@ export function mountProfile(place, { profile, about, data, people, who, contact
         ${select(r.role, ROLE_OPTIONS, "role")}${select(r.department, DEPARTMENT_OPTIONS, "department")}
         <div>${button({ label: now.confirmed ? r.save : r.saveFirst, type: "submit", variant: "primary", disabled: same || state.busy === "post" })}</div>
       </form>`;
-    return panel({ title: r.title }, html`
-      <p class="ok-panel-text">${now.confirmed ? r.now(roleName(now.confirmed)) : ""} ${now.pending ? asked(r.waits(labelOf(ROLE_OPTIONS, now.role))) : now.confirmed ? "" : asked(r.asks)}</p>
+    const current = now.confirmed && roleName(now.confirmed);
+    const lead = now.pending ? r.requested(labelOf(ROLE_OPTIONS, now.role)) : current ? r.now(current) : r.ask;
+    return panel({ title: r.title, lead }, html`
+      ${now.pending || !current ? html`<p class="ok-panel-text">${asked(now.pending ? r.waits(current) : r.asks)}</p>` : nothing}
       ${wrong(state, ["post"], r)}
       ${now.confirmed ? html`<details class="ok-more-of" ?open=${now.pending}><summary>${r.other}</summary>${form}</details>` : form}
       ${quiet(`${r.note}${about.local ? "" : ` ${T.posts.plane}`}`)}`);
@@ -208,12 +211,14 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     const scope = open.find(one => one.id === "clientes");
     const down = [["clients", clients], ["can", can], ["tools", can.tools]].filter(([, one]) => one?.kind === "down").map(([id]) => c.parts[id]);
     const line = one => {
-      const text = (clients.kind === "ready" && canDo(one, list.length)) || one.text || one.about;
-      const label = html`<b>${one.label}</b>${text ? html`<small>${text}</small>` : nothing}`;
-      const names = one.clients && [...one.clients.names, ...(one.clients.unnamed ? [c.unnamed(one.clients.unnamed)] : [])];
-      return html`<li>${programSign(one.id, one.label, one.icon)}
-        <div>${one.href ? html`<a href=${one.href} target=${one.out ? "_blank" : nothing} rel="noopener">${label}</a>` : label}
-          ${names?.length ? html`<details class="ok-more-of"><summary>${c.which}</summary><p>${T.list(names)}.</p></details>` : nothing}</div>
+      const uses = clients.kind === "ready" ? usesOf(one, list.length) : [{ line: one.text || one.about }];
+      const text = html`<b>${one.label}</b>`;
+      const inside = ["mcp", "context"].includes(one.id);
+      return html`<li ?data-inside=${inside}>${inside ? nothing : programSign(one.id, one.label, one.icon)}
+        <div>${one.href ? html`<a href=${one.href} target=${one.out ? "_blank" : nothing} rel="noopener">${text}</a>` : text}
+          ${uses.map(({ line, subset, names, end }) => subset ? html`<details class="ok-my-scope">
+            <summary>${line} <u>${subset}</u>${end}</summary><p>${T.list(names)}.</p>
+          </details>` : line ? html`<small>${line}</small>` : nothing)}</div>
         ${why(one)}</li>`;
     };
     const rows = items => html`<ul class="ok-my-programs is-places">${items.map(line)}</ul>`;
@@ -225,7 +230,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
             <h3>${list.length ? c.count(list.length) : clientsName}</h3>
             <div class="ok-my-reason">${list.length ? why(scope ?? {}, list.length) : c.noClients}${officeLinks(offices)}</div>
             <div class="ok-my-clients">${list.map(one => html`<a href=${clientPageOf(one.id, pages.clients)}>${logo(one)}<b>${refs.has(one.id) ? one.name + " · " + refs.get(one.id) : one.name}</b></a>`)}</div>`}
-          ${rest.length ? html`<h4>${c.open}</h4>${rows(rest)}` : nothing}
+          ${rest.length ? html`<h4>${c.inside}</h4>${rows(rest)}` : nothing}
         </section>
         <section>
           ${programs.length ? html`<h3>${c.programs(programs.length)}</h3>${rows(programs)}` : nothing}
@@ -240,7 +245,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     if (!session || session.down) return panel({ title: T.plane.title }, session ? problemLine(T.unreadLong, retry(profile.start)) : waits);
     const p = T.plane, on = session.plane_connected === true, n = planeProjectCount(session), way = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "plane")?.href;
     const does = on ? (way ? linkButton({ label: p.open, href: way, out: true, variant: "primary" }) : nothing) : session.plane_connectable ? linkButton({ label: p.connect, href: connectHref("/auth/plane/connect"), variant: "primary" }) : nothing;
-    return panel({ title: p.title, does }, html`<p class="ok-panel-text"><b>${on ? p.on(null) : p.off}</b></p><p class="ok-panel-text">${on ? (n === null ? p.unknown : n ? p.ready(n) : asked(p.none)) : p.why}</p>${!on && !session.plane_connectable ? html`<p class="ok-panel-text">${asked(p.ask)}</p>` : nothing}`);
+    return panel({ title: p.title, lead: on ? p.active : p.inactive, does }, html`<p class="ok-panel-text">${on ? (n === null ? p.unknown : n ? p.ready(n) : asked(p.none)) : p.why}</p>${!on && !session.plane_connectable ? html`<p class="ok-panel-text">${asked(p.ask)}</p>` : nothing}`);
   }
 
   // «Claves de acceso»: one press makes one, and it is shown once.
@@ -251,7 +256,9 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     const { active, old } = keysOf(keys.items), copy = async () => { ui.copied = await navigator.clipboard.writeText(secret).then(() => true, () => false); if (!ui.copied) getSelection().selectAllChildren(place.querySelector(".ok-secret code")); draw(); };
     const enter = problem?.kind === "again" ? html`<a class="ok-btn" href="/auth/oidc/login?reauth=1&next=${encodeURIComponent(location.pathname)}">${k.enter}</a>`
       : problem?.kind === "factor" && about.second ? html`<a class="ok-btn" href=${about.second}>${k.addFactor}</a>` : nothing;
-    return panel({ title: k.title, does: button({ label: k.create, variant: secret ? undefined : "primary", disabled: busy === "create", click: () => { ui.copied = false; profile.createKey(); } }) }, html`
+    // The list is paginated. Do not promise a total until the last page and any write have arrived.
+    const lead = keys.next || ["create", "withdraw"].includes(busy) ? null : k.count(active.length);
+    return panel({ title: k.title, lead, does: button({ label: k.create, variant: secret ? undefined : "primary", disabled: busy === "create", click: () => { ui.copied = false; profile.createKey(); } }) }, html`
       ${secret ? html`<section class="ok-secret" aria-label=${k.fresh}><b>${k.fresh}</b><code tabindex="0">${secret}</code><p>${k.once}</p>${button({ label: ui.copied ? k.copied : k.copy, variant: "primary", click: copy })}</section>` : html`<p class="ok-panel-text">${k.about}</p>`}
       ${wrong(state, ["create", "withdraw", "more"], k, enter)}
       ${active.length ? block(k.list, html`<ul class="ok-todos">${repeat(active, (one) => one.id, (one) => html`<li><span><b><code>${one.prefix}…</code></b><small><span>${k.until(untilOf(one.expires_at))}</span></small></span>${button({ label: k.withdraw, disabled: busy === "withdraw", click: () => profile.withdrawKey(one) })}</li>`)}</ul>`) : nothing}
@@ -263,7 +270,8 @@ export function mountProfile(place, { profile, about, data, people, who, contact
   function recordPart(state) {
     const l = D.own, { agentReads, agents } = state, known = [...(agents.connected ?? []), ...(agents.ended ?? [])], all = agentsIn(agentReads);
     const alike = twins(all, (id) => { const own = known.find((one) => one.id === id); return own ? when(own.since) : ""; });
-    return panel({ title: l.title }, html`${canConnect(state) ? nothing : html`<p class="ok-panel-text">${l.closed}</p>`}
+    const lead = agentReads.kind === "ready" ? readSummary(consulted(agentReads)) : null;
+    return panel({ title: l.title, lead }, html`${canConnect(state) ? nothing : html`<p class="ok-panel-text">${l.closed}</p>`}
       ${agentReads.kind === "loading" ? waits : agentReads.kind !== "ready" ? problemLine(l.down, retry(() => profile.readAgentReads())) : !all.length ? quiet(l.none)
         : record(agentReads, { own: { id: user()?.id, name: data.person?.name ?? "" }, apart: named(all), called: (agent) => W.agentName(quoted(agent.program), alike.get(agent.id)) })}`);
   }
@@ -338,13 +346,21 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     // Who administers prepares what each role needs, also outside OikSys.
     const { install = [], pending = [] } = (desk && about.plugins?.roles[one.id]) || {};
     const menuOf = roleMenu(one.menu, data.catalogue, W.titles.clients);
-    return panel({ title: p.title }, html`
+    const entries = data.catalogue?.flatMap(group => group.items) ?? [];
+    const programs = new Map(about.sections.filter(([key]) => key !== "clients").map(([key, name]) => [name, key]));
+    const count = [...one.full, ...one.partial.map(([name]) => name)].filter(name => programs.has(name)).length;
+    const marks = items => html`<ul class="ok-role-doors">${items.map(item => {
+      const [name, note] = Array.isArray(item) ? item : [item];
+      const entry = entries.find(app => app.label === name);
+      return html`<li>${programSign(entry?.id ?? programs.get(name), name, entry?.icon)}<span>${name}${note ? html`<small>${note}</small>` : nothing}</span></li>`;
+    })}</ul>`;
+    return panel({ title: p.title, lead: p.count(one.label, count) }, html`
       <div class="ok-fill"><label><span>${p.pick}</span><span class="ok-select"><select @change=${(event) => { ui.role = event.target.value; draw(); }}>${about.roles.map((role) => html`<option value=${role.id} .selected=${role.id === one.id}>${role.label}</option>`)}</select></span></label></div>
-      <dl class="ok-about">
-        ${menuOf.length ? html`<div><dt>${p.menu}</dt><dd>${T.list(menuOf)}</dd></div>` : nothing}
-        ${one.full.length ? html`<div><dt>${p.opens}</dt><dd>${T.list(one.full)}</dd></div>` : nothing}
-        ${one.partial.length ? html`<div><dt>${p.part}</dt><dd>${one.partial.map(([name, part]) => html`<p>${name}${part ? html`<small>${part}</small>` : nothing}</p>`)}</dd></div>` : nothing}
-        ${one.none.length ? html`<div><dt>${p.not}</dt><dd>${T.list(one.none)}</dd></div>` : nothing}
+      <dl class="ok-about ok-role-access">
+        ${menuOf.length ? html`<div><dt>${p.menu}</dt><dd>${marks(menuOf)}</dd></div>` : nothing}
+        ${one.full.length ? html`<div><dt>${p.opens}</dt><dd>${marks(one.full)}</dd></div>` : nothing}
+        ${one.partial.length ? html`<div><dt>${p.part}</dt><dd>${marks(one.partial)}</dd></div>` : nothing}
+        ${one.none.length ? html`<div><dt>${p.not}</dt><dd>${marks(one.none)}</dd></div>` : nothing}
         ${install.length || pending.length ? html`<div><dt>${p.plugins}</dt><dd>${install.length ? T.list(install) : ""}${pending.length ? html`<small>${g.soon}: ${T.list(pending)}</small>` : nothing}</dd></div>` : nothing}
       </dl>${quiet(`${p.note}${about.local ? "" : ` ${p.plane}`}`)}`);
   }
@@ -353,8 +369,11 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     const s = T.stored;
     if (state.profile.kind !== "ready") return panel({ title: s.previous }, state.profile.kind === "down" ? problemLine(T.unreadLong, retry(profile.readProfile)) : waits);
     const rows = chosen(state), forget = () => ask({ title: s.ask, text: s.text, body: (close) => askEnd(close, button({ label: s.remove, variant: "primary", click: () => { close(); ui.post = null; profile.forget(); } })) });
-    if (!state.profile.value) return panel({ title: s.previous }, quiet(s.none));
-    return panel({ title: s.previous, does: button({ label: s.remove, disabled: state.busy === "forget", click: forget }) }, html`${wrong(state, ["forget"], s)}<p class="ok-panel-text">${s.about}</p>${rows.length ? html`<dl class="ok-about">${rows.map((one) => html`<div><dt>${s.rows[one.id]}</dt><dd>${T.list(one.values)}</dd></div>`)}</dl>` : nothing}`);
+    return panel({ title: s.previous, lead: s.count(rows.length) }, !state.profile.value ? nothing : html`
+      ${wrong(state, ["forget"], s)}
+      <p class="ok-panel-text">${s.about}</p>
+      ${rows.length ? html`<dl class="ok-about">${rows.map(one => html`<div><dt>${s.rows[one.id]}</dt><dd>${T.list(one.values)}</dd></div>`)}</dl>` : nothing}
+      <div>${button({ label: s.remove, disabled: state.busy === "forget", click: forget })}</div>`);
   }
 
   const parts = { puesto: postPart, permisos: canPart, plane: planePart, claves: keysPart, registro: recordPart, puestos: postsPart, guardado: storedPart };
