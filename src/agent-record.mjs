@@ -43,14 +43,14 @@ export async function changeRows(tx, { since, person }) {
 }
 export const counted = outcome => ({ made: outcome.filter(one => one === "done" || one === "differs").length, unknown: outcome.filter(one => one === "unknown").length });
 
-const STATES = { prepared: "waiting", paused: "waiting", undone: "waiting", approved: "doing", discarded: "discarded", expired: "expired", done: "done", refused: "refused", unknown: "unknown" };
+const STATES = { prepared: "waiting", paused: "waiting", undone: "waiting", asked: "waiting", approved: "doing", discarded: "discarded", expired: "expired", done: "done", refused: "refused", unknown: "unknown" };
 /** Each change with its last yes and what is known of it now. What the portal has not written down yet, because it was off, is said as it will be. */
 export function folded(rows, now) {
   const all = new Map();
   for (const { proposal_id: id, event, at, ...row } of rows) {
     const one = all.get(id) ?? { id, ...row, prepared: at, yes: null };
     // An event that this version does not know is not a change that was done, nor one that was not.
-    all.set(id, Object.assign(one, { state: STATES[event] ?? "unknown", at, ...(event === "approved" ? { yes: at } : event === "undone" ? { yes: null } : {}) }));
+    all.set(id, Object.assign(one, { state: STATES[event] ?? "unknown", at, ...(event === "approved" ? { yes: at } : event === "undone" || event === "asked" ? { yes: null } : {}) }));
   }
   for (const one of all.values()) {
     const ends = one.prepared + DAY;

@@ -57,7 +57,7 @@ export const keyOwner = appId => {
   return installed?.outside && installed.keyOf;
 };
 /** Whether it keeps the mailboxes of the people: only that one is told which address is of whom. */
-const keepsMail = appId => keyOwner(appId) === "persona" && "correo" in INSTALLED.get(appId).manifest.servidor;
+export const keepsMail = appId => keyOwner(appId) === "persona" && "correo" in INSTALLED.get(appId).manifest.servidor;
 // An application of the installation only counts for the roles it admits.
 const admits = (appId, role) => !INSTALLED.has(appId) || INSTALLED.get(appId).roles.includes(role);
 const projectOwners = async handle => new Map((await handle.query("SELECT project_id::text AS project, client_id FROM oiksys_plane_owners")).map(row => [row.project, row.client_id]));

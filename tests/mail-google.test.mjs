@@ -28,7 +28,7 @@ async function world(t, { look, share, sends = true, ...more } = {}) {
   one.open = (key, work, more = {}) => one.gmail.open({ account: there.mail.marta, key, time: TIME, registration: one.registration, ...more }, work);
   /** What an agent would be given: every letter found, read. */
   one.letters = (key, ask, more) => one.open(key, async ({ search, read }) => { const { refs, complete } = await search({ days: 30, most: 10, ...ask }), all = []; for (const ref of refs) all.push(await read(ref)); return { complete, all }; }, more);
-  one.send = (key, message, beforeData = async () => {}) => one.gmail.send({ key, time: TIME, registration: one.registration, message, beforeData });
+  one.send = (key, message, beforeData = async () => {}, answer = null) => one.gmail.send({ key, time: TIME, registration: one.registration, message, beforeData, answer });
   return one;
 }
 const MESSAGE = { to: "luis@panaderia-sol.example", subject: "Re: El cartel de Reyes", text: "Hola, Luis:\n\nEl viernes lo tienes. ñ €", thread: { conversation: "t-poster" } };
@@ -239,19 +239,23 @@ test("a Google that asks its person before an agent reads: the agent does not wa
   await failsWith(one.letters(key, { who: "Luis" }), "not_allowed");
 });
 
-test("an approved reply goes out once, and with a question of Google nothing goes out and nobody answers it", async (t) => {
+test("an approved reply goes out once, and with a question of Google nothing goes out until it is answered", async (t) => {
   const one = await world(t), { there, mail } = one, key = await one.keyOf("send", mail.marta), marks = [];
   await one.send(key, null);
   assert.deepEqual([there.calls, there.sent], [[], []], "without a letter it only signs in");
   there.policy.send = "ask";
-  await failsWith(one.send(key, MESSAGE), "needs_confirmation", { undone: true });
-  assert.deepEqual([there.calls.map(({ choice }) => choice), there.saved.size, there.sent], [[null], 0, []], "only its person answers Google");
+  const { question, again } = await one.send(key, MESSAGE);
+  assert.deepEqual([question.choices.map(({ id, denies = false }) => [id, denies]), typeof again, there.calls.map(({ choice }) => choice), there.saved.size, there.sent],
+    [[["ALLOW_ONCE", false], ["ALLOW_TOOL_ALWAYS", false], ["DENY_ONCE", true]], "string", [null], 0, []], "only its person answers Google");
+  // The answer is for the letter that Google asked about: for another one it asks again.
+  assert.ok((await one.send(key, { ...MESSAGE, text: "Another" }, undefined, { again, choice: "ALLOW_ONCE" })).question);
+  assert.deepEqual(there.sent, []);
   there.policy.send = "allow";
   await one.send(key, MESSAGE, async () => marks.push(there.calls.length));
-  assert.deepEqual([marks, there.calls.length], [[1], 2], "what is irreversible was written before the call");
+  assert.deepEqual([marks, there.calls.length], [[2], 3], "what is irreversible was written before the call");
   assert.deepEqual(there.sent, [{ account: mail.marta, to: [MESSAGE.to], subject: MESSAGE.subject, body: MESSAGE.text, replyThreadId: "t-poster" }], "what she read, letter for letter, in its conversation");
   await one.send(key, { ...MESSAGE, thread: undefined });
-  assert.deepEqual([there.sent.length, there.calls.length, "replyThreadId" in there.sent[1]], [2, 3, false]);
+  assert.deepEqual([there.sent.length, there.calls.length, "replyThreadId" in there.sent[1]], [2, 4, false]);
   const read = await one.keyOf("read", mail.marta);
   assert.equal((await one.letters(read, { who: "Luis" })).all.find(({ message }) => message === "m-poster").answered, true, "and the letter that it answered says so");
 });

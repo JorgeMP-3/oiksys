@@ -6,7 +6,7 @@ import { Failure } from "./failure.mjs";
 export const VERSION = "2026-07-28";
 const MOST = 2 * 1024 * 1024, ABOUT = "io.modelcontextprotocol/", FIELD = "approval_choice";
 /** What a person can answer to Google. Any other choice that comes is not shown. */
-export const CHOICES = ["ALLOW_ONCE", "ALLOW_RESOURCE_ALWAYS", "ALLOW_OWNER_ALWAYS", "ALLOW_AUDIENCE_ALWAYS", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"];
+export const DENY = "DENY_ONCE", CHOICES = ["ALLOW_ONCE", "ALLOW_RESOURCE_ALWAYS", "ALLOW_OWNER_ALWAYS", "ALLOW_AUDIENCE_ALWAYS", "ALLOW_TOOL_ALWAYS", DENY];
 
 const no = (code, more) => { throw new Failure(code, more); };
 /** Why the door refused a call that it understood. `undone`: Google says that it did nothing with it. Without its own words for programs, only two of its sentences are known. */

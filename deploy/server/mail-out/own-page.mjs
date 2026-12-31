@@ -7,7 +7,7 @@ import { signIns } from "./sign-in.mjs";
 
 const PRINTED = /^[\x21-\x7e]{1,512}$/, LINES = 12;
 /** What a provider wrote, to be read by its person: lines of text and nothing else. */
-const wordsOf = (text) => String(text).split(/\r?\n/).map((one) => lineOf(one, 300)).filter(Boolean).slice(0, LINES).join("\n");
+export const wordsOf = (text) => String(text).split(/\r?\n/).map((one) => lineOf(one, 300)).filter(Boolean).slice(0, LINES).join("\n");
 const WHY = { reconnect: [409, "sign_in_over"], registration_expired: [409, "registration_expired"], not_allowed: [409, "not_allowed"], try_later: [503, "try_later"] };
 
 /**

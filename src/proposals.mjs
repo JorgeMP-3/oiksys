@@ -8,14 +8,15 @@ import { mayPropose, version } from "./app-reads.mjs";
 import { claimed } from "./characters.mjs";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
 import { letterNow, WRITE } from "./first-letter.mjs";
-import { LETTERS, REPLY } from "./mail-reply.mjs";
+import { LETTERS, questionOf, REPLY } from "./mail-reply.mjs";
 import { corrected, ownWords, sealed, textOf, titleOf } from "./own-words.mjs";
 import { personalOf, wordsOf } from "./personal-change.mjs";
+import { keepsMail } from "./permissions.mjs";
 import { personCalled } from "./person-called.mjs";
 import { photosOf } from "./photos.mjs";
 import { UUID } from "./roles.mjs";
 
-const PREPARE = "/internal/proposals/v1/prepare", OWN = "/api/bff/v1/proposals";
+const PREPARE = "/internal/proposals/v1/prepare", MAIL_GONE = "/internal/proposals/v1/mail-gone", OWN = "/api/bff/v1/proposals";
 const DAY = 86_400_000, WEEK = 7 * DAY;
 // How many can wait for the same person, and how many can be prepared in a day: of all their agents, and of each one. A whole morning of work fits, and an
 // agent gone mad does not fill Inicio. What a program refuses says something of what is there, so of that there are fewer (`refused`).
@@ -123,6 +124,8 @@ export class Proposals {
   #working = new Map();
   #timer = null;
   #closed = false;
+  // When each mailbox was disconnected, by its person and its address: what was being prepared from it then is not kept.
+  #gone = new Map();
 
   /** `reads`: who may ask and how a program is called (app-reads.mjs). `hold`: how long after a yes it begins. */
   constructor(reads, { hold = HOLD } = {}) {
@@ -240,6 +243,29 @@ export class Proposals {
     await tx.run("UPDATE oiksys_proposals SET subject=NULL WHERE id = ANY($1)", [ids]);
     await tx.run("UPDATE oiksys_proposal_parts SET body=NULL, shown=NULL, seals=NULL, people=NULL WHERE proposal_id = ANY($1)", [ids]);
   }
+  /**
+   * The mailbox `address` of this person is not connected any more (oiksys-mail-v1.md, «Google»): of what was prepared from it until `at` nothing is kept, whether it waits, it is over or its yes has not begun.
+   * Gives how many are leaving right now: they end first, and whoever asked asks again. The log stays, that has no word of them.
+   */
+  async mailGone({ person_id: person, address, at }) {
+    this.#gone.set(person + " " + address, this.now());
+    return this.db.tx(async tx => {
+      await this.permissions.lock(tx);
+      const rows = (await tx.query(`SELECT l.*, p.id AS part, p.shown FROM oiksys_proposals l JOIN oiksys_proposal_parts p ON p.proposal_id=l.id
+        WHERE l.person_id=$1 AND l.operation = ANY($2) AND l.made<=$3 AND p.shown IS NOT NULL ORDER BY l.made FOR UPDATE OF l`, [person, [REPLY, WRITE], at])).filter(row => { const { reply, letter } = JSON.parse(row.shown); return (reply ?? letter)?.from === address; });
+      const over = [];
+      for (const row of rows) {
+        // As when a yes is taken back: a part belongs to whoever takes it first.
+        if (row.result === "approved" && !(await tx.query("UPDATE oiksys_proposal_parts SET next=NULL WHERE id=$1 AND state='waiting' AND tries=0 RETURNING 1", [row.part])).length) continue;
+        over.push(row.id);
+        if (!["prepared", "approved"].includes(row.result)) continue;
+        await tx.run("UPDATE oiksys_proposals SET result='expired' WHERE id=$1", [row.id]);
+        await this.record(tx, row, "expired");
+      }
+      if (over.length) await this.#forget(tx, over);
+      return { left: rows.length - over.length };
+    });
+  }
   /** What nobody can decide any more, and the words of what ended a week ago. */
   async clean(tx, person = null) {
     const now = this.now(), over = await tx.query(`UPDATE oiksys_proposals p SET result='expired' WHERE result='prepared' AND ($1::text IS NULL OR person_id=$1)
@@ -298,6 +324,7 @@ export class Proposals {
     if (!op) hidden();
     if (this.#preparing.has(person)) fail(429, "proposal_limit", { reason: "one_at_a_time" });
     this.#preparing.add(person);
+    const began = this.now();
     try {
       const { active } = await this.connection(given), named = new Map(), asked = [], id = randomUUID();
       let input, digest, grant, programVersion, people = [], nobody = 0, between = null, who = null;
@@ -373,11 +400,13 @@ export class Proposals {
         hidden();
       }
       if (personal) digest = personal.digest(op, answer.parts[0], input);
+      const mailbox = (answer.parts[0].reply ?? answer.parts[0].letter)?.from;
       const { one, active: current } = await this.connection(given);
       return await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         await this.reads.current(tx, call);
         await this.withinLimit(tx, given, current, digest);
+        if (mailbox && this.#gone.get(person + " " + mailbox) >= began) hidden();
         // A part needs its own client, and the ones where nothing is done and something is read: without them there is nothing to compare with.
         const does = new Set(answer.parts.map(part => part.client.id)), needs = client => JSON.stringify(kept.filter(one => one.id === client || !does.has(one.id)));
         const things = answer.parts.reduce((all, part) => all + part.items.length, 0);
@@ -431,7 +460,10 @@ export class Proposals {
     }
     const lost = [...texts.values()].some(words => words?.letter?.why === "client");
     // Whoever receives it reads this name, so it is part of what is said yes to. With `own_name` the provider writes the one that it has, which is not known here.
-    if (waits) for (const words of texts.values()) for (const mail of [words?.reply, words?.letter]) { if (mail && mail.why !== "client") mail.name = mail.own_name ? null : await this.#nameOf(tx, row.person_id); delete mail?.own_name; }
+    for (const words of texts.values()) for (const mail of [words?.reply, words?.letter]) if (mail) {
+      if (waits && mail.why !== "client") mail.name = mail.own_name ? null : await this.#nameOf(tx, row.person_id);
+      delete mail.own_name;
+    }
     // Who each name is here, for their photo: only whoever is of the team now, that anybody of the team already sees.
     const faces = await this.#faces(tx, [...texts.values()].flatMap(words => words?.items?.flatMap(item => item.people ?? []) ?? []));
     const itemOf = ({ people, who, ...item }) => ({ ...item, who: who.map((name, n) => ({ name, ...faces.get(people?.[n]) ?? { id: null, photo: null } })) });
@@ -444,6 +476,8 @@ export class Proposals {
         if (words?.reply && !words.reply.received_at) words.reply = { ...words.reply, received_at: null, ready: false };
         return { client: client ? { id: client.id, name: client.name } : null, things: part.things, items: words?.items?.map(itemOf) ?? null, text: words?.text ?? null, without: words?.without ?? null,
           ...(words?.reply ? { reply: words.reply } : {}), ...(words?.message ? { message: words.message } : {}), ...(words?.letter ? { letter: words.letter } : {}),
+          // What the provider asks before it leaves. Once it is answered, what they chose.
+          ...(!words?.question || row.result === "ended" ? {} : waits ? { question: { ...words.question, answer: undefined } } : words.question.answer ? { answer: { from: words.question.from, ...words.question.answer } } : {}),
           ...(waits ? {} : { state: part.state, made: outcome ? madeOf(outcome) : 0, outcome, reason: part.reason }) };
       }) };
     // The name of the piece was read in one client. Without that one, it is not said.
@@ -472,11 +506,11 @@ export class Proposals {
     }) };
   }
   async decide(person, input) {
-    const approve = input?.decision === "approve";
-    const editing = approve && Object.hasOwn(input, "text"), everybody = editing && Object.hasOwn(input, "everybody"), titled = editing && Object.hasOwn(input, "subject");
-    exactly(input, approve ? ["id", "decision", "seen", ...editing ? ["text"] : [], ...everybody ? ["everybody"] : [], ...titled ? ["subject"] : []] : ["id", "decision"]);
+    const answers = input?.decision === "answer", approve = answers || input?.decision === "approve";
+    const editing = approve && !answers && Object.hasOwn(input, "text"), everybody = editing && Object.hasOwn(input, "everybody"), titled = editing && Object.hasOwn(input, "subject");
+    exactly(input, answers ? ["id", "decision", "seen", "choice"] : approve ? ["id", "decision", "seen", ...editing ? ["text"] : [], ...everybody ? ["everybody"] : [], ...titled ? ["subject"] : []] : ["id", "decision"]);
     if (everybody && input.everybody !== true) invalid();
-    if (typeof input.id !== "string" || !UUID.test(input.id) || !["approve", "undo", "discard", "read"].includes(input.decision)) invalid();
+    if (typeof input.id !== "string" || !UUID.test(input.id) || !["approve", "answer", "undo", "discard", "read"].includes(input.decision)) invalid();
     const [found] = await this.db.query("SELECT * FROM oiksys_proposals WHERE id=$1 AND person_id=$2", [input.id, person]);
     if (!found) hidden();
     const active = approve ? (await this.connection(identity(found))).active : null;
@@ -510,21 +544,27 @@ export class Proposals {
       }
       // Their yes is for what was on the screen, and only for that.
       const shown = await this.view(tx, active, row) ?? hidden();
-      if (shown.seen !== input.seen) fail(409, "changed");
+      // While a provider asks, only that is answered: the letter is the one that they have already said yes to.
+      const { question } = shown.parts[0];
+      if (shown.seen !== input.seen || Boolean(question) !== answers) fail(409, "changed");
       const op = this.reads.actions.get(row.operation), personal = personalOf(op);
       if (personal) {
         const [part] = await tx.query("SELECT shown, seals FROM oiksys_proposal_parts WHERE proposal_id=$1", [row.id]);
-        const [seal] = JSON.parse(part.seals);
+        const [seal] = JSON.parse(part.seals), was = JSON.parse(part.shown), keep = (words, more) => tx.run("UPDATE oiksys_proposal_parts SET shown=$2, seals=$3 WHERE proposal_id=$1", [row.id, JSON.stringify({ ...was, ...words }), JSON.stringify([{ ...seal, ...more }])]);
         personal.approve(op, shown.parts[0], seal);
-        const text = wordsOf(op, shown.parts[0], input.text, everybody);
-        if (titled !== Boolean(personal.subject)) invalid();
-        const subject = titled ? personal.subject(input.subject) : undefined;
-        if (titled) await tx.run("UPDATE oiksys_proposals SET subject=$2 WHERE id=$1", [row.id, subject]);
-        // `own`: these words are still the ones that the agent prepared, and it can be told them (agent-home.mjs). Once its person has changed any, never again.
-        const was = JSON.parse(part.shown), own = (row.decided === null || was.own === true) && text === was.text && (!titled || subject === row.subject);
-        // The text and the yes commit together. Undo leaves this exact text on the screen.
-        await tx.run("UPDATE oiksys_proposal_parts SET shown=$2, seals=$3 WHERE proposal_id=$1",
-          [row.id, JSON.stringify({ ...was, text, own }), JSON.stringify([{ ...seal, text, ...(titled ? { subject } : {}) }])]);
+        if (answers) {
+          const { id: choice, label, denies } = question.choices.find(({ id }) => id === input.choice) ?? invalid();
+          await keep({ question: { ...question, answer: { label, denies } } }, { answer: { question: question.id, choice } });
+        } else {
+          const text = wordsOf(op, shown.parts[0], input.text, everybody);
+          if (titled !== Boolean(personal.subject)) invalid();
+          const subject = titled ? personal.subject(input.subject) : undefined;
+          if (titled) await tx.run("UPDATE oiksys_proposals SET subject=$2 WHERE id=$1", [row.id, subject]);
+          // `own`: these words are still the ones that the agent prepared, and it can be told them (agent-home.mjs). Once its person has changed any, never again.
+          const own = (row.decided === null || was.own === true) && text === was.text && (!titled || subject === row.subject);
+          // The text and the yes commit together. Undo leaves this exact text on the screen.
+          await keep({ text, own }, { text, ...(titled ? { subject } : {}) });
+        }
       } else if (editing) {
         const most = ownWords(op);
         // Both or neither. A page of before does not let them be corrected, and then they are as they were read.
@@ -620,6 +660,9 @@ export class Proposals {
     const outcome = status === 200 ? outcomeOf(body, part.things) : null, made = outcome && madeOf(outcome);
     if (outcome && body.done === true && made === part.things) return this.#end(row, { ...part, outcome: JSON.stringify(outcome) }, "done", null);
     const code = REASON.test(body?.error?.code ?? "") ? body.error.code : null;
+    // The yes comes back with the question, and what was said yes to cannot be corrected any more.
+    const question = personal && outcome?.[0] === "none" && body.done === false ? questionOf(body.question) : null;
+    if (question) return this.#asked(row, part, question);
     if (personal && outcome?.[0] === "unknown") return this.#end(row, { ...part, outcome: JSON.stringify(outcome) }, "stopped", "interrupted");
     if (personal && status === 403) {
       // The program asked who this is before anything left, and the answer was no: what was lost meanwhile is what its person reads.
@@ -638,6 +681,15 @@ export class Proposals {
     // Something was lost meanwhile, and the next look at the permissions says what. If nothing was, it is not asked for ever.
     if ([403, 404].includes(status) && part.tries >= REFUSALS) return this.#stop(row, part, "refused");
     return later("unavailable");
+  }
+  /** The provider asks its person something before it does it, and nothing was done: it waits for them again. */
+  async #asked(row, part, question) {
+    await this.db.tx(async tx => {
+      const [back] = await tx.query("UPDATE oiksys_proposal_parts SET next=NULL, tries=0, reason=NULL, shown=$2 WHERE id=$1 AND state='waiting' RETURNING 1", [part.id, JSON.stringify({ ...JSON.parse(part.shown), question })]);
+      if (!back) return;
+      await tx.run("UPDATE oiksys_proposals SET result='prepared' WHERE id=$1 AND result='approved'", [row.id]);
+      await this.record(tx, row, "asked");
+    });
   }
   /** Asks the program with a pass that is only good for this part and until its answer has been read. */
   async #ask(row, part, { op, needs, programVersion }, what, body) {
@@ -717,3 +769,10 @@ export async function handleList(store, { method, search, person, body }) {
 
 export const createListService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:propose", most: 32_768,
   routes: path => path === PREPARE && (body => (store ? store.prepare(connected(body, "operation", "input")) : hidden())) });
+/** Only the way out of the mail says that a mailbox was disconnected, with the credential of its application. */
+export const createMailGoneService = ({ store, ...door }) => agentDoor({ ...door, allows: ({ name, apps }) => keepsMail(name) && apps.includes(name), most: 4096,
+  routes: path => path === MAIL_GONE && (body => {
+    exactly(body, ["person_id", "address", "at"]);
+    if (!text(body.person_id, 100) || !text(body.address, 254) || !Number.isSafeInteger(body.at)) invalid();
+    return store ? store.mailGone(body) : { left: 0 };
+  }) });

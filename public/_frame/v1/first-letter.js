@@ -6,7 +6,7 @@ import { face } from "./faces.js";
 import { sender } from "./mail-reply.js";
 
 export function firstLetter(list, words, changes, disabled) {
-  const [{ letter, text }] = list.parts, { contact, wrote, to, why } = letter, waits = list.state === "prepared", edit = waits && letter.ready && !why;
+  const [{ letter, text, question }] = list.parts, { contact, wrote, to, why } = letter, waits = list.state === "prepared", edit = waits && letter.ready && !why && !question;
   // The subject is one line, and all of it is in sight before the yes: its box grows as the one of the words, and what is pasted in several lines is one.
   const retitle = ({ target }) => { if (/[\r\n]/.test(target.value)) target.value = target.value.replace(/\s*[\r\n]+\s*/g, " "); changes.retitle(list, target.value); }, oneLine = event => { if (event.key === "Enter" && !event.isComposing) event.preventDefault(); };
   // Of a client that they do not see any more nothing is left here.

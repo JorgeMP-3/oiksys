@@ -34,6 +34,7 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     CREATE TABLE IF NOT EXISTS rounds (one INTEGER PRIMARY KEY CHECK (one = 1), at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS connected_with (connection TEXT PRIMARY KEY REFERENCES connections ON DELETE CASCADE, provider TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS allowed (provider TEXT PRIMARY KEY, yes INTEGER NOT NULL CHECK (yes IN (0, 1)), person TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS gone (n INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT NOT NULL, address TEXT NOT NULL, at INTEGER NOT NULL);
     BEGIN IMMEDIATE;
     DROP VIEW IF EXISTS people;
     CREATE VIEW people AS SELECT m.address AS email, c.since AS since, c.state AS state FROM connections c JOIN mailboxes m ON m.id = c.mailbox WHERE c.does = 'read';
@@ -144,8 +145,13 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
       if (!one.shared && one.does === "read") this.disable(one.person);
       rmSync(join(folder, one.id), { force: true });
       settle();
-      if (one.shared || one.does === "send") run("DELETE FROM connections WHERE id = ?", one.id); else run("DELETE FROM mailboxes WHERE id = ?", one.mailbox);
+      if (one.shared || one.does === "send") return run("DELETE FROM connections WHERE id = ?", one.id);
+      // What was prepared from it is in the portal, which hears of it afterwards (mail-out.mjs): both in one step, so that no cut leaves it there.
+      return together(() => { run("DELETE FROM mailboxes WHERE id = ?", one.mailbox); run("INSERT INTO gone (person, address, at) VALUES (?, ?, ?)", one.person, one.address, now()); });
     },
+    /** The mailboxes of a person that are not connected any more, until the portal has deleted what was prepared from them (`told`). */
+    gone: () => all("SELECT * FROM gone ORDER BY n"),
+    told: (n) => run("DELETE FROM gone WHERE n = ?", n),
     forget: (mailbox) => run("DELETE FROM mailboxes WHERE id = ?", mailbox),
     /** Whether the people may choose this provider: what whoever administers said last or, until then, whether it came with the installation. */
     allowed: ({ id, accepted = false }) => { const [said] = all("SELECT yes FROM allowed WHERE provider = ?", id); return said ? said.yes === 1 : accepted; },

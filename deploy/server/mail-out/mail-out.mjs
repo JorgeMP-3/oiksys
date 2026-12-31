@@ -1,11 +1,11 @@
 // The way out of the mail (docs/contracts/oiksys-mail-v1.md): the only program that signs in to the mailboxes of the company, each one in the provider that its
 // person chose by its name, among the ones that whoever administers allows (providers.mjs). It keeps their keys and gives them to nobody. It is apart from the way out of the other programs (oiksys.way-out.v1), whose
 // keys go in a header and whose routes have a project. Nothing of a letter, a key or an error of the outside goes to the output.
-import { createCipheriv, createDecipheriv, createHmac, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, createPublicKey, hkdfSync, randomBytes, randomUUID, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Failure } from "./failure.mjs";
 import { holds } from "./letter.mjs";
-import { ownPages } from "./own-page.mjs";
+import { ownPages, wordsOf } from "./own-page.mjs";
 import { OWN, stampOf } from "./providers.mjs";
 
 class Refused extends Error { constructor(status, code, more) { super(code); Object.assign(this, { status, code, more }); } }
@@ -19,7 +19,7 @@ const line = value => typeof value === "string" && value.trim() !== "" && value.
 export const READS = "mail.written-by@1", REPLY = "mail.reply@1", WRITE = "mail.write@1";
 /** How far back an agent reads, and how many letters each time. The person is told both. */
 export const DAYS = 90, MOST = 10;
-const TIMES = { portal: 3000, connect: 10_000, read: 9000 }, MINUTE = 60_000, PER_MINUTE = 20, AT_ONCE = 8, WAITING = 32;
+const TIMES = { portal: 3000, connect: 10_000, read: 9000, leaving: 20_000 }, MINUTE = 60_000, PER_MINUTE = 20, AT_ONCE = 8, WAITING = 32, MANY = 200;
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
 const FILES = ["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name, TYPES[name.split(".").at(-1)], readFileSync(new URL(name, import.meta.url), "utf8")]);
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -72,8 +72,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (pass.exp * 1000 <= now()) no(401, "expired");
     return { ...pass, token };
   }
-  async function portal(route, headers) {
-    const response = await fetch(base + route, { headers, signal: AbortSignal.timeout(wait.portal) }).catch(() => no(503, "unavailable"));
+  async function portal(route, headers, body) {
+    const response = await fetch(base + route, { ...(body ? { method: "POST", body: JSON.stringify(body) } : {}), headers: { ...headers, ...(body ? { "content-type": "application/json" } : {}) }, signal: AbortSignal.timeout(wait.portal) }).catch(() => no(503, "unavailable"));
     if (!response.ok) {
       await response.body?.cancel();
       // With the pass of a person it is about them. With the credential of the application, it is that nobody could answer.
@@ -109,6 +109,14 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       return false;
     } catch { return true; }
   });
+  let telling = Promise.resolve();
+  /** The portal deletes what was prepared from each mailbox that is not connected any more, however it ended. What it cannot do now, or is leaving at this moment, is asked for again: in a while, and at each round. */
+  const tell = () => telling = telling.then(async () => {
+    for (const { n, person: person_id, address, at } of keep.gone()) try {
+      const { left } = await portal("proposals/v1/mail-gone", { authorization }, { person_id, address, at });
+      if (left === 0) keep.told(n); else setTimeout(tell, wait.leaving).unref();
+    } catch { /* it is still written down */ }
+  });
   /** The own mailbox of a person, once it is known that nothing has ended since they connected it. */
   function alive(id, generation) {
     const one = keep.own(id);
@@ -126,6 +134,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       // A cut while it was being taken off. One that is not in this version is only not used: nobody has said that it ends.
       else if (known.has(one.provider) && !open(one.provider)) end(one, "provider_off");
     });
+    await tell();
     keep.tidy();
     keep.rounded();
   }
@@ -256,6 +265,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const visible = { from: one.address, to, ...from };
     return { one, preview: { ...visible, ...naming(one), stamp: createHmac("sha256", hide).update(JSON.stringify(["first", one.id, visible])).digest("hex"), send: sendingFrom(pass.sub, one, generation)?.id ?? null } };
   }
+  /** What a provider asked before sending a letter, until its person answers it: once, and for that letter from that connection. It is not on the disk: after a restart it is over. */
+  const questions = new Map();
   // Once an outside submission is possible, an interrupted request can only look up its receipt.
   function result(pass) {
     const status = keep.outcome(pass.approved_part, pass.sub);
@@ -283,11 +294,14 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
         || outgoing?.id !== preview.send || outgoing.mailbox !== one.mailbox || outgoing.generation !== generation || shown(outgoing).state !== "connected") no(409, "changed");
       return outgoing;
     };
-    const outgoing = same(), key = keep.keyOf(outgoing), messageId = "<" + part + "@" + one.address.split("@")[1] + ">";
+    const outgoing = same(), { answer = null } = seal, before = questions.get(part);
+    questions.delete(part);
+    if (answer && !(before?.id === answer.question && before.outgoing === outgoing.id && before.choices.includes(answer.choice))) no(409, "question_over");
+    const key = keep.keyOf(outgoing), messageId = "<" + part + "@" + one.address.split("@")[1] + ">";
     if (!key || holds(key)(seal.text) || subject && holds(key)(subject)) no(409, answers ? "cannot_reply" : "has_key");
     try {
       const may = () => { try { return Boolean(same()); } catch { return false; } };
-      await room(() => provider.send({ account: one.address, key, time: wait.read, signal: closed, may, registration: registrationOf(provider), message: { from: preview.from, name: typeof approval.name === "string" ? approval.name : null, to: preview.to, subject: subject ?? preview.subject, thread, messageId, text: seal.text },
+      const asked = await room(() => provider.send({ account: one.address, key, time: wait.read, signal: closed, may, registration: registrationOf(provider), message: { from: preview.from, name: typeof approval.name === "string" ? approval.name : null, to: preview.to, subject: subject ?? preview.subject, thread, messageId, text: seal.text }, answer: answer && { again: before.again, choice: answer.choice },
         beforeData: async () => {
           const fresh = await live(pass);
           if (fresh.agents_generation !== generation || JSON.stringify(fresh.approval) !== JSON.stringify(approval) || closed.aborted) no(403, "forbidden");
@@ -296,6 +310,14 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
           if (answers && unseen(answerTo(pass.sub, one, letter))) no(409, "answered");
           if (!keep.claim(part, pass.sub, messageId, answers ? markOf(one, letter) : null)) no(409, "already_asked");
         } }));
+      if (asked?.question) {
+        // Nothing has left. Its person reads it in Inicio, beside the letter.
+        keep.release(part);
+        const id = randomUUID(), { title, text, choices } = asked.question;
+        if (questions.size >= MANY) questions.delete(questions.keys().next().value);
+        questions.set(part, { id, outgoing: outgoing.id, again: asked.again, choices: choices.map((each) => each.id) });
+        return { done: false, items: ["none"], status: null, question: { id, from: provider.name, title: wordsOf(title), text: wordsOf(text), choices: choices.map(({ id: which, label, denies = false }) => ({ id: which, label: wordsOf(label), denies })) } };
+      }
       keep.accepted(part);
     } catch (error) {
       // The provider says that it did nothing: only it can take the receipt back.
@@ -306,8 +328,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       if (error.code === "reconnect" && keep.sending(pass.sub)?.id === outgoing.id) keep.refused(outgoing);
       if (error instanceof Refused) throw error;
       // It was disconnected, or its provider taken off, while it waited: the key did not leave.
-      if (!["reconnect", "address_refused"].includes(error.code)) same();
-      no(409, ["reconnect", "address_refused"].includes(error.code) ? error.code : "unavailable");
+      if (!["reconnect", "address_refused", "denied"].includes(error.code)) same();
+      no(409, ["reconnect", "address_refused", "denied"].includes(error.code) ? error.code : "unavailable");
     }
     return result(pass);
   }
@@ -538,7 +560,10 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     let out;
     res.on("close", () => closed.abort());
     try {
-      if (route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`)) out = await keyPage(req, route);
+      if (route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`)) {
+        // Whoever has just disconnected a mailbox finds in Inicio that what was prepared from it is not there any more.
+        try { out = await keyPage(req, route); } finally { if (!["GET", "HEAD"].includes(req.method) && keep.gone().length) await tell(); }
+      }
       else if (req.url === "/reply" && ["GET", "POST"].includes(req.method)) out = json(200, await letter(req, closed.signal));
       else if (req.url === "/letters" && req.method === "GET") out = json(200, await letters(req, closed.signal));
       // The installer looks for this answer after a change (oiksys.way-out.v1): nobody without a pass is let in.

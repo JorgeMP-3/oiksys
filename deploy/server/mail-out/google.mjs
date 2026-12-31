@@ -1,7 +1,7 @@
 // The mail of Google: a company with Workspace, or an account that only signs in with the page of Google (docs/contracts/oiksys-mail-v1.md, «Google»). It is a provider as the ones of
 // a password (providers.mjs), with a page of its own. It reads and sends by the door that Google has made for agents, with four of its actions and no other.
 import { Failure } from "./failure.mjs";
-import { doorOf } from "./google-door.mjs";
+import { DENY, doorOf } from "./google-door.mjs";
 import { askedOf, isFrom, lineOf, readable } from "./letter.mjs";
 import { pageOf } from "./sign-in.mjs";
 
@@ -151,16 +151,20 @@ export function google({ id = "google", name = "Google", sends, accepted = false
       }
       return null;
     },
-    /** Without a letter it only signs in. Google writes who sends it and its identifier: it takes neither from us. */
-    send: sends ? async ({ key, time, signal, registration, may, message, beforeData }) => {
+    /**
+     * Without a letter it only signs in. Google writes who sends it and its identifier: it takes neither from us.
+     * If Google wants to ask its person first, nothing has left, and it gives what it asks: `{ question, again }`. `answer`, `{ again, choice }`, what they chose of the question before, for the same letter.
+     */
+    send: sends ? async ({ key, time, signal, registration, may, message, beforeData, answer = null }) => {
       const stop = until(time, signal), { access } = await page.renew({ registration, key, what: "send", signal: stop, may });
       if (!message) return;
       const values = { to: [message.to], subject: message.subject, body: message.text, ...(message.thread ? { replyThreadId: message.thread.conversation } : {}) };
       // This call may send it already: whether Google asks is of the company, and is not known before.
       await beforeData();
-      const { said, asks } = await call("send_message", values, { access, signal: stop, may });
-      // Only its person answers Google, and nobody has shown them its question. Nothing has left.
-      if (asks) throw new Failure("needs_confirmation", { undone: true });
+      const { said, asks } = await call("send_message", values, { access, signal: stop, may, language: "es", answer: answer && { state: answer.again, choice: answer.choice } })
+        .catch((error) => { throw answer?.choice === DENY && error.undone ? Object.assign(Error("denied"), { code: "denied", undone: true }) : error; });
+      // Only its person answers Google, and with any of the choices that it gives.
+      if (asks) return { question: { title: asks.title, text: asks.text, choices: asks.choices.map((one) => (one.id === DENY ? { ...one, denies: true } : one)) }, again: asks.state };
       if (typeof said.id !== "string" || !said.id) throw new Failure("unreachable");
     } : null,
   };

@@ -129,15 +129,18 @@ export function changesView({ changes, me = null, timeZone, close }) {
   /** The reply to a letter, a new one and the message for a program of outside are written here, so they stay on paper. */
   function letter(row, { waits, held, doing, off, wrong, does, closes, where }) {
     const { list } = row, { state, all, leaves, parts: [part] } = list, { message } = part, first_ = part.letter, kind = message ? messageKind(message) : first_ ? letterKind(first_) : kindOf(list.operation), gone = waits && first_?.why, blocked = gone || (part.reply ?? first_)?.ready === false, calls = waits && !off && message ? callsIn(message, changes.draft(list)) : [], quiet = (label, decision) => button({ label, variant: "quiet", disabled: doing, click: press(does(decision)) }), first = (label, decision, disabled = doing) => button({ label: doing ? T.busy : label, variant: "primary", disabled, click: press(does(decision)) });
-    return html`<article class="ok-panel is-changes" data-state=${state} aria-labelledby="ok-panel-title" @keydown=${closes}>
+    const { question, answer } = part, denies = question?.choices.some((one) => one.denies);
+    const answers = (one, n) => button({ label: doing ? T.busy : one.label, variant: n ? one.denies ? "quiet" : undefined : "primary", disabled: doing || off, click: press(() => changes.decide(row, "answer", one.id)) });
+    return html`<article class="ok-panel is-changes" data-state=${state} ?data-asks=${question !== null} aria-labelledby="ok-panel-title" @keydown=${closes}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
       ${waits ? html`<p class="ok-meta">${row.proposal.program} · ${momentOf(row.at, Date.now(), timeZone)}</p>` : nothing}
-      <div role="status">${gone ? html`<p class="ok-alert is-warn"><span>${kind.why[gone]}</span></p>` : waits ? nothing : state === "ended" && !list.good ? html`<p class="ok-alert is-warn"><span>${replyResult(part, kind)}</span></p>` : html`<p class="ok-panel-text">${held ? `${T.held}. ${T.soon}` : state === "approved" ? `${kind.doing()} ${T.alone}` : replyResult(part, kind)}</p>`}</div>
+      <div role="status">${gone ? html`<p class="ok-alert is-warn"><span>${kind.why[gone]}</span></p>` : waits ? question ? html`<p class="ok-panel-text">${T.question.before(question.from)}</p>` : nothing : answer && (held || answer.denies && state === "approved") ? html`<p class="ok-panel-text">${T.question.said(answer.from, answer.label)}${answer.denies ? "" : ` ${T.soon}`}</p>` : state === "ended" && !list.good ? html`<p class="ok-alert is-warn"><span>${replyResult(part, kind)}</span></p>` : html`<p class="ok-panel-text">${held ? `${T.held}. ${T.soon}` : state === "approved" ? `${kind.doing()} ${T.alone}` : replyResult(part, kind)}</p>`}</div>
+      ${question ? html`<section class="ok-mail-asks" aria-labelledby="ok-mail-asks"><h3 id="ok-mail-asks"><bdi>${question.title || T.question.title(question.from)}</bdi></h3>${question.text.split("\n").filter(Boolean).map((one) => html`<p><bdi>${one}</bdi></p>`)}</section>` : nothing}
       ${(message ? outsideMessage : first_ ? firstLetter : mailReply)(list, kind, changes, doing || off)}
       ${state === "approved" && !held ? wrong : html`<footer class="ok-change-foot">
-        ${waits && !gone ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : blocked ? kind.offline(part.reply ?? first_) : kind.will(all, where)}</p>` : nothing}
-        <div class="ok-known-do">${wrong}${calls.length ? html`<p class="ok-alert is-warn" role="alert"><span>${kind.calls(calls)}</span></p>` : nothing}${held ? quiet(T.undo, "undo") : waits ? html`${blocked ? nothing : first(kind.yes(all, calls.length > 0), "approve", doing || off)}${quiet(T.discard, "discard")}` : first(T.understood, "read")}</div>
+        ${waits && !gone ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : blocked ? kind.offline(part.reply ?? first_) : question ? T.question.how : kind.will(all, where)}</p>` : nothing}
+        <div class="ok-known-do">${wrong}${calls.length ? html`<p class="ok-alert is-warn" role="alert"><span>${kind.calls(calls)}</span></p>` : nothing}${held ? quiet(T.undo, "undo") : waits ? html`${blocked ? nothing : question ? question.choices.map(answers) : first(kind.yes(all, calls.length > 0), "approve", doing || off)}${denies && !blocked && !off ? nothing : quiet(T.discard, "discard")}` : first(T.understood, "read")}</div>
       </footer>`}
     </article>`;
   }
@@ -145,7 +148,9 @@ export function changesView({ changes, me = null, timeZone, close }) {
   let last = null;
   const front = () => {
     const state = document.querySelector(".ok-panel.is-changes")?.dataset.state ?? null;
-    if (last === "prepared" && state === "approved") document.querySelector(".ok-panel.is-changes .ok-panel-title").focus();
+    const title = document.querySelector(".ok-panel.is-changes .ok-panel-title"), here = () => document.activeElement === document.body || title.closest(".ok-panel").contains(document.activeElement);
+    // The question comes some seconds after the yes, where they were, and never takes them away from something else.
+    if (last === "prepared" && state === "approved" || last === "approved" && title?.closest("[data-asks]") && here()) title.focus();
     last = state;
   };
   return { panel, follow: () => { front(); changes.follow(); } };

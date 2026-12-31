@@ -1,10 +1,10 @@
 // The whole path with the mail of Google, in the real portal: an agent reads what Luis wrote, its person allows the sending apart, and the answer that they approve in Inicio goes out once
 // (docs/contracts/oiksys-mail-v1.md, «Google»). Somebody else of the same company goes on with their password.
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { companyWithMail, registerGoogle } from "../test-support/company-with-mail.mjs";
-import { ANSWER, mailAgency, PHOTOS, writingAgency } from "../test-support/mail-agency.mjs";
+import { ANSWER, LIST, mailAgency, PHOTOS, writingAgency } from "../test-support/mail-agency.mjs";
 
 const start = await companyWithMail({ after }), KEY = "/api/buzon/_key/";
 
@@ -12,7 +12,7 @@ const withGoogle = async (t, agencyOf = mailAgency) => {
   let there;
   const agency = await agencyOf(t, async (options) => { const company = await start({ ...options, google: true }); there = company.google; return company; }), { owner, member, mail } = agency;
   await registerGoogle(owner.api);
-  // This company told Google not to ask when an agent sends.
+  // This company told Google not to ask when an agent sends, until a test says otherwise.
   there.policy.send = "allow";
   const sign = async (use, who = member) => {
     const { stamp } = (await who.api(KEY + "me")).body.providers.find(({ id }) => id === "google");
@@ -25,7 +25,20 @@ const withGoogle = async (t, agencyOf = mailAgency) => {
   const poster = async () => (await agency.read()).find((one) => one.written_outside.subject === "El cartel de Reyes");
   /** Prepares an answer to Luis and gives how it waits in Inicio. */
   const waiting = async (text = ANSWER) => { const { status, body } = await agency.prepare({ ref: (await poster()).id, text }); assert.equal(status, 200, JSON.stringify(body)); return (await agency.list()).find((one) => one.state === "prepared"); };
-  return { ...agency, there, sign, poster, waiting };
+  /** The yes to the letter, and how it comes back with what Google asks before it leaves. */
+  const asked = async (one, text) => {
+    assert.equal((await agency.approve(one, text)).status, 200);
+    for (let n = 0; n < 120; n++) {
+      const row = (await agency.list()).find(({ id }) => id === one.id);
+      if (row?.parts[0].question) return row;
+      assert.notEqual(row?.state, "ended", JSON.stringify(row));
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    throw Error("Google did not ask");
+  };
+  const answer = (row, label, who = member) => who.api(LIST, "POST", { id: row.id, decision: "answer", seen: row.seen, choice: row.parts[0].question.choices.find((one) => one.label === label)?.id ?? label });
+  const sends = () => there.calls.filter(({ name }) => name === "send_message").map(({ choice }) => choice);
+  return { ...agency, there, sign, poster, waiting, asked, answer, sends };
 };
 
 test("Marta reads by Google, allows the sending apart, and one yes sends one answer, while somebody else goes on with a password", async (t) => {
@@ -83,10 +96,6 @@ test("what Google did not do ends as not sent, and what nobody knows is never se
   let one = await waiting("First");
   assert.equal((await approve(one, "First")).status, 200);
   assert.deepEqual([(await result(one.id)).outcome, there.sent.length, keep.outcome(await partOf(one), member.id)], [["none"], 0, null], "its administrator does not let agents: the receipt is taken back");
-  there.policy.send = "ask";
-  one = await waiting("Asked");
-  assert.equal((await approve(one, "Asked")).status, 200);
-  assert.deepEqual([(await result(one.id)).outcome, there.sent.length, there.calls.at(-1).choice, keep.outcome(await partOf(one), member.id)], [["none"], 0, null, null], "nobody answers Google in her place");
   there.policy.send = "allow";
   there.faults.send_message = "cut";
   one = await waiting("Second");
@@ -95,4 +104,43 @@ test("what Google did not do ends as not sent, and what nobody knows is never se
   const calls = there.calls.filter(({ name }) => name === "send_message").length;
   assert.equal((await approve(one, "Second")).status, 404);
   assert.equal(there.calls.filter(({ name }) => name === "send_message").length, calls);
+});
+
+test("Google asks before it leaves and she says yes in its words: it goes out once, and with an answer that lasts the next ones need only the yes in Inicio", async (t) => {
+  const { there, owner, db, sign, waiting, asked, answer, sends, approve, result, list, member, keep } = await withGoogle(t), TEXT = "El viernes lo tienes.";
+  await sign("send");
+  there.policy.send = "ask";
+  const one = await waiting(), row = await asked(one, TEXT), [{ question, text, reply }] = row.parts;
+  assert.deepEqual([row.state, text, reply.to, question.from, question.title, question.choices.map(({ label, denies }) => [label, denies])],
+    ["prepared", TEXT, "luis@panaderia-sol.example", "Google", "¿Permitir que OikSys use send_message?", [["Permitir una vez", false], ["Permitir siempre esta herramienta", false], ["No permitir", true]]], "with every choice that Google gives");
+  assert.match(question.text, /El cartel de Reyes.*\n?.*luis@panaderia-sol\.example/s);
+  const [{ id: part }] = await db.query("SELECT id FROM oiksys_proposal_parts WHERE proposal_id=$1", [one.id]);
+  assert.deepEqual([there.sent, sends(), keep.outcome(part, member.id)], [[], [null], null], "nothing has left, and nobody answered in her place");
+  // Between the question and the answer nothing changes: not another text, nor the yes of before, nor another person, nor a choice that Google does not give.
+  assert.deepEqual([(await approve(row, "Otra cosa")).status, (await approve(one, TEXT)).status, (await answer(row, "Permitir una vez", owner)).status, (await answer(row, "ALLOW_OWNER_ALWAYS")).status], [409, 409, 404, 400]);
+  assert.deepEqual((await Promise.all([answer(row, "Permitir siempre esta herramienta"), answer(row, "Permitir siempre esta herramienta")])).map(({ status }) => status).sort(), [200, 404]);
+  assert.deepEqual((await list()).find(({ id }) => id === one.id).parts[0].answer, { from: "Google", label: "Permitir siempre esta herramienta", denies: false });
+  assert.deepEqual((await result(one.id)).outcome, ["done"]);
+  assert.equal((await answer(row, "Permitir una vez")).status, 404);
+  assert.deepEqual([there.sent.map(({ to, body }) => [to, body]), sends()], [[[["luis@panaderia-sol.example"], TEXT]], [null, "ALLOW_TOOL_ALWAYS"]]);
+  const next = await waiting("Y otra cosa.");
+  assert.equal((await approve(next, "Y otra cosa.")).status, 200);
+  assert.deepEqual([(await result(next.id)).outcome, there.sent.length], [["done"], 2]);
+  // An answer to a question that is not there any more, as after a restart, sends nothing, and says so.
+  there.saved.clear();
+  const late = await asked(await waiting("Tarde."), "Tarde."), [{ shown }] = await db.query("SELECT shown FROM oiksys_proposal_parts WHERE proposal_id=$1", [late.id]), was = JSON.parse(shown);
+  await db.run("UPDATE oiksys_proposal_parts SET shown=$2 WHERE proposal_id=$1", [late.id, JSON.stringify({ ...was, question: { ...was.question, id: randomUUID() } })]);
+  assert.equal((await answer((await list()).find(({ id }) => id === late.id), "Permitir una vez")).status, 200);
+  const { outcome, reason } = await result(late.id);
+  assert.deepEqual([outcome, reason, there.sent.length, there.wrong], [["none"], "question_over", 2, undefined]);
+});
+
+test("Google asks before it leaves and she says no: nothing goes out, and it says so", async (t) => {
+  const { there, sign, waiting, asked, answer, sends, result } = await withGoogle(t);
+  await sign("send");
+  there.policy.send = "ask";
+  const row = await asked(await waiting("Mejor no."), "Mejor no.");
+  assert.equal((await answer(row, "No permitir")).status, 200);
+  const { outcome, reason } = await result(row.id);
+  assert.deepEqual([outcome, reason, there.sent, sends()], [["none"], "denied", [], [null, "DENY_ONCE"]], "Google hears it too");
 });

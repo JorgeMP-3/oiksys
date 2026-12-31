@@ -11,8 +11,9 @@ export function replyResult(part, words) {
 export const sender = (words, { name, from }) => html`${words.from} ${name ? html`<bdi>${name}</bdi> · ` : nothing}<bdi dir="ltr">${from}</bdi>`;
 
 export function mailReply(list, words, changes, disabled) {
-  const [{ reply, text }] = list.parts;
-  const edit = list.state === "prepared" && reply.ready;
+  const [{ reply, text, question }] = list.parts;
+  // What the provider asks about is what was said yes to, and it is not corrected any more.
+  const edit = list.state === "prepared" && reply.ready && !question;
   return html`<section class="ok-mail-reply">
     ${list.state === "prepared" && reply.answered ? html`<p class="ok-alert is-warn"><span>${words.answered[reply.answered](reply.answered_on)}</span></p>` : nothing}
     ${reply.received ? html`<p>${words.received} <time datetime=${reply.received_at} title=${reply.received}>${reply.received}</time></p>` : nothing}

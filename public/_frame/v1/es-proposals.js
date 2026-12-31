@@ -11,6 +11,8 @@ const called = (name, other) => (name ? `«${name}»` : other);
 
 // What each change is called. One that is not here has the last ones: any program can declare its own.
 // `title(name, clients, n, people)`: the clients and the people by their names. `outcomes`: what became of each thing, and what to do about it.
+// How a letter ended if the provider of the mailbox asked its person before it left.
+const ASKED = { denied: "Has respondido que no a la pregunta de tu correo.", question_over: "La pregunta de tu correo ya no valía. Pide a tu agente que lo prepare otra vez." };
 const KINDS = {
   // `each`: one thing in each part, so the ones of a client are one list, and each one says what became of it.
   "plane-tasks.finish": {
@@ -65,7 +67,7 @@ const KINDS = {
     part: () => "No se ha enviado la respuesta.",
     unknown: "No sabemos si salió. No se volverá a enviar. Compruébalo en tu correo.",
     changed: "El mensaje o la conexión del buzón han cambiado.", access: "Ya no tienes acceso o tu agente se ha desconectado.",
-    stopped: "Comprueba la conexión en Buzón.", why: { address_refused: "Tu servidor de correo no acepta esa dirección." },
+    stopped: "Comprueba la conexión en Buzón.", why: { address_refused: "Tu servidor de correo no acepta esa dirección.", ...ASKED },
   },
   "appointments.move": {
     app: "Citas", icon: "calendar", label: "Cambio de cita propuesto", title: (when) => when ? `Mover la cita ${when}` : "Mover una cita",
@@ -172,7 +174,7 @@ export const letterKind = ({ to, contact, wrote, why }) => ({
     address_refused: contact ? "Tu servidor de correo no acepta esa dirección. Compruébala en la ficha." : "Tu servidor de correo no acepta esa dirección.",
     has_key: "Llevaba dentro la clave de tu buzón. Quítala y pídelo otra vez.",
     reconnect: "Tu correo ha rechazado la clave. Conéctalo otra vez en Buzón.", unavailable: "Tu servidor de correo no responde. Pídelo otra vez más tarde.",
-    program_off: "La empresa ha desactivado Buzón para los agentes.",
+    program_off: "La empresa ha desactivado Buzón para los agentes.", ...ASKED,
   },
 });
 // Without the letter in front, as when what stopped it is told, nobody is named.
@@ -197,6 +199,9 @@ export default catalogue({
   },
   // The company can turn a program off for every agent. What was prepared is seen, and nobody can say yes to it.
   off: { label: (program) => `${program ?? "Programa"} desactivado para agentes`, note: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes. Queda pendiente hasta que caduque.` },
+  // The provider of a mailbox asks its person before a letter of an agent leaves. What it asks, and the answers, come in its words.
+  question: { label: (name) => `${name} te pregunta`, before: (name) => `Aún no se ha enviado. ${name} te pregunta antes.`, title: (name) => `${name} pregunta`,
+    said: (name, label) => `A ${name} le has respondido «${label}».`, how: "Si lo permites, saldrá una sola vez, tal como lo has aprobado. Si no respondes, caducará sin enviarse." },
   // The yes is already kept. For a few seconds nothing begins, and it can be taken back.
   held: "Has dicho que sí", soon: "Empieza dentro de un momento.", heldNote: "Aún no se ha tocado nada.", undo: "Deshacer",
   alone: "Puedes cerrar OikSys: sigue sin ti, y aquí verás cómo ha acabado.",

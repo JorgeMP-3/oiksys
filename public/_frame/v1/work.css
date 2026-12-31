@@ -630,6 +630,10 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-mail-reply { display: grid; gap: 0.5rem; overflow-wrap: anywhere; min-width: 0; }
 /* The yes and the no of a list of changes are always in sight, however long it is: what they do goes with them where there is room for both. On a phone
    there is no bar at the bottom while something is open. */
+/* What the provider of a mailbox asks before a letter leaves: it goes before the letter, on its own ground. */
+.ok-mail-asks { display: grid; gap: 0.5rem; padding: 1rem 1.25rem; background: var(--ok-surface-2); overflow-wrap: anywhere; font-size: 1rem; }
+.ok-mail-asks > h3 { margin: 0; font-size: 1.125rem; }
+.ok-mail-asks > p { margin: 0; }
 .ok-change-foot { display: contents; }
 .ok-apart { background: none; color: inherit; font-weight: 650; text-decoration: underline 2px var(--ok-accent); text-underline-offset: 0.2em; }
 .ok-panel:has(> .ok-change-foot) { padding-bottom: 0; }

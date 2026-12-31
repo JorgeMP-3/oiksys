@@ -132,7 +132,7 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
 function sending(state, { name: whom, page }, address) {
   const s = t.sending, active = state === "connected", available = ["not_connected", "reconnect"].includes(state);
   return el("div", { class: "mail-send" }, el("h2", { class: "ok-h2" }, active ? s.connected : s.waiting),
-    el("p", {}, active ? s.connectedNote : page && available ? t.there.send(whom) : page && state === "unavailable" ? t.there.unsent(whom) : s[state] ?? s.unavailable),
+    el("p", {}, active ? s.connectedNote : page && available ? t.there.send(whom) : s[state] ?? s.unavailable),
     active ? button(s.disconnect, () => press("send", "DELETE", null, s.gone), "is-quiet")
       : available && button(s.connect, () => (page ? leave("send", "send", { address, name: whom }) : press("send", "PUT", null, s.ready, whom))));
 }
@@ -140,9 +140,15 @@ function sending(state, { name: whom, page }, address) {
 function mine(me, first) {
   const { name, page, asks, stopped } = me.provider ?? {};
   const form = (more) => (me.providers.length ? connecting({ url: "me", id: "mine", address: me.address ?? me.suggested ?? "", providers: me.providers, chosen: me.provider?.id, label: t.address, steps: me.steps, more }) : el("div", {}, el("p", {}, me.administers ? t.noProviderYet : t.noProvider), more));
-  const cut = () => button(t.disconnect, () => press("me", "DELETE", null, page ? t.there.gone(name) : t.gone, name, null, page ? t.there.still(name) : undefined));
-  if (me.state !== "connected") return el("section", {}, me.state === "reconnect" ? alert(t.lost) : el("p", { class: "mail-state" }, el("b", {}, t.none)), el("p", {}, t.why), form(me.state === "reconnect" && cut()));
-  const other = button((page ? t.there : t).change(me.providers.length > 1), () => { part.replaceChildren(form(button(t.cancel, () => { tried.delete("mine"); load(); }, "is-quiet"))); (part.querySelector("input:checked") ?? part.querySelector("input, button"))?.focus(); });
+  // What goes with it is read before the press that does it.
+  const changing = () => el("p", { class: "ok-meta" }, t.another);
+  const cut = () => {
+    const ask = button(t.disconnect, () => { ask.replaceWith(box); box.focus(); }), box = el("div", { class: "mail-asks", role: "group", tabindex: "-1", "aria-label": t.disconnect }, el("p", {}, t.also), el("div", { class: "mail-do" },
+      button(t.cut, () => press("me", "DELETE", null, page ? t.there.gone(name) : t.gone, name, null, page ? t.there.still(name) : undefined)), button(t.cancel, () => { box.replaceWith(ask); ask.focus(); }, "is-quiet")));
+    return ask;
+  };
+  if (me.state !== "connected") return el("section", {}, me.state === "reconnect" ? alert(t.lost) : el("p", { class: "mail-state" }, el("b", {}, t.none)), el("p", {}, t.why), form(me.state === "reconnect" && cut()), me.state === "reconnect" && changing());
+  const other = button((page ? t.there : t).change(me.providers.length > 1), () => { part.replaceChildren(form(button(t.cancel, () => { tried.delete("mine"); load(); }, "is-quiet")), changing()); (part.querySelector("input:checked") ?? part.querySelector("input, button"))?.focus(); });
   const part = el("section", {}, el("p", { class: "mail-state" }, el("b", {}, t.connected(me.address))), el("p", { class: "ok-meta" }, `${t.at(name)} ${(page ? t.there : t).until(me.until)}`),
     stopped && alert(t.there.stopped(name)), asks ? asking("question", name, first) : el("p", { class: "mail-ask" }, t.ask, el("b", {}, t.example)), el("p", {}, t.allow), el("div", { class: "mail-do" }, el("a", { class: asks ? "ok-btn" : "ok-btn is-primary", href: AGENT }, t.agent), other, cut()), sending(me.send, me.provider, me.address));
   return part;

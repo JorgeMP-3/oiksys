@@ -59,7 +59,7 @@ import { AgentSearch } from "./agent-search.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { homePortal } from "./home-portal.mjs";
 import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from "./agents.mjs";
-import { Proposals, createListService, handleList, listRoute } from "./proposals.mjs";
+import { Proposals, createListService, createMailGoneService, handleList, listRoute } from "./proposals.mjs";
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { CARD_BODY, ClientCards, cardRoute, handleCard } from "./client-card.mjs";
@@ -255,6 +255,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // A list of changes of any program that declares them (oiksys.proposals.v1).
   const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold }) : null;
   const listService = createListService({ store: changes, services: config.permissions?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
+  const mailGoneService = createMailGoneService({ store: changes, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   // Finish the upgrades to membership, client lists and read consent before answering anyone.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open())
@@ -1028,6 +1030,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (await permissionsService(req, res)) return;
     if (await appReadService(req, res)) return;
     if (await listService(req, res)) return;
+    if (await mailGoneService(req, res)) return;
     if (await contextService(req, res)) return;
     if (await requestsService(req, res)) return;
     if (await proposedTextsService(req, res)) return;
