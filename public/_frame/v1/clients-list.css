@@ -3,7 +3,8 @@
 .ok-work[data-ok-current="clients"] { --directory-width: min(40.75rem, 46vw); }
 .ok-work:has(.is-directory) { --ok-topbar-cols: var(--directory-width) minmax(0, 1fr); --ok-topbar-ground: var(--ok-hero); --ok-topbar-me-ground: var(--ok-surface); }
 .ok-work .is-clients:has(.is-directory) { display: block; min-width: 0; }
-.ok-work .ok-list-area.is-directory { padding: 0; container-type: normal; }
+/* Leave the extra space for a confirmation in work.css when there is one. */
+.ok-list-area.is-directory { padding: 0; container-type: normal; }
 .ok-directory-figures { container: ok-list / inline-size; }
 .is-directory { --height: calc(100dvh - var(--ok-topbar-h, var(--ok-head)) - var(--ok-strip, 0px)); --pad: var(--ok-topbar-pad, 2.25rem); --soft: var(--ok-surface-2); --side: var(--ok-surface); background: var(--side); font: 400 1.0625rem / 1.3 var(--ok-font); overflow-wrap: anywhere; }
 [data-ok-mode="dark"] .is-directory { --soft: var(--ok-bg); }
