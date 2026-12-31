@@ -36,7 +36,8 @@ test("only the exact visible document, its text and whether it was cut", async t
     assert.equal((await get()).status, "unreachable");
   }
   assert.doesNotMatch(lines.join(" "), /lino|private|Lumbre/);
-  doc("only this");
+  const attempts = [];
+  chat.before = name => attempts.push(name);
   const file = { id: "1", title };
   fault("search_files", { files: [{ ...file, title: title + " extra" }] });
   assert.equal((await get()).status, "no_match");
@@ -44,7 +45,7 @@ test("only the exact visible document, its text and whether it was cut", async t
   assert.equal((await get()).status, "several");
   fault("search_files", { files: [file], nextPageToken: "again" });
   assert.equal((await get()).status, "several");
-  assert.deepEqual(chat.calls.at(-1)[2], { fileId: "brief" });
+  assert.equal(attempts.includes("read_file_content"), false);
   delete chat.faults.search_files;
   await read(mine, "L'été");
   assert.equal(chat.calls.at(-1)[2].query, "title = 'L\\'été'");
