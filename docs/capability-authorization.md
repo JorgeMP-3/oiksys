@@ -66,6 +66,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | Operation | Check | Proved in |
 |---|---|---|
 | `GET /api/bff/v1/my-permissions`, `GET /api/bff/v1/my-tools`, `GET /api/bff/v1/my-pieces` | **Own data** | scope |
+| `GET /api/bff/v1/my-name`, `GET /api/bff/v1/my-team` | **Own data**: their own name, and the names of whoever writes or confirms what is known of a client that they read. Whoever administers gets the whole team, as in Administración | scope, `my-team` |
 | `GET /api/bff/v1/my-clients` | **Own data**: the active clients the person reaches through `clientes · leer`, `anuncios · leer`, `crm · leer` or the project of the client in Plane. It grants nothing: each module checks again | scope, `my-clients`, `without-plane` |
 | `GET /api/bff/v1/clientes` | **Team**, and only the clients of `anuncios · leer` | scope |
 | `GET /api/bff/v1/administrators` | **Team**. Ten names at most, nothing else | `administrators` |
@@ -117,6 +118,7 @@ All need **service**. The scopes are written in the private file of `OIKSYS_PERM
 | `POST /internal/app-reads/v1/list` | Only `mcp` with `apps:read`. Only operations permitted now for that connection | `app-reads` |
 | `POST /internal/proposals/v1/prepare` | Only `mcp` with `apps:propose`, a write connection, the consent for that change, and its person with every permission that its card asks for in each client that is named. Somebody who is named has to reach that client too | `proposals-company`, `proposals-tasks` |
 | `POST /internal/app-reads/v1/read` | Only `mcp` with `apps:read`. Live connection and consent, team, role, `mcp`, `clientes` and application read permissions. Recorded before delivery | `app-reads` |
+| `POST /internal/app-reads/v1/search` | Only `mcp` with `apps:read`. Live connection and the consent for the search, team and `mcp`. Each thing with the permissions of its own page, asked before and after the search. Recorded before delivery | `agent-search`, `agent-search-portal` |
 | `POST /internal/context/v1/read` | `context:read`, only for the service `mcp`. Then the connection has to be alive, and its person has to have `mcp · leer` and the two permissions to read that client | `context` |
 | `POST /internal/proposed-texts/v1/look`, `POST /internal/proposed-texts/v1/propose` | `context:propose`, only for the service `mcp`. Then the connection has to be alive, and its person has to have `mcp · leer`, `mcp · editar` and `context · editar` on that client. Nothing here keeps what is proposed | `proposed-texts` |
 | `POST /internal/requests/v1/areas`, `POST /internal/requests/v1/ask`, `POST /internal/requests/v1/list`, `POST /internal/requests/v1/read`, `POST /internal/requests/v1/draft`, `POST /internal/requests/v1/message`, `POST /internal/requests/v1/waiting` | `requests:agent`, only for the service `mcp`. Then the connection has to be alive, and its person has to have `mcp · leer`, `mcp · editar` to prepare a question, a message or a draft, and what [the request](contracts/oiksys-requests-v1.md#who-may) asks of a person. Nothing here sends a question or a message, nor approves | `requests-agent` |

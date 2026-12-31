@@ -81,16 +81,25 @@ The page works as in a B1. A B2 adds a server at `/api/m/<nombre>/` and its own 
 
 ```json
 "datos_propios": {"base": "postgres", "que": "…", "datos_personales": false, "retencion_dias": 90,
-                  "alcance": "cliente", "clientes_de": "anuncios"}
+                  "alcance": "cliente", "clientes_de": "clientes"}
 ```
 
 `que` has 1 to 280 characters and `retencion_dias` goes from 1 to 3650. `alcance` says whose each row is:
 
 - `persona`: of whoever is asking. Nobody else reads or changes it.
 - `herramienta`: of everyone who may use the tool.
-- `cliente`: each row has a `cl_…`, and only who may `leer` that client in `clientes_de` reads it: `anuncios`, `crm`,
-  `tableros`, or an application of the installation that is by client and has `leer`. The server asks
+- `cliente`: each row has a `cl_…`, and only who may `leer` that client in `clientes_de` reads it. The server asks
   [`/me`](oiksys-identity-v1.md#me) on each request. A client the person does not see is 404.
+
+`clientes_de` is always written:
+
+- **`clientes`, unless there is a reason:** everybody of the team who sees that client. Every company has that list, and
+  `devkit crear` writes it.
+- `anuncios`, `crm`, `tableros`, or an application of the installation that is by client and has `leer`: only who may read that
+  client there. It is for what comes from that application, and a company without it cannot use the tool.
+
+**It does not change in a tool already published,** because its rows would be seen by people who did not see them:
+`client_list_changed`. For another list, publish another tool.
 
 **Storing never widens what someone sees.** `herramienta` rows hold only what people write in the tool, never the
 result of a read nor something worked out from it. A result is stored under `cliente` only if the capability's one
@@ -103,6 +112,8 @@ review checks it.
 - `GET /api/m/<nombre>/salud` is the only route without identity.
 - The rest arrive with `X-Oiksys-Identity`, signed by the portal for `herramienta:<uuid>` and valid for 15 s. The
   portal signs only if the person may use the tool. The server checks it and then applies `alcance`.
+- With `alcance: cliente`, a route that gives the rows of several clients together asks `/me` once in each request, and gives
+  only rows of the clients that it answers. If `/me` does not answer it is 503, never a part.
 - It may call its database and, with `alcance: cliente`, `/internal/identity/v1/me`. Nothing else.
 - The proxy has to add `nosniff` and `Content-Security-Policy: sandbox; default-src 'none'` to every answer.
 - No bodies, identities or rows in the logs.
@@ -252,7 +263,7 @@ The standalone server reserves the page path `/source/` for the release archive.
 - A new server tree and `version` alone need no prompt. With explicit terminal confirmation, [`update-app`](../install.md#update-an-application)
   also accepts new places in `interfaz`, display text changes, new entries in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
   and new or changed `agent_operations`: [reads](oiksys-app-reads-v1.md#declarations) and [changes that an agent only
-  prepares](oiksys-proposals-v1.md#1-the-card). Each new or changed one starts off. None may disappear during an update.
+  prepares](oiksys-proposals-v1.md#1-the-card), and [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares). Each new or changed one starts off. None may disappear during an update.
 - The installer names each new place (`inicio`, `cliente` or `busqueda` with only `leer`), its address and the read permission that applies.
   It warns that the place must stay. For Inicio it explains when a person can finish a row there, and for
   Tareas that enabled agent proposals appear there too. The current client limits still apply.

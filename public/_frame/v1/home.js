@@ -104,6 +104,14 @@ const handed = createHanded({ send, finished: (id, what) => home.finished("hande
 // A list of changes with one yes: it is followed until it is done, whatever is open.
 const changes = createChanges({ send, home, away: () => document.hidden });
 home.subscribe(() => { const open = home.front(); for (const [own, one] of [[OWN, answers], [OWN, sending], ["context:", changed], ["unconfirmed:", pending]]) if (one.state() && open !== own + one.state().id) one.leave(); });
+// The first one leads by itself, so its text may have been read long before somebody opens it: it is read again then.
+let opened = null;
+home.subscribe(() => {
+  const { open } = home.state();
+  if (open === opened) return;
+  opened = open;
+  for (const [own, one] of [["context:", changed], ["unconfirmed:", pending]]) if (one.state()?.kind === "ready" && open === own + one.state().id) one.look();
+});
 const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, name: data.person?.name, people, ...o }), toSend = sendingView({ sending, ...o });
 const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, decisions, later, open, people, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
   handed: handedView({ handed, ...o }),

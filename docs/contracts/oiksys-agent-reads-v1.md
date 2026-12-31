@@ -31,6 +31,8 @@ One line for each day, agent, application and same clients, from [`oiksys_app_re
 
 - **It says for which clients it asked, and never what it was given,** nor that there was something. «My tasks» asks for every client that its person
   has there, also those without a task. So it does not prove which tasks the agent saw, and the page says so.
+- **What it looked for is here under «Búsqueda»** ([`oiksys.agent-search.v1`](oiksys-agent-search-v1.md)), of which clients something came out and never what. `app` is `oiksys`, and it is seen with `clientes · leer`. A search in which nothing
+  of a client came out has no line. The texts that it was given are also counted above.
 - **What the portal reads to prepare a change is not here:** the agent does not get it, and the change has its own line.
 - An agent of before 30 December 2026 has the name of another line in sight, or none: that log did not keep it.
 
@@ -58,7 +60,7 @@ One line for each change, that is [a list with one yes](oiksys-proposals-v1.md).
 - **`href` leads to where it can be looked for in its program,** because no name is kept: the task, or, of a list of which nobody knows something, the tasks of
   the client where it is. A list where all is known has none, nor one with more than one client to look in.
 - `to`: to whom a task was going to be handed over. Only that change has it and, of a list, when everything in sight is for the same person.
-- The reason of a refusal is in the logs, and not here.
+- The reason of a refusal is in the logs, and not here. Nor is a change that its program did not prepare: nobody was asked anything.
 
 ## What is only of its person
 

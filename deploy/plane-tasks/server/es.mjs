@@ -6,18 +6,23 @@ const day = (value, today, month = "long") => new Date(value + "T12:00:00Z").toL
   timeZone: "UTC", day: "numeric", month, year: sameYear(value, today) ? undefined : "numeric",
 });
 const brief = (value, today) => day(value, today, "short");
+/** The day of a moment where this runs, as Plane writes one. */
+export const onDay = (at) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+const hours = (at) => `${at.getHours() === 1 ? "la" : "las"} ${at.toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit" })}`;
 /** Since when, as it is said: the hour if it was today or yesterday, and the day if it was before. `said`, how a day is written. */
 function sinceWhen(moment, today, said = day) {
-  const at = new Date(moment), on = (one) => [one.getFullYear(), one.getMonth() + 1, one.getDate()].map((n) => String(n).padStart(2, "0")).join("-"), hour = at.toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit" }), hours = `${at.getHours() === 1 ? "la" : "las"} ${hour}`;
+  const at = new Date(moment);
   const before = new Date(today + "T12:00:00");
   before.setDate(before.getDate() - 1);
-  return on(at) === today ? "desde " + hours : sameYear(on(at), today) && on(at) === on(before) ? "desde ayer a " + hours : "desde el " + said(on(at), today);
+  return onDay(at) === today ? "desde " + hours(at) : sameYear(onDay(at), today) && onDay(at) === onDay(before) ? "desde ayer a " + hours(at) : "desde el " + said(onDay(at), today);
 }
 const dated = (due, today) => (!due ? "sin fecha" : due === today ? "vence hoy" : `${due < today ? "venció" : "vence"} el ${brief(due, today)}`);
 const and = (names) => new Intl.ListFormat("es").format(names);
 
 export default {
   day,
+  // Any of them is found by it in the search of the portal.
+  kind: "tarea",
   readOnly: "Puedes consultar tus tareas. Ahora no se pueden guardar cambios ni ver las tareas que se quedaron a medias. Avisa a quien administra OikSys.",
   // A step whose turn has come, in Inicio: where its piece goes out, since when it waits, and its day. A phone shows one line, so what matters most goes first. With `most`, only the places that fit, and it is said that there are more.
   ready({ since, where }, due, today, most = Infinity) {
@@ -25,6 +30,8 @@ export default {
   },
   readyShort: ({ since, where }, today) => ["Te espera " + sinceWhen(since, today), and(where)].filter(Boolean).join(" · "),
   waits: (steps) => `Espera a ${and(steps)}`, left: (steps) => `Pasos sin terminar: ${and(steps)}`, more: (n) => `${n} más`, several: "Es de varias personas",
+  // Before the yes to a copy. With its day and never «hoy»: a list may be read the day after it was prepared.
+  copied: ({ at, made, total }, today) => `Ya se copió aquí el ${day(onDay(new Date(at)), today)} a ${hours(new Date(at))}${made < total ? `, con ${made} de sus ${total} tareas` : ""}. Si dices que sí, habrá otra copia.`,
   untitled: "Tarea sin nombre", nameless: "Persona sin nombre en Plane",
   // The rows of Inicio that are not a task.
   home: {
@@ -37,7 +44,8 @@ export default {
     outside: "Plane no te deja ver ninguno de tus proyectos", outsideAbout: "Ábrelo para ver qué hacer",
     renew: (until, today) => `Renueva tu conexión con Plane antes del ${day(until, today)}`, renewAbout: "Después dejarás de ver tus tareas",
   },
-  title: "Tareas", loading: "Cargando tus tareas…", all: "Todas mis tareas", retry: "Reintentar",
+  // What follows the one that leads.
+  title: "Tareas", after: "Después", loading: "Cargando tus tareas…", all: "Todas mis tareas", retry: "Reintentar",
   none: "No tienes tareas abiertas.", unread: "No se han podido leer tus tareas de Plane.", old: "No se han podido poner al día tus tareas. Puede haber cambiado algo.",
   gone: "Esa tarea ya no está, o ya no es tuya.", handedOver: "Esa tarea ya no es tuya.", hidden: clientText(agree("un cliente que no ves en Clientes", "una cliente que no ves en Clientes")), connection: "Tu conexión con Plane",
   count: (n) => (n === 1 ? "1 tarea abierta" : `${n} tareas abiertas`), late: (on) => `Venció el ${on}`, due: (on) => `Vence el ${on}`, dueToday: "Vence hoy", noDue: "Sin fecha",
@@ -72,7 +80,18 @@ export default {
   fields: { client: clientText("Cliente"), due: "Fecha", state: "Estado", priority: "Prioridad" }, open: "Abrir en Plane", openAbout: "Se abre Plane. Puede pedirte que entres.",
   // What there is to say of what was read. `who`, the names, already joined.
   missing: (who) => `Faltan tareas: no se han podido leer las de ${who}.`, outside: (who) => `En Plane no estás en el proyecto de ${who}. Pide a quien administra Plane que te añada.`,
-  unlinked: (n) => clientText(n === 1 ? agree("Uno de tus clientes no tiene proyecto en Plane. Lo enlaza quien administra, en Clientes.", "Una de tus clientes no tiene proyecto en Plane. La enlaza quien administra, en Clientes.") : `${n} de tus clientes no tienen proyecto en Plane. Los enlaza quien administra, en Clientes.`),
+  // `own`: whoever reads it administers, and has the button beside it.
+  unlinked: (n, own) => clientText(n === 1 ? agree("Uno de tus clientes no tiene", "Una de tus clientes no tiene") : `${n} de tus clientes no tienen`) + ` proyecto en Plane, así que aquí no salen sus tareas.${own ? "" : clientText(n === 1 ? agree(" Lo enlaza", " La enlaza") : agree(" Los enlaza", " Las enlaza")) + " quien administra."}`,
+  // Linking a client to its project, that is for ever: with the address that the browser shows in Plane.
+  link: {
+    start: "Enlazar con Plane", client: clientText("Cliente"), pick: clientText("Elige el cliente"), address: "Dirección de su proyecto en Plane", example: (place) => `${place}/projects/…`,
+    about: "Abre el proyecto en Plane y copia la dirección que sale arriba, en el navegador.", see: "Abrir Plane", forever: clientText("Comprueba antes el proyecto: se queda con ese cliente para siempre, también si después se quita el enlace."),
+    send: "Enlazar", sending: "Enlazando…", cancel: "Cancelar", loading: clientText("Mirando qué clientes faltan…"), unread: clientText("No se han podido leer los clientes."), done: (name) => `${name} ya tiene su proyecto de Plane.`, none: agree("Ya no falta ninguno: alguien lo ha enlazado antes.", "Ya no falta ninguna: alguien la ha enlazado antes."),
+    // What is missing, each beside its field.
+    missing: { client: clientText("Elige el cliente."), address: "Pega la dirección del proyecto.", wrong: (place) => `Esa no es la dirección de un proyecto de este Plane. Empieza por ${place}/projects/.` },
+    not: { taken: (name) => (name ? `Ese proyecto es, o fue, de ${name}. Un proyecto no cambia de cliente.` : clientText(agree("Ese proyecto es, o fue, de otro cliente. Un proyecto no cambia de cliente.", "Ese proyecto es, o fue, de otra cliente. Un proyecto no cambia de cliente."))),
+      changed: clientText(agree("Alguien ha cambiado ese cliente antes. Mira cómo está y prueba otra vez.", "Alguien ha cambiado esa cliente antes. Mira cómo está y prueba otra vez.")), agent: "Un agente de la empresa ya tiene permiso en ese proyecto. Lo enlaza un propietario.", forbidden: "Ya no administras, así que no se ha enlazado.", failed: "No se ha enlazado. Prueba otra vez.", unknown: "No ha llegado la respuesta y no se sabe si se ha enlazado. Prueba otra vez: no se hace dos veces." },
+  },
   renew: (until, today) => `Tu conexión con Plane se acaba el ${day(until, today)}.`, renewDo: "Renovarla",
   // Why there is nothing to read yet, and what to do about it.
   states: {

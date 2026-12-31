@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { APPS, ACTIONS, APP_ACTIONS } from './permissions.mjs';
+import { namesAllowed } from '../devkit/modules/box.mjs';
 import { isTeamAction } from './tools.mjs';
 import { installationFile } from './installation.mjs';
+import { NAME_READS } from './my-team.mjs';
 
 // The output only copies known public fields; it never copies gates or the whole OpenAPI.
 export function readCatalogue(snapshot) {
@@ -16,7 +18,7 @@ export function readCatalogue(snapshot) {
     const op = item[method], cap = op?.['x-oiksys-capacidad'];
     const action = cap?.tipo === 'accion';
     if (!cap || cap.visibilidad !== 'equipo' || (action ? method !== 'post' || !isTeamAction(cap, op) : method !== 'get' || cap.tipo !== 'lectura' || !['persona', 'propio'].includes(cap.acceso)) || cap.estabilidad !== 'estable'
-      || cap.datos_personales !== false || typeof cap.por_cliente !== 'boolean'
+      || !namesAllowed(cap) || typeof cap.por_cliente !== 'boolean'
       || !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(cap.id ?? '') || op.operationId !== cap.id
       || typeof cap.version !== 'string' || !/^[1-9][0-9]*$/.test(cap.version) || ids.has(`${cap.id}@${cap.version}`)
       || typeof cap.dueno !== 'string' || !/^[a-z][a-z0-9-]*$/.test(cap.dueno) || route.split('/')[2] !== cap.dueno
@@ -74,5 +76,6 @@ export async function availableCapabilities(snapshot, permissions, person) {
 }
 
 export async function packagedCatalogue() {
-  return JSON.parse(await readFile(installationFile('capabilities.json'), 'utf8'));
+  const snapshot = JSON.parse(await readFile(installationFile('capabilities.json'), 'utf8'));
+  return { ...snapshot, catalogo: { ...snapshot.catalogo, paths: { ...snapshot.catalogo.paths, ...NAME_READS } } };
 }

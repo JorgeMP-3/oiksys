@@ -17,7 +17,7 @@ import P from "./es-proposed.js";
 import K from "./es-context.js";
 import Q from "./es-requests.js";
 import { asking } from "./admins-model.js";
-import { addressOf, pageOf } from "./home-model.js";
+import { addressOf, notedBy, pageOf } from "./home-model.js";
 import PAGES from "./pages.js";
 import { problemText, TOGETHER } from "./work-actions.js";
 import { shortDay } from "./work-dates.js";
@@ -109,6 +109,8 @@ export function mountClients(place, { clients, context, proposed, card, people, 
   // ── The list ──────────────────────────────────────────────────────────────
   function clientRow(one, open, known) {
     const own = known?.of.get(one.id), shown = own?.kind === "ready" ? own.figures : null, [next, ...rest] = clients.workOf(one.id);
+    // An appointment waits for nobody, and it may be of another person: it is said as in Inicio.
+    const row = next && clients.rowsOf(one.id).find(({ key }) => key === next.key)?.row, visit = Boolean(row?.shows?.hour), by = row && notedBy(row, data.person)?.name;
     return html`<li class="ok-client" data-key=${one.id} ?data-open=${open}>
       <a class="ok-row-main" href=${clients.href(one.id)} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); clients.open(one.id); } }}>
         <b>${one.name}${refOf(one.id)}</b>
@@ -117,7 +119,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
           <span class="ok-client-n is-leads"><i>${t.cols.leads} </i>${count(shown.leads)}<em aria-hidden="true"> leads</em></span>
           <span class="ok-client-n is-cpl"><i>${t.cols.cpl} </i>${valueOf(amount(shown.cpl, shown.currency))}</span>
           <span class="ok-client-n is-change"><i>${t.cols.change} </i>${changeOf(shown.change.leads)}</span>`}
-        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${t.places[next.place]}: </i><span>${together(next.title)}</span>${next.due ? html`<small ?data-late=${next.late}>${shortDay(next.due, next.today)}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
+        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${visit ? t.places.visit : t.places[next.place]}: </i><span>${together(next.title)}</span>${next.due ? html`<small ?data-late=${next.late}>${shortDay(next.due, next.today)}${by ? t.noted(by.trim().split(/\s+/)[0]) : ""}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
       </a>
     </li>`;
   }

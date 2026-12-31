@@ -1,7 +1,7 @@
 // OikSys frame v1 · the Spanish text of Ayuda: its views, the answers written for the people who use OikSys, and the
 // problems they tell. `{who}` is who administers, by name; `{give}`, how this person gets a permission; `{clients}`, what
 // this company calls its clients in the menu; `{all}`, `{mine}` and `{arrived}`, the names that the frame and Inicio give
-// to those places (es-work.js); `{me}`, what is seen of the person: their name, or on a phone their initials. An answer
+// to those places (es-work.js); `{me}`, what is seen of the person at the top. An answer
 // with `when`, one thing or several, is only for whoever has that (help-model.js), and so is a step written as
 // [need, step], with one need or several; with «!» before, it is for whoever does not. Nobody reads about something they, or their company, do not
 // have, and every place an answer names is there: tests/help-answers follows them one by one. `also`: other words people
@@ -16,7 +16,7 @@ export default {
   ask: "¿No está aquí?", askWho: "Pregúntaselo a {who}.",
   give: { own: "Dátelo en Administración.", ask: "Pídeselo a {who}." },
   connections: ["Cómo se conecta cada aplicación", "Qué hay detrás de cada una y qué vive dónde"],
-  me: { name: "tu nombre", initials: "tus iniciales" },
+  me: "tus iniciales",
   steps: "Pasos", open: "Abrir", whole: "Guía completa", video: "Vídeo", chapters: "Partes del vídeo", old: "Se grabó con la interfaz anterior.", oldNow: "Dónde está ahora cada cosa", videoDown: "El vídeo no se ha podido cargar.", captions: "Español",
   unknown: ["Esa guía ya no está", "Búscala por otra palabra en la lista."], unasked: ["No se ha podido comprobar si tienes esa guía", "Vuelve a intentarlo, o búscala por otra palabra en la lista."],
   groups: { first: "Lo primero", work: "Tu trabajo", account: "Tu cuenta", admin: "Si administras" },
@@ -36,7 +36,7 @@ export default {
     herramienta: ["work", "Abrir una herramienta del equipo", "Las que ha hecho tu empresa", ["Abre {all} y baja hasta «Herramientas del equipo».", "Elige una. Se abre aquí mismo."], { when: "tool", also: "menú completo", open: ["Abrir {all}", "all"] }],
     pedir: ["work", "Pedir una herramienta", "Contando qué haces hoy a mano", ["Pulsa «Pedir una herramienta» y di qué quieres que haga, con una frase.", "Pon un ejemplo inventado: con qué empiezas y qué tiene que salir.", ["shared", "Cuando lo compartan contigo, sigue en «Problemas» en qué queda."], [["!shared", "!administration"], "Cuando te contesten, lo verás en Inicio, en «{arrived}», y en «Problemas»."], [["!shared", "administration"], "Queda en «Problemas», con lo que pide tu equipo."]], { when: "problems" }],
     crear: ["work", "Crear una herramienta tú", "Si trabajas con un agente", [["kit", "Abre el kit de herramientas con tu agente. Explícale qué quieres ver o calcular."], ["!kit", "El kit de herramientas viene con el código de OikSys, en la carpeta «devkit». Ábrelo con tu agente y explícale qué quieres ver o calcular."], "Pruébala con los datos de ejemplo del kit.", "Pídele que compruebe los permisos y prepare la propuesta.", "Cuando se apruebe, aparecerá en {all} para quienes tengan permiso. Con ella nadie ve más de lo que ya podía ver."], { when: "tools", open: ["Abrir el kit", "kit"] }],
-    aspecto: ["account", "Ponerlo en claro o en oscuro", "Se recuerda en este navegador", [["wide", "Pulsa {me}, al pie del menú. En Inicio es tu cara, arriba a la derecha."], ["!wide", "Pulsa {me}."], "Elige «Claro» u «Oscuro»."], { also: "modo tema color", open: ["Abrir Mi perfil", "perfil"] }],
+    aspecto: ["account", "Ponerlo en claro o en oscuro", "Se recuerda en este navegador", ["Pulsa tu foto o {me}, arriba a la derecha.", "Elige «Claro» u «Oscuro»."], { also: "modo tema color", open: ["Abrir Mi perfil", "perfil"] }],
     menu: ["account", "Ordenar tu menú", "Lo que usas, arriba", ["Pulsa {me} y abre «Tu menú», en tu perfil.", "Sube o baja lo que quieras, y quita o pon lo que falte.", "Pulsa «Guardar». Lo que no pongas sigue en {all}."], { when: "views", open: ["Abrir Tu menú", "/next/perfil/?ver=menu"] }],
     "cuenta-plane": ["account", "Conectar tu cuenta de Plane", "Para ver tus tareas y tus avisos", ["Abre Inicio.", "En el aviso de arriba, pulsa «Conectar» y entra con tu cuenta.", "Si no sale ese botón, pídeselo a {who}."], { when: "connect_plane", open: ["Abrir Inicio", "home"] }],
     // Whether this person may connect one is said by the session, as in Mi perfil.

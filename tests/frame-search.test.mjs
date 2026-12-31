@@ -198,7 +198,7 @@ test("the limit of requests: the wait after the last key does not pass 5 a secon
 
 test("the bar has the button of the search, hidden, and beside it the layer with a combobox and nothing inline", () => {
   const { top } = frameChrome({ site: {}, lockup: "" });
-  assert.match(top, /<div class="ok-search-box" data-ok-search data-ok-piece="\/_frame\/v1\/layer\.js" hidden>\s*<button class="ok-search-open" type="button" aria-haspopup="dialog" aria-expanded="false"[^>]* data-ok-search-open>.*<span>Buscar<\/span><kbd aria-hidden="true">\/<\/kbd><\/button>\s*<dialog class="ok-search-layer"/s);
+  assert.match(top, /<div class="ok-search-box" data-ok-search data-ok-piece="\/_frame\/v1\/layer\.js" hidden>\s*<button class="ok-search-open" type="button" aria-label="Buscar" aria-haspopup="dialog" aria-expanded="false"[^>]* data-ok-search-open>.*<span>Buscar<\/span><kbd aria-hidden="true">\/<\/kbd><\/button>\s*<dialog class="ok-search-layer"/s);
   const [input] = top.match(/<input[^>]*data-ok-search-input>/);
   for (const attr of ['role="combobox"', 'aria-expanded="false"', 'aria-controls="ok-search-list"', 'aria-autocomplete="list"', `placeholder="${T.ask}"`, `aria-label="${T.hint}"`, 'maxlength="100"']) assert.ok(input.includes(attr), attr);
   assert.match(top, /<div class="ok-search-list" role="listbox" id="ok-search-list"/);

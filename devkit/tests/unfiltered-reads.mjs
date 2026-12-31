@@ -6,11 +6,14 @@ import { check } from "../check/check.mjs";
 import { clientFixture, dummyServerTests } from "./full-module.mjs";
 
 export const unfilteredReads = (scope) => test(`isolation finds reads without the filter of scope ${scope}`, async (t) => {
-  const tool = clientFixture(t);
+  const tool = clientFixture(t, scope);
   const manifestFile = path.join(tool, 'oiksys-modulo.json');
   const manifest = JSON.parse(readFileSync(manifestFile));
   manifest.datos_propios.alcance = scope;
-  if (scope === 'cliente') manifest.datos_propios.clientes_de = 'anuncios';
+  if (scope === 'cliente') {
+    manifest.datos_propios.clientes_de = 'clientes';
+    manifest.capacidades = [{ id: 'bff.my-clients', version: '1' }];
+  }
   writeFileSync(manifestFile, JSON.stringify(manifest));
   dummyServerTests(tool);
   const green = await check(tool);
@@ -22,4 +25,9 @@ export const unfilteredReads = (scope) => test(`isolation finds reads without th
   writeFileSync(server, broken);
   const red = await check(tool);
   assert.match(red.results.find((r) => r.name === 'isolation').errors.join(' '), /no devuelve exactamente/);
+  if (scope !== 'cliente') return;
+  const open = original.replace("WHERE owner = ANY(string_to_array($1, ','))", "WHERE $1 <> ''");
+  assert.notEqual(open, original);
+  writeFileSync(server, open);
+  assert.match((await check(tool)).results.find((r) => r.name === 'isolation').errors.join(' '), /notes\/all no devuelve exactamente/);
 });

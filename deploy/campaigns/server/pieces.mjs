@@ -52,11 +52,14 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       FOREIGN KEY (piece, n) REFERENCES versions (piece, n)) STRICT;
     CREATE TABLE IF NOT EXISTS work_opened (picture TEXT NOT NULL REFERENCES pictures (id) ON DELETE CASCADE,
       person TEXT NOT NULL, PRIMARY KEY (picture, person)) STRICT;
+    CREATE TABLE IF NOT EXISTS withdrawn (id TEXT PRIMARY KEY, client TEXT NOT NULL, name TEXT NOT NULL, due TEXT,
+      person TEXT NOT NULL, made_at INTEGER NOT NULL, versions TEXT NOT NULL) STRICT;
     CREATE INDEX IF NOT EXISTS by_arrival ON versions (made_at);
     PRAGMA user_version = 1`);
-  // Each piece with its last version, what was decided of it, and which one is good: the last one that was approved.
+  // Each piece with its last version, what was decided of it, and which one is good: the last one that was approved. `owner`, who
+  // uploaded the piece; `shared`, whether somebody else has uploaded a version of it.
   const LAST = `SELECT p.id, p.client, p.name, p.due, v.n, v.picture, v.file, v.made_by, v.made_at, d.what, d.text, d.person, d.made_at AS decided_at,
-      g.n AS good, g.file AS good_file
+      g.n AS good, g.file AS good_file, p.made_by AS owner, EXISTS (SELECT 1 FROM versions WHERE piece = p.id AND made_by <> p.made_by) AS shared
     FROM pieces p JOIN versions v ON v.piece = p.id AND v.n = (SELECT max(n) FROM versions WHERE piece = p.id)
     LEFT JOIN decisions d ON d.piece = v.piece AND d.n = v.n
     LEFT JOIN versions g ON g.piece = p.id AND g.n = (SELECT max(n) FROM decisions WHERE piece = p.id AND what = 'approve')`;
@@ -76,6 +79,10 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece=v.piece AND n=v.n)`);
   const saidBefore = db.prepare(`SELECT v.n, v.picture, d.what, d.text, d.person, d.made_at AS decided_at FROM decisions d JOIN versions v ON v.piece = d.piece AND v.n = d.n
     WHERE d.piece = ? AND d.n < ? ORDER BY d.n DESC LIMIT 1`);
+  // What was withdrawn is in no other table, so that nothing that reads the pieces has to remember to leave it out. This is its record.
+  const withdrawal = db.prepare("SELECT id, client, name, due, person, made_at, versions FROM withdrawn WHERE id = ?");
+  /** For whoever comes after it: a change to what is no longer there says why, and nothing brings it back. */
+  function mustStay(id) { if (withdrawal.get(String(id))) throw new Refused(409, "withdrawn"); }
   const waits = db.prepare("SELECT person, client FROM pictures WHERE id = ? AND NOT EXISTS (SELECT 1 FROM versions WHERE picture = pictures.id)");
 
   const stateOf = ({ what }) => (what === "approve" ? "approved" : what === "changes" ? "changes" : "review");
@@ -90,9 +97,10 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
   }
   const readable = (reads) => every.all().filter(({ client }) => reads.has(client));
   /** What this person can do with it now. Whoever uploaded a version does not decide on it: another one has to have seen it. */
-  const doable = (piece, person, can) => ({ upload: can.edit.has(piece.client), decide: can.approve.has(piece.client) && !piece.what && piece.made_by !== person });
+  const doable = (piece, person, can) => ({ upload: can.edit.has(piece.client), decide: can.approve.has(piece.client) && !piece.what && piece.made_by !== person,
+    withdraw: can.edit.has(piece.client) && piece.owner === person && !piece.shared && !piece.good });
   const said = (row, person) => (row.what ? { what: row.what, text: row.text, at: row.decided_at, own: row.person === person, by: row.person } : null);
-  const shown = (piece, person, can) => ({ id: piece.id, client: piece.client, name: piece.name, due: piece.due, state: stateOf(piece), n: piece.n, picture: piece.picture, file: piece.file,
+  const shown = (piece, person, can) => ({ id: piece.id, client: piece.client, name: piece.name, due: piece.due, state: stateOf(piece), n: piece.n, picture: piece.picture, ...sizeOf.get(piece.picture), file: piece.file,
     at: piece.made_at, own: piece.made_by === person, by: piece.made_by, decision: said(piece, person), good: piece.good ? { n: piece.good, file: piece.good_file } : null, can: doable(piece, person, can) });
 
   /**
@@ -145,6 +153,8 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
     waiting(history) {
       return pending.all(now() - (history ? WEEK : HOUR)).map(row => ({ ...row, opened: JSON.parse(row.opened) }));
     },
+    /** Whose client a piece is, also when it has been withdrawn: whoever changes it is asked for their permission before being told so. */
+    clientOfPiece: (id) => (one.get(String(id)) ?? withdrawal.get(String(id)))?.client ?? null,
     /** Whose client a picture is, when a version has it. */
     clientOf: (picture) => whose.get(String(picture))?.client ?? null,
     picture: (id) => db.prepare("SELECT picture FROM pictures WHERE id = ?").get(id).picture,
@@ -170,6 +180,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       const name = clean(asked.name, 120);
       if (!named(asked) || !clientId(asked.client) || !name || !real(asked.due ?? "")) throw new Refused(422, "invalid_request");
       return together(() => {
+        mustStay(asked.id);
         const before = madeBefore(asked, person);
         if (before) return before;
         mustWait(asked.picture, asked.client, person);
@@ -184,6 +195,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       return together(() => {
         const before = madeBefore(asked, person), piece = one.get(asked.id);
         if (before) return before;
+        mustStay(asked.id);
         if (!piece) throw new Refused(404, "not_found");
         if (piece.n !== asked.after) throw new Refused(409, "version_conflict");
         mustWait(asked.picture, piece.client, person);
@@ -207,11 +219,37 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
           AND v.n = (SELECT max(n) FROM versions WHERE piece = v.piece) AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece = v.piece AND n = v.n)`)
         .run(key, decision, words, person, now(), id, n, person);
       if (changes) return { id, n };
+      mustStay(id);
       const piece = one.get(id);
       if (!piece) throw new Refused(404, "not_found");
       if (piece.n === n && !piece.what && piece.made_by === person) throw new Refused(403, "own_version");
       // Which of the two it was: whoever pressed looks at the new one, or is told that it is already said.
       throw new Refused(409, piece.n > n ? "newer_version" : piece.n === n && piece.what ? "already_answered" : "version_conflict");
+    },
+
+    /**
+     * Whoever uploaded a piece by mistake takes it back, while nobody has approved it and every version is theirs. `n`: the last one that
+     * they were seeing. Its pictures go at once. What it was, and who withdrew it and when, stays as long as a piece does.
+     * Asked for again, because the answer was lost, it is the same one.
+     */
+    withdraw({ id, n }, person) {
+      if (!uuid(id) || !Number.isSafeInteger(n)) throw new Refused(422, "invalid_request");
+      const done = together(() => {
+        if (withdrawal.get(id)?.person === person) return false;
+        mustStay(id);
+        const piece = one.get(id);
+        if (!piece) throw new Refused(404, "not_found");
+        if (piece.owner !== person) throw new Refused(403, "not_yours");
+        if (piece.good) throw new Refused(409, "already_answered");
+        if (piece.n !== n) throw new Refused(409, "newer_version");
+        if (piece.shared) throw new Refused(403, "not_yours");
+        const versions = history.all(id).map(({ n, file, made_by, made_at, what, text, person, decided_at }) => ({ n, file, made_by, made_at, ...(what && { decision: { what, text, person, made_at: decided_at } }) }));
+        db.prepare("INSERT INTO withdrawn (id, client, name, due, person, made_at, versions) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, piece.client, piece.name, piece.due, person, now(), JSON.stringify(versions));
+        away(id);
+        return true;
+      });
+      if (done) giveBack();
+      return { id };
     },
 
     /** `reads`: the clients whose pieces this person sees; `can`: the ones where they upload or decide. `approved`: how many of the ones that are done. */
@@ -221,6 +259,8 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       const done = all.filter((piece) => piece.what === "approve").sort((a, b) => b.decided_at - a.decided_at);
       return { today: day(), me: person, items: [...open, ...done.slice(0, approved)].map((piece) => shown(piece, person, can)), more: Math.max(0, done.length - approved) };
     },
+    /** The clients of the pieces whose last version is of this person and nobody has decided on. */
+    waitingFrom: (person) => new Set(every.all().filter(({ what, made_by }) => !what && made_by === person).map(({ client }) => client)),
     detail(id, person, can) {
       const piece = one.get(String(id));
       return { ...shown(piece, person, can), today: day(), versions: history.all(piece.id).map((row) => ({ n: row.n, picture: row.picture, file: row.file, width: row.width, height: row.height, at: row.made_at, own: row.made_by === person, by: row.made_by, decision: said(row, person) })) };
@@ -263,6 +303,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
         const old = db.prepare(`SELECT id FROM pieces p WHERE (due IS NULL OR due < ?) AND NOT EXISTS (SELECT 1 FROM versions WHERE piece = p.id AND made_at >= ?)
           AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece = p.id AND made_at >= ?)`).all(last, before, before);
         for (const { id } of old) away(id);
+        db.prepare("DELETE FROM withdrawn WHERE made_at < ?").run(before);
         db.prepare("DELETE FROM work_opened WHERE picture IN (SELECT picture FROM versions WHERE made_at < ?)").run(now() - WEEK);
         db.prepare("DELETE FROM pictures WHERE sent_at < ? AND NOT EXISTS (SELECT 1 FROM versions WHERE picture = pictures.id)").run(now() - HALF_WAY);
         return old.length;
@@ -273,6 +314,8 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
     /** Only for root (remove.mjs): what each piece takes, the heaviest first, and one taken away for good. */
     weights: () => db.prepare(`SELECT p.id, p.client, p.name, count(*) AS versions, sum(length(i.picture) + length(i.small)) AS bytes, max(v.made_at) AS at
       FROM pieces p JOIN versions v ON v.piece = p.id JOIN pictures i ON i.id = v.picture GROUP BY p.id ORDER BY bytes DESC`).all(),
-    remove(id) { together(() => away(id)); giveBack(); },
+    remove(id) { together(() => { away(id); db.prepare("DELETE FROM withdrawn WHERE id = ?").run(id); }); giveBack(); },
+    /** Only for root too: the record of what was withdrawn, the last one first. */
+    withdrawals: () => db.prepare("SELECT id, client, name, due, person, made_at, versions FROM withdrawn ORDER BY made_at DESC, id").all().map((one) => ({ ...one, versions: JSON.parse(one.versions) })),
   };
 }

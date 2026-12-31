@@ -2,7 +2,8 @@
 // and what it says of a source that is slow, that fails or that has too much.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { askedOf, createWaiting, FRESH, KEPT } from "../public/_frame/v1/search-waiting.js";
+import { askedOf } from "../public/_frame/v1/search-asked.js";
+import { createWaiting, FRESH, KEPT } from "../public/_frame/v1/search-waiting.js";
 import { MOST, inPlace, noteOf, resultsOf, together, withoutPages } from "../public/_frame/v1/search-model.js";
 import ES from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -261,6 +262,12 @@ test("a slow application does not hold the others back, what it says of another 
   blind.find("cartel", "m1");
   await settled();
   assert.deepEqual(titles(blind.find("cartel", "m1")), [["tasks", ["Cartel de otoño"]]]);
+  // One that could not look through everything gives what it has, and it is said, also with nothing found.
+  const half = page({ "/api/tasks/v1/buscar?word=cartel": foundBy([poster], { incomplete: true }), "/api/visits/v1/buscar?word=cartel": foundBy([], { incomplete: true }) }, looking);
+  half.find("cartel", "m1");
+  await settled();
+  const { groups, partial, failed } = half.find("cartel", "m1");
+  assert.deepEqual([titles({ groups }), partial, failed], [[["tasks", ["Cartel de otoño"]]], ["Campañas", "Citas"], []]);
 });
 
 test("the clients of a word go beside it, and when they do not fit it says that it was read by halves", () => {

@@ -29,7 +29,7 @@ async function agency(t, more = {}) {
   const look = (who, client = bakery, more = {}) => f.agent(who, client, { path: "/internal/proposed-texts/v1/look", ...more });
   const propose = (who, facts, client = bakery, more = {}) => f.agent(who, client, { path: "/internal/proposed-texts/v1/propose", facts, ...more });
   const page = async (who, client = bakery) => f.as(who, "GET", at(client)), waiting = async (who, client) => (await page(who, client)).body.waiting;
-  const keep = (who, id, words, client = bakery) => f.as(who, "POST", at(client, id, "/keep"), words), drop = (who, id, client = bakery) => f.as(who, "DELETE", at(client, id), {});
+  const keep = (who, id, words, client = bakery) => f.as(who, "POST", at(client, id, "/keep"), words), drop = (who, id, client = bakery, body = {}) => f.as(who, "DELETE", at(client, id), body);
   const known = async (who, client = bakery) => (await f.page(who, client)).body.texts, all = who => f.as(who, "GET", "/api/bff/v1/proposed-texts");
   const rows = () => f.db.query("SELECT * FROM oiksys_proposed_texts ORDER BY at, place");
   return { ...f, at, may, bakery, cafe, look, propose, onPage: page, waiting, keep, drop, known, all, rows };
@@ -149,6 +149,26 @@ test("a yes is only for what was seen: the text that it replaces changed, or wen
   // A correction by hand is of whoever makes it: nobody else said those words.
   assert.equal("said" in (await f.write(WRITER, f.bakery, old, 3, { title: "Cómo paga", text: "El día 6 de cada mes." })).body.text, false);
   assert.deepEqual((await f.known(KEEPER))[0].last_confirmed.said, { by: "Inés Lumbre", on: "2026-11-03" });
+});
+
+test("throwing one away is leaving what there is: not over a text that changed, or went, since they saw it", async t => {
+  const f = await agency(t), text = randomUUID(), over = version => ({ over: version });
+  await f.write(KEEPER, f.bakery, text, 0, { title: "Cómo paga", text: "Al contado." });
+  const propose = async words => (await f.propose(KEEPER, [{ ...PAYS, text: words, over: text }])).body.proposed[0].id, id = await propose("Por recibo.");
+  assert.equal((await f.waiting(KEEPER))[0].over.version, 1);
+  await f.write(KEEPER, f.bakery, text, 1, { title: "Cómo paga", text: "Al contado, y con factura." });
+  assert.deepEqual([refused(await f.drop(KEEPER, id, f.bakery, over(1))), refused(await f.drop(KEEPER, id, f.bakery, over(null)))], [[409, "context_changed"], [409, "context_changed"]]);
+  assert.deepEqual((await f.waiting(KEEPER)).map(one => [one.id, one.over.version]), [[id, 2]], "it waits, beside what there is now");
+  // Of what they saw, and again: its answer was lost, and the text has changed after it.
+  assert.equal((await f.drop(KEEPER, id, f.bakery, over(2))).status, 200);
+  await f.write(KEEPER, f.bakery, text, 2, { title: "Cómo paga", text: "Al contado." });
+  assert.equal((await f.drop(KEEPER, id, f.bakery, over(2))).status, 200);
+  // A page from before does not say what it saw. Whoever may not read what is known any more is not told that it changed.
+  const [old, blind] = [await propose("Por recibo, el día 5."), await propose("Por recibo, el día 10.")];
+  assert.equal((await f.drop(KEEPER, old)).status, 200);
+  await f.give(KEEPER, f.bakery, "clientes.leer");
+  assert.equal((await f.drop(KEEPER, blind, f.bakery, over(1))).status, 200);
+  for (const wrong of [{ over: 0 }, { over: "2" }, { over: 2, more: 1 }, { more: 1 }]) assert.deepEqual(refused(await f.drop(KEEPER, blind, f.bakery, wrong)), [400, "invalid_request"]);
 });
 
 test("cut half way and asked for again: nothing twice and nothing by half", async t => {

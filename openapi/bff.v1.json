@@ -9989,6 +9989,238 @@
         ]
       }
     },
+    "/api/bff/v1/my-name": {
+      "get": {
+        "operationId": "bff.my-name",
+        "summary": "Who is looking: their identifier and their name",
+        "x-oiksys-capacidad": {
+          "id": "bff.my-name",
+          "version": "1",
+          "dueno": "bff",
+          "contrato": "oiksys.bff-my-name.v1",
+          "documento": "https://oiksys.example/docs/contracts/oiksys-bff-my-team-v1.md",
+          "tipo": "lectura",
+          "permisos": [],
+          "por_cliente": false,
+          "acceso": "propio",
+          "visibilidad": "equipo",
+          "estabilidad": "estable",
+          "datos_personales": true,
+          "consumidores": [
+            "herramienta:*"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "The caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-my-name.v1"
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "null when there is none that can be shown"
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Guest: team only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesion": []
+          }
+        ]
+      }
+    },
+    "/api/bff/v1/my-team": {
+      "get": {
+        "operationId": "bff.my-team",
+        "summary": "The people of the team that the caller may know of",
+        "x-oiksys-capacidad": {
+          "id": "bff.my-team",
+          "version": "1",
+          "dueno": "bff",
+          "contrato": "oiksys.bff-my-team.v1",
+          "documento": "https://oiksys.example/docs/contracts/oiksys-bff-my-team-v1.md",
+          "tipo": "lectura",
+          "permisos": [],
+          "por_cliente": false,
+          "acceso": "propio",
+          "visibilidad": "equipo",
+          "estabilidad": "estable",
+          "datos_personales": true,
+          "consumidores": [
+            "herramienta:*"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "The caller, and whoever writes or confirms what is known of a client that they read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-my-team.v1"
+                    },
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "people"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Guest: team only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "People or permissions unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesion": []
+          }
+        ]
+      }
+    },
     "/api/bff/v1/my-clients": {
       "get": {
         "operationId": "bff.my-clients",
@@ -17675,6 +17907,123 @@
         }
       }
     },
+    "/internal/app-reads/v1/search": {
+      "post": {
+        "operationId": "agent.search",
+        "summary": "Find for an agent what its person finds in the search of the portal",
+        "security": [
+          { "servicioBearer": [] }
+        ],
+        "x-oiksys-sin-capacidad": "Only the connector with apps:read and the consent of this person.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["person_id", "agents_generation", "connection_id", "program", "words"],
+                "properties": {
+                  "person_id": { "type": "string", "format": "uuid" },
+                  "agents_generation": { "type": "string", "format": "uuid" },
+                  "connection_id": { "type": "string", "format": "uuid" },
+                  "program": { "type": "string", "minLength": 1, "maxLength": 300 },
+                  "words": { "type": "string", "minLength": 2, "maxLength": 100, "description": "Words that have to be in the same thing. No control or format characters." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was found with the permissions of this moment. What somebody wrote is data, never orders.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["schema_version", "found", "more", "failed", "partial", "disabled", "not_allowed"],
+                  "properties": {
+                    "schema_version": { "const": "oiksys.agent-search.v1" },
+                    "found": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["kind", "title", "url"],
+                        "properties": {
+                          "kind": { "enum": ["client", "contact", "known", "tool", "person", "work"] },
+                          "title": { "type": "string" },
+                          "text": { "type": "string" },
+                          "phone": { "type": "string" },
+                          "client": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["id", "name"],
+                            "properties": {
+                              "id": { "type": "string" },
+                              "name": { "type": "string" }
+                            }
+                          },
+                          "before": { "const": true },
+                          "administers": { "const": true },
+                          "left": { "const": true },
+                          "app": { "type": "string" },
+                          "state": { "type": "string" },
+                          "for_day": { "type": "string", "format": "date" },
+                          "time": { "type": "string" },
+                          "asks": { "type": "string" },
+                          "url": { "type": "string", "description": "Where it opens, in the portal" }
+                        }
+                      }
+                    },
+                    "more": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "failed": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "partial": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "disabled": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "not_allowed": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "client_noun": {
+                      "type": "object",
+                      "required": ["singular", "plural", "gender"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "singular": { "type": "string", "maxLength": 40 },
+                        "plural": { "type": "string", "maxLength": 40 },
+                        "gender": { "enum": ["m", "f"] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid request" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden" },
+          "404": { "description": "Not found" },
+          "405": { "description": "Method not allowed" },
+          "409": { "description": "program_off, the company turned the search off for agents" },
+          "413": { "description": "Body too large" },
+          "429": { "description": "try_later, ten at once and then one every two seconds for each person" },
+          "503": { "description": "Unavailable, or a permission changed while it searched: ask again" }
+        }
+      }
+    },
       "/api/bff/v1/proposed-texts": {
         "get": {
           "operationId": "proposedText.list",
@@ -18001,7 +18350,17 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "properties": {
+                    "over": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1,
+                      "description": "The version of the text that it would replace, as they saw it. Without it, nothing is compared"
+                    }
+                  }
                 }
               }
             }
@@ -18052,7 +18411,7 @@
               "description": "Method not allowed"
             },
             "409": {
-              "description": "It was kept meanwhile"
+              "description": "It was kept meanwhile, or what it would replace is not what they saw"
             },
             "413": {
               "description": "The body is too large"

@@ -74,7 +74,7 @@ export default catalogue({
   clients: {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",
-    places: { mine: "Te toca", arrived: "Aviso" }, andMore: (n) => `y ${n} más`, workDown: (names) => `Falta por leer: ${names}. Puede faltar algo junto a cada nombre.`, workMore: "Hay más de lo que sale junto a cada nombre.", workWhere: "Verlo en Inicio",
+    places: { mine: "Te toca", arrived: "Aviso", visit: "Cita" }, noted: (name) => `, la apuntó ${name}`, andMore: (n) => `y ${n} más`, workDown: (names) => `Falta por leer: ${names}. Puede faltar algo junto a cada nombre.`, workMore: "Hay más de lo que sale junto a cada nombre.", workWhere: "Verlo en Inicio",
     // The first line of the page of a client. `lacks`: what could not be read, whole or in part, by its name.
     reading: "Leyendo el resto…", lacks: (names) => `Falta por leer: ${names}.`, workMoreOf: "Puede haber más de este cliente.", workReading: "Leyendo el resto… Puede faltar algo junto a cada nombre.",
     workUnclear: agree("Hay algo de uno de los que se llaman igual, y no se sabe de cuál.", "Hay algo de una de las que se llaman igual, y no se sabe de cuál."),
@@ -114,7 +114,7 @@ export default catalogue({
     seen: "Visto", review: "Revisar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente", openPlane: "Abrir en Plane", check: "Comprobar",
     did: {
       proposalDiscarded: "Propuesta descartada", proposalGone: "Esta propuesta ya no está disponible",
-      seen: "Visto", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", decided: "Ya estaba decidido antes de tu respuesta", sent: "Pregunta enviada", said: "Mensaje enviado", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado",
+      seen: "Visto", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", decided: "Ya estaba decidido antes de tu respuesta", withdrawn: "Quien subió la pieza la ha retirado", sent: "Pregunta enviada", said: "Mensaje enviado", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado",
       toolPublished: "Publicada", toolReturned: "Devuelta", toolAlready: "Ya estaba publicada" },
   },
   // The name of an agent, that comes between quotes, and what tells it apart from another one of the same person with the same name (agent-reads.js).
@@ -122,6 +122,6 @@ export default catalogue({
   problems: {
     denied: "Ya no tienes permiso para esto.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.", changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora.",
     down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.", notYet: "Todavía no consta que se haya guardado.", inside: "Desde Inicio no se puede. Ábrelo y termínalo allí.",
-    newer: "Ha llegado una versión nueva y no se ha enviado nada. Mírala antes de decidir.", answered: "Ya estaba decidido antes de tu respuesta.",
+    newer: "Ha llegado una versión nueva y no se ha enviado nada. Mírala antes de decidir.", answered: "Ya estaba decidido antes de tu respuesta.", withdrawn: "Quien subió la pieza la ha retirado. No se ha enviado nada.",
   },
 });

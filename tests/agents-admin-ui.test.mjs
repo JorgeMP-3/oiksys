@@ -50,7 +50,8 @@ for (const { name, launch, context } of browsers()) {
       wire.asked.length = 0;
       await page.goto(origin + "/equipo/?ver=ajustes");
       await page.getByText("Quién administra").first().waitFor();
-      assert.deepEqual([await page.locator("main").getByText(/agente/i).count(), wire.asked], [0, []]);
+      // Only the page is told that the door is closed: the portal goes on having what turns the search off (agent-search-portal.test.mjs).
+      assert.deepEqual([await page.locator("main").getByText(/agente/i).filter({ hasNotText: "Programas para agentes" }).count(), wire.asked], [0, []]);
     });
 
     open("says whose each one is, and ends the one it is told, once it is confirmed", async ({ page, origin, go, look, part, done, dialog, writes }) => {

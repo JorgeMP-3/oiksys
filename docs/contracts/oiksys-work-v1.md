@@ -19,7 +19,7 @@ Four rules hold everywhere:
 
 ## 1. The page the server writes
 
-The build leaves one document for each page, the same for everybody, with marks (`<!--ok:menu-->`). On each request the
+The build leaves one document for each page, the same for everybody, with marks (`<!--ok:pages-->`). On each request the
 server calls `writeFrame` (`src/frame-person.mjs`), which fills them:
 
 ```js
@@ -29,7 +29,7 @@ writeFrame(html, { person, menu, foot, search, data })
 | Field | What it is |
 |---|---|
 | `person` | `{ name, role }`: the visible name, and the name of the role or `""` |
-| `menu` | The entries of this person **in their order**, already filtered. The page shows the first six, and the first four on the phone. The rest is in Menú completo |
+| `menu` | The entries of this person **in their order**, already filtered. A phone has the first four at its foot, and on a computer it is the order of «Aplicaciones» ([the bar](oiksys-frame-v1.md#the-bar-at-the-top)). Everything is in Menú completo |
 | `foot` | `all` (Menú completo), `help` (Ayuda) and, only for who administers (`can_manage_roles`), `administration` |
 | `search` | Whether the installation has the search box |
 | `data` | What the scripts read, below |
@@ -89,7 +89,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
 | `partial` | Only when something of this page did not arrive in time: `tools`, `order`, `links`, `photo`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools and team links, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
-| `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
+| `catalogue` | **The whole list, not only their menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
 
@@ -301,18 +301,20 @@ an appointment of next month, a piece that was approved in autumn. A GET with th
   the search says that it could not look there. It opens with `?item=<id>`.
 - One that waits for this person comes as its row of Inicio, with `person`, `asks` and [its answers](#answering-a-row-of-an-application), so that it says the same in both places.
 - They come in the order in which they are shown, 10 at most. The page puts first the ones that have every word in the title, and draws 6. `more`: there are others.
+- `incomplete: true`, only if a part of what the application looks through could not be read: what came is good, and the page says that it was read by halves. With nothing read, it is a failure.
 - **It answers at once, or it is left out.** The page asks 200 ms after the last key, and gives five seconds. A slow one does not hold the others back. An application whose data is
   in another program does not ask that program for each search: it looks through what it already has, or does not declare this.
+  Tareas reads Plane once and looks through that [for five minutes](oiksys-plane-tasks-v1.md#looking-for-one).
 - Without the permission, 403 or 404, and nothing is said. An application without `busqueda` is found by its rows of Inicio, as before.
 
-[Citas](../../deploy/appointments) and [Campañas](../../deploy/campaigns) do it.
+[Citas](../../deploy/appointments), [Campañas](../../deploy/campaigns) and [Tareas](../../deploy/plane-tasks) do it. [The agent of a person](oiksys-agent-search-v1.md) looks here too, if the card says so.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
 
 ### The frame around it
 
-A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `role`, `initials`, `catalogue`, `data`) and
+A document of the build has marks (`<!--ok:pages-->`, `foot`, `tabs`, `name`, `role`, `initials`, `catalogue`, `data`) and
 `<body class="ok ok-work">`. On each request `src/server.mjs` gets what this person may open (`src/person-menu.mjs`) and
 `writeFrame` (`src/frame-person.mjs`) fills the marks.
 
@@ -420,6 +422,10 @@ logos and for «Tus clientes», after the rows are in sight.
 
 **«Más tarde» leaves a row for another moment,** this afternoon, tomorrow at nine or on Monday, never after the day it is for. It goes to the end, apart, is not counted, and can be brought back. It is only of this person
 in this browser (`localStorage`, `ok:later:<person>`), and nothing is said to the application. A row that changes meanwhile, another version or another day, comes back at once.
+
+**On a computer, M opens «Luego» for the one that leads, Intro presses its large button, and the arrows, j and k walk the rows.** Whoever has just written may be going on with
+their sentence after Intro, with another row already in front: until they press something that is no part of a sentence (a click, Tab, an arrow), or have typed nothing for 2 seconds,
+no letter, space or Intro is for the page, and those keys are dimmed.
 
 **A page left open is read again** two minutes after the last time, while it is in sight: what somebody else has done or undone does not stay.
 
@@ -569,17 +575,25 @@ answer is a `200` with `"done": true`.
 **The application checks everything again,** as when a row is finished: the pass, the client, `revision` in the same write, and the permission as the last question, asked at that
 moment. It also checks its own rules, that the page does not know: in Campañas, whoever uploaded a version does not decide on it.
 
-The page says the same as when a row is finished, and tells apart two ways of being late:
+The page says the same as when a row is finished, and tells apart three ways of being late:
 
 | Answer | What the page says |
 |---|---|
 | `409` `newer_version` | «Ha llegado una versión nueva y no se ha enviado nada. Mírala antes de decidir.», and the row with the new one |
 | `409` `already_answered` | «Ya estaba decidido antes de tu respuesta». It does not say who: it may have been this person, in another window |
+| `409` `withdrawn` | «Quien subió la pieza la ha retirado», and the row leaves the list |
 | Any other `409` | «Alguien lo ha cambiado antes», or «Ya no está en tu lista» |
 
 [Campañas](../../deploy/campaigns) offers it. The buttons are in [the piece in large](oiksys-frame-v1.md#a-piece-in-large), beside its picture. An answer waits six seconds there too, and can be taken back with its words.
 
-*Proved:* (T) the two answers with the real Campañas and the state of Inicio; a newer version, one already decided, the same press twice, whoever uploaded it and whoever loses the permission or the client meanwhile; an answer
+**What was withdrawn is nowhere.** An application may let whoever uploaded something by mistake withdraw it. From that moment none of its answers has it: neither the rows of Inicio, nor
+[the record of a client](#4-clientes), nor what it finds for the search, nor the [work email](oiksys-work-notices-v1.md). It says so only to whoever was already deciding on it and may
+still see that client, with that `409`. In Campañas, only the person who uploaded the piece and all its versions withdraws it, and only while none has been approved. The withdrawal and
+an approval are each one write: the first one stays, and the second reads what has happened. Its pictures are deleted in that same write. What is kept, as long as a piece,
+is which one it was, the names of its files, what was said of it, who withdrew it and when. No page shows it: root reads it on the server
+([the guide](../install.md#campañas-what-somebody-has-to-approve)).
+
+*Proved:* (T) the two answers with the real Campañas and the state of Inicio; a newer version, one already decided, one withdrawn, the same press twice, whoever uploaded it and whoever loses the permission or the client meanwhile; an answer
 that is not right; the picture that has not loaded, or is another one.
 
 ## 4. Clientes
@@ -597,6 +611,7 @@ same field. With `synthetic`, the list and the block say «Datos de ejemplo». W
 
 **The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
 the order of Inicio, and how many more there are: what is theirs to do and, last, what has arrived. A client with nothing says nothing.
+Of an appointment it says «Cita», and not «Te toca», and whose it is when somebody else noted it.
 A source that fails, whole or in part, is said once above the list, with «Reintentar»; one that has more than what is here, with a link to Inicio.
 While one has not answered, a line at the foot says that something may be missing beside a name; it moves none of them.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the

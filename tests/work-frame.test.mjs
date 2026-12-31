@@ -39,10 +39,8 @@ for (const { name, launch, context } of browsers(["computer"])) {
     open("where you are is marked once in the menu, and the title says the same", "/next/", async ({ page, origin }) => {
       for (const path of PAGES) {
         await page.goto(origin + path);
-        const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(":is(.ok-side, .ok-topnav) [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
-        assert.ok(marked.length <= 1, path);
-        // A page that is in no list of the menu is under «Menú completo».
-        if (marked.length && path !== "/next/guias/") assert.ok([title, "Menú completo"].includes(marked[0]), path);
+        const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(".ok-topnav > ul > li > [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
+        assert.deepEqual(marked, [title], `${path} has its own name lit in the bar`);
         assert.equal(h1, 1, `${path} has one title`);
       }
     });
@@ -77,7 +75,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
     });
 
     open("light and dark are chosen in the menu of the person and stay", "/next/todo/", async ({ page }) => {
-      await page.locator(".ok-who.is-side summary").click();
+      await page.locator(".ok-who.is-bar summary").click();
       await page.getByRole("button", { name: "Oscuro" }).click();
       await page.reload();
       assert.equal(await page.evaluate(() => document.documentElement.dataset.okMode), "dark");
@@ -116,7 +114,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
         await page.goBack();
         await page.waitForLoadState();
         await page.waitForFunction(() => !document.body.hidden);
-        assert.equal(await page.locator(":is(.ok-who.is-side, .ok-who.is-bar) .ok-who-name b").textContent(), "Bea Ejemplo", page.url());
+        assert.equal(await page.locator(".ok-who.is-bar .ok-who-name b").textContent(), "Bea Ejemplo", page.url());
         assert.equal(await page.locator("[data-key='tasks:t1']").count(), 0, "a row of the one before");
       }
       await page.goto(origin + "/next/?rol=admin");
@@ -133,7 +131,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await other.goto(origin + "/next/todo/?rol=accounts");
       for (const [i, one] of mine.entries()) {
         if (!told) assert.equal(await one.evaluate(() => { dispatchEvent(new Event("focus")); return document.body.hidden; }), true, paths[i]);
-        await one.waitForFunction(() => document.querySelector(":is(.ok-who.is-side, .ok-who.is-bar) .ok-who-name b")?.textContent === "Bea Ejemplo", undefined, { timeout: 8000 }).catch(() => assert.fail(paths[i]));
+        await one.waitForFunction(() => document.querySelector(".ok-who.is-bar .ok-who-name b")?.textContent === "Bea Ejemplo", undefined, { timeout: 8000 }).catch(() => assert.fail(paths[i]));
       }
       await other.goto(origin + "/next/?rol=admin");
     });
@@ -203,7 +201,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       const client = "Taller en " + name, loads = [], back = () => page.evaluate(() => dispatchEvent(new Event("focus"))), field = page.getByLabel("Nombre del cliente"), own = (url) => url.pathname === "/next/clientes/";
       const taken = async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace(/<li>(?:(?!<\/li>).)*Inicio(?:(?!<\/li>).)*<\/li>/gs, "").replace('"can":[', '"can":["x",') }); };
       const write = async (text) => { await page.locator(".ok-client").first().waitFor(); await page.getByRole("button", { name: "Nuevo cliente" }).click(); await field.fill(text); };
-      const gone = () => page.locator(":is(.ok-side, .ok-topnav)").getByRole("link", { name: "Inicio", exact: true, includeHidden: true }).waitFor({ state: "detached" });
+      const gone = () => page.locator(".ok-topnav").getByRole("link", { name: "Inicio", exact: true, includeHidden: true }).waitFor({ state: "detached" });
       await page.locator(".ok-row-main", { hasText: "Panadería Calamiga" }).click();
       await page.locator("#ok-client-title").waitFor();
       await page.goBack();
@@ -221,7 +219,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.deepEqual([loads.length, await field.count()], [0, 1], "the page is not loaded again under what is being written");
       assert.deepEqual([await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], ["Taller", true]);
       assert.doesNotMatch(await page.evaluate(() => document.title + document.body.textContent), /Calamiga|Nortelia/, "neither the rows, nor the open client, nor what the search had found");
-      assert.equal(await page.locator(":is(.ok-side, .ok-topnav)").getByRole("link", { name: "Clientes" }).count(), 1, "the menu they have now");
+      assert.equal(await page.locator(".ok-topnav").getByRole("link", { name: "Clientes" }).count(), 1, "the menu they have now");
       // It goes on being the same form, also when they come back once more.
       await back();
       await page.keyboard.type(" en " + name);
@@ -270,7 +268,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
     open("an offline menu tap explains why the current page stays open", "/next/todo/", async ({ page }) => {
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 844 });
-        const link = page.locator((width < 960 ? ".ok-bar" : ".ok-side") + ' a[href="/next/"]').first();
+        const link = page.locator((width < 960 ? ".ok-bar" : ".ok-topnav") + ' a[href="/next/"]').first();
         await page.context().setOffline(true);
         await link.click();
         await page.getByText("Necesitas conexión para abrir esta página.").waitFor();
@@ -278,7 +276,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
         await page.context().setOffline(false);
         await page.getByText("Necesitas conexión para abrir esta página.").waitFor({ state: "hidden" });
       }
-      await page.locator('.ok-side .ok-menu a[href="/next/"]').click();
+      await page.locator('.ok-topnav a[href="/next/"]').click();
       await page.waitForURL(/\/next\/$/);
     });
 

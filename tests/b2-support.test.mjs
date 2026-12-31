@@ -9,6 +9,7 @@ const base = toolManifest('prueba', { tipo: 'modulo-completo', datos_propios: { 
 test('manifests with an API of their own need its flag and exact bounded fields; those without one stay as they were', () => {
   assert.equal(validateManifest(base), null);
   assert.equal(validateManifest(base, { b2: true }).datos_propios.clientes_de, 'crm');
+  assert.equal(validateManifest({ ...base, datos_propios: { ...base.datos_propios, clientes_de: 'clientes' } }, { b2: true }).datos_propios.clientes_de, 'clientes', 'the list that every company has');
   for (const changes of [ { servidor: undefined }, { servidor: { memoria_mb: 63 } }, { servidor: { memoria_mb: 513 } },
     { datos_propios: { ...base.datos_propios, retencion_dias: 0 } }, { datos_propios: { ...base.datos_propios, clientes_de: 'other' } },
     { datos_propios: { ...base.datos_propios, alcance: 'persona' } }, { datos_propios: null } ])

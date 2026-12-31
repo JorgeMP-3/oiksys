@@ -19,7 +19,7 @@ opened again for the last two. [Creating a piece and copying it](#creating) came
 |---|---|
 | `nombre`, `ruta`, `titulo` | `plane-tasks`, `/tareas/`, «Tareas» |
 | `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona»; `crear`, «Crear y copiar tareas» |
-| `interfaz` | A page, and `inicio`. No block on the page of a client |
+| `interfaz` | A page, `inicio` and [`busqueda`](#looking-for-one). No block on the page of a client |
 | `servidor.timeout_s` | 12. A reading ends in 8, and Inicio waits 15 |
 | `datos_propios` | SQLite: who created, copied, finished or handed over each task from OikSys, and when. 730 days. Apart, without any person and as long as the application lasts, [what each thing created is](#which-one-it-comes-from-and-what-each-part-is). And [the kinds of piece](#the-kinds-of-piece) of the company, a file that whoever installs writes |
 | `capacidades` | None. [The read by an agent](oiksys-app-reads-v1.md) is separate. For changes, [what one will need](#how-to-ask-for-it) is in the server |
@@ -72,7 +72,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 | The account, because it [ended](oiksys-way-out-v1.md#6-how-a-key-ends): a cut, a recovered phone, a restored copy | One row, «Vuelve a conectar con Plane» | The same as the one before |
 | The key | One row, «Conecta tu cuenta de Plane» | The way to the page of the key |
 | The key, because Plane no longer accepts it | One row, «Vuelve a conectar con Plane» | The same, and that it may have expired |
-| A client without a project | Nothing | How many of their clients have none, to everybody, and that whoever administers links them |
+| A client without a project | Nothing | How many of their clients have none, to everybody. Whoever administers [links them there](#linking-a-client-to-its-project), and the others read who can |
 | The person, in the project of Plane | No row of that client, and `incomplete` with it | «En Plane no estás en el proyecto de…». A project that does not exist gives the same: Plane answers 403 to both |
 | The person, in **every** project of Plane | One row, «Plane no te deja ver ninguno de tus proyectos» | Which clients, and that whoever administers Plane has to add them |
 | A client, for a project of Plane | Nothing | Nothing, to anybody, also with the permission for every client. A project of the company itself needs a client in the registry |
@@ -90,7 +90,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 
 ### What every request does first
 
-1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent read of Inicio](oiksys-app-reads-v1.md) and [a list of copies](#prepared-by-an-agent).
+1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent read of Inicio](oiksys-app-reads-v1.md), [its search](#looking-for-one) and [a list of copies](#prepared-by-an-agent).
 2. At the same time, it asks the portal `/me`, for the session and the team, and `clientes` with `con=proyectos`, for the clients and their projects; and the way out `_account`, for the account and its key.
 3. A client or a project that is not in that answer does not exist: 404.
 
@@ -151,6 +151,31 @@ Tareas includes the year when a calendar date belongs to a different year from t
 This applies to the list, detail, renewal notice and the dates in the text of a ready step, including the
 compact wording sent to Inicio. Date-only values stay on the same calendar day. The agent's ISO dates
 and the sorting order stay the same.
+
+#### Looking for one
+
+`GET /api/tareas/v1/buscar?word=…` is [what the search of the portal asks](oiksys-work-v1.md#what-an-application-finds). It finds the open tasks of this person that have every word in the
+title, in the state or in «tarea», or that are of a client called so. Also the ones that Inicio leaves out because they [wait for another step](#waiting-for-another-step). Ten at most, the first ones by day.
+
+- **Plane is not asked at every letter.** What was read is looked through for five minutes, by this person and with the clients that they have now, and several searches at once are one reading. So a task that was
+  created or changed inside Plane can take five minutes to be found so. What is changed from OikSys is forgotten at once, as above, and opening one reads it from Plane at that moment. Inicio and the page still keep nothing for more than 30 seconds.
+- With a project that could not be read, `incomplete: true`, and Plane rests for ten seconds before it is asked again. With none, 503.
+- Without the account or the key, or without clients, nothing is found: Inicio already says what is missing.
+- A title with nothing to see in it is «Tarea sin nombre», here and in the list.
+- **The agent of a person [finds the same](oiksys-agent-search-v1.md),** with the operation `plane-tasks.search@1`: only the clients that are both in its `/me` and in the permissions of now. It reads [its own list](oiksys-app-reads-v1.md#the-way-out),
+  that says nothing of the steps, so a page does not use what an agent read. The agent does use what its person has read.
+
+*Proved:* (T) by its words in any order and without accents, its state and its client; a task that waits; one of somebody else, a closed one, and one of a client that is lost between two searches; three searches at once; a project that fails, all of them, and one that Plane closes.
+
+#### Linking a client to its project
+
+`GET /api/tareas/v1/lista` says in `unlinked` which clients of this person have no project, and then in `place` the address of Plane with its workspace. **The page asks the portal whether this person administers**
+(`can_manage_roles` of `/auth/session`), only when there is one. If so, the notice has «Enlazar con Plane»: it chooses the client, takes the address of the project as the browser shows it in Plane, and
+saves it with the [registry of clients](oiksys-client-registry-v1.md). The application saves nothing and gives no permission: the portal decides on that change, also if the button was there. Another workspace is refused before asking.
+
+**A project is of one client for ever,** also after the link is taken away, and the page says it before saving. If the answer is lost, the page looks at the registry and says which one is linked.
+
+*Proved:* (T) in a browser, by whoever administers and by whoever does not; an address of another place, a project of another client, and a client that somebody changed meanwhile.
 
 #### Waiting for another step
 
@@ -312,6 +337,8 @@ From a task of theirs that is not a step, a person copies it to another client. 
 | `replace` | Up to 5 pairs, `text` and `with`, in the title, the steps and the text, each exactly as it is read. Words that are not there are 409 `text_missing`, and words that change style half way, such as «desde **39 €**», 409 `text_split`: the price would have stayed as it was |
 | `replace` without `text` | The agent does not see the text of the piece, and its person says «en ese, a 45 €». So it is the only price in euros that there is in the title, the steps and the text. With none it is 409 `price_missing`, with two different ones `price_several`. A number alone in `with` keeps the euros as they were written |
 | Labels and people | The ones that go without anybody choosing: those of `choices` that the piece has and exist there, of its kind and of `carried`. Who is not in that project is said by name, and their step stays without anybody |
+| The same piece, copied there before | [Its person reads when](oiksys-proposals-v1.md#the-same-copy-again). The same copy made while the list waited stops that part with `already_copied` |
+| Another account of Plane in between, or Tareas or its way out put back from an older copy | [Nothing else is created, or it goes on without repeating](oiksys-proposals-v1.md#4-doing-it) |
 | Somebody who leaves in between | Nothing is created without them on its own, as the page does: that part stops with `changed` |
 | What its person reads | The title, the steps and the text that would be created, worked out from it and with nothing left out. Beside the words of a link is where it leads, and a mention has the name of that person. Also when the agent has changed the words of the link |
 

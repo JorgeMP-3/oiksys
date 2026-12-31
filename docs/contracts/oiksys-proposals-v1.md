@@ -4,7 +4,7 @@ A connected agent can leave a change **prepared** in any program that declares i
 everything that is going to be done and says yes **once**. OikSys then does it, piece by piece, and finishes what
 was cut without asking again. An agent never says yes, by any way.
 
-**State:** Tareas 1.10.0 offers copying a piece with its steps and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment). (T) marks what a test proves, in
+**State:** Tareas 1.11.1 offers copying a piece with its steps, [saying when it was already copied](#the-same-copy-again), and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment). (T) marks what a test proves, in
 `tests/proposals-company.test.mjs` unless another one is named.
 
 ## 1. The card
@@ -139,9 +139,14 @@ If somebody is called another way, or another person comes to look the same, a l
 | 409 `refused`, with `reason` | It cannot be done like that, and the clients were right. `no_project` and `no_permission`, with the `client`, that this person sees, and `too_many` are of the portal. Tareas has `no_kinds` and `kinds_unreadable`, when the company [has not said its kinds of piece](oiksys-plane-tasks-v1.md#the-kinds-of-piece) or the file cannot be read, `not_theirs`, of a task of somebody else or that is not there, `same_client`, `repeated`, `is_over`, `only_inside`, `shared`, `cannot_receive`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
 | 409 `already_proposed` | The same change waits for a yes, or is being done, also with its clients or tasks in another order |
 | 409 `program_off` | The company has the program [turned off for agents](oiksys-app-reads-v1.md#company-switches). Only for whoever could do it: the permission, the client and the consent are looked at first (T) |
-| 429 `proposal_limit` | A list waits for 24 hours. There are five waiting for each person, three for each connection, and twenty and ten prepared in a day |
+| 429 `proposal_limit` | A list waits for 24 hours. There are five waiting for each person, three for each connection, and twenty and ten prepared in a day. The ones that a program refuses have the same number in a day, apart |
 | 429 `too_many_names` | Five names of people that were of nobody, in ten minutes, from this connection |
 | 429 `try_later` | The program outside, or its way out, admits no more from an agent in this minute |
+
+**A refusal of a program says something of what is there,** such as whether some words are in a piece. So an agent has as many in a day as lists, ten for each
+connection and twenty for each person, and then nothing else is prepared until the next day. Each one is written down before it is answered, as `not_prepared`,
+with its reason and without a word of what was asked for. `no_key`, `no_kinds` and `kinds_unreadable` are not counted: they are of something still to be set up, and say
+nothing of what there is. Nor are `no_project` and `no_permission`, which only name clients that this person sees (T, `tests/proposals-twice.test.mjs`).
 
 ## 3. The yes
 
@@ -195,6 +200,9 @@ A part ends as `done`, or as `stopped` with a reason:
   the program is on again, within the same 24 hours. The yes was for what was seen, and that has not changed (T).
 - If what would be done is no longer what was seen, that part stops with `changed` and nothing of it is created: another title, another text, a new step, somebody
   who left the project. The others go on (T).
+- If the same piece was copied to that client, with the same words, day and people, after the list was prepared, that part stops with `already_copied`: [nobody had read it](#the-same-copy-again) (T, `tests/proposals-twice.test.mjs`).
+- If the person connects another account of Plane before a copy is whole, that part stops with `changed` and nothing else is created: the tasks were going to be of the account
+  that they had when they read it (T, `tests/proposals-put-back.test.mjs`).
 - If the letter of a reply was answered after that reply was prepared, it stops with `answered` and nothing leaves (T, `tests/mail-replies.test.mjs`).
 - If whoever was going to receive something no longer reaches that client or is called another way, that part stops with `cannot_receive` and the others go on (T,
   `tests/proposals-tasks.test.mjs`).
@@ -206,6 +214,14 @@ asked for, and every request asks `/me` again. There the portal gives `approval`
 each thing was when it was seen, and `people` if the part names somebody. The program works it out again from what there is now, and **the
 [way out](oiksys-way-out-v1.md#who-asks-and-for-what) compares each change with it just before it leaves,** whatever the program asks for.
 
+**If something is put back from an older copy half way,** the part goes on and nothing is created twice, because each thing has in Plane the identifier of its part:
+
+- Tareas does not remember what it had created. If the piece is still as it was seen, it finds each task and creates the rest. If it has changed, it looks for what is there, writes it
+  down again and stops with `changed`, so that what Inicio says is there is what there is. This costs one request to Plane in each part that stops before it begins.
+- The way out does not remember which tasks are of the part, and refuses the next step. Tareas asks it for the piece by its identifier, which reminds it, and tries once more.
+
+(T, `tests/proposals-put-back.test.mjs`.) If the permission or the piece's client is lost at the same time as Tareas is put back, nobody can look, and what was there is not said.
+
 With `leaves: false`, the portal asks for no project, even for a client with a link to Plane. In both passes `proyectos` is empty,
 `approval.project` is null, and the program checks the seal itself before changing its own data.
 
@@ -215,6 +231,15 @@ Inicio says, in the same sheets, which things are done, which are not, and which
 OikSys does not ask again by itself for what is missing. The page gives the person a text to copy for their agent, with what is not there by client. The list
 that the agent prepares from it needs a yes of its own.
 Of a client that they no longer have it only says how many things there were and what became of them (T).
+
+### The same copy again
+
+A list that was done can be prepared again, and whoever wants another copy says yes to it. Before that, its first task has a note in each client where the piece already was,
+and only there: «Ya se copió aquí el 30 de diciembre a las 10:20. Si dices que sí, habrá otra copia.» It is said also if it was copied with another title or by hand, in the page of Tareas,
+or by somebody else who has the piece, without saying who. Of one that was left half way it says how many of its tasks are there. The agent does not get it (T, `tests/proposals-twice.test.mjs`).
+
+Tareas looks at what it wrote down, so it does not know of a copy made in Plane, or of one that is older than its record.
+Two lists that wait may share a copy. When one of them has been done, the other one makes the rest, and that part stops with `already_copied`.
 
 ### Finishing tasks and handing them over
 
@@ -281,5 +306,5 @@ only `{"items":["done"]}` or `{"items":[]}` (T, `tests/appointment-proposals.tes
 ## 5. What is kept
 
 The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. After that, only who, with which connection, which change, in which
-clients, how many things, who received it and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T).
+clients, how many things, who received it and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T). There is also each one that a program refused to prepare, with its reason.
 Its person and whoever administers [read it](oiksys-agent-reads-v1.md#the-changes-that-it-proposed), of the clients that they see. A personal change, only its person.

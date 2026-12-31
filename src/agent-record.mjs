@@ -2,19 +2,21 @@
 // when, who said yes and what became of it. It is folded from logs that can only be added to, and nothing is written here.
 // No word of an appointment, a task or a change is in them. `AgentReads` (agent-reads.mjs) opens the transaction and says who looks.
 import { iso } from "./context.mjs";
+import { PORTAL, programs } from "./agent-programs.mjs";
 import { APPS, INSTALLED } from "./modules.mjs";
 
 const DAY = 86_400_000, MINUTE = 60_000;
 // Until 30 December 2026 what the portal read to prepare a change of one task went to the log of the reads, with the name of that change.
 const PREPARED = ["plane-tasks.finish@1", "plane-tasks.handover@1"];
-const NAMES = new Map(APPS.map(app => [app.id, app.label]));
+// The search of the portal (oiksys.agent-search.v1) is there with a name of its own, and it asks for no permission but the one of the client.
+const NAMES = new Map([...APPS.map(app => [app.id, app.label]), [PORTAL, programs.get(PORTAL).label]]);
 // The manifest makes the identifier of an operation begin with its application: also of a version that is no longer installed.
 const appOf = operation => operation.split(".")[0];
 
 /** The active clients that `looking` may read now in each of these applications, by identifier: `sees(app)`. One that is not installed has none. */
 export async function sight(tx, permissions, looking, apps) {
   const names = new Map((await tx.query("SELECT id, name FROM oiksys_clients WHERE state = 'active'")).map(row => [row.id, row.name]));
-  const [listed, ...each] = await permissions.reaches(looking, [["clientes", "leer"], ...apps.map(app => [app, "leer"])], tx);
+  const [listed, ...each] = await permissions.reaches(looking, [["clientes", "leer"], ...apps.map(app => [app === PORTAL ? "clientes" : app, "leer"])], tx);
   const open = new Map(apps.map((app, i) => [app, new Map([...names].filter(([id]) => NAMES.has(app) && listed.has(id) && each[i].has(id)))]));
   return app => open.get(app) ?? new Map();
 }
@@ -33,7 +35,7 @@ export async function changeRows(tx, { since, person }) {
   const tasks = await tx.query(`SELECT proposal_id, person_id AS person, connection_id AS agent, program, action, client_id, item, receiver_id, event, at
     FROM oiksys_task_proposal_log WHERE ${of("oiksys_task_proposal_log")} ORDER BY id`, [since, person]);
   const lists = await tx.query(`SELECT proposal_id, person_id AS person, connection_id AS agent, program, operation AS action, event, at
-    FROM oiksys_proposal_log WHERE part_id IS NULL AND event <> 'ended' AND ${of("oiksys_proposal_log")} ORDER BY id`, [since, person]);
+    FROM oiksys_proposal_log WHERE part_id IS NULL AND event NOT IN ('ended', 'not_prepared') AND ${of("oiksys_proposal_log")} ORDER BY id`, [since, person]);
   const parts = Map.groupBy(await tx.query(`SELECT p.proposal_id, p.client_id, p.things, p.state IN ('done', 'stopped') AS over, p.outcome, (SELECT max(g.at) FROM oiksys_proposal_log g WHERE g.part_id = p.id) AS at, l.project_id::text AS project,
       COALESCE((SELECT max(g.receiver_id::text) FROM oiksys_proposal_log g WHERE g.part_id = p.id), p.people::jsonb->0->>'id') AS receiver_id
     FROM oiksys_proposal_parts p LEFT JOIN oiksys_client_plane_links l ON l.client_id = p.client_id AND l.valid_to IS NULL WHERE p.proposal_id = ANY($1) ORDER BY p.proposal_id, p.n`, [[...new Set(lists.map(row => row.proposal_id))]]), row => row.proposal_id);

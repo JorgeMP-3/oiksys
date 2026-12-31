@@ -263,9 +263,12 @@ sudo deploy/server/oiksys tools-off --close-pages
 
 - **Nothing is deleted.** The pages, what was waiting, the permissions and the key stay on the server and in its copies. You can go from one choice to the other with the same order.
 - **It takes some seconds,** in which the portal does not answer. If it is cut, `sudo deploy/server/oiksys start` finishes what was ordered.
-- **It stays off** after a restart, an update, a rollback and a restored copy. A copy made *before* you turned them off brings them back on: the restore says so, and you give the order again.
+- **It stays off** after a restart, an update, a rollback and a restored copy. A copy made *before* you turned them off, or closed the pages, brings them back as they were that day.
+  The restore says so before the portal opens. To have them closed from the first moment, ask for it in the same order: `restore COPY --close-pages`.
 - **After a rollback to a release from before this order,** they are off and the published pages are closed too, whatever you chose. They open again with the next update.
 - **`sudo deploy/server/oiksys status`** says whether they are on or off. Whoever administers reads it in **Administración → Ajustes**.
+- **There can be another folder of tools,** if a release from before this order turned them on again. `status` names each one, and the application or the
+  token that it left in GitHub. Nothing deletes it: keep it until you know that nothing in it is needed.
 
 `sudo deploy/server/oiksys tools` turns them on again, with the pages, the deliveries, the permissions and the connection
 that there were. With the name of the organisation it also asks for a new token. What the team handed in meanwhile arrives then.
@@ -352,7 +355,7 @@ applications. Portal updates and rollbacks change the portal release
 and Node runtime, retaining application code and data. Before closing the portal, both commands ask the destination
 release to read the installed applications. If it cannot read one, the installer names it and leaves the current
 release running. Use a compatible release. For example, a release without agent reads cannot load Citas 1.2.0
-or Tareas 1.4.2 with their read declarations. Keep backups private, including those from before a removal.
+or Tareas 1.4.2 with their read declarations, nor one without the search of the agents Citas 1.6.0, Campañas 1.6.0 or Tareas 1.14.0. Keep backups private, including those from before a removal.
 
 **Disk space is shared with PostgreSQL.** There is no automatic quota on `/data`. An application can fill the
 filesystem and interrupt the whole installation. Monitor free space and retention before enabling writes.
@@ -508,12 +511,13 @@ closes. Repair the named route and repeat the missed backup.
 
 Then, in this order:
 
-1. In **Clientes**, each client needs its project of Plane.
-2. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
+1. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
    A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
    With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
    With **Crear y copiar tareas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
-3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
+2. In **Tareas**, whoever administers links each client to its project of Plane, with **Enlazar con Plane** in the notice that says how many have none. It asks for the address of the project, as the browser shows it in Plane.
+   They need the first permission too, for those clients. **A project is of one client for ever,** also after the link is taken away.
+3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 
 **Each person sees only what Plane also lets them see.** Someone who is not in a project there reads that they have to ask for it.
@@ -691,6 +695,15 @@ Starting with Campañas 1.3, the portal includes unopened versions awaiting appr
 [work email](contracts/oiksys-work-notices-v1.md) as questions. Each person can turn it off in «Mi perfil».
 Opening it in Campañas stops the notice for that version. Its picture in a list or in Inicio leaves it waiting.
 
+**A piece uploaded by mistake can be withdrawn** by whoever uploaded it, in Campañas, while nobody has approved it and every version of it is theirs. Nobody else can, not even an
+administrator. It leaves Campañas, Inicio, the page of the client, the search and the work email for everybody at once, and **its pictures are deleted, with no way back** once the six seconds of
+«Deshacer» have gone by. What it was stays for 730 days, without its pictures: its client, its name, its day, the names of its files, what was said of it, who withdrew it and when. No page shows
+it, and root reads it on the server. The backups that were already made still have the pictures:
+
+```sh
+sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs --withdrawn
+```
+
 **What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
 taken. The server takes it apart and writes it again with only what draws it. The browser also draws the small one of the list. Somebody who may upload and does it by hand
 can send two that are not the same: what is approved is the one that the piece shows when it is opened. Beside each version is the name of the original file, which whoever made it keeps where they always do.
@@ -700,9 +713,9 @@ installation shares.** Campañas takes no more when what is free is less than tw
 with 40 GB for the installation, it keeps up to 12. A piece is deleted, with all its versions, 730 days after the last thing that happened to it, or after the day it was for if that is later.
 An upload that was left half way is deleted after a day.
 
-**To take a piece away before that,** when the disk has no more room or something was uploaded that should not be there, root does it on the server. The first line says what each piece takes, the
+**To take a piece away before that,** when the disk has no more room, or something that should not be there can no longer be withdrawn, root does it on the server. The first line says what each piece takes, the
 heaviest first, with its identifier, which is also in its address after `item=`. The second says which one it would be, and with `--yes` at the end takes it away **for good**, with every
-version, picture and decision. Everybody goes on working meanwhile. The backups that were already made still have it:
+version, picture and decision. With the identifier of one that was withdrawn, what goes is its record. Everybody goes on working meanwhile. The backups that were already made still have it:
 
 ```sh
 sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs
@@ -711,7 +724,7 @@ sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs IDENTIFIER
 
 **What Campañas does not do**, to know it before a company counts on it:
 
-- **An approval is not taken back**, and nobody deletes a piece from the page nor gives it another name. If something is wrong, another version is uploaded.
+- **An approval is not taken back**: what has been approved once is not withdrawn, and another version is uploaded. Nobody gives a piece another name.
 - **It takes pictures only.** Of a PDF or a video, a picture of it is uploaded.
 - **It is for the team.** A client who signs in as a guest does not open it.
 
@@ -880,6 +893,11 @@ The agent may remember earlier answers.
 for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
 contains the date and time in the company zone. The reason remains private.
 
+**Finding what the person finds.** In **Mi perfil → Tu agente** choose «Permitir» beside «Buscar en OikSys lo mismo que encuentro yo», on each
+connection. Ask «¿Está aprobado ya el cartel de Reyes?» or «¿Qué cliente pide el número de pedido en la factura?». It answers with where it opens, and
+[only finds what that person may see](contracts/oiksys-agent-search-v1.md) at that moment. It works without any application. What is in Citas and in Campañas is found
+from 1.6.0 of each on, and the open tasks of the person from Tareas 1.14.0. Citas and Tareas need one of their own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
+
 **Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.2 or later. Give the person **Agentes → Editar**
 and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora
 de una cita» in **Mi perfil**. Ask «Pasa la cita de la panadería al martes a las doce». Check the client, reason and both times
@@ -956,6 +974,8 @@ Leave a failed restore offline and restore the complete cold archive on an empty
 ```sh
 sudo deploy/server/oiksys restore /root/workshop-01.tar.gz
 ```
+
+With `--close-pages`, the [tools of the team](#turn-them-off-and-on-again) come back off and with their pages closed, whatever the copy says.
 
 The command refuses to overwrite an installation. If the terminal disconnects, reconnect and check `sudo deploy/server/oiksys status`. Wait for any maintenance in progress to finish.
 

@@ -4,6 +4,7 @@ import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeF
 import path from "node:path";
 import { ADMINISTRATOR, installedModules } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
+import { CLIENT_LIST } from "../modules/catalogue.mjs";
 import { check } from "../check/check.mjs";
 import { start } from "../simulator/server.mjs";
 import { environment, run } from "./environment.mjs";
@@ -50,6 +51,7 @@ function create(args) {
   }
   const template = path.join(DEVKIT, "templates", full ? "full-module" : "light-tool");
   cpSync(template, destination, { recursive: true, filter: (f) => !/[\\/](node_modules|dist|oiksys)([\\/]|$)/.test(path.relative(template, f)) });
+  if (scope === "cliente") cpSync(path.join(DEVKIT, "screens/clients"), path.join(destination, "src"), { recursive: true }); // the rows of all of them, with their names
   // The sample name and title of the template give way to the ones of this tool.
   const sample = JSON.parse(readFileSync(path.join(template, "oiksys-modulo.json"), "utf8"));
   const visible = title ?? name.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -62,7 +64,10 @@ function create(args) {
     const file = path.join(destination, "oiksys-modulo.json");
     const manifest = JSON.parse(readFileSync(file, "utf8"));
     manifest.datos_propios.alcance = scope;
-    if (scope === "cliente") manifest.datos_propios.clientes_de = "anuncios";
+    if (scope === "cliente") {
+      manifest.datos_propios.clientes_de = CLIENT_LIST;
+      manifest.capacidades = [{ id: "bff.my-clients", version: "1" }];
+    }
     writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
   }
   prepare(destination);

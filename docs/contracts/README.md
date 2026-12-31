@@ -51,6 +51,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-my-pieces-v1`](oiksys-bff-my-pieces-v1.md) | My pieces of design work | Needs Plane |
 | [`oiksys-bff-my-tools-v1`](oiksys-bff-my-tools-v1.md) | The tools I may open | In force |
 | [`oiksys-bff-administrators-v1`](oiksys-bff-administrators-v1.md) | Whom to ask for access | In force |
+| [`oiksys-bff-my-team-v1`](oiksys-bff-my-team-v1.md) | Who is looking, and whom of the team they may know of, for a tool | In force |
 | [`oiksys-bff-people-v1`](oiksys-bff-people-v1.md) | The name of a person that an application knows only by their identifier | In force |
 | [`oiksys-capacidades-v1`](oiksys-capacidades-v1.md) | The catalogue of what can be read or done | Off: `OIKSYS_BFF_CAPACIDADES` |
 | [`oiksys-busqueda-v1`](oiksys-busqueda-v1.md) | The search | On; `OIKSYS_BFF_BUSCADOR=0` turns it off |
@@ -81,6 +82,7 @@ A contract says what one piece promises to another: the address, the fields, the
 |---|---|---|
 | [`oiksys-mcp-connect-v1`](oiksys-mcp-connect-v1.md) | How a person connects their agent | Off: `OIKSYS_MCP_CONNECT` |
 | [`oiksys-app-reads-v1`](oiksys-app-reads-v1.md) | An agent reads installed applications for its person | Off until allowed per connection and declaration |
+| [`oiksys-agent-search-v1`](oiksys-agent-search-v1.md) | An agent finds what its person finds with the search | Off until allowed per connection |
 | [`oiksys-proposals-v1`](oiksys-proposals-v1.md) | An agent prepares a change in any program that declares it, and one yes of its person does all of it | Off until allowed per connection and change. Copying a piece, finishing tasks and handing them over in Tareas, and moving an appointment in Citas |
 | [`oiksys-agent-connections-v1`](oiksys-agent-connections-v1.md) | Which agents are connected, and how they are cut off | Off: `OIKSYS_AGENTS_ORIGIN` |
 | [`oiksys-agents-v2`](oiksys-agents-v2.md) | An agent with an identity of its own | Off: `PLANE_MCP_AGENTS_V2_ENABLED` |

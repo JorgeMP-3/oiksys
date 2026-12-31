@@ -8,7 +8,7 @@ import P from "./es-proposed.js";
 import T from "./es-work.js";
 import { programName } from "./agents-model.js";
 import { agentFace, face } from "./faces.js";
-import { button, icon, loading, plain, problemLine } from "./work-controls.js";
+import { button, goingOn, icon, inField, loading, plain, problemLine } from "./work-controls.js";
 import { momentOf } from "./clients-context.js";
 import { TITLES } from "./known-topics.js";
 import { doubtOf } from "./proposed-texts.js";
@@ -169,6 +169,7 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
     const closes = ended && !over && document.activeElement === document.body, opens = Boolean(place) && seen !== drawn;
     over = ended;
     seen = place ? drawn : null;
+    proposed.drawn(large?.dataset.proposed);
     // On a phone who the client is goes before it: whoever comes to decide begins at what they decide.
     if (opens && place.getBoundingClientRect().top > innerHeight / 4) return scrollBy({ top: place.getBoundingClientRect().top - 56 });
     if (!now || !(closes || (id && large.dataset.proposed === id))) return;
@@ -177,10 +178,11 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
     const { top } = place.getBoundingClientRect(), { bottom } = (place.querySelector(".ok-pt-do") ?? large).getBoundingClientRect(), said = document.querySelector(".ok-done-place > *")?.getBoundingClientRect().top || innerHeight;
     if (now.getBoundingClientRect().top < 80 || bottom > Math.min(innerHeight - 80, said)) scrollBy({ top: top - 56 });
   }
-  /** One letter for each answer, about the one that is open and only with its answers in sight. Not while it is held down, nor where somebody writes. */
+  const goesOn = goingOn();
+  /** One letter for each answer, about the one that is open and only with its answers in sight. Not while it is held down, nor where somebody writes or was writing. */
   document.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase(), asks = event.ctrlKey || event.metaKey, place = document.querySelector(".ok-pt");
-    if (!place || event.repeat || event.defaultPrevented || event.altKey || event.shiftKey || event.target.closest?.("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open]")) return;
+    if (!place || event.repeat || event.defaultPrevented || event.altKey || event.shiftKey || inField(event.target) || document.querySelector("dialog[open]")) return;
     if (asks) { if (key === "z" && proposed.undo()) event.preventDefault(); return; }
     const acts = place.querySelector(".ok-pt-do.is-new")?.getBoundingClientRect(), id = proposed.open(drawn), step = { arrowdown: 1, arrowup: -1 }[key];
     if (!id || !acts) return;
@@ -190,7 +192,7 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
       if (next && document.documentElement.scrollHeight <= innerHeight + 8) { event.preventDefault(); proposed.choose(drawn, next.id); }
       return;
     }
-    if (!KEYS[key] || acts.top < 0 || acts.bottom > innerHeight || (KEYS[key] !== "discard" && !proposed.of(drawn).keeps)) return;
+    if (!KEYS[key] || goesOn() || acts.top < 0 || acts.bottom > innerHeight || (KEYS[key] !== "discard" && !proposed.of(drawn).keeps)) return;
     event.preventDefault();
     proposed[KEYS[key]](drawn, id);
   });

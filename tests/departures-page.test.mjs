@@ -1,7 +1,7 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
-import { companyWithApplications, firstWeek, hugoThere } from "../test-support/company-with-applications.mjs";
-import { bookshop } from "../test-support/company-with-tasks.mjs";
+import { companyWithApplications, firstWeek, HUGO, hugoThere } from "../test-support/company-with-applications.mjs";
+import { bookshop, cafe } from "../test-support/company-with-tasks.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 // Who answers for «Contraseñas» has the name that the day of the invented agency gives them (firstWeek).
 import sample from "../test-support/agency/day.json" with { type: "json" };
@@ -41,11 +41,28 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
         await panel.getByText("Lo quita " + sample.people.luis).waitFor();
         assert.match(await panel.innerText(), /Citas, Campañas y Panel de anuncios/);
         assert.equal(await panel.locator("a").first().getAttribute("href"), "https://plane.example.test/demo/settings/members");
+        // It is taken back within its six seconds, and then nothing has been sent.
+        const took = () => company.db.query("SELECT program FROM departure_checks WHERE finished_by IS NOT NULL");
         await panel.getByText("Marcar hecho").first().click();
+        await panel.getByText("Marcando como hecho…").waitFor();
+        await page.locator(".ok-done").getByText("Deshacer").click();
+        assert.equal(await panel.getByText("Marcar hecho").count(), 2);
+        assert.deepEqual(await took(), []);
+        await panel.getByText("Marcar hecho").first().click();
+        await page.locator(".ok-done").getByRole("button", { name: "Cerrar" }).click();
         await panel.getByText("Accesos cerrados").click();
+        assert.equal((await took()).length, 1);
         await panel.getByText(/Hecho por Marta/).waitFor();
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         company.plane.people.find(person => person.id === hugoThere).active = false;
+        // Somebody who only comes back to the tab costs Plane nothing. Whoever comes from the page where he is taken out has that line looked at again.
+        const asked = company.plane.asked.length, back = () => page.evaluate(() => { dispatchEvent(new Event("focus")); });
+        await back();
+        await page.waitForTimeout(800);
+        assert.equal(company.plane.asked.length, asked);
+        await panel.locator("a").first().evaluate(link => { link.addEventListener("click", event => event.preventDefault(), { once: true }); link.click(); });
+        await back();
+        await panel.getByText(/No se ha podido comprobar desde/).waitFor();
         await page.goto(company.address + "/equipo/");
         const queue = page.locator(".adm-exits .ok-todos.is-own");
         await queue.getByText(/Plane y Contraseñas/).waitFor();
@@ -126,6 +143,64 @@ for (const { name, launch, context } of browsers()) test(name + " · an unverifi
         hugo.active = false;
         await confirm("Accesos cerrados");
         assert.doesNotMatch(await panel.innerText(), /Lo confirmó Plane/);
+      });
+    } finally { await browser.close(); }
+  });
+
+for (const { name, launch, context } of browsers()) test(name + " · an administrator reads what they cannot look at, why, and what is not theirs to close",
+  { skip: launch ? false : "the engine is not installed" }, async t => {
+    let ahead = 0;
+    const company = await start({ now: () => Date.now() + ahead }), { ANA } = await import("../test-support/tools.mjs"), { db, plane } = company;
+    t.after(company.close);
+    await firstWeek(company);
+    const shot = async (page, what) => process.env.OIKSYS_SHOTS && page.screenshot({ path: `${process.env.OIKSYS_SHOTS}/${what}-${name.replace(/\W+/g, "-")}.png`, fullPage: true });
+    const [{ id: coffee }] = await db.query("SELECT client_id AS id FROM oiksys_client_plane_links WHERE project_id=$1 AND valid_to IS NULL", [cafe]);
+    await db.run("UPDATE role_assignments SET role='admin' WHERE user_id=$1", [ANA]);
+    const browser = await launch();
+    try {
+      await openOn(t, { browser, context, origin: company.address, path: "/equipo/", ready: ".adm-row" }, async ({ page }) => {
+        const only = clients => page.evaluate(async ([person, list]) => {
+          const { csrf_token } = await (await fetch("/auth/session")).json(), { version } = await (await fetch("/api/admin/permisos")).json();
+          return (await fetch("/api/admin/permisos", { method: "PUT", headers: { "content-type": "application/json", "x-csrf-token": csrf_token },
+            body: JSON.stringify({ version, changes: [{ kind: "persona", user_id: person, app: "clientes", action: "leer", clients: list }] }) })).status;
+        }, [ANA, clients]);
+        assert.equal(await only([coffee]), 200);
+        const hugo = page.locator(".adm-row .ok-row-main").filter({ hasText: "Hugo" }), panel = page.locator(".adm-exit");
+        await page.goto(company.address + "/__entrar?quien=empleado");
+        await page.goto(company.address + "/equipo/");
+        await hugo.click();
+        await page.locator(".ok-panel li").filter({ hasText: "Clientes" }).first().getByRole("button").first().click();
+        await page.locator('.ok-ask input[value="some"]').check();
+        await page.locator(".ok-ask label").filter({ hasText: "Librería Papel de Río" }).locator("input").uncheck();
+        await page.locator(".adm-preview").getByText(/Puede que siga en el proyecto de Librería Papel de Río en Plane.*Puede hacerlo Marta Roble\./).waitFor();
+        await shot(page, "before");
+        await page.locator(".ok-ask button[type=submit]").click();
+        await panel.getByText("Un cliente que no tienes").waitFor();
+        await panel.getByText(/Puede hacerlo Marta Roble\./).waitFor();
+        assert.doesNotMatch(await panel.innerText(), /Librería/);
+        await shot(page, "after");
+        // Their key is refused once. The page says that it is the key, and a minute later the button does look.
+        plane.fault = () => 403;
+        await page.locator(".ok-panel-do").getByRole("button", { name: "Más" }).click();
+        await page.getByText("Quitar el acceso", { exact: true }).last().click();
+        await page.locator(".ok-ask button[type=submit]").click();
+        await panel.getByText(/No se ha podido mirar con tu clave de Plane/).waitFor();
+        assert.equal(await panel.getByRole("link", { name: "Tu clave de Plane" }).getAttribute("href"), "/tareas/_key/");
+        await shot(page, "key");
+        plane.fault = () => null;
+        ahead += 61_000;
+        await panel.getByText("Comprobar", { exact: true }).click();
+        await panel.getByText(/Sigue en Plane/).waitFor();
+        assert.equal(await panel.getByText(/No se ha podido mirar con tu clave de Plane/).count(), 0);
+        // Hugo administered too, so only an owner closes what is left of him.
+        await db.run("UPDATE role_assignments SET role='admin' WHERE user_id=$1", [HUGO]);
+        await page.goto(company.address + "/equipo/");
+        await page.locator(".adm-exits").getByText("Hugo Olmo").click();
+        await panel.getByText("Falta quitar el acceso").waitFor();
+        await page.locator(".ok-panel").getByText(/solo los cambia un propietario: Marta Roble/).waitFor();
+        assert.equal(await panel.getByRole("button").count(), 0);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await shot(page, "locked");
       });
     } finally { await browser.close(); }
   });

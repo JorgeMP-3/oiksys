@@ -13,7 +13,8 @@ import { homeReads } from "./home-reads.js";
 import { foundOf, namePeople } from "./application-work.js";
 import { addressOf, flat, isAbsent, listsOf, localDay } from "./home-model.js";
 import { namedDay, shortDay } from "./work-dates.js";
-import { fill, fold, MOST } from "./search-model.js";
+import { askedOf, seen, wordsOf } from "./search-asked.js";
+import { fill, MOST } from "./search-model.js";
 import { visible } from "./typed.js";
 import W from "./es-work.js";
 import ES from "./es.js";
@@ -22,31 +23,11 @@ import ES from "./es.js";
 export const FRESH = 30_000, KEPT = 5 * 60_000;
 // The rows of the portal itself are one group, and those of each application, another.
 const OWN = "inicio", t = W.home, s = ES.search;
-// As it is read: without what draws nothing, that would keep a word from being found.
-const seen = (text) => fold(text.replace(/[\p{Cc}\p{Cf}]/gu, ""));
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const pastDay = (day, today) => "el " + new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", day: "numeric", month: "long", ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) }).format(new Date(day + "T12:00:00Z"));
 const groupOf = (source) => (source.startsWith("app:") ? source : OWN);
-const wordsOf = (text) => seen(text).split(/\s+/).filter(Boolean);
-// How many clients are told to an application in one address, and how long it has to answer, in ms.
-const CLIENTS = 100, ANSWERS = 5_000;
-
-/**
- * What an application is asked: each word with the clients that are called so, because it does not know their names.
- * @param {Map<string, string>} names  the clients of this person
- * @returns {{ url: string, cut: boolean }}  cut: they were too many, and some were not told
- */
-export function askedOf(address, text, names) {
-  const asked = new URLSearchParams();
-  let left = CLIENTS, cut = false;
-  for (const word of wordsOf(text)) {
-    const called = [...names].filter(([, name]) => seen(name).includes(word)).map(([id]) => id), told = called.slice(0, left);
-    left -= told.length;
-    cut ||= told.length < called.length;
-    asked.append("word", [word, ...told].join(" "));
-  }
-  return { url: `${address}?${asked}`, cut };
-}
+// How long an application has to answer, in ms.
+const ANSWERS = 5_000;
 
 /**
  * @param {object} o
@@ -90,10 +71,10 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
     if (looked?.text === text || !lookers.length) return;
     const mine = looked = { text, answers: new Map(), asked: new Set(byThemselves) };
     for (const app of lookers) clients().then(async (called) => {
-      const { url, cut } = askedOf(app.search, text, called), { found, more } = foundOf(await read(url, { timeout: ANSWERS }), app);
+      const { url, cut } = askedOf(app.search, text, called), { found, more, incomplete } = foundOf(await read(url, { timeout: ANSWERS }), app);
       await namePeople(read, found.map(({ shows }) => shows));
       for (const { client } of found) client.name = called.get(client.id) ?? "";
-      return { cut, more, found };
+      return { cut: cut || incomplete, more, found };
     }).catch((error) => (isAbsent(error) ? { found: [] } : null)).then((answer) => {
       if (looked !== mine) return;
       mine.asked.delete("app:" + app.id);

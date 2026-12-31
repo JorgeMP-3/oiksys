@@ -50,9 +50,11 @@ import { ViewsStore, forgetPerson } from "./views.mjs";
 import { PermissionsStore, authenticatedService, createPermissionsService } from "./permissions.mjs";
 import { availableCapabilities, packagedCatalogue, readCatalogue } from "./capabilities.mjs";
 import { myPermissions } from "./my-permissions.mjs";
+import { myName, myTeam } from "./my-team.mjs";
 import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
+import { AgentSearch } from "./agent-search.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from "./agents.mjs";
 import { Proposals, createListService, handleList, listRoute } from "./proposals.mjs";
@@ -210,7 +212,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const membership = new Membership(db, SERVICES.plane ? config.membershipMode ?? '0' : '1', undefined, config.ownerIds);
   const store = new SessionStore({ db, key: config.key, now });
   const personalTokens = createPersonalTokens(db, now);
-  const settings = new SettingsStore(db, matrix, now, noun);
+  const settings = new SettingsStore(db, matrix, now, noun, Boolean(config.agents && config.search));
   const roles = new RoleStore(db, matrix, config.ownerIds, now, settings);
   roles.membership = membership;
   const sectionAccess = new AccessStore(db, matrix, roles, now);
@@ -243,6 +245,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
   const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
+  if (appReads && config.search) appReads.search = new AgentSearch(appReads, { now, adapters: () => searchAdapters({ permissions, context, tools: publishedTools, toolPermission }) });
   // A list of changes of any program that declares them (oiksys.proposals.v1).
   const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold }) : null;
   const listService = createListService({ store: changes, services: config.permissions?.services ?? null,
@@ -1582,6 +1585,22 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (!ids) throw new OAuthError(400, "invalid_request");
           let result;
           try { result = await peopleOf(db, membership, ids); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
+        if (path === "/api/bff/v1/my-name") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, myName(identity));
+        }
+        if (path === "/api/bff/v1/my-team") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          let result;
+          try { result = await myTeam(permissions, membership, roles, identity); } catch { throw new OAuthError(503, "unavailable"); }
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }

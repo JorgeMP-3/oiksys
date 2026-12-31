@@ -40,8 +40,10 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     const way = page.locator('.ok-cl-main a[href*="propuestas=1"]').first();
     await way.waitFor();
     assert.match(await page.locator(".ok-cl-main").innerText(), /Tu agente propone cuatro datos de Hotel Cala Surna/);
-    await way.click();
+    // A letter with the press that opens them is not for something that nobody has seen, however long ago the page read it.
+    await calm(page); await way.click(); await page.keyboard.press("t");
     await sentence(page).waitFor();
+    assert.deepEqual([await title(page).innerText(), await done(page).locator("p").count()], ["Quién aprueba", 0]);
     // One leads, with who said it and which day. The others are in sight, and where it would live, it has a dashed edge.
     assert.match(await stage(page).innerText(), /^OE\s+Tu agente propone cuatro datos de este cliente\s+Los dejó «Claude Code» .+\. Solo los ves tú\s+Seguir luego\s+Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+IS\s+Lo dijo Irene Salas, el 14\sde\sdiciembre\s+Sí, guardarlo\s*S?\s+Corregirlo\s*C?\s+Tirarlo\s*T?\s+Lo que guardes lo leerán \S+ personas, contigo, y sus agentes\.$/);
     assert.match(await here(page).innerText(), /^Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+Propuesta\. Solo la ves tú$/);
@@ -92,8 +94,11 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await page.keyboard.press("c");
     assert.equal(await page.evaluate(() => document.activeElement.value), "Las fotos son siempre suyas.", "to correct it is to be in its words");
     await page.keyboard.type("st"); await page.keyboard.press("Escape");
-    await sentence(page).getByText("Las fotos son siempre suyas.", { exact: true }).waitFor();
+    await sentence(page).getByText("Las fotos son siempre suyas.", { exact: true }).waitFor(); await calm(page);
+    // Whoever has just been writing may be going on: Tab says that they are not.
     await page.keyboard.press("t");
+    assert.doesNotMatch(await done(page).innerText(), /Se tira/);
+    await page.keyboard.press("Tab"); await page.keyboard.press("t");
     await done(page).getByText("Se tira «Las fotos»…").waitFor();
     assert.match(await stage(page).innerText(), /Lo último sale dentro de un momento[\s\S]+Falta saber cómo paga/);
     assert.equal(writes.length, sent, "and nothing of this one has gone");
@@ -122,4 +127,41 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     assert.deepEqual([await stage(bea).count(), (await apiOf(bea)(`/api/bff/v1/clients/${HOTEL}/proposed-texts`)).body.waiting, (await apiOf(bea)("/api/bff/v1/proposed-texts")).body.clients], [0, [], []]);
     assert.equal(await lacks(bea).getByRole("button").count(), 0, "whoever may not write reads what is missing");
   }));
+
+  test("whoever goes on typing decides about nothing, and whoever only decides needs nothing but the letters", { timeout: LIMIT }, async (t) => {
+    const dataDir = join(folder, name.replace(", ", "-") + "-typing"), at = Date.now() - 60_000, TITLES = ["Las llamadas", "Las fotos", "El horario", "El reparto", "La factura", "Los carteles", "Las bolsas"];
+    await mkdir(dataDir, { recursive: true });
+    await writeFile(join(dataDir, "written.json"), JSON.stringify({ schema: "oiksys-example-kept.v1", tables: { oiksys_proposed_texts: TITLES.map((title, place) =>
+      ({ id: id(place), client_id: HOTEL, person: OWNER, connection: id(9), program: "Claude Code", at, place, title, body: `Dato número ${place + 1}.`, said_by: null, said_on: null })) } }));
+    const own = await startExample({ port: 0, signIn: true, person: OWNER, names: { [OWNER]: "Olga Ejemplo" }, dataDir });
+    t.after(() => own.close());
+    await openOn(t, { browser, context, origin: own.address, path: `${LIST}?rol=admin&cliente=${HOTEL}&propuestas=1`, ready: ".ok-pt" }, async ({ page, api }) => {
+      const typed = (words) => page.keyboard.type(words, { delay: 60 }), waits = async () => (await api(`/api/bff/v1/clients/${HOTEL}/proposed-texts`)).body.waiting.map((one) => one.title);
+      const open = async (n) => assert.equal(await title(page).innerText(), TITLES[n]), answers = () => page.locator(".ok-pt-do.is-new").scrollIntoViewIfNeeded(), stopped = () => page.waitForTimeout(2200);
+      await sentence(page).waitFor(); await answers(); await calm(page);
+      // Intro where they wanted another line, and on they go: longer than the next one takes to be heard, with an «s», a «c» and a «t» in it.
+      await page.keyboard.press("c"); await page.getByLabel("El dato").fill("Se les llama por la tarde");
+      await page.keyboard.press("Enter"); await typed("Los martes tampoco, hasta las tres");
+      await open(1); assert.equal(await page.locator(".ok-pt-form").count(), 0);
+      await page.waitForTimeout(6500);
+      assert.deepEqual(await waits(), TITLES.slice(1), "only what they corrected is kept");
+      // The one that they are correcting is decided in another window, and they had stopped to think for longer than that.
+      await answers(); await page.keyboard.press("c"); await page.getByLabel("El dato").fill("Las fotos");
+      assert.equal((await api(`/api/bff/v1/clients/${HOTEL}/proposed-texts/${id(1)}`, "DELETE", {})).status, 200);
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.locator(".ok-pt-form").waitFor({ state: "detached" }); await stopped(); await calm(page);
+      await typed("son siempre suyas, y las sacan ellos");
+      await open(2); assert.doesNotMatch(await done(page).innerText(), /Se (tira|guarda)/);
+      assert.deepEqual([await page.locator(".ok-pt-form").count(), await waits()], [0, TITLES.slice(2)]);
+      // They have stopped: a letter is an answer again. From there on, S, T, S, without the mouse or any other key.
+      await stopped(); await answers();
+      for (const [n, key] of [[2, "s"], [3, "t"], [4, "s"]]) { await open(n); await page.keyboard.press(key); await open(n + 1); await calm(page); }
+      // An arrow, or a press anywhere, also says that they are not writing.
+      await page.keyboard.press("c"); await page.getByLabel("El dato").press("Escape"); await calm(page);
+      await page.keyboard.press("t"); await open(5);
+      await page.keyboard.press("ArrowUp"); await page.keyboard.press("t"); await open(6);
+      await page.waitForTimeout(6500);
+      assert.deepEqual(await waits(), TITLES.slice(6));
+    });
+  });
 });

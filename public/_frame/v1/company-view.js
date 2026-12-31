@@ -4,8 +4,9 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import C from "./es-company.js";
 import T from "./es-work.js";
+import PAGES from "./pages.js";
 import { clientText } from "./client-words.js";
-import { IN_MENU, IN_TABS, NAME_MAX, nounOf, nounProblem, placesOf, tidy, WORD_MAX } from "./company-model.js";
+import { IN_TABS, NAME_MAX, nounOf, nounProblem, placesOf, tidy, WORD_MAX } from "./company-model.js";
 import { readLogo } from "./company-logo.js";
 import { longMoment } from "./work-dates.js";
 import { problemText } from "./work-actions.js";
@@ -23,7 +24,7 @@ const upper = (text) => text.charAt(0).toLocaleUpperCase("es") + text.slice(1);
 export function companyOf({ company, redraw, look }) {
   // What is only of this screen: a word that is corrected by hand, and the logo that is being read.
   let ui = { byHand: false, other: false, reading: false, logo: null };
-  const mark = document.querySelector(".ok-side .ok-brandset"), draft = () => company.state().draft, own = (change) => { ui = { ...ui, ...change }; redraw(); };
+  const mark = document.querySelector(".ok-topbar .ok-brandset"), draft = () => company.state().draft, own = (change) => { ui = { ...ui, ...change }; redraw(); };
   const clear = () => { ui = { byHand: false, other: false, reading: false, logo: null }; };
   /** The word being tried, when it can already be read; if not, the last one that was saved. */
   const noun = () => (nounProblem(tidied(draft().noun)) ? company.state().server.company.noun : tidied(draft().noun));
@@ -84,7 +85,7 @@ export function companyOf({ company, redraw, look }) {
     const group = (title, entries, from) => (entries.length ? html`<section class="co-places"><h3>${title}</h3><ul>${repeat(entries, (entry) => entry.id, (entry, i) => row(entry, from < 0 ? -1 : from + i))}</ul></section>` : nothing);
     return html`<fieldset class="co-menus"><legend>${M.label}</legend>
       ${roles(M.role)}
-      ${role.entries.length ? html`${group(M.phone, chosen.slice(0, IN_TABS), 0)}${group(M.computer, chosen.slice(IN_TABS, IN_MENU), IN_TABS)}${group(M.all, chosen.slice(IN_MENU), IN_MENU)}${group(chosen.length > IN_MENU ? "" : M.all, rest, -1)}` : html`<p class="ok-quiet">${M.empty}</p>`}
+      ${role.entries.length ? html`${group(M.phone, chosen.slice(0, IN_TABS), 0)}${group(M.after, chosen.slice(IN_TABS), IN_TABS)}${group(M.last, rest, -1)}` : html`<p class="ok-quiet">${M.empty}</p>`}
       ${draft().menus[role.id] ? html`<div>${button({ label: M.reset, click: () => company.changeMenu(role.id, null) })}</div>` : nothing}
       <p class="ok-fill-note">${M.note}</p></fieldset>`;
   }
@@ -96,12 +97,13 @@ export function companyOf({ company, redraw, look }) {
     return copy ?? name;
   }
   function preview() {
-    const L = C.look, one = draft(), name = tidy(one.name) || "…", role = roleNow(), entries = placesOf(one.menus[role.id], role.entries).chosen, { sign_in: signIn } = company.state().server;
+    const L = C.look, one = draft(), name = tidy(one.name) || "…", role = roleNow(), { chosen: entries, rest } = placesOf(one.menus[role.id], role.entries), ordered = [...entries, ...rest], { sign_in: signIn } = company.state().server;
     return html`<aside class="ok-panel co-look" aria-label=${L.title}>
       <h2 class="co-look-title">${L.title}</h2>
       <section><h3>${L.entry}</h3><div class="co-door">${one.logo ? html`<span data-ground="light" data-seen=${one.logo.on ?? "any"}>${picture(one.logo, 44, name)}</span>` : html`<b>${name}</b>`}<p>${L.heading}</p><span class="co-enter" aria-hidden="true">${L.login}</span><small>${`OikSys · instalación de ${name}`}</small></div></section>
       <section><h3>${L.menu(role.label)}</h3><div class="co-devices">
-        <figure><div class="co-rail">${brand(name)}<ul>${entries.slice(0, IN_MENU).map((entry, i) => html`<li ?data-here=${i === 0}>${icon(entry.icon)}<span>${labelOf(entry)}</span></li>`)}</ul></div><figcaption>${L.computer}</figcaption></figure>
+        <figure><div class="co-top"><div>${brand(name)}<ul>${["home", "clients"].flatMap((id) => role.entries.find((entry) => entry.id === id) ?? []).map((entry, i) => html`<li ?data-here=${i === 0}>${labelOf(entry)}</li>`)}<li>${T.frame.applications}</li></ul></div>
+          <ul>${ordered.filter((entry) => !Object.hasOwn(PAGES, entry.id)).map((entry) => html`<li>${icon(entry.icon)}<span>${labelOf(entry)}</span></li>`)}<li>${icon("all")}<span>${T.frame.all}</span></li></ul></div><figcaption>${L.computer}</figcaption></figure>
         <figure><div class="co-phone"><div>${brand(name)}</div><ul>${[...entries.slice(0, IN_TABS), { id: "all", icon: "all", label: L.whole }].map((entry, i) => html`<li ?data-here=${i === 0}>${icon(entry.icon)}<span>${labelOf(entry)}</span></li>`)}</ul></div><figcaption>${L.phone}</figcaption></figure></div></section>
       <section><h3>${L.reads}</h3><ul class="co-reads">${C.words.examples.map((text) => html`<li>${clientText(text, noun())}</li>`)}</ul></section>
       ${["yes", "later"].includes(signIn) ? html`<section><h3>${L.mail}</h3><p class="co-mail">${L.subject(name)}</p></section>` : nothing}

@@ -21,8 +21,8 @@ If it keeps data, ask one thing more: how long the data is kept. Say that it is 
 ## 3. What changes in the code
 
 - **Keep** the words, the order, the columns, the filters and the look. The person knows this page. Put its CSS in a file under one class of its own, and do not redesign it with `@oiksys/ui`. This is the exception to «never write a colour by hand».
-- **A list of clients written in the page** goes away. The clients come from `readCapability("bff.clientes", {})`, already limited to whoever looks. Keep each row with the `cl_…`, never with the name.
-- **`localStorage`** becomes the module's own API, `callOwnApi()`. Add columns in `migrations/0002_….sql`, with one statement in each file, and keep `GET` and `POST /notes` working, because the check uses them.
+- **A list of clients written in the page** goes away. The clients come from `readCapability("bff.my-clients", {})`, already limited to whoever looks. It needs no permission, so it also works in a company without Anuncios. Keep each row with the `cl_…`, never with the name.
+- **`localStorage`** becomes the module's own data: `useRecords()` or, with `--alcance cliente`, `useClientRecords()`, in `src/records.ts`. Most pages need nothing else. If one does, `callOwnApi()`, with columns in `migrations/0002_….sql`, with one statement in each file, and keep `GET` and `POST /notes` working, because the check uses them.
 - **Example rows** inside the page do not go to the database. They go in the tests.
 - **Printing, copying and forms** go on working. Check them in `pnpm dev`: it is the frame of OikSys.
 - **These do not work inside OikSys:** `alert`, `confirm`, `prompt`, sending a `<form>` to an address, opening windows, links to other sites, downloads, inline `<script>` and `style=""`, anything from another address. What to use instead: [`AGENTS.md`](AGENTS.md), «What the frame lets through».
