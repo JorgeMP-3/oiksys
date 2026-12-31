@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { companyWithMail } from "../test-support/company-with-mail.mjs";
 import { ANSWER, mailAgency, twoQuotes } from "../test-support/mail-agency.mjs";
-import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { browsers, openOn, wholeIn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS;
 for (const { name, launch, context, wide } of browsers().filter(one => one.name.startsWith("chromium"))) {
@@ -12,7 +12,7 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
     assert.equal((await prepare()).status, 200);
     const browser = await launch();
     t.after(() => browser.close());
-    await openOn(t, { browser, context: { ...context, timezoneId: "America/New_York" }, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page }) => {
+    await openOn(t, { browser, context: { ...context, timezoneId: "America/New_York" }, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]", old: !wide }, async ({ page }) => {
       const row = page.locator('[data-key^="changes:"] .ok-row-main'), panel = page.locator(".ok-panel.is-changes");
       await row.press("Enter");
       const reply = panel.locator(".ok-mail-reply");
@@ -64,7 +64,7 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
         }
       }
       await field.fill("Una línea larga con el texto entero. ".repeat(55));
-      assert.ok(await field.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "the whole draft is in the page");
+      { const { whole, measured } = await wholeIn(field); assert.deepEqual([whole, measured], [true, !wide], "the whole draft is in the page, also in a browser without field-sizing"); }
       await field.fill(corrected);
       // Inicio reads again by itself after two minutes, and meanwhile the connector says who the agent is. Her words stay in the box, and she is told.
       agency.mine.verified = true;

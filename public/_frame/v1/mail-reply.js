@@ -1,6 +1,7 @@
 // A reply inside the existing decision in Inicio, and what became of it or of a message (outside-message.js). Neither address is editable or shortened.
 import { html, nothing } from "./lib/lit-html.js";
 import { endingOf } from "./proposals-model.js";
+import { wholeBox } from "./whole-box.js";
 
 export function replyResult(part, words) {
   const { said, why } = endingOf(words, part);
@@ -22,7 +23,7 @@ export function mailReply(list, words, changes, disabled) {
     <p>${sender(words, reply)}</p>
     ${edit ? html`<label class="ok-field">${words.words}
       <textarea class="ok-input" rows="4" maxlength="2048" required ?disabled=${disabled}
-        .value=${changes.draft(list)} @input=${event => changes.edit(list, event.target.value)}></textarea></label>`
+        .value=${changes.draft(list)} @input=${event => changes.edit(list, event.target.value)} ${wholeBox()}></textarea></label>`
       : html`<p class="ok-panel-text">${text}</p>`}
   </section>`;
 }
