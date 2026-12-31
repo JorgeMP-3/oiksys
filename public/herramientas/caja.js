@@ -39,7 +39,7 @@ if (placed && data) {
   };
   const hear = ({ source, data }) => {
     if (source === null || source !== frame.contentWindow || data?.v !== VERSION) return;
-    if (data.tipo === "oiksys-caja.v1/notice") notices.say(data.what, data.detail, data.pressed);
+    if (data.tipo === "oiksys-caja.v1/notice") notices.say(data.what, data.detail);
     if (data.tipo === "oiksys-caja.v1/print") print(data);
     if (data.tipo === "oiksys-caja.v1/here" && data.mark === mark) clearTimeout(leaving);
   };
@@ -61,6 +61,6 @@ if (placed && data) {
   const notices = createNotices(document, frame), print = createPrinter(document, frame, notices);
   window.addEventListener("message", hear);
   // Firefox refuses to go to another address and leaves the page as it was, with nothing to see.
-  document.addEventListener("securitypolicyviolation", ({ effectiveDirective }) => { if (effectiveDirective === "frame-src") notices.say("link", "", true); });
+  document.addEventListener("securitypolicyviolation", ({ effectiveDirective }) => { if (effectiveDirective === "frame-src") notices.say("link"); });
   window.addEventListener("pagehide", () => close(), { once: true });
 }
