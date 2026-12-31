@@ -139,9 +139,12 @@ Check the whole `dist/` directory, including `assets/`.
 Publishing also checks the active registry, UUID and conflicting area titles.
 A personal tool stays local. A group tool requires both an eligible role and a grant. For a full module (B2),
 the command manages the **web bundle only** and requires `OIKSYS_BFF_HERRAMIENTAS_B2=1`. Its server,
-database, peer and proxy must be arranged separately for that UUID before granting access.
+database, peer and proxy must be arranged separately for that UUID before granting access. Never give it the database of
+another UUID, not even of a withdrawn tool with the same name: its rows would be read by other people.
 
-An update must match the current name and UUID, and keep the `clientes_de` of a full module (`client_list_changed`). It preserves grants and refuses different bytes under an
+An update must match the current name and UUID. A full module keeps the `clientes_de` of all its versions, also after one
+without it (`client_list_changed`). On `earlier_version_unreadable`, put the folder of that version back as it was registered,
+or update with that same build first. An update preserves grants and refuses different bytes under an
 existing version. To go back, update with the exact earlier reviewed build and its recorded digest. Withdrawal retires the UUID and
 archives the folder under `.retired-<uuid>`. If the connection fails, restore it and repeat `withdraw` with the same
 UUID. The tool stays closed once the registry commits, even if its folder still has its public name. The retry

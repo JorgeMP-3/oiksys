@@ -98,8 +98,11 @@ The page works as in a B1. A B2 adds a server at `/api/m/<nombre>/` and its own 
 - `anuncios`, `crm`, `tableros`, or an application of the installation that is by client and has `leer`: only who may read that
   client there. It is for what comes from that application, and a company without it cannot use the tool.
 
-**It does not change in a tool already published,** because its rows would be seen by people who did not see them:
-`client_list_changed`. For another list, publish another tool.
+**A tool has one list in all its versions,** because its rows stay and another list would show them to people who did not see
+them: `client_list_changed`. It is the same after a version without rows of clients, after going back to an older one and under
+another name. If an earlier version cannot be read to compare it, it is a no too: `earlier_version_unreadable`. For another
+list, publish another tool. One that is withdrawn and published again is another: it has a new UUID, and never the database
+of the one before.
 
 **Storing never widens what someone sees.** `herramienta` rows hold only what people write in the tool, never the
 result of a read nor something worked out from it. A result is stored under `cliente` only if the capability's one

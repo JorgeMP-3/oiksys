@@ -18,7 +18,11 @@ const digest = await bundleDigest(path);
 const db = connect(await loadDatabaseConfig());
 try {
   const registry = new ToolRegistry(db);
-  if (command === "register") console.log(await registry.register({ id: suppliedId || null, name, title: manifest.titulo, version, digest }));
+  if (command === "register") console.log(await db.tx(async tx => {
+    await registry.lock(tx);
+    if (suppliedId) await registry.checkClientList(tx, root, suppliedId, manifest);
+    return new ToolRegistry(tx).register({ id: suppliedId || null, name, title: manifest.titulo, version, digest });
+  }));
   else if (command === "verify" && suppliedId && await registry.resolve(name, version, digest) === suppliedId) console.log("verified");
   else if (command === "rename" && suppliedId && await registry.resolve(name, version, digest) === suppliedId) {
     if (await registry.rename(suppliedId, name, newName) !== 1) throw new Error("rename_failed");
