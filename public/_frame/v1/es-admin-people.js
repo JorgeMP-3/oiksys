@@ -64,6 +64,7 @@ export default catalogue({
     whom: (n) => `¿A quién se ${them(n)} das?`, more: (n) => `y ${n} más`, faces: "A quién se da",
     app: (label, actions) => `${label} (${list(actions.map(action => small(theirs(action))))})`,
     access: (first, apps, names, separate, when) => {
+      if (!first) return apps.length ? `También puede usar ${list(apps)}.` : `Solo ve ${names.length === 1 ? "el nombre" : "los nombres"}.`;
       const who = when === "offer" ? `Si eliges a ${first},` : first, done = when === "done";
       const subject = separate ? `Para ${list(names)}, ${when === "offer" ? small(who) : who}` : who;
       if (!apps.length) return `${subject} solo ${done ? "ve" : "verá"} ${names.length === 1 ? "el nombre" : "los nombres"}.`;

@@ -25,8 +25,8 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     const leaving = async (person) => { await page.goto(`${origin}/equipo/?abre=${person}`); await page.getByRole("button", { name: "Se va de la empresa" }).click(); await page.locator(".adp-leaves").waitFor(); };
 
     const scope = async (place, when) => {
-      const told = place.locator(".adp-effects").filter({ hasText: "Nora" });
-      await told.filter({ hasText: when }).waitFor();
+      const told = place.locator(".adp-effects").filter({ hasText: when });
+      await told.waitFor();
       const text = await told.innerText();
       assert.match(text, /Lo que sabemos .*escribir/);
       assert.match(text, /Citas .*apuntar y anular citas/);
@@ -45,10 +45,10 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     assert.equal(given(), before);
     // What the title asks for stays first: the clients are beside it, with what has been closed.
     assert.equal(await page.locator(".adp-open .adp-alone").count(), 0);
-    await scope(alone, "podrá");
+    await scope(alone, /Nora.*podrá/);
     await face(sample.people.nora).dblclick();
     await done.getByText(`Nora ya ve ${CAFE}`).waitFor();
-    await scope(done, "puede");
+    await scope(done, "También puede");
     await alone.waitFor({ state: "detached" });
     assert.equal(given(), before + 1);
     assert.deepEqual(await listOf(NORA), [id(CAFE)]);
@@ -61,14 +61,14 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     before = given();
     assert.equal(await alone.locator(".adp-effects").count(), 0);
     await face(sample.people.nora).click();
-    await scope(alone, "podrá");
+    await scope(alone, /Nora.*podrá/);
     await alone.locator('[aria-pressed="true"]').getByText("Nora").waitFor();
     assert.equal(given(), before);
     assert.deepEqual(await listOf(NORA) ?? [], []);
     await page.getByRole("button", { name: "Quitarle el acceso" }).dblclick();
     await done.getByText("Bea ya no entra en OikSys").waitFor();
     await done.getByText(`${BOOKS} lo ve Nora`).waitFor();
-    await scope(done, "puede");
+    await scope(done, "También puede");
     await page.locator(".adp-shut").waitFor({ state: "attached" });
     assert.equal(await alone.count(), 0);
     assert.equal(given(), before + 1);

@@ -74,7 +74,7 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
   }
   // Only the list is written, but any matching actions of their own or their role start applying.
   // Describe clients together only when they open exactly the same actions for this person.
-  function effects(found, whom, when) {
+  function effects(found, whom, stage) {
     const { permits } = state();
     return whom.flatMap(who => {
       const groups = new Map();
@@ -85,7 +85,8 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
       }
       return [...groups.values()].map(({ access, names }) => {
         const apps = access.map(({ app, actions }) => W.app(app.label, actions.map(action => verb(app, action))));
-        return W.access(firstOf(who), apps, names, groups.size > 1, when);
+        const justNamed = stage === "done" && whom.length === 1 && groups.size === 1;
+        return W.access(justNamed ? null : firstOf(who), apps, names, groups.size > 1, stage);
       });
     });
   }
