@@ -18889,7 +18889,7 @@
                 "revision": { "type": "string", "format": "uuid" },
                 "displayed": { "type": "string", "format": "uuid" },
                 "url": { "type": "string", "format": "uri" },
-                "state": { "enum": ["building", "busy", "invalid", "ready"] },
+                "state": { "enum": ["waiting", "building", "busy", "invalid", "ready"] },
                 "diagnostic": { "type": "string" },
                 "browser": { "type": "object" },
                 "files": { "type": "object", "additionalProperties": { "type": "string" } }

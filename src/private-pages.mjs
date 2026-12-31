@@ -60,6 +60,7 @@ export const createDraftService = ({ store, ...door }) => agentDoor({ ...door, s
 
 export class PrivatePages extends AgentLook {
   jobs = new Map();
+  tail = Promise.resolve();
 
   constructor(reads, { origin, page, build = compile, patience = 12000 }) {
     super(reads, { id: PAGES + ".draft@1", dueno: PAGES, purpose: T.privatePages.purpose });
@@ -76,11 +77,13 @@ export class PrivatePages extends AgentLook {
   describe(row, source = false) {
     const { id, revision, state, displayed, diagnostic } = row, { files, ...about } = JSON.parse(row.source);
     if (state === "building" && !this.jobs.has(revision)) return this.describe({ ...row, ...busy }, source);
+    const waiting = state === "building" && this.jobs.keys().next().value !== revision;
     // A ready draft has browser feedback, a failed one has the compiler's diagnostic.
     const feedback = state === "ready" ? { browser: diagnostic ? JSON.parse(diagnostic) : { status: "unopened" } } : diagnostic && { diagnostic };
-    return { id, revision, state, ...about, ...feedback,
+    return { id, revision, state: waiting ? "waiting" : state, ...about, ...feedback,
       ...(displayed && { url: this.origin + draftPath(id), displayed }),
-      ...(state === "building" ? { message: "Compiling. Call read_page with this id for progress. Do not resend." } : source && { files }) };
+      ...(state === "building" ? { message: (waiting ? "Queued. Tell the person: " + T.privatePages.waiting : "Compiling.") +
+        " Call read_page with this id for progress. Do not resend." } : source && { files }) };
   }
 
   async list(given) {
@@ -133,6 +136,10 @@ export class PrivatePages extends AgentLook {
   async finish(given, { id, revision, grant, source }) {
     const { files, title } = JSON.parse(source);
     try {
+      // A person who left or withdrew permission while waiting consumes no compiler time.
+      await this.held(given, async (tx, current) => {
+        if (current.grant !== grant || (await this.copy(tx, current.person, id)).revision !== revision) hidden();
+      });
       const result = await this.build(files);
       await this.held(given, async (tx, current) => {
         if (current.grant !== grant) hidden();
@@ -161,9 +168,15 @@ export class PrivatePages extends AgentLook {
       return result;
     });
     const { revision, id } = row;
-    if (row.start) this.jobs.set(revision, this.finish(given, row).finally(() => this.jobs.delete(revision)));
+    // One portal, one compiler. A second author waits in order instead of racing for
+    // the socket. The source survives a restart even if the in-memory line does not.
+    const queued = row.start && this.jobs.size > 0;
+    if (row.start) {
+      this.tail = this.tail.then(() => this.finish(given, row)).finally(() => this.jobs.delete(revision));
+      this.jobs.set(revision, this.tail);
+    }
     const job = this.jobs.get(revision);
-    if (job) await Promise.race([job, wait(this.patience, null, { ref: false })]);
+    if (job && !queued) await Promise.race([job, wait(this.patience, null, { ref: false })]);
     return this.held(given, async (tx, { person }) => {
       const current = await this.copy(tx, person, id);
       if (current.revision !== revision) refuse("A newer change arrived. Read this draft again.");

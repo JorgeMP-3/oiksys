@@ -28,7 +28,7 @@ No administrator exception. A replacement connection starts without a grant.
   and `base`, the exact latest `revision` from `read_page`. Supplied files replace the named files.
   Then up to 30 `edits` apply in order. Each has a `file`, a nonempty `find` that must occur exactly
   once and its literal `replace`. A stale revision or malformed input changes nothing.
-- `read_page(id)` reads this author's working copy and checks a pending attempt. While building,
+- `read_page(id)` reads this author's working copy and checks a pending attempt. While waiting or building,
   a call can wait up to 12 seconds before returning progress. Nothing needs to be sent again.
   After a machine interruption, `write_page(id, base)` retries the saved source.
 
@@ -39,7 +39,7 @@ The portal checks the connection, current generation, permissions and grant. It 
 operation and connection in `oiksys_app_reads`, with no client, source, title or link.
 Unknown drafts and another author's drafts get the same answer.
 
-`revision` identifies the saved working copy. `state` is `building`, `busy` (machine unavailable),
+`revision` identifies the saved working copy. `state` is `waiting` (queued behind another build), `building`, `busy` (machine unavailable),
 `invalid` (with a diagnostic), or `ready`. Only `displayed` is visible in the browser.
 A failed attempt keeps its source for repair and leaves the previous working preview in place.
 A successful compilation replaces the displayed version in one transaction only if the
@@ -47,6 +47,10 @@ revision, author, active connection and original grant still match. No database 
 while compiling.
 
 ## Limits
+
+One compiler serves authors in order. A queued write returns immediately with the saved revision
+and tells the agent to let the author know. The portal checks consent again when the turn comes.
+A restart interrupts the queue, leaving the saved copy available to retry.
 
 Six drafts per person, including failed attempts. One build at a time per person, 15 attempts
 per rolling hour, failures included. Amounts are counted in PostgreSQL. At most 160,000 bytes
