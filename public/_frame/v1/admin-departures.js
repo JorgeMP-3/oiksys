@@ -33,6 +33,8 @@ export function departurePanel({ admin, read, send, redraw, leads, leaving }) {
     if (round !== reading) return;
     data = answer?.schema_version === "oiksys.departures.v1" ? answer : null;
     if (data) data.projects ??= [];
+    const exit = data?.departures.find(one => one.programs.some(pending)), who = exit && admin.one(exit.user_id)?.name;
+    for (const note of document.querySelectorAll("[data-ok-departure-update]")) note.textContent = who ? T.frame.departure(who, exit.programs.filter(pending).length) : "";
     redraw();
     if (!look || !data) return;
     const jobs = data.departures.flatMap(exit => exit.programs.filter(one => pending(one) && one.kind === "connected").map(one => ({ key: exit.event, due: one.due, job: { action: "check", event: exit.event, program: one.id } })));
