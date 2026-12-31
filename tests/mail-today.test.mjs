@@ -222,7 +222,7 @@ test("what an agent may say, and a yes to what was there before is not a yes to 
   await db.run("UPDATE oiksys_app_read_grants SET stamp=$1 WHERE operation=$2", [old, READ]);
   for (const input of [{ who: "Noa" }, { since: "today" }]) assert.equal((await ask(mine, { operation: READ, ...input })).status, 404, "neither what it had nor what is new");
   const { operations, not_allowed: missing } = await listed();
-  assert.deepEqual([operations, missing.find(({ purpose }) => purpose === op.purpose)], [[], { app: "Correo", purpose: op.purpose }], "with the new words, that are what its person has to read");
+  assert.deepEqual([operations, missing.find(({ purpose }) => purpose === op.purpose)], [[], { app: "Correo", purpose: op.purpose, id: READ, kind: "read" }], "with the new words, that are what its person has to read");
   const line = async () => (await member.api("/api/bff/v1/agents")).body.agents.find(({ id }) => id === mine.id).reads.find(({ id }) => id === READ);
   assert.deepEqual([(await line()).allowed, (await line()).purpose], [false, op.purpose]);
   assert.equal((await member.api(`/api/bff/v1/agents/${mine.id}/reads/${old}`, "PUT")).status, 404, "a page of before does not allow it");

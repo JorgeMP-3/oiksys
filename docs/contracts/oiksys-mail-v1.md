@@ -2,7 +2,7 @@
 
 Marta asks her agent «¿Qué me han escrito hoy?», or «¿Qué me ha escrito Luis?», and it answers from her own mailbox. She connected it herself, on a page of OikSys.
 
-**State** Buzón 1.6 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With [Google](#google) and with [Microsoft 365](#microsoft) it is also with their own page and without a password. Tested with invented servers only: no real provider has been tried.
+**State** Buzón 1.7 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With [Google](#google) and with [Microsoft 365](#microsoft) it is also with their own page and without a password. Tested with invented servers only: no real provider has been tried.
 
 | Piece | What it does | Where |
 |---|---|---|
@@ -130,7 +130,7 @@ Some providers take no password: each person signs in with their page and says y
 
 **What is wrong in the key of one person is not said to be of everybody.** A provider refuses the registration of the company, or a key comes with a permission too many or too few. The first one is of everybody at once. The second one is `registration_expired` for whoever has that key, and `stopped` for the company only when the key of somebody else says it too, or there is nobody else connected with it.
 
-**A registration that is going to end is said before.** From thirty days before `until`, and when the provider does not take it any more, Buzón gives a row to [Inicio](oiksys-work-v1.md) for whoever administers and for nobody else (`aviso.registro.PROVIDER.read` or `.send`, with the day): «Cambiar el secreto con el que se lee el correo de Microsoft 365, para el 20 de enero». It is also in Buzón. Nobody gets a letter or a notice on the phone. With another secret for the same identifier everybody goes on, and nobody signs in again, also if it is put after the end: `registration_expired` never marks the key of a person as refused.
+**A registration that is going to end is said before.** From thirty days before `until`, and when the provider does not take it any more, Buzón gives a row to [Inicio](oiksys-work-v1.md) for whoever administers, on its page and [through their agent](oiksys-agent-home-v1.md) (`mail.home@1`), and for nobody else (`aviso.registro.PROVIDER.read` or `.send`, with the day): «Cambiar el secreto con el que se lee el correo de Microsoft 365, para el 20 de enero». It is also in Buzón. Nobody gets a letter or a notice on the phone. With another secret for the same identifier everybody goes on, and nobody signs in again, also if it is put after the end: `registration_expired` never marks the key of a person as refused.
 
 ### Google
 
