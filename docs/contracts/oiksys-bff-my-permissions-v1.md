@@ -27,5 +27,6 @@ checks its own permission on every request.
 - `clientes` only has `leer`. Its `editar` and `borrar` are always empty.
 - It carries no name, address, identifier or role of the person, nor where each permission comes from.
 
-401 without a session, 403 for a guest, 400 with parameters, 405 with another method, and 503 if the person, their role,
-an exception or the registry cannot be read: never a part. The answer is private and is not stored.
+401 without a session, 403 for a guest, 400 with parameters, 405 with another method, and 503 if the person, their list
+`clientes` or the registry cannot be read: never a part. Any other permission that cannot be read is a no here, as it is in
+every application, and [Administración](oiksys-permisos-v1.md) names it. The answer is private and is not stored.

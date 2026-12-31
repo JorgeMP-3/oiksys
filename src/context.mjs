@@ -85,8 +85,8 @@ export class ContextStore {
         await tx.query("SELECT set_config('statement_timeout', $1, true)", [String(left)]);
       }
       await limit();
-      // The client page starts with the directory, which requires a readable catalogue.
-      await this.permissions.checkCatalogue(person, tx);
+      // The client page starts with the directory. If one of the two cannot be read, nobody knows whether there is an answer.
+      await this.permissions.checkCatalogue(person, tx, ["context"]);
       const clients = await this.readable(tx, person);
       if (!clients.length) return;
       await limit();

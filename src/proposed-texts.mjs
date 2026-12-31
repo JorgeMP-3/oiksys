@@ -99,12 +99,20 @@ export class ProposedTexts {
     await this.decide(tx, id, sameWords({ title: row.title, text: row.body }, words) ? "kept" : "corrected", kept, version);
     return done(kept);
   }
-  async discard(tx, me, clientId, id) {
+  /** `over`: as in the yes, when they saw what there is now. Undefined, they were not told of any. */
+  async discard(tx, me, clientId, id, over) {
     // Seeing the client is enough: the words are theirs, also when they may no longer read what is known of it.
     await this.context.client(tx, me.id, clientId);
     const row = await this.open(tx, me, clientId, id);
     if (row.outcome === "kept" || row.outcome === "corrected") fail(409, "already_kept");
-    if (row.outcome === null) await this.decide(tx, id, "thrown");
+    if (row.outcome === null) {
+      // Throwing it away is to leave what there is, and it is not what they saw. Whoever may not read it any more is not told: the words are still theirs to throw away.
+      if (over !== undefined && row.over_id && (await this.context.reads(tx, me.id)).includes(clientId)) {
+        const [target] = await this.context.texts(tx, clientId, row.over_id);
+        if ((target?.view.version ?? null) !== over) fail(409, "context_changed");
+      }
+      await this.decide(tx, id, "thrown");
+    }
     return { thrown: true };
   }
 
@@ -181,12 +189,12 @@ export async function handleProposedTexts(store, { path, search, method, body, i
   // It asks who reads the client, which is what takes longest, so it takes its turn with the questions of the same person.
   if (given === undefined) return own(identity.id, () => few(() => store.page(me, clientId)));
   const id = uuid(given), sent = await body() ?? {};
-  exactly(sent, keeps ? ["title", "text", "said_by", "said_on", "over"] : []);
+  exactly(sent, keeps ? ["title", "text", "said_by", "said_on", "over"] : Object.hasOwn(sent, "over") ? ["over"] : []);
   const words = keeps && { ...wordsOf(sent), said: saidIn(sent.said_by, sent.said_on, store.context.day(store.now())), over: versionOf(sent.over) };
   return store.db.tx(async tx => {
     await store.permissions.lock(tx);
     const now = await authorized(tx) ?? fail(403, "forbidden"), who = { ...me, owner: now.is_owner === true };
-    return { schema_version: PROPOSED_SCHEMA, ...await (keeps ? store.keep(tx, who, clientId, id, words) : store.discard(tx, who, clientId, id)) };
+    return { schema_version: PROPOSED_SCHEMA, ...await (keeps ? store.keep(tx, who, clientId, id, words) : store.discard(tx, who, clientId, id, sent.over === undefined ? undefined : versionOf(sent.over))) };
   });
 }
 

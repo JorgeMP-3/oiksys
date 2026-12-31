@@ -73,11 +73,11 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
 
   /**
    * @param {{ person: string, account: string, fresh?: boolean, keep?: number, projects: Map<string, string>, ask: (path: string, signal: AbortSignal) => Promise<{ status: number, code?: string, body?: any }> }} o
-   *   `keep`, how old what is kept may be; `projects`, the project of each client; `ask`, a GET inside the projects of the workspace, with the key of this person
+   *   `keep`, how old what is kept may be, that for an agent is nothing if it is not said; `projects`, the project of each client; `ask`, a GET inside the projects of the workspace, with the key of this person
    * @returns {Promise<{ client: string, tasks: object[], why: null | "unread" | "outside", some: boolean }[]>}  `some`: something of it was read.
    *   Each task has `around`, if it is not `fresh`: of what was read, the other steps of its piece or, of a piece, its own ones, whoever has them
    */
-  async function list({ person, account, projects, ask, fresh = false, keep = KEEP }) {
+  async function list({ person, account, projects, ask, fresh = false, keep = fresh ? 0 : KEEP }) {
     const limit = gate(AT_ONCE), end = AbortSignal.timeout(time), began = now();
     let asked = 0, stopped = false;
     for (const [key, { at }] of kept) if (began - at >= LOOK) kept.delete(key);
@@ -119,8 +119,9 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       }
     }
     async function read([client, project]) {
-      const key = keyOf({ person, account }, project), before = !fresh && kept.get(key), last = forgotten.get(key);
-      if (before && began - before.at < keep) return { client, tasks: before.tasks, why: null, some: true };
+      const key = keyOf({ person, account }, project), before = kept.get(key), last = forgotten.get(key);
+      // What an agent read has nothing around: it is of no use to a page.
+      if (before && began - before.at < keep && (fresh || !before.bare)) return { client, tasks: before.tasks, why: null, some: true };
       try {
         const one = await settled(project, async () => {
           const first = await pass(project);
@@ -128,7 +129,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
           return first.whole || first.failed ? first : pass(project).catch((error) => { if (error.why === "no_key" || !(error instanceof Missing)) throw error; return first; });
         });
         if (one.failed === "no_key") missing("no_key");
-        if (!fresh && one.whole && quiet(project) && forgotten.get(key) === last) kept.set(key, { at: began, tasks: one.tasks });
+        if (keep && one.whole && quiet(project) && forgotten.get(key) === last && !(fresh && kept.has(key))) kept.set(key, { at: began, tasks: one.tasks, bare: fresh });
         return { client, tasks: one.tasks, why: one.whole ? null : "unread", some: true };
       } catch (error) {
         if (!(error instanceof Missing) || error.why === "no_key") throw error;

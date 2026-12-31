@@ -154,22 +154,26 @@ test('empty catalogue: the permissions and the registry are read all the same, a
   assert.equal((await badRegistry.as(USER)).status,503);
 });
 
-test('an unreadable scope answers 503 without changing the denial of permisos.v1', async t => {
+test('an unreadable scope is a no, as in permisos.v1; an unreadable list of clients answers 503', async t => {
   const f=await bff(t,true);
   await f.db.run("UPDATE permisos_persona SET clients=$1 WHERE user_id=$2 AND app='plane' AND action='leer'", ['["no-es-un-id"]',USER]);
   assert.equal((await f.server.permisosStore.check(USER,'plane','leer')).permitido,false);
+  assert.deepEqual((await (await f.as(USER)).json()).capacidades,[]);
+  const spoil=g=>g.db.run("INSERT INTO permisos_persona VALUES ($2,'clientes','leer',$1,$3,0) ON CONFLICT (user_id,app,action) DO UPDATE SET clients=excluded.clients", ['["no-es-un-id"]',USER,OWNER]);
+  await spoil(f);
   assert.equal((await f.as(USER)).status,503);
   const empty=()=>{const doc=snapshot();doc.catalogo.paths={};return doc;};
   const g=await bff(t,true,async()=>empty());
-  await g.db.run("UPDATE permisos_persona SET clients=$1 WHERE user_id=$2 AND app='plane' AND action='leer'", ['["no-es-un-id"]',USER]);
+  await spoil(g);
   assert.equal((await g.as(USER)).status,503);
 });
 
-test('an unreadable role template fails closed too', async t => {
-  const f=await bff(t,true);
+test('an unreadable role template is a no, and the rest of what the role gives goes on', async t => {
+  const f=await bff(t,true), before=await (await f.as(USER)).json();
   await f.put([{kind:'rol',role:'paid',app:'crm',action:'leer',clients:'*'}]);
   await f.db.run("UPDATE permisos_rol SET clients=$1 WHERE role='paid' AND app='crm' AND action='leer'", ['["no-es-un-id"]']);
-  assert.equal((await f.as(USER)).status,503);
+  assert.ok(before.capacidades.length);
+  assert.deepEqual(await (await f.as(USER)).json(),before);
 });
 
 
@@ -264,11 +268,11 @@ test('my permissions over HTTP: own data only, guests 403, fails closed with 503
   // No names, emails, person ids (their own included), role or grant source.
   for (const body of [mine, other])
     assert.doesNotMatch(JSON.stringify(body), new RegExp(`${USER}|${OTHER}|${OWNER}|Persona|@|paid|admin|role|user_id|fuente|source`, 'i'));
-  // Revocation shows at once; an unreadable exception or table is 503, never an assumed grant.
+  // Revocation shows at once; an unreadable exception is a no and an unreadable table is 503, never an assumed grant.
   await f.put([{ kind: 'persona', user_id: USER, app: 'anuncios', action: 'leer', clients: [] }]);
   assert.deepEqual(scope(await (await f.as(USER, path)).json(), 'anuncios', 'leer'), { all: false, clients: [] });
   await f.db.run("UPDATE permisos_persona SET clients=$1 WHERE user_id=$2 AND app='plane' AND action='leer'", ['["ilegible"]', USER]);
-  assert.equal((await f.as(USER, path)).status, 503);
+  assert.deepEqual(scope(await (await f.as(USER, path)).json(), 'plane', 'leer'), { all: false, clients: [] });
   assert.equal((await f.as(OTHER, path)).status, 200, 'another person is not affected');
   await f.db.run('ALTER TABLE permisos_persona RENAME TO permisos_persona_inaccesible');
   assert.equal((await f.as(OTHER, path)).status, 503);

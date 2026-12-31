@@ -147,7 +147,7 @@ as another role does not change the person or their permissions.
  "team_default": {"mcp": {"leer": "*"}},
  "templates": {"paid": {"anuncios": {"leer": "*", "editar": ["cl_…"]}}},
  "exceptions": {"<user_id>": {"anuncios": {"borrar": []}}},
- "invalid": [{"user_id": "<user_id>", "app": "crm", "action": "leer"}],
+ "invalid": [{"role": "paid", "app": "tableros", "action": "leer"}, {"user_id": "<user_id>", "app": "crm", "action": "leer"}],
  "agents": [{"agent_id": "ag_…", "name": "Resumen semanal", "state": "active"}],
  "agent_grants": {"ag_…": {"anuncios": {"leer": ["cl_…"]}}}}
 ```
@@ -158,7 +158,8 @@ as another role does not change the person or their permissions.
 - `roles`, only in an application of the installation, are the roles that `roles.json` admits in it. A permission of that
   application for another role, or for a person who has another one or none, is accepted, saved and listed, and gives
   nothing until the role is admitted. Whoever shows permissions says so and does not offer it.
-- `invalid` lists the exceptions that cannot be read. They deny until somebody saves them again.
+- `invalid` lists the permissions that cannot be read, of a person (`user_id`) or of a role (`role`). They deny until somebody
+  saves them again or takes them away, and the rest of what that person has goes on. Administración names each one.
 - With tools on it also carries [their permissions](oiksys-permisos-herramientas-v1.md#administration-apiadminpermisos).
 
 `PUT /api/admin/permisos`, with `Origin` and `X-CSRF-Token`: `{"version": 4, "changes": […]}`, from 1 to 200 changes in

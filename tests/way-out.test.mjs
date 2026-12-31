@@ -938,6 +938,27 @@ test("an agent pass needs the installed subset of the way out", async t => {
   }
 });
 
+test("the search of an agent reads the same list and nothing else, and only where it is installed", async t => {
+  const search = { id: "plane-tasks.search", version: "1", dueno: "plane-tasks", tipo: "busqueda" }, list = "/out" + LIST(mill) + "?" + READS[0].salida.query;
+  const wider = { ...READS[0], salida: { ...READS[0].salida, maxPages: 41 } }, reads = READS.filter(({ tipo }) => tipo !== "busqueda");
+  for (const [operations, opens] of [[[...reads, search], true], [reads, false], [[search], false], [[wider, search], false], [[...reads, { ...search, version: "2" }], false], [[...reads, { ...search, tipo: "lectura" }], false]]) {
+    const world = await installed(t, { operations });
+    await world.ready();
+    const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1), clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill } };
+    world.portal = url => url.pathname === "/identity/v1/me" ? me : null;
+    const pass = passFor(olga, world.clock, { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.search@1" }), status = async (path, more = {}) => (await world.ask(path, { pass, ...more })).status, before = world.plane.asked.length;
+    assert.equal(await status("/_account"), opens ? 200 : 403, JSON.stringify(operations));
+    assert.equal(await status(list), opens ? 200 : 403);
+    if (!opens) { assert.equal(world.plane.asked.length, before); continue; }
+    const spent = world.plane.asked.length;
+    for (const path of ["/_accounts", "/out" + LIST(mill), list.replace("updated_at", "updated_at,parent"), "/out" + LIST(mill) + uuid(7, 1) + "/", list.replace("work-items", "states")]) assert.ok([403, 404].includes(await status(path)), path);
+    for (const method of ["POST", "PATCH", "DELETE"]) assert.equal(await status(list, { method }), 403, method);
+    me.proyectos.cl_mill = bakery;
+    assert.equal(await status(list), 403, "a project that the portal does not name now");
+    assert.equal(world.plane.asked.length, spent);
+  }
+});
+
 test("two agents of one person share the remaining Plane requests and cannot exhaust the page", async t => {
   const world = await installed(t, { perMinute: 60 });
   await world.ready();

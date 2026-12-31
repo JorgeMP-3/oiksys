@@ -47,7 +47,8 @@ export const lookOf = (client, row) => ({
   logo: row?.logo_id ? { src: `/api/bff/v1/clients/${client}/logo/${row.logo_id}.png`, width: row.logo_width, height: row.logo_height, on: row.logo_on } : null,
   colour: row?.colour ? colours(row.colour) : null });
 
-// The directory and application grants share one snapshot with the registry. A failed read aborts the list.
+// The directory and application grants share one snapshot with the registry. A failed read aborts the list, and so does a list «Clientes»
+// that cannot be read. One of an application only leaves that application out.
 // Only membership verified for this request can reveal a project ID. Listing a client grants no application data.
 export async function myClients(permissions, identity, planeKnown) {
   return permissions.snapshot(async tx => {

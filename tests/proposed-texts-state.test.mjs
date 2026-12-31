@@ -27,6 +27,9 @@ async function page(waiting = [fact(1), fact(2), fact(3)]) {
     drafts: { get: (key) => store.get(key) ?? null, set: (key, value) => (value ? store.set(key, value) : store.delete(key)) }, kept: (...one) => kept.push(one), stale: (client) => server.stale.push(client),
     now: () => clock.now, later: (run) => timers.push(run) - 1, stop: (n) => { timers[n] = null; },
   });
+  // The page draws whatever changes, with the one that is open large.
+  const draw = () => proposed.drawn(proposed.open(CLIENT));
+  proposed.subscribe(draw);
   proposed.seen(CLIENT); await calm();
   clock.now += READING;
   /** Time goes by: the presses are apart and what waited its six seconds is sent. */
@@ -159,4 +162,29 @@ test("every one of the visit stays in its place with what became of it, and one 
   assert.deepEqual(of(), ["f2 kept", "f1 thrown", "f3 corrected", "f5"]);
   proposed.back(CLIENT, "f2"); proposed.back(CLIENT, "f1");
   assert.deepEqual(of(), ["f2 kept", "f3 corrected", "f5"], "only what was thrown away can be written again");
+});
+
+test("nothing decides about what has been read and is not drawn yet, nor about what is drawn again until it has been in front", async () => {
+  const { proposed, clock, server, rest } = await page();
+  // The page of the client is open, and they press the link that opens the proposals: until then nothing of them was large.
+  proposed.drawn(); clock.now += 60_000;
+  assert.equal(proposed.discard(CLIENT, "f1"), false, "read a minute ago, and never seen");
+  proposed.drawn("f1"); clock.now += READING - 1; proposed.drawn("f1");
+  assert.equal(proposed.keep(CLIENT, "f1"), false);
+  clock.now += 1;
+  assert.equal(proposed.discard(CLIENT, "f1"), true);
+  await rest();
+  assert.deepEqual(server.sent, [["DELETE", addressOf(CLIENT, "f1"), {}]]);
+});
+
+test("whoever leaves what there is now leaves what they saw: when it changed meanwhile, they are told and see it", async () => {
+  const over = (version, text) => ({ over: { id: "t1", version, title: "Title 1", text } }), { proposed, server, rest, ids } = await page([fact(1, over(3, "Before")), fact(2)]);
+  proposed.discard(CLIENT, "f1");
+  server.answers.push({ status: 409, body: { error: { code: "context_changed" } } }); server.waiting = [fact(1, over(4, "Now")), fact(2)];
+  await rest();
+  assert.deepEqual([server.sent, proposed.doing("f1").problem.kind, proposed.of(CLIENT).waiting[0].over.text, server.stale], [[["DELETE", addressOf(CLIENT, "f1"), { over: 3 }]], "changed", "Now", [CLIENT]]);
+  // Having read it, the same answer is for what there is.
+  proposed.choose(CLIENT, "f1"); await rest();
+  assert.equal(proposed.discard(CLIENT, "f1"), true); await rest();
+  assert.deepEqual([server.sent[1], ids()], [["DELETE", addressOf(CLIENT, "f1"), { over: 4 }], ["f2"]]);
 });
