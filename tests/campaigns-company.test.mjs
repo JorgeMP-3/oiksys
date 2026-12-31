@@ -140,6 +140,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await fromHome();
       await piece(page).locator("q").getByText("El precio es 12 €, no 21 €").waitFor();
       await press(page, "Subir la versión 2").click();
+      // What was asked for is still there while the file that answers it is chosen.
+      assert.match(await said(box(page).locator(".cam-asked")), /Mateo Lino pidió un cambio ?El precio es 12 €, no 21 € /);
       await fill(page, { name: null, file: image("cartel-reyes-v2.png", [30, 120, 40, 255]) });
       assert.equal(await box(page).getByLabel("Nombre del archivo original").inputValue(), "cartel-reyes-v2.png");
       await press(page, "Subir").click();
@@ -282,8 +284,17 @@ for (const { name, wide, launch, context } of browsers()) {
       await ready();
       await page.goto(origin + "/campanas/");
       await press(page, "Subir una pieza").click();
+      const file = box(page).getByLabel("Imagen", { exact: true }), original = box(page).getByLabel("Nombre del archivo original"), due = box(page).getByLabel("Para cuándo");
+      const missing = () => box(page).locator(".cam-wrong:visible").allInnerTexts(), rest = ["Elige el día.", "Escribe el nombre del archivo original."];
+      // All that is missing at the first press, each beside its field, with the first one in hand. It goes when it is filled in.
       await press(page, "Subir").click();
-      const file = box(page).getByLabel("Imagen", { exact: true }), original = box(page).getByLabel("Nombre del archivo original");
+      assert.deepEqual([await missing(), await box(page).locator(".cam-pick .cam-wrong").innerText()], [["Elige una imagen.", "Escribe el nombre de la pieza.", ...rest], "Elige una imagen."]);
+      assert.equal(await file.evaluate((node) => node === document.activeElement), true);
+      await box(page).getByLabel("Nombre de la pieza").fill("Cartel de Reyes");
+      await due.fill("2020-01-01");
+      assert.deepEqual(await missing(), ["Elige una imagen.", rest[1]]);
+      await press(page, "Subir").click();
+      assert.deepEqual(await missing(), ["Elige una imagen.", "Ese día ya ha pasado.", rest[1]]);
       for (const [name, body] of [["cartel-reyes.psd", "8BPS"], ["cartel.png", "<!doctype html><script>alert(1)</script>"]]) {
         await file.setInputFiles({ name, mimeType: "image/png", buffer: Buffer.from(body) });
         await box(page).getByText(`Aquí no se puede abrir «${name}».`, { exact: false }).waitFor();

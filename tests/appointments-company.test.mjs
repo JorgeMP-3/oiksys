@@ -421,7 +421,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await enter("empleado", "/citas/");
       // Two quick presses: the second one is not for the «Deshacer» that has come under it.
       await press("Anular", "10:00").dblclick();
-      await held.getByText("Se anula la cita.").waitFor();
+      await held.getByText("Se anula la cita del lunes 28.").waitFor();
       assert.deepEqual([await week(page).count(), sends, kept(company)], [3, [], ["10:00", "11:00", "12:00"]]);
       assert.equal(await page.evaluate(() => document.activeElement.hasAttribute("data-cancel")), true, "the focus is on «Deshacer»");
       await page.clock.runFor(1_000);
@@ -468,6 +468,8 @@ for (const { name, wide, launch, context } of browsers()) {
       company.visits.make({ id: id(12), client: one, date: "2027-01-11", time: "09:45", reason: "Clase" }, OTHER);
       await comeBack(page);
       await lead.getByRole("heading", { name: "Coral del Puerto, hoy a las 23:59" }).waitFor();
+      // Two of the same client are told apart by whoever only hears the buttons.
+      await page.getByRole("button", { name: "Anular: Coral del Puerto, 08:30, miércoles 30 de diciembre, Clase", exact: true }).waitFor();
       // Nobody knows who that identifier is: it is not said.
       assert.deepEqual([await row("23:59").getByText(/La apuntó/).count(), await lead.locator("li").count(), await page.locator(".cit-rest li time").allInnerTexts()], [0, 2, ["08:30", "09:30"]]);
       const top = async (place) => (await place.boundingBox()).y, now = lead.locator(".cit-now");
