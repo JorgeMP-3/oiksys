@@ -387,7 +387,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     return { schema_version: "oiksys.outside-mcp.v1", program: card.programa, seen_at: day(listed?.at), others: listed?.others ?? null, actions: names.map((name) => {
       const one = known.get(name), missing = Boolean(one && found && !found.has(name)), state = !one ? "unseen" : missing ? "missing" : one.state;
       return { name, words: card.actions[name].words, writes: card.actions[name].writes, state, print: !one || missing ? null : one.seen.print, accepted_at: day(one?.accepted_at),
-        now: !one || missing ? null : shown(one.seen), before: ["changed", "missing"].includes(state) ? shown(one.accepted) : null };
+        now: !one || missing ? null : shown(one.seen), before: ["changed", "missing"].includes(state) ? shown(one.accepted) : null,
+        ...(state === "changed" && one.accepted?.print === one.seen.print ? { back: true } : {}) };
     }) };
   }
   function turn(who, name, { on, print }) {
