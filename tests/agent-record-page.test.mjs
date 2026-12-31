@@ -71,6 +71,13 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
       assert.deepEqual([unknown[1], unknown[2], unknown[4]], [CAFE, "Dijiste que sí", "No se sabe si se hizo"]);
       assert.deepEqual([refused[0], refused[2], refused[4]], ["Pasar una tarea a Lucía Roble", "Dijiste que no", "No se hizo"]);
       assert.deepEqual([copied[0], copied[1], copied[4]], ["Crear 8 tareas", `${BOOKS} y ${CAFE}`, "6 están. 1 no está. De 1 no se sabe"]);
+      const arrow = part.locator(".ok-rec-arrow"), card = part.locator(".ok-rec-card");
+      await arrow.press("Enter");
+      await card.getByText("Esto leíste antes de decir que sí").waitFor();
+      assert.equal(await card.locator(".ok-rec-item i").getAttribute("data-mark"), "done");
+      assert.equal(await part.getByText("Ya no se guarda lo que decía").count(), 4);
+      await arrow.press("Enter");
+      assert.equal(await card.count(), 0);
       assert.deepEqual(await part.locator(".ok-rec-asked li").nth(4).locator("i").evaluateAll((all) => all.map((one) => one.dataset.mark)), [...Array(6).fill("done"), "doubt", "none"]);
       await shoot(page, "profile");
       const read = part.locator(".ok-rec-read"), said = read.getByRole("status"), logo = (name) => read.getByRole("button", { name });
@@ -89,10 +96,14 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
   test("Lucía finds everybody's, looks for a change, opens one agent alone and disconnects it, and a failure does not say that nothing was done", { timeout: 90_000 }, async (t) => {
     const f = await day(t);
     await openOn(t, { browser, context, origin: f.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async ({ page, origin }) => {
+      const calls = [];
+      page.on("request", request => { if (request.url().includes("/api/bff/v1/proposal-card")) calls.push(request.url()); });
       await page.goto(origin + "/equipo/?ver=registro");
       const list = page.locator(".ok-list-area"), rows = list.locator(".ok-rec-asked li"), whose = list.locator(".ok-rec-read tbody th .ok-rec-who > span:last-child");
       await list.getByRole("button", { name: "Qué ha hecho cada agente" }).click();
       await rows.nth(4).waitFor();
+      assert.equal(await rows.locator(".ok-rec-arrow").count(), 0);
+      assert.deepEqual(calls, []);
       assert.match(flat(await list.locator(".ok-rec-lead").innerText()), /La propuso el agente de Mateo Lino Mateo Lino dijo que sí/);
       assert.deepEqual((await whose.locator("button").allInnerTexts()).map(flat), ["El agente de Mateo Lino", "El agente de Lucía Roble"]);
       assert.deepEqual((await rowsOf(list))[0].slice(2, 3), ["Mateo Lino dijo que sí"]);

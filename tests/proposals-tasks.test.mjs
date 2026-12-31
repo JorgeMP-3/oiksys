@@ -13,7 +13,7 @@ const found = (plane, item) => { const [project, id] = item.split("."); return p
 const changes = (plane) => plane.asked.filter(({ method }) => method !== "GET");
 
 test("three tasks of two clients are finished with one yes, each one once, and the one that has changed stops alone", { timeout: 120_000 }, async (t) => {
-  const { company, member, owner, a, b, agent, lists, decide, until } = await agency(t, start, { projects: work() }), { plane } = company;
+  const { company, member, owner, a, b, agent, lists, decide, until, set } = await agency(t, start, { projects: work() }), { plane } = company;
   assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id }) => id).slice(1), [GIVE, FINISH, HAND]);
   const items = [at(bookshop, 70), at(cafe, 80), at(bookshop, 71)], asked = await company.prepare(agent, { tasks: items.map((item) => ({ item })) }, FINISH);
   assert.equal(asked.status, 200, JSON.stringify(asked.body));
@@ -29,6 +29,20 @@ test("three tasks of two clients are finished with one yes, each one once, and t
   assert.deepEqual(both.map(({ status }) => status).sort(), [200, 404]);
   const over = await until(ended);
   assert.deepEqual(outcomes(over), [["done", null, ["done"]], ["stopped", "changed", ["none"]], ["done", null, ["done"]]]);
+  const cards = "/api/bff/v1/proposal-card", path = cards + "?id=" + one.id;
+  const opened = await member.api(path);
+  assert.equal(opened.body.decision, "yes");
+  assert.deepEqual(opened.body.parts.map(({ client, items: [item] }) => [client.id, item.title, item.result]),
+    [[a, "Medir el alero", "done"], [a, "Pedir la chapa", "none"], [b, "Llamar al perito", "done"]]);
+  assert.equal((await owner.api(path)).status, 404, "even an administrator with both clients");
+  assert.doesNotMatch(JSON.stringify((await owner.api("/api/admin/agent-reads")).body), /alero|chapa|perito/);
+  await set([grant(member.id, [a])]);
+  assert.deepEqual((await member.api(cards)).body.available, []);
+  assert.equal((await member.api(path)).status, 404, "losing even one client closes the whole card");
+  await set([grant(member.id, "*")]);
+  assert.deepEqual((await member.api(path)).body, opened.body);
+  await company.db.run("UPDATE oiksys_proposals SET ended=0 WHERE id=$1", [one.id]);
+  assert.equal((await member.api(path)).status, 404, "one week, even before the next cleanup");
   assert.ok(Date.parse(over.yes_at) <= Date.parse(over.begins_at));
   assert.deepEqual(items.map((item) => found(plane, item).state), ["Hecha", "Hecha", "En curso"]);
   assert.deepEqual(changes(plane).map(({ method, key, text }) => [method, key, JSON.parse(text)]), Array(2).fill(["PATCH", "plane_api_mateo", { state: done }]));

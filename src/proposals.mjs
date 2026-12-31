@@ -15,11 +15,13 @@ import { personalOf, wordsOf } from "./personal-change.mjs";
 import { keepsMail } from "./permissions.mjs";
 import { personCalled } from "./person-called.mjs";
 import { photosOf } from "./photos.mjs";
+import { proposalCards } from "./proposal-card.mjs";
 import { byName } from "./requests.mjs";
 import { UUID } from "./roles.mjs";
 import { hasUnsent, keepUnsent } from "./unsent.mjs";
 
 const PREPARE = "/internal/proposals/v1/prepare", MAIL_GONE = "/internal/proposals/v1/mail-gone", OWN = "/api/bff/v1/proposals";
+const CARD = "/api/bff/v1/proposal-card";
 const DAY = 86_400_000, WEEK = 7 * DAY;
 // How many can wait for the same person, and how many can be prepared in a day: of all their agents, and of each one. A whole morning of work fits, and an
 // agent gone mad does not fill Inicio. What a program refuses says something of what is there, so of that there are fewer (`refused`).
@@ -183,8 +185,10 @@ export class Proposals {
     return rows.map(row => ({ ...row, project: reads.proyectos?.[row.id] ?? null, does: does.has(row.id) }));
   }
   /** The clients of a list as they are now, by identifier, only if each one is still as it was when it was prepared. With `reading`, also where they may only read. */
-  async still(tx, person, op, named, reading = false) {
-    const now = new Map((await this.clients(tx, person, op)).map(one => [one.id, one]));
+  async still(tx, person, op, named, reading = false, cache = null) {
+    // The card index checks several proposals of one operation in the same permissions snapshot.
+    const key = person + ":" + op.id, now = cache?.get(key) ?? new Map((await this.clients(tx, person, op)).map(one => [one.id, one]));
+    cache?.set(key, now);
     return new Map(named.flatMap(({ id, project, does }) => (now.has(id) && now.get(id).project === project && (reading || now.get(id).does || !does) ? [[id, now.get(id)]] : [])));
   }
 
@@ -585,6 +589,17 @@ export class Proposals {
     for (const id of ids) if ((await this.permissions.person(id, tx))?.member_type === "team") found.set(id, { id, photo: photos.get(id) ?? null });
     return found;
   }
+  /** Mi perfil. A retained result does not depend on a live connection. A proposal that still waits must also be open in Inicio. */
+  async cards(person, looking, id, authorized) {
+    const { cuts, client } = this.reads.agents;
+    const waits = await this.db.query("SELECT 1 FROM oiksys_proposals WHERE person_id=$1 AND ($2::uuid IS NULL OR id=$2) AND result='prepared' LIMIT 1", [person, id]);
+    const active = waits.length ? await cuts.read(() => client.of(person)).catch(() => []) : [];
+    return this.permissions.snapshot(async tx => {
+      if (!await authorized(tx) || (await this.permissions.person(looking, tx))?.member_type !== "team") hidden();
+      const now = this.now();
+      return proposalCards(this, tx, { person, looking, id, day: now - DAY, week: now - WEEK, waiting: row => this.#open(tx, active, row) });
+    });
+  }
   async list(person) {
     const all = () => this.db.query("SELECT * FROM oiksys_proposals WHERE person_id=$1 AND (result IN ('prepared','approved') OR result='ended' AND subject IS NOT NULL) ORDER BY made", [person]);
     let rows = await all();
@@ -885,10 +900,16 @@ export class Proposals {
   }
 }
 
-export const listRoute = path => path === OWN;
+export const listRoute = path => path === OWN || path === CARD;
 /** `body()`: what the browser sent. The caller has checked the session and, in a write, `Origin` and CSRF. */
-export async function handleList(store, { method, search, person, body }) {
+export async function handleList(store, { path, method, search, person, looking, authorized, body }) {
   if (!store || !person) hidden();
+  if (path === CARD) {
+    if (method !== "GET") return fail(405, "method_not_allowed");
+    const query = new URLSearchParams(search), id = query.get("id");
+    if (query.size && (query.size !== 1 || !id || !UUID.test(id))) invalid();
+    return store.cards(person, looking, id, authorized);
+  }
   if (search) invalid();
   if (method === "GET") return store.list(person);
   if (method === "POST") return store.decide(person, await body());

@@ -62,11 +62,11 @@ export default catalogue({
   logos: "Cada logo es un cliente.", today: "Hoy", before: "Días anteriores", after: "Días siguientes", every: (n) => `Ver los ${n} agentes`, all: (n) => `Ver los ${n} cambios`,
   tones: { all: "Todo", open: "Sin terminar", done: "Hecho", no: "No se hizo" }, which: "Cuáles se ven", search: "Un cliente, una persona, una tarea…", searchName: "Buscar en lo que han pedido cambiar", noMatch: "Nada con eso.",
   own: {
-    title: "Lo que ha hecho tu agente", last: (when) => `La última vez, ${when}`, nothing: "Nada en los últimos 30 días", read: "Lo que ha consultado", asked: "Lo que ha pedido cambiar", note: "Quien administra ve esto mismo.",
+    title: "Lo que ha hecho tu agente", last: (when) => `La última vez, ${when}`, nothing: "Nada en los últimos 30 días", read: "Lo que ha consultado", asked: "Lo que ha pedido cambiar", note: "Quien administra ve el resultado. Solo tú puedes abrir la propuesta.",
     closed: "Ahora no se pueden conectar agentes desde aquí. Lo que hizo el tuyo sigue a la vista.",
     // `clients`, `alone`: whether there is something of a client, and something that is only of this person.
     seen: (clients, alone) => [clients && (alone ? "Cada logo es un cliente, y quien administra también lo ve." : "Cada logo es un cliente. Quien administra ve esto mismo."), alone && "Cada icono es algo solo tuyo, y quien administra no lo ve."].filter(Boolean).join(" "),
-    alone: "Solo lo ves tú", lost: "De un cliente que ya no ves", apart: "Quien administra ve lo de los clientes. Lo que es solo tuyo, no.",
+    alone: "Solo lo ves tú", mail: "Desde tu buzón", lost: "De un cliente que ya no ves", apart: "Quien administra ve los resultados de los cambios en clientes. Solo tú puedes abrir las propuestas.",
     none: "Nada en los últimos 30 días, de los clientes que ves ahora. Lo que haga saldrá aquí. Quien administra verá lo de los clientes, y no lo que es solo tuyo.",
     older: "Hay más de estos 30 días que no cabe aquí.", down: "No se ha podido leer qué ha hecho tu agente.",
   },

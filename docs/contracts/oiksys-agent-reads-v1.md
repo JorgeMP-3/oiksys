@@ -9,6 +9,8 @@ the portal: no agent and no service gets them.
 
 Nothing is written for this. Each answer to an agent already leaves its line in the same transaction, or is not given.
 
+In Mi perfil only, [a separate read](oiksys-proposal-card-v1.md) can open a retained proposal for the person whose agent prepared it. Neither record includes its words.
+
 ## What it read of a client
 
 | What it is | Where it is kept | In the answer |

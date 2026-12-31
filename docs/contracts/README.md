@@ -89,6 +89,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-agent-search-v1`](oiksys-agent-search-v1.md) | An agent finds what its person finds with the search | Off until allowed per connection |
 | [`oiksys-agent-home-v1`](oiksys-agent-home-v1.md) | An agent reads what its person has in Inicio, and what became of what it prepared | Off until allowed per connection |
 | [`oiksys-left-waiting-v1`](oiksys-left-waiting-v1.md) | An agent leaves in the Inicio of its person what it read in their mail or in a channel and waits for their answer | Off until allowed per connection |
+| [`oiksys-proposal-card-v1`](oiksys-proposal-card-v1.md) | The retained words of a change, only for the person whose agent proposed it | In force |
 | [`oiksys-proposals-v1`](oiksys-proposals-v1.md) | An agent prepares a change in any program that declares it, and one yes of its person does all of it | Off until allowed per connection and change. Copying a piece, finishing tasks and handing them over in Tareas, and moving an appointment in Citas |
 | [`oiksys-agent-connections-v1`](oiksys-agent-connections-v1.md) | Which agents are connected, and how they are cut off | Off: `OIKSYS_AGENTS_ORIGIN` |
 | [`oiksys-agents-v2`](oiksys-agents-v2.md) | An agent with an identity of its own | Off: `PLANE_MCP_AGENTS_V2_ENABLED` |

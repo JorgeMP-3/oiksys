@@ -9,6 +9,7 @@ import { PROPOSALS } from "./proposals-model.js";
 import { addressOf, openOf } from "./profile-rows.js";
 
 const KEYS = "/api/bff/v1/personal-tokens", PROFILE = "/api/profile", WHATSAPP = "/api/whatsapp-binding";
+const CARD = "/api/bff/v1/proposal-card", CARD_VERSION = "oiksys.proposal-card.v1";
 const good = (answer) => answer?.status >= 200 && answer.status < 300;
 
 /**
@@ -28,7 +29,8 @@ export function createProfile({ read, send, session, address, about, data = {} }
 
   // ── Where the page is ──
   function show(open, before = state.open) {
-    set({ open, problem: null, ...(open === before ? {} : { secret: null }), ...(before && !open ? { focus: { key: before, at: Date.now() } } : {}) });
+    set({ open, problem: null, ...(open === before ? {} : { secret: null, cards: null, card: null }), ...(before && !open ? { focus: { key: before, at: Date.now() } } : {}) });
+    if (open !== before && open === "registro") readCards();
   }
   function go(open, { replace = false } = {}) {
     const query = addressOf(address.search(), open);
@@ -76,7 +78,38 @@ export function createProfile({ read, send, session, address, about, data = {} }
   /** What they have read is in the portal: it is there also when the agents do not answer, and with their door closed again. */
   async function readAgentReads() {
     const run = ++readsRun, now = readsOf(await quiet(AGENT_READS));
-    if (run === readsRun) set({ agentReads: now });
+    if (run !== readsRun) return;
+    set({ agentReads: now, cards: null, card: null });
+    await readCards();
+  }
+  // Only the record in Mi perfil asks which rows can open. Even here, nothing of the words until a press.
+  async function readCards() {
+    if (state.open !== "registro" || !state.agentReads.changes?.lines.length) return;
+    const request = { kind: "loading" };
+    set({ cards: request, card: null });
+    const { status, body } = await quiet(CARD);
+    if (state.cards !== request) return;
+    const cards = body?.schema_version === CARD_VERSION && Array.isArray(body.available) ? { kind: "ready", available: new Set(body.available) }
+      : { kind: [403, 404].includes(status) ? "hidden" : "down" };
+    set({ cards });
+  }
+  function closeCard() { if (state.card) set({ card: null }); }
+  async function toggleCard({ id, change }) {
+    if (state.card?.id === id) return closeCard();
+    if (state.open !== "registro" || !state.cards?.available?.has(id)) return;
+    const request = { id, kind: "loading" };
+    set({ card: request });
+    const { status, body } = await quiet(CARD + "?id=" + encodeURIComponent(id));
+    // The person opened another row, closed this one, or the permissions may have changed.
+    if (state.card !== request) return;
+    if ([403, 404].includes(status)) {
+      const available = new Set(state.cards.available);
+      available.delete(id);
+      return set({ cards: { kind: "ready", available }, card: null });
+    }
+    const valid = body?.schema_version === CARD_VERSION && body.id === id && body.operation === change && ["yes", "no", "unanswered"].includes(body.decision)
+      && Array.isArray(body.parts) && body.parts.length && body.parts.every(part => part?.to || part?.message || part?.client && Array.isArray(part.items));
+    set({ card: valid ? { id, kind: "ready", body } : { id, kind: "down" } });
   }
   const consentOf = (agent, read) => `${AGENTS}/${agent.id}/${read.proposal ? "proposals" : "reads"}/${read.stamp}`;
   const readAccess = (agent, read) => act(read.allowed ? "stopRead" : "allowRead", async () => {
@@ -178,6 +211,6 @@ export function createProfile({ read, send, session, address, about, data = {} }
 
   return {
     state: () => state, subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); }, start, go, moved: () => show(openOf(address.search())), dismiss: () => set({ done: null }),
-    readProfile, readCan, readKeys, readPending, discard, readAgents, readAgentReads, endAgent, readAccess, allowAll, more, askPost, forget, createKey, withdrawKey, whatsapp,
+    readProfile, readCan, readKeys, readPending, discard, readAgents, readAgentReads, readCards, closeCard, toggleCard, endAgent, readAccess, allowAll, more, askPost, forget, createKey, withdrawKey, whatsapp,
   };
 }

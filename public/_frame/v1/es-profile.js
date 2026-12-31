@@ -9,6 +9,12 @@ const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -
 
 export default catalogue({
   title: "Mi perfil", anyone: "quien administra", unread: "No se ha podido leer", unreadLong: "No se ha podido leer ahora.", list, many,
+  card: {
+    open: (what, when) => `${what}, ${when}: lo que leíste`, yes: "Esto leíste antes de decir que sí", no: "Esto leíste antes de decir que no",
+    unanswered: "Esto proponía, y nadie lo contestó", gone: "Ya no se guarda lo que decía", waiting: "Aún no se ha hecho",
+    to: "Para", subject: "Asunto", account: "Cuenta", from: "De", loading: "Leyendo la propuesta…", down: "No se ha podido leer la propuesta ahora.",
+    unavailable: "No se ha podido comprobar qué propuestas puedes abrir.",
+  },
   notices: { name: "Avisos por correo", on: "Sí", off: "No", saving: "Guardando…", failed: "No se sabe si se ha guardado.", check: "Comprobar" },
   unknown: ["Eso no está en tu perfil", "Elige otra cosa de la lista."],
   look: { title: "Aspecto", mode: "Claro u oscuro", light: "Claro", dark: "Oscuro", opens: (name) => `Se abre en ${name}` },

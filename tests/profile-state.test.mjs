@@ -271,3 +271,38 @@ test("an answer that never comes is not said to have failed: what there is now i
   await profile.askPost({ role: "studio", department: "" }, "Estudio");
   assert.deepEqual([profile.state().problem.kind, all["/api/profile"].profile], ["unknown", null]);
 });
+
+test("the words of a proposal only arrive for the row still open in this visit to the record", async () => {
+  const path = "/api/bff/v1/proposal-card", schema_version = "oiksys.proposal-card.v1", change = "mail.reply@1";
+  const line = id => ({ id, agent: { id: "agent", program: "Assistant" }, app: { id: "mail", name: "Mail" }, change,
+    day: "2026-12-30", prepared_at: "2026-12-30T12:00Z", at: "2026-12-30T12:02Z", state: "done", yes_at: "2026-12-30T12:01Z" });
+  const result = id => ({ schema_version, id, operation: change, decision: "yes", parts: [{ to: "info@example.test", text: id }] });
+  let finish;
+  const { profile, reads, sent, all } = page({ answers: {
+    "/api/bff/v1/agent-reads": { schema_version: "oiksys.agent-reads.v1", lines: [], total: 0, personal: { changes: { lines: [line("a"), line("b")], total: 2 } } },
+    [path]: { schema_version, available: ["a", "b"] }, [path + "?id=a"]: () => new Promise(resolve => { finish = () => resolve(result("a")); }),
+    [path + "?id=b"]: result("b"),
+  } });
+  await profile.start();
+  assert.ok(!reads.includes(path));
+  profile.go("registro");
+  await profile.readAgentReads();
+  assert.deepEqual(reads.filter(url => url.includes("?id=")), []);
+  const first = profile.toggleCard(line("a"));
+  await profile.toggleCard(line("b"));
+  finish();
+  await first;
+  assert.deepEqual(profile.state().card.body, result("b"));
+  const late = profile.toggleCard(line("a"));
+  profile.go(null);
+  finish();
+  await late;
+  assert.equal(profile.state().card, null);
+  profile.go("registro");
+  await profile.readAgentReads();
+  all[path + "?id=b"] = 404;
+  await profile.toggleCard(line("b"));
+  assert.equal(profile.state().card, null);
+  assert.deepEqual([...profile.state().cards.available], ["a"]);
+  assert.deepEqual(sent, []);
+});

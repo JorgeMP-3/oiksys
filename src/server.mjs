@@ -481,8 +481,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     return person && person.id === anchor.user_id && (!tokens.oidc || person.plane_user_id === tokens.user?.id) ? person : null;
   }
   // Who a session is in OikSys. With only Plane's sign-in, the person that account is linked to; null if there is none.
-  async function ownId({ user, tokens }) {
-    const [person] = await db.query(tokens.provider === OIDC || tokens.oidc || tokens.provider === "emergency"
+  async function ownId({ user, tokens }, handle = db) {
+    const [person] = await handle.query(tokens.provider === OIDC || tokens.oidc || tokens.provider === "emergency"
       ? "SELECT id FROM oiksys_users WHERE id=$1 AND status='active'"
       : "SELECT id FROM oiksys_users WHERE plane_user_id=$1 AND status='active' AND plane_link_generation IS NOT NULL", [user.id]);
     return person?.id ?? null;
@@ -1513,7 +1513,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            return json(res, 200, await handleList(changes, { method: req.method, search: url.search, person: await ownId(session), body: () => requestBody(req, 16_384) }));
+            const person = await ownId(session);
+            return json(res, 200, await handleList(changes, { path, method: req.method, search: url.search, person, looking: identity.id,
+              authorized: async tx => await ownId(session, tx) === person && (await tx.query("SELECT 1 FROM sessions WHERE id=$1 AND expires>$2", [session.id, now()])).length === 1,
+              body: () => requestBody(req, 16_384) }));
           } catch (error) {
             if (error instanceof ContextError) return json(res, error.status, { error: { code: error.code } });
             throw error;

@@ -13,6 +13,7 @@ import { quoted, twins } from "./agent-reads.js";
 import { kindOf } from "./es-proposals.js";
 import { grantView, programSign, inGroup, leftOf } from "./profile-grants.js";
 import { highlights } from "./profile-activity.js";
+import { profileCard } from "./profile-card.js";
 import { choosePhoto, savePhoto } from "./profile-photo.js";
 import F from "./es-profile-photo.js";
 import { leaving } from "./work-frame.js";
@@ -40,7 +41,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
   const retry = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
   const user = () => profile.state().session?.user ?? null, roleName = (id) => about.roles.find((one) => one.id === id)?.label ?? labelOf(ROLE_OPTIONS, id);
 
-  const looks = looksOf(draw), record = recordView({ redraw: draw, ...looks }), grants = grantView(profile, draw);
+  const looks = looksOf(draw), record = recordView({ redraw: draw, ...looks, details: profileCard(profile, looks.client), collapse: profile.closeCard }), grants = grantView(profile, draw);
   const notices = noticePreference(draw), connect = connections({ profile, about, draw });
   const jump = key => event => { if (plain(event)) { event.preventDefault(); go(key); } };
   const link = (key, text) => html`<a data-part=${key} href=${at(key)} @click=${jump(key)}>${text}</a>`;
@@ -258,12 +259,13 @@ export function mountProfile(place, { profile, about, data, people, who, contact
       ${keys.log.length ? html`<details class="ok-more-of"><summary>${k.log}</summary><ul class="ok-panel-list">${keys.log.map((one) => html`<li>${k.actions[one.action] ?? one.action}${one.capability ? ` · ${one.capability}` : ""}${one.status >= 400 ? ` · ${k.refused}` : ""} <span class="ok-quiet">${one.prefix}… · ${shortMoment(one.at)}</span></li>`)}</ul>${keys.logNext ? html`<button class="ok-older is-flush" type="button" @click=${() => profile.more("audit")}>${k.more}</button>` : nothing}</details>` : nothing}`);
   }
 
-  /** What their agents have done. Whoever administers reads the same, and it says so. */
+  /** What their agents have done. Only here can a proposal open. */
   function recordPart(state) {
     const l = D.own, { agentReads, agents } = state, known = [...(agents.connected ?? []), ...(agents.ended ?? [])], all = agentsIn(agentReads);
     const alike = twins(all, (id) => { const own = known.find((one) => one.id === id); return own ? when(own.since) : ""; });
     const lead = agentReads.kind === "ready" ? readSummary(consulted(agentReads)) : null;
     return panel({ title: l.title, lead }, html`${canConnect(state) ? nothing : html`<p class="ok-panel-text">${l.closed}</p>`}
+      ${state.cards?.kind === "down" ? problemLine(T.card.unavailable, retry(profile.readCards)) : nothing}
       ${agentReads.kind === "loading" ? waits : agentReads.kind !== "ready" ? problemLine(l.down, retry(() => profile.readAgentReads())) : !all.length ? quiet(l.none)
         : record(agentReads, { own: { id: user()?.id, name: data.person?.name ?? "" }, apart: named(all), called: (agent) => W.agentName(quoted(agent.program), alike.get(agent.id)) })}`);
   }
@@ -396,6 +398,10 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     </div>`, place);
     if (restore) restore();
     if (opens && side) place.querySelector(".ok-panel-title")?.focus();
+    // When the previous row collapses above this one, keep the new decision and its words together in view.
+    const expanded = state.card?.kind === "ready" ? state.card.id : null;
+    if (expanded && expanded !== seen.card) place.querySelector(".ok-rec-asked li[data-open]")?.scrollIntoView({ block: "nearest" });
+    seen.card = expanded;
     if (open === "agente" && state.ready && !seen.agent) {
       place.querySelector(".ok-profile-agent")?.scrollIntoView({ block: "start" });
       seen.agent = true;

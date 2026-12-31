@@ -13581,6 +13581,58 @@
         }
       }
     },
+    "/api/bff/v1/proposal-card": {
+      "get": {
+        "operationId": "agent.proposalCard",
+        "summary": "What I could read before deciding on a proposal of my own agent",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "Only the person whose agent proposed it and only while every client is still visible. No administrative or service access.",
+        "parameters": [{ "name": "id", "in": "query", "description": "Absent for the identifiers alone", "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "200": { "description": "Identifiers only, or one retained card. Private, no-store.", "content": { "application/json": { "schema": {
+            "type": "object", "additionalProperties": false, "required": ["schema_version"],
+            "oneOf": [{ "required": ["available"], "maxProperties": 2 }, { "required": ["id", "operation", "subject", "decision", "parts"], "maxProperties": 6 }],
+            "properties": {
+              "schema_version": { "const": "oiksys.proposal-card.v1" },
+              "available": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+              "id": { "type": "string", "format": "uuid" }, "operation": { "type": "string" }, "subject": { "type": "string" },
+              "decision": { "enum": ["yes", "no", "unanswered"] },
+              "parts": { "type": "array", "minItems": 1, "items": {
+                "type": "object", "additionalProperties": false, "required": ["text"],
+                "oneOf": [{ "required": ["to", "result"] }, { "required": ["message", "result"] }, { "required": ["client", "items", "without"] }],
+                "properties": {
+                  "text": { "type": ["string", "null"] }, "to": { "type": "string" }, "name": { "type": "string", "description": "The contact name as shown for a new letter" },
+                  "result": { "enum": ["done", "differs", "none", "unknown", null] },
+                  "message": { "type": "object", "additionalProperties": false, "required": ["place", "where", "account"], "properties": {
+                    "place": { "type": "string" }, "where": { "type": "string" }, "account": { "type": ["string", "null"] },
+                    "from": { "type": "string" }, "adds": { "type": "string" }
+                  } },
+                  "client": { "type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+                  "items": { "type": "array", "minItems": 1, "items": {
+                    "type": "object", "additionalProperties": false, "required": ["title", "who", "labels", "due", "result"],
+                    "properties": {
+                      "title": { "type": "string" }, "due": { "type": ["string", "null"], "format": "date" },
+                      "who": { "type": "array", "items": { "type": "string" } }, "labels": { "type": "array", "items": { "type": "string" } },
+                      "notes": { "type": "array", "items": { "type": "string" } }, "result": { "enum": ["done", "differs", "none", "unknown", null] }
+                    }
+                  } },
+                  "without": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["kind"], "properties": {
+                    "kind": { "enum": ["person", "label", "pictures", "mentions", "links"] }, "name": { "type": "string" },
+                    "count": { "type": "integer" }, "item": { "type": "integer" }
+                  } } }
+                }
+              } }
+            }
+          } } } },
+          "400": { "description": "Invalid query" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Not a team session" },
+          "404": { "description": "Unknown, not mine, no longer kept or no longer accessible" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
     "/api/bff/v1/proposals": {
       "get": {
         "operationId": "agent.myLists",

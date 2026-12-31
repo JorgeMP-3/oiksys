@@ -35,7 +35,12 @@ profile.subscribe(show);
 show();
 addEventListener("popstate", profile.moved);
 // Whoever comes back from saying yes in another tab finds their agent here, without asking for it.
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && profile.state().agents.kind === "ready") profile.readAgents(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) profile.closeCard();
+  else if (profile.state().agents.kind === "ready") profile.readAgents();
+  else if (profile.state().open === "registro") profile.readAgentReads();
+});
+addEventListener("pagehide", profile.closeCard);
 addEventListener("hashchange", () => { const again = meantBy(location.hash), to = moved(again); if (to) location.replace(to); else if (again) profile.go(again, { replace: true }); });
 const people = createPeople({ read });
 const view = mountProfile(place, { profile, about, data, people, who: () => who, contact: () => contact, role: data.role ?? "", source, looksOf: (redraw) => createLooks({ read, redraw }) });
