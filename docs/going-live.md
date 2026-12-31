@@ -39,6 +39,8 @@ Choose a release from `main` and confirm that a backup has been restored. Ask so
 
 In a [two-core lab with 4 GB](https://github.com/JorgeMP-3/oiksys/pull/170), installation with the connector took 17 minutes and peaked at 2.61 GiB. Images, build cache and data took about 6 GB. Backup and an update with no code or dependency changes took eight minutes together. That run did not cover concurrent users, public certificates or real mail.
 
+**The whole day was rehearsed on 31 December 2026,** from an empty server, by two agents that had only the page of that day. The second got to a restored copy without asking: about 25 minutes of attention and 40 of waiting. OikSys with Citas, Campañas and Tareas, and Plane beside it, took 2.7 GB at most, with three people working. Real mail, a real private network and a real fingerprint were not tried.
+
 ## The first two weeks
 
 **Once the owner approves the people and dates**, each person privately drafts three answers to recurring office questions. Exclude client data, personal details and secrets. Wait for all nine. Remove the sample, explain **Ayuda** and the totals in the [Friday mail](weekly-count.md), then enable it. Invite the three as **Equipo**. Grant each the same four permissions only for **La oficina**. Help with the first sign-in and answer problems within one working day.
