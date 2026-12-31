@@ -19,8 +19,8 @@ async function box(dataset) {
   { set(target, key, value) { written.push([`${label}.${key}`, value]); target[key] = value; return true; } });
   const frame = element({ "data-caja": "", "data-src": "/m/ejemplo/index.html", sandbox: "allow-scripts allow-forms", referrerpolicy: "no-referrer", title: "Ejemplo" }, "frame");
   const config = { textContent: JSON.stringify({ v: 1, id: "x", nombre: "ejemplo", version: "0.1.0", capacidades: {} }) };
-  globalThis.document = { documentElement: { dataset }, addEventListener() {}, createElement: () => ({ setAttribute() {} }), querySelector: (selector) => (selector === "iframe[data-caja]" ? frame : selector === "[data-caja-config]" ? config : null) };
   globalThis.window = { addEventListener() {} };
+  globalThis.document = { defaultView: globalThis.window, documentElement: { dataset }, addEventListener() {}, createElement: () => ({ setAttribute() {} }), querySelector: (selector) => (selector === "iframe[data-caja]" ? frame : selector === "[data-caja-config]" ? config : null) };
   await import(pathToFileURL(join(root, "public/herramientas/caja.js")).href + `?run=${++run}`);
   delete globalThis.document;
   delete globalThis.window;
