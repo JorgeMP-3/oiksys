@@ -332,6 +332,8 @@ export default catalogue({
     short: "Escribe al menos dos letras",
     searching: "Buscando…",
     empty: "Nada con ese nombre",
+    // Before the results, when nothing has every word and it has looked again with one.
+    fewer: "Nada con todas esas palabras. Con «{word}»:",
     failed: "No se pudo buscar",
     busy: "Demasiadas búsquedas seguidas. Espera un momento y sigue escribiendo.",
     failedIn: "No se pudo buscar en",

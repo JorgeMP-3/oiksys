@@ -99,6 +99,29 @@ test("the database filter keeps accented words and literal punctuation, and the 
   assert.equal((await f.find("llegar como")).resultados[0].url, `/next/clientes/?cliente=${f.here}&texto=${id}&version=1`);
 });
 
+test("a whole question finds its text, in the singular or the plural, and of many first the ones that have it as it was written", async t => {
+  const f = await office(t), holidays = randomUUID(), light = randomUUID();
+  const write = async (id, title, text, client = f.here) => assert.equal((await f.write(OWNER, client, id, 0, { title, text })).status, 200);
+  await write(holidays, "Días libres", "Las vacaciones se dicen antes del día 5. En agosto se cierra.");
+  await write(light, "Se funde un foco", "La luz de repuesto está en el altillo.");
+  const marked = async (query) => {
+    const [found] = (await f.find(query)).resultados, where = new URL(found.url, f.base).searchParams;
+    return [found.id, "Las vacaciones se dicen antes del día 5. En agosto se cierra.".slice(where.get("desde"), where.get("hasta"))];
+  };
+  for (const query of ["¿Hasta cuándo son las vacaciones?", "vacaciones de agosto", "vacación"]) assert.deepEqual(await marked(query), [holidays, "vacaciones"], query);
+  for (const query of ["dónde están las luces", "luz"]) assert.deepEqual((await f.find(query)).resultados.map(({ id }) => id), [light], query);
+  // A verb is not looked for by its root: what has not every word that counts is not found.
+  assert.deepEqual(await f.find("pedir vacaciones"), NONE);
+  // Only light words: all of them count, as always.
+  assert.deepEqual((await f.find("se en la")).resultados.map(({ id }) => id).sort(), [holidays, light].sort());
+  // Twelve texts with the singular, of a client that goes before: the one that has the word as it was written is not left out.
+  for (let i = 0; i < 12; i++) await write(randomUUID(), "Muestra " + i, "Un tejido", f.there);
+  const exact = randomUUID();
+  await write(exact, "Dónde guardarlos", "Los tejidos, en el altillo");
+  const all = await f.find("tejidos", OWNER);
+  assert.deepEqual([all.estado, all.resultados.length, all.resultados[0].id], ["parcial", 10, exact]);
+});
+
 test("signs do not send every text to the portal and a common match stops after one batch", async t => {
   const f = await office(t);
   const line = "¿Cuándo llega el envío? — Mañana, según la dirección. Cuesta 5 € y «no» se devuelve. “Avisar”.";

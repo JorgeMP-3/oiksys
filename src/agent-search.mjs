@@ -1,7 +1,8 @@
 // The agent of a person finds what that person finds (oiksys.agent-search.v1): the search of the portal (search.mjs) and what each application finds, with
 // the permissions of that moment. What is left out for being of a client that they do not see is never said, nor that there is something.
 import { foundOf } from "../public/_frame/v1/application-work.js";
-import { askedOf, seen, wordsOf } from "../public/_frame/v1/search-asked.js";
+import { askedOf } from "../public/_frame/v1/search-asked.js";
+import { orderOf, seen } from "../public/_frame/v1/search-words.js";
 import { PORTAL, programs, programState, requireProgram } from "./agent-programs.mjs";
 import { answerOf } from "./app-read-schema.mjs";
 import { permitted, version } from "./app-reads.mjs";
@@ -32,9 +33,9 @@ function said({ tipo, id, version, titulo, asunto, contexto, telefono, cliente, 
 }
 /** What an application found, as the page believes it: with one thing that is not right, or of a client that it was not asked for, nothing is believed. */
 function foundIn(body, { app }, clients, words) {
-  const names = new Map(clients.map(({ id, name }) => [id, name])), { found, more, incomplete } = foundOf(body, app), named = ({ title }) => words.every(word => seen(title).includes(word));
+  const names = new Map(clients.map(({ id, name }) => [id, name])), { found, more, incomplete } = foundOf(body, app), order = orderOf(seen(words)), by = ({ title, state }) => order(seen(title), seen([title, state].join(" ")));
   if (found.length > 10 || found.some(({ client }) => !names.has(client.id))) fail(503, "unavailable");
-  return { more, partial: incomplete, found: found.sort((a, b) => named(b) - named(a)).map(({ title, client: { id }, state, due, shows, href }) => ({ kind: "work", app: app.label, title, client: { id, name: names.get(id) },
+  return { more, partial: incomplete, found: found.sort((a, b) => by(b) - by(a)).map(({ title, client: { id }, state, due, shows, href }) => ({ kind: "work", app: app.label, title, client: { id, name: names.get(id) },
     ...(state ? { state } : {}), ...(due ? { for_day: due } : {}), ...(shows.hour ? { time: shows.hour } : {}), ...(shows.asks ? { asks: shows.asks } : {}), url: href })) };
 }
 
@@ -117,7 +118,7 @@ export class AgentSearch {
       return (await this.#inside(tx, given, allowed, op)).clients ?? hidden();
     };
     try {
-      const { partial, ...found } = await this.reads.ask({ given, op, programVersion, access }, clients, url, null, async response => foundIn(await answerOf(response), op, clients, wordsOf(words)), ANSWERS);
+      const { partial, ...found } = await this.reads.ask({ given, op, programVersion, access }, clients, url, null, async response => foundIn(await answerOf(response), op, clients, words), ANSWERS);
       return { label: op.app.label, partial: cut || partial, ...found };
     }
     catch { return { label: op.app.label, failed: true, found: [] }; }

@@ -274,6 +274,6 @@ test("a slow application does not hold the others back, what it says of another 
 test("the clients of a word go beside it, and when they do not fit it says that it was read by halves", () => {
   const names = new Map([["cl_a", "Cocinas Brizal"], ["cl_b", "Óptica Brizal"]]);
   assert.deepEqual(askedOf("/api/x/v1/buscar", " OPTICA  brizal & ", names), { url: "/api/x/v1/buscar?word=optica+cl_b&word=brizal+cl_a+cl_b&word=%26", cut: false });
-  const many = askedOf("/x", "a b", new Map(Array.from({ length: 80 }, (_, i) => ["cl_" + i, "Ab " + i])));
+  const many = askedOf("/x", "ab b", new Map(Array.from({ length: 80 }, (_, i) => ["cl_" + i, "Ab " + i])));
   assert.deepEqual([many.cut, many.url.match(/cl_/g).length], [true, 100]);
 });

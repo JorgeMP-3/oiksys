@@ -2,6 +2,9 @@
 // (docs/contracts/oiksys-busqueda-v1.md is what the BFF answers; search.js is the box).
 import { clientPageOf } from "./client-id.js";
 import { clean } from "./typed.js";
+import { fold, formsOf, wordsOf, writtenOf } from "./search-words.js";
+
+export { fold };
 
 // The BFF takes 2 to 100 characters; the box asks WAIT ms after the last key and gives a request TIMEOUT ms.
 export const MIN = 2, MAX = 100, WAIT = 200, TIMEOUT = 10_000;
@@ -86,6 +89,8 @@ export function together(found, own, help = { found: [], pending: false, failed:
   return { ...found, groups, total: count(groups), failed: [...found.failed, ...own.failed, ...(help.failed ? ["ayuda"] : [])], more: [...found.more, ...own.more], partial: own.partial, pending: [...own.pending, ...(help.pending ? ["ayuda"] : [])],
     down: found.down && !groups.length && !own.pending.length && !help.pending };
 }
+/** Whether it is known that there is nothing: everybody has answered, and nobody by halves. */
+export const isNothing = (found) => !found.total && ![found.pending, found.failed, found.partial].some((names) => names?.length);
 /** When everything has answered and there is nothing: the same words, asked in Ayuda. */
 export const inHelp = (found, text, page, t) => (found.total || found.pending?.length ? null : { title: fill(t.inHelp, { text }), context: t.said.help, url: `${page}?buscar=${encodeURIComponent(text.slice(0, 80))}`, look: { icon: "help" } });
 /** The groups in the order they already have on screen (`placed`, their ids), and after them the ones that come later: nothing moves under whoever is about to press. */
@@ -112,9 +117,7 @@ export function noteOf(found, t) {
 
 // The pages source: what the person can open without asking anyone, found in the browser. At most PAGES_MAX.
 export const PAGES_GROUP = "pages", PAGES_MAX = 5;
-// Lower case and without accents, so «guias» finds «Guías».
-export const fold = (text) => String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const wordsOf = (text) => fold(text).split(/[^a-z0-9]+/).filter(Boolean);
+const APART = /[^a-z0-9]+/;
 
 /**
  * Every page the box can lead to: the entries of this person's menu (so only what they may see), then the
@@ -157,13 +160,15 @@ export function pagesOf(menu, pages, t, groups = {}, guides = null) {
 }
 
 /**
- * The pages a query finds: every word of the query starts a word of the title, or of what else that page is
- * called (`also`), whatever the accents and the case. Nothing under MIN letters; at most PAGES_MAX, in the order of `all`.
+ * The pages a query finds: every word of the query that counts starts a word of the title, or of what else that page is
+ * called (`also`), whatever the accents and the case. Nothing under MIN letters; at most PAGES_MAX, in the order of `all`, first those that have the words as they were written.
  */
 export function pagesFor(all, text) {
-  const asked = wordsOf(queryOf(text));
+  const query = queryOf(text), asked = wordsOf(query, APART).map(formsOf), written = writtenOf(query, APART).map((word) => [word]);
   if (!asked.length) return [];
-  return all.filter((page) => { const words = wordsOf(`${page.title} ${page.also ?? ""}`); return asked.every((word) => words.some((own) => own.startsWith(word))); }).slice(0, PAGES_MAX);
+  const named = (page, words) => words.every((forms) => fold(`${page.title} ${page.also ?? ""}`).split(APART).some((own) => forms.some((form) => own.startsWith(form))));
+  const found = all.filter((page) => named(page, asked)), as = found.filter((page) => named(page, written));
+  return [...as, ...found.filter((page) => !as.includes(page))].slice(0, PAGES_MAX);
 }
 
 /** The BFF's answer without what the pages source already shows (a tool of the menu is one result, not two). */

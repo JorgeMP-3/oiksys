@@ -5,7 +5,7 @@ sabemos», among those the person may read now. [Their agent](oiksys-agent-searc
 
 | Parameter | Rule |
 |---|---|
-| `q` | Required. 2 to 100 characters after trimming. Each space-separated term must occur as a substring, in any order, ignoring case and accents |
+| `q` | Required. 2 to 100 characters after trimming. Each of [its words that count](#the-words) must occur as a substring, in any order, ignoring case and accents |
 | `fuentes` | Optional. Any of `clientes`, `contactos`, `herramientas`, `respuestas`, `personas`, separated by commas without repeats. All by default |
 
 ```json
@@ -28,7 +28,8 @@ sabemos», among those the person may read now. [Their agent](oiksys-agent-searc
 - **`contexto`** is the line under the name, when there is one: the line of a client, the role of a contact or of a person, the
   sentence of an answer. **`cliente`** says of which client it is, with the `logo` and the `colour` of
   [its card](oiksys-client-card-v1.md) if it has them. It only goes beside a client that the person sees.
-- Of the clients, contacts and people, those that are called so go before those that only say it. So they are the ones left of many.
+- Of the clients and contacts, those that have the words as they were written go before those that only have them [in another number](#the-words), and those that are called so
+  before those that only say it. So they are the ones left of many.
 - The page asks without `fuentes`, so it also works against an older server that knows only `clientes` and `herramientas`.
   Another group that is absent then means an older server. An explicit error is always reported.
 
@@ -40,11 +41,22 @@ sabemos», among those the person may read now. [Their agent](oiksys-agent-searc
 | `respuestas` | [The texts of active clients](oiksys-context-v1.md) with both `clientes · leer` and `context · leer` on that client | `/next/clientes/?cliente=<client>&texto=<id>&version=<version>` |
 | `personas` | For whoever administers, the team now, by name and role, and after them who has no access any more, with `fuera: true` and no role. For the rest, only who administers, the same ten names at most that [they already read](oiksys-bff-administrators-v1.md) wherever something is missing: `administra: true`, without `id`, role or photo. Never a guest, nor for one; nor for the trial session of a tool | `/equipo/?abre=<id>`; for the rest, `/next/guias/?abrir=falta` |
 
+## The words
+
+Whoever looks writes a whole question, «¿Hasta cuándo puedo pedir vacaciones?». `search-words.js` says which words of it are looked for, the same for the portal,
+for what the page looks through by itself, for the applications and [for an agent](oiksys-agent-search-v1.md).
+
+- **What says nothing by itself does not count:** «hasta», «cuándo», «puedo», «el», «de». The list is in `es-words.js`. When there is nothing else, all of them count.
+  Nor do the signs of a sentence at the ends of a word.
+- **A plural finds its singular, and the other way round.** The ending is taken off, so what is looked for is the beginning of what was written, with three letters or more: «vacacion»,
+  «paquete». Whatever has the word as it was written is found too, and goes first. «Luces» finds «luz», except in an application, that is told only one of the two.
+- A verb is not looked for by its root: «pedir» does not find «piden».
+
 There is no index. The answers are read in the same snapshot as the permissions, before applying the limit.
 The client page checks again when opened.
 
-An answer appears once per text, in client name and ID order, then creation time and text ID. All terms must occur in
-one version's title and body together. The latest version wins. Only if it does not match can the last confirmed version
+An answer appears once per text: first those with the words as they were written, and then in client name and ID order, creation time and text ID. All the words that count must
+occur in one version's title and body together. The latest version wins. Only if it does not match can the last confirmed version
 shown below it match (`anterior: true`). Deleted texts, other versions, questions and drafts never count.
 
 - `id` is the text UUID. `titulo` combines the client name and the matching title, and `asunto` is the title alone. `contexto` is plain text from the
@@ -73,6 +85,10 @@ face or an icon), its name, and a line with what it is and of whom. A telephone 
 - The order is: pages, clients, contacts, what waits, answers, tools, people and help. Six of each at most, and the line under them
   says where there are more.
 - The first one is in hand, and Enter opens it. ↓ and ↑ choose another. Nothing found offers the same words to Ayuda.
+- **When nothing has all the words that count, the page looks once more, with the one that says most alone,** and says it before the results: «Nada con todas esas palabras. Con
+  «vacaciones»:». It is the word that names a client of the person or, without one, what comes after an article, and then the longest; and a day or a month, only if there is nothing else. It is one search more for each text, and
+  none while somebody has not answered, has failed or was read by halves, because then nobody knows that there is nothing. A 429 is not asked again, and Enter pressed before does not open
+  what comes. If there is nothing either, that word is what is offered to Ayuda. An agent does not have this second look: it tries again by itself.
 - A piece of an application, one with its picture, opens in large over the same page, and is answered there if it waits for this person.
   The document says where that comes from (`data-ok-piece`). Without it, or in another tab, its link opens it in its application.
 - Closing it empties it. Opening it again asks again.
@@ -89,8 +105,8 @@ Of the rest, and of the portal itself, the search finds what [Inicio](oiksys-wor
 the notices. `search-waiting.js` reads it in the browser from the same sources, so each one is found only by whom
 its application gives it to, and it does not find what does not wait for them: a task of another day of somebody else.
 
-- A row is found by all the words, in any order, in what is read of it: its name, its client, its state and its day. Those that
-  have every word in the name go first. Six per application, and it says when there were more. Those of an application open in
+- A row is found by all [the words that count](#the-words), in any order, in what is read of it: its name, its client, its state and its day. Those that
+  have every word as it was written go first, and of them the ones that have them in the name. Six per application, and it says when there were more. Those of an application open in
   it; those of the portal, in Inicio.
 - **A key does not ask for these rows.** The sources are read with the first search of a page, and again when somebody searches
   after 30 seconds. Until they answer again, what they had said counts, for five minutes at most since it was asked for. After that
@@ -110,7 +126,7 @@ the same rules as it. When a company has guides, they are found the same way.
 
 ## The pages
 
-The pages of this person are found in the browser, by the start of a word of their name (`search-model.js`). A page is also
+The pages of this person are found in the browser, by the start of a word of their name (`search-model.js`), with [the words that count](#the-words). A page is also
 found by the name it had before («Guías» for Ayuda), and the views of Ayuda by theirs, where there is something in them. A guide is offered only
 when Ayuda opens it. The result always shows the name of
 today, and a page that the person does not have is not found by any name. Another program of the menu opens in its own tab.
