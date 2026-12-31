@@ -43,13 +43,17 @@ test("the address of a picture is one of the same application on this portal, an
 
 test("a field that is not right is left out and the row stays: an application of before may have sent something with that name", () => {
   const nothing = { name: "Cartel de Reyes", hour: "", picture: null, person: null, asks: "", since: null, before: null };
-  for (const wrong of [7, "x", [], {}, null, true]) assert.deepEqual(shows({ picture: wrong, person: wrong, asks: Array.isArray(wrong) || typeof wrong !== "string" ? wrong : " ", since: wrong, time: wrong, before: wrong }), nothing, JSON.stringify(wrong));
+  for (const wrong of [7, "x", [], {}, null, true]) assert.deepEqual(shows({ picture: wrong, person: wrong, asks: Array.isArray(wrong) || typeof wrong !== "string" ? wrong : " ", since: wrong, time: wrong, before: wrong, last: wrong }), nothing, JSON.stringify(wrong));
   for (const wrong of [{ alt: "" }, { alt: undefined }, { alt: 7 }, { width: 0 }, { width: "1080" }, { height: 1.5 }, { height: 20_001 }, { height: undefined }]) assert.equal(shows({ picture: { ...picture, ...wrong } }).picture, null, JSON.stringify(wrong));
   for (const id of ["nora", MAKER + " ", MAKER.toUpperCase().replace("1", "A"), "nora@example.test", 7]) assert.equal(shows({ person: { id } }).person, null, String(id));
   for (const since of ["2026-12-30", "2026-12-30T08:12:00", "2026-02-31T99:00:00Z", "ayer"]) assert.equal(shows({ since }).since, null, since);
   for (const time of ["24:00", "9:30", "17:60", "17:30:00", " 17:30"]) assert.equal(shows({ time }).hour, "", time);
   // The name that an application gives is not read: only the portal says who somebody is.
   assert.deepEqual(shows({ person: { id: MAKER, name: "La dueña" } }).person, { id: MAKER, name: "" });
+  // Who did the last thing with it is whole or it is not there: nobody is said to have done what is not known.
+  const last = { person: { id: MAKER, name: "La dueña" }, did: "La movió", at: "2026-12-30T16:20:00.000Z" };
+  assert.deepEqual(shows({ last }).last, { person: { id: MAKER, name: "" }, did: "La movió", at: last.at });
+  for (const wrong of [{ person: null }, { person: { id: "nora" } }, { did: "" }, { did: 7 }, { at: "ayer" }, { at: undefined }]) assert.equal(shows({ last: { ...last, ...wrong } }).last, undefined, JSON.stringify(wrong));
   // What does not show, or turns the rest around, is not kept, and nothing fills the screen.
   assert.equal(shows({ asks: "espera\u202e tu\nvisto bueno" }).asks, "espera  tu visto bueno");
   assert.deepEqual([shows({ asks: "a".repeat(200) }).asks.length, shows({ picture: { ...picture, alt: "a".repeat(900) } }).picture.alt.length], [80, 200]);
@@ -64,6 +68,9 @@ test("the portal writes the names, asks for each person once, and says nobody wh
   asked.length = 0;
   await namePeople(async (url) => asked.push(url), [{ person: null }]);
   assert.deepEqual(asked, [], "without people nothing is asked");
+  const moved = { person: { id: MAKER, name: "" }, last: { person: { id: ANOTHER, name: "" } } };
+  await namePeople(async () => ({ people: [{ id: ANOTHER, name: "Luis" }] }), [moved]);
+  assert.deepEqual([moved.person.name, moved.last.person.name], ["", "Luis"]);
   await namePeople(async (url) => { asked.push(url.split(",").length); return {}; }, Array.from({ length: 130 }, (_, n) => ({ person: { id: MAKER.slice(0, -3) + String(n).padStart(3, "0"), name: "" } })));
   assert.deepEqual(asked, [60, 60, 10], "no more in each than what the portal answers");
 });

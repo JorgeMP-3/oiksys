@@ -50,6 +50,8 @@ export function clientView({ clients, data, blocks, known, offered, card, people
       ${one.phone ? html`<a class="ok-cl-phone" href=${dial(one.phone)} aria-label=${T.call(one.name)}>${one.phone}</a>` : nothing}
       ${!one.email ? nothing : first ? html`<a class="ok-btn ok-cl-mail" href="mailto:${one.email}" aria-label=${T.mail(one.name)}>${icon("mail")}${T.write}</a>` : html`<a class="ok-cl-email" href="mailto:${one.email}" title=${one.email} aria-label=${T.mail(one.name)}>${one.phone ? T.write : one.email}</a>`}</li>`;
   }
+  /** «La movió Luis, ayer a las 17:20». Of whoever the portal may not name, nothing. */
+  const didLine = ({ last }) => (last?.person.name ? html`<small>${last.did} ${last.person.name}, ${moment(last.at)}</small>` : nothing);
   function who(one, page, deciding) {
     const answer = clients.answer("card"), ready = answer?.kind === "ready" ? answer : null, writes = Boolean(ready?.writes), own = ready?.card, contacts = ready ? card.contacts(one.id) : [];
     const looks = own ? { name: one.name, logo: own.logo, colour: own.colour } : one, few = some("people", contacts, PEOPLE), line = own?.line;
@@ -61,7 +63,8 @@ export function clientView({ clients, data, blocks, known, offered, card, people
       ${answer?.kind === "down" ? problemLine(T.down, html`<button type="button" @click=${() => clients.retry("card")}>${W.retry}</button>`) : nothing}
       ${deciding ? offered.list(one.id) : html`${contacts.length ? html`<ul class="ok-cl-people">${repeat(few, ({ id }) => id, (each, n) => person(each, !n, writes))}</ul>${rest("people", contacts, PEOPLE, T.lead.rest)}`
         : ready && !isCompany(one.name) ? html`<div class="ok-cl-none"><p>${T.empty.contacts}</p>${writes ? button({ label: T.empty.contact, click: () => card.open(one.id, "contact") }) : nothing}</div>` : nothing}
-      ${page.next.length || page.last.length ? html`<ul class="ok-cl-next" aria-label=${T.next.name}>${page.next.slice(0, FEW).map((next) => html`<li><a href=${next.href}><b ?data-late=${next.late}>${next.when}</b><span>${next.said}</span></a></li>`)}
+      ${page.next.length || page.off.length || page.last.length ? html`<ul class="ok-cl-next" aria-label=${T.next.name}>${page.next.slice(0, FEW).map((next) => html`<li><a href=${next.href}><b ?data-late=${next.late}>${next.when}</b><span>${next.said}${didLine(next)}</span></a></li>`)}
+        ${page.off.map((off) => html`<li class="is-last"><a href=${off.href}><span>${off.state}</span><span>${off.said}${didLine(off)}</span></a></li>`)}
         ${page.last.slice(0, 1).map((last) => html`<li class="is-last"><a href=${last.href}><span>${last.state}</span><span>${last.said}</span></a></li>`)}</ul>` : nothing}`}
     </aside>`;
   }

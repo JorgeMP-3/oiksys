@@ -72,7 +72,9 @@ export function clientPage({ rows, blocks, today, timeZone }) {
     // What leads is not said twice.
     pieces: order.filter(({ key }) => key !== lead?.key),
     next: next.map((one) => ({ ...one, late: one.due < today, when: one.due === today ? one.hour : shortDay(one.due, today), said: one.due === today ? one.name : T.next.at(one.name, one.hour.replace(/^0/, "")) })),
-    last: [...visits.values()].filter(({ done, due }) => done && due).sort((a, b) => (a.due + a.hour > b.due + b.hour ? -1 : 1)).map((one) => ({ ...one, said: T.next.last(one.name, onDay(one.due, today)) })) };
+    // One that somebody ended and was still to come: whoever looks for it reads who did it.
+    off: [...visits.values()].filter(({ done, due, last }) => done && last && due >= today).slice(0, 1).map((one) => ({ ...one, said: T.next.last(one.name, onDay(one.due, today)) })),
+    last: [...visits.values()].filter(({ done, due, last }) => done && due && !(last && due >= today)).sort((a, b) => (a.due + a.hour > b.due + b.hour ? -1 : 1)).map((one) => ({ ...one, said: T.next.last(one.name, onDay(one.due, today)) })) };
 }
 
 /** What Inicio says beside a thing, without the name of this client. What it puts together says there the names of all of them, which are not for here. */

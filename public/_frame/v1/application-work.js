@@ -54,19 +54,26 @@ export function answersOf({ answers, revision }) {
   return answers.map(({ id, label, past, about, words }) => ({ id, label, past, about: about ?? "", words: words ? { label: words.label, most: words.most } : null }));
 }
 
+/** Who did the last thing with it, what, as it is said before their name, and when. All of it, or nothing. */
+function lastOf(value) {
+  const person = personOf(value?.person), did = line(value?.did, LONG.state), at = instant(value?.at);
+  return person && did && at ? { person, did, at } : null;
+}
+
 /**
  * @param {object} item  as the application sends it
  * @param {string} from  the address it was read from
  * @returns {{ name: string, hour: string, picture: { src: string, small: string, width: number, height: number, alt: string } | null,
  *   person: { id: string, name: string } | null, asks: string, since: string | null, before: { picture: object | null, person: object | null, text: string, at: string | null } | null }}
- *   `name`, the title without its hour. `person.name` is empty until namePeople(), and stays so when nobody may know it
+ *   `last`, the last thing that somebody did with it. `name`, the title without its hour. `person.name` is empty until namePeople(), and stays so when nobody may know it
  */
 export function shownOf(item, from) {
   const title = line(item.title, LONG.title), hour = HOUR.test(item.time ?? "") ? item.time : "";
+  const last = lastOf(item.last);
   // Somebody asks for something and there is nothing to answer: their words are what has to be done, as in a piece that comes back with a change.
   const back = !hour && line(item.asks, LONG.asks) && item.answers == null && item.completion == null ? lines(item.text, LONG.words) : "";
   return { name: (hour && title.startsWith(hour + " · ") && title.slice(hour.length + 3).trim()) || title, hour, picture: pictureOf(item.picture, from),
-    person: personOf(item.person), asks: line(item.asks, LONG.asks), since: instant(item.since), before: beforeOf(item.before, from), ...(back ? { back } : {}) };
+    person: personOf(item.person), asks: line(item.asks, LONG.asks), since: instant(item.since), before: beforeOf(item.before, from), ...(last ? { last } : {}), ...(back ? { back } : {}) };
 }
 
 /**
@@ -127,10 +134,10 @@ export function foundOf(body, { id: app, label, icon, search, home, href }) {
  * Writes the name and the photo of each person in what is shown (docs/contracts/oiksys-bff-people-v1.md). What waits for it does not wait long:
  * without the names it says what is asked, and not who.
  * @param {(url: string, o?: object) => Promise<any>} read
- * @param {{ person: { id: string, name: string, photo?: object | null } | null, before?: { person: { id: string, name: string } | null } | null }[]} shown
+ * @param {{ person: { id: string, name: string, photo?: object | null } | null, before?: { person: { id: string, name: string } | null } | null, last?: { person: { id: string, name: string } } | null }[]} shown
  */
 export async function namePeople(read, shown) {
-  const people = shown.flatMap(({ person, before }) => [person ?? [], before?.person ?? []].flat()), ids = [...new Set(people.map(({ id }) => id))].sort(), asked = [];
+  const people = shown.flatMap(({ person, before, last }) => [person ?? [], before?.person ?? [], last?.person ?? []].flat()), ids = [...new Set(people.map(({ id }) => id))].sort(), asked = [];
   for (let from = 0; from < ids.length; from += MOST) asked.push(read("/api/bff/v1/people?ids=" + ids.slice(from, from + MOST).join(), { timeout: LATE }).then((body) => (Array.isArray(body?.people) ? body.people : []), () => []));
   const known = new Map((await Promise.all(asked)).flat().map((one) => [one?.id, one]));
   for (const person of people) { const one = known.get(person.id); person.name = line(one?.name, LONG.title); person.photo = photoOf(one?.photo, person.id); }
