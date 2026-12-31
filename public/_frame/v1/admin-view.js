@@ -13,6 +13,9 @@ import { wayOut } from "./work-actions.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, focusRow, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { moreOf, problemWords } from "./admin-more.js";
 import { companyOf } from "./company-view.js";
+import { icon } from "./work-controls.js";
+import { applicationsView } from "./admin-applications.js";
+import { agentPrograms } from "./admin-agents.js";
 import { peopleView } from "./admin-people.js";
 import { rolesView } from "./admin-roles.js";
 import { recordOf } from "./admin-record-view.js";
@@ -64,7 +67,10 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     const { kind, view } = state();
     if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
     if (kind !== "ready") return html`<section class="ok-list-area">${empty(kind === "denied" ? A.denied : A.down, kind === "denied" ? nothing : button({ label: T.retry, click: admin.start }))}</section>`;
-    return html`<section class="ok-list-area" aria-label=${A.views[view]} @keydown=${walk}>${{ people: people.list, roles: roles.list, record: () => html`${lacks()}${record()}` }[view]?.() ?? html`${lacks()}${view === "programs" ? exits.list(true) : nothing}${more.topics(row)}`}</section>`;
+    if (!state().open && boards[view]) {
+      return html`<section class="adm-board" aria-label=${A.views[view]}>${boards[view]()}</section>`;
+    }
+    return html`<section class="ok-list-area" aria-label=${A.views[view]} @keydown=${walk}>${{ people: people.list, roles: roles.list, record: () => html`${lacks()}${record()}` }[view]?.() ?? html`${lacks()}${more.topics(row)}`}</section>`;
   }
 
   // ── What somebody can see, and why ────────────────────────────────────────
@@ -122,6 +128,22 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   const close = () => admin.go({ view: state().view, open: null });
   const panel = (details) => detailPanel({ ...details, section: "admin", close });
   const shared = { admin, leads, onlyOwner, row, head, seesOf, lacks, admins, panel, permits };
+  const settings = () => state().config?.settings.filter(one => one.group === "agent_programs") ?? [];
+  const mark = id => {
+    const sign = state().sections.find(one => one.id === id)?.icon ?? ({ "oiksys-home": "home", oiksys: "search", profile: "profile", vault: "key", correo: "mail", "plane-tasks": "tasks" })[id];
+    return html`<span class="adm-mark" aria-hidden="true">${icon(sign || "apps")}</span>`;
+  };
+  const controls = {
+    change(topic, setting, value, label) {
+      const { config, form, stale } = state(), version = config.version;
+      const mine = form?.quiet && Object.hasOwn(form.values, setting.key), problem = mine && form.problem;
+      const disabled = stale || !config.can_edit || form?.saving || form?.problem?.kind === "unknown";
+      return html`${button({ label, variant: setting.value ? "" : "primary", disabled, click: () => admin.switchSetting(topic, setting.key, value, version) })}
+        ${problem ? problemLine(problemWords(problem), problem.kind === "unknown" ? button({ label: A.check, click: admin.check, disabled: form.saving }) : nothing) : nothing}`;
+    },
+  };
+  const options = { ...shared, settings, looks, exits, send, redraw, mark, more, controls };
+  const boards = { programs: applicationsView(options), agents: agentPrograms(options) };
   const roles = rolesView({ ...shared, sections });
   const people = peopleView({ ...shared, looks, redraw, read, verb, data, name, roleName, clientName, listLabel, exits, planeSilent });
 

@@ -111,7 +111,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   }
   /** The actions of the programs of outside, that say themselves which ones they have. Their list says that one has changed, without opening it. */
   const programs = createPrograms({ read, send, get: () => state.programs, set: (all) => set({ programs: all }) });
-  const readPrograms = () => { if (["settings", "programs"].includes(state.view) && [null, "programs"].includes(state.open)) for (const address of addressesOf(state.topics.find(({ id }) => id === "programs")?.settings ?? [])) programs.load(address); };
+  const readPrograms = () => { if (["settings", "programs", "agents"].includes(state.view) && [null, "programs"].includes(state.open)) for (const address of addressesOf(state.topics.find(({ id }) => id === "programs")?.settings ?? [])) programs.load(address); };
   /** What only one place needs is read when somebody goes there. */
   function readHere() {
     // Without a door for the agents, what they read when there was one is still there: whether there is any is asked too.
@@ -121,7 +121,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     if (state.view === "record" && agentIn(state.open) && where.agents) readConnected();
     if (["settings", "agents"].includes(state.view) && state.open === "tokens") readTokens();
     if (["settings", "programs"].includes(state.view) && state.open === "jev") readJev();
-    if (["settings", "agents"].includes(state.view) && state.open === "connected" && where.agents) readConnected();
+    if (where.agents && ((state.view === "agents" && !state.open) || (["settings", "agents"].includes(state.view) && state.open === "connected"))) readConnected();
     if (["settings", "programs"].includes(state.view) && state.open === "github" && where.tools) readGithub();
     readPrograms();
   }
@@ -132,6 +132,17 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     // Which programs there are comes with the settings.
     readPrograms();
     await Promise.all([readPlane(), readAgents()]);
+  }
+
+  // One setting at a time. Keep the saved switch on screen until the fresh read, including on double press.
+  let changing = false;
+  async function switchSetting(topic, key, value, version) {
+    if (changing || state.stale || state.config?.version !== version || state.form?.saving || state.form?.problem?.kind === "unknown") return;
+    changing = true;
+    try {
+      ask("config", { topic, values: { [key]: value }, quiet: true });
+      await save();
+    } finally { changing = false; }
   }
 
   function go(place) {
@@ -247,7 +258,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     readHere();
   }
   return {
-    start, go, topics, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, programs, me, local, agentsDoor: where.agents === true, agentSince,
+    start, go, topics, switchSetting, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, programs, me, local, agentsDoor: where.agents === true, agentSince,
     readConnected, state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
     /** The list of this view, by groups, with what was written in the filter. */
     groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits, !locked(me, row, state.admins)); of.set(id, [...(of.get(id) ?? []), row]); } return of; },
