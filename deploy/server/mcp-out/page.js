@@ -66,7 +66,7 @@ function mine(me) {
   return el("section", {}, el("p", { class: "account-state" }, el("b", {}, t.connected(me.program)), me.account && el("bdi", {}, me.account)), el("p", { class: "ok-meta" }, t.until(me.until)),
     el("p", {}, t.allow), el("div", { class: "account-do" }, el("a", { class: "ok-btn is-primary", href: AGENT }, t.agent), cut()));
 }
-const side = (me) => el("aside", { class: "account-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, t.reads.lines(me.program).map((line) => el("li", {}, line))));
+const side = (me) => el("aside", { class: "account-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, t.reads.lines(me.program, me.read_only).map((line) => el("li", {}, line))));
 
 function company(registration, program) {
   const c = t.company, field = (id, label, more = {}) => { const box = el("input", { class: "ok-input", id, type: "text", autocomplete: "off", autocapitalize: "none", spellcheck: "false", required: true, maxlength: 512, ...more }); return { box, node: el("div", { class: "ok-field" }, el("label", { for: id }, label), box) }; };

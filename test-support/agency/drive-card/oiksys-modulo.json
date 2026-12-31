@@ -1,0 +1,55 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "filing",
+  "tipo": "aplicacion",
+  "version": "1.0.0",
+  "titulo": "Documentos de prueba",
+  "descripcion": "Lee con tu agente un documento por su título completo.",
+  "ruta": "/filing/",
+  "dueno": { "nombre": "OikSys", "correo": "filing@oiksys.example" },
+  "capacidades": [],
+  "permisos": [],
+  "agent_operations": [{
+    "id": "filing.document", "version": "1", "dueno": "filing", "tipo": "lectura",
+    "purpose": "Leer el texto de un documento por su título exacto, por ejemplo un briefing",
+    "permisos": ["filing:leer"], "por_cliente": false, "datos_personales": true,
+    "method": "GET", "path": "/api/filing/v1/document",
+    "input": { "where": { "type": "string", "maxLength": 200, "help": "The exact document title the person gave, including the kind of document if part of the title." } },
+    "output": {
+      "maxItems": 1,
+      "statuses": ["complete", "incomplete", "no_match", "several", "not_connected", "reconnect", "not_ready", "action_closed", "try_later", "unreachable"],
+      "fields": {
+        "note": { "type": "string", "maxLength": 200, "nullable": true },
+        "where": { "type": "string", "maxLength": 200, "outside": true },
+        "text": { "type": "string", "maxLength": 4096, "nullable": true, "outside": true }
+      }
+    },
+    "mcp": {
+      "find": { "action": "search_files", "say": { "excludeContentSnippets": true },
+        "equals": { "argument": "query", "field": "title" },
+        "list": "files", "id": "id", "name": "title", "more": "nextPageToken", "next": "pageToken" },
+      "read": { "action": "read_file_content", "say": { "fileId": "{id}" },
+        "document": "fileContent", "title": "title", "unsupported": "textFormattingNotSupported" }
+    }
+  }],
+  "datos_propios": null,
+  "publicacion": { "nivel": "general" },
+  "servidor": {
+    "salud": "/api/filing/salud", "protegida": "/api/filing/v1/account", "timeout_s": 12,
+    "mcp": {
+      "programa": "Documentos de prueba", "place": "Documento", "everybody": [],
+      "sign_in": {
+        "authorize": "/o/oauth2/v2/auth", "token": "/token", "fixed": { "access_type": "offline" },
+        "scope": "https://www.googleapis.com/auth/drive.readonly",
+        "answer": { "access": "access_token", "refresh": "refresh_token", "expires": "expires_in" }
+      },
+      "actions": {
+        "search_files": { "words": "Buscar un documento por su título exacto", "writes": false },
+        "read_file_content": { "words": "Leer el texto del documento", "writes": false }
+      },
+      "steps": ["Crea una aplicación en el archivo de prueba y copia la dirección de vuelta."]
+    }
+  },
+  "acceso": { "por_cliente": false, "acciones": { "leer": "Conectar una cuenta y leer un documento" } },
+  "interfaz": { "menu": true }
+}

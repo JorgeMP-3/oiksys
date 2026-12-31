@@ -21,7 +21,7 @@ import subprocess
 import textwrap
 import time
 import unicodedata
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from durable import flush_directory, store
 
 KEYS = Path("/var/lib/oiksys-keys")
@@ -140,7 +140,9 @@ def mcp_lines(manifest, address=None, sign_in=None):
     yield TEXT["mcpGoes"].format(program=out["programa"], address=address or TEXT["noAddress"], sign_in=" y ".join(sign_in or [TEXT["noAddress"]]))
     for name, action in out["actions"].items():
         yield TEXT["mcpWrites" if action["writes"] else "mcpReads"].format(words=action["words"], name=name)
-    yield TEXT["mcpScope"].format(scope=out["sign_in"]["scope"], authorize=out["sign_in"]["authorize"], token=out["sign_in"]["token"])
+    sign = out["sign_in"]
+    extra = "?" + urlencode(sign["fixed"]) if sign.get("fixed") else ""
+    yield TEXT["mcpScope"].format(scope=sign["scope"], authorize=sign["authorize"] + extra, token=sign["token"])
     yield TEXT["mcpKey"].format(program=out["programa"])
 
 

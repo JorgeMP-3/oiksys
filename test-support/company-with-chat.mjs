@@ -30,7 +30,7 @@ export async function companyWithChat(t, options = {}, program = CHAT) {
     const [credential, secret] = [1, 2].map(() => randomBytes(40).toString("hex")), folder = mkdtempSync(join(tmpdir(), "company-chat-")), db = new DatabaseSync(":memory:");
     const keep = openKeep({ folder, db, credential, addresses: [MCP, ...SIGN_IN] }), went = [], lines = [];
     // The names of the program are of nobody. Whatever else is called is written down, and goes nowhere.
-    const fetchImpl = (url, given) => { went.push(url); const known = [MCP.slice(0, -4), ...SIGN_IN].find((name) => url.startsWith(name + "/")); return known ? fetch(chat.address + url.slice(known.length), given) : Promise.reject(Error("nobody accepted " + url)); };
+    const fetchImpl = (url, given) => { went.push(url); const known = [new URL(MCP).origin, ...SIGN_IN].find((name) => url.startsWith(name + "/")); return known ? fetch(chat.address + url.slice(known.length), given) : Promise.reject(Error("nobody accepted " + url)); };
     let way = null, portal;
     const out = createServer((req, res) => way(req, res));
     out.listen(0, "127.0.0.1");
@@ -112,4 +112,16 @@ export async function talking(t, start, { account = "marta", ...options } = {}) 
   if (done.status !== 200) throw Error(done.text);
   await accept();
   return { ...company, mine: await agentOf(member) };
+}
+
+/** One read-only card. The owner accepts its actions. A member reads as themselves. */
+export async function reading(t, start) {
+  const company = await start();
+  t.after(company.close);
+  const { owner, member, app, permit, register, connect, agentOf, accept } = company;
+  await permit([owner.id, app, "leer"], [member.id, app, "leer"]);
+  if ((await register()).status !== 200 || !(await connect(member, "marta")).body?.read_only) throw Error("registration_failed");
+  await accept();
+  const mine = await agentOf(member);
+  return { ...company, mine };
 }
