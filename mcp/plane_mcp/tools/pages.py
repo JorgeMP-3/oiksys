@@ -13,7 +13,7 @@ PATH = '/internal/app-reads/v1/pages'
 REFUSED = (f'Access ended or not allowed. The person allows «Ver qué páginas tengo y crear, leer y cambiar mis borradores con datos inventados» '
            f'for this connection in «Mi perfil», «Tu agente» at {PROFILE}.')
 UNAVAILABLE = 'OikSys could not be reached. Check list_pages before sending a page again.'
-GUIDE = """First list_pages. Private preview for the signed-in author. Return url when state=ready. Ready only means compiled. Never claim testing. After the author opens it, read_page shows browser feedback (unopened, opened without a result, or checked with possible issues). Say it uses invented data, expires after seven days unopened and saves nothing entered. Vera and Leo are the viewers. Vera sees nine invented clients, Leo three different ones. Read the list, never hardcode it. Never fetch, request or embed real client details or secrets for drafts. No internet, files, storage, other systems or actions. Do not invent missing information.
+GUIDE = """First list_pages. Private preview for the signed-in author. Return url when state=ready. Ready only means compiled. Never claim testing. Until the author opens this revision nobody has looked at it. read_page and list_pages only say unopened or opened with the first opening time. Opening does not confirm rendering. Warnings are visible only to the author. Ask what they saw if needed. Say it uses invented data, expires after seven days unopened and saves nothing entered. Vera and Leo are the viewers. Vera sees nine invented clients, Leo three different ones. Read the list, never hardcode it. Never fetch, request or embed real client details or secrets for drafts. No internet, files, storage, other systems or actions. Do not invent missing information.
 write_page(title, purpose, files) creates. files is an object keyed by literal file names. Required App.tsx (named App), es.ts for Spanish words, optional logic.ts or data.ts. React 19 strict TypeScript. Use array methods, no loops. Only the imports below, react, lucide-react and the optional local modules. No CSS files or inline style. Example:
 
 // es.ts
@@ -75,7 +75,7 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=READ)
     async def read_page(id: str) -> dict[str, Any]:
-        """Read a private draft, or check a pending build. revision is the base for changes. Only displayed is visible in the browser."""
+        """Read a private draft, or check a pending build. revision is the base for changes. Only displayed is visible in the browser. The portal records only its first opening, never what happened inside."""
         return await ask('read', id=id)
 
     @server.tool(structured_output=True, annotations=WRITE)

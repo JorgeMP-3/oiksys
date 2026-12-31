@@ -70,7 +70,9 @@ time, including jobs from the collector when enabled. The portal sends only the 
 `POST /draft` over the same Unix socket. It never gives the compiler a credential, service connection,
 database, network or socket. The image contains a prepared light template and fixed dependencies.
 The disposable process checks static imports and TypeScript, rejects loop statements before
-optimisation and never runs the submitted module. The whole job has a 60 CPU-second budget
+optimisation and never runs the submitted module. Draft CSS cannot load files. The compiler refuses
+`url()` and `image-set()` in source. The supervisor rejects extra output files and inline data URLs in
+the compiled stylesheet before returning either bundle. The whole job has a 60 CPU-second budget
 when the cgroup counter is available, with a four-minute wall deadline even without it.
 The compiler cannot establish that arbitrary browser code terminates.
 
@@ -91,19 +93,20 @@ The relay uses that same path followed by `/<version>/<alias>/<capability>` and 
 include long examples and have no testing suffix. The frame identifies the data as invented, also when the
 normal portal has real clients. No fallback to a real person, company, tool storage or action.
 
-## What the author saw
+## What the agent can know
 
-A ready revision starts with `browser.status=unopened`. Opening its page marks it `opened`.
-The author's browser tries one check after the first paint settles, before any typing.
-Only the parent frame can submit it through the normal session and CSRF check.
-`POST /api/bff/v1/private-pages/<id>/<version>/inspection` takes up to 512 bytes.
-It accepts only the owner's current, successfully compiled revision. An edit clears the check.
+Both `read_page` and the draft entries of `list_pages` give exactly one of these for a ready revision.
 
-`checked` on a subsequent read gives the time, phone or computer (below or above 768 CSS pixels),
-number of text runs below 3:1 contrast on a solid background, horizontal overflow, error count and
-whether there was no visible text. The frame checks up to 2,000 text nodes, skips editable fields,
-and sends at most five indexes into the invented names and short literals in this revision's `es.ts`.
-The portal supplies any examples from that fixed list. No browser-supplied text, field values,
-error details or screen capture go to the agent. Only the latest result is kept.
-These are hints from an untrusted frame. They cannot establish that the page works, that it meets
-accessibility standards, or that later interactions look right. A missing result says nothing about quality.
+- `browser: {"status":"unopened"}` until the author opens the page.
+- `browser: {"status":"opened","at":"…"}` with the UTC time when the portal first served that revision
+  to its signed-in author as a top-level document. This does not mean the page rendered or was tested.
+
+A reload renews the seven-day lifetime without changing the first opening. A newly displayed revision
+starts unopened. The inner document, print sheet, polling and invented reads cannot mark a revision
+as opened. Migration 72 discards old frame reports and starts the opening record afresh. A compiler
+diagnostic is returned only for an unsuccessful attempt.
+
+The author alone can see a warning about hard-to-read words, horizontal overflow or a page error in
+the private bar. The outer page chooses fixed sentences. The box is untrusted and may give a wrong
+warning or none at all. The check is local to the tab. There is no reporting endpoint. No result,
+count, label, device or time of the check goes to the agent. The author can choose what to tell it.
