@@ -132,7 +132,7 @@ MAIL = 'mail.'
 LISTED = (' These are the letters of the inbox and not their text, which was not asked for, nor whether they bring something attached: never say what one is about beyond its subject. '
           'Tell the person who wrote, the subject, the hour, and whether it is answered: `note` says it, and without it nothing shows that it is. '
           'If they want to know what one says, read_app with `who`, the name or the address of whoever wrote it.')
-MORE = ' These are the newest ones, and there may be more: tell them to look in their mail for the rest.'
+MORE = ' There may be more than these: say so, and that the rest is in their mail.'
 
 
 def register(server, bridge):

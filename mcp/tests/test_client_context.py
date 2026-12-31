@@ -367,9 +367,9 @@ def test_what_has_come_today_is_one_question_and_its_list_says_what_it_does_not_
     answers.append((200, {'operation': operation, 'status': 'complete', 'items': [letter]}))
     said = read(since='today')['structuredContent']
     assert {key: value for key, value in seen.pop().items() if key in ('since', 'who')} == {'since': 'today'} and said['items'] == [letter]
-    assert 'not their text' in said['message'] and 'Somebody from outside' in said['message'] and 'there may be more' not in said['message']
+    assert 'not their text' in said['message'] and 'Somebody from outside' in said['message'] and 'There may be more than these' not in said['message']
     answers.append((200, {'operation': operation, 'status': 'incomplete', 'items': [letter] * 20}))
-    assert 'there may be more' in read(since='week')['structuredContent']['message']
+    assert 'There may be more than these' in read(since='week')['structuredContent']['message']
     # With nobody there is no letter to speak of, and with a name their words did come.
     for fields, items in (({'since': 'today'}, []), ({'since': 'today', 'who': 'Luis'}, [letter])):
         answers.append((200, {'operation': operation, 'status': 'complete', 'items': items}))

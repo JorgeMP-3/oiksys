@@ -2,7 +2,7 @@
 
 Marta asks her agent «¿Qué me han escrito hoy?», or «¿Qué me ha escrito Luis?», and it answers from her own mailbox. She connected it herself, on a page of OikSys.
 
-**State** Buzón 1.5 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With [Google](#google) and with [Microsoft 365](#microsoft) it is also with their own page and without a password. Tested with invented servers only: no real provider has been tried.
+**State** Buzón 1.6 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With [Google](#google) and with [Microsoft 365](#microsoft) it is also with their own page and without a password. Tested with invented servers only: no real provider has been tried.
 
 | Piece | What it does | Where |
 |---|---|---|
