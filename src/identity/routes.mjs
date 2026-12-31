@@ -177,7 +177,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     const path = req.url?.split('?')[0];
     const target = path?.startsWith(PERSON) ? path.slice(PERSON.length) : null;
     if (![VERIFY, ME, PROBE].includes(path) && target === null) return false;
-    let forbiddenLocation, signInNext;
+    let forbiddenLocation, signInNext, without;
     try {
       if (path === PROBE) {
         if (!LOOPBACK.has(req.socket.remoteAddress)) fail(404, 'not_found');
@@ -215,6 +215,10 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         json(res, 200, await changes.me(claims));
         return true;
       }
+      // Whoever comes back from the page where they sign in to another program brings a code that opens their account, and with it whoever began could end it as theirs. Only the page that ends it
+      // may have it in its address: any other answer sends them to the same place without it.
+      const back = path === VERIFY && ['GET', 'HEAD'].includes(req.headers['x-forwarded-method']) ? /^(\/[a-z0-9-]+\/_key\/)return(\?.*)?$/.exec(req.headers['x-forwarded-uri'] ?? '') : null;
+      if (back?.[2]) without = back[1] + 'return';
       await prune();
       if (path === VERIFY) {
         const method = req.headers['x-forwarded-method'], uri = req.headers['x-forwarded-uri'];
@@ -244,6 +248,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         }
         // forward_auth delivers this response directly. A session can also end while issuing or revalidating a pass.
         if (['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/')) signInNext = safeNext(target.pathname);
+        if (back) signInNext = back[1];
         if (!local || local.expires <= now()) {
           await authenticate(req, res); // Run the BFF's invalid-session cleanup.
           fail(401, 'authentication_required');
@@ -379,6 +384,10 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         } else json(res, 200, value);
       }
     } catch (error) {
+      if (without && !res.headersSent) {
+        res.writeHead(302, { location: without, 'cache-control': 'private, no-store' }).end();
+        return true;
+      }
       if (signInNext && (error.status === 401 || error.code === 'invalid_grant') && !res.headersSent) {
         res.writeHead(302, { location: '/?' + new URLSearchParams({ next: signInNext }), 'cache-control': 'private, no-store' }).end();
         return true;
