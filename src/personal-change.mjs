@@ -33,8 +33,8 @@ const message = {
   prepared(body, { text }, op) {
     if (!exact(body, ["account", "where", "target"]) || body.account !== null && !line(body.account, 200) || !line(body.where, 200)
       || typeof body.target !== "string" || !/^[A-Za-z0-9_-]{1,2000}$/.test(body.target)) fail(503, "unavailable");
-    const { account, where } = body, { place, everybody, adds } = op.outsideMcp;
-    return { subject: where, parts: [{ client: { id: null }, do: {}, text, without: [], message: { program: op.app, account, place, where, everybody, ...(adds ? { adds } : {}) },
+    const { account, where } = body, { place, everybody, somebody, adds } = op.outsideMcp;
+    return { subject: where, parts: [{ client: { id: null }, do: {}, text, without: [], message: { program: op.app, account, place, where, everybody, ...(somebody ? { somebody } : {}), ...(adds ? { adds } : {}) },
       items: [{ title: where, who: [], due: null, labels: [], seal: body }] }] };
   },
   digest: (op, part, { text }) => version([op.id, part.message.where, text]),
@@ -58,11 +58,11 @@ const toPerson = {
   approve() {},
 };
 
-/** The words with the yes, as they will leave. `everybody`: their person has read that they call everybody in that place. A page that did not say it cannot send them. */
+/** The words with the yes, as they will leave. `everybody`: their person has read that they call everybody in that place, or somebody. A page that did not say it cannot send them. */
 export function wordsOf(op, { message: shown }, given, everybody) {
   const text = replyText(given), folded = one => one.normalize("NFKC").toLowerCase();
   if (text.length > op.input.text.maxLength) invalid();
-  if (!everybody && shown?.everybody.some(word => folded(text).includes(folded(word)))) fail(409, "calls_everybody");
+  if (!everybody && [...shown?.everybody ?? [], ...shown?.somebody ?? []].some(word => folded(text).includes(folded(word)))) fail(409, "calls_everybody");
   return text;
 }
 /** How this change is personal, or null: it is of one or more clients. */
