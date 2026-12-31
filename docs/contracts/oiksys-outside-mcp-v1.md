@@ -55,6 +55,8 @@ It needs `acceso.por_cliente: false`, the action `leer`, a menu entry, and one p
 
 **The operations** are the ones of any application, in `agent_operations`, with one field more, `mcp`, that says how it is done.
 
+### A conversation
+
 ```json
 {
   "id": "canales.channel", "version": "1", "dueno": "canales", "tipo": "lectura",
