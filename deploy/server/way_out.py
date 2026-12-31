@@ -20,6 +20,7 @@ import stat
 import subprocess
 import textwrap
 import time
+import unicodedata
 from urllib.parse import urlsplit
 from durable import flush_directory, store
 
@@ -30,6 +31,8 @@ PROGRAM = "deploy/server/way-out/index.mjs"
 MAIL = "deploy/server/mail-out/index.mjs"
 MCP = "deploy/server/mcp-out/index.mjs"
 BOT = "deploy/server/telegram-out/index.mjs"
+# In the place of an address: the mail only goes to the providers that come with the release.
+LIST = "list"
 # The user of its container (application.yaml).
 USER = 1000
 CA_LABEL = "org.oiksys.private-ca"
@@ -80,8 +83,22 @@ def program(manifest):
 
 
 def called(policy):
-    """The accepted addresses that the way out itself calls. The first one of `sign_in` is only opened by a browser, if there are two."""
-    return [policy.get("outside"), *policy.get("sign_in", [])[-1:]]
+    """The accepted addresses that the way out itself calls. The first one of `sign_in` is only opened by a browser, if there are two.
+    The providers that come with the release are not here: they are public, and nobody types them."""
+    outside = policy.get("outside")
+    return [*([outside] if outside != LIST else []), *policy.get("sign_in", [])[-1:],
+            *(server for one in policy.get("mail", []) for server in (one["read"], one.get("send")) if server)]
+
+
+def providers(release):
+    """The providers of mail that come with a release, with their names and their servers."""
+    file = (release / MAIL).with_name("providers.json")
+    return json.loads(file.read_text()) if file.is_file() else []
+
+
+def server_lines(more):
+    for one in more:
+        yield TEXT["mailServer"].format(name=one["name"], read=one["read"], send=one.get("send") or "smtps://" + urlsplit(one["read"]).hostname)
 
 
 def key(manifest):
@@ -127,17 +144,22 @@ def bot_lines(manifest, address=None, sign_in=None):
     yield TEXT["botKey"].format(program=out["programa"])
 
 
-def describe(manifest, address=None, routes=None, *, include_steps=True, private_ip=None, sign_in=None):
-    """What whoever installs reads before accepting it."""
+def describe(manifest, address=None, routes=None, *, include_steps=True, private_ip=None, sign_in=None, mail=(), listed=()):
+    """What whoever installs reads before accepting it. `mail`, more servers accepted by their names, and `listed`, the ones of the release."""
     out = declared(manifest)
-    if address:
+    if address and address != LIST:
         print(TEXT["privateRoute"].format(ip=private_ip) if private_ip else TEXT["publicRoute"], flush=True)
     if is_card(manifest):
         for line in (mcp_lines if is_mcp(manifest) else bot_lines)(manifest, address, sign_in):
             package_line(line)
         return
     if is_mail(manifest):
-        package_line(TEXT["mailGoes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
+        if address != LIST:
+            package_line(TEXT["mailGoes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
+        for line in server_lines(mail):
+            package_line(line)
+        if listed:
+            package_line(TEXT["mailList"].format(names=", ".join(one["name"] for one in listed)))
         package_line(TEXT["mailKey"])
         if include_steps:
             print(TEXT["steps"])
@@ -158,7 +180,33 @@ def describe(manifest, address=None, routes=None, *, include_steps=True, private
         describe_steps(out["clave"]["pasos"])
 
 
-def accept(manifest, address, lab, release, *, private_outside, current, sign_in=None):
+def looks(name):
+    return " ".join(unicodedata.normalize("NFKC", name).casefold().split())
+
+
+def more_mail(given, current, mail, release):
+    """The servers of `--mail NAME IMAP [SMTP]`, after the ones that were accepted before. An accepted one stays as it is: keys are tied to it."""
+    if not given:
+        return current.get("mail", [])
+    if not mail:
+        raise ValueError(TEXT["noMail"])
+    if any(len(one) not in (2, 3) for one in given):
+        raise ValueError(TEXT["mailShape"])
+    fresh = [dict(zip(("name", "read", "send"), one)) for one in given]
+    if any(not one["read"].startswith("imaps://") or not one.get("send", "smtps://").startswith("smtps://") for one in fresh):
+        raise ValueError(TEXT["mailShape"])
+    listed, saved = providers(release), current.get("mail", [])
+    if not listed:
+        raise ValueError(TEXT["updateFirst"])
+    more = [*saved, *(one for one in fresh if one not in saved)]
+    # The people choose by the name. The password of one must not end in the other because they are called the same.
+    names = [looks(one["name"]) for one in [*listed, *more]]
+    if len(set(names)) != len(names):
+        raise ValueError(TEXT["mailTwice"].format(names=", ".join(one["name"] for one in [*listed, *saved])))
+    return more
+
+
+def accept(manifest, address, lab, release, *, private_outside, current, sign_in=None, mail_servers=None):
     """Check the operator's choice against the saved policy and files. Only the policy goes into roles.json."""
     saved = current.get("outside")
     names, bot = current.get("sign_in") or sign_in, is_bot(manifest)
@@ -179,11 +227,16 @@ def accept(manifest, address, lab, release, *, private_outside, current, sign_in
     address = saved or address
     declares, mail = declared(manifest) is not None, is_mail(manifest)
     scheme = "imap" if mail else "http"
+    more = more_mail(mail_servers, current, mail, release)
+    if more:
+        chosen["mail"] = more
+    if mail and not address and providers(release):
+        address = LIST
     if declares and not address:
         raise ValueError(TEXT["needsAddress"])
     if (address or private_outside) and not declares:
         raise ValueError(TEXT["noWayOut"])
-    if address and not address.startswith(scheme + "s://") and not (lab and address.startswith(scheme + "://")):
+    if address and not (mail and address == LIST) and not address.startswith(scheme + "s://") and not (lab and address.startswith(scheme + "://")):
         raise ValueError(TEXT["onlyImaps" if mail else "onlyHttps"])
     if address and not supported(release, program(manifest)):
         raise ValueError(TEXT["updateFirst"])
@@ -246,14 +299,17 @@ def private_target(state, name, policy):
         if folder.parent.is_symlink() or folder.is_symlink() or any(
                 file.is_symlink() or not file.is_file() for file in (mapping, ca)):
             raise ValueError()
-        urls = [urlsplit(address) for address in called(policy)]
+        urls, mail = [urlsplit(address) for address in called(policy)], policy["outside"].startswith("imaps:")
         rows = [line.split() for line in mapping.read_text().splitlines() if line.strip()]
         hosts = {host: str(ipaddress.IPv4Address(ip)) for host, ip in rows}
         networks = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
-        if any(url.scheme not in ("https", "imaps") for url in urls) or len(rows) != len(hosts) or hosts.keys() != {url.hostname for url in urls} or not all(
+        names = {url.hostname for url in urls}
+        # The mail can have more servers later. The row of one that nobody has accepted yet waits here, and nothing goes there.
+        if any(url.scheme not in ("https", "imaps", "smtps") for url in urls) or len(rows) != len(hosts) or not (
+                hosts.keys() >= names if mail else hosts.keys() == names) or not all(
                 any(ipaddress.IPv4Address(ip) in ipaddress.ip_network(net) for net in networks) for ip in hosts.values()):
             raise ValueError()
-        return hosts, ca, certificate_digest(ca)
+        return {host: ip for host, ip in hosts.items() if host in names}, ca, certificate_digest(ca)
     except (ValueError, OSError, TypeError) as error:
         raise ValueError(TEXT["privateHost"].format(name=name)) from error
 
@@ -290,19 +346,26 @@ def configure(state, name, policy, network, keys, *, mail=False, card=None):
     }
     if mail:
         config["command"] = ["sh", "-c", f"exec node --import /app/deploy/server/diagnose.mjs /app/{MAIL} 3>&2 >/dev/null 2>&1"]
+        if "mail" in policy:
+            # Compose reads a dollar as the start of a variable.
+            config["environment"]["OIKSYS_MAIL"] = json.dumps(policy["mail"]).replace("$", "$$")
     if card:
         config["command"] = ["sh", "-c", f"exec node --import /app/deploy/server/diagnose.mjs /app/{card} 3>&2 >/dev/null 2>&1"]
         config["environment"]["OIKSYS_SIGN_IN"] = " ".join(policy["sign_in"])
     if "private_outside" in policy:
         hosts, ca, digest = private_target(state, name, policy)
-        # Docker still resolves the internal proxy. Never forward an external lookup.
-        config["dns"] = ["127.0.0.1"]
+        # Docker still resolves the internal proxy. Never forward an external lookup, but for the mail: the providers of the list are public.
+        # Its private names are in the hosts file, which is read first.
+        if not mail:
+            config["dns"] = ["127.0.0.1"]
         config["extra_hosts"] = hosts
         # A replaced file leaves a running bind mount on the old inode. Recreate only this way out on renewal.
         config["labels"] = {CA_LABEL: digest}
         config["volumes"].append({"type": "bind", "source": str(ca), "target": "/run/outside.crt",
                                   "read_only": True, "bind": {"create_host_path": False}})
-        config["environment"]["NODE_EXTRA_CA_CERTS"] = "/run/outside.crt"
+        # The one of the mail reads it for the private servers alone: this authority never says who a public provider is.
+        if not mail:
+            config["environment"]["NODE_EXTRA_CA_CERTS"] = "/run/outside.crt"
     return config
 
 

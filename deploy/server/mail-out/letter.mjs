@@ -115,10 +115,11 @@ export function resultsOf(value) {
 /**
  * Whether the server that received a letter saw a valid signature of whoever says to have written it: `passed`, with `signed_by`; `failed`, or `unknown`.
  * Only what that server wrote counts. Anybody can write a header like it in their own letter, and it is under the true one.
+ * Without `receiver`, nobody knows yet how that server calls itself, and nothing is believed.
  */
 export function senderCheck(address, headers, receiver) {
   const lines = (headers?.toString("latin1") ?? "").replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/).filter((line) => /^authentication-results\s*:/i.test(line));
-  const own = lines.map((line) => resultsOf(line.slice(line.indexOf(":") + 1))).find(({ by }) => by === receiver.toLowerCase()), domain = String(address ?? "").toLowerCase().split("@").at(-1);
+  const own = lines.map((line) => resultsOf(line.slice(line.indexOf(":") + 1))).find(({ by }) => receiver && by === receiver.toLowerCase()), domain = String(address ?? "").toLowerCase().split("@").at(-1);
   if (!own || !domain || !String(address).includes("@")) return { sender_check: "unknown", signed_by: null };
   const signers = own.results.filter(({ method, result }) => method === "dkim" && result === "pass").map(({ props }) => props["header.d"] ?? props["header.i"]?.split("@").at(-1) ?? "");
   // Whoever has a name signs for the ones under it, and never the other way round: under a shared name each one is of somebody else.

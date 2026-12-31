@@ -12,6 +12,7 @@ import { openKeep, YEAR } from "../deploy/server/mail-out/keep.mjs";
 import { holds, isFrom, readable, senderCheck } from "../deploy/server/mail-out/letter.mjs";
 import { mailOut, READS } from "../deploy/server/mail-out/mail-out.mjs";
 import { inventedMail, ORDERS } from "../test-support/invented-mailbox.mjs";
+import { providersFor } from "../test-support/invented-providers.mjs";
 import { listening, uuid } from "../test-support/invented-plane.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
@@ -27,7 +28,7 @@ function passFor(person, at, more = {}, key = privateKey) {
 const byAgent = { canal: "agent", operation: READS, connection_id: uuid(7, 1) };
 
 /** The way out of the mail of an invented company. `world.who` is the one asked about: it is the portal who says it. */
-async function installed(t, { look, times, keys } = {}) {
+async function installed(t, { look, times, keys, others } = {}) {
   const mail = await inventedMail({ keys }), world = { mail, clock: Date.now(), who: "Luis", asked: [], team: new Map([owner, luis, ada].map((id, n) => [id, { member_type: "team", role: id === ada ? "admin" : "member", permisos: { mail: { leer: "*" } }, agents_generation: uuid(8, n + 1) }])) };
   t.after(() => mail.stop());
   world.team.set(guest, { member_type: "client", role: null, permisos: {}, agents_generation: uuid(8, 9) });
@@ -46,9 +47,10 @@ async function installed(t, { look, times, keys } = {}) {
   }));
   world.folder = await tempDir(t, "mail-");
   world.db = new DatabaseSync(":memory:");
-  world.start = async ({ credential = CREDENTIAL, address = mail.address } = {}) => {
-    world.keep = openKeep({ folder: world.folder, db: world.db, credential, address, now: () => world.clock });
-    world.way = mailOut({ application: "mail", path: "buzon", issuer: ORIGIN, jwk, credential: CREDENTIAL, program: "Correo", steps: ["Crea una clave.", "Cópiala."], provider: imap({ address: mail.address, tls: { ca: mail.ca }, look }), keep: world.keep, base: portal + "/", times });
+  world.start = async ({ credential = CREDENTIAL, tie = mail.address, others: these = others } = {}) => {
+    const providers = providersFor(mail, { look, ...these }).map((one) => (one.id === "own" ? { ...one, tie } : one));
+    world.keep = openKeep({ folder: world.folder, db: world.db, credential, providers, now: () => world.clock });
+    world.way = mailOut({ application: "mail", path: "buzon", issuer: ORIGIN, jwk, credential: CREDENTIAL, program: "Correo", steps: ["Crea una clave.", "Cópiala."], providers, keep: world.keep, base: portal + "/", times });
     world.own = await listening(t, createServer(world.way));
   };
   await world.start();
@@ -56,11 +58,11 @@ async function installed(t, { look, times, keys } = {}) {
     const response = await fetch(world.own + path, { method, redirect: "manual", signal, headers: { "x-oiksys-identity": pass }, ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }) }), text = await response.text();
     return { status: response.status, headers: response.headers, text, body: response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : null };
   };
-  world.connect = (person, address, key = mail.keys[address]) => world.ask(API + "me", { person, method: "PUT", body: { address, key } });
+  world.connect = (person, address, key = mail.keys[address], provider = "own") => world.ask(API + "me", { person, method: "PUT", body: { provider, address, key } });
   world.ready = async () => { const done = await world.connect(owner, mail.mail.marta); assert.equal(done.status, 200, done.text); return done.body; };
   world.read = async (who = "Luis", person = owner, more = {}) => { world.who = who; const { status, body, text } = await world.ask("/letters", { person, ...more }); assert.equal(status, 200, text); return body; };
   world.share = async (address = mail.mail.info, readers = []) => {
-    const done = await world.ask(API + "shared", { person: ada, method: "PUT", body: { address, key: mail.keys[address] } }), box = done.body?.mailboxes?.find((one) => one.address === address);
+    const done = await world.ask(API + "shared", { person: ada, method: "PUT", body: { provider: "own", address, key: mail.keys[address] } }), box = done.body?.mailboxes?.find((one) => one.address === address);
     assert.equal(done.status, 200, done.text);
     for (const id of readers) assert.equal((await world.ask(`${API}shared/${box.id}/readers/${id}`, { person: ada, method: "PUT" })).status, 200);
     return box;
@@ -75,7 +77,7 @@ test("Marta connects her mailbox and her agent reads what Luis has written to he
   const world = await installed(t), before = world.mail.look();
   assert.equal((await world.read()).status, "not_connected", "and not an empty list");
   const first = (await world.ask(API + "me")).body;
-  assert.deepEqual([first.state, first.address, first.suggested, first.administers, first.limit], ["not_connected", null, "marta@tejado.test", false, "oiksys"]);
+  assert.deepEqual([first.state, first.address, first.suggested, first.administers, first.providers[0].limit], ["not_connected", null, "marta@tejado.test", false, "oiksys"]);
   const me = await world.ready();
   assert.deepEqual([me.state, me.address, me.still_works], ["connected", "marta@tejado.test", false]);
   const twice = await world.connect(owner, world.mail.mail.marta);
@@ -142,9 +144,9 @@ test("a mailbox of the company is read by whoever was given it, and by nobody el
   assert.equal((await world.read("Luis", owner)).letters.length, 3, "nothing of it for Marta");
   assert.deepEqual((await world.ask(API + "me", { person: luis })).body.shared, [{ address: "info@tejado.test", state: "connected" }]);
   assert.deepEqual((await world.ask(API + "me", { person: owner })).body.shared, []);
-  for (const [path, method, body] of [["", "GET"], ["", "PUT", { address: mail.mail.luis, key: mail.keys[mail.mail.luis] }], [`/${box.id}`, "DELETE"], [`/${box.id}/readers/${owner}`, "PUT"]]) assert.deepEqual(code(await world.ask(shared + path, { person: owner, method, body })), [403, "forbidden"], "only whoever administers");
+  for (const [path, method, body] of [["", "GET"], ["", "PUT", { provider: "own", address: mail.mail.luis, key: mail.keys[mail.mail.luis] }], [`/${box.id}`, "DELETE"], [`/${box.id}/readers/${owner}`, "PUT"]]) assert.deepEqual(code(await world.ask(shared + path, { person: owner, method, body })), [403, "forbidden"], "only whoever administers");
   // The one of a person is not put in the list of the company, and the one of the company is not taken by a person.
-  assert.deepEqual(code(await world.ask(shared, { person: ada, method: "PUT", body: { address: mail.mail.marta, key: mail.keys[mail.mail.marta] } })), [409, "account_taken"]);
+  assert.deepEqual(code(await world.ask(shared, { person: ada, method: "PUT", body: { provider: "own", address: mail.mail.marta, key: mail.keys[mail.mail.marta] } })), [409, "account_taken"]);
   assert.deepEqual(code(await world.connect(luis, mail.mail.info)), [409, "account_taken"]);
   assert.equal((await world.ask(`${shared}/${box.id}/readers/${guest}`, { person: ada, method: "PUT" })).status, 404, "a guest reads none");
   // With their own and the shared one, both.
@@ -172,7 +174,7 @@ test("the agent never sees the key, and nothing that is kept says it", async (t)
   assert.equal(world.keep.keyOf(world.keep.own(owner)), key);
   // With another credential, for another server or moved to another connection, the file is of no use.
   const one = world.keep.own(owner);
-  for (const change of [{ credential: "6".repeat(80) }, { address: "imaps://other.example.test" }]) { await world.start(change); assert.equal(world.keep.keyOf(one), null); assert.equal((await world.read()).status, "reconnect"); }
+  for (const change of [{ credential: "6".repeat(80) }, { tie: "imaps://other.example.test" }]) { await world.start(change); assert.equal(world.keep.keyOf(one), null); assert.equal((await world.read()).status, "reconnect"); }
   await world.start();
   assert.equal(world.keep.keyOf({ ...one, person: luis }), null);
   writeFileSync(join(world.folder, files[0]), "x");
@@ -368,7 +370,7 @@ test("whose name is it, and what a signature says", () => {
 
 test("a submission receipt survives process loss, without the body and without allowing a second claim", async t => {
   const folder = await tempDir(t, "submission-"), file = join(folder, "receipts.db"), part = randomUUID();
-  const open = () => openKeep({ folder, db: new DatabaseSync(file), credential: CREDENTIAL, address: "imaps://mail.example.test" });
+  const open = () => openKeep({ folder, db: new DatabaseSync(file), credential: CREDENTIAL, providers: [{ id: "own", tie: "imaps://mail.example.test" }] });
   let keep = open();
   assert.ok(keep.claim(part, owner, "<first@example.test>"));
   keep.db.close();

@@ -10,12 +10,12 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { mailbox } from "../deploy/mail/server/application.mjs";
-import { imap } from "../deploy/server/mail-out/imap.mjs";
 import { openKeep } from "../deploy/server/mail-out/keep.mjs";
 import { mailOut } from "../deploy/server/mail-out/mail-out.mjs";
 import { AGENTS } from "./connected-agents.mjs";
 import { submission } from "./invented-submission.mjs";
 import { inventedMail } from "./invented-mailbox.mjs";
+import { providersFor } from "./invented-providers.mjs";
 import { justInstalled } from "./just-installed.mjs";
 
 export const APP = "mail", READ = "mail.written-by@1";
@@ -26,12 +26,13 @@ const { servidor: { correo } } = JSON.parse(readFileSync(new URL("../deploy/mail
 export async function companyWithMail(t, options = {}) {
   const start = await justInstalled(t, { ...options, applications: [APP], outside: { [APP]: "imaps://mail.example.test" } });
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
-  /** `wire`: the connector, as connector() of connected-agents.mjs. `domain`, the one of the mailboxes. */
-  return async ({ wire, domain, ...more } = {}) => {
+  /** `wire`: the connector, as connector() of connected-agents.mjs. `domain`, the one of the mailboxes. `others`, more providers of mail, as in invented-providers.mjs. */
+  return async ({ wire, domain, others, ...more } = {}) => {
     const mail = await inventedMail({ domain }), smtp = await submission(mail), { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     const signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"] } });
     const [token, secret] = [1, 2].map(() => randomBytes(40).toString("hex")), folder = mkdtempSync(join(tmpdir(), "company-mail-"));
-    const keep = openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token, address: mail.address });
+    const providers = providersFor(mail, { send: smtp.send, ...others });
+    const keep = openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token, providers });
     let box = null, way = null, portal;
     const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); return { server, own: "http://127.0.0.1:" + server.address().port }; };
     const app = await listen((req, res) => box(req, res)), out = await listen((req, res) => way(req, res));
@@ -39,7 +40,7 @@ export async function companyWithMail(t, options = {}) {
       portal = base;
       // The portal answers both at its own address, which is not known before.
       box ??= mailbox({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, base: base + "/internal/", mail: out.own + "/letters" });
-      way ??= mailOut({ application: APP, send: smtp.send, path: "buzon", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, program: correo.programa, steps: correo.pasos, provider: imap({ address: mail.address, tls: { ca: mail.ca } }), keep, base: base + "/internal/" });
+      way ??= mailOut({ application: APP, path: "buzon", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, program: correo.programa, steps: correo.pasos, providers, keep, base: base + "/internal/" });
       if (!MINE.test(url.pathname)) return false;
       const kept = (names) => Object.fromEntries(names.flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : []))), key = KEY.test(url.pathname);
       const writes = !["GET", "HEAD"].includes(req.method), pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": (key ? "clave:" : "") + APP, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,

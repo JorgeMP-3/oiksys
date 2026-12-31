@@ -45,7 +45,8 @@ export async function submission(mail) {
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  state.send = smtp({ host: "localhost", port: server.address().port, tls: { ca: mail.ca } });
+  state.port = server.address().port;
+  state.send = smtp({ host: "localhost", port: state.port, tls: { ca: mail.ca } });
   state.stop = () => new Promise(resolve => server.close(resolve));
   return state;
 }
