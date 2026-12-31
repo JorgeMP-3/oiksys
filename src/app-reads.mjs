@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
 import { OURS, programs, programState, requireProgram } from "./agent-programs.mjs";
 import { ACTION_LABELS, INSTALLED } from "./modules.mjs";
-import { clientCalled, inputOf, resultOf } from "./app-read-schema.mjs";
+import { clientCalled, INPUTS, inputOf, resultOf } from "./app-read-schema.mjs";
 
 const LIST = "/internal/app-reads/v1/list";
 const READ = "/internal/app-reads/v1/read";
@@ -58,9 +58,9 @@ function catalogue(signer) {
         homes.set(app.id, { ...op, id, url: gateway + op.path, app: { id: app.id, label: app.label, menu: app.manifest.interfaz.menu !== false } });
         continue;
       }
-      const previousStamp = version([instance, op, app.outside]);
+      const previousStamp = version([instance, op, app.outside]), helped = Object.entries(op.input).filter(([, { help }]) => help);
       reads.set(id, { ...op, id, stamp, previousStamp, url: gateway + op.path,
-        listed: { id, purpose: op.purpose, inputs: Object.keys(op.input), ...(op.input.where ? { help: { where: op.input.where.help } } : {}) } });
+        listed: { id, purpose: op.purpose, inputs: Object.keys(op.input), ...(helped.length ? { help: Object.fromEntries(helped.map(([name, { help }]) => [name, help])) } : {}) } });
     }
     if (app.manifest.interfaz?.busqueda && !searches.has(app.id)) unsearched.push({ dueno: app.id, label: app.label });
     if (app.manifest.interfaz?.inicio && !homes.has(app.id)) unhomed.push({ dueno: app.id, label: app.label, por_cliente: app.perClient });
@@ -239,10 +239,11 @@ export class AppReads {
       return { clients: await this.current(tx, call), manages: ofCompany && (await permissions.roles.effective({ id: claims.sub, is_guest: false }, tx)).can_manage_roles === true };
     });
     if (this.#calls.get(claims.jti) !== call) hidden();
+    const asked = INPUTS.filter(name => name !== "client" && call.given[name] !== undefined);
     return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" },
       authorization_version: claims.authorization_version, valid_until: new Date(claims.exp * 1000).toISOString(),
-      // Of whom or of which place the person asks. The program hears it from here, and neither from the agent nor in an address.
-      ...(call.asks ? { input: call.asks } : call.given.who !== undefined ? { input: { who: call.given.who } } : call.given.where !== undefined ? { input: { where: call.given.where } } : {}),
+      // Of whom, since when or of which place the person asks. The program hears it from here, and neither from the agent nor in an address.
+      ...(call.asks ? { input: call.asks } : asked.length ? { input: Object.fromEntries(asked.map(name => [name, call.given[name]])) } : {}),
       ...(ofCompany ? { capabilities: { manage_people: manages } } : {}),
       agents_generation: call.given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
@@ -351,4 +352,4 @@ export const createAppReadService = ({ store, ...door }) => agentDoor({ ...door,
   routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [], changes: [] }
     : path === FIND ? body => store?.search ? store.search.find(connected(body, "words")) : hidden()
     : path === LOOK ? body => store?.home ? store.home.look(connected(body)) : hidden()
-    : path === READ && (body => store ? store.read(connected(body, "operation", ...["client", "who", "where"].filter(name => Object.hasOwn(body ?? {}, name)))) : hidden()) });
+    : path === READ && (body => store ? store.read(connected(body, "operation", ...INPUTS.filter(name => Object.hasOwn(body ?? {}, name)))) : hidden()) });

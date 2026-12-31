@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "mail",
   "tipo": "aplicacion",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "titulo": "Buzón",
   "descripcion": "Lee tu correo con tu agente, revisa lo que te prepara y envíalo desde tu buzón.",
   "ruta": "/buzon/",
@@ -11,11 +11,14 @@
   "permisos": [],
   "agent_operations": [{
     "id": "mail.written-by", "version": "1", "dueno": "mail", "tipo": "lectura",
-    "purpose": "Leer en tu correo lo que te ha escrito alguien en los últimos 90 días",
+    "purpose": "Ver en tu correo quién te ha escrito en la última semana y con qué asunto, y leer lo que te ha escrito alguien en los últimos 90 días",
     "permisos": ["mail:leer"], "por_cliente": false, "datos_personales": true,
-    "method": "GET", "path": "/api/buzon/v1/cartas", "input": { "who": { "type": "string", "maxLength": 200 } },
+    "method": "GET", "path": "/api/buzon/v1/cartas", "input": {
+      "who": { "type": "string", "maxLength": 200, "optional": true, "help": "The name or the address of who wrote. Gives their letters of the last 90 days, ten at most, with the text." },
+      "since": { "type": "choice", "values": ["today", "yesterday", "week"], "optional": true, "help": "today, yesterday or week (today and the six days before): what came since then from anybody, twenty letters at most, without their text. For «what has come today», only this one." }
+    },
     "output": {
-      "maxItems": 10,
+      "maxItems": 20,
       "statuses": ["complete", "incomplete", "not_connected", "reconnect", "not_allowed", "registration_expired", "try_later", "needs_confirmation", "unreachable"],
       "fields": {
         "id": { "type": "string", "maxLength": 1000 },

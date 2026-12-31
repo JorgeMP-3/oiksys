@@ -259,7 +259,7 @@ test("whoever wrote once can be written to, with what is known of them, and only
   // It needs both lines. The one that is off is named as its list names it.
   const { body: { error, ...line }, status } = await write({ ...stranger, subject: "Y otra" });
   assert.deepEqual([status, error.code, line.reason], [404, "not_found", "not_allowed"]);
-  assert.match(line.purpose, /^Leer en tu correo/);
+  assert.match(line.purpose, /^Ver en tu correo quién te ha escrito/);
   assert.ok((await ask(mine)).body.not_allowed.some(one => one.app === line.app && one.purpose === line.purpose));
   assert.equal((await write()).status, 200, "a contact needs no letter");
   assert.equal((await allow("DELETE")).status, 200);
