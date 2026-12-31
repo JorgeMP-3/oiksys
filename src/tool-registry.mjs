@@ -71,6 +71,23 @@ export class ToolRegistry {
       WHERE r.state='active' AND r.name=$1 AND b.name=$1 AND b.version=$2 AND b.digest=$3`, [name,version,digest]);
     return rows.length === 1 ? rows[0].id : null;
   }
+  /**
+   * The rows that a tool keeps of its clients stay there when a version without them comes in between. So the list that says who
+   * reads them is the same in every version it has had, under any name. One whose files are not the registered ones may have had
+   * another, and that is a no.
+   */
+  async checkClientList(tx, dir, id, { nombre, version, datos_propios: rows }) {
+    if (!rows?.clientes_de) return;
+    const others = await tx.query("SELECT name, version, digest FROM tool_bundles WHERE tool_id=$1 AND NOT (name=$2 AND version=$3)", [id, nombre, version]);
+    const lists = await Promise.allSettled(others.map(async one => {
+      const folder = join(dir, one.name, one.version);
+      if (await verifiedDigest(folder) !== one.digest) throw new Error("tool_bundle_collision");
+      return JSON.parse(await readFile(join(folder, "oiksys-modulo.json"), "utf8")).datos_propios?.clientes_de;
+    }));
+    if (lists.some(one => one.value && one.value !== rows.clientes_de)) throw new Error("client_list_changed");
+    const unreadable = lists.findIndex(one => one.status === "rejected");
+    if (unreadable !== -1) throw new Error("earlier_version_unreadable: " + others[unreadable].version);
+  }
   async retire(id) {
     return this.db.tx(async tx => { await this.lock(tx); return tx.run("UPDATE tool_registry SET state='retired' WHERE id=$1 AND state='active'", [id]); });
   }
