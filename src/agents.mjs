@@ -129,6 +129,7 @@ export class Agents {
 }
 
 const OWN = "/api/bff/v1/agents", ADMIN = "/api/admin/agents";
+export const CLAUDE = OWN + "/claude.mcpb";
 export const agentsRoute = path => [OWN, ADMIN].some(base => path === base || path.startsWith(base + "/"));
 export function readConsent(path) {
   const match = /^\/api\/bff\/v1\/agents\/([^/]+)\/reads\/([^/]+)$/.exec(path);
@@ -142,6 +143,12 @@ export async function handleAgents(agents, { path, search, method, identity, per
   const admin = path.startsWith(ADMIN), base = admin ? ADMIN : OWN;
   if (identity.is_guest !== false || (admin && !identity.can_manage_roles)) fail(403, "forbidden");
   if (search) fail(400, "invalid_request");
+  if (path === CLAUDE) {
+    if (method !== "GET") fail(405, "method_not_allowed");
+    const person = await personId();
+    if (!person || await agents.mayConnect(person) !== true) fail(403, "forbidden");
+    return agents.address;
+  }
   if (consent) {
     if (!agents.reads) fail(404, "not_found");
     if (!["PUT", "DELETE"].includes(method)) fail(405, "method_not_allowed");

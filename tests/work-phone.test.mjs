@@ -27,9 +27,20 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   };
   const form = (page) => { const own = page.locator(".ok-writes"); return { own, save: own.locator("[type=submit]") }; };
 
+  open("a new client can be written with the phone keyboard open", "/next/clientes/?rol=admin", ".ok-client", async ({ page }) => {
+    await page.getByRole("button", { name: "Nuevo cliente" }).click();
+    const field = page.getByLabel("Nombre del cliente");
+    await field.fill("Taller Luz");
+    await keyboard(page, SEEN, 0);
+    await seen(page, { field }, 0);
+    await page.getByLabel("Qué es").fill("Taller");
+    await keyboard(page);
+    assert.equal(await field.inputValue(), "Taller Luz");
+    await page.getByRole("button", { name: "Dejarlo" }).click();
+  });
+
   const DIALOGS = {
     "an invitation": ["/equipo/?rol=admin", ".adm-row", (page) => page.getByRole("button", { name: "Invitar" }).first().click()],
-    "a new client": ["/next/clientes/?rol=admin", ".ok-client", (page) => page.getByRole("button", { name: "Nuevo cliente" }).click()],
     "a problem": ["/next/incidencias/?rol=admin", ".ok-band", (page) => page.getByRole("button", { name: "Contar un problema" }).first().click()],
   };
   for (const [what, [path, ready, press]] of Object.entries(DIALOGS)) open(`${what} is sent with the keyboard open, wherever the form is`, path, ready, async ({ page }) => {
@@ -125,6 +136,11 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     const face = page.locator(".ok-crown [data-ok-who] summary");
     await face.click();
     await page.locator(".ok-crown .ok-who-name").waitFor();
+    const notices = page.locator(".ok-crown [data-ok-notices]");
+    await notices.waitFor({ state: "attached" });
+    assert.equal(await notices.locator("..").getAttribute("href"), "/next/?ver=llegado");
+    const number = Number(await page.locator(".ok-crown [data-ok-arrived]").textContent());
+    assert.equal(Boolean(await notices.textContent()), number > 0);
     await page.keyboard.press("Escape");
     assert.ok(await face.evaluate(node => node === document.activeElement));
     await page.evaluate(() => { document.querySelector("#ok-main").style.minHeight = "2000px"; scrollTo(0, 400); });

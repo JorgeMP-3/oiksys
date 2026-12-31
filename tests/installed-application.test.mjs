@@ -282,11 +282,14 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   for (const [cookie, visible] of [[owner, true], [ana, true], [bea, false]]) {
     const page = await browser.newPage();
     await page.context().addCookies([{ name: "__Host-nexo", value: cookie, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true }]);
-    // Todo: whatever this person may open, written by the server.
+    // The application is offered only to the person with a grant.
     await page.goto(f.base + "/next/todo/");
     const entry = page.locator('[data-ok-all-group] a[href="/citas/"]');
-    assert.equal(await page.locator('[data-ok-all-group] a[href="/next/"]').isVisible(), true);
+    assert.equal(await page.locator('.ok-topnav a[href="/next/"]').isVisible(), true);
+    await page.locator(".ok-applications").waitFor();
     assert.equal(await entry.count() === 1 && await entry.isVisible(), visible);
+    assert.equal((await page.locator(".ok-applications").innerText()).includes("Según su archivo, responde «Persona»"), visible);
+    assert.doesNotMatch(await page.content(), /persona@example.invalid/);
     await page.close();
   }
   // A pass lasts 15 s and the browser may have taken them: the one that has to stop being of use is given just before.

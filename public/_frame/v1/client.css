@@ -199,7 +199,7 @@
 .ok-work .ok-known-sent button { min-height: 2.75rem; border: 0; background: none; color: var(--ok-link); font: 620 1rem / 1 var(--ok-font); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .ok-cl-known .ok-known-before { background: var(--ok-surface); }
 .ok-work .ok-cl-known mark { padding: 0; background: var(--ok-marker); color: var(--ok-fg); outline: none; }
-.ok-cl-known .ok-known[data-found] { background: var(--ok-accent-soft); box-shadow: 0 0 0 0.75rem var(--ok-accent-soft), -0.9375rem 0 0 0 var(--ok-accent); }
+.ok-cl-known .ok-known[data-found] { background: var(--ok-accent-soft); box-shadow: 0.75rem 0 var(--ok-accent-soft), -0.75rem 0 var(--ok-accent-soft), -0.9375rem 0 var(--ok-accent); }
 .ok-known-new { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; padding: 0.625rem 0.875rem 0.625rem 1.75rem; border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
 [data-ok-mode="dark"] .ok-known-new { background: var(--ok-surface-2); }
 .ok-work .ok-known-new textarea { min-height: 2.875rem; max-height: 12rem; padding-block: 0.6875rem; resize: none; field-sizing: content; }

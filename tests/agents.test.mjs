@@ -6,6 +6,8 @@ import { once } from "node:events";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
+import { unzipSync, strFromU8 } from "fflate";
+import { claudeBundle } from "../src/claude/bundle.mjs";
 import { loadAgentsConfig } from "../src/config.mjs";
 import { migrate } from "../src/db.mjs";
 import { createBffServer } from "../src/server.mjs";
@@ -16,6 +18,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 
 const ISSUER = "https://id.test/", ORIGIN = "https://oiksys.example", { token: TOKEN, address: ADDRESS } = AGENTS;
 const AREAS = { plane: "none", anuncios: "none", crm: "none", tableros: "none", context: "read", mcp: "read" };
+const DOWNLOAD = "/api/bff/v1/agents/claude.mcpb";
 
 async function company(t, { on = true } = {}) {
   const db = await testDb(t), wire = connector(), people = {};
@@ -40,6 +43,7 @@ async function company(t, { on = true } = {}) {
     const own = await session(people[who]);
     const response = await fetch(base + path, { method, ...(body ? { body: JSON.stringify(body) } : {}), headers: { cookie: `__Host-nexo=${own.cookie}`, ...(body ? { "content-type": "application/json" } : {}),
       ...(method === "GET" ? {} : { origin: ORIGIN, "x-csrf-token": own.csrf }), ...headers } });
+    if (response.headers.get("content-type") === "application/octet-stream") return response;
     return { status: response.status, body: await response.json() };
   };
   const connect = (who, own) => wire.connect(db, people[who], own);
@@ -163,6 +167,35 @@ test("an answer lost half way: it is asked again once, and the record says who e
   assert.deepEqual(await record(), [["agent_ended", "Luis", "Codex", "Marta"], ["agent_ended", "Luis", "Claude Code", "Marta"]]);
 });
 
+test("the Claude bundle has the company address and no access, even when the agent list is unavailable", async t => {
+  const { base, ask, wire } = await company(t);
+  wire.fails = () => "down";
+  assert.equal((await fetch(base + DOWNLOAD)).status, 401);
+  assert.equal((await ask("guest", DOWNLOAD)).status, 403);
+  assert.equal((await ask("marta", DOWNLOAD + "?address=elsewhere")).status, 400);
+  assert.equal((await ask("marta", DOWNLOAD, { method: "DELETE" })).status, 405);
+  const downloads = await Promise.all(Array.from({ length: 12 }, (_, i) => ask(i % 2 ? "luis" : "marta", DOWNLOAD)));
+  const files = await Promise.all(downloads.map(async response => {
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-disposition"), 'attachment; filename="claude.mcpb"');
+    assert.match(response.headers.get("cache-control"), /no-store/);
+    return response.bytes();
+  }));
+  for (const file of files) assert.deepEqual(file, files[0]);
+  const zip = unzipSync(files[0]), manifest = JSON.parse(strFromU8(zip["manifest.json"]));
+  assert.deepEqual(Object.keys(zip).sort(), ["LICENSE", "company.json", "manifest.json", "sdk-LICENSE", "server.cjs", "zod-LICENSE"]);
+  assert.deepEqual(JSON.parse(strFromU8(zip["company.json"])), { address: ADDRESS });
+  assert.equal(manifest.display_name, "Empresa Ejemplo");
+  assert.deepEqual(manifest.compatibility.platforms, ["darwin", "win32"]);
+  assert.equal(manifest.server.entry_point, "server.cjs");
+  const address = "https://door.example:9443/mcp", other = unzipSync(await claudeBundle(address, "Otra Agencia"));
+  const second = JSON.parse(strFromU8(other["manifest.json"]));
+  assert.notEqual(second.name, manifest.name);
+  assert.equal(second.display_name, "Otra Agencia");
+  assert.deepEqual(other["server.cjs"], zip["server.cjs"]);
+  assert.deepEqual(JSON.parse(strFromU8(other["company.json"])), { address });
+});
+
 test("taking the permission away from a person, or from their role, is what stops them from connecting", async t => {
   const { ask, db, people } = await company(t);
   const may = async who => (await ask(who, "/api/bff/v1/agents")).body.may_connect;
@@ -174,15 +207,18 @@ test("taking the permission away from a person, or from their role, is what stop
   assert.equal((await put([{ kind: "rol", role: "paid", clients: null }, { kind: "persona", user_id: people.nadie, clients: [] }])).status, 200);
   assert.deepEqual((await read()).templates.paid, { mcp: { leer: [] } });
   assert.deepEqual([await may("owner"), await may("marta"), await may("luis"), await may("nadie")], [true, false, true, false]);
+  for (const who of ["marta", "nadie"]) assert.equal((await ask(who, DOWNLOAD)).status, 403);
   await put([{ kind: "rol", role: "paid", clients: "*" }, { kind: "persona", user_id: people.nadie, clients: null }]);
   assert.deepEqual([await may("marta"), await may("nadie")], [true, true]);
   // One that cannot be read is a no, and not what the role starts with.
   await db.run("UPDATE permisos_rol SET clients='[1]' WHERE role='paid' AND app='mcp'");
   assert.equal(await may("marta"), false);
+  assert.equal((await ask("marta", DOWNLOAD)).status, 403);
 });
 
 test("with the door closed the routes do not exist and nothing says there are agents", async t => {
   const { ask, base } = await company(t, { on: false });
+  assert.equal((await fetch(base + DOWNLOAD)).status, 404);
   for (const path of ["/api/bff/v1/agents", "/api/admin/agents", "/api/admin/agents/" + randomUUID()]) assert.equal((await fetch(base + path)).status, 404);
   assert.equal((await ask("owner", "/auth/session")).body.capabilities.agents, undefined);
 });

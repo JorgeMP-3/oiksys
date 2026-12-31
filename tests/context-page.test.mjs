@@ -27,7 +27,7 @@ const fresh = (page) => block(page).locator(".ok-known-new"), said = (page) => f
 const button = (at, name, exact = true) => at.getByRole("button", { name, exact });
 /** The page of a client, once its block says something. */
 async function client(page, name) {
-  await page.locator(".ok-client a", { hasText: name }).click();
+  await page.locator(".ok-client a", { hasText: name }).press("Enter");
   await block(page).locator(".ok-known, .ok-known-half, .ok-known-first, .ok-problem").first().waitFor();
 }
 const closed = (page) => form(page).waitFor({ state: "detached" });
@@ -91,7 +91,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
 
   open("whoever has no permission has no block, and nothing says that it failed", "paid", async ({ page }) => {
     const refused = page.waitForResponse((answer) => answer.url().endsWith("/context"));
-    await page.locator(".ok-client a", { hasText: "Óptica Nortelia" }).click();
+    await page.locator(".ok-client a", { hasText: "Óptica Nortelia" }).press("Enter");
     assert.equal((await refused).status(), 403);
     await page.waitForLoadState("networkidle");
     assert.deepEqual([await block(page).count(), await page.getByText("Lo que sabemos").count()], [0, 0]);
@@ -217,7 +217,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
   open("still loading, nothing written and not read are three things", "admin", async ({ page }) => {
     let free, down = false;
     await page.route("**/context", async (route) => { if (down) return route.fulfill({ status: 503, json: { error: "request_failed" } }); await new Promise((go) => { free = go; }); await route.continue(); });
-    await page.locator(".ok-client a", { hasText: "Academia Trazal" }).click();
+    await page.locator(".ok-client a", { hasText: "Academia Trazal" }).press("Enter");
     await page.locator('[data-block="context"][aria-busy="true"]').waitFor();
     assert.doesNotMatch(await block(page).innerText(), /nada escrito|No se ha podido/);
     free();

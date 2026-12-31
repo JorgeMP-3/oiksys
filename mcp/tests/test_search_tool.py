@@ -46,7 +46,7 @@ def test_what_is_found_comes_with_whose_it_is_where_it_opens_and_what_it_is_wort
     assert search.seen == [{'person_id': MARTA, 'agents_generation': FIRST, 'connection_id': search.connection, 'program': 'Claude Code', 'words': 'cartel reyes'}]
     fact = search('número pedido', {'found': [CALL, FACT], 'client_noun': {'singular': 'alumno', 'plural': 'alumnos', 'gender': 'm'}})
     assert [one['title'] for one in fact['found']] == ['Inés Marín', 'Facturas'] and fact['client_noun']['plural'] == 'alumnos'
-    assert 'read it whole with get_client_context' in fact['message'] and 'give it only if they ask' in fact['message'] and 'Use client_noun' in fact['message']
+    assert 'read it whole with get_client_context' in fact['message'] and 'give it only if they ask' in fact['message'] and 'prepare nothing yet: ask with the whole name and the client' in fact['message'] and 'Use client_noun' in fact['message']
 
 
 def test_nothing_found_is_not_that_there_is_nothing_and_what_was_not_looked_in_is_said(search):
@@ -64,6 +64,19 @@ def test_nothing_found_is_not_that_there_is_nothing_and_what_was_not_looked_in_i
     assert search('reyes', httpx.Response(200, json={key: value for key, value in EMPTY.items() if key != 'not_offered'})) == search('reyes', {})
 
 
+def test_where_the_company_writes_how_it_works_is_said_only_when_the_portal_says_there_is_one(search):
+    office = {'id': SHOP, 'name': 'La oficina'}
+    nothing, without = search('vacaciones', {'office': office})['message'], search('vacaciones', {})['message']
+    # Nothing found is where an agent stops, so it goes first there, and what it says of the rest is the same.
+    assert nothing.startswith('If they ask how something is done in this company itself') and nothing.endswith(without)
+    assert f'«La oficina», perhaps in other words. Read it now with get_client_context and `client` "{SHOP}"' in nothing and 'prepare the question with ask_area' in nothing
+    # What was found may be of a client and not what they ask.
+    found, alone = search('llaves', {'found': [POSTER], 'office': office}), search('llaves', {'found': [POSTER]})
+    assert found['message'].startswith(alone['message']) and SHOP in found['message'] and 'office' not in found
+    for message in (without, alone['message']):
+        assert not any(word in message.lower() for word in ('oficina', 'company itself', 'ask_area')), message
+
+
 def test_an_outage_a_refusal_the_switch_and_a_hurry_are_four_things(search):
     down = httpx.Response(503, json={'error': {'code': 'unavailable'}})
     # What changes while it searches gives one 503, and it is asked again once.
@@ -72,6 +85,8 @@ def test_an_outage_a_refusal_the_switch_and_a_hurry_are_four_things(search):
              search('reyes', httpx.Response(429, json={'error': {'code': 'try_later'}}))]
     assert all(isinstance(text, str) for text in texts) and texts[0] == texts[1] and 'not the same as finding nothing' in texts[0]
     assert '«Buscar en OikSys lo mismo que encuentro yo»' in texts[2] and 'never that there is nothing' in texts[2]
+    # Codex looked for «Inés» first, was refused here, and asked «¿por Telegram o por correo?» without trying.
+    assert 'call prepare_change now with the name as they said it' in texts[2]
     assert 'Too many searches' in texts[3]
     off = search('reyes', httpx.Response(409, json={'error': {'code': 'program_off'}}))
     assert off['result'] == 'program_off' and 'turned off' in off['message']

@@ -40,6 +40,23 @@ test("Lucía reads the words and who gets them, says yes, and Mateo has it once 
   assert.deepEqual(went, []);
 });
 
+test("a name that is of a contact of a client is said with its client, whoever it is of in the company", { timeout: 90_000 }, async (t) => {
+  const { prepare, mine, owner, member, db } = await writing(t), [HERS, HIDDEN] = ["1", "2"].map((n) => "cl_" + n.padStart(26, "0"));
+  for (const [id, name] of [[HERS, "Obrador Lumbre"], [HIDDEN, "Bodega Escondida"]]) await db.run("INSERT INTO oiksys_clients VALUES ($1,$2,'active',1,0,0)", [id, name]);
+  const contacts = [["1", HERS, "Inés Lumbre", "ines@obrador-lumbre.example"], ["2", HIDDEN, "Inés Escondida", "ines@bodega.example"], ["3", HERS, "Mateo Horno", "mateo@obrador-lumbre.example"], ["4", HERS, "Inés Sin Correo", null]];
+  for (const [n, client, name, email] of contacts) await db.run("INSERT INTO oiksys_client_contacts (id, client_id, version, name, role, phone, email, created_at, person, at) VALUES ($1,$2,1,$3,NULL,NULL,$4,0,$5,0)", [`00000000-0000-4000-8000-00000000000${n}`, client, name, email, owner.id]);
+  const { version } = (await owner.api("/api/admin/permisos")).body;
+  assert.equal((await owner.api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: owner.id, app: "clientes", action: "leer", clients: [HERS] }] })).status, 200);
+  mine.areas.context = "read";
+  const who = (name) => [{ name, client: "Obrador Lumbre" }];
+  assert.deepEqual((await prepare(mine, "Inés", WORDS)).body, { ...refused("not_linked"), contacts: who("Inés Lumbre") });
+  // It is the same when somebody of the company is called like that and has not linked theirs: nobody learns it by asking.
+  await member.api(ME, "DELETE");
+  assert.deepEqual((await prepare(mine, "Mateo", WORDS)).body, { ...refused("not_linked"), contacts: who("Mateo Horno") });
+  mine.areas.context = "none";
+  assert.deepEqual((await prepare(mine, "Inés", WORDS)).body, refused("not_linked"));
+});
+
 test("A name of nobody, of two, of a guest and of who has not linked theirs get the same answer, and each one counts", { timeout: 90_000 }, async (t) => {
   const { prepare, mine, member, phone, db, said, link } = await writing(t);
   await member.api(ME, "DELETE");
@@ -131,6 +148,12 @@ test("A name that is read as another one does not get a message, nor sends one",
   await db.run("UPDATE identities SET name='Lucía Roble' WHERE user_id=$1", [id]);
   assert.deepEqual((await prepare(mine, "Mateo Lino", WORDS)).body, refused("sender_name"));
   assert.deepEqual(said(), []);
+  // Whoever is only prepared is not there yet: «Mateo» is still one person, until the other one is invited.
+  await db.run("UPDATE identities SET name='Dani Mateo' WHERE user_id=$1", [id]);
+  await db.run("INSERT INTO invitations (id, user_id, name, email, role, actor, operation_id, state, next_attempt, created, updated) VALUES ('one', $1, 'Dani Mateo', 'dani@taller.test', 'member', 'bff:list', 'one', 'sent', 0, 0, 0)", [id]);
+  assert.deepEqual((await prepare(mine, "Mateo", WORDS)).body, refused("not_linked"));
+  await db.run("UPDATE invitations SET state='prepared'");
+  assert.equal((await prepare(mine, "Mateo", WORDS)).status, 200);
 });
 
 test("A name of nobody and a colleague who has not linked theirs cost the same, and two names of one person count", { timeout: 60_000 }, async (t) => {

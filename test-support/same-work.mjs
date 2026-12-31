@@ -31,7 +31,7 @@ export async function sameWork(t, origin, roles) {
     await page.goto(origin + "/next/clientes/");
     await page.waitForSelector(".ok-client, .ok-none");
     await settled();
-    const clients = await page.locator(".ok-client").evaluateAll((all) => all.map((one) => ({ name: one.querySelector("b").textContent, line: one.querySelector(".is-work > span")?.textContent ?? null, more: Number(/y (\d+) más/.exec(one.querySelector(".is-work")?.textContent ?? "")?.[1] ?? 0) })));
+    const clients = await page.locator(".ok-client").evaluateAll((all) => all.map((one) => ({ name: one.querySelector("b").textContent, line: one.querySelector(".is-work > span")?.textContent ?? null, more: Number(/y (\d+) cosas más/.exec(one.querySelector(".is-work")?.textContent ?? "")?.[1] ?? (one.querySelector(".is-work")?.textContent.includes("y otra cosa") ? 1 : 0)) })));
     assert.ok(clients.length, `${role} sees no client`);
     for (const { name, line, more } of clients) {
       // An application may call them by their own name, without the family beside it.

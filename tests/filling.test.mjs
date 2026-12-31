@@ -160,10 +160,12 @@ test("the yes is only for what was read: if something of it changes in between, 
   const one = await company(t), changes = {
     "a client with that name appears": () => one.registry.create(OWNER, { name: "Óptica Sol" }, yes),
     "somebody invites that person by hand": () => one.invitations.create(owner, { nombre: "Ana", correo: "ana@taller.test", role: "member" }, yes),
+    // Whoever has clients of their own too: the role gives them everything else.
+    "«Equipo» gets an application": () => one.permissions.write(one.db, OWNER, [{ kind: "rol", subject: "member", app: "anuncios", action: "leer", clients: "*" }], {}, {}, []),
     "«Equipo» starts to give clients": () => one.permissions.write(one.db, OWNER, [{ kind: "rol", subject: "member", app: "clientes", action: "leer", clients: "*" }], {}, {}, []),
   };
   for (const [what, change] of Object.entries(changes)) {
-    const given = lists(what.startsWith("a client") ? TWO : null, what.startsWith("somebody") ? "Ana;ana@taller.test;Equipo;\n" : "Eva Rey;eva@taller.test;Equipo;\n"), { mark } = await one.filling.check(given);
+    const given = lists(what.startsWith("a client") ? TWO : null, what.startsWith("somebody") ? "Ana;ana@taller.test;Equipo;\n" : `Eva Rey;eva@taller.test;Equipo;${what.endsWith("application") ? "Óptica Sol" : ""}\n`), { mark } = await one.filling.check(given);
     await change();
     const before = await one.all(), { saved, plan } = await one.filling.load(given, mark);
     assert.equal(saved, false, what);
@@ -263,7 +265,7 @@ test("a client comes with its project of Plane, and by it is known again whateve
   const codes = async (given) => (await one.filling.check(given)).plan.wrong.map(({ line, code }) => [line, code]);
   const links = async () => Object.fromEntries((await one.registry.list()).clients.map((client) => [client.name, client.plane?.project_id ?? null]));
   const given = listed(`Óptica Sol;Rosa;${address(1)}\nBar Luna;;${project(2).toUpperCase()}\nTaller Río;;\n`, ANA);
-  assert.match(await one.told(given), /línea 2    Óptica Sol · Rosa · con su proyecto de Plane\n  línea 3    Bar Luna · con su proyecto de Plane\n  línea 4    Taller Río\n/);
+  assert.match(await one.told(given), /línea 2    Óptica Sol · Rosa · con su proyecto de Plane para siempre: https:\/\/plane\.example\.test\/demo\/projects\/00000005-0000-4000-8000-000000000001\n  línea 3    Bar Luna · con su proyecto de Plane para siempre: 00000005-0000-4000-8000-000000000002\n  línea 4    Taller Río\n/);
   assert.equal((await one.fill(given)).saved, true);
   assert.deepEqual(await links(), { "Óptica Sol": project(1), "Bar Luna": project(2), "Taller Río": null });
   assert.doesNotMatch(await one.told(given), /proyecto de Plane|en la lista,/, "the same list again: nothing is different");
@@ -290,6 +292,116 @@ test("a client comes with its project of Plane, and by it is known again whateve
   await one.db.run("INSERT INTO agent_subjects VALUES ('ag_aaaaaaaaaaaaaaaaaaaa', 'Informes', 'active')");
   await one.db.run("INSERT INTO agent_grants VALUES ('ag_aaaaaaaaaaaaaaaaaaaa', 'plane', 'leer', $1, $2, 1)", [JSON.stringify([project(5)]), OWNER]);
   assert.deepEqual(await codes(listed(`Cinco;;${address(5)}\n`)), [[2, "project_agent"]]);
+});
+
+test("a list has the projects of one workspace of Plane", async (t) => {
+  const one = await company(t), project = (n) => `00000005-0000-4000-8000-${String(n).padStart(12, "0")}`, at = (place, n) => `${place}/projects/${project(n)}/issues/`;
+  const listed = (...addresses) => ({ clients: Buffer.from("Cliente;Proyecto de Plane\n" + addresses.map((address, n) => `${["Norte", "Sur", "Este"][n]};${address}\n`).join("")) }), HERE = "https://plane.example.test/demo";
+  for (const other of ["https://otro.example.test/demo", "https://plane.example.test/otra", "https://plane.example.test:8443/demo"]) {
+    const { plan, saved } = await one.fill(listed(at(HERE, 1), project(2), at(other, 3)));
+    assert.deepEqual([saved, plan.wrong.map(({ line, code }) => [line, code])], [false, [[4, "project_place"]]], other);
+    assert.ok(one.says.plan(plan).includes(`clientes.csv, línea 4: ese proyecto es de «${other}», y el de la línea 2 es de «${HERE}». Una lista lleva los de un solo espacio de Plane.`));
+  }
+  for (const odd of [`https://x.test/?next=/projects/${project(1)}`, `https://ana@plane.example.test/demo/projects/${project(1)}`, `https://plane.example.test/projects/${project(1)}`, `https://plane.example.test:abc/demo/projects/${project(1)}`, `http://plane.example.test/demo/projects/${project(1)}`])
+    assert.deepEqual((await one.filling.check(listed(odd))).plan.wrong.map(({ code }) => code), ["project"], odd);
+  // The same one, written in another way.
+  assert.equal((await one.fill(listed(at(HERE, 1), at("https://PLANE.example.test:443/demo", 2), project(3)))).saved, true);
+});
+
+test("a client with a bar in its name does not become two", async (t) => {
+  const one = await company(t), person = (clients) => `Ana;ana@taller.test;Equipo;${clients}\n`, wrong = async (given) => (await one.filling.check(given)).plan.wrong.map(({ list, line, code }) => [list, line, code]);
+  assert.match(await one.told(lists("Pan | Vino;;;\n", null)), /clientes\.csv, línea 2: «Pan \| Vino» lleva el signo \|, que en la lista de personas separa un cliente de otro\. Escribe el nombre sin él\./);
+  // With the person beside it, it is not said that «Pan» does not exist.
+  assert.deepEqual(await wrong(lists("Pan | Vino;;;\n", person("Pan | Vino"))), [["clients", 2, "name_between"], ["people", 2, "client_between"]]);
+  for (const name of ["Pan | Vino", "Pan", "Vino"]) await one.registry.create(OWNER, { name }, yes);
+  const { plan, saved } = await one.fill(lists(null, person("Pan | Vino")));
+  assert.deepEqual([saved, plan.wrong.map(({ code }) => code)], [false, ["client_between"]]);
+  assert.match(one.says.plan(plan), /personas\.csv, línea 2: hay un cliente que se llama «Pan \| Vino», y aquí el signo \| separa un cliente de otro\. Quítaselo al nombre, o dale ese cliente en Administración\./);
+  assert.deepEqual(await wrong(lists(null, person("Óptica | pan|VINO"))), [["people", 2, "client_between"]], "among others, and written in another way");
+  // It is there already: the list that has it changes nothing.
+  assert.deepEqual(await wrong(lists("Pan | Vino;;;\n", null)), []);
+  // A name that is only the bar is in nobody's line, and does not spoil an empty one.
+  await one.registry.create(OWNER, { name: "|" }, yes);
+  assert.deepEqual(await wrong(lists(null, person(""))), []);
+  assert.equal((await one.fill(lists(null, person("Pan")))).saved, true);
+  assert.deepEqual(await one.sees("ana@taller.test"), ["Pan"]);
+});
+
+test("the plan names whoever gets less or more by a new link", async (t) => {
+  const one = await company(t), project = "00000005-0000-4000-8000-000000000005", given = { clients: Buffer.from(`Cliente;Proyecto de Plane\nCinco;${project}\n`) };
+  await one.registry.create(OWNER, { name: "Norte" }, yes);
+  await one.fill(lists(null, "Bea;bea@taller.test;Equipo;Norte\nLeo;leo@taller.test;Equipo;todos\nEva;eva@taller.test;Equipo;\n"));
+  const give = async (change) => assert.equal((await one.permissions.update(owner, { version: await one.db.tx((tx) => one.permissions.version(tx)), changes: [{ app: "anuncios", action: "leer", clients: [project], ...change }] }, yes)).status, 200);
+  const { mark } = await one.filling.check(given), before = one.says.plan((await one.filling.check(given)).plan);
+  assert.doesNotMatch(before, /permisos de/);
+  for (const name of ["leo", "bea"]) await give({ kind: "persona", user_id: (await one.person(`${name}@taller.test`)).user_id });
+  assert.equal((await one.filling.load(given, mark)).saved, false, "it was not read");
+  assert.match(await one.told(given), /Cinco · .+ · ese proyecto ya está, sin cliente, en los permisos de Bea y Leo: con el enlace pueden abrir más o menos que ahora\n?$/);
+  await give({ kind: "rol", role: "member" });
+  assert.match(await one.told(given), /en los permisos de Bea, Leo y el puesto Equipo: /);
+});
+
+test("nobody is asked anything while they are only prepared", async (t) => {
+  const one = await company(t), { RequestStore } = await import("../src/requests.mjs"), { ContextStore } = await import("../src/context.mjs");
+  const requests = new RequestStore(one.db, one.permissions, new ContextStore(one.db, one.permissions, one.now), one.permissions.editable, one.now), { id } = await one.registry.create(OWNER, { name: "Óptica Sol" }, yes);
+  await one.permissions.write(one.db, OWNER, ["leer", "editar", "confirmar"].map((action) => ({ kind: "rol", subject: "member", app: "context", action, clients: "*" })), {}, {}, []);
+  const areas = async () => (await requests.areasFor({ id: OWNER }, id)).areas.map((area) => [area.name, area.people.map((who) => who.display_name)]);
+  await one.fill(lists(null, ANA + "Bea Gil;bea@taller.test;Equipo;Óptica Sol\n"));
+  assert.deepEqual(await areas(), []);
+  await one.filling.invite((await one.filling.waiting()).map((row) => row.id));
+  assert.deepEqual(await areas(), [["Equipo", ["Ana López", "Bea Gil"]]]);
+});
+
+test("the line of the list says which client somebody gets, also when another one of OikSys has that name", async (t) => {
+  const project = (n) => `00000005-0000-4000-8000-${String(n).padStart(12, "0")}`, ONE = "Ana;ana@taller.test;Equipo;Norte\n";
+  const listed = (rows, people = ONE) => ({ clients: Buffer.from("Cliente;Contacto;Proyecto de Plane\n" + rows), people: Buffer.from(PEOPLE + people) });
+  /** A company with these clients: [name, project, archived]. What the plan says of Ana, and the projects of the clients that she ends up with. */
+  const gets = async (there, given) => {
+    const one = await company(t), ids = [];
+    for (const [name, n, archived] of there) {
+      const { id } = await one.registry.create(OWNER, { name, ...(n ? { plane_project_id: project(n) } : {}) }, yes);
+      if (archived) await one.registry.update(OWNER, id, { version: 1, state: "archived" }, yes);
+      ids.push(id);
+    }
+    const { plan, saved } = await one.fill(given), ana = await one.person("ana@taller.test"), told = one.says.plan(plan);
+    const has = ana && (await one.permissions.person(ana.user_id)).permisos.clientes.leer;
+    return { one, saved, wrong: plan.wrong.map(({ list, line, code }) => [list, line, code]), says: /Ana · ana@taller\.test · Equipo · (.+)/.exec(told)?.[1] ?? /personas\.csv, .+/.exec(told)?.[0], has: has && has.map((id) => ids.indexOf(id)) };
+  };
+  const right = async (there, given, has, says) => { const got = await gets(there, given); assert.deepEqual([got.saved, got.has, got.says], [true, has, says]); return got; };
+  const refused = async (there, given, code, says) => { const got = await gets(there, given); assert.deepEqual([got.saved, got.has, got.wrong], [false, undefined, [["people", 2, code]]]); assert.match(got.says, says); };
+
+  await right([["Norte Antiguo", 1], ["Norte", 9]], listed(`Norte;;${project(1)}\n`), [0], "ve a Norte Antiguo");
+  await right([["Norte Antiguo", 1], ["Norte"]], listed(`Norte;;${project(1)}\n`), [0], "ve a Norte Antiguo");
+  await right([["Norte", 1], ["Sur", 2]], listed(`Norte;;${project(2)}\nSur;;${project(1)}\n`), [1], "ve a Sur");
+  // The name alone would not say which of the two.
+  const { one } = await right([["Norte", 1], ["Norte", 2]], listed(`Norte;;${project(2)}\n`), [1], "ve a Norte (el de la línea 2 de los clientes)");
+  assert.doesNotMatch(await one.told(listed(`Norte;;${project(2)}\n`)), /en la lista,/, "the same list again");
+  assert.match(await one.told(listed(`Norte;;${project(1)}\n`)), /Ana · ana@taller\.test · clientes: en la lista, Norte \(el de la línea 2 de los clientes\); en OikSys, Norte \(otro con ese nombre\)\n/);
+
+  // The line does not say it for sure: nobody gets the other one of that name.
+  await refused([["Norte", 1, true], ["Norte", 2]], listed(`Norte;;${project(1)}\n`), "client_archived", /el cliente «Norte» está archivado/);
+  await refused([["Sur", 1, true], ["Norte", 2]], listed(`Norte;;${project(1)}\n`), "client_archived", /el cliente «Norte», que en OikSys se llama «Sur», está archivado/);
+  await refused([["Norte", 7]], listed(`Norte;;${project(1)}\n`), "client_unlinked", /«Norte», de la línea 2 de los clientes, no está enlazado con el proyecto/);
+  await refused([["Norte"]], listed(`Norte;;${project(1)}\n`), "client_unlinked", /deja vacía esa casilla/);
+  await refused([["Norte Antiguo", 1], ["Norte Sur", 9]], listed(`Norte-Sur;;${project(1)}\n`, "Ana;ana@taller.test;Equipo;Norte Sur\n"), "client_looks", /«Norte Sur» es un cliente que ya está en OikSys, y se confunde con «Norte-Sur», de la línea 2/);
+
+  // «Sur» with a project of nobody, and its own is of the line of «Norte»: Ana would have that one, and for Bea nobody knows which one it is. Nothing is saved.
+  const crossed = await gets([["Sur", 1]], listed(`Norte;;${project(1)}\nSur;;${project(3)}\n`, ONE + "Bea;bea@taller.test;Equipo;Sur\n"));
+  assert.deepEqual([crossed.saved, crossed.has, crossed.wrong, crossed.says], [false, undefined, [["people", 3, "client_unlinked"]], "ve a Sur"]);
+  assert.equal((await crossed.one.registry.list()).clients.length, 1);
+
+  // In no line: it is the one of OikSys, and the plan says so. Without a list of clients there is nothing to tell it from.
+  await right([["Norte", 9]], listed("Este;;\n"), [0], "ve a Norte (el de OikSys, que no está en la lista de clientes)");
+  await right([["Norte", 9]], lists(null, ONE), [0], "ve a Norte");
+
+  // The same list later: its client has another name in OikSys, and there is another «Norte». Whoever is new in it gets the one that Ana got.
+  const later = await right([], listed(`Norte;;${project(1)}\n`), [-1], "ve a Norte"), clients = async () => (await later.one.registry.list()).clients;
+  const [first] = await clients(), of = async (name) => (await later.one.permissions.person((await later.one.person(`${name}@taller.test`)).user_id)).permisos.clientes.leer;
+  await later.one.registry.update(OWNER, first.id, { version: first.version, name: "Norte Antiguo" }, yes);
+  await later.one.registry.create(OWNER, { name: "Norte", plane_project_id: project(9) }, yes);
+  const { plan, saved } = await later.one.fill(listed(`Norte;;${project(1)}\n`, ONE + "Bea;bea@taller.test;Equipo;Norte\n"));
+  assert.deepEqual([saved, await of("ana"), await of("bea")], [true, [first.id], [first.id]]);
+  assert.match(later.one.says.plan(plan), /Bea · bea@taller\.test · Equipo · ve a Norte Antiguo\n/);
 });
 
 test("two people with the same name are two, and it is said before the yes", async (t) => {

@@ -72,7 +72,7 @@ An unknown or absent name leaves the directory folder and, for an application, t
 
 Each application that comes with OikSys has its own, given by its identifier in `APP_ICONS` of the same file: `plane-tasks`
 a clipboard, `appointments` a calendar, `campaigns` a picture and `adverts` a megaphone. Any other has the generic grid until its
-company chooses. It is the same drawing wherever the application is named: the tabs of the phone, the menu, «Menú completo»,
+company chooses. It is the same drawing wherever the application is named: «Aplicaciones»,
 its rows in Inicio and Administración › Empresa. The manifest of an application does not say it, so a company
 gets the drawings by updating the portal alone, and the applications it has installed keep the package they had.
 These are names from the shipped set. The installation cannot provide SVG markup in a menu.

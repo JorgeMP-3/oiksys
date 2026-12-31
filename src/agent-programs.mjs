@@ -9,6 +9,7 @@ export const PORTAL = "oiksys", HOME = "oiksys-home", OURS = new Set([PORTAL, HO
 export const programs = new Map([[PORTAL, { key: "agent_program." + PORTAL, label: T.agentSearch.program }], [HOME, { key: "agent_program." + HOME, label: T.agentHome.program }], ...[...INSTALLED.values()]
   .filter(app => app.manifest.agent_operations?.some(op => app.readInstances[op.id + "@" + op.version]))
   .map(app => [app.id, { key: "agent_program." + app.id, label: app.program ?? app.label,
+    proposals: app.manifest.agent_operations.some(op => op.tipo === "accion" && app.readInstances[op.id + "@" + op.version]),
     // The actions of a program with an MCP of its own are chosen in its way out (oiksys.outside-mcp.v1, section 8).
     ...(app.mcp ? { actions: `/api/${app.path}/_key/actions` } : {}),
     // And the key of a bot of the company is put in a page of its own (oiksys.telegram.v1, section 2).
