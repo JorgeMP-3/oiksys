@@ -162,8 +162,9 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
    * Creates what is missing of a piece. `body` has everything, or only the `id` of one that was left half way. `left()`: how long ago the request came.
    * `may(client)`: its project, if they may create there now, or null. What it gives: whether it is whole and, if not, after how many seconds to ask again.
    * With `seal` it is a part of a list that its person approved: each task is as they saw it, or it is not created. `list` says which list.
+   * `body()`, for one task that is no piece (giving.mjs): what it has, once whoever gives it has looked at it, or null when it is not known yet whether it can be.
    */
-  async function make(body, { person, account, ask, may, hands, taskNamed, since, seal = null, list = null }) {
+  async function make(body, { person, account, ask, may, hands, taskNamed, since, seal = null, list = null, body: alone = null }) {
     const { id, leave, ...rest } = body;
     if (typeof id !== "string" || !UUID.test(id) || (leave !== undefined && (leave !== true || Object.keys(rest).length))) no(422, "invalid_request");
     let begun = record.creation(person, id), what = !Object.keys(rest).length ? begun?.asked : seal ? rest : asked(body);
@@ -183,8 +184,9 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
       if (found) { record.made({ person, id, part: 0, task: found }); return { done: false, wait: 0 }; }
     }
     // Once the piece is there everything had been looked at, and what follows needs nothing of the original.
-    const { all, kind } = begun?.tasks[0] ? { all: [null, ...what.steps.map((one, n) => ({ ...stepBody(one, what), external_source: MARK, external_id: `${external}:${n + 1}` }))] } : await parts(what, { place, from: source, account, external });
-    if (seal && (all.length !== seal.length || all.some((one, n) => one && JSON.stringify(sealOf(one)) !== JSON.stringify(seal[n])))) no(409, "changed");
+    const { all, kind } = begun?.tasks[0] ? { all: [null, ...what.steps.map((one, n) => ({ ...stepBody(one, what), external_source: MARK, external_id: `${external}:${n + 1}` }))] } : alone ? { all: [await alone({ external_source: MARK, external_id: `${external}:0`, end })], kind: null } : await parts(what, { place, from: source, account, external });
+    if (alone && !all[0] && !begun?.tasks[0]) return { done: false, wait: 3 };
+    if (seal && !alone && (all.length !== seal.length || all.some((one, n) => one && JSON.stringify(sealOf(one)) !== JSON.stringify(seal[n])))) no(409, "changed");
     // Asked again when everything else has been looked at. The way out asks once more before each one.
     if (await may(client) !== project) no(403, "forbidden");
     if (!begun) { record.begin({ person, id, client, project, source: what.from ?? null, asked: what, digest: digestOf(what), steps: what.steps.map(({ name }) => name), kind, list, origin: source && (record.origin(source.project, source.id) ?? what.from) }); begun = record.creation(person, id); }
@@ -300,6 +302,8 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     record.recovered({ person, id, client, project, source: item, kind: record.kindOf(from, source), origin: record.origin(from, source) ?? item, list, tasks, people });
     return true;
   }
+  /** One task that is no piece, once: what became of it, and whether to ask again. */
+  const once = async (body, o) => outcome(await make(body, o), o.person, body.id);
   const outcome = ({ done, wait = 0 }, person, id) => ({ done, ...(done ? {} : { wait }), items: became(person, id) });
   /** What became of each task of a creation: `done`; `differs`, it is there and not with the people that it was going to have; `unknown`; or `none`. Nothing, if it was not begun. */
   function became(person, id) {
@@ -311,7 +315,7 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
   const whole = ({ tasks, kept }, project) => ({ done: true, item: `${project}.${tasks[0]}`, made: tasks.filter(Boolean).length, of: tasks.length, given: [], kept });
   /** What this person left half way, of the clients where they may still create. */
   const unfinished = (person, clients) => record.unfinished(person).filter(({ client, project }) => clients.get(client) === project).map(({ id, client, asked: { title }, tasks }) => ({ id, client, title, made: tasks.filter(Boolean).length, of: tasks.length }));
-  return { form, proposal, original, planned, make, fulfil, became, unfinished, ready: () => Boolean(known()) };
+  return { form, proposal, original, planned, make, once, externalOf, fulfil, became, unfinished, ready: () => Boolean(known()) };
 }
 /** How long a part that nobody knows about may still be saved by Plane. */
 export const LATE = 30_000;

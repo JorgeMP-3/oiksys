@@ -334,7 +334,7 @@ From a task of theirs that is not a step, a person copies it to another client. 
 
 | | |
 |---|---|
-| `POST /api/tareas/v1/propuesta` | Only with the pass of an agent for `plane-tasks.copy@1`. `{"input": {"item", "copies": [{"client", "title", "due", "replace"}]}}`, from 1 to 10. It changes nothing |
+| `POST /api/tareas/v1/propuesta` | Only with the pass of an agent for `plane-tasks.copy@1`. `{"input": {"item", "copies": [{"client", "title", "due", "replace"}]}}`, from 1 to 10. It changes nothing. The same address prepares the other changes of Tareas, each one with its own pass |
 | `POST /api/tareas/v1/aprobada` | Only with the pass of an approved part. Its `id` is the one of the piece here. It starts only if what it would create now has the same seals. The page never says it was left half way: the portal goes on with it |
 | `GET /api/tareas/v1/hecha?id=` | Only with that pass and for that part. What is written down here of it |
 | `replace` | Up to 5 pairs, `text` and `with`, in the title, the steps and the text, each exactly as it is read. Words that are not there are 409 `text_missing`, and words that change style half way, such as «desde **39 €**», 409 `text_split`: the price would have stayed as it was |
@@ -344,6 +344,11 @@ From a task of theirs that is not a step, a person copies it to another client. 
 | Another account of Plane in between, or Tareas or its way out put back from an older copy | [Nothing else is created, or it goes on without repeating](oiksys-proposals-v1.md#4-doing-it) |
 | Somebody who leaves in between | Nothing is created without them on its own, as the page does: that part stops with `changed` |
 | What its person reads | The title, the steps and the text that would be created, worked out from it and with nothing left out. Beside the words of a link is where it leads, and a mention has the name of that person. Also when the agent has changed the words of the link |
+
+#### Given to somebody by an agent
+
+[`plane-tasks.give@1`](oiksys-proposals-v1.md#giving-somebody-a-task), from 1.16.0: one task that is no piece, for another person. It is the same way of creating as a copy, `propuesta`, `aprobada` and `hecha`, with one task and without the file of the kinds, that it does not need.
+It has no button in Tareas, because Plane already does that by hand. Its text has no format: each line is a paragraph, and nothing in it is read as HTML, a link or a mention. Whoever has the task is whoever was named, and not whoever creates it.
 
 #### The text
 

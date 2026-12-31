@@ -4,8 +4,11 @@ import { programName } from "./agents-model.js";
 import { row } from "./home-model.js";
 import W from "./es-work.js";
 import { clean as typed, visible } from "./typed.js";
+import { longDay } from "./work-dates.js";
 import T, { kindOf, letterKind, messageKind } from "./es-proposals.js";
 
+/** A day as it is read before a yes. It is part of what they say yes to: also its year, when it is not this one. */
+export const dayOf = (due) => { const year = due.slice(0, 4); return longDay(due) + (year === String(new Date().getFullYear()) ? "" : ` de ${year}`); };
 export const PROPOSALS = "/api/bff/v1/proposals";
 const STATES = ["prepared", "approved", "ended"], PARTS = ["waiting", "stopping", "done", "stopped"], OUTCOMES = ["done", "differs", "unknown", "none"];
 const whole = (value) => Number.isSafeInteger(value) && value >= 0, moment = (value) => typeof value === "string" && !Number.isNaN(Date.parse(value));
@@ -108,6 +111,8 @@ export function apartIn(text, others) {
   return pieces;
 }
 
+/** Whether its person can correct its words: one thing with a title, and how long the title and the text may be (docs/contracts/oiksys-proposals-v1.md). */
+const wordsIn = (words_, waits, parts, subject) => (words_ === undefined ? null : waits && parts.length === 1 && parts[0].items?.length === 1 && [words_?.title, words_?.text].every((most) => whole(most) && most) && subject ? { title: words_.title, text: words_.text } : invalid());
 /** How a list ended if not all of it is there, or null: it waits, it is on its way or it is there. */
 const cutOf = ({ state, good, parts }) => (state === "ended" && !good ? parts[0].outcome?.[0] ?? "unknown" : null);
 const wordsFor = ({ operation, parts: [{ message, letter }] }) => (message ? messageKind(message) : letter ? letterKind(letter) : kindOf(operation));
@@ -138,10 +143,11 @@ export function changeRows(body, timeZone) {
     const clients = [...new Map(parts.map(({ client }) => [client?.id, client?.name ?? ""])).values()], people = [...new Set(parts.flatMap(({ items }) => (items ?? []).flatMap(({ who }) => who.map(({ name }) => name))))];
     if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject)) || (message || letter) && all !== 1 || one.operation === "mail.write@1" && !letter || letter && letter.why !== "client" && !words(one.subject)) invalid();
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply, subject = words(one.subject) ? clean(one.subject) : null;
-    const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject, leaves, disabled, parts, all, made, good };
+    const own = wordsIn(one.words, waits, parts, subject), due = parts[0].items?.[0].due ?? null;
+    const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject, leaves, disabled, parts, all, made, good, words: own };
     return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
-      context: message || letter ? lineFor(list) : (reply ? [lineFor(list), arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
+      context: message || letter ? lineFor(list) : (reply ? [lineFor(list), arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.when?.(due && dayOf(due)) ?? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
       list });
   });
@@ -159,9 +165,9 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
   const listeners = new Set(), busy = new Set(), problems = new Map(), tell = () => { for (const one of listeners) one(); };
   // What its person writes over the words of the agent, in memory only, until they decide: `{ seen, text, subject }`, with what was on the screen when they began.
   // Whatever else changes meanwhile, reading the list again never brings back the words of the agent. `moved`: that something did, and the page says it.
-  const drafts = new Map(), draft = list => drafts.get(list.id)?.text ?? list.parts[0].text, subject = list => drafts.get(list.id)?.subject ?? list.subject;
+  const drafts = new Map(), draft = list => drafts.get(list.id)?.text ?? list.parts[0].text ?? "", subject = list => drafts.get(list.id)?.subject ?? list.subject;
   const keep = (list, words) => drafts.set(list.id, { seen: list.seen, ...drafts.get(list.id), ...words }), edit = (list, text) => keep(list, { text }), retitle = (list, title) => keep(list, { subject: title });
-  const moved = list => list.state === "prepared" && drafts.has(list.id) && drafts.get(list.id).seen !== list.seen && (draft(list) !== list.parts[0].text || subject(list) !== list.subject);
+  const moved = list => list.state === "prepared" && drafts.has(list.id) && drafts.get(list.id).seen !== list.seen && (draft(list) !== (list.parts[0].text ?? "") || subject(list) !== list.subject);
   let timer = null, since = 0, pending = new Set();
   const load = () => home.load("changes"), stateOf = (key) => home.find(key)?.list.state;
   /** Until it begins, its person can take the yes back. The page only shows it: who decides is the server. */
@@ -171,8 +177,8 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
     if (busy.has(key)) return;
     busy.add(key); problems.delete(key); tell();
     try {
-      const { reply, message, letter } = decision === "approve" ? list.parts[0] : {}, own = message ? "message" : letter ? "letter" : reply ? "reply" : null, text = own && typed(draft(list));
-      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" ? { seen: list.seen } : {}), ...(own ? { text } : {}), ...(letter ? { subject: typed(subject(list)) } : {}), ...(message && callsIn(message, text).length ? { everybody: true } : {}) }).catch(() => null), good = answer?.status === 200;
+      const { reply, message, letter } = decision === "approve" ? list.parts[0] : {}, own = message ? "message" : letter ? "letter" : reply ? "reply" : decision === "approve" && list.words ? "words" : null, text = own && typed(draft(list));
+      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" ? { seen: list.seen } : {}), ...(own ? { text } : {}), ...(letter || own === "words" ? { subject: typed(subject(list)) } : {}), ...(message && callsIn(message, text).length ? { everybody: true } : {}) }).catch(() => null), good = answer?.status === 200;
       if (good) drafts.delete(list.id);
       if (decision === "approve") {
         since = now();

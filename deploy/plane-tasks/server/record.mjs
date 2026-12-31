@@ -44,6 +44,8 @@ export function openRecord(db, { retention, now = Date.now }) {
     never = db.prepare("DELETE FROM creations WHERE person = ? AND id = ?"),
     copied = db.prepare(`SELECT c.at, count(p.task) AS made, count(*) AS total FROM creations c JOIN parts p ON p.person = c.person AND p.id = c.id
       WHERE c.source = ? AND c.client = ? AND c.digest = coalesce(?, c.digest) GROUP BY c.person, c.id HAVING max(p.part = 0 AND p.task IS NOT NULL) ORDER BY c.at DESC LIMIT 1`);
+  const going_ = db.prepare(`SELECT json_extract(c.asked, '$.title') AS title FROM creations c JOIN parts p ON p.person = c.person AND p.id = c.id AND p.part = 0
+    WHERE c.project = ? AND c.asked IS NOT NULL AND p.task IS NULL AND p.sent > ? AND NOT (c.person = ? AND c.id = ?)`);
   const together = (work) => { db.exec("BEGIN"); try { work(); db.exec("COMMIT"); } catch (error) { db.exec("ROLLBACK"); throw error; } };
   /**
    * A piece that was asked for, or null. `sent`, when each part left, and `tasks`, which ones are in Plane; `asked`, only while something is missing.
@@ -98,6 +100,8 @@ export function openRecord(db, { retention, now = Date.now }) {
     over(person, id) { over.run(now(), person, id); },
     /** Nothing of it was created. */
     never(person, id) { together(() => { never.run(person, id); gone[1].run(); }); },
+    /** What was sent to be created in a project after that moment, whoever did it, and nobody knows whether it is there: how each one is called. Not the one that is asked for. */
+    going: (project, after, person, id) => going_.all(project, after, person, id).map(({ title }) => title),
     unfinished: (person) => half.all(person).map(({ id }) => creation(person, id)),
     forget: () => { const before = now() - retention * DAY; old.run(before); late.run(now(), now() - HALF_WAY); gone[0].run(before); gone[1].run(); },
   };

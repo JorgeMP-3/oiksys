@@ -13,6 +13,7 @@ const CHANGES = {
     what: (n, to) => `Pasar ${one(n, "una tarea", `${n} tareas`)} a ${to || "otra persona"}`, doubt: (clients, n, to) => one(n, `De una tarea de ${clients} no se sabe si ha pasado a ${to || "otra persona"}`, `De ${n} tareas de ${clients} no se sabe si han pasado a ${to || "otra persona"}`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
     made: (n) => one(n, "1 pasada", `${n} pasadas`), left: (n) => one(n, "1 sin pasar", `${n} sin pasar`),
   },
+  "plane-tasks.give": { what: (_n, to) => `Poner una tarea a ${to || "otra persona"}`, doubt: (clients, _n, to) => `De una tarea para ${to || "otra persona"}, de ${clients}, no se sabe si está en Plane`, look: "Buscarla en Plane" },
   "plane-tasks.copy": {
     what: (n) => one(n, "Crear una tarea", `Crear ${n} tareas`), doubt: (clients, n) => one(n, `De una tarea de ${clients} no se sabe si está en Plane`, `De ${n} tareas de ${clients} no se sabe si están en Plane`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
     made: (n) => one(n, "1 está", `${n} están`), left: (n) => one(n, "1 no está", `${n} no están`),

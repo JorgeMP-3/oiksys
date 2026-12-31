@@ -7,6 +7,7 @@ import { permitted, version } from "./app-reads.mjs";
 import { endingFor } from "./change-ending.mjs";
 import { fail } from "./context.mjs";
 import T from "./es.mjs";
+import { ownWords } from "./own-words.mjs";
 import { searchRateLimit } from "./search-rate-limit.mjs";
 import { saidOf } from "../public/_frame/v1/agent-record.js";
 import { readsOf } from "../public/_frame/v1/agent-reads.js";
@@ -112,11 +113,14 @@ export class AgentHome extends AgentLook {
   /**
    * What is told of each of these changes that goes to one person or place, by its id: what its row says in the page (`toldOf`), with the words of the agent and never with what its person corrected.
    * Whose they are is read after the list: with one corrected between both, its words are not said. Of a yes from before that was kept, neither.
+   * `theirs`: the ones of a client whose title or text its person corrected (own-words.mjs). Of those the agent hears who it is for, and not what it says.
    */
   async #tells(person, proposals, known) {
-    const some = proposals.filter(one => canTell(one, known)), rows = some.length ? await this.reads.context.db.query(`SELECT p.id, p.decided, a.shown FROM oiksys_proposals p JOIN oiksys_proposal_parts a ON a.proposal_id=p.id
-      WHERE p.person_id=$1 AND p.id=ANY($2) AND a.shown IS NOT NULL`, [person, some.map(({ id }) => id)]) : [], own = new Set(rows.filter(({ decided, shown }) => decided === null || JSON.parse(shown).own === true).map(({ id }) => id));
-    return new Map(changeRows({ proposals: some }, this.timeZone).map((row, n) => [some[n].id, toldOf(row, own.has(some[n].id))]));
+    const some = proposals.filter(one => canTell(one, known)), ids = [...some, ...proposals.filter(({ operation }) => ownWords(this.reads.actions.get(operation)))].map(({ id }) => id);
+    const rows = ids.length ? await this.reads.context.db.query(`SELECT p.id, p.decided, a.shown FROM oiksys_proposals p JOIN oiksys_proposal_parts a ON a.proposal_id=p.id
+      WHERE p.person_id=$1 AND p.id=ANY($2) AND a.shown IS NOT NULL`, [person, ids]) : [], said = rows.map(({ shown, ...one }) => ({ ...one, own: JSON.parse(shown).own }));
+    const own = new Set(said.filter(({ decided, own: is }) => decided === null || is === true).map(({ id }) => id)), told = changeRows({ proposals: some }, this.timeZone).map((row, n) => [some[n].id, toldOf(row, own.has(some[n].id))]);
+    return { told: new Map(told), theirs: new Set(said.filter(({ own: is }) => is === false).map(({ id }) => id)) };
   }
   /** How a change ended and what stopped it, as its page says it. `program`: how it is called when its application is not installed any more. */
   #ending({ operation, personal, program, parts }) {
@@ -134,7 +138,8 @@ export class AgentHome extends AgentLook {
       const { pathname, searchParams } = new URL(url, "http://portal"), own = this.portal[pathname] ?? fail(404, "not_found"), body = await this.turn(() => own(scope.identity, searchParams));
       if (pathname !== PROPOSALS) return body;
       for (const one of body.proposals) if (stateOf(one) !== "open") closed[stateOf(one)].push(programs.get(one.operation.split(".")[0])?.label ?? T.agentHome.program);
-      const open = body.proposals.filter(one => stateOf(one) === "open"), told = await this.#tells(given.person_id, open, scope.known);
+      const seen = body.proposals.filter(one => stateOf(one) === "open"), { told, theirs } = await this.#tells(given.person_id, seen, scope.known);
+      const open = seen.map(one => (!ofNobody(one) && theirs.has(one.id) ? { ...one, subject: null, words: undefined } : one));
       for (const one of open) names.set(one.id, { ...one, told: told.get(one.id) });
       return { proposals: open };
     };

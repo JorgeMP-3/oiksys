@@ -2,7 +2,7 @@
 // tasks in Inicio and says yes once. The portal, Tareas, its way out and an invented Plane are the real ones of an installation.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agency, APP, COPY, FINISH, grant, HAND, people, PIECE, workshop } from "../test-support/agency.mjs";
+import { agency, APP, COPY, FINISH, GIVE, grant, HAND, people, PIECE, workshop } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks, memberThere, ownerThere } from "../test-support/company-with-tasks.mjs";
 import { uuid } from "../test-support/invented-plane.mjs";
 
@@ -10,7 +10,7 @@ const start = await companyWithTasks({ after: (fn) => test.after(fn) });
 
 test("eight tasks are read whole, one yes creates each of them once, and nobody else learns of it", { timeout: 90_000 }, async (t) => {
   const { company, member, owner, a, b, c, agent, lists, decide, made, until } = await agency(t, start);
-  assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id, app, input }) => [id, app, Object.keys(input)]), [[COPY, "Tareas", ["item", "copies"]], [FINISH, "Tareas", ["tasks"]], [HAND, "Tareas", ["tasks"]]]);
+  assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id, app, input }) => [id, app, Object.keys(input)]), [[COPY, "Tareas", ["item", "copies"]], [GIVE, "Tareas", ["client", "to", "title", "due", "text", "same_title"]], [FINISH, "Tareas", ["tasks"]], [HAND, "Tareas", ["tasks"]]]);
   const asked = await company.prepare(agent, { item: PIECE, copies: [{ client: "BENÍMAR" }, { client: "Canalones Cierzo", due: "2027-02-01", replace: [{ text: "39 €", with: "45 €" }] }] });
   assert.equal(asked.status, 200, JSON.stringify(asked.body));
   assert.deepEqual({ ...asked.body, until: null }, { result: "prepared", operation: COPY, subject: "Cartel de otoño", things: 8, until: null, clients: [{ name: "Cubiertas Benimar", things: 4, without: true }, { name: "Canalones Cierzo", things: 4, without: true }] });

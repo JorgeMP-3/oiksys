@@ -32,6 +32,8 @@ export default {
   waits: (steps) => `Espera a ${and(steps)}`, left: (steps) => `Pasos sin terminar: ${and(steps)}`, more: (n) => `${n} más`, several: "Es de varias personas",
   // Before the yes to a copy. With its day and never «hoy»: a list may be read the day after it was prepared.
   copied: ({ at, made, total }, today) => `Ya se copió aquí el ${day(onDay(new Date(at)), today)} a ${hours(new Date(at))}${made < total ? `, con ${made} de sus ${total} tareas` : ""}. Si dices que sí, habrá otra copia.`,
+  // Before the yes to a new one for somebody else.
+  another: "Ya hay otra tarea abierta con ese nombre. Si dices que sí, habrá dos.",
   untitled: "Tarea sin nombre", nameless: "Persona sin nombre en Plane",
   // The rows of Inicio that are not a task.
   home: {

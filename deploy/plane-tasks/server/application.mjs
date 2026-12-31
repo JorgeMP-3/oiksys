@@ -5,7 +5,8 @@ import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { changes, FINISH, HAND } from "./changes.mjs";
 import t from "./es.mjs";
-import { pieces } from "./pieces.mjs";
+import { GIVE, giving } from "./giving.mjs";
+import { LATE, pieces } from "./pieces.mjs";
 import { LOOK, planeReader, Refused } from "./plane.mjs";
 import { waits } from "./waits.mjs";
 
@@ -29,7 +30,7 @@ const FOUND = 10, REST = 10_000;
 const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // What an agent of a person asks for, and what it prepares (docs/contracts/oiksys-proposals-v1.md): saying what would be done, doing one part, and what became of it.
 const MINE = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1", HOME = "plane-tasks.home@1", FIND = "/api/tareas/v1/buscar", COPY = "plane-tasks.copy@1", PLAN = "/api/tareas/v1/propuesta", DO = "/api/tareas/v1/aprobada", LEFT = "/api/tareas/v1/hecha";
-const PREPARED = new Set([COPY, FINISH, HAND]);
+const PREPARED = new Set([COPY, GIVE, FINISH, HAND]);
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, STATES = new Set(["not_named", "named", "connected", "refused", "ended"]);
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 const localDay = (at) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
@@ -60,6 +61,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   const flow = waits({ reader, record, kinds, now });
   const passing = changes({ reader, record, may: (person, action, place, end) => onProject(person, action, place, end), endOf: (task, states) => endOf(task, states), times: { change: times.change, after: times.after }, now });
   const making = pieces({ reader, record, outside, kinds, now, times: parts });
+  const forOthers = giving({ reader, record, making, may: (person, action, place, end) => onProject(person, action, place, end), late: LATE, times: parts, now });
 
   async function read(url, headers, signal) {
     const response = await fetch(url, { headers, signal });
@@ -299,8 +301,9 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     return new Map([...projects].filter(([client, project]) => proyectos?.[client] === project));
   }
   /** The project where they may create at this moment, or null: what they could read when the request came may have changed since. */
-  async function allowed(who, client) {
-    if (!making.ready()) return null;
+  const allowed = async (who, client) => (making.ready() ? mayCreate(who, client) : null);
+  /** The same for one task that is no piece: the company may not have said which kinds of piece it has. */
+  async function mayCreate(who, client) {
     const [creates_, reads] = await Promise.all(["crear", "leer"].map((action) => clientsFor(who.person, action, AbortSignal.timeout(WHO)))), project = creates_.proyectos?.[client];
     return project && who.projects.get(client) === project && reads.proyectos?.[client] === project ? project : null;
   }
@@ -352,7 +355,8 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const { input, ...more } = body, end = AbortSignal.timeout(READ);
     if (Object.keys(more).length) throw new Refused(422, "invalid_request");
     if (account.state !== "connected") throw new Refused(409, "no_key");
-    return passing.planned(who.operation, input, { ...changing(who, account), accounts: who.operation === HAND ? await accountsNow(who.token, end) : [], end }).catch(later);
+    const o = { ...changing(who, account), accounts: who.operation === FINISH ? [] : await accountsNow(who.token, end), end };
+    return (who.operation === GIVE ? forOthers.planned(input, { ...o, projects: who.projects }) : passing.planned(who.operation, input, o)).catch(later);
   }
   const busy = (error) => { throw error.busy ? new Refused(503, "too_many") : error; };
   /** What a part of an approved list, and the page, need to create in the name of whoever asks. */
@@ -361,8 +365,11 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   function fulfil({ id, do: copy, ...more }, who, account, since) {
     if (Object.keys(more).length || id !== who.approval.part || !copy || typeof copy !== "object") throw new Refused(422, "invalid_request");
     if (account.state !== "connected") throw new Refused(409, "no_key");
-    if (who.operation !== COPY) return inTurn(copy.item, () => passing.fulfil(id, copy, { ...changing(who, account), operation: who.operation, seal: who.approval.seal, since, accounts: () => accountsNow(who.token, AbortSignal.timeout(WHO)) }).catch(busy));
-    return inTurn(`${who.person} ${id}`, () => making.fulfil(id, copy, { ...creating(who, account, since), seal: who.approval.seal, list: who.approval.id }).catch(busy));
+    const accounts = () => accountsNow(who.token, AbortSignal.timeout(WHO)), { seal, client, project, id: list } = who.approval;
+    // Two people who ask at once for the same one make one: in a project they go one after another.
+    if (who.operation === GIVE) return inTurn("give " + project, () => forOthers.fulfil(id, { ...creating(who, account, since), may: (one) => mayCreate(who, one), client, project, seal, list, accounts }).catch(busy));
+    if (who.operation !== COPY) return inTurn(copy.item, () => passing.fulfil(id, copy, { ...changing(who, account), operation: who.operation, seal, since, accounts }).catch(busy));
+    return inTurn(`${who.person} ${id}`, () => making.fulfil(id, copy, { ...creating(who, account, since), seal, list }).catch(busy));
   }
   function make(body, who, account, since) {
     if (account.state !== "connected") throw new Refused(409, "no_key");
@@ -424,7 +431,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       if (pass.canal === "agent" && !good(pass, asks)) throw new Refused(403, "forbidden");
       if (pass.canal === "approved") {
         // What is written down here of its own part, for the portal. Nothing leaves, and nobody has to have any permission left.
-        if (asks === `GET ${LEFT}?id=${pass.approved_part}`) { if (!record) throw new Refused(503, "unavailable"); return json(200, { items: (pass.operation === COPY ? making : record).became(pass.sub, pass.approved_part) }); }
+        if (asks === `GET ${LEFT}?id=${pass.approved_part}`) { if (!record) throw new Refused(503, "unavailable"); return json(200, { items: ([COPY, GIVE].includes(pass.operation) ? making : record).became(pass.sub, pass.approved_part) }); }
         if (asks !== "POST " + DO) throw new Refused(403, "forbidden");
       }
       if (url.pathname.startsWith("/api/")) {

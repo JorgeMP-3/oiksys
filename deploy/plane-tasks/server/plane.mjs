@@ -185,10 +185,10 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
     } catch (error) { throw refusal(error); }
   }
   /**
-   * The names of the open steps of each piece of a project, whoever has them, in the order in which they were made. Plane gives what is open first,
-   * so nothing is asked for after a closed one. If something moved from one page to another while it was read, it is read again.
+   * The open tasks of a project, whoever has them, in the order in which they were made. Plane gives what is open first, so nothing is asked for
+   * after a closed one. If something moved from one page to another while it was read, it is read again.
    */
-  async function unfinished({ project, ask, end }) {
+  async function open({ project, ask, end }) {
     async function read() {
       const found = new Map(), counts = new Set();
       for (let n = 0, rows = 0; n < MOST; n++) {
@@ -201,10 +201,14 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       return missing("unread");
     }
     try {
-      const steps = new Map();
-      for (const one of (await read() ?? await read() ?? missing("unread")).sort((a, b) => a.sequence_id - b.sequence_id)) if (one.parent && !CLOSED.has(one.state?.group)) steps.set(one.parent, [...steps.get(one.parent) ?? [], String(one.name ?? "").trim()]);
-      return steps;
+      return (await read() ?? await read() ?? missing("unread")).filter(({ state }) => !CLOSED.has(state?.group)).sort((a, b) => a.sequence_id - b.sequence_id).map(({ id, name, parent }) => ({ id, name: String(name ?? "").trim(), parent }));
     } catch (error) { throw refusal(error); }
+  }
+  /** The names of the open steps of each piece of a project. */
+  async function unfinished(where) {
+    const steps = new Map();
+    for (const { name, parent } of await open(where)) if (parent) steps.set(parent, [...steps.get(parent) ?? [], name]);
+    return steps;
   }
   /** Who may have a task of a project in Plane, by account, with the name that is seen there and the whole one. Plane also lists who is no longer in it, with `is_active`. */
   async function members({ project, ask, end }) {
@@ -321,5 +325,5 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   }
   /** What this person had read of a project is no longer so. Of the others nothing is touched: nobody has asked yet whether this one may change anything. */
   function forget(who, project) { const key = keyOf(who, project); kept.delete(key); forgotten.set(key, {}); }
-  return { list, one, current, endings, unfinished, members, labels, piece, steps, find, create, called, ended, marks, assigned, assign, change, forget };
+  return { list, one, current, endings, open, unfinished, members, labels, piece, steps, find, create, called, ended, marks, assigned, assign, change, forget };
 }

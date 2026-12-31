@@ -40,6 +40,12 @@
 /* The text of the piece, whole, and what is not the same for another client as what is seen first in it. */
 .ok-changes-text { margin: 0; padding-top: 0.875rem; border-top: 1px solid var(--ok-line); font-size: 1rem; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
 .ok-changes-text .ok-apart { font-size: 1.25em; font-weight: 800; letter-spacing: -0.02em; text-underline-offset: 0.16em; }
+/* What its person can correct before the yes: the title at the size of a title, and each box grows with what is written in it. */
+.ok-changes-words { display: grid; gap: 1rem; padding-top: 0.875rem; border-top: 1px solid var(--ok-line); }
+.ok-changes-words > .ok-alert { margin: 0; }
+.ok-work .ok-changes-words .ok-field { color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok-work .ok-changes-words textarea.ok-input { field-sizing: content; width: 100%; min-height: 4.5rem; max-height: none; font-size: 1rem; line-height: 1.42; }
+.ok-work .ok-changes-words textarea.ok-input.is-line { min-height: 0; resize: none; font-size: 1.1875rem; font-weight: 650; line-height: 1.25; }
 .ok-changes-left { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.875rem; padding-top: 0.75rem; color: var(--ok-fg-2); font-size: 1rem; line-height: 1.35; }
 .ok-changes-left h4 { margin: 0; color: var(--ok-fg); font: 700 1rem / 1.35 var(--ok-font); }
 .ok-changes-left ul { margin: 0; padding: 0; list-style: none; }
@@ -71,6 +77,8 @@
   @keyframes ok-changes-over { from, to { background: var(--foot); } }
   @keyframes ok-changes-more { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
 }
+/* Why nothing was done stays with the buttons: over them, in a low window, it would be in the shade of the foot. */
+.ok-changes-foot > .ok-problem { flex: 1 0 100%; margin: 0; font-size: 1rem; opacity: 1; }
 .ok-changes-do { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .ok-changes-foot > p { flex: 1 1 18rem; margin: 0; font-size: 1rem; line-height: 1.35; opacity: 0.88; text-wrap: balance; }
 .ok-work .ok-changes-do .ok-btn { gap: 0.75rem; min-height: 3.125rem; padding: 0.625rem 1.25rem; border: 1.5px solid color-mix(in srgb, var(--on-lead) 80%, transparent); background: transparent; color: var(--on-lead); font-size: 1.0625rem; font-weight: 650; }
