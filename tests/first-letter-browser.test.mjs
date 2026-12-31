@@ -65,6 +65,22 @@ test("a new letter says the whole address and who it is, and leaves with the sub
       for (const [width, height] of [...SIZES, [390, 844]]) { await other.setViewportSize({ width, height }); await other.waitForTimeout(100); await check(`${width}, without field-sizing`); if (shots) await other.screenshot({ path: `${shots}/letter-old-${width}.png` }); }
     });
     await page.setViewportSize({ width: 1440, height: 900 });
+    // A letter of six lines is read whole over its yes. A longer one goes on under it, and its edge says so until its end is in sight.
+    const under = () => text.evaluate(box => Math.round(box.getBoundingClientRect().bottom - document.querySelector(".ok-change-foot").getBoundingClientRect().top)), shade = () => page.locator(".ok-change-foot").evaluate(foot => Number(getComputedStyle(foot, "::before").opacity));
+    await subject.fill("Las fotos del obrador");
+    await text.fill("Hola, Inés:\n\nLas fotos del obrador ya están reveladas. Te las enseñamos el jueves 7 de enero.\n\nAntes de subir nada a la web, dinos cuáles quieres que aparezcan.\n\nPerdona la confusión de ayer.\n\nUn saludo,\nAgencia Tejado");
+    await picture("six-lines");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    assert.ok(await under() <= 0, "the end of the letter is under its yes");
+    assert.equal(await shade(), 0);
+    await text.fill("Una línea de la carta. ".repeat(80).trim());
+    assert.ok(await under() > 0);
+    assert.equal(await shade(), 1, "nothing says that the letter goes on");
+    await picture("goes-on");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator(".ok-lead.is-whole").evaluate(lead => lead.scrollTo(0, lead.scrollHeight));
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".ok-change-foot"), "::before").opacity === "0");
+    assert.ok(await under() <= 0);
     await subject.press("Enter");
     await subject.fill("Fotos: viernes 8\na las diez");
     assert.deepEqual([await subject.inputValue(), smtp.received.length], ["Fotos: viernes 8 a las diez", 0]);
