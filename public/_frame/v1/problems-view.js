@@ -103,13 +103,12 @@ export function problemViews({ problems, me, administers, reach, ui }) {
     const own = problems.state().form, { from } = problems;
     if (!own) return nothing;
     const say = own.kind === "tool" ? { ...f, ...T.toolForm } : f, missing = own.problem === "missing", also = [from.page, from.device].filter(Boolean).join(" · ");
-    const names = reach();
     return html`<form class="ok-fill ok-tell" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); problems.submit(); }}>
-      <p class="ok-tell-who">${names?.length === 1 ? ui.portrait({ name: names[0] }) : nothing}${goes()}</p>
       <label><span>${say.title}</span><input type="text" maxlength=${LIMITS.title} autocomplete="off" enterkeyhint="next" placeholder=${say.titleHint} .value=${own.title} ?readonly=${own.sending} @input=${(event) => problems.write({ title: event.target.value })} aria-invalid=${missing ? "true" : nothing} aria-describedby=${own.problem ? "ok-tell-problem" : nothing}></label>
       <label><span>${say.body}</span><textarea rows="3" maxlength=${LIMITS.text} placeholder=${say.bodyHint} .value=${own.text} ?readonly=${own.sending} @paste=${pasted("form")} @input=${(event) => problems.write({ text: event.target.value })}></textarea></label>
       ${also ? html`<label class="ok-pick ok-also"><input type="checkbox" .checked=${own.about} ?disabled=${own.sending} @change=${(event) => problems.write({ about: event.target.checked })}><span>${t.also}<small>${also}</small></span></label>` : nothing}
       ${own.problem ? problemLine(missing ? say.missing : why(own.problem), nothing, "ok-tell-problem") : nothing}
+      ${own.kind === "tool" ? html`<p class="ok-quiet">${goes()}</p>` : nothing}
       <div class="ok-ask-end ok-ask-report">
         ${button({ label: own.sending ? t.sending : f.send, type: "submit", variant: "primary", disabled: own.sending || own.drawing })}
         ${pictureField("form", own)}
@@ -120,5 +119,5 @@ export function problemViews({ problems, me, administers, reach, ui }) {
   }
   /** What has just been done, or was not, in the line that says it. */
   const said = (done) => ({ name: (done.problem ? t.asked : t.done)[done.action], problem: done.problem && wrong({ action: done.action, ...done.problem }), more: done.action === "tell" && !done.problem && reach()?.length !== 0 ? t.sent : "" });
-  return { list, page, form, said };
+  return { list, page, form, said, goes };
 }

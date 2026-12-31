@@ -24,6 +24,8 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
         await mate.locator("[data-ok-who]:visible summary").click();
         await mate.getByRole("link", { name: /^Contar un problema/ }).click();
         await box(mate).getByLabel("Qué ha pasado").fill(TITLE);
+        await box(mate).getByText("Le llega a Lucía Roble. No sale de OikSys.").waitFor();
+        assert.equal(await box(mate).locator(".ok-ask-heading .ok-face").textContent(), "LR");
         assert.match(await box(mate).locator(".ok-also small").innerText(), /^Clientes · (Chrome|Safari) \d+/, "what is sent besides, as it is sent");
         await box(mate).locator('input[type="file"]').setInputFiles({ name: "capture.png", mimeType: "image/png", buffer: png({ width: 5000, height: 1000 }) });
         await box(mate).getByRole("img", { name: "La captura que se enviará" }).waitFor();
@@ -35,8 +37,10 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
 
         await as(t, "dueno", async ({ page: boss }) => {
           await row(boss).getByText("Lo cuenta").waitFor();
+          await boss.route("**/api/bff/v1/people?ids=*", (route) => route.abort());
           await go(boss, `${PROBLEMS}&abrir=${id}`);
           await boss.locator(".ok-said-picture img").evaluate((image) => image.decode());
+          assert.ok(await boss.locator(".ok-said[data-waits] .ok-face").textContent(), "the author keeps initials if photos are down");
           const [wide, tall] = await boss.locator(".ok-said-picture img").evaluate((image) => [image.naturalWidth, image.naturalHeight]);
           assert.ok(wide > 3500 && wide * tall <= 2_560_000 && Math.abs(wide / tall - 5) < 0.02, `drawn again, only as much smaller as it has to be: ${wide} × ${tall}`);
           await boss.getByLabel(/^Contestar a /).fill("Ya se puede.");

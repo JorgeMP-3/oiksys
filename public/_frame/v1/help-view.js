@@ -24,6 +24,11 @@ export function mountHelp(place, { help, problems, portraits, about, news, data,
   const contact = document.querySelector("[data-ok-help-contact]");
   let question = null, adding = null, unanswered = "";
   const portrait = (person) => person?.name ? face(portraits.of(person)) : nothing;
+  // The list of administrators only gives names, so nobody is identified by matching a name to a photo.
+  const recipient = () => {
+    const names = reach();
+    return names?.length === 1 ? face({ name: names[0] }, "l") : nothing;
+  };
   const go = (change, how) => help.go(change, how), nowhere = { abrir: null };
   const at = (change) => addressOf(location.search, change) || location.pathname;
   const pageOf = (to) => { const [name, query] = to.split("?"); return /^(\/|https?:)/.test(to) ? to : pages[name] + (query ? "?" + query : ""); };
@@ -137,7 +142,7 @@ export function mountHelp(place, { help, problems, portraits, about, news, data,
     const marks = T.answers[id]?.[4]?.marks ?? [];
     const list = guide.steps.map((step, index) => {
       const mark = marks[index - (guide.steps.length - marks.length)];
-      return html`<li>${mark ? html`<span class="ok-step-mark">${mark === "agent" ? agentFace(portraits.of(data.person)) : mark === "person" ? portrait(data.person) : icon(mark)}</span>` : nothing}<span>${step}</span></li>`;
+      return html`<li>${mark ? html`<span class="ok-step-mark">${mark === "agent" ? agentFace(data.person) : mark === "person" ? face(data.person) : icon(mark)}</span>` : nothing}<span>${step}</span></li>`;
     });
     const barred = TOLD.includes(id) && able() === false;
     return panel({ kind: own.name, sign: "guides", title: guide.title, does: guide.open || guide.href || TOLD.includes(id) ? does : nothing }, html`
@@ -245,8 +250,7 @@ export function mountHelp(place, { help, problems, portraits, about, news, data,
     // Choosing whom to add is of who administers: the names go with the rest of it.
     if (adding && help.administers() !== "ready") adding.close();
     unanswered = "";
-    const names = reach();
-    render(who() === null ? nothing : html`${names?.length === 1 ? face({ name: names[0] }) : nothing}<p><b>${T.ask}</b> <span>${whom(T.askWho)}</span></p>`, contact);
+    render(who() === null ? nothing : html`${recipient()}<p><b>${T.ask}</b> <span>${whom(T.askWho)}</span></p>`, contact);
     render(html`<div class="ok-split is-help" data-view=${view} ?data-side=${Boolean(open)}>
       <section class="ok-list-area" aria-label=${T.views[view]} aria-busy=${(view === "guides" ? waits() : view === "problems" && (listed === "loading" || (state.me?.admin && !state.admin && !state.adminDown))) ? "true" : nothing} @keydown=${walk}>${view === "guides" ? guidesList(state) : view === "news" ? newsList(state) : own ? own.list() : problemsList(state)}</section>
       ${keyed(key, open ? opened(state) : nothing)}
@@ -260,7 +264,12 @@ export function mountHelp(place, { help, problems, portraits, about, news, data,
     Object.assign(seen, { open, focus });
     if (telling) {
       if (question) question.draw();
-      else { const mine = question = ask({ title: telling.kind === "tool" ? T.toolForm.open : T.tell, text: telling.kind === "tool" ? T.toolForm.text : own ? "" : T.formText, body: own?.form ?? form, closed: () => { if (question === mine) (problems ?? help).closeForm(); } }); }
+      else {
+        const tool = telling.kind === "tool";
+        const mine = question = ask({ title: tool ? T.toolForm.open : T.tell, portrait: own && !tool ? recipient : undefined,
+          text: tool ? T.toolForm.text : own?.goes ?? T.formText, body: own?.form ?? form,
+          closed: () => { if (question === mine) (problems ?? help).closeForm(); } });
+      }
       // What is said of a picture is not put right in the title.
       if (telling.problem && telling.problem !== seen.problem && (!own || telling.problem === "missing")) document.querySelector(".ok-ask input")?.focus();
     }
