@@ -301,7 +301,7 @@ can still be finished. A term has only its day (`due`), without `time`.
 ##### What an application finds
 
 The search of the portal asks each application with `interfaz.busqueda` for what somebody looks for, whether it waits for them or not:
-an appointment of next month, a piece that was approved in autumn. A GET with the words, in any order:
+an appointment of next month, a piece that was approved in autumn. A GET with [the words that count](oiksys-busqueda-v1.md#the-words), a plural without its ending, in any order:
 
 `/api/campanas/v1/buscar?word=cartel&word=lumbre+cl_a…+cl_b…`
 
@@ -320,7 +320,7 @@ an appointment of next month, a piece that was approved in autumn. A GET with th
   [the pieces of a client](#the-pieces-of-a-client), and what [an item can show](#what-an-item-can-show). With one that is not right the answer is not believed, and
   the search says that it could not look there. It opens with `?item=<id>`.
 - One that waits for this person comes as its row of Inicio, with `person`, `asks` and [its answers](#answering-a-row-of-an-application), so that it says the same in both places.
-- They come in the order in which they are shown, 10 at most. The page puts first the ones that have every word in the title, and draws 6. `more`: there are others.
+- They come in the order in which they are shown, 10 at most. The page puts first the ones that have every word as it was written, those in the title before, and draws 6. `more`: there are others.
 - `incomplete: true`, only if a part of what the application looks through could not be read: what came is good, and the page says that it was read by halves. With nothing read, it is a failure.
 - **It answers at once, or it is left out.** The page asks 200 ms after the last key, and gives five seconds. A slow one does not hold the others back. An application whose data is
   in another program does not ask that program for each search: it looks through what it already has, or does not declare this.

@@ -1,6 +1,6 @@
 // OikSys frame v1 · Ayuda, without the DOM: which answers are for this person, what a search leaves, and what an old
 // address meant. The problems keep the rules of the module `issues` (issues-model.js).
-import { fold } from "./search-model.js";
+import { fold, has as within, wordsOf } from "./search-words.js";
 import T from "./es-help.js";
 
 export const VIEWS = { guides: null, problems: "problemas", news: "novedades" };
@@ -72,10 +72,10 @@ export function guidesFor(about, has, names = {}) {
     .map((id) => ({ id, name: groups[id], items: [...own, ...about.guides].filter((guide) => guide.group === id) })).filter((group) => group.items.length);
 }
 const OWN = Object.keys(T.groups);
-/** Those whose words, as `said` tells them, have all the ones asked for, whatever the accents and the case. */
+/** Those whose words, as `said` tells them, have all the ones asked for that count (search-words.js), whatever the accents and the case. */
 export function having(items, text, said) {
-  const words = fold(text).split(/\s+/).filter(Boolean);
-  return items.filter((item) => { const own = fold(said(item)); return words.every((word) => own.includes(word)); });
+  const words = wordsOf(text);
+  return items.filter((item) => { const own = fold(said(item)); return words.every((word) => within(own, word)); });
 }
 /** What is left with the words asked and the kind of the address. «nexo» was the kind of the guides of OikSys itself. */
 export function matching(groups, text, kind) {

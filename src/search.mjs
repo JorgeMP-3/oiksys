@@ -7,21 +7,21 @@ import { photosOf } from './photos.mjs';
 import { UNSEEN } from './characters.mjs';
 import { clientPageOf } from '../public/_frame/v1/client-id.js';
 import PAGES from '../public/_frame/v1/pages.js';
+import { fold, formsOf, has, orderOf, wordsOf, writtenOf } from '../public/_frame/v1/search-words.js';
 
 export const SEARCH_LIMIT = 10;
 export const SEARCH_TIMEOUT_MS = 1000;
 export const SEARCH_SOURCES = ['clientes', 'contactos', 'herramientas', 'respuestas', 'personas'];
 
-const fold = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const wordsOf = query => fold(query.replace(UNSEEN, '')).split(/\s+/).filter(Boolean);
+const read = query => query.replace(UNSEEN, '');
 const digitsOf = text => text.replace(/[^0-9]/g, '').replace(/^00(?=[1-9])/, '');
 /** The digits of what is written only with digits and the signs of a telephone, or null. All together: `600 000 000` is one number, not three. */
 const numberIn = query => /^[\d\s+().\/\p{Pd}\p{Cf}]+$/u.test(query) && digitsOf(query).length > 1 ? digitsOf(query) : null;
 /** The same telephone, or a part of it, with the prefix of the country (three digits at most) in one of the two, in both or in none. */
 const sameNumber = (asked, kept) => kept.includes(asked) || (kept.length > 6 && asked.length - kept.length <= 3 && asked.endsWith(kept));
-const matches = (words, text) => words.length > 0 && words.every(word => text.includes(word));
-// What is called so goes before what only says it: of many, those are the ones that are left.
-const byName = (words, found, name) => found.map(one => ({one, named:matches(words, fold(name(one)))})).sort((a, b) => b.named - a.named).map(({one}) => one);
+const matches = (words, text) => words.length > 0 && words.every(word => has(text, word));
+// What is called so goes before what only says it: of many, those are the ones that are left. `said`: all that is looked at of each one.
+const inOrder = (query, all, said) => { const order = orderOf(read(query)); return all.map(one => ({one, by:order(fold(one.name), fold(said(one)))})).sort((a, b) => b.by - a.by).map(({one}) => one); };
 const sentences = new Intl.Segmenter('es', {granularity:'sentence'});
 const letters = new Intl.Segmenter('es', {granularity:'grapheme'});
 
@@ -32,7 +32,7 @@ const variants = { a:'áÁ', e:'éÉ', i:'íÍ', o:'óÓ', u:'úÚüÜ', n:'ñÑ
 const other = String.raw`[^\u0001-\u007f\u00a0-\u00bf\u2002-\u206f\u20a0-\u20cf\U0001f000-\U0001faff${Object.values(variants).join('')}]`;
 const literal = c => variants[c] ? `[${c}${variants[c]}]` : '\\U' + c.codePointAt(0).toString(16).padStart(8, '0');
 function candidates(words) {
-  return words.toSorted((a, b) => b.length - a.length).slice(0, 2).map(word => other + '|' + Array.from(word, literal).join(''));
+  return words.toSorted((a, b) => b.length - a.length).slice(0, 2).map(word => [other, ...formsOf(word).map(form => Array.from(form, literal).join(''))].join('|'));
 }
 
 // Positions in the original text, including accents written as a separate character.
@@ -52,20 +52,27 @@ function passage(text, offset, length) {
   return {excerpt:(left > index ? '…' : '') + line + (right < stop ? '…' : ''), start, end};
 }
 
+/** Where a word is in a text, and how long: with the ending of its plural, that is not looked for. */
+function placeOf(text, word) {
+  const [at, form] = formsOf(word).map(one => [text.indexOf(one), one]).filter(([one]) => one >= 0).sort(([a], [b]) => a - b)[0];
+  return [at, form.length + (/^e?s(?![\p{L}\p{N}])/u.exec(text.slice(at + form.length, at + form.length + 3))?.[0].length ?? 0)];
+}
+
 function answer(row, words, previous) {
   const {id, client_id: client, name} = row;
   const [version, title, text] = previous ? [row.k_version, row.k_title, row.k_body] : [row.version, row.title, row.body];
   const body = fold(text), heading = fold(title);
   if (!matches(words, heading + ' ' + body)) return null;
-  const word = words.find(one => !heading.includes(one)) ?? words.find(one => body.includes(one));
-  const {excerpt, start, end} = passage(text, word ? body.indexOf(word) : 0, word?.length ?? 0);
+  const word = words.find(one => !has(heading, one)) ?? words.find(one => has(body, one));
+  const {excerpt, start, end} = passage(text, ...(word ? placeOf(body, word) : [0, 0]));
   const url = clientPageOf(client, PAGES.clients, {id, version});
   if (!url) return null;
   return {tipo:'respuesta', id, titulo:`${name} · ${title}`, asunto:title, contexto:excerpt, cliente:ofClient(client, name, row), ...(previous ? {anterior:true} : {}),
     url:word ? `${url}&desde=${start}&hasta=${end}` : url};
 }
 
-async function answers(context, identity, words, deadline, texts) {
+async function answers(context, identity, query, deadline, texts) {
+  const words = wordsOf(read(query));
   if (identity.is_guest !== false || !words.length) return [];
   const results = [];
   await context.searchable(identity.id, candidates(words), deadline, row => {
@@ -73,7 +80,7 @@ async function answers(context, identity, words, deadline, texts) {
     const found = answer(row, words, false) ?? (row.k_body && answer(row, words, true));
     if (found) results.push(found);
     return results.length > SEARCH_LIMIT;
-  }, texts);
+  }, texts, candidates(writtenOf(read(query))));
   return results;
 }
 
@@ -113,27 +120,27 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
   const ofSomebody = ({identity, session}) => identity.is_guest === false && session?.tokens?.provider !== 'sonda';
   return [
     { fuente: 'clientes', capability: 'bff.my-clients@1', search: asking => permissions.snapshot(async tx => {
-      const {identity, query, named} = asking, words = wordsOf(query), clients = await theirs(asking, tx), cards = await cardsOf(tx, clients);
+      const {identity, query, named} = asking, words = wordsOf(read(query)), clients = await theirs(asking, tx), cards = await cardsOf(tx, clients);
       const ads = SERVICES.plane ? await withAds(permissions, identity.id, tx) : new Set();
-      const said = client => (named ? '' : cards.get(client.id)?.line ?? '');
-      return byName(words, clients.filter(c => matches(words, fold(c.name + ' ' + said(c)))), c => c.name).map(c =>
+      const said = client => (named ? '' : cards.get(client.id)?.line ?? ''), whole = client => client.name + ' ' + said(client);
+      return inOrder(query, clients.filter(c => matches(words, fold(whole(c)))), whole).map(c =>
         ({tipo:'cliente', id:c.id, titulo:c.name, ...(said(c) ? {contexto:said(c)} : {}), cliente:ofClient(c.id, c.name, cards.get(c.id)),
           url:`${ads.has(c.id) ? '/anuncios/' : '/next/clientes/'}?cliente=${encodeURIComponent(c.id)}`}));
     })},
     // Who to call at a client. Whoever sees the client sees its card, by the same rule (docs/contracts/oiksys-client-card-v1.md).
     { fuente: 'contactos', capability: null, search: async asking => ofSomebody(asking) ? permissions.snapshot(async tx => {
-      const {query, only} = asking, words = wordsOf(query), number = numberIn(query);
+      const {query, only} = asking, words = wordsOf(read(query)), number = numberIn(query);
       const clients = new Map((await theirs(asking, tx)).map(client => [client.id, client]));
       const rows = await tx.query('SELECT id, version, client_id, name, role, phone, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY lower(name), id', [[...clients.keys()]]);
-      const found = byName(words, rows.filter(({client_id, name, role, phone, email}) =>
-        (number && phone && sameNumber(number, digitsOf(phone))) || matches(words, fold([name, role, clients.get(client_id).name, ...(number ? [] : [phone, phone?.replace(/[^0-9]/g, '')]), email].filter(Boolean).join(' ')))), row => row.name).slice(0, SEARCH_LIMIT + 1);
+      const said = ({client_id, name, role, phone, email}) => [name, role, clients.get(client_id).name, ...(number ? [] : [phone, phone?.replace(/[^0-9]/g, '')]), email].filter(Boolean).join(' ');
+      const found = inOrder(query, rows.filter(row => (number && row.phone && sameNumber(number, digitsOf(row.phone))) || matches(words, fold(said(row)))), said).slice(0, SEARCH_LIMIT + 1);
       const cards = await cardsOf(tx, found.map(({client_id}) => ({id:client_id})));
       return found.map(({id, version, client_id, name, role, phone}) => ({tipo:'contacto', id, ...(only ? {version} : {}), titulo:name, ...(role ? {contexto:role} : {}), ...(phone ? {telefono:phone} : {}),
         cliente:ofClient(client_id, clients.get(client_id).name, cards.get(client_id)), url:`${PAGES.clients}?cliente=${encodeURIComponent(client_id)}&contacto=${id}`}));
     }) : [] },
     { fuente: 'herramientas', capability: null, search: async ({identity, session, query, usable}) => {
       if (!tools) return [];
-      const results = [], words = wordsOf(query);
+      const results = [], words = wordsOf(read(query));
       for (const tool of await tools.published()) {
         if (session.tokens.provider === 'sonda' && tool.id !== session.tokens.toolId || usable && !usable.has(tool.id)) continue;
         if (await mayUse(identity, tool, toolPermissionOverride) && matches(words, fold(tool.titulo)))
@@ -142,10 +149,10 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
       return results;
     }},
     { fuente: 'respuestas', capability: null, search: ({identity, query, texts}, deadline = performance.now() + SEARCH_TIMEOUT_MS) =>
-      answers(context, identity, wordsOf(query), deadline, texts) },
+      answers(context, identity, query, deadline, texts) },
     // Whoever administers has the whole team in Administración, also who has no access any more. The rest already read who administers, wherever they lack a permission, and nobody else.
     { fuente: 'personas', capability: null, search: async asking => ofSomebody(asking) ? permissions.snapshot(async tx => {
-      const {roles} = permissions, words = wordsOf(asking.query), all = asking.identity.can_manage_roles === true;
+      const {roles} = permissions, words = wordsOf(read(asking.query)), all = asking.identity.can_manage_roles === true;
       const team = await teamNow(tx, roles.membership, roles, {out:all});
       // The same names that they read there, and neither an identifier nor a photo, whose address has it.
       if (!all) return toAsk(team, roles, asking.identity).filter(({name}) => matches(words, fold(name))).map(({name}) => ({tipo:'persona', titulo:name, administra:true, url:`${PAGES.guias}?abrir=falta`}));

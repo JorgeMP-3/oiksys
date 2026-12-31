@@ -203,6 +203,7 @@ test("the bar has the button of the search, hidden, and beside it the layer with
   for (const attr of ['role="combobox"', 'aria-expanded="false"', 'aria-controls="ok-search-list"', 'aria-autocomplete="list"', `placeholder="${T.ask}"`, `aria-label="${T.hint}"`, 'maxlength="100"']) assert.ok(input.includes(attr), attr);
   assert.match(top, /<div class="ok-search-list" role="listbox" id="ok-search-list"/);
   assert.match(top, /<p class="ok-search-note" role="status" data-ok-search-note><\/p>/);
+  assert.match(top, /<p class="ok-search-note" role="status" data-ok-search-lead><\/p>\s*<div class="ok-search-list"/, "what is said before the results goes before them");
   assert.doesNotMatch(top, /\sstyle=|<style|\son[a-z]+=|<script/i);
 });
 
@@ -399,6 +400,57 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.equal(page.ended(), null);
     await ask("sur", (request) => request.answer(401, { error: { code: "invalid_token" } }));
     assert.deepEqual([page.ended(), page.box.isConnected], [signIn(), false]);
+  });
+
+  await t.test("a whole question that nothing answers is looked for once more, with the word that says most, and it is said before the results", async () => {
+    const page = await started({ search: true }, { use: true }), lead = page.box.querySelector("[data-ok-search-lead]"), last = () => decodeURIComponent(page.asked.at(-1).url.split("q=")[1]);
+    const ask = async (text) => { page.type(text); t.mock.timers.tick(200); return page.asked.length; }, says = async (...body) => { page.asked.at(-1).answer(200, answer(...body)); await settled(); };
+    const QUESTION = "qué zapatos le gustan a zutano", SAID = T.fewer.replace("{word}", "zapatos");
+    let count = await ask(QUESTION);
+    assert.equal(last(), QUESTION);
+    // Enter waits for what was asked for, and not for this.
+    page.input.fire("keydown", { key: "Enter" });
+    await says([], []);
+    assert.deepEqual([page.asked.length, last(), page.note.textContent, lead.textContent, page.list.getAttribute("aria-busy")], [count + 1, "zapatos", T.searching, "", "true"]);
+    await says([client("a", "Zapatos Sur")], []);
+    assert.deepEqual([page.said(), lead.textContent, page.note.textContent, page.went, page.list.hasAttribute("aria-busy")], [["Zapatos Sur | Cliente"], SAID, T.one, [], false]);
+    page.input.fire("keydown", { key: "Enter" });
+    assert.deepEqual(page.went, ["/anuncios/?cliente=a"]);
+    // Another key takes the line away, and what is there stays meanwhile.
+    page.type(QUESTION + "s");
+    assert.deepEqual([lead.textContent, page.options().length], ["", 1]);
+    // Nor with that word is there anything: it says so once, and offers it to Ayuda.
+    count = await ask(QUESTION);
+    await says([], []);
+    await says([], []);
+    assert.deepEqual([page.asked.length, page.said(), lead.textContent, page.note.textContent], [count + 1, [OFFER("zapatos")], "", T.empty]);
+    t.mock.timers.tick(60_000);
+    assert.equal(page.asked.length, count + 1);
+    // Somebody could not look: nobody knows that there is nothing, and nothing else is asked. Nor with one word that counts, nor when there is something.
+    for (const [text, ...body] of [[QUESTION, [], [], ["ok", "error"]], ["los zapatos", [], []], ["zapatos zutano", [client("a", "Sur")], []]]) {
+      count = await ask(text);
+      await says(...body);
+      assert.deepEqual([page.asked.length, lead.textContent], [count, ""], text);
+    }
+    // Too many searches: the second look is not asked again.
+    count = await ask(QUESTION);
+    await says([], []);
+    page.asked.at(-1).answer(429, { error: { code: "rate_limited" } });
+    await settled();
+    t.mock.timers.tick(5000);
+    assert.deepEqual([page.asked.length, page.note.textContent], [count + 1, T.busy]);
+    // Another text while it looks: its answer is not shown. And closed, nothing is left.
+    count = await ask(QUESTION);
+    await says([], []);
+    const second = page.asked.at(-1);
+    second.deaf = true;
+    page.type("sur");
+    assert.equal(second.signal.aborted, true);
+    second.answer(200, answer([client("a", "Zapatos Sur")], []));
+    await settled();
+    assert.deepEqual([page.asked.length, lead.textContent], [count + 1, ""]);
+    page.layer.close();
+    assert.deepEqual([page.options().length, lead.textContent, page.note.textContent], [0, "", ""]);
   });
 
   await t.test("keyboard: the first is in hand, ↓ and ↑ move, Enter goes; closing takes back what was being asked and gives the focus back", async () => {

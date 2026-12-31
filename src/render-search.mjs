@@ -16,6 +16,7 @@ ${LENS}
 <button class="ok-btn is-quiet is-icon ok-search-close" type="button" data-ok-search-close>${CLOSE}<span class="ok-sr">${esc(t.close)}</span></button>
 </div>
 <div class="ok-search-panel" data-ok-search-panel>
+<p class="ok-search-note" role="status" data-ok-search-lead></p>
 <div class="ok-search-list" role="listbox" id="ok-search-list" aria-label="${esc(t.results)}" data-ok-search-list></div>
 <p class="ok-search-note" role="status" data-ok-search-note></p>
 </div>

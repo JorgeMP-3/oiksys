@@ -3,7 +3,7 @@
 // (help-model.js). No DOM here but the reading of that page.
 import { guidesFor, hasOf, having, saidBy } from "./help-model.js";
 import { ask } from "./session.js";
-import { fold } from "./search-model.js";
+import { fold, orderOf } from "./search-words.js";
 import W from "./es-work.js";
 import H from "./es-help.js";
 
@@ -23,8 +23,8 @@ export function answersOf(about, data, session) {
 }
 /** The ones a text names: by their title, their line or the other words they have, never by a step. A title goes first. */
 export function answersFor(answers, text) {
-  const found = having(answers, text, ({ title, about, also }) => [title, about, also].join(" ")), named = new Set(having(found, text, ({ title }) => title));
-  return [...found.filter((one) => named.has(one)), ...found.filter((one) => !named.has(one))].slice(0, FEW);
+  const said = ({ title, about, also }) => [title, about, also].join(" "), order = orderOf(text), by = (one) => order(fold(one.title), fold(said(one)));
+  return having(answers, text, said).sort((a, b) => by(b) - by(a)).slice(0, FEW);
 }
 /**
  * @param {{ data: object, session: () => Promise<object>, page: string, changed: () => unknown, get?: typeof ask }} o  page: the address of Ayuda; changed: it has answered
