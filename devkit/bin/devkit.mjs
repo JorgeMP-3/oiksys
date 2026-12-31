@@ -4,6 +4,7 @@ import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeF
 import path from "node:path";
 import { ADMINISTRATOR, installedModules } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
+import { CLIENT_LIST } from "../modules/catalogue.mjs";
 import { check } from "../check/check.mjs";
 import { start } from "../simulator/server.mjs";
 import { environment, run } from "./environment.mjs";
@@ -62,7 +63,7 @@ function create(args) {
     const file = path.join(destination, "oiksys-modulo.json");
     const manifest = JSON.parse(readFileSync(file, "utf8"));
     manifest.datos_propios.alcance = scope;
-    if (scope === "cliente") manifest.datos_propios.clientes_de = "anuncios";
+    if (scope === "cliente") manifest.datos_propios.clientes_de = CLIENT_LIST;
     writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
   }
   prepare(destination);

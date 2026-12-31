@@ -735,6 +735,11 @@ test('the identity of a tool with an API of its own is bound to a published UUID
   res = await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': token });
   const snapshot = await res.json(); assert.equal(res.status, 200); assert.equal(scope, 'crm');
   assert.deepEqual(snapshot.clients, []); assert.deepEqual(snapshot.clientes, [{ id: 'cl_a', nivel: 'read' }, { id: 'cl_b', nivel: 'read' }]);
+  // The list of clients itself, which is not an application: the same, and only for a tool.
+  tool.datos_propios = { alcance: 'cliente', clientes_de: 'clientes' };
+  const listed = await (await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': (await f.request('/internal/auth/v1/verify', headers)).headers.get('x-oiksys-identity') })).json();
+  assert.equal(scope, 'clientes'); assert.deepEqual(listed.clientes, snapshot.clientes);
+  tool.datos_propios = { alcance: 'cliente', clientes_de: 'crm' };
   f.source.forbidden = 'herramienta:' + id;
   assert.equal((await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': token })).status, 404);
   f.source.forbidden = null;

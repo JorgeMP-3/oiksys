@@ -1,5 +1,5 @@
 import T from "../es.mjs";
-import { MODULE_PATHS, CLIENT_MODULES, INSTALLED, applicationOf } from "../modules.mjs";
+import { MODULE_PATHS, CLIENT_LIST, CLIENT_MODULES, INSTALLED, applicationOf } from "../modules.mjs";
 import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
 import { equalSecret, safeNext } from '../session-store.mjs';
@@ -135,7 +135,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     let shadow;
     if (installed || clientsPanel !== '0' || tool?.datos_propios.alcance === 'cliente') {
       const mappedModule = tool?.datos_propios.alcance === 'cliente' ? tool.datos_propios.clientes_de : application;
-      const mapped = CLIENT_MODULES.includes(mappedModule);
+      const mapped = CLIENT_MODULES.includes(mappedModule) || Boolean(tool) && mappedModule === CLIENT_LIST;
       const compute = async () => {
         if (!mapped) return { clientes: [] };
         const result = await panelClients(value.user.id, mappedModule, value.clients, !tool && clientsPanel === 'sombra', value.user.member_type === 'client');

@@ -81,7 +81,7 @@ test('crear --completo sets scope and rejects invalid scope', (t) => {
   const result = spawnSync(process.execPath, [path.join(kit, 'bin/devkit.mjs'), 'crear', name, '--completo', '--alcance', 'cliente'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   const m = JSON.parse(readFileSync(path.join(dir, 'oiksys-modulo.json')));
-  assert.equal(m.datos_propios.alcance, 'cliente'); assert.equal(m.datos_propios.clientes_de, 'anuncios');
+  assert.equal(m.datos_propios.alcance, 'cliente'); assert.equal(m.datos_propios.clientes_de, 'clientes');
   assert.equal(spawnSync(process.execPath, [path.join(kit, 'bin/devkit.mjs'), 'crear', 'notes-invalid', '--completo', '--alcance', 'other']).status, 2);
 });
 

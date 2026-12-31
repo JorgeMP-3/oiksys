@@ -18,7 +18,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadCatalogue, routePattern } from "../catalogue/catalogue.mjs";
-import { BUILT_INS } from "../modules/catalogue.mjs";
+import { BUILT_INS, CLIENT_LIST } from "../modules/catalogue.mjs";
 import { CLIENTS } from "./data.mjs";
 import { installedModules } from "../installation.mjs";
 import { ApiError, can, HANDLERS as ADS } from "./ads.mjs";
@@ -271,7 +271,7 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
       if (!person) return errorJson(res, 503, "identity_unavailable");
       const snapshot = assertions.get(verified.claims.jti);
       if (!snapshot) return errorJson(res, 503, "identity_unavailable");
-      const clients = snapshot?.manifest.datos_propios?.alcance === "cliente" ? CLIENTS.filter((c) => person.clients.includes(c.alias) && can(person, snapshot.manifest.datos_propios.clientes_de, "leer", c)).map((c) => ({ id: idOf(c), nivel: "read" })).sort((a, b) => a.id.localeCompare(b.id)) : [];
+      const clients = snapshot?.manifest.datos_propios?.alcance === "cliente" ? CLIENTS.filter((c) => (snapshot.manifest.datos_propios.clientes_de === CLIENT_LIST || person.clients.includes(c.alias)) && can(person, snapshot.manifest.datos_propios.clientes_de, "leer", c)).map((c) => ({ id: idOf(c), nivel: "read" })).sort((a, b) => a.id.localeCompare(b.id)) : [];
       return send(res, 200, { schema_version: "oiksys.identity.v1", user: { id: person.id, member_type: person.member_type }, clients: [], clientes: clients, capabilities: {}, authorization_version: verified.claims.authorization_version, valid_until: new Date(verified.claims.exp * 1000).toISOString() });
     }
     const own = p.match(/^\/api\/m\/([a-z0-9-]+)\//);
