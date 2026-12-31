@@ -30,6 +30,7 @@ import cold
 import agents
 import applications
 import nightly
+import plane_list
 import watch
 import way_out
 import weekly
@@ -855,6 +856,24 @@ def fill(args, lock):
     after_reading({"action": "fill", "files": files}, lock)
 
 
+def list_from_plane(address, path, lock):
+    """Write the list of clients from the projects of a Plane, for whoever installs to take away what is not a client. It keeps nothing in OikSys."""
+    fcntl.flock(lock, fcntl.LOCK_UN)
+    try:
+        plane_list.workspace(address)
+        if path.exists():
+            raise FileExistsError
+        rows = plane_list.projects(address, getpass.getpass(TEXT["planeKey"]).strip())
+        if not rows:
+            raise plane_list.Failed("planeNone")
+        plane_list.write(path, rows, TEXT["planeColumns"])
+    except plane_list.Failed as error:
+        raise OperatorError(TEXT[str(error)]) from None
+    except FileExistsError:
+        raise OperatorError(TEXT["planeThere"].format(name=path)) from None
+    print(TEXT["planeWritten"].format(count=f"{len(rows)} proyecto" + "s" * (len(rows) != 1), name=path))
+
+
 def check_database():
     # The pinned PostgreSQL 18 image enables page checksums at initdb. This
     # read-only check also refuses a cluster that was not shut down cleanly.
@@ -1246,6 +1265,9 @@ def main():
     filling = commands.add_parser("fill", help="add clients and people from two lists saved as CSV. It asks before it keeps anything, and writes to nobody")
     filling.add_argument("--clients", type=Path, metavar="FILE")
     filling.add_argument("--people", type=Path, metavar="FILE")
+    projects = commands.add_parser("list-from-plane", help="write the list of clients of «fill» from the projects of a Plane")
+    projects.add_argument("address", help="the one of the workspace, https://plane.example.test/demo")
+    projects.add_argument("file", type=Path)
     commands.add_parser("invite", help="write to the people who came in a list and nobody has invited yet. It asks first").add_argument(
         "email", nargs="?", help="only to this one")
     commands.add_parser("recover").add_argument("email")
@@ -1391,6 +1413,8 @@ def main():
         start()
     elif args.action == "fill":
         fill(args, lock)
+    elif args.action == "list-from-plane":
+        list_from_plane(args.address, args.file, lock)
     elif args.action == "invite":
         after_reading({"action": "invite", "email": args.email and args.email.strip().lower()}, lock)
     elif args.action == "resend":

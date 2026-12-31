@@ -476,6 +476,50 @@ class Installation(unittest.TestCase):
         with self.assertRaisesRegex(self.ops["OperatorError"], "antes oiksys update"):
             self.order("sí")
 
+    def test_the_list_of_a_plane_has_its_projects_and_never_its_key(self):
+        plane_list = self.setup.__globals__["plane_list"]
+        key, path, asked, answers = "plane_api_invented0123456789", self.state.parent / "de-plane.csv", [], []
+        first, second, gone = ("00000005-0000-4000-8000-%012d" % n for n in range(3))
+
+        def opening(order, timeout):
+            asked.append(order)
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return BytesIO(answer if isinstance(answer, bytes) else json.dumps(answer).encode())
+
+        def written(address="https://plane.example.test/demo"):
+            del asked[:]
+            with (self.state.parent / "lock").open("a") as lock, redirect_stdout(StringIO()) as said, patch.object(plane_list.request, "build_opener", lambda *_: SimpleNamespace(open=opening)), \
+                    patch.object(self.setup.__globals__["getpass"], "getpass", lambda _: key + "\n"):
+                self.ops["list_from_plane"](address, path, lock)
+            return said.getvalue()
+        answers[:] = [{"results": [{"id": first, "name": "Óptica  Sol; y más"}, {"id": gone, "name": "Vieja", "archived_at": "2026-01-01"}], "next_page_results": True},
+                      {"results": [{"id": second, "name": "=HYPERLINK(1)", "archived_at": None}], "next_page_results": False}]
+        self.assertRegex(written("https://plane.example.test/demo/"), "2 proyectos en .*de-plane.csv")
+        place = "https://plane.example.test/demo/projects/"
+        self.assertEqual(path.read_bytes().decode("utf-8-sig"), "Cliente;Contacto;Teléfono;Correo;Proyecto de Plane\r\n"
+                         f" =HYPERLINK(1);;;;{place}{second}/issues/\r\n\"Óptica Sol; y más\";;;;{place}{first}/issues/\r\n")
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual([order.full_url.split("cursor=")[1].split("&")[0] for order in asked], ["100:0:0", "100:1:0"])
+        self.assertTrue(all(order.get_header("X-api-key") == key and key not in order.full_url for order in asked))
+        # What is there may have been corrected by hand.
+        with self.assertRaisesRegex(self.ops["OperatorError"], "no se escribe encima"):
+            written()
+        path.unlink()
+        http = lambda code: plane_list.errors.HTTPError("", code, "", {}, None)
+        for answer, said in ((http(403), "no acepta esa clave"), (http(302), "no contesta"), (http(429), "pide esperar"), (http(404), "no es la dirección"), (TimeoutError(), "no contesta"),
+                             (b"<html>", "no se entiende"), ({"results": [{"id": "../..", "name": "x"}], "next_page_results": False}, "no se entiende"), ({"results": [], "next_page_results": False}, "ningún proyecto")):
+            answers[:] = [answer]
+            with self.subTest(said=said), self.assertRaisesRegex(self.ops["OperatorError"], said) as wrong:
+                written()
+            self.assertNotIn(key, str(wrong.exception))
+            self.assertFalse(path.exists())
+        for address in ("http://plane.example.test/demo", "https://plane.example.test", "https://plane.example.test/demo/projects/x", "https://ana@plane.example.test/demo", "plane.example.test/demo"):
+            with self.subTest(address=address), self.assertRaisesRegex(self.ops["OperatorError"], "no es la dirección"):
+                written(address)
+            self.assertEqual(asked, [])
+
     def test_a_name_is_kept_as_the_portal_keeps_it(self):
         for name, kept in {"L'Olivera": "L’Olivera", "Panaderi\u0301a": "Panadería", "Uno (Dos)": "Uno (Dos)"}.items():
             with self.subTest(name=name):

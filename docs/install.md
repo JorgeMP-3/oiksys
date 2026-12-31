@@ -159,6 +159,12 @@ Whoever installs can load the clients and the people at once, from two lists, in
    Taller Río;;;
    ```
 
+   **If the company uses Plane, the program writes this list from its projects,** and each client comes already linked to its own. In Plane, make a personal key, in **Configuración → Tokens de acceso personal**, that ends today. Give it when the program asks for it, and delete it in Plane afterwards. Then take away the rows that are not clients: Plane also has projects that are of nobody.
+
+   ```sh
+   sudo deploy/server/oiksys list-from-plane https://plane.example.test/demo /root/listas/clientes.csv
+   ```
+
 2. **Write the people,** with `sudo nano /root/listas/personas.csv`. `Puesto` is **Equipo** or **Invitado**, for somebody from outside the team. `Clientes` says which ones they see: their names as in the other list, with a vertical bar `|` between them, or `todos` for all, also the ones that come later. Empty, they see none until somebody gives them one. Somebody from outside the team has none.
 
    ```text

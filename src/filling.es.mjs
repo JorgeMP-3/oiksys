@@ -1,6 +1,6 @@
 // What is said to whoever loads the clients and the people from a list (src/filling-report.mjs), and how the columns of the two lists are called.
 export const COLUMNS = {
-  clients: { name: ["Cliente", "Nombre", "Nombre del cliente"], contact: ["Contacto", "Persona de contacto", "A quién llamar"], phone: ["Teléfono", "Móvil"], email: ["Correo", "Correo electrónico", "Email", "E-mail"] },
+  clients: { name: ["Cliente", "Nombre", "Nombre del cliente"], contact: ["Contacto", "Persona de contacto", "A quién llamar"], phone: ["Teléfono", "Móvil"], email: ["Correo", "Correo electrónico", "Email", "E-mail"], project: ["Proyecto de Plane", "Proyecto", "Plane"] },
   people: { name: ["Nombre", "Persona"], email: ["Correo", "Correo electrónico", "Email", "E-mail"], role: ["Puesto"], clients: ["Clientes", "Cliente"] },
 };
 /** Besides the name that the role has in the company. */
@@ -28,6 +28,8 @@ export default {
   fields: { name: "nombre", role: "puesto", clients: "clientes" },
   noRole: "sin puesto", owner: "propietario",
   archived: "está archivado, y la lista no lo recupera", contact: (words) => `en su ficha no está ${words}, y la lista no la cambia`,
+  linked: "con su proyecto de Plane", renamed: (now) => `es el cliente que en OikSys se llama ${now}, por su proyecto de Plane`,
+  unlinked: "no está enlazado con ese proyecto de Plane, y la lista no lo enlaza: se hace en Tareas",
   out: "no tiene acceso, y la lista no se lo devuelve", again: "se le quitó antes, y vuelve a crearse", refused: "el servicio de cuentas no aceptó ese correo",
   decide: "Lo que ya está y es distinto se cambia, si hace falta, en Administración o en la página del cliente.",
   none: { clients: "Ningún cliente nuevo.", people: "Ninguna persona nueva." },
@@ -64,6 +66,9 @@ export default {
     contact_missing: "hay un teléfono o un correo, pero falta a quién se llama. Pon un nombre, aunque sea «Recepción»",
     phone: (word) => `${word} no es un teléfono: solo valen cifras, espacios y los signos + ( ) . / -`,
     phone_number: (word) => `la hoja de cálculo ha convertido el teléfono en ${word}. Pon esa columna como texto y escríbelo otra vez`,
+    project: (word) => `${word} no es la dirección de un proyecto de Plane`,
+    project_twice: (_, line) => `ese proyecto de Plane ya está en la línea ${line}`,
+    project_agent: "un agente de la empresa ya tiene ese proyecto de Plane. Deja vacía esa casilla y enlázalo después en Tareas",
     email_missing: "falta el correo",
     email: (word) => `${word} no es un correo`,
     role_missing: (_, allowed) => `falta el puesto. De una lista salen ${allowed}`,

@@ -257,6 +257,35 @@ test("whoever is only prepared is taken away here, without the accounts service,
   assert.notEqual((await one.person("ana@taller.test")).user_id, ana.user_id);
 });
 
+test("a client comes with its project of Plane, and by it is known again whatever it is called", async (t) => {
+  const one = await company(t), project = (n) => `00000005-0000-4000-8000-${String(n).padStart(12, "0")}`, address = (n) => `https://plane.example.test/demo/projects/${project(n)}/issues/`;
+  const listed = (rows, people = "") => ({ clients: Buffer.from("Cliente;Contacto;Proyecto de Plane\n" + rows), ...(people ? { people: Buffer.from(PEOPLE + people) } : {}) });
+  const codes = async (given) => (await one.filling.check(given)).plan.wrong.map(({ line, code }) => [line, code]);
+  const links = async () => Object.fromEntries((await one.registry.list()).clients.map((client) => [client.name, client.plane?.project_id ?? null]));
+  const given = listed(`Óptica Sol;Rosa;${address(1)}\nBar Luna;;${project(2).toUpperCase()}\nTaller Río;;\n`, ANA);
+  assert.match(await one.told(given), /línea 2    Óptica Sol · Rosa · con su proyecto de Plane\n  línea 3    Bar Luna · con su proyecto de Plane\n  línea 4    Taller Río\n/);
+  assert.equal((await one.fill(given)).saved, true);
+  assert.deepEqual(await links(), { "Óptica Sol": project(1), "Bar Luna": project(2), "Taller Río": null });
+  assert.doesNotMatch(await one.told(given), /proyecto de Plane|en la lista,/, "the same list again: nothing is different");
+
+  // Somebody gives it another name in OikSys. It is still that client, also for the people of the list.
+  const { id, version } = (await one.registry.list()).clients.find((client) => client.name === "Óptica Sol");
+  await one.registry.update(OWNER, id, { version, name: "Sol Óptica" }, yes);
+  const before = await one.all(), again = await one.fill({ ...given, people: Buffer.from(PEOPLE + ANA + "Bea;bea@taller.test;Equipo;Óptica Sol | Sol Óptica\n") });
+  assert.equal(again.saved, true);
+  assert.match(one.says.plan(again.plan), /línea 2    Óptica Sol · es el cliente que en OikSys se llama Sol Óptica, por su proyecto de Plane\n/);
+  assert.deepEqual([await one.sees("ana@taller.test"), await one.sees("bea@taller.test")], [["Sol Óptica"], ["Sol Óptica"]]);
+  assert.deepEqual((await one.all()).oiksys_clients, before.oiksys_clients);
+
+  // One that is there without that project is not linked from a list: it is said.
+  assert.match(await one.told(listed(`Taller Río;;${address(3)}\n`)), /Taller Río · no está enlazado con ese proyecto de Plane/);
+  assert.deepEqual(await codes(listed(`Uno;;https://plane.example.test/demo/\nDos;;${address(4)}\nTres;;${project(4)}\n`)), [[2, "project"], [4, "project_twice"]]);
+  // Whoever gave a project to an agent did not give it a client.
+  await one.db.run("INSERT INTO agent_subjects VALUES ('ag_aaaaaaaaaaaaaaaaaaaa', 'Informes', 'active')");
+  await one.db.run("INSERT INTO agent_grants VALUES ('ag_aaaaaaaaaaaaaaaaaaaa', 'plane', 'leer', $1, $2, 1)", [JSON.stringify([project(5)]), OWNER]);
+  assert.deepEqual(await codes(listed(`Cinco;;${address(5)}\n`)), [[2, "project_agent"]]);
+});
+
 test("two people with the same name are two, and it is said before the yes", async (t) => {
   const one = await company(t);
   await one.fill(lists(TWO, ANA));
