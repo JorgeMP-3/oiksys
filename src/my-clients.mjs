@@ -3,6 +3,11 @@ import { SERVICES } from './installation.mjs';
 import { colours } from '../public/_frame/v1/client-card-model.js';
 
 export const MY_CLIENTS_SCHEMA = 'oiksys.bff-my-clients.v1';
+/** The portal adds it to the catalogue of any company, so that a tool can always begin with the clients of whoever looks. */
+export const CLIENTS_READ = { '/api/bff/v1/my-clients': { get: { operationId: 'bff.my-clients',
+  summary: 'Active clients visible through directory, Ads or CRM read access or current Plane project membership', 'x-oiksys-capacidad': {
+    id: 'bff.my-clients', version: '1', dueno: 'bff', contrato: MY_CLIENTS_SCHEMA, documento: 'https://oiksys.example/docs/contracts/oiksys-bff-my-clients-v1.md',
+    tipo: 'lectura', permisos: [], por_cliente: false, acceso: 'propio', visibilidad: 'equipo', estabilidad: 'estable', datos_personales: false, consumidores: ['shell'] } } } };
 
 // The current Plane link of each active client: `valid_to IS NULL` is the link in force; `plane_history` is never read.
 const ACTIVE_WITH_LINK = `SELECT c.id, c.name, l.project_id::text AS project_id

@@ -5,7 +5,7 @@ import { clientRows } from "./data";
 import es from "./es";
 
 export function App() {
-  const clients = useCapability("bff.clientes", {});
+  const clients = useCapability("bff.my-clients", {});
   return (
     <div className="grid gap-section px-page py-8">
       <header className="grid gap-1">
@@ -19,7 +19,7 @@ export function App() {
 }
 
 /** The screen for each state of the read. Apart from App, to test it without a browser. */
-export function View({ state }: { state: ReadState<CapabilityAnswers["bff.clientes"]> }) {
+export function View({ state }: { state: ReadState<CapabilityAnswers["bff.my-clients"]> }) {
   if (state.status === "idle" || state.status === "loading") return <Skeleton className="h-40" />;
   if (state.status === "error") {
     const denied = state.error.noAccess;
@@ -38,12 +38,14 @@ export function View({ state }: { state: ReadState<CapabilityAnswers["bff.client
       <TableHeader>
         <TableRow>
           <TableHead>{es.client}</TableHead>
+          <TableHead>{es.line}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {rows.map((row) => (
           <TableRow key={row.id}>
             <TableCell>{row.name}</TableCell>
+            <TableCell className="text-fg-2">{row.line ?? "—"}</TableCell>
           </TableRow>
         ))}
       </TableBody>

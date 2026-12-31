@@ -3,6 +3,7 @@ import { APPS, ACTIONS, APP_ACTIONS } from './permissions.mjs';
 import { namesAllowed } from '../devkit/modules/box.mjs';
 import { isTeamAction } from './tools.mjs';
 import { installationFile } from './installation.mjs';
+import { CLIENTS_READ } from './my-clients.mjs';
 import { NAME_READS } from './my-team.mjs';
 
 // The output only copies known public fields; it never copies gates or the whole OpenAPI.
@@ -75,7 +76,10 @@ export async function availableCapabilities(snapshot, permissions, person) {
   });
 }
 
+const NO_FILE = JSON.stringify({ oiksys_sha: '0'.repeat(40), catalogo: { openapi: '3.1.0', info: { 'x-oiksys-catalogo': 'oiksys-capacidades.v1' }, paths: {} } });
+/** What the file of the installation says and, in every company, what the portal answers by itself. The installer writes no file: that
+ * company has only the second. One that cannot be read or understood is an error, never an empty one. */
 export async function packagedCatalogue() {
-  const snapshot = JSON.parse(await readFile(installationFile('capabilities.json'), 'utf8'));
-  return { ...snapshot, catalogo: { ...snapshot.catalogo, paths: { ...snapshot.catalogo.paths, ...NAME_READS } } };
+  const snapshot = JSON.parse(await readFile(installationFile('capabilities.json'), 'utf8').catch(error => { if (error.code === 'ENOENT') return NO_FILE; throw error; }));
+  return { ...snapshot, catalogo: { ...snapshot.catalogo, paths: { ...CLIENTS_READ, ...snapshot.catalogo.paths, ...NAME_READS } } };
 }

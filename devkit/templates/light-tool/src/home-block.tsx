@@ -6,6 +6,6 @@ import { View } from "./App";
 import "./index.css";
 
 function Block() {
-  return <View state={useCapability("bff.clientes", {})} />;
+  return <View state={useCapability("bff.my-clients", {})} />;
 }
 createRoot(document.getElementById("root")!).render(<ToolBoundary><Block /></ToolBoundary>);
