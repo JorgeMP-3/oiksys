@@ -17,8 +17,8 @@ Whoever writes to a person can write to their agent too: «leave this in Inicio,
 | What | Whose it is |
 |---|---|
 | Which one, `item`. What it is about, `about`, in 80 characters on one line. Until when, `due`, if whoever wrote said so | The agent. An `about` with an address in it is refused, and so is a day before the one when it was written |
-| Who wrote, their address and [how it was checked](oiksys-mail-v1.md), the subject or the channel, when, and how it begins: 240 characters at most, in whole words | The portal, that saw them pass when the agent read. The agent cannot send any of them |
-| Where it opens | The portal: the page of that program here. **No link comes from what somebody wrote** |
+| Who wrote, their address and [how it was checked](oiksys-mail-v1.md), the subject or the channel, in which mailbox, when, and how it begins: 240 characters at most, in whole words | The portal, that saw them pass when the agent read. The agent cannot send any of them |
+| Where it opens | The portal: `/<path>/_key/open`, an address of its way out, that goes to [the mail of that person](oiksys-mail-v1.md#6-addresses) or to [the program](oiksys-outside-mcp-v1.md). **No link comes from what somebody wrote** |
 
 On the page only the words of whoever wrote go between quotes. A name that could pass for something of ours, or that holds an address, is no name, and the row says «Alguien».
 
@@ -26,7 +26,7 @@ On the page only the words of whoever wrote go between quotes. A name that could
 was answered or done, `done`, and then it has no `item`. The portal keeps what those marks stand for **in its memory and for one hour**, 200 for each connection, and in no file. After a restart, or an hour later, the agent reads it again. A mark is good only for the connection that got it.
 
 It is given by the reads whose output has a `name` from outside, a `date` and a `time`: [the letters of a mailbox](oiksys-mail-v1.md) and [the messages of a channel](oiksys-outside-mcp-v1.md#5-what-an-agent-gets). **Nothing comes from Telegram:** no agent reads what is written to [the bot](oiksys-telegram-v1.md).
-**No letter has an address of its own here:** Buzón has no page where one is read, and a mailbox that is opened with a password gives none. The row says who, when and the subject, which is enough to find it.
+**No letter has an address of its own here:** Buzón has no page where one is read, and a mailbox that is opened with a password gives none. It opens the whole mailbox, and the row says who, when, the subject and which mailbox, which is enough to find it.
 
 ## Leaving it
 
@@ -71,13 +71,13 @@ It goes in the answer of `read_app`, because Codex does not show its model the d
 
 | What | Until when |
 |---|---|
-| Who, their address, how it was checked, the subject or the channel, how it begins, when, what it is about and until when | «Hecho», «Visto» or seven days, the first of them |
+| Who, their address, how it was checked, the subject or the channel, in which mailbox, how it begins, when, what it is about and until when | «Hecho», «Visto» or seven days, the first of them |
 | That it was done or answered: a mark of which one it was and of which mailbox, that say nothing without the key of the portal | 100 days. A letter can be read again for 90, and without this it would come back each morning |
 | That it waited for seven days and nobody said anything | Nothing is kept. If it still waits, the agent may leave it again |
 
-**All of it goes before, the mark too, with the mailbox it came from,** when that is not connected any more for that person, [however it ended](oiksys-mail-v1.md#disconnecting): with `mail-gone`, in the same step as what an agent prepared from it. Also what was in the memory, and what was being read at that moment.
+**All of it goes before, the mark too, with the mailbox it came from,** when that is not connected any more for that person, [however it ended](oiksys-mail-v1.md#disconnecting): with `mail-gone`, in the same step as what an agent prepared from it. Also what was in the memory, and what was being read at that moment. Of a mailbox of the company, when it is not connected any more, or whoever administers takes that person off it.
 
-**What waits goes with who left it and with what it was read:** when its person takes away this line, the one of that program or that agent, ends all their agents, or stops having that program. At that moment nobody sees it, and in 30 seconds it is erased. What was done keeps its mark, so that another agent does not bring it back.
+**What waits goes with who left it and with what it was read:** when its person takes away this line, the one of that program or that agent, or ends all their agents. At that moment nobody sees it, and in 30 seconds it is erased. While they do not have that program they do not see it either. What was done keeps its mark, so that another agent does not bring it back.
 
 **A program of outside does not tell the portal when its person disconnects it.** What came from one of its channels stays then until «Hecho», or seven days at most. It is the same that its person saw, and nobody else has it.
 

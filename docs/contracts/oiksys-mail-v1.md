@@ -53,7 +53,7 @@ By IMAP a key opens everything. OikSys itself limits what the key is used for, a
 
 ## 3. A provider
 
-How one signs in is apart from what is read. A provider is `{id, name, servers, tie, accepted, key, limit, tidy, connect, open, send}` (`providers.mjs`):
+How one signs in is apart from what is read. A provider is `{id, name, web, servers, tie, accepted, key, limit, tidy, connect, open, send}` (`providers.mjs`):
 
 - `id` is `own` for `--outside`, the one of the list, or `at-` and the reading server of a `--mail`, with `_` before its port. No server name has a `_`, so two servers never give the same one, and with two equal ones the way out does not start. `was` is how it was written before, with a hyphen: what was connected or allowed with it goes on, unless that is now the id of another.
 
@@ -322,6 +322,7 @@ How it is deleted:
 
 - The address, the subject, the text and what was sealed go, of the letters that wait, of the ones with a yes that has not begun, and of the ones that already ended. A letter that is leaving at that moment ends first.
 - `oiksys_proposal_log` stays, because it has no address and no subject: its person still sees that a letter went out, and when.
+- Of a mailbox of the company, each one who read it is told of to the portal, when it ends and when they are taken off it. Nothing is prepared from there: what goes is what their agent left in Inicio.
 - The way out writes down that it ended in the same step in which it ends (`gone`), and tells the portal with `POST /internal/proposals/v1/mail-gone` `{person_id, address, at}`, before it answers whoever pressed. With `told: false` it was not that person. **The portal deletes only what was prepared by the application that asks,** also if another one keeps a mailbox with that address. It goes through the gateway of the application (`Gatewayfile`), which lets this `POST` through and no other. What the portal does not hear, or is leaving, is told again in 20 seconds and at each round, every hour. What was prepared after `at` stays.
 - What was already sent stays in the mailbox, and only its person deletes it there.
 
@@ -349,6 +350,7 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 | Address | Who | What |
 |---|---|---|
 | `/buzon/_key/` | Whoever has `mail · leer` | The page |
+| `/buzon/_key/open` | The same | Goes to where that person reads their mail in a browser: `web` of the provider of their own mailbox. It is written in the release for Gmail, Google and Microsoft 365. For any other one, or without a mailbox, it is `/buzon/_key/`. No letter and no agent says any of it |
 | `GET /api/buzon/_key/me` | The same | `address`, `state` (`not_connected`, `connected`, `reconnect`), `since`, `until`, the shared ones they read, the steps, `suggested` (the address that they proved to the portal, or null), `provider` (`{id, name}` of what is connected, or null; with a page of its own also `page`, `asks`, if it has a question waiting, `stopped`, if its registration was refused, and `saved`, `{days, at, answers: [{label, at}]}`, if it keeps an answer that lasts), `lost` (null, or `{address, at, why, provider, offered}` of the mailbox that [ended without them](#disconnecting)), `providers` (the ones that can be chosen now, `{id, name, servers, limit, stamp}`, and `page` if each person signs in with its page: those only when the company is registered there), `taken` and `send` (`not_connected`, `connected`, `reconnect`, `not_allowed` or `unavailable`). Never a key. `taken` is null, or `{address, by}` when the address that this person proved is connected by somebody else (`person`) or as a mailbox of the company that they do not read (`company`). It does not say who, and it is only told here |
 | `PUT …/me` `{provider, stamp, address, key}` | The same | Signs in once and keeps it. `invalid_address`, `key_refused` (422), `choose_provider`, `not_allowed`, `another_account`, `account_taken` (409), `try_later`, `outside_unavailable` (503): nothing was kept |
 | `DELETE …/me` | The same | Ends it, and [what was prepared from it](#disconnecting). `still_works` says that the key is still good there |

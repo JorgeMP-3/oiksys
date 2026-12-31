@@ -14,7 +14,7 @@ export const OWN = "own";
 /**
  * The ones that come with the release, from the pages of each provider. `signs`, the name with which its server writes what it checked of the sender
  * (`Authentication-Results`): null while nobody has seen it in a letter of there, and then the sender is said to be unchecked.
- * `spaces: false`, its keys have none, and its own page shows them in groups.
+ * `spaces: false`, its keys have none, and its own page shows them in groups. `web`, where a person reads that mail in a browser, as the provider says it.
  */
 export const LIST = JSON.parse(readFileSync(new URL("providers.json", import.meta.url), "utf8"));
 
@@ -27,9 +27,9 @@ const nameOf = (address) => new URL(address).hostname, placeOf = (address, sign 
  * One that is reached by IMAP and SMTP. Another way of signing in, with its own page and its own keys, is another function that gives the same (google.mjs).
  * `tie`: what its keys are tied to (keep.mjs), so that one does not open for any other server.
  */
-function byPassword({ id, was = null, name, read, send, signs, spaces = true, accepted = false }, { tie = `${read} ${send}`, sends, tls }) {
+function byPassword({ id, was = null, name, read, send, signs, spaces = true, web = null, accepted = false }, { tie = `${read} ${send}`, sends, tls }) {
   const { hostname: host, port } = new URL(send);
-  return { id, was, name, accepted, tie, servers: [...new Set([nameOf(read), host])], tidy: (key) => (spaces ? key : key.replace(/\s+/gu, "")),
+  return { id, was, name, web, accepted, tie, servers: [...new Set([nameOf(read), host])], tidy: (key) => (spaces ? key : key.replace(/\s+/gu, "")),
     ...imap({ address: read, receiver: signs, tls }), send: sends ? smtp({ host, port: Number(port) || 465, tls }) : null };
 }
 /**

@@ -14,6 +14,8 @@ test("what waits in a channel is in Inicio with who said it and where, and my_ho
   assert.deepEqual([status, body.items], [200, [{ item: message.item, state: "left" }]], JSON.stringify(body));
   const { waiting: [row] } = (await member.api(LEFT)).body;
   assert.deepEqual([row.who, row.place, row.address, row.subject, row.checked, row.app.name], ["Luis", "Obrador Lumbre", null, null, null, "Canales"]);
+  const way = await member.api(row.app.href);
+  assert.deepEqual([row.app.href, way.status, way.location], ["/canales/_key/open", 302, "https://canales.example.test/"]);
   const told = (await home(mine)).body, [first] = told.waits;
   assert.deepEqual([told.count, first.title, first.says, first.for_day, first.from, first.by_agent, first.url], [1, ABOUT, "Luis espera tu respuesta, en Canales", "2099-01-05", "Canales", "Claude Code", "/next/?abre=left%3A" + row.id], JSON.stringify(first));
   // What was said there is apart, with who said it, and never as something of ours.

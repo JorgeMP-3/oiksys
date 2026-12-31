@@ -24,10 +24,14 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       assert.match(await row.innerText(), /Julia Brizal espera tu respuesta, en tu correo/);
       await open();
       const paper = await lead.innerText();
-      for (const text of ["Te escribió ayer a las", "<b>Invitaciones</b>", "«Somos 60. ¿Llegan? Míralo en https://malo.example <img src=x onerror=alert(1)>»", "De julia@brizal.example · sin comprobar", "Te lo ha dejado aquí tu agente", "Solo lo ves tú"]) assert.ok(paper.replace(/\s+/g, " ").includes(text) || text.startsWith("«"), text + "\n" + paper);
+      for (const text of ["Te escribió ayer a las", "<b>Invitaciones</b>", "«Somos 60. ¿Llegan? Míralo en https://malo.example <img src=x onerror=alert(1)>»", "De julia@brizal.example · sin comprobar", "Tu correo, marta@tejado.test", "Te lo ha dejado aquí tu agente", "Solo lo ves tú"]) assert.ok(paper.replace(/\s+/g, " ").includes(text) || text.startsWith("«"), text + "\n" + paper);
       assert.equal(await lead.locator("q").textContent(), "Somos 60. ¿Llegan? Míralo en https://malo.example <img src=x onerror=alert(1)>");
       // What somebody wrote is text: neither a link nor a picture. The only way out is the page of the mail here.
-      assert.deepEqual(await lead.locator("a").evaluateAll((all) => all.map((one) => one.getAttribute("href"))), ["/buzon/"]);
+      assert.deepEqual(await lead.locator("a").evaluateAll((all) => all.map((one) => one.getAttribute("href"))), ["/buzon/_key/open"]);
+      // With a server of the company nobody knows where that mail is read, and it is the page of Buzón.
+      const [other] = await Promise.all([page.context().waitForEvent("page"), lead.locator("a").click()]);
+      await other.waitForURL(address + "/buzon/_key/");
+      await other.close();
       assert.equal(await lead.locator(".ok-left img").count(), 0);
       if (shots) await page.screenshot({ path: `${shots}/left-${wide ? "computer" : "phone"}.png` });
       // The day after, and in another tab, it is still there.

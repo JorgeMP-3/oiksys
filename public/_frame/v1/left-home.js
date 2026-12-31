@@ -15,8 +15,8 @@ export function leftRows(body) {
       // What it is about and until when are of the agent. The rest is what the portal read of that letter: `quote` is of whoever wrote it, and nothing else is said between quotes.
       title: about, due: answered ? null : due, at, label: app.name, icon: mail ? "mail" : "chat", shows: { person: { id: null, name: words(who) } },
       left: { mail, app: app.opens, program: programName(program, 60), at: left, answered: answered === true, place: words(place), subject: words(subject), address: words(address), check: words(checked), quote: words(quote) },
-      // No address of a page comes from what somebody wrote: it opens the one of its program here.
-      href: app.href, opens: L.open(mail, app.opens),
+      // No address of a page comes from what somebody wrote: it goes by the page of its program here, that knows where that mailbox opens.
+      href: app.href, out: true, opens: L.open(mail, app.opens),
       ...(answered ? { unread: true, actions: ["seen", "open"] } : { waits: true, actions: ["finish", "open"], finish: { url: LEFT, label: L.done, past: L.past, about: L.about } }) });
   });
 }

@@ -64,7 +64,7 @@ export class LeftWaiting extends AgentLook {
       const { name = null, address = null, subject = null, text = null, where = null } = outside, box = row.mailbox ?? null;
       if (!name && !address) return null;
       const account = this.#accountOf(given.person_id, op.dueno, box), mark = this.#mark("item", given.person_id, op.dueno, box ?? where, row.date, row.time, address ?? name, op.output.fields.subject ? subject : text);
-      return { mark, account, operation: op.id, who: nameIn(name), address: cut(address, 254), checked: cut(row.sender_check, 300), subject: cut(subject, 300), place: where && app?.mcp ? cut(where, 200) : null, words: wordsIn(text), written_at: momentOf(row.date, row.time, this.timeZone) };
+      return { mark, account, operation: op.id, who: nameIn(name), address: cut(address, 254), checked: cut(row.sender_check, 300), subject: cut(subject, 300), place: cut(app?.mcp ? where : box, 200), words: wordsIn(text), written_at: momentOf(row.date, row.time, this.timeZone) };
     });
     const known = new Map((await tx.query("SELECT mark, done_at, answered_at FROM oiksys_left_waiting WHERE person=$1 AND mark=ANY($2)", [given.person_id, all.filter(Boolean).map(({ mark }) => mark)])).map(row => [row.mark, row]));
     for (const [id, at] of this.#ended) if (now - at > HOUR) this.#ended.delete(id);
@@ -134,8 +134,10 @@ export class LeftWaiting extends AgentLook {
     return this.reads.context.permissions.snapshot(async tx => {
       const who = await this.reads.context.permissions.person(person, tx), rows = await tx.query(`SELECT * FROM oiksys_left_waiting w WHERE person=$1 AND done_at IS NULL AND at>$2 AND ${LIVES} ORDER BY written_at, id`, [person, this.now() - WAITS_FOR]);
       return { schema_version: LEFT_SCHEMA, waiting: rows.filter(row => { const op = this.reads.reads.get(row.operation); return op && permitted(who, op) && !this.reads.context.cuts.has(row.connection, person); }).map(row => {
-        const { dueno } = this.reads.reads.get(row.operation), { path, label } = INSTALLED.get(dueno);
-        return { id: row.id, app: { id: dueno, name: programs.get(dueno).label, opens: label, href: `/${path}/` }, who: row.who, address: row.address, checked: row.checked, subject: row.subject, place: row.place, words: row.words, written_at: iso(row.written_at),
+        const { dueno } = this.reads.reads.get(row.operation), { path, label, mcp, manifest } = INSTALLED.get(dueno);
+        // Its way out knows where that mailbox or that program opens. Here there is no address of outside.
+        const own = Boolean(mcp || manifest.servidor?.correo);
+        return { id: row.id, app: { id: dueno, name: programs.get(dueno).label, opens: label, href: `/${path}/${own ? "_key/open" : ""}` }, who: row.who, address: row.address, checked: row.checked, subject: row.subject, place: row.place, words: row.words, written_at: iso(row.written_at),
           about: row.about, due: row.due, program: row.program, left_at: iso(row.at), answered: row.answered_at !== null };
       }) };
     });

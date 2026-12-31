@@ -2,6 +2,7 @@
 // The same from a channel is in left-channel.test.mjs, and how the row is told, in left-home.test.mjs.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import { LIST } from "../deploy/server/mail-out/providers.mjs";
 import { companyWithMail, READ } from "../test-support/company-with-mail.mjs";
 import { mailAgency } from "../test-support/mail-agency.mjs";
 
@@ -30,12 +31,15 @@ test("a letter that waits is left with who, when and the subject that the letter
   const { status, body } = await leave([{ item: letter.item, about: ABOUT, due: "2099-01-05" }]);
   assert.deepEqual([status, body], [200, { schema_version: "oiksys.left-waiting.v1", items: [{ item: letter.item, state: "left" }], waiting: [{ item: letter.item, about: ABOUT }], limit: 5 }]);
   const [row, ...rest] = await inHome(member), outside = letter.written_outside;
-  assert.deepEqual([rest, row.who, row.address, row.subject, row.checked, row.about, row.due, row.program, row.answered, row.app], [[], outside.name, outside.address, outside.subject, letter.sender_check, ABOUT, "2099-01-05", "Claude Code", false, { id: "mail", name: "Correo", opens: "Buzón", href: "/buzon/" }]);
+  assert.deepEqual([rest, row.who, row.address, row.subject, row.place, row.checked, row.about, row.due, row.program, row.answered, row.app], [[], outside.name, outside.address, outside.subject, letter.mailbox, letter.sender_check, ABOUT, "2099-01-05", "Claude Code", false, { id: "mail", name: "Correo", opens: "Buzón", href: "/buzon/_key/open" }]);
   const at = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid", dateStyle: "short", timeStyle: "short" }).format(new Date(row.written_at));
   assert.equal(at, `${letter.date} ${letter.time}`);
   // How it begins, in whole words, and without the greeting.
   const begins = outside.text.replace(/^[^\n]{1,40}[:,]\s*\n\s*/, "").replace(/\s+/g, " ").trim(), cut = row.words.endsWith("…");
   assert.ok(row.words.length <= 240 && begins.startsWith(row.words.replace(/…$/, "")) && (cut ? !/\S/.test(begins[row.words.length - 1]) : row.words === begins), JSON.stringify([row.words, begins]));
+  // It opens where its person reads that mail: of a server of the company nobody knows where that is. No address comes from the letter.
+  const way = await member.api(row.app.href);
+  assert.deepEqual([way.status, way.location, LIST.find(({ id }) => id === "gmail").web], [302, "/buzon/_key/", "https://mail.google.com/"]);
   // Whoever administers finds nothing, and cannot end it either.
   assert.deepEqual(await inHome(owner), []);
   assert.equal((await owner.api(LEFT, "POST", { id: row.id, done: true })).status, 404);
@@ -129,4 +133,18 @@ test("it goes with its mailbox, with its line, with the line that reads the mail
   assert.deepEqual(await states([{ item: theirs.item, about: "De otro" }], [], other), ["left"]);
   assert.equal((await member.api("/api/bff/v1/agents/" + mine.id, "DELETE")).status, 200, JSON.stringify(wire.asked.slice(-3)));
   assert.deepEqual([(await inHome(member)).map(({ about }) => about), await kept()], [["De otro"], 1]);
+});
+
+test("what comes from a mailbox of the company goes with it, or when its person is taken off it", async (t) => {
+  const { owner, member, connect, mail, letters, states, db } = await waiting(t), SHARED = "/api/buzon/_key/shared", box = mail.mail.info;
+  const kept = async () => (await db.query("SELECT 1 FROM oiksys_left_waiting")).length, id = (await connect(owner, box, "shared")).body.mailboxes[0].id, reader = `${SHARED}/${id}/readers/${member.id}`;
+  for (const end of [() => owner.api(reader, "DELETE"), () => owner.api(`${SHARED}/${id}`, "DELETE")]) {
+    assert.equal((await owner.api(reader, "PUT")).status, 200);
+    const [letter] = (await letters()).filter(({ mailbox, item }) => mailbox === box && item);
+    assert.deepEqual(await states([{ item: letter.item, about: ABOUT }]), ["left"]);
+    assert.equal((await inHome(member))[0].place, box);
+    assert.equal((await end()).status, 200);
+    assert.deepEqual([await inHome(member), await kept()], [[], 0]);
+    assert.equal((await letters()).some(({ mailbox }) => mailbox === box), false);
+  }
 });

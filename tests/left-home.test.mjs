@@ -6,8 +6,8 @@ import { homeWords, labelOf, nameOf } from "../public/_frame/v1/home-words.js";
 import { LEFT, leftRows } from "../public/_frame/v1/left-home.js";
 
 const NOW = new Date("2027-01-04T09:20:00+01:00"), words = homeWords({ data: { person: { id: "marta", name: "Marta Roble" }, time_zone: "Europe/Madrid" }, timeZone: "Europe/Madrid", now: () => NOW });
-const MAIL = { id: "mail", name: "Correo", opens: "Buzón", href: "/buzon/" }, CHAT = { id: "slack", name: "Slack", opens: "Slack", href: "/slack/" };
-const letter = { id: "a", app: MAIL, who: "Julia Brizal", address: "julia@brizal.example", checked: "sin comprobar", subject: "Invitaciones", place: null, words: "Al final somos 60. Mira https://malo.example", written_at: "2027-01-03T11:10:00Z",
+const MAIL = { id: "mail", name: "Correo", opens: "Buzón", href: "/buzon/_key/open" }, CHAT = { id: "slack", name: "Slack", opens: "Slack", href: "/slack/_key/open" };
+const letter = { id: "a", app: MAIL, who: "Julia Brizal", address: "julia@brizal.example", checked: "sin comprobar", subject: "Invitaciones", place: "marta@tejado.example", words: "Al final somos 60. Mira https://malo.example", written_at: "2027-01-03T11:10:00Z",
   about: "Invitaciones para 60 personas", due: "2027-01-08", program: "Claude Code", left_at: "2027-01-03T18:00:00Z", answered: false };
 const message = { ...letter, id: "b", app: CHAT, who: "Luis", address: null, checked: null, subject: null, place: "cocinas-brizal", words: "¿Se lo confirmo?", about: "El pago de Cocinas Brizal", due: null };
 const rows = (...waiting) => leftRows({ schema_version: "oiksys.left-waiting.v1", waiting }), said = (row) => words.lineOf(row).map(({ text, mark }) => (mark ? `[${mark}] ` : "") + text).join("");
@@ -20,7 +20,7 @@ test("it says what it is about, who waits and in which program, and the words of
   // Without its words, the subject is what they wrote.
   assert.equal(words.talkOf(nobody)[1].quote, "Invitaciones");
   // No link comes from a text: it opens the page of its program.
-  assert.deepEqual([one, two].map(({ href, out }) => [href, out]), [["/buzon/", false], ["/slack/", false]]);
+  assert.deepEqual([one, two].map(({ href, out }) => [href, out]), [["/buzon/_key/open", true], ["/slack/_key/open", true]]);
   assert.deepEqual([one.actions, one.finish.url, one.finish.label], [["finish", "open"], LEFT, "Hecho"]);
 });
 
