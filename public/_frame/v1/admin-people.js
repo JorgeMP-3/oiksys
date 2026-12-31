@@ -58,7 +58,8 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
   async function settle(doing, key) {
     await doing;
     await new Promise((done) => requestAnimationFrame(done));
-    if (document.activeElement && document.activeElement !== document.body) return;
+    // The frame leaves in its main part whoever loses what they were on: that is lost too.
+    if (document.activeElement && document.activeElement !== document.body && document.activeElement.id !== "ok-main") return;
     const same = key && document.querySelector(`.adp-open [data-key="${CSS.escape(key)}"]`);
     ((same?.matches("button") ? same : same?.querySelector("button:not(:disabled), a[href]")) ?? document.querySelector("#ok-admin-title"))?.focus();
   }
