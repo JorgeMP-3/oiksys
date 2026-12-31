@@ -83,6 +83,33 @@ let asked = 0;
 /** What gets the focus after a finger or the mouse needs no ring (work.css); the first key brings it back. */
 const touched = (event) => document.documentElement.toggleAttribute("data-ok-touched", event.type === "pointerdown");
 for (const type of ["pointerdown", "keydown"]) addEventListener(type, touched, true);
+/** Where somebody writes. */
+export const inField = (node) => Boolean(node?.closest?.("input, textarea, select, [contenteditable]"));
+const STOPPED = 2000;
+/**
+ * For a page where a letter alone does something. Whoever was writing goes on when the field is no longer there: they pressed Intro where they
+ * wanted another line, or somebody else decided meanwhile what they had open. From a field on, no letter is for the page until they press something
+ * that is no part of a sentence, or have stopped. The clock begins with what closes a field, or with the first letter outside: of a field that went by
+ * itself they may not have seen it. The page is marked meanwhile (`data-ok-typing`), so that the keys on its buttons say whether they are heard.
+ * @returns {() => boolean}  whether what is pressed now may be of a sentence
+ */
+export function goingOn() {
+  let typing = false, stops = null;
+  function types(is, stopping = false) {
+    clearTimeout(stops);
+    if (is && stopping) stops = setTimeout(() => types(inField(document.activeElement)), STOPPED);
+    typing = is;
+    document.documentElement.toggleAttribute("data-ok-typing", is);
+  }
+  document.addEventListener("focusin", ({ target }) => { if (inField(target)) types(true); });
+  document.addEventListener("pointerdown", ({ target }) => types(inField(target)), true);
+  document.addEventListener("keydown", ({ key, shiftKey, target }) => {
+    if (key === "Tab") types(false);
+    else if (inField(target)) types(true, key === "Escape" || (key === "Enter" && !shiftKey));
+    else if (typing) types(!/^(Escape|Arrow|Page)/.test(key), true);
+  }, true);
+  return () => typing;
+}
 // What opens the keyboard of a phone: a day or a choice do not.
 const TYPED = ':is(textarea, input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="number"], [type="password"])):not([readonly])';
 /**
