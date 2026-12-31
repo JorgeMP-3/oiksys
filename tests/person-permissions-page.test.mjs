@@ -2,11 +2,12 @@
 // (oiksys.permisos.v1), and taking the first away takes with it the ones they have, which is said before.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import P from "../public/_frame/v1/es-admin-people.js";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after });
+// The catalogue reads the installation once, so load it after the invented company has set it up.
+const { default: P } = await import("../public/_frame/v1/es-admin-people.js");
 
 test("Personas counts clients apart from the office in history, role previews and handovers", () => {
   const names = ["Río", "La oficina", "La oficina del barrio", "La Oficina"];
@@ -22,8 +23,10 @@ test("Personas counts clients apart from the office in history, role previews an
 });
 
 for (const { name, context, launch, wide } of browsers().filter(one => one.name.startsWith("chromium"))) test(`${name}: Personas counts clients apart from the office but keeps its grant`, { timeout: 120_000, skip: !launch }, async (t) => {
-  const browser = await launch(), company = await start();
-  t.after(() => browser.close()); t.after(company.close);
+  const company = await start();
+  t.after(company.close);
+  const browser = await launch();
+  t.after(() => browser.close());
   await firstWeek(company);
   await openOn(t, { browser, context, origin: company.address, path: "/equipo/", ready: ".adp-row" }, async ({ page, api, quiet }) => {
     const row = who => page.locator(".adp-row").filter({ hasText: who }), title = page.locator("#ok-admin-title");
@@ -52,8 +55,10 @@ for (const { name, context, launch, wide } of browsers().filter(one => one.name.
 });
 
 for (const { name, context, launch } of browsers()) test(`${name}: the switches of a person say what is saved, and each one changes only its own`, { timeout: 120_000, skip: launch ? false : "this engine is not installed" }, async (t) => {
-  const browser = await launch(), company = await start();
-  t.after(() => browser.close()); t.after(company.close);
+  const company = await start();
+  t.after(company.close);
+  const browser = await launch();
+  t.after(() => browser.close());
   const { ANA } = await import("../test-support/tools.mjs"), { db } = company;
   const saved = async () => Object.fromEntries((await db.query("SELECT action, clients FROM permisos_persona WHERE user_id=$1 AND app='campaigns' ORDER BY action", [ANA])).map(({ action, clients }) => [action, clients]));
   // To upload without seeing: strange, and the server keeps it like that.
