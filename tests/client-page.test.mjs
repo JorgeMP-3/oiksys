@@ -372,6 +372,9 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await folder.count(), 0);
   });
 
+  // An empty centre requires a complete answer. The invented Plane can report an incomplete list.
+  const noTasks = page => page.route("**/api/tareas/v1/inicio", route => route.fulfill({ json: { schema_version: "oiksys-work.v1", items: [] } }));
+
   open("the new client keeps both drafts and its first steps when returning with fewer than six notes", "dueno", async ({ page, api, named, origin, writes, calm }) => {
     const { id } = (await api("/api/admin/client-registry", "POST", { name: "Café de la Plazuela" })).body;
     const at = "/api/bff/v1/clients/" + id;
@@ -437,6 +440,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await page.reload();
     await start.getByText("Ya sabemos cinco cosas de ellos").waitFor();
     await add("Entregas");
+    await noTasks(page);
     await page.reload();
     await page.locator(".ok-cl-main").getByText("No tienes nada pendiente de este cliente.").waitFor();
     assert.equal(await start.count(), 0);
@@ -470,11 +474,16 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const changes = [grant("clientes", "leer", [id]), grant("context", "leer", [id]), grant("context", "editar", [])];
     assert.equal((await api("/api/admin/permisos", "PUT", { version, changes })).status, 200);
     await as("empleado");
+    await noTasks(page);
     await page.goto(path);
     const clear = page.locator(".ok-cl-main").getByText("No tienes nada pendiente de este cliente.");
     await clear.waitFor();
     await page.locator(".ok-known").getByText("Abren a las nueve.").waitFor();
     assert.equal(await page.locator(".ok-first, .ok-known-new").count(), 0);
+    await page.route("**/api/tareas/v1/inicio", route => route.fulfill({ json: { schema_version: "oiksys-work.v1", incomplete: true, items: [] } }), { times: 1 });
+    await page.reload();
+    await page.locator(".ok-now.is-lacking").waitFor();
+    assert.equal(await clear.count(), 0, "a partial task list cannot be called empty");
     await page.route("**" + at, route => route.fulfill({ status: 503, json: {} }));
     await page.reload();
     await page.locator(".ok-now.is-lacking").waitFor();
