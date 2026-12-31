@@ -210,6 +210,8 @@ Whoever installs reads the addresses, each action with its words and whether it 
 
 An update that changes how an operation is done starts it again without anybody's consent, as in any card. The accounts, the registration and the accepted actions stay.
 
+**A copy has the card, the identifier of the registration, the accepted actions and what was sent. It has no key and not the secret either.** So after a restore nobody is connected and the program is `not_ready`: whoever administers writes the identifier and the secret again, and each person connects. The actions stay accepted, and what was sent is not sent again.
+
 ## 8. Addresses
 
 Those of `_key` have the pass `clave:<application>`, [as in the other ways out](oiksys-way-out-v1.md#8-addresses-of-the-key): no agent or tool has one. The portal has checked the session, and in a change the `Origin` and the `X-CSRF-Token`. Whoever has not `<application> · leer` gets 403, also if they administer.
