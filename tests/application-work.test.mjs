@@ -24,6 +24,12 @@ test("an item says its picture, who asks for it, what is asked and since when", 
   assert.deepEqual([shows({ time: "09:00" }).name, shows({ title: "17:30 · ", time: "17:30" }).name], ["Cartel de Reyes", "17:30 ·"]);
 });
 
+test("what somebody asks for, with nothing to answer, is what has to be changed", () => {
+  const asked = { asks: "pide cambios", text: "El precio es 12 €,\nno 21 €" };
+  assert.equal(shows(asked).back, asked.text);
+  for (const other of [{ answers: [] }, { completion: { label: "Hecho", past: "Hecho" }, revision: 1 }, { time: "17:30" }, { text: "" }, { asks: "" }]) assert.equal(shows({ ...asked, ...other }).back, undefined, JSON.stringify(other));
+});
+
 test("the address of a picture is one of the same application on this portal, and no other", () => {
   for (const good of ["/api/pieces/v1/picture?v=a1", "/api/pieces/v1/pictures/a1.jpg", "/api/pieces/v1/a?v=1&s=2%20x"]) assert.equal(pictureAt(good, HOME), good);
   for (const bad of ["https://evil.example/a.jpg", "//evil.example/a.jpg", "http:/api/pieces/v1/a", "data:image/png;base64,AAAA", "javascript:alert(1)", "blob:https://x/1", "/auth/logout", "/api/campanas/v1/imagen?v=1", "/api/piecesx/v1/a", "/api/pieces/v2/a", "/pieces/a.jpg",
