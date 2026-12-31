@@ -58,7 +58,8 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
   }));
 
   open("a piece in large closes, wherever it was opened, on coming back at once or after a while", async ({ page, layer, back, late, left, take, home, there, find }) => {
-    const search = async () => { await (await find()).click(); await layer.waitFor(); }, application = () => permit(others, "campaigns");
+    // Whose it is is seen as in the list: with its logo.
+    const search = async () => { await (await find()).click(); await layer.waitFor(); assert.ok(await layer.locator(".ok-layer-client .ok-logo img").evaluate((img) => img.decode().then(() => img.naturalWidth > 0))); }, application = () => permit(others, "campaigns");
     for (const [where, begin, comes, leave = take] of [["Inicio", home, back], ["the page of the client", there, back], ["the search", search, back], ["the search, and only the application", search, back, application], ["Inicio, after a while", home, late]]) {
       await permit("*");
       await begin();
