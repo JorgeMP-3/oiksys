@@ -1,0 +1,32 @@
+#!/usr/bin/python3 -EsB
+"""Local commands only. No HTTP fault controls."""
+import os
+import sys
+
+from bot import init, put, reset, transaction
+
+os.umask(0o077)
+args = sys.argv[1:]
+method = "sendmessage"
+if args and args[0] in ("drop", "fail", "echo", "normal", "rate", "slow"):
+    if args[-1].lower() in ("getme", "getupdates", "sendmessage"):
+        method = args.pop().lower()
+    if args[0] == "drop" and method != "sendmessage":
+        sys.exit("Only sendMessage can lose a committed reply.")
+with transaction() as db:
+    match args:
+        case ["init", origin, lab]:
+            init(db, origin, lab)
+        case ["reset"]:
+            reset(db)
+        case ["revoke"]:
+            put(db, "digest", "")
+        case ["normal" | "drop" | "fail" | "echo" as fault]:
+            put(db, "method", method)
+            put(db, "fault", fault)
+        case ["slow" | "rate" as fault, seconds] if seconds.isdecimal() and 1 <= int(seconds) <= 120:
+            put(db, "method", method)
+            put(db, "fault", fault)
+            put(db, "seconds", seconds)
+        case _:
+            sys.exit("See agency/telegram/README.md for the rehearsal commands.")

@@ -37,3 +37,21 @@ phone reset                # clear chats, blocks, updates and faults, keep the b
 ```
 
 Only one fault at a time. Never log the body of an error in the echo rehearsal.
+
+For `rate`, `slow`, `fail` or `echo`, append a method to target it instead, e.g. `phone echo getMe` or `phone rate 20 getUpdates`. Delays and retry intervals are 1–120 seconds. New commands affect new calls. A poll already in progress notices revocation within half a second.
+
+## What this lab models
+
+The [Bot API](https://core.telegram.org/bots/api#getupdates) defines the results, queue and offset rules. Incoming messages and bot membership changes wait up to 24 hours. Positive offsets acknowledge lower IDs. Negative offsets retain the last N. A poll has a limit of 1–100 updates, a timeout of 0–120 seconds here and a remembered `allowed_updates` list. A second poll ends the first with 409, as [reported by Telegram client users](https://github.com/yagop/node-telegram-bot-api/issues/1350). The group has privacy mode off. A user adding the bot produces a service message, and blocking or unblocking produces a `my_chat_member` update. The [first contact rule](https://core.telegram.org/bots#how-do-bots-work) and [start parameters](https://core.telegram.org/bots/features#deep-linking) apply.
+
+[sendMessage](https://core.telegram.org/bots/api#sendmessage) accepts 1–4096 characters after parsing. The lab returns text and entities with UTF-16 offsets. Plain URLs become links. Literal tags remain text unless the sender specifies `parse_mode`. HTML, Markdown and MarkdownV2 cover common inline emphasis, code and web links. The lab escapes text, only opens HTTP(S) links and fetches no previews. It does not implement all nesting and escaping rules, custom emoji, explicit entity input, media, edits or Telegram-specific URL schemes.
+
+I could not verify the exact refusal wording, rate thresholds, link detection and rendering quirks of each client or when a live server discards a poll. Status codes, examples and explicit fault controls make these cases repeatable. This is a local substitute, never a connection to a real account.
+
+## Disposable test
+
+The service needs systemd, OpenSSL and Python 3.11+ with SQLite. No package install. To use it without host forwarding, copy the files as in [agency-telegram.sh](../../agency-telegram.sh), then run `bash /srv/agency-telegram/up.sh http://127.0.0.1:28500` inside the Incus lab. The argument is the browser origin and must match exactly for form submissions. The API remains private. A cloned lab with a different Incus name keeps the conversations but must issue a new key. Only a digest of the bot key is stored.
+
+**Destructive, for an isolated copy only.** Resolve the private name above in the copy. In `/srv/agency-telegram`, use a test environment with [python-telegram-bot](https://python-telegram-bot.org/) (tested with 22.5) and run `python check.py --reset-disposable-lab`. It erases the conversations, issues and revokes keys, receives a start command from a phone, sends to it and exercises the failures. It leaves the bot without a key.
+
+To remove, disable and stop `agency-telegram.service` and the matching `tail@PORT.socket` if enabled, remove the Incus devices webPORT and tailPORT, then run `sudo tailscale serve --https=OUTSIDE off` on the host for that page only. The data stays under `/srv/agency-telegram/data`.
