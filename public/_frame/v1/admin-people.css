@@ -349,18 +349,10 @@
   .ok-work .is-admin[data-view="people"] > :is(.adp-open, .adp-side) { height: auto; margin: 0; overflow: visible; }
 }
 
-/* ── The programs, in «Aplicaciones» ────────────────────────────────────── */
+/* ── The form of a program, in «Aplicaciones», and an old departure in Plane ── */
 .adm-note { display: grid; gap: 0.5rem; }
 .adm-note > p:last-child { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.adm-exits { padding: 0 var(--ok-gutter); }
-.adm-exits .ok-more-of { margin-inline: 0; }
-.adm-exits .ok-todos { overflow-wrap: anywhere; }
-.adm-exits .ok-todos b a { color: var(--ok-link); }
 .adm-program { display: grid; gap: 0.75rem; max-width: 32rem; margin-block: 0.75rem; }
 .adm-program label { display: grid; gap: 0.25rem; font-size: var(--ok-t-small); }
 .adm-program input { min-width: 0; width: 100%; padding: 0.625rem; color: var(--ok-fg); background: transparent; border: 1px solid var(--ok-hair); border-radius: 0.5rem; }
 .adm-program div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-@media (max-width: 44.99rem) {
-  .adm-exits summary { min-height: 2.75rem; padding-block: 0.75rem; cursor: pointer; }
-  .adm-exits .ok-todos b > a { min-height: 2.75rem; margin-block: -0.5rem; }
-}

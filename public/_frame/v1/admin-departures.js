@@ -1,6 +1,5 @@
 import { html, nothing } from "./lib/lit-html.js";
-import { keyed } from "./lib/directives/keyed.js";
-import { button, doneLine } from "./work-controls.js";
+import { doneLine } from "./work-controls.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { LIST, thingOf, valueOf } from "./admin-model.js";
 import D from "./es-departures.js";
@@ -9,12 +8,11 @@ import T from "./es-work.js";
 const path = "/api/admin/departures";
 const label = one => one.name || (one.id === "vault" ? D.account : D.mail);
 const pending = one => one.kind !== "integrated" && !one.finished;
-const open = (app, title = label(app)) => html`<a href=${app.manage} target="_blank" rel="noopener noreferrer">${title} ↗</a>`;
 
 // The list and the checks are independent of taking access away. Of what it looks at by itself, the portal says which lines are due (`due`).
 // Coming back from the page of Plane where somebody is taken out looks at that line again, whenever it was.
-export function departurePanel({ admin, read, send, redraw, leads, leaving }) {
-  let data, previous, editing, problem, why, writing = false, reading = 0;
+export function departurePanel({ admin, read, send, redraw, leaving }) {
+  let data, previous, problem, why, writing = false, reading = 0;
   let selection = "", preview = [], checkingForm = false;
   const checking = new Set(), visited = new Set(), asked = new Map();
   // «Ya está fuera» can be taken back for the same six seconds as a decision in Inicio: only then it is sent.
@@ -103,48 +101,14 @@ export function departurePanel({ admin, read, send, redraw, leads, leaving }) {
     redraw();
     const result = await send(path, body).catch(() => null);
     writing = false;
-    if (result?.status === 200) editing = null;
-    else problem = result?.status === 409 ? D.change : result?.status === 400 ? D.invalid : D.failed;
+    if (result?.status !== 200) problem = result?.status === 409 ? D.change : result?.status === 400 ? D.invalid : D.failed;
     await load();
   }
   const warning = () => html`<p class="ok-problem" role="alert">${problem || D.unavailable}
     <button type="button" @click=${() => { problem = null; load(true); }}>${D.retry}</button></p>`;
-  const edit = app => { editing = app && { ...app, version: data.version }; problem = null; redraw(); };
-  function form() {
-    const app = editing, custom = !app.id || app.custom;
-    const field = (name, title, value = "", url = false) => html`<label>${title}<input type=${url ? "url" : "text"}
-      name=${name} required maxlength=${url ? 512 : 60} .value=${value} @input=${event => { app[name] = event.target.value; }} autocomplete="off"></label>`;
-    const save = event => {
-      event.preventDefault();
-      const values = Object.fromEntries([...new FormData(event.currentTarget)].map(([key, text]) => [key, text.trim()]));
-      write({ ...values, action: "save", id: app.id, version: app.version });
-    };
-    return keyed(app, html`<form class="adm-program" @submit=${save}>
-      ${custom ? html`${field("name", D.name, app.name)}${field("url", D.url, app.url, true)}` : html`<b>${label(app)}</b>`}
-      ${app.kind === "connected" ? nothing : field("manage", D.manage, app.manage, true)}
-      ${field("responsible", D.responsible, app.responsible)}
-      <div>${button({ label: D.save, type: "submit", variant: "primary", disabled: writing })}
-        ${button({ label: D.cancel, click: () => edit(null), disabled: writing })}
-        ${app.custom ? button({ label: D.remove, click: () => write({ action: "remove", id: app.id, version: app.version }), disabled: writing }) : nothing}</div></form>`);
-  }
   function kind(id) {
     const app = data?.programs.find(one => one.id === id || one.application?.id === id);
     return app ? html`<small>${T.all.kinds[app.kind]}</small>` : nothing;
-  }
-  /** The programs and who answers for each one, for the tab that keeps them. */
-  function list() {
-    if (data === undefined) return nothing;
-    if (!data) return warning();
-    return html`<div class="adm-exits">
-      <details class="ok-more-of" open><summary>${D.applications}</summary><p>${D.detail}</p>
-        <ul class="ok-todos">${data.programs.map(app => html`<li><span>
-          <b>${app.manage ? open(app, app.application ? app.application.name + " · " + label(app) : label(app)) : label(app)}</b>
-          <small>${T.all.kinds[app.kind]} · ${T.all.access[app.kind]}</small>
-          ${app.manage ? html`<small>${D.remover(app.responsible || D.admin)} · ${new URL(app.manage).host}</small>` : nothing}</span>
-          ${app.manage ? button({ label: D.edit, click: () => edit(app), disabled: writing }) : nothing}</li>`)}</ul>
-        ${editing ? form() : button({ label: D.add, click: () => edit({}) })}
-        ${problem ? warning() : nothing}
-      </details></div>`;
   }
   /** Which programs only this person's permissions name (`personalKey`): it is asked before anybody presses, once for what there is now. */
   function leavingOf(one) {
@@ -177,5 +141,5 @@ export function departurePanel({ admin, read, send, redraw, leads, leaving }) {
     return held || last?.kind === "sending" ? doneLine({ done: { title: last.title }, name: D.marking, undo: held ? marks.undo : undefined, dismiss: marks.flush }) : null;
   }
   // «Aplicaciones» draws the programs from the same reading, and asks for it again after it saves.
-  return { update, list, people, warningBefore, kind, marking, current: () => data, reload: load };
+  return { update, people, warningBefore, kind, marking, current: () => data, reload: load };
 }

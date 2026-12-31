@@ -227,8 +227,9 @@ function company({ mailboxes, left }, users, { providers, steps }) {
     el("div", { class: "mail-do" }, button(c.remove, () => press("shared/" + one.id, "DELETE", null, t.gone), "is-quiet")));
   const add = providers.length > 0 && el("details", { class: "mail-add", open: tried.has("new") }, el("summary", {}, c.add), connecting({ url: "shared", id: "new", address: "", providers, label: c.address, steps }));
   return el("section", { class: "mail-company" }, el("h2", { class: "ok-h2" }, c.title), el("p", {}, c.text), mailboxes.map(box), add,
-    left.length > 0 && [el("h3", { class: "ok-h3" }, c.left), el("p", {}, c.leftText), // Several of one address are one thing to look at there: the last one.
-      el("ul", {}, [...new Map(left.map((one) => [one.address, one])).values()].map((one) => el("li", {}, c.line(one.address, one.at))))]);
+    left.length > 0 && [el("h3", { class: "ok-h3" }, c.left), el("p", {}, c.leftText), // Several of one address in one mail are one thing to look at there: the last one.
+      el("ul", { class: "mail-left" }, [...new Map(left.map((one) => [JSON.stringify([one.address, one.provider]), one])).values()].map((one) => el("li", {}, el("span", {}, c.line(one.address, one.at, one.provider)),
+        el("button", { type: "button", class: "ok-btn", "aria-label": `${c.settle}: ${one.address}`, onclick: () => press("shared/left/" + one.id, "DELETE", null, c.settled) }, c.settle))))]);
 }
 
 /** Reads and paints everything. `note`: what has just happened, said above or, with `row`, beside that provider. `first`: what the provider of their mailbox has just asked. */

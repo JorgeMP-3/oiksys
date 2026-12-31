@@ -3,6 +3,7 @@ import D from "../public/_frame/v1/es-departures.js";
 import { planeMembership } from "./plane-membership.mjs";
 import { checkProject, isDue, projectDepartures, publicProject } from "./project-departures.mjs";
 import { randomUUID } from "node:crypto";
+import { teamNow } from "./administrators.mjs";
 import { UUID } from "./roles.mjs";
 import { legible } from "./characters.mjs";
 import { INSTALLATION } from "./installation.mjs";
@@ -69,7 +70,7 @@ export async function teamLinks(db) {
     .map(({ id, name, url }) => ({ id, name, url }));
 }
 
-async function edit(tx, input, actor, at) {
+async function edit(tx, input, actor, at, roles) {
   const { version, entries } = await readList(tx);
   if (input.version !== version) return changed;
   const all = combined(programs, entries), old = all.find(one => one.id === input.id);
@@ -80,6 +81,14 @@ async function edit(tx, input, actor, at) {
   } else {
     if (!word(input.responsible) || next.length >= 50) return invalid;
     const entry = { id: old?.id ?? randomUUID(), responsible: input.responsible };
+    if (input.responsible_id !== undefined) {
+      if (typeof input.responsible_id !== "string" || !UUID.test(input.responsible_id)) return invalid;
+      const team = await teamNow(tx, roles.membership, roles);
+      const person = team.find(one => one.id === input.responsible_id);
+      // The label belongs to the identity the administrator picked. A rename requires a fresh choice.
+      if (!person || person.name !== input.responsible) return changed;
+      entry.responsible_id = person.id;
+    }
     if (!old || old.custom) {
       const names = all.filter(one => one.id !== input.id).map(one => one.name || (one.id === "vault" ? D.account : D.mail));
       if (!word(input.name) || !address(input.url) || !address(input.manage)
@@ -169,7 +178,7 @@ export async function handleDepartures({ db, permissions, actor, authorized, inp
     return ok({ saved: true });
   });
   if (["preview", "project"].includes(input?.action)) return checkProject({ input, transact, permissions, actor, now, issue, fetchImpl });
-  if (["save", "remove"].includes(input?.action)) return transact(tx => edit(tx, input, actor, now()));
+  if (["save", "remove"].includes(input?.action)) return transact(tx => edit(tx, input, actor, now(), permissions.roles));
   if (!["check", "done"].includes(input?.action) || typeof input.event !== "string" || !/^\d{1,20}$/.test(input.event)) return invalid;
   const find = async tx => {
     const [exit] = await own(tx, input.event);

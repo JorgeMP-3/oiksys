@@ -48,6 +48,7 @@ export default catalogue({
     planeIn: (when) => `En su proyecto de Plane sigue dentro: mirado ${when}.`, planeUnknown: (when) => `No se ha podido mirar en su proyecto de Plane desde ${when}: puede que siga dentro.`, planeNotYet: "Falta mirar si sigue en su proyecto de Plane.", planeOld: "El enlace lleva al último proyecto que se conoce.", takePlane: `Quitárse${it} en Plane`, gone: (name) => `${name}, en Plane`,
     willLose: (first, name) => `${first} deja de ver ${name} al pulsar`, willSee: (first, name) => `${first} verá ${name} al pulsar`, choose: `Desde ahora ${agree("los", "las")} eliges tú: ${aNew} no le saldrá hasta que se ${it} des.`, plane: "Sigue en su proyecto de Plane", planeYou: `De allí se ${it} quitas tú`, planeLooks: "OikSys mirará si ya está fuera",
     didTake: (first, name) => `${first} ya no ve ${name}`, didGive: (first, name) => `${first} vuelve a ver ${name}`, planeMaybe: "Puede que siga en su proyecto de Plane",
+    onlyOf: (names) => `De ${list(names)} verá el nombre y nada más: ninguna de sus aplicaciones da nada de ${names.length > 1 ? agree("ellos", "ellas") : thisClient}.`, takeAll: (n) => `Quitar ${theClients(n)}`,
     only: `Verá su nombre y nada más: ninguna de sus aplicaciones da nada de ${thisClient}.`, pick: (first, name) => `Quitar ${name} a ${first}`, offer: (first, name) => `Dar ${name} a ${first}`,
   },
   opens: {

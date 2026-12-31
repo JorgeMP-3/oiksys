@@ -15,7 +15,7 @@ import { wayOut } from "./work-actions.js";
 import { button, empty, icon, isNarrow, problemLine } from "./work-controls.js";
 import { agoMoment } from "./work-dates.js";
 
-const SIGNS = { plane: "plane", correo: "mail", vault: "vault", context: "guides", tool: "tool" };
+const SIGNS = { plane: "plane", "plane-tasks": "plane", correo: "mail", mail: "mail", vault: "vault", context: "guides" };
 const plainText = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function peopleView({ admin, data, name, roleName, clientName, listLabel, leads, onlyOwner, exits, lacks, planeSilent, admins, permits, verb, looks, read, redraw }) {
@@ -30,8 +30,8 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
   const agentMark = (one, withFace = true) => html`<span class="adp-agent" ?data-bare=${!withFace}>${agentFace(withFace ? looks.person({ id: one.id, name: one.name }) : null, "l")}</span>`;
   /** The drawing of an application, or the initial of one that has none. */
   function mark(id, label) {
-    const sign = SIGNS[id] ?? state().sections?.find((one) => one.id === id)?.icon ?? items.find((one) => one.id === id)?.icon ?? (state().permits?.tools.some((tool) => tool.id === id) ? "tool" : null);
-    return sign ? html`<span class="adp-mark" aria-hidden="true">${icon(sign)}</span>` : logo({ name: label }, "m");
+    const sign = state().sections?.find((one) => one.id === id)?.icon ?? items.find((one) => one.id === id)?.icon ?? SIGNS[id] ?? (state().permits?.tools.some((tool) => tool.id === id) ? "tool" : null);
+    return sign && sign !== "apps" ? html`<span class="adp-mark" aria-hidden="true">${icon(sign)}</span>` : logo({ name: label }, "m");
   }
   const brand = document.querySelector(".ok-brand-mark")?.outerHTML ?? "", oiksys = () => html`<span class="adp-oiksys" aria-hidden="true">${unsafeHTML(brand)}</span>`;
   const when = (ms) => agoMoment(new Date(ms).toISOString()), day = (ms) => when(ms).replace(/ a las .*$/, "");

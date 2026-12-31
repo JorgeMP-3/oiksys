@@ -20,6 +20,11 @@ const NAMED = 3;
 const BANDS = 3, CHANGES = 4;
 const covers = (a, b) => a === "*" || (b !== "*" && b.every((id) => a.includes(id)));
 
+/** Names, the first ones said and the others behind «3 más», which opens and says which ones. */
+export const namedList = (all) => (all.length <= NAMED + 1 ? P.list(all) : html`${P.opens.more(all.slice(0, NAMED), all.length - NAMED)[0]} <details class="adp-names"><summary>${P.opens.more([], all.length - NAMED)[1]}</summary><span>${P.list(all.slice(NAMED))}</span></details>`);
+/** Which applications show something of a client to somebody, once the client is in their list. */
+export const showing = (permits, target, id) => permits.apps.filter((app) => app.byClient && app.id !== LIST && admits(app, target) && app.actions.some((action) => { const { value } = valueOf(permits, target, app, action); return value === "*" || value.some((each) => (permits.owners.get(each) ?? each) === id); }));
+
 export function personView({ admin, exits, data, looks, name, roleName, clientName, verb, firstOf, portrait, mark, oiksys, agentMark, when, trouble, history, whoDid, personOf, onlyOwner, admins, permits: agentPermits, settle, redraw }) {
   const state = admin.state, d = exits.people;
   let adjusting = null, deciding = null, chosen = null;
@@ -72,8 +77,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     const all = history(one).filter((entry) => entry.kind === "permiso" && entry.scope === "persona" && entry.app === LIST);
     return all.slice(all.indexOf(from)).find((entry) => has(entry.before, entry.at) && !has(entry.after, entry.at)) ?? null;
   }
-  /** Which applications show something of a client to this person, once the client is in their list. */
-  const shows = (one, id) => { const { permits } = state(); return permits.apps.filter((app) => app.byClient && app.id !== LIST && admits(app, one) && app.actions.some((action) => { const { value } = valueOf(permits, one, app, action); return value === "*" || value.some((each) => (permits.owners.get(each) ?? each) === id); })); };
+  const shows = (one, id) => showing(state().permits, one, id);
   /** One client more, or one less. `now`: without another question, because it is only going back. */
   function askClient(one, { id, name: label }, taking, now = false) {
     const { permits, clients } = state(), thing = thingOf(permits, LIST), { value } = valueOf(permits, one, thing, "leer"), first = firstOf(one);
@@ -129,8 +133,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     const why = one.mine ? O.whyYours : O.why, apart = lines.filter((line) => !line.same);
     return !apart.length ? why.role : apart.every((line) => line.more) ? why.more : apart.every((line) => line.less) ? why.less : why.other;
   }
-  /** Names, the first ones said and the others behind «3 más», which opens and says which ones. */
-  const named = (ids) => { const all = ids.map(clientName); return all.length <= NAMED + 1 ? P.list(all) : html`${O.more(all.slice(0, NAMED), all.length - NAMED)[0]} <details class="adp-names"><summary>${O.more([], all.length - NAMED)[1]}</summary><span>${P.list(all.slice(NAMED))}</span></details>`; };
+  const named = (ids) => namedList(ids.map(clientName));
   const actionName = (one, thing, action) => (thing.id === "mcp" ? (one.mine ? O.agentYours[action] : typeof O.agentActs[action] === "function" ? O.agentActs[action](firstOf(one)) : O.agentActs[action]) ?? verb(thing, action) : verb(thing, action));
   /** When this person was given it or it was taken from them, and by whom, if it is what holds now. */
   function since(one, thing, action, on) {
