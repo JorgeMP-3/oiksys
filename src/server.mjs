@@ -21,7 +21,7 @@ import { aroundModule, writeFrame } from "./frame-person.mjs";
 import { personMenu, preferences } from "./person-menu.mjs";
 import { FRAME_ROOT, frameRoute, usualLocation } from "./frame-entry.mjs";
 import { RoleStore, UUID } from "./roles.mjs";
-import { preparePrograms } from "./agent-programs.mjs";
+import { OURS, PORTAL, preparePrograms } from "./agent-programs.mjs";
 import { SettingsStore } from "./admin-settings.mjs";
 import { CompanyError, companyService, roleMenus } from "./company.mjs";
 import { Invitations, InvitationError } from "./invitations.mjs";
@@ -54,8 +54,10 @@ import { myName, myTeam } from "./my-team.mjs";
 import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
+import { AgentHome } from "./agent-home.mjs";
 import { AgentSearch } from "./agent-search.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
+import { homePortal } from "./home-portal.mjs";
 import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from "./agents.mjs";
 import { Proposals, createListService, handleList, listRoute } from "./proposals.mjs";
 import { holdsAddress } from "./characters.mjs";
@@ -212,7 +214,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const membership = new Membership(db, SERVICES.plane ? config.membershipMode ?? '0' : '1', undefined, config.ownerIds);
   const store = new SessionStore({ db, key: config.key, now });
   const personalTokens = createPersonalTokens(db, now);
-  const settings = new SettingsStore(db, matrix, now, noun, Boolean(config.agents && config.search));
+  const settings = new SettingsStore(db, matrix, now, noun, config.agents ? [...OURS].filter(id => id !== PORTAL || config.search) : []);
   const roles = new RoleStore(db, matrix, config.ownerIds, now, settings);
   roles.membership = membership;
   const sectionAccess = new AccessStore(db, matrix, roles, now);
@@ -246,6 +248,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
   if (appReads && config.search) appReads.search = new AgentSearch(appReads, { now, adapters: () => searchAdapters({ permissions, context, tools: publishedTools, toolPermission }) });
+  // What each read of Inicio is answered to an agent: the same as to the page, for the same person. Nothing of a session is here, and nothing that writes.
+  if (appReads) appReads.home = new AgentHome(appReads, { now, timeZone: TIME_ZONE, did: agentReads,
+    page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }),
+    portal: homePortal({ db, membership, permissions, context, requests, proposedTexts, problems, changes: () => changes, handedIn: () => handedIn }) });
   // A list of changes of any program that declares them (oiksys.proposals.v1).
   const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold }) : null;
   const listService = createListService({ store: changes, services: config.permissions?.services ?? null,

@@ -33,6 +33,7 @@ One line for each day, agent, application and same clients, from [`oiksys_app_re
   has there, also those without a task. So it does not prove which tasks the agent saw, and the page says so.
 - **What it looked for is here under «Búsqueda»** ([`oiksys.agent-search.v1`](oiksys-agent-search-v1.md)), of which clients something came out and never what. `app` is `oiksys`, and it is seen with `clientes · leer`. A search in which nothing
   of a client came out has no line. The texts that it was given are also counted above.
+- **What it read of Inicio is here under «Inicio»** ([`oiksys.agent-home.v1`](oiksys-agent-home-v1.md)), in the same way. `app` is `oiksys-home`. That reading also gives an agent the changes of this page, in the same words, and nothing else of it.
 - **What the portal reads to prepare a change is not here:** the agent does not get it, and the change has its own line.
 - An agent of before 30 December 2026 has the name of another line in sight, or none: that log did not keep it.
 

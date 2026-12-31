@@ -6,7 +6,7 @@ Call `list_app_reads()` each time. It returns `operations`, each with only `id`,
 The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
 and stop on refusal. A chat may remember earlier answers.
 [Preparing a change](oiksys-proposals-v1.md) needs separate consent. No change travels on a read pass.
-[The search of a person](oiksys-agent-search-v1.md) is one more read, with a tool and an address of its own.
+[The search of a person](oiksys-agent-search-v1.md) and [their Inicio](oiksys-agent-home-v1.md) are two more reads, each one with a tool and an address of its own.
 
 When a person lacks an application permission for a change, discovery may add `missing_permissions`.
 Each entry contains only the application's display name `app`, the change's `purpose` and the exact
@@ -42,7 +42,7 @@ An installation application's optional `agent_operations` contains at most 16 cl
 [The Tareas manifest](../../deploy/plane-tasks/oiksys-modulo.json) shows every field. The kit checks the following.
 
 - `id` starts with the application's name and a dot. Together with a positive string `version` it is unique.
-  `dueno` is the same application. `tipo` is `lectura` (with `accion` it is [a change that an agent prepares](oiksys-proposals-v1.md#1-the-card), and with `busqueda`, [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares)), `purpose` is a short plain description for the person.
+  `dueno` is the same application. `tipo` is `lectura` (with `accion` it is [a change that an agent prepares](oiksys-proposals-v1.md#1-the-card), with `busqueda`, [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares), and with `inicio`, [what an agent reads in Inicio](oiksys-agent-home-v1.md#what-an-application-declares)), `purpose` is a short plain description for the person.
   `por_cliente` is the one of the application's permissions and `datos_personales` is boolean. With `false` it is a read [of a person and of no client](#of-a-person-and-of-no-client). `permisos` names exactly the owner's declared `leer` action.
 - `method` is GET. The fixed `path` belongs to the application's API. The portal selects its installed gateway.
   `input` is empty or requires one string of at most 200 characters: `client`, or `who` in a read of no client. In a [program with an MCP](oiksys-outside-mcp-v1.md#1-the-card) it is always `where`, with its `help`. No other input is accepted.
@@ -178,3 +178,4 @@ Only subsequent pages may append `&cursor=250:N:0` with N from 1 to 39.
 
 [The search of an agent](oiksys-agent-search-v1.md) leaves with the operation `plane-tasks.search@1`, for that same list and under the same limits, and only where the installed manifest
 declares both. What was read is [looked through for five minutes](oiksys-plane-tasks-v1.md#looking-for-one), so that it does not spend them at every question.
+[What an agent reads of Inicio](oiksys-agent-home-v1.md#what-an-application-declares) leaves with `plane-tasks.home@1`, only for the four GET that its card has in `salida`: the ones that the page of its person asks for, each one with its whole query. They count in the same minute.

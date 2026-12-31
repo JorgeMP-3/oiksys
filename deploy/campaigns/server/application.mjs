@@ -28,7 +28,7 @@ const FREE = 3 * 1024 ** 3;
 
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 // The only thing that the agent of a person asks here (docs/contracts/oiksys-agent-search-v1.md).
-const SEARCH = "campaigns.search@1", UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const SEARCH = "campaigns.search@1", HOME = "campaigns.home@1", UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /**
  * What answers each request.
@@ -61,8 +61,8 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
   }
   async function whoAsks(token, req) {
     const pass = verified(token, "oiksys.identity.v1+jwt");
-    // With `canal` it is a tool, a program with a key of the person or their agent, and not the person looking at the picture. Their agent only searches.
-    const agent = pass.canal === "agent" && pass.operation === SEARCH && UUID.test(pass.connection_id) && req.method === "GET" && req.url.split("?")[0] === "/api/campanas/v1/buscar";
+    // With `canal` it is a tool, a program with a key of the person or their agent, and not the person looking at the picture. Their agent only searches, and reads what Inicio shows.
+    const agent = pass.canal === "agent" && UUID.test(pass.connection_id) && req.method === "GET" && (pass.operation === SEARCH ? req.url.split("?")[0] === "/api/campanas/v1/buscar" : pass.operation === HOME && req.url === "/api/campanas/v1/inicio");
     if (pass.member_type !== "team" || ["herramienta", "intento", "approval", "approved_part", ...(agent ? [] : ["canal"])].some((name) => pass[name] !== undefined)) throw new Refused(403, "forbidden");
     // The clients are the ones of now: the pass may have been made some seconds before the last one was registered.
     const [me, { clientes }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }), clientsFor(pass.sub, "leer")]);

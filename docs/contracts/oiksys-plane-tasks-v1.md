@@ -166,6 +166,7 @@ title, in the state or in «tarea», or that are of a client called so. Also the
 - A title with nothing to see in it is «Tarea sin nombre», here and in the list.
 - **The agent of a person [finds the same](oiksys-agent-search-v1.md),** with the operation `plane-tasks.search@1`: only the clients that are both in its `/me` and in the permissions of now. It reads [its own list](oiksys-app-reads-v1.md#the-way-out),
   that says nothing of the steps, so a page does not use what an agent read. The agent does use what its person has read.
+- **It reads in Inicio [the rows of its person](oiksys-agent-home-v1.md),** with the operation `plane-tasks.home@1`, put together as for them, with the steps, and only of those clients.
 
 *Proved:* (T) by its words in any order and without accents, its state and its client; a task that waits; one of somebody else, a closed one, and one of a client that is lost between two searches; three searches at once; a project that fails, all of them, and one that Plane closes.
 

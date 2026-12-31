@@ -28,7 +28,7 @@ const CONTEXT = 120;
 const FOUND = 10, REST = 10_000;
 const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // What an agent of a person asks for, and what it prepares (docs/contracts/oiksys-proposals-v1.md): saying what would be done, doing one part, and what became of it.
-const MINE = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1", FIND = "/api/tareas/v1/buscar", COPY = "plane-tasks.copy@1", PLAN = "/api/tareas/v1/propuesta", DO = "/api/tareas/v1/aprobada", LEFT = "/api/tareas/v1/hecha";
+const MINE = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1", HOME = "plane-tasks.home@1", FIND = "/api/tareas/v1/buscar", COPY = "plane-tasks.copy@1", PLAN = "/api/tareas/v1/propuesta", DO = "/api/tareas/v1/aprobada", LEFT = "/api/tareas/v1/hecha";
 const PREPARED = new Set([COPY, FINISH, HAND]);
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, STATES = new Set(["not_named", "named", "connected", "refused", "ended"]);
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
@@ -83,7 +83,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (at >= pass.exp) throw new Refused(401, "expired");
     // An agent reads and prepares. What its person approved is asked for by the portal, one part at a time.
     const known = app === "plane-tasks" && UUID.test(pass.connection_id) && UUID.test(pass.jti) && UUID.test(pass.sub) && !("herramienta" in pass || "intento" in pass)
-      && (pass.canal === "agent" ? pass.operation === MINE || pass.operation === SEARCH || PREPARED.has(pass.operation) : pass.canal === "approved" && PREPARED.has(pass.operation) && UUID.test(pass.approval) && UUID.test(pass.approved_part));
+      && (pass.canal === "agent" ? [MINE, SEARCH, HOME].includes(pass.operation) || PREPARED.has(pass.operation) : pass.canal === "approved" && PREPARED.has(pass.operation) && UUID.test(pass.approval) && UUID.test(pass.approved_part));
     if (pass.member_type !== "team" || pass.canal !== undefined && !known) throw new Refused(403, "forbidden");
     return pass;
   }
@@ -112,11 +112,12 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       if (pass.canal === "approved" && (approval?.id !== pass.approval || approval.part !== pass.approved_part || approval.operation !== pass.operation || !Array.isArray(approval.seal))) throw new Refused(403, "forbidden");
       return { person, token, projects, agent, approval, operation: pass.operation, unlinked: [], waiting: null };
     }
-    // The search of the portal for an agent (docs/contracts/oiksys-agent-search-v1.md): only the clients for which the portal has let it ask.
-    if (pass.operation === SEARCH) {
+    // The search of the portal and Inicio, for an agent (docs/contracts/oiksys-agent-search-v1.md, oiksys-agent-home-v1.md): only the clients for which the portal has let it ask.
+    if ([SEARCH, HOME].includes(pass.operation)) {
       if (!Array.isArray(me.clientes)) throw new Refused(403, "forbidden");
       for (const id of [...projects.keys()]) if (!me.clientes.some((one) => one.id === id)) projects.delete(id);
-      return { person, token, projects, agent, unlinked: [], waiting: null };
+      // Inicio is the one that its person has in front, put together in the same way.
+      return { person, token, projects, agent: pass.operation === SEARCH, unlinked: [], waiting: null };
     }
     if (agent && (!Array.isArray(me.clientes) || clientes.some(id => !me.clientes.some(one => one.id === id)
       || me.proyectos?.[id] !== proyectos[id]) || me.clientes.length !== clientes.length)) throw new Refused(403, "forbidden");

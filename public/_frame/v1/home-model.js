@@ -1,6 +1,8 @@
 // OikSys frame v1 · Inicio: what each source answers, turned into rows of one shape. No DOM and no React here
 // (tests/home-model.test.mjs runs it in Node). A row says what it is (`kind`), when it is for, and which actions it
 // admits; what an action does is in work-actions.js, and how a row is drawn, in home-view.js.
+// **Which rows there are and in which order is decided only here,** for the page and for the agent of its person (docs/contracts/oiksys-agent-home-v1.md).
+// What each one says is in home-words.js. A page that chooses or orders them in another place tells its person something else than their agent.
 //
 // Four kinds of row, because they end in different ways (docs/interface-plan.md, section 3):
 //   work      a task with an owner; it ends where it lives
@@ -361,6 +363,8 @@ export const pageOf = ({ catalogue = [], person, can }, id) => {
 export const flat = (lists, view) => (view === "mine" ? inOrder(lists.mine.flatMap((group) => group.rows)) : lists[view]);
 /** The same as they are read, and as the arrows walk them: in «Te toca», also what was withdrawn, in the place that it had. */
 export const listed = (lists, view) => (view === "mine" ? inOrder([...lists.mine.flatMap((group) => group.rows), ...lists.withdrawn]) : lists[view]);
+/** The appointments of a day, in no order: what comes, what is past and what was left for later. `later`: the rows that somebody left for later. */
+export const ofDay = (lists, day, later = []) => [...lists.coming, ...lists.past, ...later].filter((row) => row.shows?.hour && row.due === day);
 /** Whether a key is the one of something that was withdrawn, also once its row is not here. */
 export const isWithdrawn = (key) => /^app:[^:]*:withdrawn:/.test(key);
 

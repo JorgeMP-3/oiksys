@@ -8,10 +8,11 @@ import T from "./es-work.js";
 import I from "./es-home.js";
 import { asking } from "./admins-model.js";
 import { activeIn, countOf, flat, addressOf, listed, notedBy, pageOf } from "./home-model.js";
+import { dayOf, homeWords, isGone, labelOf, nameOf } from "./home-words.js";
 import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
-import { agoMoment, forDay, longDay, longMoment, namedDay, shortMoment } from "./work-dates.js";
+import { longDay, longMoment, namedDay, shortMoment } from "./work-dates.js";
 import { button, doneLine, empty, facts, focusRow, goingOn, heights, icon, inField, isStacked, linkButton, loading, menu, onNarrow, plain, problemLine, settling, unmoved } from "./work-controls.js";
 import { momentsOf } from "./later.js";
 import { agentFace, face } from "./faces.js";
@@ -31,9 +32,7 @@ const SEEN = 0.75;
 // How many logos are where another row has its picture.
 const MARKS = 4;
 const names = (people) => people.map((person) => person.name).join(", ");
-const daysTo = (row) => Math.round((Date.parse(row.due + "T12:00:00Z") - Date.parse(row.today + "T12:00:00Z")) / 86_400_000);
 const monthOf = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UTC" }), wholeMonth = new Intl.DateTimeFormat("es-ES", { month: "long", timeZone: "UTC" }), weekday = new Intl.DateTimeFormat("es-ES", { weekday: "long", timeZone: "UTC" });
-const nameOf = (row) => row.shows?.name || row.title;
 
 /**
  * @param {Element} place
@@ -73,34 +72,14 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const registered = await read("/api/admin/client-registry").then((body) => activeIn(body.clients)).catch(() => "down");
     if (!late()) set({ registered });
   }
-  // A source that is an application of the installation is said by the name that the company reads in the menu.
-  const appOf = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => "app:" + item.id === id);
-  const named = (ids) => new Intl.ListFormat("es").format([...new Set(ids.map((id) => t.missingNames[id === "signals" ? "ads" : id] ?? appOf(id)?.label))]);
-  const labelOf = (row) => row.label ?? t.sources[row.source], iconOf = (row) => icon(row.icon ?? SOURCE_ICON[row.source]);
+  const words = homeWords({ data }), named = (ids) => new Intl.ListFormat("es").format(words.sourceNames(ids));
+  const iconOf = (row) => icon(row.icon ?? SOURCE_ICON[row.source]);
   const pageOfClient = (client) => clientPageOf(client?.id, PAGES.clients);
   const key = (name) => html`<kbd aria-hidden="true">${name}</kbd>`;
 
   // ── What each one says ────────────────────────────────────────────────────
-  const dayOf = (row) => (row.due ? forDay(row.due, row.today) : ""), isPast = (row) => home.lists().past.some((one) => one.key === row.key);
-  /** Whose an appointment is, when it is not of whoever looks. */
-  const noted = (row) => { const name = notedBy(row, data.person)?.name; return name ? I.noted(I.given(name)) : ""; };
-  /** Who withdrew what waited for them, and at what time of today, where the company is. */
-  const clock = new Intl.DateTimeFormat("es-ES", { timeZone: data.time_zone, hour: "numeric", minute: "2-digit" }), isGone = (row) => row.kind === "withdrawn";
-  const withdrew = (row, name) => I.withdrew(name, clock.format(new Date(row.at)));
-  /** The line under its name: who is waiting and for when, or what is known of it. */
-  function lineOf(row) {
-    if (isGone(row)) return withdrew(row, row.shows.person?.name && I.given(row.shows.person.name));
-    const { person, asks, hour, back } = row.shows ?? {}, day = dayOf(row), days = row.due ? daysTo(row) : 0, late = row.urgency === "late", app = row.out ? T.home.sources.notifications : "";
-    if (hour && day) return [(isPast(row) ? I.wasAt : I.at)(I.for(namedDay(row.due, row.today) || day), hour), noted(row)].filter(Boolean).join(" · ");
-    // What has to be changed, and not only that something has.
-    if (back) return I.words(I.asks(person?.name ? I.given(person.name) : "", asks), back);
-    if (person?.name && asks) return row.due ? I.needs(I.given(person.name), days, day) : I.asks(I.given(person.name), asks);
-    if (late) return html`<em data-late>${I.expired(day)}</em>${app ? `, en ${app}` : ""}`;
-    const said = [row.urgent ? I.urgent : "", day && row.source !== "handed" ? I.for(day) : "", row.kind === "work" ? "" : besides(row), row.kind === "notice" ? agoMoment(row.at) : "", row.shared ? t.team : ""].filter(Boolean);
-    return said.length ? html`${said.map((one, i) => html`${i ? " · " : ""}${i || !row.urgent ? one : html`<em data-warn>${one}</em>`}`)}` : null;
-  }
-  // Its client is beside it already, with its logo and its name in words.
-  const besides = ({ context, client }) => (client?.name ? context.split(" · ").filter((part) => part !== client.name).join(" · ") : context);
+  /** The line under its name, as home-words.js says it. */
+  const lineOf = (row) => { const said = words.lineOf(row); return said.length ? said.map(({ text, mark }) => (mark === "late" ? html`<em data-late>${text}</em>` : mark === "warn" ? html`<em data-warn>${text}</em>` : text)) : null; };
   const leaf = (row) => { const date = new Date(row.due + "T12:00:00Z"); return html`<span class="ok-date" ?data-late=${row.urgency === "late"} aria-hidden="true"><i>${monthOf.format(date)}</i><strong>${date.getUTCDate()}</strong></span>`; };
   /** Who asks or answers, with their photo where the row says who it is (`face`). Of the rest there is only a name. */
   const signOf = (row, name = row.author || row.sender) => face(row.face?.id && people ? people.of(row.face) : { name: row.face?.display_name || name }, "l");
@@ -232,16 +211,11 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const line = (sign, words, small) => html`<li>${sign}<p>${words}${small ? html`<small>${small}</small>` : nothing}</p></li>`;
   /** Who has said what, as a person would tell it. */
   function talk(row) {
-    const { person, asks, since, before, back } = row.shows ?? {}, me = data.person ?? {}, out = [];
-    if (isGone(row)) out.push(line(face(person, "l"), withdrew(row, person?.name), ""));
-    if (before) out.push(line(face(before.person ?? null, "l"), html`<q>${before.text}</q>`, before.person?.id === me.id ? I.yourWords(agoMoment(before.at)) : I.theirWords(before.person?.name, agoMoment(before.at))));
-    if (back) out.push(line(face(person, "l"), html`<q>${back}</q>`, [I.asks(person?.name ?? "", asks), agoMoment(since)].filter(Boolean).join(" · ")));
-    else if (person?.name && asks) out.push(line(face(person, "l"), I.asks(person.name, asks), since ? I.since(agoMoment(since)) : ""));
-    if (noted(row)) out.push(line(face(person, "l"), I.noted(person.name), ""));
-    if (row.proposal) out.push(line(agentFace(me, "l"), row.proposal.program, row.at ? I.since(agoMoment(row.at)) : ""));
+    const me = data.person ?? {}, out = words.talkOf(row).map(({ person, quote, text, small }) => line(face(person, "l"), quote ? html`<q>${quote}</q>` : text, small));
+    if (row.proposal) out.push(line(agentFace(me, "l"), row.proposal.program, row.at ? words.since(row.at) : ""));
     // Whose turn it is in a question that is being talked about.
     else if (panels[row.source]?.turn?.(row)) { const [sign, whose, more] = panels[row.source].turn(row); out.push(line(sign, html`<strong>${whose}</strong>`, more)); }
-    else if (panels[row.source] && row.context) out.push(line(row.prepared ? agentFace(me, "l") : signOf(row, row.author || row.context.split(" · ").at(-1)), row.context.split(" · ").slice(row.client ? 1 : 0).join(" · ") || row.context, row.at ? I.since(agoMoment(row.at)) : ""));
+    else if (panels[row.source] && row.context) out.push(line(row.prepared ? agentFace(me, "l") : signOf(row, row.author || row.context.split(" · ").at(-1)), row.context.split(" · ").slice(row.client ? 1 : 0).join(" · ") || row.context, row.at ? words.since(row.at) : ""));
     return out.length ? html`<ul class="ok-lead-talk">${out}</ul>` : nothing;
   }
   /** The leaf of a calendar, or the hour: what a thing without a picture has to be seen. */

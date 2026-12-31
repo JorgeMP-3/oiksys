@@ -12,10 +12,10 @@ import { changeRows, PROPOSALS } from "./proposals-model.js";
 import { readProposed } from "./proposed-home.js";
 
 /**
- * @param {{ data: object, read: (url: string, options?: { timeout?: number }) => Promise<any>, pages: Record<string, string>, held?: () => string | null }} o  `held`: the question where this person has just said something, and that is still open
+ * @param {{ data: object, read: (url: string, options?: { timeout?: number }) => Promise<any>, pages: Record<string, string>, held?: () => string | null, store?: Storage | null }} o  `held`: the question where this person has just said something, and that is still open. `store`: where this browser keeps what they have already read, and null where there is no browser
  * @returns {{ sources: Record<string, (from?: string) => Promise<object[] & { next?: string }>> }}
  */
-export function homeReads({ data, read, pages, held }) {
+export function homeReads({ data, read, pages, held, store }) {
   const link = (href) => planeLink(href, { plane: data.plane, workspace: data.workspace });
   const READS = {
     tasks: async () => taskRows(await read("/api/sections/plan"), { link, plane: data.workspace ? link(`/${encodeURIComponent(data.workspace)}/`) : null }),
@@ -27,8 +27,8 @@ export function homeReads({ data, read, pages, held }) {
     clients: async () => clientRows(await read("/api/inicio/avisos")),
     problems: async () => problemRows(await read("/api/problems/v1/home"), { page: pages.guias }),
     changes: async () => changeRows(await read(PROPOSALS), data.time_zone),
-    requests: () => readRequests(read, { me: data.person?.id ?? "", read: answersRead(data.person?.id ?? "").has, held }),
-    context: () => readChanges(read, { seen: changesSeen(data.person?.id ?? "").has }),
+    requests: () => readRequests(read, { me: data.person?.id ?? "", read: answersRead(data.person?.id ?? "", store).has, held }),
+    context: () => readChanges(read, { seen: changesSeen(data.person?.id ?? "", store).has }),
     unconfirmed: () => readUnconfirmed(read, { me: data.person?.id ?? "", page: pages.clients }),
     proposed: () => readProposed(read, { page: pages.clients }),
     handed: async () => handedRows(await read("/api/bff/v1/handed-in")),
@@ -51,7 +51,7 @@ export function homeReads({ data, read, pages, held }) {
     }
     await people;
     // What was withdrawn is told once.
-    const told = toldOf(data.person?.id ?? "");
+    const told = toldOf(data.person?.id ?? "", store);
     return Object.assign(rows.filter((one) => one.kind !== "withdrawn" || !told.has(one.key)), about(rows));
   };
   return { sources: Object.fromEntries((data.sources ?? []).filter((id) => Object.hasOwn(READS, id)).map((id) => [id, READS[id]])) };

@@ -2474,8 +2474,32 @@ class Installation(unittest.TestCase):
         self.assertNotIn("Lectura para agentes", said)
         # Installed from before, without it: it is something new to confirm, and starts with an identity of its own.
         policy, before = {"roles": args.roles}, {name: value for name, value in manifest.items() if name != "agent_operations"}
-        self.assertEqual(list(module.prepare_reads(policy, manifest, before)), ["campaigns.search@1"])
+        self.assertEqual(list(module.prepare_reads(policy, manifest, before)), ["campaigns.search@1", "campaigns.home@1"])
         self.assertRegex(policy["read_instances"]["campaigns.search@1"], "^[0-9a-f]{32}$")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_what_an_agent_reads_of_the_home_is_read_before_the_yes_with_what_leaves_for_it(self, *_):
+        module, _ = self.going_out()
+        text = self.way_out.TEXT
+        for name, leaves in (("campaigns", False), ("appointments", False), ("plane-tasks", True)):
+            with self.subTest(name):
+                directory = REPO / "deploy" / name
+                manifest = module.read(directory / module.MANIFEST)
+                op = next(one for one in manifest["agent_operations"] if one["tipo"] == "inicio")
+                with redirect_stdout(StringIO()) as review, patch("sys.argv", ["oiksys", "review-app", str(directory)]):
+                    self.ops["main"]()
+                said = unwrapped(review.getvalue())
+                for expected in (f"Inicio para agentes «{op['purpose']}» ({name}.home@1)", op["path"], unwrapped(text["homeHow"]).strip(), unwrapped(text["homeOptIn"])):
+                    self.assertIn(expected, said)
+                self.assertEqual(unwrapped(text["homeLeaves"]).strip() in said, leaves)
+                for route in op.get("salida", []):
+                    self.assertIn(unwrapped(f"{route['metodo']} {route['ruta']}"), said)
+                # An update from the card of before asks only for this one, and it starts off.
+                before = {**manifest, "agent_operations": [one for one in manifest["agent_operations"] if one is not op]}
+                policy = {"read_instances": {f"{one['id']}@{one['version']}": "a" * 32 for one in before["agent_operations"]}}
+                self.assertEqual(list(module.prepare_reads(policy, manifest, before)), [name + ".home@1"])
+                self.assertNotEqual(policy["read_instances"][name + ".home@1"], "a" * 32)
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -2558,7 +2582,7 @@ class Installation(unittest.TestCase):
         self.assertIn("POST", done)
         policies = {"read_instances": {"plane-tasks.mine@1": "a" * 32}}
         changed = module.prepare_reads(policies, manifest, previous)
-        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1"])
+        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1", "plane-tasks.home@1"])
         self.assertEqual(policies["read_instances"]["plane-tasks.mine@1"], "a" * 32)
         first = policies["read_instances"]["plane-tasks.copy@1"]
         # A card that asks for something else starts again without anybody's consent, and the old one is read beside it.

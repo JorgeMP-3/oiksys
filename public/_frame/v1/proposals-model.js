@@ -48,6 +48,17 @@ function partOf(part, waits, mail, timeZone) {
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
 
+/**
+ * Why something of a list was not done, in a sentence. `reason`: what its part says. `leaves`: how the program where it goes is called.
+ * `message`: where a message went. Once its words are forgotten nobody knows, and it is said without it.
+ */
+export function whyOf(operation, reason, { leaves, message } = {}) {
+  const kind = message ? messageKind(message) : kindOf(operation), said = kind.stopped ? whyIn(kind, reason) : T.stops[reason] ?? T.stops.other;
+  return typeof said === "function" ? said(leaves ?? kind.app) : said;
+}
+/** The same of what goes to one person or place, that has reasons of its own. */
+export const whyIn = (kind, reason) => kind.why?.[reason] ?? { access: kind.access, answered: kind.already, changed: kind.changed, gone: kind.changed }[reason] ?? kind.stopped;
+
 // A number with its euros is one word: what changes is the price, and not only its figure.
 const WORD = /\d+(?:[.,]\d+)*(?:\s?€)?|[\p{L}\p{N}]+|\s+|[^\p{L}\p{N}\s]/gu, MOST = 1_000_000, blank = (word) => !word.trim();
 /** Which words of the first are not in the second, in their order: true or false for each one. */
