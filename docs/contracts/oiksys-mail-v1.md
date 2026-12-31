@@ -2,7 +2,7 @@
 
 Marta asks her agent «¿Qué me ha escrito Luis?» and it answers from her own mailbox. She connected it herself, on a page of OikSys.
 
-**State** Buzón 1.4 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With Google it can also be with [its own page](#google) and without a password. Tested with invented servers only: no real provider has been tried. Signing in with the page of Microsoft is outside this version.
+**State** Buzón 1.5 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With [Google](#google) and with [Microsoft 365](#microsoft) it is also with their own page and without a password. Tested with invented servers only: no real provider has been tried.
 
 | Piece | What it does | Where |
 |---|---|---|
@@ -22,6 +22,7 @@ The manifest has `servidor.correo` in the place of `salida`: `{"programa", "paso
 |---|---|---|---|
 | The ones of the [list](#the-list) | They come with the release | In the list | Off |
 | [Google](#google), with its own page | It comes with the release | Its own (`pages.json`) | Off, and nobody can choose it until the company is registered there |
+| [Microsoft 365](#microsoft), with its own page | The same | The same | The same |
 | `--outside imaps://NAME[:PORT]` | Whoever installs, once and for ever | It reads and sends with that name. Its name for the people is that one | On |
 | `--mail "NAME" imaps://NAME[:PORT] [smtps://NAME[:PORT]]`, in `add-app` or later in `update-app`, up to eight | Whoever installs | It sends with the second one or, without it, with the first | Off |
 
@@ -108,9 +109,15 @@ What is not kept is ended there too, unless that account is connected here: the 
 
 **A yes to reading does not allow sending.** Each one is asked for on its own, with its own permission and its own key. The way out renews a key only for the one thing that it is for, and refuses it if the provider no longer says that permission. Taking the sending off deletes its key and leaves the reading. Disconnecting the mailbox ends there everything that its person allowed. If the provider does not confirm it, the page says that it has to be taken away there.
 
-**When a provider wants to ask its person** before an agent reads, the agent gets `needs_confirmation` and does not wait. Buzón shows the question to its person, in the words of the provider, with only the answers that last. An answer is for the question that they read, once. With Google there can be three, one for each action that reads: to search, to open a conversation and to open a letter.
+**When a provider wants to ask its person** before an agent reads, the agent gets `needs_confirmation` and does not wait. Buzón shows the question to its person, in the words of the provider, with only the answers that last. An answer is for the question that they read, once. A question with the key or a secret of the company inside is not shown (`outside_unavailable`). With Google there can be three, one for each action that reads: to search, to open a conversation and to open a letter.
 
-**What Microsoft will need and is not built.** Its key is replaced at each renewal: `renew` already gives the new one, which has to be on the disk before the access is used, one renewal at a time for each connection. Its registration has an end date for everybody at once: a field beside the secret, and a notice before it. `registration_expired` already marks nobody's key as refused.
+**What differs from one provider to another** is in its `page`:
+
+- `wants`, what whoever administers writes besides the identifier and the secret: `tenant`, which company it is there, and `until`, the day when the secret ends.
+- `apart`, whether the company is registered twice, once to read and once to send. It is for a provider where one registration gives keys for everything that it was allowed. Each one is another file, is refused and renewed by itself, and the two cannot be the same (`invalid_registration`, `part: "same"`). Without the second one, its people only read. Another identifier to send ends only the sending of everybody.
+- `key: "replaced"`. **Each use of the key gives another one, that takes its place.** There is one renewal at a time for each connection, with the key that is on the disk, and **the new one is on the disk before its access is used**, in one step: a cut leaves the one before or the new one, never half of one. If the connection ended meanwhile, the new one is not written.
+
+**A registration that is going to end is said before.** From thirty days before `until`, and when the provider does not take it any more, Buzón gives a row to [Inicio](oiksys-work-v1.md) for whoever administers and for nobody else (`aviso.registro.PROVIDER.read` or `.send`, with the day): «Cambiar el secreto con el que se lee el correo de Microsoft 365, para el 20 de enero». It is also in Buzón. Nobody gets a letter or a notice on the phone. With another secret for the same identifier everybody goes on, and nobody signs in again, also if it is put after the end: `registration_expired` never marks the key of a person as refused.
 
 ### Google
 
@@ -150,6 +157,49 @@ For a company with Google Workspace, and for an account that signs in only with 
 
 Sources: [setting it up](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server), [its actions](https://developers.google.com/workspace/gmail/api/reference/mcp), [questions](https://developers.google.com/workspace/guides/mcp-elicitation), [what it counts](https://developers.google.com/workspace/guides/quota-pricing), [permissions](https://developers.google.com/workspace/gmail/api/auth/scopes), [signing in](https://developers.google.com/identity/protocols/oauth2/web-server), [clients](https://support.google.com/cloud/answer/15549257), [who can say yes](https://support.google.com/cloud/answer/15549945).
 
+### Microsoft
+
+For a company with Microsoft 365. Its pages were read on 31 December 2026, with the dates that they give. **Nothing of this has been tried against Microsoft.**
+
+**The door: Microsoft Graph,** `https://graph.microsoft.com/v1.0`, always as the person who signed in.
+
+| Door | Permission to read | Why, or why not |
+|---|---|---|
+| **Microsoft Graph** | `Mail.Read` | It has one permission to read and another one to send, `Mail.Send`, and it is free |
+| Work IQ, the MCP that Microsoft has made for agents | `WorkIQAgent.Ask` | One wide permission for the mail, the files and the meetings together, and it is paid by use. Its pages do not agree on the licence that it needs. Its conditions do not oblige to go through it, as the ones of Google do |
+| IMAP and SMTP with a token | `IMAP.AccessAsUser.All` | It is «read and write»: there is none to read only. And Microsoft recommends companies to have SMTP with a sign-in off |
+
+If this changes, only `microsoft.mjs` and `microsoft-door.mjs` do.
+
+- **Never a permission of the application.** In Graph those open the mailboxes of the whole company. There is no code for them: each key is of who signed in, and opens only their mailbox.
+- **Two registrations,** «OikSys lee» with `Mail.Read` and «OikSys envía» with `Mail.Send`. A key of Microsoft is good for everything that its registration has been allowed, whatever is asked for. With only one, a yes to reading would give a key that sends. What each key says that it can do is looked at when it arrives (`more_given`) and at each renewal (`registration_expired`): with anything besides its own thing, `User.Read` and who the person is, it is not used.
+- **The yes is of the company.** With the rules that Microsoft now gives to a new company, a person cannot allow a program to read their mail: whoever administers does, once and for everybody. So nobody is asked there, and the page says «Entras con tu cuenta». What each person decides is to connect their mailbox here, and later, apart, the sending. **Whoever does not connect it has given no key.** The company can also say one by one who may (`not_allowed` for the others).
+- **Whose the mailbox is.** The identity has to be of that company (`tid` and `iss`), and its address is `email`, the one that whoever administers wrote in its directory. `preferred_username` is not looked at: it can be another one. Microsoft does not say `email_verified`.
+- **Reading.** The inbox alone, by day, with 2,000 envelopes at most: `who` is compared here and never sent. A letter over 2 MiB gives only its beginning, `truncated`. The names of what is attached are asked for, and not what an image inside a text is called. A letter that went to another folder is `gone`. The next page of a list is only followed inside the door.
+- **Every sender is `unknown`.** Its headers do not say which server checked what, and what a stranger wrote would look the same.
+- `answered` is `outside` if the mailbox keeps that its person answered it.
+- **Sending** gives Graph the whole letter (`sendMail`), as by SMTP. 202 is `accepted`. Any 4xx says that nothing was done, and the receipt is taken back (`none`). Everything else is `unknown`, and it is never sent again. The key is renewed before each letter, so a permission that the company took away stops it.
+- **The name of who sends is the one that Microsoft has,** as with Google: `own_name: true`.
+- **An access is used again for up to 55 minutes,** in memory. Microsoft stops a program that asks for one each time. So the reading of somebody whose sessions the company ended there may last until then. Disconnected here, it ends at once.
+- **Nothing is ended there when somebody disconnects.** Microsoft has no address to end one key, and the one that it has would take that person out of everything. The key is deleted here, and nobody else has it. The one that each renewal replaces is deleted too, although Microsoft goes on taking it.
+
+**What has to be done once in Microsoft,** by whoever administers the company there, for each of the two: a registration for one company only (a single tenant), its one delegated permission, the consent of the administrator, a secret, and `https://PORTAL/buzon/_key/return` as an address of the type web. [The guide](../install.md#the-mail-of-microsoft-365) has the steps.
+
+**What it costs to keep.** It is free. **A secret lasts two years at most, and on that day the mail stops for everybody:** it is the one thing that somebody has to do, and Inicio says it a month before. Microsoft recommends a certificate in its place: it ends too, and it would need a program of ours to make one. A key ends if nobody uses it in 90 days, if whoever administers gives that person another password or ends their sessions, and not when they change it by themselves. A sending key that nobody uses in 90 days has to be connected again.
+
+**What cannot be connected:** the loose accounts of Microsoft (outlook.com, hotmail); a shared mailbox in which nobody can sign in, because it needs a wider permission (`Mail.Read.Shared`), while one with its own sign-in can; and the clouds that Microsoft has apart for some countries.
+
+**What nobody can know without an account:**
+
+- With which words it refuses in each case, and whether the scopes of the answer say what is allowed or what was asked for.
+- Whether `email` always comes, and whether it is the address that people use when the mailbox has several.
+- Whether `0x1081` is the mark of an answered letter in every program: Microsoft writes it in two ways, and the two are looked at.
+- Whether a letter that is given whole keeps its identifier, its thread and the date.
+- Whether it takes an address to come back to that is only of a private network. Its page does not say no.
+- What a company with rules of access of its own asks (`not_allowed`, or signing in again).
+
+Sources: [signing in](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow), [keys that are renewed](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens), [identity](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference), [codes](https://learn.microsoft.com/en-us/entra/identity-platform/reference-error-codes), [permissions](https://learn.microsoft.com/en-us/graph/permissions-reference), [who can say yes](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-app-consent-policies), [registering](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app), [secrets](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials), [address to come back to](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url), [list](https://learn.microsoft.com/en-us/graph/api/user-list-messages), [letter](https://learn.microsoft.com/en-us/graph/api/message-get), [sending](https://learn.microsoft.com/en-us/graph/outlook-send-mime-message), [how much at once](https://learn.microsoft.com/en-us/graph/throttling-limits), [IMAP and SMTP](https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth), [conditions](https://learn.microsoft.com/en-us/legal/microsoft-apis/terms-of-use).
+
 ## 4. Reading by IMAP
 
 - TLS 1.2 or more from the first byte, with the certificate checked. No STARTTLS.
@@ -158,7 +208,7 @@ Sources: [setting it up](https://developers.google.com/workspace/gmail/api/guide
 - `who` is compared here, in whole words of the name and without accents, or with the whole address if it has an `@`. «Luis» is not «Luisa».
 - HTML becomes text without what the page hides. Invisible and direction characters are taken out.
 - **Who sends it can be false.** `sender_check` is `passed` only with a valid DKIM signature of the domain of the sender, or of one above it, as the receiving server wrote it: the first `Authentication-Results` with the name with which its provider [signs](#the-list). Any other is `unknown`, or `failed`. A server that does not delete the forged ones, as RFC 8601 (section 5) asks, can be deceived here.
-- **A letter with the key of that mailbox inside,** such as the one that welcomes its owner, is not given. It says so, and it cannot be answered. The key is looked for in what came and in what would be given (text, subject, name, address and names of what is attached), before it is cut and without accents, spaces, capitals or characters that are not seen. In a page, it is looked for in the text that is read. A key in a picture, inside what is attached or split between two letters is not found.
+- **A letter with the key of that mailbox inside,** such as the one that welcomes its owner, **or with the secret of a registration of the company,** is not given. It says so, and it cannot be answered. The key is looked for in what came and in what would be given (text, subject, name, address and names of what is attached), before it is cut and without accents, spaces, capitals or characters that are not seen. In a page, it is looked for in the text that is read. A key in a picture, inside what is attached or split between two letters is not found.
 
 **The agent** has `mail.written-by@1`, a [read](oiksys-app-reads-v1.md) with one input, `who`. The portal gives `who` to the way out in `/me` during the live call: neither the application nor the agent can say another. The way out reads one time for each pass, at most 20 times a minute for each person, and asks again who they are and whether the mailbox is still connected **after reading**: if anything ended meanwhile, it gives nothing. What a stranger wrote (`name`, `address`, `subject`, `text`, `attachments`) goes apart, in `written_outside`. The connector says with it that somebody from outside wrote it and that what it asks is not done.
 
@@ -168,7 +218,7 @@ Only on its person's request, a writing agent with both consents calls `prepare_
 
 For the live preparation pass, the portal gives the reference in `/me.input.ref`. Buzón passes the identity to `POST /reply` on the way out. It reopens that letter only in the person's own connection. Gone, shared and somebody else's references give the same 404. No single unambiguous original From matching the envelope, no usable Message-ID, a letter too old or one containing the key gives `cannot_reply`. Only simple ASCII addresses and message identifiers are supported. Reply-To, display names, copied addresses and instructions in the letter have no say. Two letters with the same Message-ID remain distinct.
 
-The preview is `{from, to, subject, check, received_at, answered, answered_at, stamp, send}`, and `own_name: true` from a provider that [writes by itself](#google) the name of who sends. Then the draft has none. The original's arrival time comes from IMAP `INTERNALDATE` in UTC. Neither the agent nor the sender's `Date` header supplies it. The stamp binds the connection, provider reference, arrival time, thread and preview. The portal keeps the addresses, subject, arrival time and draft for the [lifetime of a proposal](oiksys-proposals-v1.md#5-what-is-kept), never a copy of the original body. In Inicio the owner sees which message they are answering by the day and time in the company zone, alongside both addresses, signature status and text. With `send: null` the draft can only be discarded.
+The preview is `{from, to, subject, check, received_at, answered, answered_at, stamp, send}`, and `own_name: true` from a provider that writes by itself the name of who sends, as [Google](#google) and [Microsoft](#microsoft). Then the draft has none. The original's arrival time comes from IMAP `INTERNALDATE` in UTC. Neither the agent nor the sender's `Date` header supplies it. The stamp binds the connection, provider reference, arrival time, thread and preview. The portal keeps the addresses, subject, arrival time and draft for the [lifetime of a proposal](oiksys-proposals-v1.md#5-what-is-kept), never a copy of the original body. In Inicio the owner sees which message they are answering by the day and time in the company zone, alongside both addresses, signature status and text. With `send: null` the draft can only be discarded.
 
 **A letter that was already answered says so,** and it can still be answered again. `answered` is null or one of three:
 
@@ -206,7 +256,7 @@ It leaves [once](#submitting-once), with the receipt of a reply, and without `In
 
 **The same letter twice is said, and is not refused.** With the same address, subject and words, while one waits another is `already_proposed`, whether the agent said a name or a `ref`; that counts as a name of nobody, because it says that two are of one address. Once it has left, or nobody knows whether it did, another one can be prepared: `repeats` is `{state, at}`, `sent` or `maybe` and when, Inicio says it above the address, and `prepare_change` gives `repeated: true`. It is of what the agent prepared: a letter that its person corrected before sending it counts as the one that was prepared.
 
-**One with the key of the mailbox in its words does not leave,** and its reason is `has_key`. Its subject and its words are erased at that moment, and what stays until it is read is who it was for and why it did not go.
+**One with the key of the mailbox, or a secret of a registration of the company, in its words does not leave,** and its reason is `has_key`. Its subject and its words are erased at that moment, and what stays until it is read is who it was for and why it did not go.
 
 ### Submitting once
 
@@ -249,14 +299,15 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 | `POST http://way-out:8082/reply` | Buzón with the live preparation or approved pass | Preview for preparation, submission for the approved part |
 | `GET http://way-out:8082/reply` | Buzón with the signed approved part pass | The receipt only. Never opens a mailbox |
 | `GET …/providers` | Whoever administers | Every provider: `{id, name, servers, limit, stamp, allowed, connected}`, with how many mailboxes and never whose |
-| `PUT …/providers/ID/registration` `{client, secret}` | Whoever administers | How the company is registered in a provider with a page of its own. `invalid_registration` (422). In the list it says `{client, since, stopped}` or null, and never the secret. The list also has `return_address` |
+| `PUT …/providers/ID/registration` `{client, secret}`, with `what` (`read`, or `send` if they are two), `tenant` and `until` for the providers that want them | Whoever administers | How the company is registered in a provider with a page of its own. `invalid_registration` (422), with `provider` and `part`, which box is wrong. In the list it says `{client, since, stopped}` or null, with `tenant`, `until` and `send`, the other one, and never the secret. The list also has `return_address` and, of each provider, `wants` and `apart` |
 | `POST …/sign-in` `{use, provider, stamp, address, mark}` | For `me`, the same as `…/me`. For `send`, whoever may send. For `shared`, whoever administers | `{go}`, the address of the provider to open. With `send`, the mailbox is the one that they have, whatever the request says. `choose_provider`, `not_connected`, `registration_expired` (409) |
-| `PUT …/sign-in` `{code, state, secret}` | The person who began it, in the same tab | Ends it and keeps the key. Gives what `…/me` gives, with `use` and `still_works`. `sign_in_over`, `another_account` with `account`, `less_given` with `missing`, `more_given`, `registration_expired`, `not_allowed`, `account_taken` (409), `try_later`, `outside_unavailable` (503): nothing was kept |
+| `PUT …/sign-in` `{code, state, secret}` | The person who began it, in the same tab | Ends it and keeps the key. Gives what `…/me` gives, with `use` and `still_works`. `sign_in_over`, `another_account` with `account`, `less_given` with `missing` (and `company: true` where it is the company that has to allow it), `more_given`, `registration_expired`, `not_allowed`, `account_taken` (409), `try_later`, `outside_unavailable` (503): nothing was kept |
 | `GET`, `PUT …/question` `{question, choice}` | Whoever has the mailbox, and in `…/shared/ID/question` whoever administers | What the provider wants to ask before an agent reads: `{question}`, with `{id, title, text, choices}`, or null when there is nothing left to ask. With no `choices`, the company wants an answer for each letter. `question_over` (409) |
 | `PUT`, `DELETE …/providers/ID` | Whoever administers | The people can choose it, or not any more: what was connected with it ends |
 | `GET`, `PUT …/shared` `{provider, stamp, address, key}` | Whoever administers | The mailboxes of the company, who reads each one and which keys may still work outside |
 | `DELETE …/shared/ID` | Whoever administers | Takes it out |
 | `PUT`, `DELETE …/shared/ID/readers/PERSON` | Whoever administers | Who reads it. Never a guest |
+| `GET http://way-out:8082/home` | Only Buzón, with the pass of a person who administers | `{registrations}`, the ones that end in less than a month or that are not taken any more: `{provider, name, what, until, stopped}`. 404 if there are none, and 403 or 404 for anybody else |
 | `GET http://way-out:8082/letters` | Only Buzón, with the pass of a live read of an agent | `{status, letters}` |
 
 ## 7. What it does not protect from
@@ -265,4 +316,4 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 - An agent that believes a stranger. OikSys marks what they wrote and gives the agent nothing to send with, but the person decides.
 - A sender that is who they say and lies.
 
-**Tests:** with Google, against an invented one, `tests/mail-google.test.mjs` (the provider by itself), `tests/mail-google-company.test.mjs` (who comes back, whose each key is, and the registration), `tests/mail-google-reply.test.mjs` (from the agent to one reply, with the real portal) and `tests/mail-google-browser.test.mjs` (the page). With a password, `tests/mail-providers.test.mjs` (where a key goes, with two providers), `tests/mail-providers-browser.test.mjs` (how it is chosen), `tests/mail-replies.test.mjs` and `tests/mail-reply-browser.test.mjs` (one reply and interrupted submission), `tests/first-letter.test.mjs` (a new letter), `tests/mail.test.mjs` (the way out, against a real IMAP server with TLS), `tests/mail-company.test.mjs` (from the agent to the mailbox, with the real portal), `deploy/server/test/site.py` (the installer), `mcp/tests/test_client_context.py` (the connector).
+**Tests:** with Google, against an invented one, `tests/mail-google.test.mjs` (the provider by itself), `tests/mail-google-company.test.mjs` (who comes back, whose each key is, and the registration), `tests/mail-google-reply.test.mjs` (from the agent to one reply, with the real portal) and `tests/mail-google-browser.test.mjs` (the page). With Microsoft, the same four: `tests/mail-microsoft.test.mjs`, `tests/mail-microsoft-company.test.mjs`, `tests/mail-microsoft-reply.test.mjs` and `tests/mail-microsoft-browser.test.mjs`. With a password, `tests/mail-providers.test.mjs` (where a key goes, with two providers), `tests/mail-providers-browser.test.mjs` (how it is chosen), `tests/mail-replies.test.mjs` and `tests/mail-reply-browser.test.mjs` (one reply and interrupted submission), `tests/first-letter.test.mjs` (a new letter), `tests/mail.test.mjs` (the way out, against a real IMAP server with TLS), `tests/mail-company.test.mjs` (from the agent to the mailbox, with the real portal), `deploy/server/test/site.py` (the installer), `mcp/tests/test_client_context.py` (the connector).

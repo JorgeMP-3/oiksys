@@ -17,12 +17,13 @@ function headerOf(text) {
   return [...words, word].map(value => `=?UTF-8?B?${encoded(value)}?=`).join("\r\n ");
 }
 
-function messageOf({ from, name, to, subject, text, thread, messageId }) {
+/** The letter as it travels, whoever takes it. */
+export function messageOf({ from, name, to, subject, text, thread, messageId }) {
   // A new letter, that answers none, has no thread. Base64 has no dots. Even a line containing only a dot in the text cannot end DATA.
   return ["From: " + (name ? headerOf(name) + "\r\n " : "") + "<" + from + ">", "To: <" + to + ">", "Date: " + new Date().toUTCString(),
     "Message-ID: " + messageId, ...(thread ? ["In-Reply-To: " + thread.id, "References: " + [...thread.references, thread.id].join("\r\n ")] : []),
     "Subject: " + headerOf(subject), "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64",
-    "", ...encoded(text.replaceAll("\n", "\r\n")).match(/.{1,76}/g), ".", ""].join("\r\n");
+    "", ...encoded(text.replaceAll("\n", "\r\n")).match(/.{1,76}/g), ""].join("\r\n");
 }
 
 // Every command has exactly one bounded answer, possibly over several lines.
@@ -64,7 +65,7 @@ export function smtp({ host, port = 465, tls = {} }) {
       if (!may()) unavailable();
       await say("AUTH PLAIN " + encoded("\0" + account + "\0" + key), 235);
       if (!message) return;
-      const data = messageOf(message);
+      const data = messageOf(message) + ".\r\n";
       await say("MAIL FROM:<" + account + ">", 250);
       await say("RCPT TO:<" + message.to + ">", 250);
       await say("DATA", 354);

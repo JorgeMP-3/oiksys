@@ -109,7 +109,7 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
     // What was pasted for one provider is not for another.
     key.value = "";
     // One with a page of its own takes no key here.
-    if (one.page) return rest.replaceChildren(el("p", { class: "mail-goes" }, t.there.goes(one.name)), el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("div", { class: "mail-do" }, button(t.there.enter(one.name), null, "is-primary"), more));
+    if (one.page) return rest.replaceChildren(el("p", { class: "mail-goes" }, t.there.goes(one.name, one.apart)), el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("div", { class: "mail-do" }, button(t.there.enter(one.name), null, "is-primary"), more));
     // Where it goes, before how it is made and before there is a place for it.
     rest.replaceChildren(el("p", { class: "mail-goes", id: id + "-goes" }, t.goes(one.servers)), el("h2", { class: "ok-h2" }, t.steps), el("ol", {}, (t.how[one.id] ?? steps).map((step) => el("li", {}, step))),
       el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("div", { class: "ok-field" }, el("label", { for: key.id }, t.key), key, one.limit === "oiksys" && el("p", { class: "ok-meta" }, t.limit)),
@@ -129,10 +129,10 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
     : el("p", { class: "mail-one" }, t.only, el("b", {}, providers[0].name)), rest);
 }
 
-function sending(state, { name: whom, page }, address) {
+function sending(state, { name: whom, page, apart }, address) {
   const s = t.sending, active = state === "connected", available = ["not_connected", "reconnect"].includes(state);
   return el("div", { class: "mail-send" }, el("h2", { class: "ok-h2" }, active ? s.connected : s.waiting),
-    el("p", {}, active ? s.connectedNote : page && available ? t.there.send(whom) : page && state === "unavailable" ? t.there.unsent(whom) : s[state] ?? s.unavailable),
+    el("p", {}, active ? s.connectedNote : page && available ? t.there.send(whom, apart) : page && state === "unavailable" ? t.there.unsent(whom) : s[state] ?? s.unavailable),
     active ? button(s.disconnect, () => press("send", "DELETE", null, s.gone), "is-quiet")
       : available && button(s.connect, () => (page ? leave("send", "send", { address, name: whom }) : press("send", "PUT", null, s.ready, whom))));
 }
@@ -150,20 +150,29 @@ function mine(me, first) {
 const side = (me) => el("aside", { class: "mail-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, t.reads.lines(me.days).map((line) => el("li", {}, line))),
   me.shared.length > 0 && [el("h2", { class: "ok-h2" }, t.shared.title), el("ul", {}, me.shared.map((one) => el("li", {}, one.address + t.shared.state[one.state])))]);
 
-/** How the company is registered in a provider with a page of its own. The secret leaves the field before it is sent, and nobody sees it again. */
-function registering({ id, name, registration: known, connected }, back) {
-  const c = t.there.company, client = el("input", { class: "ok-input", id: id + "-client", type: "text", autocomplete: "off", autocapitalize: "none", spellcheck: "false", required: true, maxlength: 512, value: known?.client });
-  const secret = el("input", { class: "ok-input mail-key", id: id + "-secret", type: "text", autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false", required: true, maxlength: 512 });
+/**
+ * How the company is registered in a provider with a page of its own. Some have one registration to read and another to send (`apart`), and this is one of them, `what`: only with the first is there a place for the second.
+ * The secret leaves the field before it is sent, and nobody sees it again.
+ */
+function registering({ id, name, registration: all, connected, wants = [], apart }, back, what = "read") {
+  const c = t.there.company, sends = what === "send", known = sends ? all?.send : all, own = sends ? id + "-send" : id, label = { ...c.fields, ...c.of[id] };
+  const text = (field, value) => el("input", { class: "ok-input", id: `${own}-${field}`, type: "text", autocomplete: "off", autocapitalize: "none", spellcheck: "false", required: true, maxlength: 512, value });
+  const secret = el("input", { class: "ok-input mail-key", id: own + "-secret", type: "text", autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false", required: true, maxlength: 512 });
+  // The company there is said once, with the registration to read. The day is written again with each secret, because it is of that one.
+  const boxes = { ...(wants.includes("tenant") && !sends ? { tenant: text("tenant", known?.tenant) } : {}), client: text("client", known?.client), secret, ...(wants.includes("until") ? { until: el("input", { class: "ok-input", id: own + "-until", type: "date", required: true }) } : {}) };
   document.addEventListener("oiksys:session-ended", () => { secret.value = ""; }, { once: true });
   const form = el("form", { onsubmit(event) {
     event.preventDefault();
-    const body = { client: client.value.trim(), secret: secret.value.trim() };
+    const body = { what, ...Object.fromEntries(Object.entries(boxes).map(([field, box]) => [field, box.value.trim()])) };
     secret.value = "";
-    if (body.client && body.secret) press(`providers/${id}/registration`, "PUT", body, c.done(name), name, id);
-  } }, el("ol", {}, (c.steps[id] ?? []).map((step, n, all) => el("li", {}, step, n === all.length - 1 && el("code", { class: "mail-back" }, back))), el("li", {}, c.last)),
-  el("div", { class: "mail-fields" }, el("div", { class: "ok-field" }, el("label", { for: client.id }, c.client), client), el("div", { class: "ok-field" }, el("label", { for: secret.id }, c.secret), secret),
-  known && connected > 0 && el("p", { class: "ok-meta" }, c.ends(connected)), el("div", { class: "mail-do" }, button(c.save, null, "is-primary"))));
-  return el("div", { class: "mail-registration" }, known?.stopped ? alert(c.stopped(name), "is-bad") : el("p", {}, known ? c.registered(known.since) : c.missing(name)), el("details", { open: !known || known.stopped }, el("summary", {}, known ? c.change : c.how), form));
+    if (Object.values(body).every(Boolean)) press(`providers/${id}/registration`, "PUT", body, sends ? c.doneSend(name) : c.done(name), name, id);
+  } }, el("ol", {}, (c.steps[own] ?? []).map((step, n, those) => el("li", {}, step, n === those.length - 1 && el("code", { class: "mail-back" }, back))), el("li", {}, c.lasts[own] ?? c.last)),
+  el("div", { class: "mail-fields" }, Object.entries(boxes).map(([field, box]) => el("div", { class: "ok-field" }, el("label", { for: box.id }, label[field]), box)),
+    known && connected > 0 && el("p", { class: "ok-meta" }, sends ? c.endsSend : c.ends(connected)), el("div", { class: "mail-do" }, button(c.save, null, "is-primary"))));
+  const soon = known?.until && c.soon(name, known.until, sends), says = known ? [sends ? c.registeredSend(known.since) : c.registered(known.since), known.until && !soon && c.until(known.until)].filter(Boolean).join(" ") : sends ? c.missingSend(name) : c.missing(name);
+  const part = el("div", { class: "mail-registration" }, known?.stopped ? alert(sends ? c.stoppedSend(name) : c.stopped(name), "is-bad") : el("p", {}, says), !known?.stopped && soon && alert(soon),
+    el("details", { open: known ? known.stopped || Boolean(soon) : !sends }, el("summary", {}, known ? (sends ? c.changeSend : c.change) : sends ? c.howSend : c.how), form));
+  return apart && !sends && all ? [part, ...registering({ id, name, registration: all, connected, wants, apart }, back, "send")] : [part];
 }
 /** Which providers the people can choose. Whoever administers reads their servers, and what ends with each one before taking it off. */
 function allowing({ providers, return_address: back }, note, pressed) {
@@ -173,7 +182,7 @@ function allowing({ providers, return_address: back }, note, pressed) {
     const id = "provider-" + one.id, where = one.servers.join(" · "), box = el("input", { type: "checkbox", checked: one.allowed, "aria-labelledby": id, "aria-describedby": id + "-at" });
     const row = el("div", { class: "mail-provider" }, el("label", {}, box, el("span", {}, el("b", { id }, one.name), where !== one.name && el("small", { id: id + "-at" }, where))), one.connected > 0 && el("span", { class: "ok-meta" }, c.connected(one.connected)));
     if (note && pressed === one.id) row.append(note);
-    if (one.page && one.allowed) row.append(registering(one, back));
+    if (one.page && one.allowed) row.append(...registering(one, back));
     const send = (yes) => press("providers/" + one.id, yes ? "PUT" : "DELETE", null, yes ? one.page && !one.registration ? null : c.on(one.name) : c.off(one.name), t.mail, one.id);
     box.addEventListener("change", () => {
       if (box.checked || !one.connected) return send(box.checked);

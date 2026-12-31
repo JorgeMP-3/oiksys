@@ -1,14 +1,14 @@
 // How one signs in with the page of a provider and comes back (docs/contracts/oiksys-mail-v1.md, «With the page of the provider»): OAuth 2.0 with a code and PKCE,
-// and an identity token that says whose account it was. It is the same for any provider that has a page of its own. What is only of one is in its file (google.mjs).
+// and an identity token that says whose account it was. It is the same for any provider that has a page of its own. What is only of one is in its file (google.mjs, microsoft.mjs).
 import { createHash, randomBytes } from "node:crypto";
 import { textOf } from "../mcp-out/client.mjs";
 import { Failure } from "./failure.mjs";
 
-const OVER = 10 * 60_000, BEGUN = 5, MOST = 64 * 1024, MARK = /^[A-Za-z0-9_-]{43}$/, KEY = /^[\x21-\x7e]{1,4096}$/;
+const OVER = 10 * 60_000, BEGUN = 5, MOST = 64 * 1024, MARK = /^[A-Za-z0-9_-]{43}$/, KEY = /^[\x21-\x7e]{1,16384}$/;
 const sha = (text) => createHash("sha256").update(text).digest("base64url"), made = () => randomBytes(32).toString("base64url");
 const words = (text) => String(text ?? "").split(" ").filter(Boolean);
 // Who somebody is, and that a key lasts. They open nothing.
-const HARMLESS = /^(?:openid|email|profile|offline_access|https:\/\/www\.googleapis\.com\/auth\/userinfo\.(?:email|profile))$/;
+const HARMLESS = /^(?:openid|email|profile|offline_access|https:\/\/www\.googleapis\.com\/auth\/userinfo\.(?:email|profile)|user\.read)$/;
 
 /**
  * Who has left for the page of a provider and has not come back. What comes back is good once, only for the person who left, and only in their tab: it has a
@@ -38,15 +38,21 @@ export function signIns({ now = Date.now } = {}) {
 }
 
 // What a provider answers when it gives no key (RFC 6749, section 5.2, and the ones that Google adds). Of the registration of the company it is for everybody:
-// nobody's key is to blame, and none is given up as lost.
+// nobody's key is to blame, and none is given up as lost. A provider that says more (`why`) is asked first.
 const REFUSED = { invalid_grant: "reconnect", ...Object.fromEntries(["invalid_client", "unauthorized_client", "deleted_client", "disabled_client"].map((one) => [one, "registration_expired"])),
   ...Object.fromEntries(["access_denied", "admin_policy_enforced", "org_internal", "invalid_scope"].map((one) => [one, "not_allowed"])) };
 
 /**
- * @param {{ authorize: string, token: string, revoke?: string, issuers: string[], does: { read: string, send: string }, client: RegExp, more?: Record<string, string>, fetchImpl?: Function, now?: () => number }} o
- *   the addresses of the provider; `issuers`, how it calls itself in an identity token; `does`, the permission for each thing that is done; `client`, how an identifier of a registration is written there; `more`, what else goes in the address of its page
+ * @param {{ authorize: string, token: string, at?: Function, revoke?: string, issuers?: string[], whose?: Function, does: { read: string, send: string }, basic?: string, word?: Function, client: RegExp, more?: Record<string, string>, why?: Function, apart?: boolean, wants?: string[], wrongIn?: Function, fetchImpl?: Function, now?: () => number }} o
+ *   the addresses of the provider, or `at`, that gives them for a registration, if each company has its own; `issuers`, how it calls itself in an identity token, or `whose`, the address that such a token says for a registration, or null;
+ *   `does`, the permission for each thing that is done; `basic`, what goes with it, to know who it is; `word`, how a permission is written to be compared, if it is not always in the same way; `client`, how an identifier of a registration is written there;
+ *   `more`, what else goes in the address of its page; `why`, what a refusal means, if it says more than its name;
+ *   `apart`, that the company is registered there once for each thing that is done; `wants`, what else a registration has besides its identifier and its secret; `wrongIn`, the part of one that is not right, or null
  */
-export function pageOf({ authorize, token, revoke, issuers, does, client: shape, more = {}, fetchImpl = fetch, now = Date.now }) {
+export function pageOf({ authorize, token, at = () => ({ authorize, token }), revoke, issuers = [], whose = (one) => (issuers.includes(one.iss) && [true, "true"].includes(one.email_verified) ? one.email : null),
+  does, basic = "openid email", word = (scope) => scope, client: shape, more = {}, why = () => null, apart = false, wants = [], wrongIn = ({ client }) => (shape.test(client) ? null : "client"), fetchImpl = fetch, now = Date.now }) {
+  /** What was given, as it is compared: whether it is what was asked for, and whether there is something else. */
+  const givenOf = (scope, what) => { const given = words(scope).map(word), asked = word(does[what]); return { has: given.includes(asked), extra: given.some((one) => one !== asked && !HARMLESS.test(one)) }; };
   /** Sends a form with the identifier and the secret of the company, if they `may` still leave. What is refused is one of the list, and nothing of what they say goes further. */
   async function ask(address, form, signal, may = () => true) {
     let response, said;
@@ -60,46 +66,53 @@ export function pageOf({ authorize, token, revoke, issuers, does, client: shape,
       said = text ? JSON.parse(text) : {};
     } catch (error) { throw error instanceof Failure ? error : new Failure("unreachable"); } finally { if (response && !response.bodyUsed) await response.body?.cancel().catch(() => {}); }
     if (!said || typeof said !== "object") throw new Failure("unreachable");
-    if (!response.ok) throw new Failure(Object.hasOwn(REFUSED, said.error ?? "") ? REFUSED[said.error] : "unreachable", { ended: ["invalid_grant", "invalid_token"].includes(said.error) });
-    return said;
+    if (response.ok) return said;
+    const code = why(said) ?? (Object.hasOwn(REFUSED, said.error ?? "") ? REFUSED[said.error] : "unreachable");
+    throw new Failure(code, { ended: said.error === "invalid_token" || said.error === "invalid_grant" && code === "reconnect" });
   }
-  const keysFrom = async (form, { client, secret }, signal, may) => {
-    const said = await ask(token, { ...form, client_id: client, client_secret: secret }, signal, may);
+  const keysFrom = async (form, registration, signal, may) => {
+    const said = await ask(at(registration).token, { ...form, client_id: registration.client, client_secret: registration.secret }, signal, may);
     if (typeof said.access_token !== "string" || !KEY.test(said.access_token)) throw new Failure("unreachable");
-    return { access: said.access_token, key: typeof said.refresh_token === "string" && KEY.test(said.refresh_token) ? said.refresh_token : null, scope: said.scope, identity: said.id_token };
+    return { access: said.access_token, key: typeof said.refresh_token === "string" && KEY.test(said.refresh_token) ? said.refresh_token : null, scope: said.scope, identity: said.id_token,
+      lasts: Number.isSafeInteger(said.expires_in) && said.expires_in > 0 ? said.expires_in * 1000 : 0 };
   };
   /** Whose the account is, or null. It comes from the provider itself, by the same connection as the keys, so what is looked at is that it is for us, for this time and still good. */
-  function accountOf(identity, client, nonce) {
+  function accountOf(identity, registration, nonce) {
     try {
-      const one = JSON.parse(Buffer.from(identity.split(".")[1], "base64url"));
-      return issuers.includes(one.iss) && one.aud === client && one.nonce === nonce && one.exp * 1000 > now() && [true, "true"].includes(one.email_verified) && typeof one.email === "string" ? one.email.toLowerCase() : null;
+      const one = JSON.parse(Buffer.from(identity.split(".")[1], "base64url")), address = one.aud === registration.client && one.nonce === nonce && one.exp * 1000 > now() ? whose(one, registration) : null;
+      return typeof address === "string" ? address.toLowerCase() : null;
     } catch { return null; }
   }
   return {
+    apart, wants, wrongIn,
     /** Whether this is an identifier, and not the secret in the place of it: an identifier is shown. */
     registers: (client) => shape.test(client),
-    /** The address that their browser opens. It asks for one thing: what was allowed before is not added (`include_granted_scopes`). */
-    go: ({ registration, back, state, nonce, challenge, account, what }) => authorize + "?" + new URLSearchParams({ response_type: "code", client_id: registration.client, redirect_uri: back, scope: `openid email ${does[what]}`,
-      state, nonce, code_challenge: challenge, code_challenge_method: "S256", login_hint: account, include_granted_scopes: "false", ...more }),
+    /** The address that their browser opens. It asks for one thing. */
+    go: ({ registration, back, state, nonce, challenge, account, what }) => at(registration).authorize + "?" + new URLSearchParams({ response_type: "code", client_id: registration.client, redirect_uri: back, scope: `${basic} ${does[what]}`,
+      state, nonce, code_challenge: challenge, code_challenge_method: "S256", login_hint: account, ...more }),
     /**
      * What they came back with. `key`, the one that is renewed, or null; `account`, the mailbox of whoever signed in there; `missing`, what was asked for and they did not give:
      * `read` or `send`, `account` (who they are) or `lasting` (that it is good when they are not there); `extra`, that it opens more than what was asked for. Only one with nothing missing and nothing extra is kept.
      */
     async arrive({ registration, back, code, verifier, nonce, what, signal, may }) {
       if (typeof code !== "string" || !KEY.test(code)) throw new Failure("reconnect");
-      const { key, scope, identity } = await keysFrom({ grant_type: "authorization_code", code, redirect_uri: back, code_verifier: verifier }, registration, signal, may), given = words(scope), account = accountOf(identity, registration.client, nonce);
-      return { key, account, missing: [...given.includes(does[what]) ? [] : [what], ...account ? [] : ["account"], ...key ? [] : ["lasting"]], extra: given.some((one) => one !== does[what] && !HARMLESS.test(one)) };
+      const { key, scope, identity } = await keysFrom({ grant_type: "authorization_code", code, redirect_uri: back, code_verifier: verifier }, registration, signal, may), { has, extra } = givenOf(scope, what), account = accountOf(identity, registration, nonce);
+      return { key, account, missing: [...has ? [] : [what], ...account ? [] : ["account"], ...key ? [] : ["lasting"]], extra };
     },
-    /** A key for now, from the one that is kept. `key`: another one in its place, if the provider changes it, which has to be on the disk before this one is used. */
+    /** A key for now, from the one that is kept, and for how long it `lasts`, or zero. `key`: another one in its place, if the provider changes it, which has to be on the disk before this one is used. */
     async renew({ registration, key, what, signal, may }) {
       const said = await keysFrom({ grant_type: "refresh_token", refresh_token: key }, registration, signal, may);
+      const { has, extra } = givenOf(said.scope, what);
       // They took this permission away there, and left another.
-      if (said.scope !== undefined && !words(said.scope).includes(does[what])) throw new Failure("reconnect", { ended: true });
-      return { access: said.access, key: said.key === key ? null : said.key };
+      if (said.scope !== undefined && !has) throw new Failure("reconnect", { ended: true });
+      // The company has given more to its registration than what it is for. It is of everybody, and nobody's key is to blame.
+      if (extra) throw new Failure("registration_expired");
+      return { access: said.access, lasts: said.lasts, key: said.key === key ? null : said.key };
     },
     /** Ends a key there, with everything that its owner allowed to this registration. Whether it is known that it is of no use any more. */
     async end({ key, signal }) {
-      if (!revoke) return false;
+      // Where one cannot be ended, the only copy is the one that has just been deleted here.
+      if (!revoke) return true;
       try { await ask(revoke, { token: key }, signal); return true; } catch (error) { return error.ended === true; }
     },
   };
