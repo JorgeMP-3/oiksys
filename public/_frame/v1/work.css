@@ -136,7 +136,7 @@
   .ok-who-menu a > b { font-size: 1.25rem; }
 }
 @media (max-width: 59.99rem) {
-  .ok-crown { min-height: calc(4rem + env(safe-area-inset-top)); padding-inline: 1.25rem 1rem; }
+  .ok-crown { container: ok-crown / inline-size; min-height: calc(4rem + env(safe-area-inset-top)); padding-inline: 1.25rem 1rem; }
   .ok-work .ok-crown summary .ok-avatar { width: 2.375rem; height: 2.375rem; }
   /* The same mark as hero-whole on the desktop, only where the phone header shares that ground. */
   .ok-work:is([data-ok-current="all"], [data-ok-current="perfil"]:not([data-ok-open]), :has(.is-directory, .ok-office)) .ok-crown { --ok-topbar-me-ground: var(--ok-hero); --crown-piece: var(--ok-hero-piece-apps); --crown-ink: var(--ok-hero); --crown-name: var(--ok-on-hero); }
@@ -144,6 +144,21 @@
   .ok-crown .ok-agent-menu .is-agent { width: 2rem; height: 2rem; background: var(--crown-piece, var(--ok-accent)); color: var(--crown-ink, var(--ok-on-accent)); }
   .ok-who-menu { top: calc(100% + 0.625rem); }
   [data-ok-arrived]:not(:empty) { position: absolute; top: 0; right: 0; padding: 0.125rem 0.25rem; background: var(--ok-accent); color: var(--ok-on-accent); font: 700 0.6875rem / 1 var(--ok-font-num); }
+}
+
+/* With enlarged text on a narrow phone, give the company the room to wrap by words.
+   The drawings keep their normal phone sizes and both controls keep their touch area. */
+@container ok-crown (width < 15rem) {
+  .ok-crown .ok-brandset.is-beside { font-size: 15px; column-gap: 9px; }
+  .ok-crown .ok-brandset.is-beside .ok-brand-mark { width: 30px; height: 30px; }
+  .ok-crown > details > summary { width: 44px; height: 44px; min-height: 44px; }
+  .ok-work .ok-crown summary .ok-avatar { width: 38px; height: 38px; font-size: 14px; }
+  .ok-crown .ok-agent-menu .is-agent { width: 32px; height: 32px; }
+  .ok-crown .ok-topbar-face { width: 14px; height: 14px; right: -5px; bottom: -5px; font-size: 8px; }
+  .ok-crown [data-ok-arrived]:not(:empty) { font-size: 13px; padding: 2px 4px; }
+  .ok-crown .ok-agent-menu .ok-who-menu { right: -44px; }
+  .ok-crown .ok-who-name { flex-wrap: wrap; }
+  .ok-crown .ok-who-menu .ok-modes { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 51.24rem) {
