@@ -106,6 +106,7 @@ test("what is asked: never with fewer than two letters, trimmed, and to all the 
   assert.deepEqual(["", " ", "a", " a ", "ab", "  Sur  ", "x".repeat(140)].map(queryOf), ["", "", "", "", "ab", "Sur", "x".repeat(100)]);
   assert.equal(queryOf("\u202a677 123 987\u202c"), "677 123 987", "without what a list of contacts puts round a telephone");
   assert.equal(searchUrl("grupo sur & cía"), "/api/bff/v1/buscar?q=grupo%20sur%20%26%20c%C3%ADa");
+  assert.equal(searchUrl("sur", "¿dónde está Sur?"), "/api/bff/v1/buscar?q=sur&pregunta=%C2%BFd%C3%B3nde%20est%C3%A1%20Sur%3F");
 });
 
 test("the answer: groups in their order, the address of the contract, and what fails is named instead of staying empty", () => {
@@ -403,15 +404,16 @@ test("the search box in a page: hidden without the signal, nothing asked until i
   });
 
   await t.test("a whole question that nothing answers is looked for once more, with the word that says most, and it is said before the results", async () => {
-    const page = await started({ search: true }, { use: true }), lead = page.box.querySelector("[data-ok-search-lead]"), last = () => decodeURIComponent(page.asked.at(-1).url.split("q=")[1]);
+    const page = await started({ search: true }, { use: true }), lead = page.box.querySelector("[data-ok-search-lead]"), said = (name) => new URL(page.asked.at(-1).url, "http://portal").searchParams.get(name), last = () => said("q");
     const ask = async (text) => { page.type(text); t.mock.timers.tick(200); return page.asked.length; }, says = async (...body) => { page.asked.at(-1).answer(200, answer(...body)); await settled(); };
     const QUESTION = "qué zapatos le gustan a zutano", SAID = T.fewer.replace("{word}", "zapatos");
     let count = await ask(QUESTION);
-    assert.equal(last(), QUESTION);
+    assert.deepEqual([last(), said("pregunta")], [QUESTION, null]);
     // Enter waits for what was asked for, and not for this.
     page.input.fire("keydown", { key: "Enter" });
     await says([], []);
-    assert.deepEqual([page.asked.length, last(), page.note.textContent, lead.textContent, page.list.getAttribute("aria-busy")], [count + 1, "zapatos", T.searching, "", "true"]);
+    // The portal is told the whole question too: of what is known of a client, that word alone does not say what they want.
+    assert.deepEqual([page.asked.length, last(), said("pregunta"), page.note.textContent, lead.textContent, page.list.getAttribute("aria-busy")], [count + 1, "zapatos", QUESTION, T.searching, "", "true"]);
     await says([client("a", "Zapatos Sur")], []);
     assert.deepEqual([page.said(), lead.textContent, page.note.textContent, page.went, page.list.hasAttribute("aria-busy")], [["Zapatos Sur | Cliente"], SAID, T.one, [], false]);
     page.input.fire("keydown", { key: "Enter" });

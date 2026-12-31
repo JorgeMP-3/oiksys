@@ -328,6 +328,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   function tell(lists, open) {
     for (const { key } of lists.withdrawn) { const row = place.querySelector(`.ok-turns [data-key="${CSS.escape(key)}"]`); if (row) eye.observe(row); if (key === open) told.opened(key); }
   }
+  // The answers of what leads go over what has just been done, that may have one line or five.
+  const foot = new ResizeObserver(([{ target }]) => place.style.setProperty("--ok-done-h", `${target.offsetHeight}px`));
   // What comes by itself is not drawn under a finger.
   const draw = unmoved(place, () => {
     const state = home.state(), { view, focus } = state, lists = home.lists(), front = home.front(), row = home.row(front);
@@ -351,6 +353,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (front !== seen.front && front && !isStacked()) place.querySelector(`[data-key="${CSS.escape(front)}"]`)?.scrollIntoView({ block: "nearest" });
     Object.assign(seen, { open, focus, front });
     tell(lists, open);
+    foot.observe(place.querySelector(":scope > .ok-home > .ok-done-place"));
     for (const own of Object.values(panels)) own.follow();
     around.follow();
     // Their clients, once the rows are in sight. That nothing sends rows may be known later, with a slow source.

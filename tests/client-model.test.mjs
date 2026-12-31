@@ -16,6 +16,9 @@ test("what waits and has a picture leads, is not said twice, and the others that
   assert.deepEqual(now.others.map(({ key }) => key), ["requests:w"], "what is in the wall is not a line too");
   assert.equal(page([words]).lead.key, "requests:w", "without a picture, the first thing that waits leads in words");
   assert.equal(page([]).lead, null);
+  // A question that their agent has prepared, and nobody has seen, is only one more thing that waits.
+  const unsent = row("u", { row: { source: "requests", prepared: true }, key: "requests:u" }), keys = ({ lead, others }) => [lead?.key ?? null, others.map(({ key }) => key)];
+  assert.deepEqual([[unsent], [unsent, words], [unsent, row("a")]].map((rows) => keys(page(rows))), [[null, ["requests:u"]], ["requests:w", ["requests:u"]], ["app:campaigns:a", ["requests:u"]]]);
 });
 
 test("a visit has its hour today and its day after, a task its own list, and what nobody has confirmed is in its own column", () => {

@@ -71,6 +71,8 @@ test("Marta's two questions: the state of the poster, and which client asks for 
   const order = await f.find(agent, "número pedido factura");
   assert.deepEqual(order.body.found.map(({ url, ...one }) => one), [{ kind: "known", title: "Facturas", text: "Sus facturas llevan siempre el número de pedido.", client: { id: f.kitchens, name: "Cocinas Brizal" } }]);
   assert.match(order.body.found[0].url, new RegExp(`^/next/clientes/\\?cliente=${f.kitchens}&texto=${text}&version=1`));
+  // With the name of the client, only what is known of that one.
+  assert.deepEqual(titles(await f.find(agent, "cómo paga lumbre")), ["known: Cómo paga"]);
   // The question as she says it finds nothing: which words to look for is for the agent to know (mcp/plane_mcp/tools/search.py).
   for (const words of [POSTER, ORDER]) assert.deepEqual(titles(await f.find(agent, words)), []);
   // And it is what her own page shows her.

@@ -63,8 +63,9 @@ export function clientPage({ rows, blocks, today, timeZone }) {
     else if (row.shows && isVisit(row.shows)) { if (!visits.has(one.key)) visits.set(one.key, { ...row.shows, key: one.key, due: row.due, href: row.href, done: false, app: row.label }); }
     else waits.push(one);
   }
-  // What has a picture leads: it is seen, and it is decided about. If nothing has one, the first thing that waits, in words.
-  const lead = waits.find(({ row }) => row.shows?.picture) ?? waits[0] ?? null;
+  // What has a picture leads: it is seen, and it is decided about. If nothing has one, the first thing that waits, in words. Not a question that their own
+  // agent has prepared: nobody has seen it, and large over the page it would be read as asked to them.
+  const lead = waits.find(({ row }) => row.shows?.picture) ?? waits.find(({ row }) => !row.prepared) ?? null;
   const next = [...visits.values()].filter(({ done, due }) => !done && due).sort((a, b) => (a.due + a.hour < b.due + b.hour ? -1 : 1));
   // What waits and is in the wall is seen there, before the rest, with how it is in words.
   const waiting = new Set(waits.map(({ key }) => key)), drawn = new Set(pieces.map(({ key }) => key)), order = [...pieces.filter(({ key }) => waiting.has(key)), ...pieces.filter(({ key }) => !waiting.has(key))];
