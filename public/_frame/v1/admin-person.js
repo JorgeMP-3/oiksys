@@ -5,7 +5,8 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { button, facts, icon, linkButton, menu, problemLine } from "./work-controls.js";
 import { departureOf } from "./admin-actions.js";
-import { LIST, admits, clientNamed, levelOf, listOf, permitChange, reasons, same, seen, thingOf, union, valueOf } from "./admin-model.js";
+import { LIST, admits, clientNamed, levelOf, listOf, permitChange, permissionLines, reasons, seen, thingOf, union, valueOf } from "./admin-model.js";
+import { permitSwitches } from "./admin-permit-switches.js";
 import { logo } from "./faces.js";
 import { shortDay } from "./work-dates.js";
 import A from "./es-admin.js";
@@ -18,7 +19,6 @@ const S = P.sees, O = P.opens, W = P.which1, some = (value) => value === "*" || 
 const NAMED = 3;
 /** With more clients taken away than these, each one has its square and not a band of its own. */
 const BANDS = 3, CHANGES = 4;
-const covers = (a, b) => a === "*" || (b !== "*" && b.every((id) => a.includes(id)));
 
 /** Names, the first ones said and the others behind «3 más», which opens and says which ones. */
 export const namedList = (all) => (all.length <= NAMED + 1 ? P.list(all) : html`${P.opens.more(all.slice(0, NAMED), all.length - NAMED)[0]} <details class="adp-names"><summary>${P.opens.more([], all.length - NAMED)[1]}</summary><span>${P.list(all.slice(NAMED))}</span></details>`);
@@ -131,11 +131,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
   }
 
   // ── What they can open, and why ──
-  /** Every action of a thing, as it is for this person: what they have, what their role gives and whether it is the same. */
-  function linesOf(one, thing) {
-    const { permits } = state();
-    return thing.actions.map((action) => { const { own, value, role } = valueOf(permits, one, thing, action), invalid = permits.invalid.has([one.id, thing.id, action].join("|")), now = invalid ? [] : value; return { action, own, value: now, role, invalid, on: some(now), same: !invalid && same(now, role), more: covers(now, role), less: covers(role, now) }; });
-  }
+  const linesOf = (one, thing) => permissionLines(state().permits, one, thing);
   function whyOf(one, lines) {
     if (!one.role) return lines.every((line) => line.own === undefined) ? A.permits.start : O.why.own;
     const why = one.mine ? O.whyYours : O.why, apart = lines.filter((line) => !line.same);
@@ -159,10 +155,15 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
   }
   function switches(one, thing, lines) {
     const { form, permits } = state(), first = firstOf(one), busy = Boolean(form?.saving), others = lines[0].on && lines.slice(1).some((line) => line.on), mine = quietly(one)?.thing === thing.id ? form : null, wide = thing.id === "mcp" && permits.apps.some((app) => ["plane", "anuncios", "crm", "tableros"].includes(app.id));
-    return html`<div class="adp-switches">${lines.map((line) => html`<div><button type="button" role="switch" class="adp-switch" aria-checked=${String(line.on)} aria-busy=${busy ? "true" : nothing} @click=${() => flip(one, thing, line, lines)}><span><b>${actionName(one, thing, line.action)}</b></span><i aria-hidden="true"></i></button>
+    return permitSwitches({
+      lines, busy,
+      label: line => actionName(one, thing, line.action),
+      flip: line => flip(one, thing, line, lines),
+      hint: line => html`
         ${wide && line.action === "editar" ? html`<small>${O.alsoChanges}</small>` : nothing}
-        ${line.invalid ? html`<small data-late>${A.permits.invalid}</small>` : line.on && thing.byClient ? html`<small>${line.value === "*" ? O.within : html`${O.some} ${named(line.value)}`} <button type="button" class="adp-text" ?disabled=${busy} @click=${() => admin.pick(thing.id, { target: one, give: false, actions: [line.action] })}>${O.choose}</button></small>` : nothing}</div>`)}
-      ${mine ? trouble(mine) : nothing}<p>${one.mine ? O.onlyYou : O.only(first)}${others ? ` ${O.takesRest(actionName(one, thing, lines[0].action))}` : ""}</p></div>`;
+        ${line.invalid ? html`<small data-late>${A.permits.invalid}</small>` : line.on && thing.byClient ? html`<small>${line.value === "*" ? O.within : html`${O.some} ${named(line.value)}`} <button type="button" class="adp-text" ?disabled=${busy} @click=${() => admin.pick(thing.id, { target: one, give: false, actions: [line.action] })}>${O.choose}</button></small>` : nothing}`,
+      footer: html`${mine ? trouble(mine) : nothing}<p>${one.mine ? O.onlyYou : O.only(first)}${others ? ` ${O.takesRest(actionName(one, thing, lines[0].action))}` : ""}</p>`,
+    });
   }
   /** Whether their list has nobody, whoever looks sees all of it or not; while it is not known, no. */
   const empty = (one) => clientsOf(one)?.value.length === 0;
