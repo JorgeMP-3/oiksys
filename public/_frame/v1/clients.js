@@ -15,7 +15,7 @@ import { createUnsent } from "./unsent.js";
 import { createNoteAnswers, sendAnswer } from "./note-answers.js";
 import { perform, problemText, wayOut } from "./work-actions.js";
 import { plain } from "./work-controls.js";
-import { answersRead, createAsking } from "./requests.js";
+import { createAsking, readAnswer } from "./requests.js";
 import { homeReads } from "./home-reads.js";
 import { connectHref } from "./plane-link.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
@@ -84,7 +84,7 @@ sentOnLeaving(proposed.decisions, { out: leaving });
 let proposedDone = null;
 proposed.decisions.subscribe(() => { const last = proposed.decisions.last(); if (last?.kind === "done" && last.key !== proposedDone) { proposedDone = last.key; clients.ended("proposed"); } });
 // What this person asks about a client, from its page.
-const asking = createAsking({ read, send, drafts, unsent, done: (...did) => { clients.tell(...did); clients.ended("requests"); }, told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
+const asking = createAsking({ read, send, drafts, unsent, done: (...did) => { clients.tell(...did); clients.ended("requests"); }, told: readAnswer(data.person?.id ?? "", send), known: (id) => clients.client()?.id === id && clients.retry("context") });
 
 let drawn = () => {};
 const first = createFirst({ read, send, session, manages, draw: () => drawn() });

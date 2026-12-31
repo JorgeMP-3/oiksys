@@ -6,6 +6,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import I from "./es-home.js";
+import Q from "./es-requests.js";
 import { asking } from "./admins-model.js";
 import { activeIn, asksToRepair, countOf, flat, addressOf, listed, notedBy, pageOf } from "./home-model.js";
 import { dayOf, homeWords, isGone, labelOf, nameOf } from "./home-words.js";
@@ -114,11 +115,11 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     home.go({ view, open: row.key }, { replace: !isStacked() });
   }
   function rowOf(row, view, front, isLater = false) {
-    const state = home.state(), problem = state.problems.get(row.key), on = row.key === front, until = isLater ? later.until(row.key) : null, line = until ? comesBack(until) : lineOf(row), whose = row.client?.name && !row.proposed ? html`${row.client.name}${refOf(row.client)}` : null;
+    const state = home.state(), problem = state.problems.get(row.key), on = row.key === front, until = isLater ? later.until(row.key) : null, reply = view === "mine" && row.reply, line = until ? comesBack(until) : reply ? row.title : lineOf(row), whose = row.client?.name && !row.proposed ? html`${row.client.name}${refOf(row.client)}` : null;
     return html`<li class="ok-row ok-turn" data-key=${row.key} ?data-open=${on} ?data-busy=${state.busy.has(row.key)} ?data-new=${row.unread} ?data-later=${isLater}>
       ${thumb(row)}
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${on ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); choose(row, view, event.detail > 0); } }}>
-        <b>${together(nameOf(row))}</b>
+        <b>${together(reply || nameOf(row))}</b>
         <span class="ok-row-context"><span>${line ?? whose}</span>${line && whose ? html`<span class="ok-sr"> · ${whose}</span>` : nothing}</span>
       </a>
       ${mark(row.client)}
@@ -157,6 +158,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const late = home.late();
     return late ? html`<p class="ok-own-note is-late" data-foot role="status"><span ?data-late=${home.overdue() > 0}>${t.held[view](late, home.overdue(), home.urgent())}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
   }
+  /** What this person had asked and has been answered, over what waits for them. */
+  const replies = (front) => { const { replies: some } = home.lists(); return some.length ? html`<ul class="ok-rows ok-replies" aria-label=${I.replies}>${repeat(some, (row) => row.key, (row) => rowOf(row, "mine", front))}</ul>` : nothing; };
   function list(view, front) {
     const state = home.state(), lists = home.lists(), sources = Object.entries(state.sources), of = (kind) => sources.filter(([, source]) => source.kind === kind).map(([id]) => id);
     const { more: further, again } = home.lacks(), mine = view === "mine", late = home.late();
@@ -175,7 +178,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const heading = html`<header class="ok-turns-top"><h2 id="ok-turns">${!state.together ? I.reading : mine ? (none && waiting ? I.reading : none && !count && quiet.unsure ? I.waitsName : I.waits(count)) : I.arrived(unseen)}</h2>${mine ? nothing : html`<a href=${addressOf(location.search, { view: "mine" }) || location.pathname} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view: "mine" }); } }}>${I.back}</a>`}</header>`;
     if (!state.together) return html`<section class="ok-list-area ok-turns" aria-labelledby="ok-turns" aria-busy="true">${heading}${own}${loading()}</section>`;
     return html`<section class="ok-list-area ok-turns" aria-labelledby="ok-turns" aria-busy=${String(waiting)}>
-      ${heading}${own}
+      ${mine ? replies(front) : nothing}${heading}${own}
       ${trouble()}
       ${mine && above.length ? html`<p class="ok-own-note" role="status"><span>${above.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(above.map(({ id }) => t.moreNames[id]))) : t.moreIn[above[0].id][0]}</span>${above.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${shown.length ? rows(shown) : nothing}
@@ -227,7 +230,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const me = data.person ?? {}, out = words.talkOf(row).filter(({ paper }) => !paper).map(({ person, quote, text, small }) => line(face(person, "l"), quote ? html`<q>${quote}</q>` : text, small));
     if (row.proposal) out.push(line(agentFace(me, "l"), row.proposal.program, row.at ? words.since(row.at) : ""));
     // Whose turn it is in a question that is being talked about.
-    else if (panels[row.source]?.turn?.(row)) { const [sign, whose, more] = panels[row.source].turn(row); out.push(line(sign, html`<strong>${whose}</strong>`, more)); }
+    else if (panels[row.source]?.turn?.(row, home.state().view)) { const [sign, whose, more] = panels[row.source].turn(row, home.state().view); out.push(line(sign, html`<strong>${whose}</strong>`, more)); }
     else if (panels[row.source] && row.context) out.push(line(row.prepared ? agentFace(me, "l") : signOf(row, row.author || row.tool?.owner || row.context.split(" · ").at(-1)), row.context.split(" · ").slice(row.client ? 1 : 0).join(" · ") || row.context, row.at ? words.since(row.at) : ""));
     return out.length ? html`<ul class="ok-lead-talk">${out}</ul>` : nothing;
   }
@@ -268,6 +271,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     : html`<span class="ok-lead-later">${menu({ title: I.when, trigger: { label: html`${I.later}${key("M")}` }, items: momentsOf(row).map(({ id, until }) => ({ id, label: I.moments[id][0], hint: I.moments[id][1], run: () => putOff(row, until) })) })}</span>`);
   function does(row) {
     const state = home.state(), busy = state.busy.has(row.key), has = (id) => row.actions.includes(id), page = pageOfClient(row.client), picture = row.shows?.picture, out = [], wait = busy || !decisions.can();
+    // Of an answer there is nothing else to press but the way there.
+    if (state.view === "mine" && row.reply) return page ? html`<div class="ok-lead-do">${mainLink(Q.answer.open(row.client.name), page)}</div>` : nothing;
     if (picture) out.push(mainButton(I.big, () => openPieces(series(), row.key)));
     else if (row.answering) out.push(mainButton(I.answer, () => openPieces([row], row.key)));
     if (row.left && has("open")) out.push(mainLink(row.opens, row.href, row.out));
@@ -367,7 +372,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const hold = !opened && inField(document.activeElement) ? inHand(place, ".ok-panel") : null;
     render(html`<div class="ok-home" ?data-open=${Boolean(open)} ?data-night=${night} ?data-first=${begins}>
       <div class="ok-home-lead" @click=${stays}>${keyed(row ? row.key : begins ? "first" : view, row ? lead(row) : begins ? first.lead() : calmLead(view, state))}</div>
-      ${begins ? first.column({ notes: ownNotes(true), trouble: trouble(), late: lateLine(view), sure: !known.reading && !known.unsure, say: (one) => ({ sign: iconOf(one), name: together(nameOf(one)), line: lineOf(one) }) }) : list(view, front)}
+      ${begins ? first.column({ replies: replies(front), notes: ownNotes(true), trouble: trouble(), late: lateLine(view), sure: !known.reading && !known.unsure, say: (one) => ({ sign: iconOf(one), name: together(nameOf(one)), line: lineOf(one) }) }) : list(view, front)}
       <div class="ok-home-under">${around.draw(begins ? first : null)}</div>
       ${/* What became of what they had in front is said in the same place, always in sight: the list may be scrolled far from its top. */ doneLine(last())}
     </div>`, place);

@@ -41,7 +41,7 @@ What stays closed is named in `not_allowed`, with the name of its place, only to
 Whoever changes what Inicio shows changes it there, and both change. `tests/agent-home-page.test.mjs` opens the page of four people in a browser, reads it, and compares it with what their agents are told: it fails when
 one of the two changes alone.
 
-**What only the browser of that person knows, the agent does not,** and the connector says so: what they left for later comes in its place as if they had not, the news that they have already seen are still news, and
+**What only the browser of that person knows, the agent does not,** and the connector says so: what they left for later comes in its place as if they had not, the news that they have already seen are still news, but for [the answers to their questions](#what-the-connector-asks), and
 what somebody withdrew today is told each time and not once. What is on the page beside what waits is not here either: what was done since yesterday, their clients and their pictures.
 
 ## What the connector asks
@@ -65,6 +65,8 @@ what somebody withdrew today is told each time and not once. What is on the page
   `title`, `from` (the name of its application, or of its place), and `url`, where it opens in the portal, are always there. The rest, when there is something to say:
   - `says`, the line under its name. `asks`, what somebody asks of this person and who. `for_day`, `late` and `urgent`. `since`. `by_agent`, which agent prepared it. `text`, the first 600 characters of its own text. Of a change that ended and still has to be seen, `result` and `why`, as in `prepared`. Of a letter that waits and cannot leave any more, only `why`.
   - **`wrote`, what somebody wrote of it, in their very words,** with who and when: the change that they ask for, or the one that was asked for the version before. It is always apart from what the portal says: where the line of the page quotes it, `says` stops before.
+- **`answers`**, only when there is one: what this person asked and [has been answered](oiksys-requests-v1.md#the-lists) for the last seven days, until they open it, the last one first and twenty at most. `title`, who answered, as the page says it over «Te esperan», and `says`, the first line of the question. `from`, `client`, `since` and `url`, as above. It is not in `count`, because nobody waits for them there, nor in `notices`, so that it is told once.
+  Its words are not here: [`my_requests`](oiksys-requests-v1.md) has them, and reading them there is not that its person has opened it.
 - **`day`**, the appointments of today by their hour, of every client at once: also the ones whose hour is `past` and nobody has marked as arrived. `noted_by`, who noted it when it was somebody else. **`next`**, the ones after today that the page has, and **`notices`**, the news that ask for nothing.
 - **`prepared`** is what became of [the changes](oiksys-proposals-v1.md) that the agents of this person prepared for the last seven days, the last one first and thirty at most, in the words of [«Lo que ha hecho tu agente»](oiksys-agent-reads-v1.md). **Only what says `waiting: true` still waits.** One that waits and that its person cannot answer now does not say it, and `answer` does. Of a client that they do not see any more it has no `clients`: there is one, of which kind, and nothing of whom.
   An agent is told that one if it prepared it or its person let it read there. `answer` is

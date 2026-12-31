@@ -14,7 +14,7 @@ const names = (all, nobody = someone) => {
 export default catalogue({
   someone, agent: "tu agente",
   // The rows of Inicio. The title is the question.
-  row: { prepared: "Pregunta sin enviar", toSend: "La preparó tu agente", question: "Pregunta", answered: "Respuesta", asks: (who) => `Pregunta ${who}`, waits: "Hay una respuesta sin aprobar", answers: (who) => `Contesta ${who}` },
+  row: { prepared: "Pregunta sin enviar", toSend: "La preparó tu agente", question: "Pregunta", answered: "Respuesta", asks: (who) => `Pregunta ${who}`, waits: "Hay una respuesta sin aprobar", answers: (who) => `Contesta ${who}`, reply: (who) => `${who} te ha contestado` },
   asked: (who, when, program) => `${who}${program ? `, con su agente (${program})` : ""}, ${when}`, by: "Pregunta",
   down: "No se ha podido leer la pregunta.", gone: "Esto ya no está en tu lista.",
   // What is already written, before answering.
@@ -40,6 +40,8 @@ export default catalogue({
     read: "He leído el cambio", above: "Para seguir, pulsa arriba «He leído el cambio».", approve: "Aprobar", approving: "Aprobando…", change: "Cambiar", discard: "Descartar", discarding: "Descartando…",
   },
   discard: { title: "¿Descartar esta respuesta?", text: "La pregunta vuelve a esperar.", yes: "Descartar" },
+  // Under the words of an answer to a question of oneself.
+  reply: { asked: "Lo preguntaste tú", kept: (client) => `Queda escrito en lo que sabemos de ${client}`, was: (client) => `Dice que ya estaba escrito en lo que sabemos de ${client}`, changed: (client) => `Alguien lo ha cambiado después. Así está ahora en lo que sabemos de ${client}` },
   answer: { new: (who, when) => `Contestó ${who}, ${when}.`, still_right: (who, when) => `${who} dice que ya estaba escrito, ${when}.`, deleted: (who, when) => `${who} borró después lo que contestaba, ${when}.`, open: (client) => `Abrir ${client}` },
   problems: {
     noTitle: "Escribe un título.", noText: "Escribe la respuesta.", longTitle: (n) => `El título es muy largo: ${letters(n)}.`, longText: (n) => `La respuesta es muy larga: ${letters(n)}.`,

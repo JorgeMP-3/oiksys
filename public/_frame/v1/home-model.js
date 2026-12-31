@@ -267,7 +267,8 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * @param {{ now?: Date, timeZone?: string }} [o]  `timeZone`, the company's: today is its day, wherever this browser is. A row with a `today` of its own keeps it
  * What has an hour waits for nobody. Until it is past, today or another day, it is what the day brings (`coming`), by its hour; and
  * after it, what can still be marked as done (`past`), the last one first. Neither is counted, and nor is what was withdrawn (`withdrawn`), until its day ends.
- * @returns {{ mine: { id: string, rows: object[] }[], coming: object[], past: object[], withdrawn: object[], arrived: object[], seen: object[] }}
+ * The answers to their own questions (`replies`) go over all of it until they open them, and are not counted either: nobody waits for them there. They are in «Avisos» too.
+ * @returns {{ mine: { id: string, rows: object[] }[], replies: object[], coming: object[], past: object[], withdrawn: object[], arrived: object[], seen: object[] }}
  */
 export function listsOf(all, { now = new Date(), timeZone } = {}) {
   // What the plan brings from the offers or from the conversations is said by their own source when it has it too, which
@@ -283,6 +284,7 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
   return {
     // The oldest of what is late is the first of all.
     mine: [{ id: "first", rows: days.flatMap(({ rows }) => rows.filter(cannotWait)) }, ...days.map(({ id, rows }) => ({ id, rows: rows.filter((one) => !cannotWait(one)) }))].filter((group) => group.rows.length),
+    replies: newest(rows.filter((one) => one.reply)),
     coming: dates.filter(ahead), past: dates.filter((one) => !ahead(one)).map((one) => ({ ...one, urgency: "past" })).reverse(),
     withdrawn: all_.filter((one) => isGone(one) && localDay(new Date(one.at), timeZone) === companyDay),
     arrived: newest(rows.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rows.filter((one) => one.kind === "notice" && !one.unread)),

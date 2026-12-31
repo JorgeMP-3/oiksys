@@ -13,6 +13,7 @@ import { ask, askEnd, button, closeButton, facts, icon, linkButton, loading, pro
 import { clientPageOf } from "./client-id.js";
 import { momentOf } from "./clients-context.js";
 import { frontOf, lineOf, sourceOf, titleOf } from "./requests.js";
+import { replyPaper } from "./reply-paper.js";
 import { lastOf } from "./talk.js";
 import { talkView } from "./talk-view.js";
 import { unkept } from "./yours.js";
@@ -186,8 +187,11 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
     // What their agent prepared to say goes before the answer. Without it, the answer there is goes first.
     return html`${differs(state)}${said}${drafts && !state.box?.ready ? html`${drafted(request, state)}${talk.box(request, state)}` : talked && !drafts ? talk.box(request, state, waiting(request, state)) : html`${talk.box(request, state)}${drafts ? drafted(request, state) : waiting(request, state)}`}`;
   }
-  function panel(row) {
+  /** Over what waits in Inicio, the answer to a question of theirs is only that: its words, and what was said before them. */
+  const over = (reply, view, request) => Boolean(reply) && view === "mine" && request?.state === "answered";
+  function panel(row, view) {
     const state = answers.open(row.id), { request } = state, talked = Boolean(request?.messages?.length);
+    if (over(row.reply, view, request)) return html`<article class="ok-panel ok-left is-reply" data-of=${row.id} aria-label=${row.reply}>${replyPaper(row, request, { when, whoOf })}${talked ? talk.thread(request, state) : nothing}</article>`;
     return html`<article class="ok-panel is-request" data-of=${request ? row.id : nothing} ?data-talk=${talked} aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
@@ -216,7 +220,7 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
   const form = dialog({ form: () => { const now = answers.state(); return now?.form && !now.form.inline ? { ...now, problem: now.form.problem } : null; }, title: ({ request }) => (request ? Q.form.title(whoOf(request.asked_by)) : Q.form.yours), fields, closed: answers.close });
   return { panel, inside: ({ id }) => inside(answers.open(id)), talk,
     /** Of the one that is open, once something was said: the face of whom they speak with, whose turn it is and since when. For whoever draws its name. */
-    turn({ id }) { const { request } = answers.state() ?? {}; return request?.id === id && request.turn && request.messages.length ? [talk.faceOf(talk.otherOf(request), "l"), ...talk.turnOf(request)] : null; },
+    turn({ id, reply }, view) { const { request } = answers.state() ?? {}; if (over(reply, view, request) && request.id === id) return [face(people.of({ id: me, display_name: name }), "l"), Q.reply.asked, when(request.asked_at)]; return request?.id === id && request.turn && request.messages.length ? [talk.faceOf(talk.otherOf(request), "l"), ...talk.turnOf(request)] : null; },
     follow: () => { form(); lookAt(answers.eyes()); talk.follow(); } };
 }
 

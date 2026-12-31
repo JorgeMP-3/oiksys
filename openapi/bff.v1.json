@@ -17986,6 +17986,93 @@
           }
         }
       },
+      "/api/bff/v1/requests/{id}/opened": {
+        "post": {
+          "operationId": "request.opened",
+          "summary": "Say that whoever asked has opened the answer",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The request as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "request"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "request": {
+                        "$ref": "#/components/schemas/Request"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "not_answered: nobody has answered it"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
       "/internal/requests/v1/areas": {
         "post": {
           "operationId": "requestAgent.areas",
@@ -19535,6 +19622,24 @@
                           "past": { "const": true },
                           "text": { "type": "string" },
                           "url": { "type": "string", "description": "Where it opens, in the portal" }
+                        }
+                      }
+                    },
+                    "answers": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "description": "What this person asked and has been answered, until they open it. They are over what waits and are not in `count`, nor in `notices`. Not there if none",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["title", "says", "from", "url"],
+                        "properties": {
+                          "title": { "type": "string", "description": "Who answered" },
+                          "says": { "type": "string", "description": "The first line of the question" },
+                          "from": { "type": "string" },
+                          "client": { "type": "object", "additionalProperties": false, "required": ["name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+                          "since": { "type": "string" },
+                          "url": { "type": "string" }
                         }
                       }
                     },
@@ -24108,7 +24213,8 @@
                   "required": [
                     "by",
                     "at",
-                    "text_id"
+                    "text_id",
+                    "read"
                   ],
                   "properties": {
                     "by": {
@@ -24131,6 +24237,10 @@
                     "at": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "read": {
+                      "type": "boolean",
+                      "description": "Whether whoever asked has opened the answer"
                     },
                     "text_id": {
                       "oneOf": [

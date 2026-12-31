@@ -106,9 +106,9 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
   }
   /**
    * The column: who they are going to work with, and what is missing of themselves.
-   * @param {{ notes: unknown, trouble: unknown, late: unknown, sure: boolean, say: (row: object) => { sign: unknown, name: unknown, line: unknown } }} o  what home-view.js says over any list and of what came late, whether it is known that nothing waits, and how a row is said there
+   * @param {{ replies: unknown, notes: unknown, trouble: unknown, late: unknown, sure: boolean, say: (row: object) => { sign: unknown, name: unknown, line: unknown } }} o  what they had asked and has been answered, what home-view.js says over any list and of what came late, whether it is known that nothing waits, and how a row is said there
    */
-  function column({ notes, trouble, late, sure, say }) {
+  function column({ replies, notes, trouble, late, sure, say }) {
     const some = front(), byId = new Map(some.map((client) => [client.id, client])), askable = seen.askable, able = new Set(askable.map(({ id }) => id));
     // Whoever has left keeps their name in what they did, and not their photo: without one, only whom they can ask is known to be here.
     const team = teamOf({ clients: some, today: today(), works, texts, ask: arrival.ask, here: (person) => able.has(person.id) || Boolean(person.photo), askable, me, now: new Date(), clock: clock(), timeZone });
@@ -116,7 +116,7 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
       href: client ? clientPageOf(client, PAGES.clients, text) : null, mark: client ? clientMark(byId.get(client)) : nothing }));
     const own = [...(data.person?.photo ? [] : [row({ sign: face({ name: data.person?.name }, "l"), name: T.photo[0], line: T.photo[1], press: photo })]),
       ...(seen.agent ? [row({ sign: html`<span class="ok-first-agent">${agentFace(null, "l")}</span>`, name: T.agent[0], line: T.agent[1], href: `${PAGES.perfil}?ver=agente` })] : []), ...repairs().map((one) => row({ ...say(one), line: one.id === "aviso.nombrar" ? T.repairs(arrival.ask && firstName(arrival.ask.name)) : one.context, href: one.href }))];
-    return html`<section class="ok-list-area ok-turns ok-first-team" aria-labelledby="ok-turns" aria-busy="false"><header class="ok-turns-top"><h2 id="ok-turns">${rows.length ? T.team : T.you}</h2></header>
+    return html`<section class="ok-list-area ok-turns ok-first-team" aria-labelledby="ok-turns" aria-busy="false">${replies}<header class="ok-turns-top"><h2 id="ok-turns">${rows.length ? T.team : T.you}</h2></header>
       ${trouble}${rows.length ? html`<ul class="ok-rows">${rows}</ul>` : nothing}
       ${rows.length && (own.length || notes.length) ? html`<h3 class="ok-turns-later">${T.you}</h3>` : nothing}${notes}${own.length ? html`<ul class="ok-rows">${own}</ul>` : nothing}
       ${late === nothing ? html`<p class="ok-first-foot">${sure && !repairs().length ? T.calm : T.will}</p>` : late}</section>`;

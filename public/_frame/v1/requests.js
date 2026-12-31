@@ -67,9 +67,9 @@ export const halfOf = (drafts, key, ...fields) => { try { const one = JSON.parse
  * What Inicio lists: the questions that their agents have prepared and only they can send, what they were asked back, the ones that
  * they can take further now and, for a week, the answers to theirs.
  * @param {{ me: string, read: (id: string) => boolean, held?: () => string | null, now?: number }} o  `read`: whether they have already read that answer.
- *   `held`: the one where they have just said something, that stays while it is open
+ *   `held`: the one where they have just said something, that stays while it is open. `kept`: an answer that they have opened since Inicio is open, that stays where it was
  */
-export function requestRows(body, { me, read, held = () => null, now = Date.now() }) {
+export function requestRows(body, { me, read, held = () => null, kept = () => false, now = Date.now() }) {
   if (body?.schema_version !== SCHEMA || !Array.isArray(body.mine) || !Array.isArray(body.to_answer) || !Array.isArray(body.to_send)) unread();
   const line = (one, said) => ({ title: lineOf(one.question), client: { id: one.client.id, name: one.client.name }, context: `${one.client.name} · ${said}` });
   const call = (one, person) => callOf(person, [one.asked_by, one.last?.by, ...(one.can_answer ?? [])], Q.someone);
@@ -80,7 +80,11 @@ export function requestRows(body, { me, read, held = () => null, now = Date.now(
   const back = (body.to_reply ?? []).map((one) => { const asks = one.turn === "asker" && one.last, { context_: said, ...rest } = talks(one, asks ? L.row.says(call(one, one.last.by)) : L.row.toSend, asks); return row("requests", one.id, "decision", { at: one.asked_at, ...rest, ...(asks ? { author: nameOf(one.last.by), face: one.last.by } : {}), ...line(one, said) }); });
   const said = (one) => (!one.your_turn ? L.row.them(call(one, one.asked_by)) : one.state === "drafted" ? (one.last ? L.row.keep : Q.row.waits) : one.last && one.last.by.id === one.asked_by?.id ? L.row.says(call(one, one.asked_by)) : one.prepared_message ? L.row.toSend : one.last ? L.row.saw(call(one, one.asked_by)) : Q.row.asks(nameOf(one.asked_by)));
   const waits = body.to_answer.filter((one) => one.your_turn || one.id === held()).map((one) => { const { context_: words, ...rest } = talks(one, said(one), one.turn === "area"); return row("requests", one.id, "decision", { at: one.drafted_at ?? one.asked_at, ...rest, author: nameOf(one.asked_by), face: one.asked_by, ...line(one, words) }); });
-  const told = body.mine.filter((one) => isRecent(one, now) && one.answered.by?.id !== me).map((one) => row("requests", one.id, "notice", { label: Q.row.answered, icon: "help", at: one.answered.at, unread: !read(one.id), actions: ["see"], face: one.answered.by, ...line(one, Q.row.answers(one.answered.by?.display_name || Q.someone)) }));
+  const told = body.mine.filter((one) => isRecent(one, now) && one.answered.by?.id !== me).map((one) => {
+    const unread = !one.answered.read && !read(one.id), { by, at } = one.answered;
+    // `reply`: what it is called over what waits, until they open it.
+    return row("requests", one.id, "notice", { label: Q.row.answered, icon: "help", at, unread, actions: ["see"], face: by, ...(unread || kept(one.id) ? { reply: Q.row.reply(call(one, by)) } : {}), ...line(one, Q.row.answers(by?.display_name || Q.someone)) });
+  });
   return Object.assign([...own, ...back, ...waits, ...told], about({ more: body.more_to_answer || body.more_to_send || body.more_to_reply ? [{ id: "requests" }] : [] }));
 }
 export const readRequests = async (read, o) => requestRows(await read(ALL), o);
@@ -105,6 +109,8 @@ export const readHere = (key, store = globalThis.localStorage) => {
 };
 /** The answers to their questions. */
 export const answersRead = (me, store) => readHere(`ok:answers-read:${me}`, store);
+/** They have read one. The server is told too, for their other pages and their agent; if it cannot be, this browser knows. */
+export const readAnswer = (me, send) => { const said = new Set(); return (id) => { if (!answersRead(me).add(id) || said.has(id)) return; said.add(id); send(addressOf(id) + "/opened", {}, "POST").catch(() => {}); }; };
 
 /** What both halves share: who hears of a change, and a state that is replaced and never edited. */
 export function heard() {

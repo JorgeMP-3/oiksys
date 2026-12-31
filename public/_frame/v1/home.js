@@ -11,7 +11,7 @@ import { createPeople } from "./people.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { createLater } from "./later.js";
 import { createUnsent } from "./unsent.js";
-import { answersRead, askedAsTheirs, createAnswers } from "./requests.js";
+import { askedAsTheirs, createAnswers, readAnswer } from "./requests.js";
 import { createTold, toldOf } from "./withdrawn.js";
 import { answersView } from "./requests-view.js";
 import { createSending } from "./requests-send.js";
@@ -37,7 +37,9 @@ if (matchMedia("(display-mode: standalone)").matches || navigator.standalone ===
 const may = (what) => (data.can ?? []).includes(what);
 // What they write over something that waits for them is there in any page of theirs, until they send it.
 const unsent = createUnsent({ read, send, drafts });
-const { sources } = homeReads({ data, read, pages: PAGES, held: () => answers?.held() ?? null, unsent });
+// The answers to their questions that they have opened since this page is: they stay where they were until Inicio is opened again.
+const openedHere = new Set();
+const { sources } = homeReads({ data, read, pages: PAGES, held: () => answers?.held() ?? null, kept: (id) => openedHere.has(id), unsent });
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 let calm = true;
 for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "scroll"]) addEventListener(type, () => { calm = false; }, { once: true, capture: true, passive: true });
@@ -108,6 +110,7 @@ if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close 
 const me = data.person?.id ?? "", people = createPeople({ read });
 const kept = { read, send, drafts: unsent, finished: (id, what, title) => home.finished(OWN + id, what, title), left: (id) => { home.bare(OWN + id); return home.load("requests"); } };
 sending = createSending(kept);
+const readIt = readAnswer(me, send);
 // A preview in Avisos must not mark a reply or a change as read, even when its panel loads on its own.
 answers = createAnswers({ ...kept, stays: (id) => { home.go({ open: OWN + id }, { replace: true }); return home.load("requests"); } });
 const changed = createChanged({ read, seen: () => {}, left: () => home.load("context") });
@@ -115,7 +118,15 @@ const changed = createChanged({ read, seen: () => {}, left: () => home.load("con
 function markHere(row) {
   const text = changed.state()?.text, answer = answers.state()?.request;
   if (row.source === "context" && text?.id === row.id) return () => changesSeen(me).add({ id: row.id, version: text.version });
-  if (row.source === "requests" && answer?.id === row.id && answer.state === "answered") return () => answersRead(me).add(row.id);
+  if (row.source === "requests" && answer?.id === row.id && answer.state === "answered") return () => readIt(row.id);
+}
+/** Over what waits, opening an answer is reading it, once its words are there. Its notice is read with it, and the list does not move. */
+function reads() {
+  const { view, open: key } = home.state(), row = view === "mine" && key ? home.find(key) : null, request = answers.state()?.request;
+  if (!row?.reply || openedHere.has(row.id) || document.hidden || request?.id !== row.id || request.state !== "answered") return;
+  openedHere.add(row.id);
+  readIt(row.id);
+  home.rename(key, { unread: false });
 }
 // Confirming a text ends the notice of that change too.
 const pending = createUnconfirmed({ read, send, me, left: () => home.load("unconfirmed"), finished: (id) => Promise.all([home.finished("unconfirmed:" + id, "confirmed"), home.load("context")]) });
@@ -135,10 +146,11 @@ const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, clos
 const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, decisions, later, told, open, people, markHere, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
   handed: handedView({ handed, ...o }),
   changes: { ...changesView({ changes, me: data.person, ...o }), whole: true },
-  requests: { panel: (row) => (row.prepared ? toSend : toAnswer).panel(row), turn: (row) => (row.prepared ? null : toAnswer.turn(row)), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
+  requests: { panel: (row, view) => (row.prepared ? toSend : toAnswer).panel(row, view), turn: (row, view) => (row.prepared ? null : toAnswer.turn(row, view)), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
 // The question in front has the same words in its panel, in its title and in its row.
 for (const one of [sending, unsent]) one.subscribe(() => { const row = home.find(OWN + sending.state()?.id); if (row) home.rename(row.key, { title: askedAsTheirs(row, unsent).title }); });
 for (const one of [answers, sending, changed, pending, handed, changes, people, unsent]) one.subscribe(shown.draw);
+for (const one of [home, answers]) one.subscribe(reads);
 // The conversations without a client had their own block in the previous home, and links that lead to it.
 const pointed = () => { if (location.hash === "#por-clasificar") started.then(() => home.point(toClassify)); };
 addEventListener("hashchange", pointed);
