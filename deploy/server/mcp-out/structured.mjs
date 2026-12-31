@@ -70,6 +70,10 @@ function timestamp(value) {
   requireShape(Number.isFinite(ms));
   return ms;
 }
+function offset(minutes) {
+  const absolute = Math.abs(minutes), two = n => String(n).padStart(2, "0");
+  return (minutes > 0 ? "-" : "+") + two(Math.floor(absolute / 60)) + ":" + two(absolute % 60);
+}
 function eventOf(row, week, range, cancelled) {
   const date = pick(row, week.date), endDate = pick(row, week.endDate), time = pick(row, week.time), endTime = pick(row, week.endTime);
   if (cancelled && [date, endDate, time, endTime].every(value => value === undefined)) return null;
@@ -82,7 +86,8 @@ function eventOf(row, week, range, cancelled) {
   requireShape(start <= end);
   const first = Date.parse(range.weekStart);
   if (start >= Date.parse(range.weekEnd) || (start === end ? start < first : end <= first)) return null;
-  return { ...when(start), endDate: when(end).date, endTime: when(end).time };
+  const from = new Date(start).getTimezoneOffset(), to = new Date(end).getTimezoneOffset();
+  return { ...when(start), endDate: when(end).date, endTime: when(end).time, note: from !== to && t.clock(offset(from), offset(to)) };
 }
 
 function columnsOf(row, columns, fields) {
@@ -138,7 +143,7 @@ export function structured(said, { mcp: { read }, output: { fields, maxItems } }
     }
     if (!event) continue;
     if (cut) partial = true;
-    const note = [!event.time && t.allDay, cut && t.cut].filter(Boolean).join(" ") || null;
+    const note = [cancelled && t.cancelled, !event.time && t.allDay, event.note, cut && t.cut].filter(Boolean).join(" ") || null;
     items.push({ ...event, where: name, note, ...outside });
   }
   return { status: more || items.length > maxItems || partial ? "incomplete" : "complete", items: items.slice(0, maxItems) };

@@ -71,6 +71,11 @@ test("calendar weeks cross changes of clocks and years, with no fabricated hour"
     { start: at("2026-10-18T19:00Z"), end: at(range.weekStart + "+02:00") }];
   const { items } = structured({ events }, op, "Rodajes", range);
   assert.deepEqual(items.map(item => [item.date, item.time, item.endTime]), [["2026-10-19", "00:00", "00:00"]]);
+  const repeated = { start: at("2026-10-25T02:30:00+02:00"), end: at("2026-10-25T02:30:00+01:00") };
+  const [meeting, cancelled] = structured({ events: [repeated, { ...repeated, status: "cancelled" }] }, op, "Rodajes", range).items;
+  assert.deepEqual([meeting.time, meeting.endTime], ["02:30", "02:30"]);
+  assert.match(meeting.note, /UTC\+02:00.*UTC\+01:00/);
+  assert.match(cancelled.note, /cancelado.*UTC\+02:00.*UTC\+01:00/);
   assert.deepEqual(weekOf(Date.parse("2026-03-29T19:00Z")), { weekStart: "2026-03-23T00:00:00", weekEnd: "2026-03-30T00:00:00", timeZone: "Europe/Madrid" });
   assert.equal(weekOf(Date.parse("2027-01-03T23:00Z")).weekStart, "2027-01-04T00:00:00");
   for (const change of [

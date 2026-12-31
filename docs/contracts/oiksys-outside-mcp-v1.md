@@ -157,6 +157,8 @@ The card can only name a field and an argument. Neither a template nor a query f
   Equal timestamps denote an instant, included at the start of the week and excluded at its end.
   Optional `read.cancelled` is the exact value of the mapped `fields.status` for cancellation.
   A cancellation without any date or time is skipped. A partial interval is still invalid.
+  Dated cancellations carry a note. Where the local clock changes between the two instants,
+  the note gives both UTC offsets so that a repeated hour can be distinguished.
   Whole days retain their dates and have null times and a note. Timed events use local dates and
   hours. Only events overlapping this week are returned, in provider order, with the name of the
   calendar and the mapped text fields in `written_outside`. An invalid interval rejects the whole

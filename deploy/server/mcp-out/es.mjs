@@ -4,6 +4,8 @@ const MONTH = 30 * 86400_000;
 
 export default {
   shared: "Este documento pertenece a otra persona.",
+  cancelled: "Evento cancelado.",
+  clock: (from, to) => `Cambia la hora. Empieza en UTC${from} y termina en UTC${to}.`,
   empty: "El documento está vacío.", allDay: "Todo el día. La fecha de fin es el primer día que queda fuera.",
   cut: "El texto está cortado.", same_name: "Aquí escriben varias cuentas con este nombre.", bot: "Lo ha escrito un programa, no una persona.", added: "Lleva algo más, como un archivo o una reacción.",
   title: (program) => `Tu cuenta de ${program}`, loading: "Cargando tu cuenta…", unread: "No se ha podido mirar si tu cuenta está conectada.", forbidden: "No tienes acceso a esta página.", retry: "Reintentar",
