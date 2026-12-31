@@ -896,7 +896,7 @@ contains the date and time in the company zone. The reason remains private.
 **Finding what the person finds.** In **Mi perfil → Tu agente** choose «Permitir» beside «Buscar en OikSys lo mismo que encuentro yo», on each
 connection. Ask «¿Está aprobado ya el cartel de Reyes?» or «¿Qué cliente pide el número de pedido en la factura?». It answers with where it opens, and
 [only finds what that person may see](contracts/oiksys-agent-search-v1.md) at that moment. It works without any application. What is in Citas and in Campañas is found
-from 1.6.0 of each on, and the open tasks of the person from Tareas 1.14.0. Citas and Tareas need one of their own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
+from 1.6.0 of each on, and the open tasks of the person from Tareas 1.14.0. Until you update one of them, the agent does not look there, and says so. Citas and Tareas need one of their own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
 
 **Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.2 or later. Give the person **Agentes → Editar**
 and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora

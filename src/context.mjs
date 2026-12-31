@@ -75,8 +75,9 @@ export class ContextStore {
   }
 
   /** Read candidates in small batches in one snapshot. Stop as soon as the box knows it has more.
-   * A cursor closes with the transaction, even if a read fails or the time runs out. */
-  async searchable(person, patterns, deadline, enough) {
+   * A cursor closes with the transaction, even if a read fails or the time runs out. `only`: of the clients whose texts this person
+   * reads now, no more than these. */
+  async searchable(person, patterns, deadline, enough, only = null) {
     return this.permissions.snapshot(async tx => {
       // Include time queued for a connection. PostgreSQL treats a timeout of zero as unlimited.
       async function limit() {
@@ -87,7 +88,7 @@ export class ContextStore {
       await limit();
       // The client page starts with the directory. If one of the two cannot be read, nobody knows whether there is an answer.
       await this.permissions.checkCatalogue(person, tx, ["context"]);
-      const clients = await this.readable(tx, person);
+      const clients = (await this.readable(tx, person)).filter(({ id }) => !only || only.has(id));
       if (!clients.length) return;
       await limit();
       await tx.query(`DECLARE answers NO SCROLL CURSOR FOR SELECT c.id, c.client_id, o.name, v.version, v.title, v.body,
