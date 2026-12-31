@@ -206,6 +206,10 @@
   .ok-work .ok-band-action { min-width: min-content; line-height: 1.1; text-align: left; white-space: normal; }
 }
 
+/* The same initial in a small link, a grant and a program card. */
+.ok-work span:has(> .ok-program-letter) { container-type: inline-size; }
+.ok-work .ok-program-letter { font: 760 55cqi / 1 var(--ok-font-head); }
+
 /* ── The bar at the top ─────────────────────────────────────────────────── */
 /* On a computer: the mark, the pages and the search, and at the right what is of this person.
    It has no ground: the columns of the page reach the edge of the window under it. The page gives its two columns in
@@ -223,7 +227,7 @@
   .ok-topbar-main > .ok-topnav { flex: none; }
   .ok-topbar-main .ok-brandset { font-size: 1.1875rem; }
   .ok-work .ok-topbar-main .is-beside > .ok-brand-mark { width: 2.25rem; height: 2.25rem; }
-  .ok-work .ok-topbar-main .ok-brand-company { display: -webkit-box; overflow: hidden; font-size: 0.9375rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .ok-work .ok-topbar-main .ok-brand-company { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; }
   /* Same left column as the tabs of Administración, including pages that have no list yet. */
   .ok-topbar { --ok-topbar-first: 20rem; }
   .ok-work .ok-topbar-main > .ok-brand { width: calc(var(--ok-topbar-first) - var(--ok-topbar-pad)); padding-right: 1rem; }
@@ -233,24 +237,19 @@
   .ok-topnav > ul > li > a::after { content: ""; position: absolute; inset: auto 0.875rem 0.375rem; height: 3px; background: var(--ok-topbar-line, var(--ok-accent)); opacity: 0; }
   .ok-topnav > ul > li > a:hover::after { opacity: 0.4; }
   .ok-topnav > ul > li > a[aria-current]::after { opacity: 1; }
-  /* The name of a page that is not in the bar: it is the title of the page too, and a long one ends in «…». */
-  .ok-topnav > ul, .ok-topnav { min-width: 0; }
-  .ok-topbar-main > .ok-topnav:has(.ok-topnav-here) { flex: 0 1 auto; }
   .ok-topnav > ul > li { flex: none; }
-  .ok-topnav > ul > .ok-topnav-here { flex: 0 1 auto; min-width: 4rem; }
-  .ok-topnav > ul > .ok-topnav-here > a { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
 
-  /* Never narrower than its search and its button, so that neither goes over the date: the name of the page gives way before. */
+  /* Keep every name. The search contracts to its lens and key before the company name shortens. */
   .ok-topbar .ok-band { position: static; container: none; flex: 1; justify-content: flex-end; row-gap: 0; min-width: 6.5rem; min-height: 0; padding: 0 0 0 1rem; border: 0; background: none; }
-  .ok-topbar .ok-band:has(.ok-band-action:not([hidden])) { min-width: 12.5rem; }
+  .ok-topbar .ok-band:has(.ok-band-action:not([hidden])) { min-width: min-content; }
+  .ok-work .ok-topbar .ok-band-action { min-width: max-content; white-space: nowrap; }
   .ok-topbar .ok-band-title { position: absolute; width: 1px; height: 1px; flex: none; clip-path: inset(50%); }
   .ok-topbar .ok-band-back { display: none; }
   /* The search gives way before the button of the page, whose name stays in one line. */
-  .ok-topbar .ok-search-box { flex: 0 99999 20.625rem; min-width: 5.5rem; }
-  .ok-topbar .ok-search-open { container: ok-search / inline-size; min-height: 2.875rem; padding-left: 0.875rem; background: var(--ok-topbar-field, var(--ok-surface-2)); color: inherit; }
-  /* Its key goes before the end of its name, and the name before two letters of it. */
-  @container ok-search (max-width: 7.5rem) { .ok-topbar .ok-search-open > kbd { display: none; } }
-  @container ok-search (max-width: 5.25rem) { .ok-topbar .ok-search-open > span { display: none; } .ok-topbar .ok-search-open > svg { margin: auto; } }
+  .ok-topbar .ok-band-end { flex: 1; justify-content: flex-end; }
+  .ok-topbar .ok-search-box { flex: 0 99999 20.625rem; width: 5rem; min-width: 5rem; }
+  .ok-topbar .ok-search-open { container: ok-search / inline-size; min-height: 2.875rem; gap: 0.5rem; background: var(--ok-topbar-field, var(--ok-surface-2)); color: inherit; }
+  @container ok-search (max-width: 7.5rem) { .ok-topbar .ok-search-open > span { display: none; } .ok-topbar .ok-search-open > kbd { margin-left: auto; } }
 
   /* A page with no columns of its own: one sheet under the bar, which is on the ground of the application. */
   .ok-frame.is-sheet > .ok-page { background: var(--ok-surface); }
@@ -303,27 +302,22 @@
   .ok-topbar .ok-search-box { flex-basis: 14.375rem; }
   .ok-topbar-me { padding-left: 1.375rem; gap: 0.5rem; }
 }
-/* The mark and the names are in the same place in every page. With one name more, or a button of the page, the first that has no room is
-   the date; then the words of the search; and then the end of the name of the page. The page of a client has a column for the date. */
-@media (min-width: 60rem) and (max-width: 71.99rem) {
+/* A client page has its own date column. */
+@media (min-width: 60rem) and (max-width: 79.99rem) {
   .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-topnav-here, .ok-band-action:not([hidden])) .ok-topbar-day { display: none; }
-  .ok-topbar-main > .ok-topnav:has(.ok-topnav-here) { flex-shrink: 9999; }
-}
-@media (min-width: 60rem) and (max-width: 69.99rem) {
-  .ok-topbar .ok-band:has(.ok-band-action:not([hidden])) { min-width: max-content; }
-  /* Only its sign, and not two letters of its name. */
-  .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-box { flex: none; width: 2.875rem; min-width: 0; }
-  .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-open { justify-content: center; padding: 0; }
-  .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-open > :is(span, kbd) { display: none; }
 }
 @media (min-width: 60rem) and (max-width: 71.99rem) {
-  .ok-topbar .ok-search-box { flex-basis: 8rem; }
+  .ok-topbar .ok-search-box { flex-basis: 8rem; width: 3.75rem; min-width: 3.75rem; }
+  .ok-topbar .ok-band { padding-left: 0.5rem; min-width: 4.25rem; }
+  .ok-topbar .ok-band-action { padding-inline: 0.5rem; }
+  .ok-topbar .ok-band-action .ok-ic { display: none; }
   .ok-topbar .ok-topnav > ul > li > a { padding-inline: 0.5rem; }
   .ok-topbar .ok-topnav > ul > li > a::after { inset-inline: 0.5rem; }
   .ok-topbar-main > .ok-topnav { margin-left: 0.5rem; }
-  .ok-work:not(:has(.ok-cl)) .ok-topbar-main > .ok-brand { flex: 0 0 9.5rem; }
-  .ok-work .ok-topbar .ok-band { min-width: 4rem; }
-  .ok-topbar .ok-search-box { min-width: 3rem; }
+  .ok-work:not(:has(.ok-cl)) .ok-topbar-main > .ok-brand { flex: 0 1 9.5rem; }
+  .ok-topbar .ok-search-open { width: 100%; gap: 0.375rem; padding-inline: 0.25rem; }
+  .ok-topbar .ok-search-open > kbd { display: inline-block; }
+  .ok-topbar:has(.ok-band-action:not([hidden])) .ok-topbar-me { padding-inline: 0.5rem; }
 }
 @media (min-width: 105rem) { .ok-topbar { --ok-topbar-first: 24.5rem; } .ok-work:has(.ok-topbar) { --ok-topbar-pad: 3rem; } }
 @media (min-width: 137.5rem) and (min-height: 56.25rem) { .ok-topbar { --ok-topbar-first: clamp(25rem, 13vw, 28.75rem); } }

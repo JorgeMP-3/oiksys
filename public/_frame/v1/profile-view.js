@@ -5,6 +5,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import W from "./es-work.js";
 import T from "./es-profile.js";
+import L from "./es-clients-list.js";
 import { noticePreference } from "./profile-notices.js";
 import { connections } from "./profile-connect.js";
 import { when } from "./agents-model.js";
@@ -24,7 +25,7 @@ import { recordView } from "./agent-record-view.js";
 import D from "./es-agent-record.js";
 import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile-model.js";
 import { connectHref, planeProjectCount } from "./plane-link.js";
-import { addressOf, canDo, keysOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
+import { addressOf, canDo, directoryOf, keysOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
 import { longMoment, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, icon, inHand, linkButton, plain, problemLine } from "./work-controls.js";
 
@@ -121,9 +122,10 @@ export function mountProfile(place, { profile, about, data, people, who, contact
   function help() {
     return html`<p class="ok-profile-ask">${!owner && contact() ? face(contact(), "l") : nothing}<span><b>${c.ask}</b><br>${owner && desk ? html`${c.askYou} <a href=${desk.href}>${desk.label}</a>.` : asked(c.askWho)}</span></p>`;
   }
+  const officeLinks = (offices) => offices.length ? html`<div class="ok-profile-links">${offices.map(one => html`<a href=${clientPageOf(one.id, pages.clients)}>${one.name}</a>`)}</div>` : nothing;
   function access(state) {
     const { clients, can, keys, session } = state, { open, tools } = places(state);
-    const refs = refsOf(clients.items ?? []), list = clients.items ?? [], apps = data.catalogue?.find(group => group.id === "applications")?.items ?? [];
+    const { list, offices } = directoryOf(clients), refs = refsOf(list), apps = data.catalogue?.find(group => group.id === "applications")?.items ?? [];
     const line = item => {
       const plane = ["plane", "plane-tasks"].includes(item.id) && data.notes?.includes("connect_plane") && session?.plane_connected === false;
       const line = html`${programSign(item.id, item.label, item.icon)}<span><b>${item.label}</b>
@@ -132,11 +134,11 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     };
     const available = [...open.filter(one => apps.some(app => app.id === one.id)), ...tools];
     return html`<aside class="ok-profile-access" aria-label=${c.open}>
-      ${clients.kind === "ready" ? html`<h2>${c.count(list.length)}</h2>
+      ${clients.kind === "ready" ? html`<h2>${list.length ? c.count(list.length) : L.empty}</h2>
         <div class="ok-profile-clients">${list.map(one => {
           const label = refs.has(one.id) ? one.name + " · " + refs.get(one.id) : one.name;
           return html`<a href=${clientPageOf(one.id, pages.clients)} aria-label=${label} title=${label}>${logo(one)}</a>`;
-        })}</div>${why(can.rows?.find(one => one.id === "clientes") ?? {}, list.length)}` : clients.kind === "loading" ? waits : problemLine(T.unreadLong, retry(profile.readCan))}
+        })}</div>${list.length ? why(can.rows?.find(one => one.id === "clientes") ?? {}, list.length) : nothing}${officeLinks(offices)}` : clients.kind === "loading" ? waits : problemLine(T.unreadLong, retry(profile.readCan))}
       ${available.length ? html`<h2>${c.and}</h2><ul class="ok-profile-apps">${available.map(line)}</ul>` : nothing}
       ${can.kind === "down" || can.tools?.kind === "down" ? problemLine(can.kind === "down" ? c.down : c.toolsDown, retry(profile.readCan)) : nothing}
       ${help()}
@@ -190,6 +192,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
   const names = (all, unnamed = 0) => { const said = [...all, ...(unnamed ? [c.unnamed(unnamed)] : [])]; return said.length <= 8 ? html`<p>${T.list(said)}.</p>` : html`<p>${said.slice(0, 6).join(", ")}…</p><details class="ok-more-of"><summary>${c.moreClients(said.length)}</summary><p>${T.list(said)}.</p></details>`; };
   function canPart(state) {
     const { can, clients } = state, { open, tools, missing } = places(state);
+    const { list, offices } = directoryOf(clients);
     // One that does not answer says so in its place; of several, one notice with one button.
     const down = [["clients", clients], ["can", can], ["tools", can.tools]].filter(([, one]) => one?.kind === "down").map(([id]) => c.parts[id]), several = down.length > 1;
     const line = (one) => html`<li><span><b>${one.href ? html`<a href=${one.href} target=${one.out ? "_blank" : nothing} rel=${one.out ? "noopener" : nothing}>${one.label}</a>` : one.label}</b>${one.text ?? one.about ? html`<small>${one.text ?? one.about}</small>` : nothing}
@@ -197,7 +200,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     return panel({ sign: "task", title: c.title }, html`
       <p class="ok-panel-text"><b>${c.ask}</b> ${owner && desk ? html`${c.askYou} <a href=${desk.href}>${desk.label}</a>.` : asked(c.askWho)}</p>
       ${several ? problemLine(c.silent(down), retry(profile.readCan)) : nothing}
-      ${several && clients.kind === "down" ? nothing : block(clients.kind === "ready" && clients.items.length ? html`${clientsName} <span class="ok-quiet">${clients.items.length}</span>` : clientsName, clients.kind === "loading" ? waits : clients.kind === "down" ? problemLine(T.unreadLong, retry(profile.readCan)) : clients.items.length ? names(clients.items.map((one) => one.name)) : quiet(c.noClients), clientsName)}
+      ${several && clients.kind === "down" ? nothing : block(list.length ? html`${clientsName} <span class="ok-quiet">${list.length}</span>` : clientsName, clients.kind === "loading" ? waits : clients.kind === "down" ? problemLine(T.unreadLong, retry(profile.readCan)) : html`${list.length ? names(list.map((one) => one.name)) : quiet(c.noClients)}${officeLinks(offices)}`, clientsName)}
       ${!open.length && (several || can.kind !== "down") ? nothing : block(c.open, html`${can.kind === "down" && !several ? problemLine(c.down, retry(profile.readCan)) : nothing}<ul class="ok-todos is-places">${open.map(line)}</ul>${can.kind === "loading" ? waits : nothing}`)}
       ${tools.length ? block(c.tools, html`<ul class="ok-todos is-places">${tools.map(line)}</ul>`) : can.tools?.kind === "down" && !several ? block(c.tools, problemLine(c.toolsDown, retry(profile.readCan))) : nothing}
       ${missing.length ? block(c.not, html`<p>${T.list(missing)}.</p>`) : nothing}`);
@@ -267,7 +270,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
         ${off.length ? html`<p>${d.byCompany}</p>` : nothing}
         ${since || !one && agents.kind === "ready" ? html`<p>${since || (newAgent ? d.intro : d.text)}</p>` : nothing}
         ${fresh ? html`<p>${d.first}</p>` : nothing}
-        ${agents.kind === "off" ? html`<p>${about.guides ? g.about + ". " + g.text : D.own.closed}</p>` : nothing}</div>
+        ${agents.kind === "off" ? html`<p>${about.guides ? g.about + ". " + g.text : hasRecord(state) ? D.own.closed : g.unavailable}</p>` : nothing}</div>
       ${newAgent ? connect.view(agents.address, state.problem, false) : nothing}
       ${rows.length ? html`<ul class="ok-agent-now">${rows.map(activity)}</ul>` : nothing}
       ${hasRecord(state) ? link("registro", html`<span><b>${d.seeAll}</b><small>${d.record}</small></span>`) : nothing}
@@ -335,7 +338,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
   function draw() {
     const now = profile.state(), state = pending ? { ...now, busy: now.busy ?? "pending" } : now;
     const { open, done, focus } = state, opens = open !== seen.open;
-    const side = open === "agente" ? null : open, agent = canConnect(state) || hasRecord(state);
+    const side = open === "agente" ? null : open, agent = open === "agente" || canConnect(state) || hasRecord(state);
     const held = !!(state.busy || state.problem || done || pending || localDone);
     const restore = !opens && (held || seen.held) && (grants.hold() ?? inHand(place, ".ok-let[open] .ok-grant, .ok-let summary, .ok-profile-lead"));
     const arrived = done?.action === "arrived" && done !== seen.done && connect.finish();

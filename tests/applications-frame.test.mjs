@@ -61,6 +61,26 @@ for (const { name, wide, launch, context } of browsers()) {
     const shape = (page) => page.evaluate((places) => places.map((place) => { const { x, y, width, height } = document.querySelector(place).getBoundingClientRect(); return [place, ...[x, y, width, height].map(Math.round)].join(" "); }),
       wide ? [".ok-topbar", ".ok-topbar .ok-brand", ".ok-topnav li", ".ok-who.is-bar"] : [".ok-crown", ".ok-crown > .ok-brand", ".ok-band", ".ok-bar", ".ok-who.is-top"]);
 
+    open("the agent menu explains a closed connection and the office does not count as a client", async ({ page, to }) => {
+      await to("/next/todo/");
+      const menu = page.locator(".ok-agent-menu:visible");
+      await menu.locator("summary").click();
+      const tools = [];
+      page.on("request", one => { if (one.url().endsWith("/api/bff/v1/my-tools")) tools.push(one.url()); });
+      await page.route("**/api/bff/v1/my-clients", route => route.fulfill({ json: { clients: [{ id: "cl_office", name: "La oficina" }] } }));
+      await page.route("**/api/bff/v1/profile-permissions", route => route.fulfill({ json: { schema_version: "oiksys.bff-my-permissions.v1", apps: [
+        { id: "appointments", label: "Citas", per_client: true, actions: { leer: { all: false, clients: ["cl_office"] } }, action_labels: { leer: "Ver citas" } },
+      ] } }));
+      await menu.locator('a[href="/next/perfil/?ver=agente"]').click();
+      await page.locator(".ok-profile-agent").getByText("Ahora no se pueden conectar agentes desde aquí.").waitFor();
+      const access = page.locator(".ok-profile-access");
+      await access.getByText("Todavía no te han dado ningún cliente").waitFor();
+      await access.getByText("Ves citas en La oficina", { exact: true }).waitFor();
+      assert.equal(await access.getByRole("link", { name: "La oficina", exact: true }).getAttribute("href"), "/next/clientes/?cliente=cl_office");
+      assert.equal(await access.locator(".ok-profile-clients a").count(), 0);
+      assert.deepEqual(tools, []);
+    });
+
     open("from Inicio to each application and back, the frame is the same and in the same place", async ({ page }) => {
       // Nobody presses «Ver» here: the list of Inicio is not what is looked at.
       await leavesLate(page);
