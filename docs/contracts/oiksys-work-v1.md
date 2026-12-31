@@ -266,12 +266,15 @@ The block of `interfaz.cliente` can bring, beside `items`, the pieces of that cl
 - Each one has an `id`, a `title` and a `state`: how it is, in 1 to 40 characters. `picture`, `since` and `time` are the ones above, `person` is
   who did what the `state` says (who approved it, who asked for changes, who uploaded what waits), `due` is a day, and `text` one line of up to 200 characters. It opens with `?item=<id>`, as a row.
 - **`done: true`**: nothing waits in it, and its day is never late.
+- `last`, `{ "person": { "id": "<uuid>" }, "did": "La movió", "at": "2026-12-30T16:20:00.000Z" }`: the last thing that somebody did with it. `did` is said **before their
+  name**, in 1 to 40 characters, and the portal writes the name and when: «La movió Luis, ayer a las 17:20». Without the three, or when nobody may read that name, nothing is said.
+  The page of the client says it of what has a `time`. One that is `done` and has a `last` and a day still to come was ended by that person: it is said once, with its `state`.
 - They come in the order in which they are shown. `more` is how many there are besides.
 - **`items` says the same in words,** for a portal of before, and never comes empty when there is `work`. A page that draws `work` does not draw `items` too.
 - One that has no `id`, `title` or `state`, or that repeats an `id`, is left out, and the others stay. With none left, the block is `items`.
 - What waits for this person in one of them is in its row of Inicio, with the same `id`.
 
-[Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour and who noted it.
+[Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour, who noted it and, from 1.8.0, who moved or cancelled it.
 
 **What is drawn today:** Inicio draws all of it: the item that leads and the list with their picture, their hour or their day, the hours of today, and what was
 done since yesterday. The page of a client draws its lead, its pieces with who did what came last, and what comes next. **What has an hour is something that takes place then,** as an appointment, and waits for nobody: it is in the day, and it is not counted. Once its hour is past, where the

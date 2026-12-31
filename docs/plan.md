@@ -34,7 +34,6 @@ Under way. A limit is when the work stops and what there is gets shown:
 | **Block 3, an agent searches** | The agent of a person finds what that person finds with the search, and nothing else. Today it has to be told the client | 31 December, 20:00 |
 | **Block 4, a notice in Telegram,** and a message with a yes | Each person links theirs and chooses where their notices come. An agent prepares a message to a colleague, and it goes out once with a yes. With an invented Telegram | 31 December, 20:00 |
 | **Block 5, what a trial taught** | A page that somebody asks their agent for behaves the same where it is tried and in the portal, or says why not. Today a form or a copy to the clipboard stops there and says nothing | 1 January, 14:00 |
-| **Citas meets [the eight conditions](core.md#three-kinds-of-application)** | It says who changed or cancelled an appointment by hand | 1 January, 14:00 |
 
 Until 1 January, 03:00, blocks 1 to 5 go on together, by night too, because the owner asked twice for more at once. Each piece has files of its own, and the limit is the machine. After that, two lines at most, so that nobody has more than two things waiting to be tried. All of it is tried in one place, the invented agency.
 

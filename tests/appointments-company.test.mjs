@@ -487,6 +487,45 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual([await title(page).innerText(), await week(page).count()], ["4 – 10 de enero de 2027", 1]);
     });
 
+    open("whoever comes to look for one that was moved or cancelled reads who did it and when, in the agenda and in the page of the client", async (tools) => {
+      const { page, company, enter, put } = tools, one = await booked(tools, [TODAY, "09:00"], [TODAY, "10:00"], [TODAY, "11:00"], [TODAY, "12:00"]), press = (what, time) => page.getByRole("button", { name: `${what}: Coral del Puerto, ${time}` });
+      const when = /, .+ a las \d\d:\d\d$/, off = page.locator(".cit-off");
+      await put([all("leer"), all("editar"), all("leer", "clientes")].map((one) => ({ ...one, role: "admin" })));
+      await enter("empleado", "/citas/");
+      for (const [time, at] of [["09:00", "17:00"], ["10:00", "18:00"]]) {
+        await press("Mover", time).click();
+        await box(page).getByLabel("Día").fill(NEXT);
+        await box(page).getByLabel("Hora").fill(at);
+        await box(page).getByRole("button", { name: "Guardar cambio" }).click();
+        // Once it is saved the page goes to its week, and the next one is of this week.
+        await week(page).filter({ hasText: at }).waitFor();
+        if (time === "09:00") await page.getByRole("button", { name: "Semana anterior" }).click();
+      }
+      // Of what was changed by somebody that the portal does not name, nothing is said.
+      company.visits.cancel({ id: id(4), revision: 0 }, OTHER);
+      await enter("dueno", "/citas/");
+      await press("Anular", "11:00").click();
+      await off.filter({ hasText: "11:00" }).waitFor();
+      assert.deepEqual([await week(page).filter({ hasText: "11:00" }).count(), await off.count()], [0, 2]);
+      assert.match(await said(off.filter({ hasText: "11:00" })), /^11:00 · Coral del Puerto, Clase 3 La anuló Lucía Roble, hoy a las \d\d:\d\d$/);
+      assert.equal(await said(off.filter({ hasText: "12:00" })), "12:00 · Coral del Puerto, Clase 4");
+      await page.getByRole("button", { name: "Semana siguiente" }).click();
+      const moved = week(page).filter({ hasText: "17:00" }).getByText(/^La movió Mateo Lino/);
+      await moved.waitFor();
+      assert.match(await said(moved), when);
+      // One still to come that is cancelled: the page of the client says it once, beside the one that was moved.
+      await press("Anular", "18:00").click();
+      await off.filter({ hasText: "18:00" }).waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "nothing is cut at the side");
+      await page.clock.setFixedTime(new Date(TODAY + "T10:00:00"));
+      await enter("dueno", "/next/clientes/?cliente=" + one);
+      const next = page.locator(".ok-cl-next li"), ended = next.filter({ hasText: "Anulada" });
+      await ended.waitFor();
+      assert.match(await said(ended), /La anuló Lucía Roble, .+ a las \d\d:\d\d$/);
+      assert.match(await said(next.first()), /La movió Mateo Lino, .+ a las \d\d:\d\d$/);
+      assert.equal(await ended.count(), 1);
+    });
+
     open("an open agenda is brought up to date when somebody comes back to it and every minute, and moves nothing if nothing has changed", async (tools) => {
       const { page, company, enter } = tools;
       await booked(tools, [TODAY, "16:00"], [TODAY, "18:00"]);

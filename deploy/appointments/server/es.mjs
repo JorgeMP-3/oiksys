@@ -13,7 +13,9 @@ export default {
   reschedule: (from, to) => from.date === to.date ? `del ${dayOf(from.date)}, de las ${from.time} a las ${to.time}`
     : `del ${dayOf(from.date, to.date)} a las ${from.time} al ${dayOf(to.date)} a las ${to.time}`,
   overlap: (reason, time) => `«${reason}» coincidirá con otra cita a las ${time}.`,
-  last: "Última cita", unmarked: "Última sin marcar", coming: "Próxima cita", hidden: "Sin nombre",
+  last: "Última cita", unmarked: "Última sin marcar", coming: "Próxima cita", off: "Anulada",
+  // Who did the last thing with one, and when. `didMove` and `didCancel` go before a name that the portal writes.
+  didMove: "La movió", didCancel: "La anuló", did: (what, name, when) => `${what} ${name}, ${when}`, moment: { today: (time) => `hoy a las ${time}`, yesterday: (time) => `ayer a las ${time}`, day: (day, time) => `el ${day} a las ${time}` }, hidden: "Sin nombre",
   // What the search of the portal says of one. `kind`: any of them is found by it.
   found: { kind: "cita", came: "Vino", unmarked: "Sin marcar si vino" },
   arrived: "Ha llegado", registered: "Llegada apuntada", undo: "Deshacer", cancel: "Anular", move: "Mover", moving: (name) => `Mover la cita de ${name}`, going: (day) => `Se anula la cita del ${day}.`, cancelling: "Anulando la cita…",
