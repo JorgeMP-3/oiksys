@@ -17,6 +17,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       const panel = page.locator(".ok-panel.is-changes"), field = panel.getByRole("textbox", { name: "Tu mensaje" }), button = (label) => panel.getByRole("button", { name: label, exact: true });
       const open = async () => { const row = page.locator('[data-key^="changes:"] .ok-row-main').first(); await row.press("Enter"); await panel.waitFor(); };
       await open();
+      if (wide) assert.equal((await page.locator('[data-key^="changes:"] .ok-row-context').first().innerText()).trim(), "«El cartel está mañana» · Canales");
       // The name of the place is of whoever wrote it there: inside the quotes of the page, and never as markup or as another sentence.
       assert.equal(await panel.locator("#ok-panel-title").textContent(), "Mensaje para «Obrador <b>Lumbre</b> 'Enviado'»");
       assert.deepEqual(await panel.locator("section bdi").allTextContents(), ["marta", "Obrador <b>Lumbre</b> «Enviado»"]);

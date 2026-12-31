@@ -94,6 +94,8 @@ export const messageKind = ({ program, account, where }) => ({
   program: account ? `En ${program}, con tu cuenta` : `En ${program}, con tu cuenta de allí`, words: "Tu mensaje",
   yes: (_, everybody) => (everybody ? "Enviar y avisar a todo el mundo" : "Enviar mensaje"), will: () => "Saldrá una sola vez, con tu nombre. OikSys no puede borrarlo después.",
   calls: (words) => `${list(words.map(quoted))} ${words.length === 1 ? "avisa" : "avisan"} a todas las personas de ${quoted(where)}.`,
+  // In the list: how it ended if it is not there, and the words, because two messages for the same place are told apart by them.
+  line: (text, outcome) => [outcome === "none" ? "Sin enviar" : outcome ? "No se sabe si salió" : "", text && quoted(text), program].filter(Boolean).join(" · "),
   doing: () => "Enviando el mensaje…", done: () => `Enviado. Ya está en ${program}.`, part: () => "No se ha enviado el mensaje.",
   unknown: `No sabemos si salió. No se volverá a enviar. Compruébalo en ${program}.`,
   changed: "Algo ha cambiado después de prepararlo: el nombre de ese sitio, si es tuyo o la cuenta. Pídelo de nuevo.",
