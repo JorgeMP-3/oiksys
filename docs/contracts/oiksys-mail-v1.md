@@ -45,7 +45,7 @@ An address has nothing behind and is a name, not a number. Without a port, 993 a
 - **Nobody else reads the mailbox of a person,** and neither does whoever administers. They see the shared ones, and connect them.
 - The keys are files in `/var/lib/oiksys-keys/mail`, that no copy takes, with AES-256-GCM. The encryption key comes from the credential of the application. Each file is tied to the servers of its provider, its connection, mailbox and person: moved to another place, it does not open. Root of the server can open them. Its name is the id of the connection. The round of each hour deletes the ones of no connection, and leaves any file with another kind of name: it is of a later version.
 - The rest is in `/var/lib/oiksys/way-out/mail`, without a key: the three things, a record of who connected and ended what (400 days), and which keys may still work outside.
-- **The incoming letter is never copied.** Each question looks in the mailbox. There is no copy, no synchronisation and no notice: a mail wakes nobody.
+- **The incoming letter is never copied.** Each question looks in the mailbox. Of one that its person lets their agent [leave in their Inicio](oiksys-left-waiting-v1.md), the portal keeps who, when, the subject and how it begins, 240 characters at most, until «Hecho», seven days or the end of the mailbox. There is no copy, no synchronisation and no notice: a mail wakes nobody.
 
 A connection lasts one year. It ends before if its person disconnects it, loses the permission, leaves or has all their agents ended, and the reading of a shared one, in the last two cases. That is asked on every read, and by a round each hour. If the portal does not answer whole, nothing is deleted and nothing is read.
 
@@ -310,7 +310,7 @@ Before transmitting the message bytes, after the SMTP server invites DATA, the w
 
 ### Disconnecting
 
-**When a mailbox of a person is not connected any more, what an agent prepared from it is deleted too,** with any provider and however it ended: they disconnect it or put another one in its place, whoever administers takes the provider off, somebody who proved the address takes it back, their access ends or a year passes. The page says it before the press, and it cannot be undone.
+**When a mailbox of a person is not connected any more, what an agent prepared from it is deleted too, and what it [left in Inicio](oiksys-left-waiting-v1.md),** with any provider and however it ended: they disconnect it or put another one in its place, whoever administers takes the provider off, somebody who proved the address takes it back, their access ends or a year passes. The page says it before the press, and it cannot be undone.
 
 **Whoever did not do it is told** (T, `tests/mail-gone.test.mjs`). The way out writes which mailbox they lost, when and why (`lost`), and keeps it until they connect another one, or 400 days. `why` is one of `provider_off`, `registration`, `no_permission`, `access_ended`, `a_year` and `taken_back`.
 

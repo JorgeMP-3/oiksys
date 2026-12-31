@@ -7,7 +7,7 @@ import L from "./es-left.js";
 /** @param {{ left: object, icon: string }} row @param {object} me  whose agent it is */
 export const leftPaper = ({ left, icon: sign }, me) => html`<div class="ok-lead-paper"><div class="ok-panel ok-left">
   <p class="ok-left-place">${icon(sign)}<span><b>${left.mail ? left.subject || L.noSubject : left.place || left.app}</b><small>${left.mail ? L.mail : L.channel(left.app)}</small></span></p>
-  ${left.quote ? html`<blockquote><q>${left.quote}</q></blockquote>` : nothing}
+  ${left.quote ? html`<blockquote ?data-long=${left.quote.length > 120}><q>${left.quote}</q></blockquote>` : nothing}
   ${left.address ? html`<p class="ok-left-from"><small>${[L.from(left.address), left.check].filter(Boolean).join(" · ")}</small></p>` : nothing}
   <p class="ok-left-by">${agentFace(me, "m")}<span>${L.by}<small>${L.alone(left.program)}</small></span></p>
 </div></div>`;
