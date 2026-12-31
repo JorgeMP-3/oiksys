@@ -24,8 +24,8 @@ It is outside OikSys, in `/srv/agency-mail`, with what it keeps in `data/`. It s
 1. In OikSys, **Menú completo → Correo**. It opens the mail of the agency, with everybody's name.
 2. Beside their name, **Copiar** in «Clave para OikSys».
 3. In OikSys, **Buzón**: their address, such as `jorge@tejado.test`, the key, and **Conectar**.
-4. **Ir a Tu agente**, and **Permitir** in «Leer en tu correo lo que te ha escrito alguien en los últimos 90 días».
-5. They ask their agent: «¿Qué me ha escrito Luis?».
+4. **Ir a Tu agente**, and **Permitir** in «Ver en tu correo quién te ha escrito en la última semana y con qué asunto, y leer lo que te ha escrito alguien en los últimos 90 días».
+5. They ask their agent: «¿Qué me han escrito hoy?», or «¿Qué me ha escrito Luis?».
 
 To answer, once: in **Buzón**, **Conectar el envío**, and in **Tu agente**, **Permitir** in «Preparar una respuesta para que la revises antes de enviarla al remitente». The agent has to be connected to prepare changes, and not only to read. Then they say «Dile que sí», read the answer in **Inicio** and press **Enviar respuesta**. To see it arrive: **Correo**, and **Abrir su correo** beside Luis.
 

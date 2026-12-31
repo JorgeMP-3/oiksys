@@ -636,7 +636,7 @@ An installation that already has Tareas gets the one of a new release in this or
 
 ### Buzón, what somebody has written to a person
 
-The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me ha escrito Luis?», «Dile que sí» and «Escribe a Inés que las fotos son el viernes».
+The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me han escrito hoy?», «¿Qué me ha escrito Luis?», «Dile que sí» and «Escribe a Inés que las fotos son el viernes».
 IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Buzón needs [the door for agents](#the-door-for-agents) open.
 **It has been tested with invented mail servers and never with a real account.** Without a password, see [Google](#the-mail-of-google-without-a-password) and [Microsoft 365](#the-mail-of-microsoft-365).
 

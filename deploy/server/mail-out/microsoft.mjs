@@ -32,7 +32,7 @@ const why = ({ error, error_codes: numbers }) => (Array.isArray(numbers) ? numbe
 
 /** The mark that a letter was answered, which its program puts there: `PidTagLastVerbExecuted`, to its sender or to all. The page of Microsoft writes the first one in another way. */
 const VERB = "Integer 0x1081", ANSWERED = new Set(["102", "103", "261"]);
-const LISTED = "id,receivedDateTime,from", WHOLE = "id,receivedDateTime,from,subject,body,bodyPreview,hasAttachments,internetMessageId,conversationId,parentFolderId";
+const LISTED = "id,receivedDateTime,from", HEAD = "id,receivedDateTime,from,subject,internetMessageId,conversationId,parentFolderId", WHOLE = "id,receivedDateTime,from,subject,body,bodyPreview,hasAttachments,internetMessageId,conversationId,parentFolderId";
 const query = (all) => "?" + Object.entries(all).map(([name, value]) => `$${name}=${encodeURIComponent(value)}`).join("&");
 const listOf = (value) => (Array.isArray(value) ? value.filter((one) => one && typeof one === "object") : []);
 const text = (value) => (typeof value === "string" ? value : "");
@@ -114,46 +114,66 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
       const { use, inbox } = await enter({ account, key, registration, signal: until(time, signal), may, renewing }), ahead = new Map();
       const routeOf = (message, more) => "/me/messages/" + encodeURIComponent(message) + more;
       /** One letter as Microsoft gives it. Longer than what is read of one: how it begins, that says that there is more. */
-      async function contentOf(message, reply) {
-        const ask = (select) => use(routeOf(message, query({ select: select + (reply ? ",internetMessageHeaders" : ""), expand: `singleValueExtendedProperties($filter=id eq '${VERB}')` })));
-        const said = await ask(WHOLE).catch(async (error) => { if (!error.large) throw error; return { ...await ask(WHOLE.replace(",body,", ",")), cut: true }; });
+      const askFor = async (message, select) => {
+        const said = await use(routeOf(message, query({ select, expand: `singleValueExtendedProperties($filter=id eq '${VERB}')` })));
         if (said.id !== message) throw new Failure("unreachable");
         if (said.parentFolderId !== inbox) throw new Failure("gone");
+        return said;
+      };
+      async function contentOf(message, reply) {
+        const ask = (select) => askFor(message, select + (reply ? ",internetMessageHeaders" : ""));
+        const said = await ask(WHOLE).catch(async (error) => { if (!error.large) throw error; return { ...await ask(WHOLE.replace(",body,", ",")), cut: true }; });
         // Of what is attached, only how it is called is asked for.
         const files = said.hasAttachments === true ? listOf((await use(routeOf(message, "/attachments" + query({ select: "name,isInline" })))).value).filter(({ isInline }) => isInline !== true).map((one) => text(one.name)) : [];
         return { said, files };
       }
+      /** The envelopes that came since that moment and are `wanted`, the newest first, until there are more than `most`. `whole`: there are no more. */
+      async function came(since, most_, wanted) {
+        const found = [];
+        let next = "/me/mailFolders/inbox/messages" + query({ select: LISTED, filter: "receivedDateTime ge " + new Date(since).toISOString().replace(/\.\d+Z$/, "Z"), orderby: "receivedDateTime desc", top: String(Math.min(most, envelopes)) }), looked = 0;
+        while (next && looked < envelopes && found.length <= most_) {
+          const said = await use(next), some = listOf(said.value);
+          // One page after another with nothing in them would never end.
+          looked += Math.max(some.length, 50);
+          found.push(...some.filter((one) => typeof one.id === "string" && wanted(one)).map((one) => ({ message: one.id, at: atOf(one) })));
+          next = typeof said["@odata.nextLink"] === "string" ? said["@odata.nextLink"] : null;
+        }
+        return { found: found.sort((a, b) => b.at - a.at).slice(0, most_).map(({ message }) => message), whole: !next && found.length <= most_ };
+      }
+      const idOf = (said, message) => ({ ref: { message }, conversation: text(said.conversationId) || null, at: new Date(atOf(said)).toISOString() });
+      // Microsoft writes what it checked without saying who wrote it, and then nobody can tell it from what a stranger wrote.
+      const headOf = (said, from) => ({ from: { name: lineOf(from.name, 200), address: lineOf(from.address, 254) }, sender_check: "unknown", signed_by: null, subject: lineOf(said.subject, 300), message: text(said.internetMessageId) || null,
+        answered: listOf(said.singleValueExtendedProperties).some((one) => text(one.id).toLowerCase() === VERB.toLowerCase() && ANSWERED.has(String(one.value))) });
       return work({
         /** Which letters are from `who` in these days, the newest first. `complete`: there are no more. Nothing of who is asked for goes to Microsoft: it is compared here. */
         async search({ who, days, most: wanted }) {
-          const since = new Date(now() - days * DAY).toISOString().replace(/\.\d+Z$/, "Z"), found = [];
-          let next = "/me/mailFolders/inbox/messages" + query({ select: LISTED, filter: "receivedDateTime ge " + since, orderby: "receivedDateTime desc", top: String(Math.min(most, envelopes)) }), looked = 0;
-          while (next && looked < envelopes && found.length <= wanted) {
-            const said = await use(next), some = listOf(said.value);
-            // One page after another with nothing in them would never end.
-            looked += Math.max(some.length, 50);
-            found.push(...some.filter((one) => typeof one.id === "string" && isFrom(who, senderOf(one))).map((one) => ({ message: one.id, at: atOf(one) })));
-            next = typeof said["@odata.nextLink"] === "string" ? said["@odata.nextLink"] : null;
-          }
-          const refs = found.sort((a, b) => b.at - a.at).slice(0, wanted).map(({ message }) => ({ message }));
+          const { found, whole } = await came(now() - days * DAY, wanted, (one) => isFrom(who, senderOf(one)));
           // Everything has to fit in one question of an agent, so they are not asked for one after another.
-          await Promise.all(refs.map(async ({ message }) => ahead.set(message, await contentOf(message).then((said) => ({ said }), (error) => ({ error })))));
-          return { refs, complete: !next && found.length <= wanted };
+          await Promise.all(found.map(async (message) => ahead.set(message, await contentOf(message).then((said) => ({ said }), (error) => ({ error })))));
+          return { refs: found.map((message) => ({ message })), complete: whole };
+        },
+        /** The letters that came since that moment, from anybody, the newest first: who, the subject, when, and whether it was answered. Of the text, nothing is asked for. `complete`: there are no more. */
+        async list({ since, most: wanted }) {
+          const { found, whole } = await came(since, wanted, () => true);
+          // Its pages say how to ask for the mark of what was answered of one letter, and not of a list.
+          const all = await Promise.all(found.map((message) => askFor(message, HEAD).catch((error) => { if (error.code !== "gone") throw error; return null; }))), here = all.filter(Boolean);
+          const letters = here.map((said) => {
+            const from = senderOf(said), letter = idOf(said, said.id);
+            return has && [said.subject, from.name, from.address].some((one) => typeof one === "string" && has(one)) ? { ...letter, secret: true } : { ...letter, ...headOf(said, from), text: null, attachments: [] };
+          });
+          return { letters, complete: whole && here.length === all.length };
         },
         /** One letter, whole but for what is attached. It is `gone` if it is not in the inbox any more. */
         async read(ref, reply = false) {
           const { said: whole, error } = !reply && ahead.get(ref.message) || { said: await contentOf(ref.message, reply) };
           if (error) throw error;
           const { said, files } = whole, from = senderOf(said), content = text(said.cut ? said.bodyPreview : said.body?.content), html = !said.cut && text(said.body?.contentType).toLowerCase() === "html", body = Buffer.from(content);
-          const letter = { ref: { message: ref.message }, conversation: text(said.conversationId) || null, at: new Date(atOf(said)).toISOString() };
+          const letter = idOf(said, ref.message);
           const words = body.length ? readable(body.subarray(0, bytes), { type: html ? "text/html" : "text/plain", charset: "utf-8", truncated: body.length > bytes || Boolean(said.cut), has }) : null;
           // As in any other mail: one with the key of this mailbox inside is not given to anybody.
           if (body.length && !words || has && [said.subject, from.name, from.address, ...files, content].some((one) => typeof one === "string" && has(one))) return { ...letter, secret: true };
           const thread = reply ? threadOf(from.address, listOf(said.internetMessageHeaders).map((one) => [text(one.name), text(one.value).replace(/\r?\n[ \t]+/g, " ")])) : null;
-          return { ...letter, from: { name: lineOf(from.name, 200), address: lineOf(from.address, 254) },
-            // Microsoft writes what it checked without saying who wrote it, and then nobody can tell it from what a stranger wrote.
-            sender_check: "unknown", signed_by: null, subject: lineOf(said.subject, 300), text: words, attachments: files.map((one) => lineOf(one, 120) ?? "sin nombre"), message: text(said.internetMessageId) || null,
-            answered: listOf(said.singleValueExtendedProperties).some((one) => text(one.id).toLowerCase() === VERB.toLowerCase() && ANSWERED.has(String(one.value))), ...(thread ? { thread } : {}) };
+          return { ...letter, ...headOf(said, from), text: words, attachments: files.map((one) => lineOf(one, 120) ?? "sin nombre"), ...(thread ? { thread } : {}) };
         },
       });
     },
