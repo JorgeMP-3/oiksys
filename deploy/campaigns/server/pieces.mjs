@@ -44,7 +44,7 @@ export class Refused extends Error {
 }
 export const HALF_WAY = 86400_000, WAITING = 5;
 const HOUR = 3600_000, WEEK = 7 * 24 * HOUR;
-/** How many pieces of a client the portal shows on its page, and how many it says that are more. `RECENT`: how many of the last approved ones Inicio gets. `FOUND`: how many a search. */
+/** How many pieces of a client the portal shows on its page, and how many it says that are more. `RECENT`: how many of the last approved ones Inicio gets, and of the ones withdrawn today. `FOUND`: how many a search. */
 export const SHOWN = 12, RECENT = 20, FOUND = 10;
 
 export function pieces(db, { retention, day = localDay, now = Date.now }) {
@@ -105,6 +105,21 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
     WHERE d.piece = ? AND d.n < ? ORDER BY d.n DESC LIMIT 1`);
   // What was withdrawn is in no other table, so that nothing that reads the pieces has to remember to leave it out. This is its record.
   const withdrawal = db.prepare("SELECT id, client, name, due, person, made_at, versions FROM withdrawn WHERE id = ?");
+  const lately = db.prepare("SELECT id, client, name, due, person, made_at FROM withdrawn WHERE made_at >= ? ORDER BY made_at DESC, id");
+  /**
+   * What was withdrawn today and waited for this person, with whoever withdrew it and when: it is no longer in their Inicio, and nobody
+   * else tells them. Only of a client where they decide now. One whose last version had an answer already waited for nobody.
+   */
+  function takenFrom({ reads, can, person: who }) {
+    const today = localDay(new Date(now())), told = [];
+    for (const { id, client, name, due, person, made_at: at } of lately.all(now() - 2 * 86400_000)) {
+      if (told.length === RECENT) break;
+      if (!reads.has(client) || !can.approve.has(client) || person === who || localDay(new Date(at)) !== today) continue;
+      const [last] = JSON.parse(withdrawal.get(id).versions);
+      if (!last.decision) told.push({ id, title: name, due, client: { id: client }, person: { id: person }, since: iso(last.made_at), at: iso(at) });
+    }
+    return told;
+  }
   /** For whoever comes after it: a change to what is no longer there says why, and nothing brings it back. */
   function mustStay(id) { if (withdrawal.get(String(id))) throw new Refused(409, "withdrawn"); }
   const waits = db.prepare("SELECT person, client FROM pictures WHERE id = ? AND NOT EXISTS (SELECT 1 FROM versions WHERE picture = pictures.id)");
@@ -292,12 +307,12 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       return { ...shown(piece, person, can), today: day(), versions: history.all(piece.id).map((row) => ({ n: row.n, picture: row.picture, file: row.file, width: row.width, height: row.height, at: row.made_at, own: row.made_by === person, by: row.made_by, decision: said(row, person) })) };
     },
     /**
-     * The rows of Inicio: what waits for this person. `recent`, what was approved since yesterday began. They never carry `completion`: that one does not wait until the picture has been seen.
+     * The rows of Inicio: what waits for this person. `recent`, what was approved since yesterday began, and `withdrawn`, what waited for them and was withdrawn today. They never carry `completion`: that one does not wait until the picture has been seen.
      */
     home({ reads, can, person }) {
       const all = readable(reads), yesterday = addDays(day(), -1);
       const recent = all.filter((piece) => piece.what === "approve" && localDay(new Date(piece.decided_at)) >= yesterday).sort((a, b) => b.decided_at - a.decided_at).slice(0, RECENT);
-      return { ...work(all.map((piece) => rowOf(piece, person, can)).filter(Boolean)), recent: recent.map((piece) => ({ id: piece.id, title: piece.name, client: { id: piece.client }, picture: pictureOf(piece), person: { id: piece.person }, state: t.state.approved, at: iso(piece.decided_at) })) };
+      return { ...work(all.map((piece) => rowOf(piece, person, can)).filter(Boolean)), recent: recent.map((piece) => ({ id: piece.id, title: piece.name, client: { id: piece.client }, picture: pictureOf(piece), person: { id: piece.person }, state: t.state.approved, at: iso(piece.decided_at) })), withdrawn: takenFrom({ reads, can, person }) };
     },
     /**
      * What somebody looks for, approved or not: `words`, each one with the clients that are called so. First what waits, by day, and then

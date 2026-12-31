@@ -63,6 +63,13 @@ for (const { name, wide, launch, context } of browsers()) {
       db.keep({ id: picture, client, small: { bytes: db.small(last.picture) }, picture: { bytes: db.picture(last.picture), width: last.width, height: last.height } }, who);
       db.add({ id, after: n, picture, file: `cartel-reyes-v${n + 1}.psd` }, who);
     }
+    /** More pieces of the same person and client, with the picture of that one. */
+    function adding(company, { client, id }) {
+      const db = company.pieces, { made_by: uploader } = db.find(id), first = db.detail(id, uploader, { edit: new Set(), approve: new Set() }).versions[0], copy = { small: { bytes: db.small(first.picture) }, picture: { bytes: db.picture(first.picture), width: first.width, height: first.height } };
+      return (name, due = "2027-01-08") => { const one = { id: crypto.randomUUID(), picture: crypto.randomUUID() }; db.keep({ id: one.picture, client, ...copy }, uploader); db.make({ ...one, name, client, due, file: name + ".psd" }, uploader); return one.id; };
+    }
+    /** She presses, and presses the yes: the second of two quick presses is not one. */
+    async function withdraw(page) { for (let press_ = 0; press_ < 2; press_++) { await page.waitForTimeout(700); await press(page, "Retirar la pieza").click(); } }
     const stateOf = (company, id) => { const { n, what, text } = company.pieces.find(id); return [n, what, text]; };
 
     open("the link from the mail opens the poster. A thumbnail leaves it waiting, the open version does not", async tools => {
@@ -455,9 +462,8 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("a piece uploaded by mistake is withdrawn by whoever uploaded it, and whoever comes second reads what has happened", async (tools) => {
       const { page, enter, company } = tools, { client, id } = await made(tools), db = company.pieces, { made_by: uploader } = db.find(id), OTHERS = "33333333-3333-4333-8333-333333333333";
-      const first = db.detail(id, uploader, { edit: new Set(), approve: new Set() }).versions[0], copy = { small: { bytes: db.small(first.picture) }, picture: { bytes: db.picture(first.picture), width: first.width, height: first.height } };
       const take = press(page, "Retirar la pieza"), asked = page.getByText("¿Retirar «Cartel de Reyes», de " + BAKERY + "?"), there = () => [db.find(id) !== null, db.withdrawals().length];
-      const add = (name) => { const one = { id: crypto.randomUUID(), picture: crypto.randomUUID() }; db.keep({ id: one.picture, client, ...copy }, uploader); db.make({ ...one, name, client, due: "2027-01-08", file: name + ".psd" }, uploader); return one.id; };
+      const add = adding(company, { client, id });
       // It asks first, saying which one and whose. The second of two quick presses is not the answer.
       await take.dblclick();
       await asked.waitFor();
@@ -465,12 +471,11 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.keyboard.press("Escape");
       await press(page, "Subir la versión 2").waitFor();
       // And it can be taken back for six seconds.
-      const withdraw = async () => { await page.waitForTimeout(700); await take.click(); await page.waitForTimeout(700); await take.click(); };
-      await withdraw();
+      await withdraw(page);
       await press(page, "Deshacer").click();
       await page.getByText("«Cartel de Reyes» sigue en Campañas.").waitFor();
       assert.deepEqual(there(), [true, 0]);
-      await withdraw();
+      await withdraw(page);
       await sent(page);
       await page.getByText("Retirada: Cartel de Reyes").waitFor();
       await page.getByRole("heading", { name: "Aún no hay piezas" }).waitFor();
@@ -481,7 +486,7 @@ for (const { name, wide, launch, context } of browsers()) {
       let times = 0;
       await page.route("**/api/campanas/v1/retirada", (route) => (++times > 2 ? route.fallback() : unheard(route)));
       await enter("nora", "/campanas/?item=" + card);
-      await withdraw();
+      await withdraw(page);
       await sent(page);
       await page.getByText("Retirada: Tarjeta").waitFor();
       assert.deepEqual([db.withdrawals().length, times], [2, 3]);
@@ -512,11 +517,71 @@ for (const { name, wide, launch, context } of browsers()) {
       const { id: choir } = await tools.client("Coro Marea"), sees = (clients) => tools.put([{ ...all("leer"), role: "admin", clients }]);
       await shot(page).waitFor();
       await page.route("**/api/campanas/v1/retirada", (route) => route.abort());
-      await withdraw();
+      await withdraw(page);
       await sees([choir]);
       await sent(page);
       await page.getByText("Sobre: no ha llegado la respuesta y no se sabe si se ha guardado. Ya no puedes abrir esa pieza.").waitFor();
       assert.deepEqual([db.find(cover) !== null, db.withdrawals().length, await page.getByText("Retirada").count(), await page.getByText("la ha retirado").count()], [true, 3, 0, 0]);
+    });
+
+    open("whoever was going to approve a piece that is withdrawn reads it once in Inicio, in its place; whoever withdrew it, or no longer has that client, does not", async (tools) => {
+      const { page, enter, company } = tools, one = await made(tools), db = company.pieces, { made_by: uploader } = db.find(one.id), add = adding(company, one), card = add("Tarjeta", "2027-01-05"), menu = add("Carta"), { id: choir } = await tools.client("Coro Marea");
+      const turns = page.locator(".ok-turns .ok-turn"), names = async () => (await turns.locator("b").allInnerTexts()), row = (name) => turns.filter({ hasText: name }), heading = (text) => page.getByRole("heading", { name: text, exact: true }), lead = page.locator(".ok-lead"), TOLD = /^\p{L}+ lo retiró a las \d{1,2}:\d{2}$/u;
+      const line = (name) => row(name).locator(".ok-row-context > span").first(), hour = (id) => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "numeric", minute: "2-digit" }).format(db.withdrawals().find((gone) => gone.id === id).made_at);
+      const home = async (who = "marta", path = "/next/") => { await enter(who, path); await page.locator(".ok-turns:not([aria-busy=true])").waitFor(); };
+      const ALL = ["Cartel de Reyes", "Tarjeta", "Carta"];
+      await home();
+      await heading("Te esperan tres cosas").waitFor();
+      assert.deepEqual(await names(), ALL);
+
+      // Nora withdraws the first one, and Marta reads it where it was. It is not one more, and the next one leads.
+      await enter("nora", "/campanas/?item=" + one.id);
+      await withdraw(page);
+      await sent(page);
+      await page.getByText("Retirada: Cartel de Reyes").waitFor();
+      await home("nora");
+      assert.equal(await row("Cartel de Reyes").count(), 0, "whoever withdrew it is told nothing");
+      await home();
+      await heading("Te esperan dos cosas").waitFor();
+      assert.deepEqual([await names(), (await line("Cartel de Reyes").innerText()).endsWith(" " + hour(one.id)), await row("Cartel de Reyes").locator("img:not(.ok-face img, .ok-client-mark img)").count()], [ALL, true, 0]);
+      assert.match(await line("Cartel de Reyes").innerText(), TOLD);
+      if (wide) await lead.getByRole("heading", { name: /^Tarjeta/ }).waitFor();
+      // She leaves it, and the next time it is not there.
+      await row("Cartel de Reyes").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1300);
+      assert.equal(await row("Cartel de Reyes").count(), 1);
+      await home("marta");
+      assert.deepEqual(await names(), ["Tarjeta", "Carta"]);
+
+      // With Inicio open, another one is withdrawn. She opens it: there is nothing to do with it, and the next time it has gone too, also by its address.
+      db.withdraw({ id: card, n: 1 }, uploader);
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await line("Tarjeta").filter({ hasText: "lo retiró" }).waitFor();
+      assert.deepEqual(await names(), ["Tarjeta", "Carta"]);
+      // A press just after the list has changed by itself is for nobody (work-controls.js).
+      await page.waitForTimeout(700);
+      await row("Tarjeta").getByRole("link").click();
+      await lead.getByRole("heading", { name: "Tarjeta", exact: true }).waitFor();
+      assert.match(await said(lead.locator(".ok-lead-talk")), new RegExp(`(^|\\s)\\p{L}+.* lo retiró a las ${hour(card)}$`, "u"));
+      assert.deepEqual([await lead.getByRole("button").count(), await lead.locator("a:not(.ok-lead-of a)").count(), new URL(page.url()).searchParams.get("abre")], [0, 0, "app:campaigns:withdrawn:" + card]);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      const address = new URL(page.url());
+      await home("marta", address.pathname + address.search);
+      assert.deepEqual([await names(), await page.getByText("Ya no está en tu lista").count(), new URL(page.url()).search], [["Carta"], 0, ""]);
+
+      // The client is taken from her before she comes: nothing says that it was withdrawn. It is what she has now that counts.
+      await enter("nora", "/next/");
+      const sees = (clients) => tools.put([{ ...all("leer"), clients }]);
+      await sees([choir]);
+      db.withdraw({ id: menu, n: 1 }, uploader);
+      await home();
+      assert.deepEqual([await turns.count(), await page.getByText("retiró").count()], [0, 0]);
+      await enter("nora", "/next/");
+      await sees("*");
+      await home();
+      await heading("No te espera nada").waitFor();
+      assert.match(await line("Carta").innerText(), TOLD);
+      assert.deepEqual([await names(), company.pieces.withdrawals().length], [["Carta"], 3]);
     });
 
     if (!wide) open("on a phone what decides is at hand, over the field when the keyboard is open, and nothing is wider than the screen", async (tools) => {

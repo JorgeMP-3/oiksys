@@ -13,6 +13,7 @@ export default catalogue({
   walk: "para pasar de una a otra",
   // The line under each thing.
   needs: (name, days, day) => `${name} lo ${days < 0 ? "necesitaba" : "necesita"} ${day.replace(/^(era )?para /, "")}`,
+  withdrew: (name, hour) => `${name ? `${name} lo` : "Se"} retiró a las ${hour}`,
   given: (name) => name.trim().split(/\s+/)[0],
   asks: (name, asks) => (name ? `${name} ${asks}` : first(asks)), words: (who, words) => `${who}: «${words}»`, noted: (name) => `La apuntó ${name}`, expired: (day) => `Venció ${day.replace(/^era para /, "")}`, for: (day) => day[0].toUpperCase() + day.slice(1), at: (day, hour) => `${day}, a las ${hour}`,
   // An appointment whose hour is past: it can still be marked.

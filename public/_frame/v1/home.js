@@ -11,6 +11,7 @@ import { createPeople } from "./people.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { createLater } from "./later.js";
 import { answersRead, createAnswers } from "./requests.js";
+import { createTold, toldOf } from "./withdrawn.js";
 import { answersView } from "./requests-view.js";
 import { createSending } from "./requests-send.js";
 import { createChanges } from "./proposals-model.js";
@@ -42,6 +43,11 @@ const OWN = "requests:";
 let answers = null, sending = null;
 // What this person leaves for later waits in this browser, and in no other place.
 const later = createLater({ person: data.person?.id ?? "" });
+// What somebody withdrew while it waited for them is told once: when they leave the page, it is noted here which of it they have read.
+const told = createTold({ add: toldOf(data.person?.id ?? "").add });
+addEventListener("pagehide", told.leave);
+addEventListener("pageshow", told.back);
+document.addEventListener("visibilitychange", () => (document.hidden ? told.leave() : told.back()));
 const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm && !isStacked(), later: later.is, writing: (key) => key.startsWith(OWN) && [answers, sending].some((one) => one?.writing(key.slice(OWN.length))) });
 
 /** Six seconds to take back an answer: until then its row is apart. What its application says is said by the row, that comes back. */
@@ -115,7 +121,7 @@ home.subscribe(() => {
   for (const [own, one] of [["context:", changed], ["unconfirmed:", pending]]) if (one.state()?.kind === "ready" && open === own + one.state().id) one.look();
 });
 const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, name: data.person?.name, people, ...o }), toSend = sendingView({ sending, ...o });
-const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, decisions, later, open, people, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
+const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, decisions, later, told, open, people, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
   handed: handedView({ handed, ...o }),
   changes: { ...changesView({ changes, me: data.person, ...o }), whole: true },
   requests: { panel: (row) => (row.prepared ? toSend : toAnswer).panel(row), turn: (row) => (row.prepared ? null : toAnswer.turn(row)), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
