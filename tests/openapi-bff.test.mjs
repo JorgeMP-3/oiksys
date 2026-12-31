@@ -10,7 +10,16 @@ const operations = doc => new Set(Object.entries(doc.paths).flatMap(([path, item
 // Recognized service declarations and exceptions: shell by session or role, module identity, signed webhook, retired
 // routes and perimeter guards.
 const ROUTER_LINES = {
+  "drafts": {
+    "routes: path => path === \"/internal/app-reads/v1/pages\" && (body => store ? store.ask(connected(body, \"action\", \"input\")) : hidden()) });": "Private pages, extracted by bffRoutes.",
+  },
+  "preview": {
+    "const API = \"/api/bff/v1/private-pages\", NAME = \"mi-herramienta\";": "Private pages, extracted by bffRoutes.",
+    "const [, id, version] = /^\\/api\\/bff\\/v1\\/private-pages\\/([a-f0-9-]+)\\/([a-f0-9-]+)\\/inspection$/.exec(path) ?? [];": "Private pages, extracted by bffRoutes.",
+    "const [, id, version, alias, capability] = /^\\/api\\/bff\\/v1\\/private-pages\\/([a-f0-9-]+)(?:\\/([a-f0-9-]+)\\/(vera|leo)\\/(bff\\.my-[a-z]+))?$/.exec(path) ?? [];": "Private pages, extracted by bffRoutes.",
+  },
   "server": {
+    'if (drafts && path.startsWith("/api/bff/v1/private-pages/")) {': "The author's draft and its invented reads: checked by bffRoutes.",
     'if (/^\\/api\\/herramientas\\/v1\\/[^/]+\\/acciones\\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: \'not_found\' } });': "Disabled actions flag guard; not a route.",
     'const actionRoute = /^\\/api\\/herramientas\\/v1\\/([^/]+)\\/acciones\\/(vista-previa|confirmar)$/.exec(path);': "Team action broker: session and tool authorization; pending OpenAPI representation.",
     'if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");': "Views flag guard; shell presentation, not a capability.",
@@ -205,6 +214,13 @@ function bffRoutes(routers) {
   assert.match(server, /if \(path === TURN\) \{[\s\S]{0,260}req\.method !== "GET"/);
   add('GET', capture(routers.handedIn, /TURN = "([^"]+)"/, 'handed-in tools in Inicio'));
   assert.match(server, /const invented = inventedRoute\(path\);[\s\S]{0,360}req\.method !== "GET"/);
+  const draft = capture(routers.preview, /const API = "([^"]+)"/, 'private draft');
+  assert.ok(server.includes('if (drafts && path.startsWith("' + draft + '/")) {'));
+  assert.ok(server.includes('req.method !== (inspection ? "POST" : "GET")'));
+  add('POST', capture(routers.drafts, /path === "([^"]+)"/, 'private pages for an agent'));
+  add('GET', draft + '/{id}');
+  add('GET', draft + '/{id}/{version}/{person}/{capability}');
+  add('POST', draft + '/{id}/{version}/inspection');
   add('GET', capture(routers.invented, /BASE = "([^"]+)"/, 'invented reads of a trial') + '/{digest}/{person}/{capability}');
   // What is known of a client: the methods of its three addresses, and the read for an agent.
   assert.match(server, /if \(cardRoute\(path\) \|\| photoRoute\(path\)\) \{/);
@@ -358,6 +374,7 @@ function bffRoutes(routers) {
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
+  ['drafts', 'src/private-pages.mjs'], ['preview', 'src/private-preview.mjs'],
   ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['appReads', 'src/app-reads.mjs'], ['changes', 'src/proposals.mjs'], ['handedIn', 'src/handed-in.mjs'], ['toolConnection', 'src/tool-connection.mjs'], ['invented', 'src/invented.mjs'], ['context', 'src/context.mjs'], ['clientCard', 'src/client-card.mjs'], ['myClients', 'src/my-clients.mjs'], ['photos', 'src/photos.mjs'], ['agentReads', 'src/agent-reads.mjs'], ['requests', 'src/requests.mjs'], ['unsent', 'src/unsent.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['proposedTexts', 'src/proposed-texts.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
   ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'],
@@ -383,6 +400,7 @@ test('mutations of routes, methods and unknown routing are detected', async () =
   const original = await readRouters();
   const expected = [...bffRoutes(original)].sort().join('\n');
   const mutations = [
+    ['a different draft check', r => r.preview = r.preview.replace('inspection$', 'elsewhere$')],
     ['a card without its write', r => r.clientCard = r.clientCard.replace('["GET", "PUT"]', '["GET"]')],
     ['another address of the photos', r => r.photos = r.photos.replace('\\/people\\/', '\\/persons\\/')],
     ['consent route', r => r.agents = r.agents.replace('\\/reads\\/', '\\/other\\/')],
@@ -542,6 +560,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
     'clientes.crear': ['name'], 'clientes.editar': ['version'],
     'jev.estado': ['schema_version', 'generado_en', 'pasada', 'ajustes', 'presupuestos', 'experimentos', 'resultado'],
   };
+  for (const id of ['agent.privatePages', 'privatePage.version', 'privatePage.invented', 'privatePage.inspect']) excluded.add(id);
   excluded.add('context.colleagues');
   excluded.add('handed-in.edit');
   excluded.add('unsent.list'); excluded.add('unsent.keep');

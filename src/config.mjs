@@ -289,7 +289,7 @@ export async function loadConfig(env = process.env) {
   const tools = loadToolsConfig(env), toolsOff = loadToolsOff(env);
   if (![undefined, '0', '1'].includes(env.OIKSYS_BFF_TOKEN_PERSONAL)) throw new Error('Invalid OIKSYS_BFF_TOKEN_PERSONAL');
   const personalTokens = env.OIKSYS_BFF_TOKEN_PERSONAL === '1';
-  return { agents, toolsOff, personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, adoptedResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, accountsGateway, permissions, clientRegistry, clientsPanel, planeLink, planeAutolink, events, eventsOutbox, capabilities, search, views, tools, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.OIKSYS_WEBS_DIR ?? "/srv/nexo/webs", key, secret, ownerIds, host, port, workspace,
+  return { agents, pageDrafts: env.OIKSYS_PAGE_DRAFTS === "1", toolsOff, personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, adoptedResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, accountsGateway, permissions, clientRegistry, clientsPanel, planeLink, planeAutolink, events, eventsOutbox, capabilities, search, views, tools, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.OIKSYS_WEBS_DIR ?? "/srv/nexo/webs", key, secret, ownerIds, host, port, workspace,
     database: await loadDatabaseConfig(env), slot: env.OIKSYS_SLOT ?? null, version: env.OIKSYS_VERSION ?? null,
     dist: builtPortal(env.OIKSYS_DIST_DIR),
     matrix: MATRIX };

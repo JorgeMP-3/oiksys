@@ -195,13 +195,15 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const { id } = (await api("/api/admin/client-registry", "POST", { name: "La oficina" })).body;
     const path = origin + "/next/clientes/?cliente=" + id, read = "/api/bff/v1/clients/" + id + "/context";
     const search = page.getByLabel("Busca en lo que sabemos de la oficina"), note = page.locator(".ok-office-new"), reply = page.locator(".ok-office-reply");
-    const place = async (extra = "") => { await page.goto(path + extra); await search.waitFor(); await quiet(); };
+    const place = async (extra = "") => { await page.goto(path + extra); await page.locator(".ok-office-top").waitFor(); await quiet(); };
     await place();
     await page.getByText("Se llena con lo que preguntáis").waitFor();
     assert.equal(await page.locator(".ok-office-space").count(), 0);
     await place("#q=vacaciones");
     assert.equal(await search.inputValue(), "vacaciones");
-    assert.equal(await page.locator(".ok-topnav [aria-current=page], .ok-bar [aria-current=page], .ok-wall, .ok-cl-people, .ok-office-team").count(), 0);
+    assert.equal(await page.title(), "La oficina · Clientes · OikSys");
+    assert.ok(await page.locator(".ok-topnav [aria-current=page], .ok-bar [aria-current=page]").count());
+    assert.equal(await page.locator(".ok-wall, .ok-cl-people, .ok-office-team").count(), 0);
     assert.doesNotMatch(await page.locator(".ok-office").innerText(), /cliente/i);
     await named("Escribirlo yo").click();
     assert.equal(await note.locator("input").inputValue(), "Vacaciones");
@@ -210,8 +212,13 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await note.locator("textarea").inputValue(), "Antes del día veinte.");
     await named("Guardar y confirmar").click();
     await note.waitFor({ state: "detached" });
-    await search.fill("DIA veinte");
+    await page.locator(".ok-known").first().waitFor();
+    assert.equal(await search.count(), 0);
+    await place("#q=DIA%20veinte");
     assert.equal(await page.locator(".ok-knowns mark").count(), 2);
+    await search.fill("");
+    assert.equal(await search.count(), 0);
+    assert.equal(page.url(), path);
     const [saved] = (await api(read)).body.texts;
     await place("&texto=" + saved.id + "&version=" + saved.version);
     const shadow = await page.locator(".ok-known[data-found]").evaluate(one => getComputedStyle(one).boxShadow);
@@ -255,6 +262,28 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.doesNotMatch(await page.locator("body").innerText(), /La oficina|Se enciende por detrás/);
   });
 
+  open("six office notes are read together and the seventh brings back the search", "dueno", async ({ page, api, origin }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "La oficina" })).body;
+    const add = async title => {
+      const path = `/api/bff/v1/clients/${id}/context/${randomUUID()}`;
+      assert.equal((await api(path, "PUT", { version: 0, title, text: "Lo lleva Marta." })).status, 200);
+      assert.equal((await api(path + "/confirm", "POST", { version: 1 })).status, 200);
+    };
+    for (const title of ["Vacaciones", "Llaves", "Furgoneta", "Llamadas", "Impresora", "Ofertas"]) await add(title);
+    await page.goto(origin + "/next/clientes/?cliente=" + id);
+    const notes = page.locator(".ok-knowns .ok-known"), search = page.getByLabel("Busca en lo que sabemos de la oficina");
+    await notes.nth(5).waitFor();
+    assert.equal(await search.count(), 0);
+    await add("Correos");
+    await page.reload();
+    await notes.nth(6).waitFor();
+    await search.fill("llaves");
+    assert.equal(await notes.count(), 1);
+    await search.fill("");
+    assert.equal(await notes.count(), 7);
+    assert.equal(await search.count(), 1);
+  });
+
   open("whoever may only see reads all of it, and is offered nothing to write", "dueno", async ({ page, go, api, as, people, named }) => {
     const { users } = (await api("/api/admin/people")).body, reader = users.find((one) => one.display_name === "Nora Vidal").id, { version } = (await api("/api/admin/permisos")).body;
     assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: reader, app: "context", action: "editar", clients: [] }] })).status, 200);
@@ -280,7 +309,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await link.innerText(), url);
     assert.deepEqual(await link.evaluate(one => [one.href, one.target, one.rel, one.title]), [url, "_blank", "noopener noreferrer", "archivos.example"]);
     assert.equal(await line.innerText(), text);
-    await page.getByLabel("Busca en lo que sabemos de la oficina").fill("fotos");
+    await page.goto(path + "#q=fotos");
     assert.equal(await link.locator("mark").innerText(), "fotos");
     const start = text.indexOf("campana");
     await page.goto(path + `&texto=${note}&version=1&desde=${start}&hasta=${start + 7}`);

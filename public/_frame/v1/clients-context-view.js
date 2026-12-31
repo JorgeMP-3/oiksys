@@ -93,7 +93,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
   function agentLine(client, written) {
     const { kind, lines: [last] = [] } = readsOf(client) ?? {};
     if (kind === "down") return problemLine(K.agent.down, html`<button type="button" @click=${() => again(client)}>${T.retry}</button>`);
-    return last ? html`<p class="ok-quiet">${K.agent.read(quoted(last.agent.program), last, when(last.last), written)} <a href=${reads}>${K.agent.all}</a></p>` : nothing;
+    return last ? html`<p class="ok-quiet ok-known-read">${K.agent.read(quoted(last.agent.program), last, when(last.last), written)} <a href=${reads}>${K.agent.all}</a></p>` : nothing;
   }
   /** What saves a text. Whoever may confirm does both with the first button, and the other one leaves it for later. */
   const saves = (both, saving, one, later) => html`${button({ label: saving ? K.busy.saving : both ? K.form.both : one, type: "submit", variant: "primary", disabled: saving })}${both ? button({ label: K.form.later, disabled: saving, click: later }) : nothing}`;
@@ -145,6 +145,15 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     </form>`;
   }
 
+  // Clearing an incoming office search also clears the address, so reloading keeps the short list open.
+  function findWords(value) {
+    find.words = value;
+    if (!value.trim() && find.hash && new URLSearchParams(find.hash.slice(1)).has("q")) {
+      history.replaceState(history.state, "", location.pathname + location.search);
+      find.hash = "";
+    }
+  }
+
   function column(answer, client, extra = nothing, firstWriter = null) {
     link = new URLSearchParams(location.search);
     const top = html`<h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>`;
@@ -156,7 +165,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     const query = find.words.trim(), words = wordsOf(query), answers = new Map(texts.map((one) => [one.id, answersUnder(one, client)])),
       all = office ? [...texts].reverse() : inOrder(client, texts, answers), shown = words.length ? all.filter((one) => says(one, words)) : all, asks = asked.button(client, first && !writes && !office && !query, query);
     const list = html`<ul class="ok-knowns">${repeat(shown, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id), words, answers.get(text.id)))}</ul>`;
-    const search = html`<label class="ok-cl-find">${icon("search")}<input type="search" aria-label=${office ? C.office.find : C.known.find} placeholder=${office ? C.office.example : C.known.example} autocomplete="off" spellcheck="false" .value=${find.words} @input=${(event) => { find.words = event.target.value; draw(); }}></label>`;
+    const search = html`<label class="ok-cl-find">${icon("search")}<input type="search" aria-label=${office ? C.office.find : C.known.find} placeholder=${office ? C.office.example : C.known.example} autocomplete="off" spellcheck="false" .value=${find.words} @input=${(event) => { findWords(event.target.value); draw(); }}></label>`;
     const beside = html`<div class="ok-known-search">${search}${office && words.length && !shown.length ? nothing : asks}</div>`;
     const after = html`${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
       ${asked.own(client)}
@@ -165,21 +174,20 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
       ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}
       ${agentLine(client, texts.length > 0)}`;
     if (office) {
-      const t = C.office;
+      const t = C.office, few = texts.length > 0 && texts.length <= 6 && !query;
       if (noted?.saving) find.writing = false;
       const add = () => {
         find.writing = true;
         find.closed = false;
-        find.words = "";
-        if (find.hash) { history.replaceState(history.state, "", location.pathname + location.search); find.hash = ""; }
+        findWords("");
         if (!noted && query) context.note(client, { title: query[0].toUpperCase() + query.slice(1) });
         draw();
         const form = document.querySelector(".ok-office-new");
         form?.scrollIntoView({ block: "nearest" });
         form?.querySelector(noted?.title || query ? "textarea" : "input")?.focus();
       };
-      return html`<header class="ok-office-top">${top}${beside}${writes ? button({ label: noted && find.closed ? K.acts.go : t.add, icon: "plus", variant: "primary", click: add }) : nothing}</header>
-        <div class="ok-cl-scroll">
+      return html`<header class="ok-office-top" ?data-few=${few}>${top}${few ? nothing : beside}${writes ? button({ label: noted && find.closed ? K.acts.go : t.add, icon: "plus", variant: "primary", click: add }) : nothing}${few ? asks : nothing}</header>
+        <div class="ok-cl-scroll" ?data-few=${few}>
           ${writes && (find.writing || (noted && !find.closed)) ? officeNote(client, noted) : nothing}
           ${words.length && !shown.length ? html`<div class="ok-office-none" role="status"><b>${t.none(query)}</b><div class="ok-known-do">${asked.button(client, true, query, t.ask)}${writes ? button({ label: noted ? K.acts.go : t.write, click: add }) : nothing}</div></div>` : nothing}
           ${!texts.length && !words.length ? html`<div class="ok-office-empty"><h4>${t.empty}</h4><p>${t.fills(offered.wholeTeam(client))}</p>${asked.first(client)}</div>` : nothing}
