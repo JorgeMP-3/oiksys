@@ -89,40 +89,51 @@ test("what cannot be is said before anything waits, the person last, and of what
   assert.deepEqual([sent().length, Boolean(hers), Boolean(b), Boolean(company)], [0, true, true, true]);
 });
 
-test("who cannot have it is not the end: the agent is told who of the colleagues who see that client can, and nobody who leads to another no", limit, async (t) => {
-  const [luis, bea, nora, hugo, one, two] = colleagues("Luis Vega", "Bea Soto", "Nora Campos", "Hugo Rey", "Iria Paz", "Iria P\u0430z"), crew = [luis, bea, nora, hugo, one, two];
-  const all = await open(t, { people: [...people, ...crew.map(({ plane }) => plane)] }), { company, wire, owner, member, a, b, agent, set, join, plane } = all;
-  const sees = (client, ...apps) => (id) => apps.map((app) => grant(id, client, "leer", app)), whole = ["clientes", "context", "plane-tasks"];
-  const said = async (to, more = {}) => { const { status, body } = await company.prepare(agent, { client: B, to, title: "Enviar el presupuesto", ...more }, GIVE); return [status, body.reason ?? body.error?.code ?? body.result, body.instead]; };
-  // Whoever asks does not see what is known of the clients: it is said that it cannot be, and of nobody else who does.
-  assert.deepEqual(await said("Nadie Conocido"), [404, "no_person", undefined]);
-  await set([owner, member].map(({ id }) => grant(id, "*", "leer", "context")));
-  // Luis has another client. Bea has this one and no account in Tareas. Hugo could have it, and does not see what is known of the client. The last two are called alike.
+/** The agency with some colleagues more. Luis has another client. Bea has this one, and no account in Tareas. Nora has it and can be given a task there. */
+async function withColleagues(t) {
+  const crew = colleagues("Luis Vega", "Bea Soto", "Nora Campos", "Hugo Rey", "Iria Paz", "Iria P\u0430z"), [luis, bea, nora] = crew, whole = ["clientes", "context", "plane-tasks"];
+  const all = await open(t, { people: [...people, ...crew.map(({ plane }) => plane)] }), { company, owner, member, a, b, agent, set, join } = all;
+  const sees = (client, ...apps) => (id) => apps.map((app) => grant(id, client, "leer", app));
+  const said = async (to) => { const { status, body } = await company.prepare(agent, { client: B, to, title: "Enviar el presupuesto" }, GIVE); return [status, body.reason ?? body.error?.code ?? body.result, body.instead]; };
   await join(luis, sees([a], ...whole), cafe);
   await join(bea, sees([b], ...whole));
   await join(nora, sees([b], ...whole), cafe);
+  /** Lucía and Mateo also see what is known of every client. */
+  const known = () => set([owner, member].map(({ id }) => grant(id, "*", "leer", "context")));
+  return { ...all, crew, sees, whole, said, known, can: [{ client: B, names: ["Nora Campos"], administer: ["Lucía Roble"], more: 0 }] };
+}
+
+test("who cannot have it is not the end: the agent is told who of the colleagues who see that client can, and nobody who leads to another no", limit, async (t) => {
+  const { company, agent, b, join, crew, sees, whole, said, known, can } = await withColleagues(t), [, , , hugo, one, two] = crew;
+  // Hugo could have it, and does not see what is known of the client. The last two are called alike.
   await join(hugo, sees([b], "clientes", "plane-tasks"), cafe);
   for (const same of [one, two]) await join(same, sees([b], ...whole), cafe);
-  const can = [{ client: B, names: ["Nora Campos"], administer: ["Lucía Roble"], more: 0 }];
+  // Whoever asks does not see what is known of the clients either: it is said that it cannot be, and not who does.
+  assert.deepEqual(await said("Nadie Conocido"), [404, "no_person", undefined]);
+  await known();
   // The same of whoever does not see it as of a name of nobody: it does not say which. Of who sees it and cannot, it is said.
   assert.deepEqual([await said("Luis Vega"), await said("Nadie Conocido"), await said("Bea")], [[404, "no_person", can], [404, "no_person", can], [409, "cannot_receive", can]]);
   assert.doesNotMatch(JSON.stringify((await company.prepare(agent, { client: B, to: "Bea", title: "Otra" }, GIVE)).body), /@|\b[0-9a-f]{8}-/, "neither an identifier nor an address");
   assert.deepEqual(await said("Nora Campos"), [200, "prepared", undefined], "the one that it names can");
-  // It moves while Tareas looks: she leaves the client, or he does, and then he is told of nobody.
-  const meanwhile = async (change) => { let once = true; wire.gateway = async (...o) => { const answer = await fetch(...o); if (once) { once = false; await change(); } return answer; }; const answer = await said("Bea"); wire.gateway = undefined; return answer; };
-  assert.deepEqual(await meanwhile(() => set([grant(nora.id, [], "leer", "clientes")])), [409, "cannot_receive", [{ ...can[0], names: [] }]]);
+});
+
+test("whom they can name is of this moment, is told to nobody who has lost the client, and what is not known is not said", limit, async (t) => {
+  const { wire, member, a, b, agent, set, plane, crew, said, known, can } = await withColleagues(t), nora = crew[2], only = (client) => [grant(member.id, client, "leer", "clientes")];
+  await known();
+  /** `change` happens once Tareas has answered, and may be of its answer. */
+  const after = async (change) => { let once = true; wire.gateway = async (...o) => { const answer = await fetch(...o), body = await answer.json(); if (once && body.error) { once = false; await change(body); } return Response.json(body, { status: answer.status }); }; const answer = await said("Bea"); wire.gateway = undefined; return answer; };
+  // Nora leaves the client, and then Mateo does.
+  assert.deepEqual(await after(() => set([grant(nora.id, [], "leer", "clientes")])), [409, "cannot_receive", [{ ...can[0], names: [] }]]);
   await set([grant(nora.id, [b], "leer", "clientes")]);
-  const [status, code, instead] = await meanwhile(() => set([grant(member.id, [a], "leer", "clientes")]));
-  assert.deepEqual([status, code, instead], [404, "not_found", undefined]);
-  await set([grant(member.id, "*", "leer", "clientes")]);
+  assert.deepEqual(await after(() => set(only([a]))), [404, "not_found", undefined]);
+  await set(only("*"));
   // An agent that may not read what is known of the clients is not told of them this way either.
   agent.areas.context = "none";
   assert.deepEqual([await said("Bea"), await said("Luis Vega")], [[409, "cannot_receive", undefined], [404, "no_person", undefined]]);
   agent.areas.context = "read";
   // A Tareas of before says no more than its no, and one that says what is not so is as that one.
-  const instead_ = async (change) => { wire.gateway = async (...o) => { const answer = await fetch(...o), body = await answer.json(); if (body.able) change(body); return Response.json(body, { status: answer.status }); }; const answer = await said("Bea"); wire.gateway = undefined; return answer; };
   for (const change of [(body) => { delete body.able; }, (body) => { body.able[0].client.id = a; }, (body) => { body.able[0].people.push("Nora"); }, (body) => { body.able = []; }])
-    assert.deepEqual(await instead_(change), [409, "cannot_receive", undefined]);
+    assert.deepEqual(await after(change), [409, "cannot_receive", undefined]);
   // Nobody can: that is known, and it is not the same.
   plane.projects[cafe].left = [ownerThere, nora.plane.id];
   assert.deepEqual(await said("Bea"), [409, "cannot_receive", [{ client: B, names: [], administer: [], more: 0 }]]);

@@ -68,6 +68,7 @@ export async function agency(t, start, options = {}) {
     await company.db.run("INSERT INTO oiksys_users (id,status,created) VALUES ($1,'active',0)", [id]);
     await company.db.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,false)", [id, name]);
     await company.db.run("INSERT INTO local_membership (user_id,member_type) VALUES ($1,'team') ON CONFLICT DO NOTHING", [id]);
+    await company.db.run("INSERT INTO role_assignments VALUES ($1,'member',$2,0)", [id, owner.id]);
     await set(grants(id));
     if (!project) return;
     yes(await owner.api(`/api/tareas/_key/people/${id}`, "PUT", { account: plane.email }));

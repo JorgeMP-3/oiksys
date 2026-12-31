@@ -2,7 +2,7 @@
 // each one in Inicio and says yes once. The portal, Tareas, its way out and an invented Plane are the real ones of an installation.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agency, APP, at, COPY, FINISH, GIVE, grant, HAND, people, PIECE, work } from "../test-support/agency.mjs";
+import { agency, APP, at, colleagues, COPY, FINISH, GIVE, grant, HAND, people, PIECE, work } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks, memberThere, ownerThere } from "../test-support/company-with-tasks.mjs";
 import { stateId, uuid } from "../test-support/invented-plane.mjs";
 
@@ -120,6 +120,21 @@ test("what is refused of a task, or because there is no room, is the same for an
   assert.equal(await counted(), 1);
 });
 
+test("whom he can hand them over to is said of each client where somebody cannot have one, and of no other", { timeout: 90_000 }, async (t) => {
+  const [nora] = colleagues("Nora Campos"), { company, owner, member, a, b, agent, connect, set, join } = await agency(t, start, { projects: work(), people: [...people, nora.plane] });
+  await connect(owner, people[0]);
+  await set([owner, member].map(({ id }) => grant(id, "*", "leer", "context")));
+  // Lucía has only the first one, and Nora only the second.
+  await set(["clientes", APP].map((app) => grant(owner.id, [a], "leer", app)));
+  await join(nora, (id) => ["clientes", "context", APP].map((app) => grant(id, [b], "leer", app)), cafe);
+  const said = async (...tasks) => { const { body } = await company.prepare(agent, { tasks: tasks.map(([item, to]) => ({ item, to })) }, HAND); return [body.reason ?? body.result, body.instead]; };
+  const first = { client: "Tejados Alameda", names: ["Lucía Roble"], administer: [], more: 0 }, second = { client: "Cubiertas Benimar", names: ["Nora Campos"], administer: [], more: 0 };
+  assert.deepEqual(await said([at(bookshop, 70), "Lucía"], [at(cafe, 80), "Lucía"]), ["no_person", [second]]);
+  const [reason, instead] = await said([at(bookshop, 70), "Nora"], [at(bookshop, 71), "Rosa"], [at(cafe, 80), "Lucía"]);
+  assert.deepEqual([reason, instead.toSorted((one, other) => other.client.localeCompare(one.client))], ["no_person", [first, second]]);
+  assert.deepEqual(await said([at(bookshop, 70), "Lucía"], [at(cafe, 80), "Nora"]), ["prepared", undefined]);
+});
+
 test("each name of nobody counts, also several in one call, and a right one never does", { timeout: 90_000 }, async (t) => {
   const { company, owner, member, agent, connect, set, a, b } = await agency(t, start, { projects: work() });
   const said = async (...tasks) => { const { status, body } = await company.prepare(agent, { tasks: tasks.map(([item, to]) => ({ item, to })) }, HAND); return [status, body.error?.code, body.reason ?? ""].join(" ").trim(); };
@@ -137,10 +152,6 @@ test("each name of nobody counts, also several in one call, and a right one neve
   assert.deepEqual([await said([at(bookshop, 70), "Olga"], [at(bookshop, 71), "Rita"], [at(cafe, 80), "Paz"]), await counted()], ["404 not_found no_person", 5]);
   assert.equal(await said([at(bookshop, 70), "Lucía"]), "429 too_many_names");
   await company.db.run("UPDATE oiksys_handover_attempts SET at=at-600001");
-  // Whom he can name instead is said of each client where somebody cannot, and of no other: she sees the first one, and nobody else the second.
-  await set([owner, member].map(({ id }) => grant(id, "*", "leer", "context")));
-  const { body: { reason, instead } } = await company.prepare(agent, { tasks: [{ item: at(bookshop, 70), to: "Lucía" }, { item: at(bookshop, 71), to: "Rosa" }, { item: at(cafe, 80), to: "Rosa" }] }, HAND);
-  assert.deepEqual([reason, instead], ["no_person", [{ client: "Tejados Alameda", names: [], administer: ["Lucía Roble"], more: 0 }, { client: "Cubiertas Benimar", names: [], administer: [], more: 0 }]]);
   assert.equal(await said([at(bookshop, 70), "Lucía"]), "200");
 });
 
