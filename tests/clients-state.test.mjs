@@ -31,6 +31,28 @@ test("the open client, the filter and the period are in the address, and Back fi
   assert.equal(clients.state().focus.key, ID(1), "whoever closes a client goes back to it");
 });
 
+test("client readers stay off the directory and a late list never replaces a refusal on returning to that client", async () => {
+  const calls = [], colleagues = { current: true, read: async ({ id }) => { const read = Promise.withResolvers(); calls.push({ id, ...read }); return read.promise; } };
+  const { clients } = setup({ blocks: ["colleagues"], block: { colleagues } });
+  await clients.start();
+  assert.equal(calls.length, 0);
+  clients.open(ID(1));
+  calls[0].resolve({ kind: "ready", people: [], unnamed: 0 });
+  await tick();
+  assert.equal(clients.answer("colleagues").kind, "ready");
+  const early = clients.retry("colleagues");
+  assert.equal(clients.answer("colleagues").kind, "loading");
+  clients.open(ID(2));
+  clients.open(ID(1));
+  calls[3].reject({ status: 403 });
+  calls[2].resolve({ kind: "ready", people: [{ name: "Ana" }], unnamed: 0 });
+  await tick();
+  calls[1].resolve({ kind: "ready", people: [{ name: "Luis" }], unnamed: 0 });
+  await early;
+  assert.equal(clients.answer("colleagues").refused, true);
+  assert.equal(clients.answer("colleagues").people, undefined);
+});
+
 test("the position of a match stays out of the client's own link and the next client", async () => {
   const { clients, query } = setup({ search: `?cliente=${ID(1)}&texto=one&version=3&desde=7&hasta=12` });
   await clients.start();
