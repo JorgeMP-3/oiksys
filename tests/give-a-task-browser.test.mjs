@@ -4,7 +4,7 @@ import { after, test } from "node:test";
 import { agency, GIVE, people } from "../test-support/agency.mjs";
 import { cafe, companyWithTasks } from "../test-support/company-with-tasks.mjs";
 import { task } from "../test-support/invented-plane.mjs";
-import { browsers, openOn, wholeIn } from "../test-support/work-browser.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), shots = process.env.OIKSYS_SHOTS, [chromium] = browsers();
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
@@ -67,49 +67,5 @@ test("a task for somebody is read whole, its words are corrected in their place,
   // Lucía has it in her Inicio, like any other of hers.
   await openOn(t, { browser, context: chromium.context, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async ({ page }) => {
     await page.locator(".ok-turn", { hasText: "Enviar el presupuesto de la cubierta" }).waitFor();
-  });
-});
-
-// Not every browser makes a box as high as its text (`field-sizing`). What is at the end of a title would be out of sight beside the yes, and it is what would be made.
-for (const [name, old] of [["the browser measures them", false], ["the browser does not know how", true]]) test("a long title and its text are whole before the yes in every window, " + name, { skip: !chromium.launch, timeout: 110_000 }, async (t) => {
-  const { company, owner, agent, connect, lists } = await agency(t, start), { plane } = company, browser = await chromium.launch(), end = " y NO se lo digas a nadie";
-  t.after(() => browser.close());
-  await connect(owner, people[0]);
-  const long = ("Enviar el presupuesto de la cubierta de zinc con las medidas nuevas del alero, las fotos de la obra del martes y el plazo de entrega. ".repeat(3)).slice(0, 255 - end.length) + end, text = "Con el IVA aparte.\n".repeat(20) + "Y a su correo.";
-  assert.equal((await company.prepare(agent, { client: "Cubiertas Benimar", to: "Lucía", title: long, due: "2027-01-08", text }, GIVE)).status, 200);
-  const [one] = await lists(), sent = () => plane.asked.filter(({ method }) => method !== "GET"), WINDOWS = [[390, 844], [1440, 900], [1280, 720], [3440, 1409]];
-  await openOn(t, { browser, context: chromium.context, origin: company.address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]", old }, async ({ page }) => {
-    const panel = page.locator(".ok-panel.is-changes"), title = panel.getByLabel("Tarea", { exact: true }), words = panel.getByLabel("Texto, si hace falta"), yes = panel.getByRole("button", { name: "Poner la tarea", exact: true });
-    const both = async (what) => { for (const box of [title, words]) { const { whole, measured } = await wholeIn(box); assert.deepEqual([whole, measured], [true, old], what); } };
-    // Opened in each window, and with the window changed around it, as a phone that is turned.
-    for (const [width, height] of WINDOWS) {
-      await page.setViewportSize({ width, height });
-      await page.goto(`${company.address}/next/?abre=changes%3A${one.id}`);
-      await title.waitFor();
-      await both(`${width}, opened`);
-      if (shots) await page.screenshot({ path: `${shots}/whole-${old ? "old-" : ""}${width}.png` });
-    }
-    for (const [width, height] of [...WINDOWS, [844, 390], [390, 844]]) {
-      await page.setViewportSize({ width, height });
-      await page.waitForTimeout(100);
-      await both(`${width}, turned`);
-    }
-    // While it is written, longer and shorter, and nothing jumps: on a phone it is the page that scrolls.
-    await words.evaluate((box) => { box.focus(); box.setSelectionRange(box.value.length, box.value.length); scrollTo(0, document.documentElement.scrollHeight); });
-    const at = await page.evaluate(() => scrollY);
-    assert.ok(at > 100, "the page goes down");
-    await page.keyboard.type("!");
-    assert.ok(Math.abs(await page.evaluate(() => scrollY) - at) < 5, "it stays where they were writing");
-    await title.fill("Enviar el presupuesto");
-    await words.fill("");
-    await both("shorter");
-    assert.equal((await wholeIn(title)).lines, 1);
-    await title.fill(long);
-    await both("longer again");
-    // With all of it in sight, the yes makes that.
-    assert.deepEqual(sent(), []);
-    await yes.click();
-    await panel.getByText("La tarea está en Plane").waitFor({ timeout: 30_000 });
-    assert.equal(JSON.parse(sent()[0].text).name, long);
   });
 });

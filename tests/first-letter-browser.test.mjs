@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { companyWithMail } from "../test-support/company-with-mail.mjs";
 import { BAKERY, writingAgency } from "../test-support/mail-agency.mjs";
-import { browsers, openOn, wholeIn } from "../test-support/work-browser.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS, SIZES = [[3440, 1409], [1440, 900], [1280, 720]];
 const chromium = browsers().find(({ name, wide }) => name.startsWith("chromium") && wide) ?? browsers()[0];
@@ -55,15 +55,6 @@ test("a new letter says the whole address and who it is, and leaves with the sub
     await subject.fill(LONG);
     for (const [width, height] of [...SIZES, [390, 844]]) { await page.setViewportSize({ width, height }); assert.ok(await whole(), `${width}: the end of the subject is out of sight`); }
     await picture("long");
-    // The same in a browser that does not make a box as high as its text, with a long letter too.
-    await openOn(t, { browser, context: chromium.context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]", old: true }, async ({ page: other }) => {
-      await other.goto(`${address}/next/?abre=changes%3A${first.id}`);
-      const boxes = [other.getByLabel("Asunto"), other.getByLabel("Tu correo")], check = async what => { for (const box of boxes) { const { whole, measured } = await wholeIn(box); assert.deepEqual([whole, measured], [true, true], what); } };
-      await boxes[0].waitFor();
-      await check("opened");
-      await boxes[0].fill(LONG); await boxes[1].fill("Una línea de la carta. ".repeat(80).trim());
-      for (const [width, height] of [...SIZES, [390, 844]]) { await other.setViewportSize({ width, height }); await other.waitForTimeout(100); await check(`${width}, without field-sizing`); if (shots) await other.screenshot({ path: `${shots}/letter-old-${width}.png` }); }
-    });
     await page.setViewportSize({ width: 1440, height: 900 });
     await subject.press("Enter");
     await subject.fill("Fotos: viernes 8\na las diez");

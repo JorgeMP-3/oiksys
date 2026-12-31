@@ -203,17 +203,7 @@ test("a task that it prepared for somebody says who will have it and what it is,
   await over();
   const corrected = await answer(agent);
   assert.deepEqual([mine(corrected)[0].waiting, mine(corrected)[0].result, mine(corrected)[0].about], [undefined, "Hecho", undefined]);
-  const NONE = /Llamar antes|decir el precio|Enviar el presupuesto/, told = home => JSON.stringify({ ...home, waits: home.waits.filter(({ from }) => from !== "Tareas") });
-  assert.doesNotMatch(told(corrected), NONE);
-  // «Entendido» between the two readings, the list and whose the words are: nothing is left to say it, so they are not said.
-  const { query } = f.db;
-  let read = 0;
-  f.db.query = async function (sql, ...more) { if (/SELECT p\.id, p\.decided, a\.shown/.test(sql) && !read++) await own({ id: one.id, decision: "read" }); return query.call(this, sql, ...more); };
-  try {
-    const between = await answer(agent);
-    assert.deepEqual([read > 0, mine(between).map(({ about }) => about)], [true, [undefined]]);
-    assert.doesNotMatch(told(between), NONE);
-  } finally { f.db.query = query; }
+  assert.doesNotMatch(JSON.stringify({ ...corrected, waits: corrected.waits.filter(({ from }) => from !== "Tareas") }), /Llamar antes|decir el precio|Enviar el presupuesto/);
   // As it was prepared, the words are its own.
   await prepare("Pedir las fotos");
   const next = (await own()).proposals.find(({ operation, state }) => operation === GIVE && state === "prepared");

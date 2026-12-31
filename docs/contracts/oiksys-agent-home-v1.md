@@ -89,7 +89,7 @@ Three answers to three letters are told apart in the page at a glance, and an ag
 | A new letter to a contact | «Correo para Inés Lumbre, de Obrador Lumbre» | The subject that the agent gave it, and how it begins | |
 
 - **What its person corrected is only theirs.** The yes keeps whether the words are still the ones that the agent prepared, `own`, beside them. If one has changed, how it begins and the subject of a new letter are not told any more, not even if the yes is taken back, and `says` is how it ended and by which program. Who it is for, and the subject of the letter that is answered, stay.
-  Of [the change of a client whose title or text its person corrected](oiksys-proposals-v1.md#words-that-its-person-can-correct) who it is for stays too, and there is no `about`. An agent can notice that they are missing, and not what they are. Of a yes from before this was kept, they are not told either. Nor when its person presses «Entendido» while Inicio is being read: what is not known to be of the agent is not said.
+  Of [the change of a client whose title or text its person corrected](oiksys-proposals-v1.md#words-that-its-person-can-correct) who it is for stays too, and there is no `about`. An agent can notice that they are missing, and not what they are. Of a yes from before this was kept, they are not told either.
 - One that is discarded or expires keeps no words, and the page has no row of it: only what kind of change it was, and that its person said no or that its time was over.
 
 ## What nobody may notice

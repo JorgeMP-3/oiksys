@@ -10,7 +10,6 @@ import { momentOf } from "./clients-context.js";
 import { agentFace, face } from "./faces.js";
 import { together } from "./together.js";
 import { callOf, drawnOf, whereOf } from "./talk.js";
-import { wholeBox } from "./whole-box.js";
 
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`, wordsOf = (words, over) => (typeof words === "function" ? words(over) : words);
 // The ones before these are folded: what is read first is where it stopped.
@@ -95,7 +94,7 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
     const label = asks && mine ? (asksBack(last) ? L.reply(who) : L.replyIf) : asks || (last && !theirs) || !who ? L.add : last ? L.reply(who) : L.ask(who);
     return html`<form class="ok-talk-paper ok-talk-box" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); talk.say(drawn); }}>${by}
       <div class="ok-talk-line"><textarea rows="1" aria-label=${label} placeholder=${label} ?readonly=${doing} .value=${text} aria-invalid=${["noMessage", "longMessage", "invalid"].includes(problem?.kind) ? "true" : nothing} aria-describedby=${problem ? "ok-talk-problem" : nothing}
-        @keydown=${(event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing && matchMedia("(pointer: fine)").matches) { event.preventDefault(); event.target.form.requestSubmit(); } }} @input=${(event) => talk.type(event.target.value)} ${wholeBox()}></textarea>${button({ label: busy === "saying" ? L.sending : send, type: "submit", variant: prepared || (mine && !first) ? "primary" : undefined, disabled: doing })}</div>
+        @keydown=${(event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing && matchMedia("(pointer: fine)").matches) { event.preventDefault(); event.target.form.requestSubmit(); } }} @input=${(event) => talk.type(event.target.value)}></textarea>${button({ label: busy === "saying" ? L.sending : send, type: "submit", variant: prepared || (mine && !first) ? "primary" : undefined, disabled: doing })}</div>
       ${told}
       ${request.may.seen || prepared ? html`<div class="ok-talk-do">${saw(first ? "primary" : undefined)}${prepared ? drop : nothing}</div>` : nothing}
       ${beside ? html`<div class="ok-known-before"><span class="ok-quiet">${L.beside}</span><span class="ok-known-text">${ready.text}</span><span class="ok-known-do">${button({ label: L.use, disabled: doing, click: () => talk.use() })}${drop}</span></div>` : nothing}

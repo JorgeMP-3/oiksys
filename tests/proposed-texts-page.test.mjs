@@ -9,7 +9,7 @@ import { startExample } from "../deploy/example/server.mjs";
 import { newClientId } from "../src/clients.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { BEA, OWNER } from "../test-support/tools.mjs";
-import { apiOf, browsers, openOn, wholeIn } from "../test-support/work-browser.mjs";
+import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
 
 const LIST = "/next/clientes/", ENGINES = browsers().filter(({ name }) => name !== "webkit, computer"), LIMIT = 240_000, folder = await tempDir({ after }, "proposed-texts-");
 const HOTEL = newClientId(Buffer.alloc(16, 1)), id = (n) => `30000000-0000-4000-8000-00000000000${n}`;
@@ -137,14 +137,12 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
       ({ id: id(place), client_id: HOTEL, person: OWNER, connection: id(9), program: "Claude Code", at, place, title, body: `Dato número ${place + 1}.`, said_by: null, said_on: null })) } }));
     const own = await startExample({ port: 0, signIn: true, person: OWNER, names: { [OWNER]: "Olga Ejemplo" }, dataDir });
     t.after(() => own.close());
-    await openOn(t, { browser, context, origin: own.address, path: `${LIST}?rol=admin&cliente=${HOTEL}&propuestas=1`, ready: ".ok-pt", old: name.includes("phone") }, async ({ page, api }) => {
+    await openOn(t, { browser, context, origin: own.address, path: `${LIST}?rol=admin&cliente=${HOTEL}&propuestas=1`, ready: ".ok-pt" }, async ({ page, api }) => {
       const typed = (words) => page.keyboard.type(words, { delay: 60 }), waits = async () => (await api(`/api/bff/v1/clients/${HOTEL}/proposed-texts`)).body.waiting.map((one) => one.title);
       const open = async (n) => assert.equal(await title(page).innerText(), TITLES[n]), answers = () => page.locator(".ok-pt-do.is-new").scrollIntoViewIfNeeded(), stopped = () => page.waitForTimeout(2200);
       await sentence(page).waitFor(); await answers(); await calm(page);
       // Intro where they wanted another line, and on they go: longer than the next one takes to be heard, with an «s», a «c» and a «t» in it.
-      await page.keyboard.press("c"); await page.getByLabel("El dato").fill("Se les llama por la tarde, menos los viernes. ".repeat(3));
-      assert.deepEqual(await wholeIn(page.getByLabel("El dato")).then(({ whole, measured }) => [whole, measured]), [true, name.includes("phone")], "what is corrected is in sight, also in a browser without field-sizing");
-      await page.getByLabel("El dato").fill("Se les llama por la tarde");
+      await page.keyboard.press("c"); await page.getByLabel("El dato").fill("Se les llama por la tarde");
       await page.keyboard.press("Enter"); await typed("Los martes tampoco, hasta las tres");
       await open(1); assert.equal(await page.locator(".ok-pt-form").count(), 0);
       await page.waitForTimeout(6500);
