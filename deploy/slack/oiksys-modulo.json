@@ -150,7 +150,7 @@
       "sign_in": {
         "authorize": "/oauth/v2_user/authorize",
         "token": "/api/oauth.v2.user.access",
-        "scope": "channels:read groups:read channels:history groups:history chat:write",
+        "scope": "channels:read groups:read channels:history groups:history chat:write users:read users:read.email",
         "resource": "name",
         "answer": { "access": "access_token", "refresh": "refresh_token", "expires": "expires_in", "account": "user_id" }
       },
@@ -163,7 +163,7 @@
       "steps": [
         "Entra en api.slack.com/apps con la cuenta que administra Slack, pulsa «Create New App» y crea una con el nombre «OikSys».",
         "En «OAuth & Permissions», escribe en «Redirect URLs» la dirección que ves aquí.",
-        "Más abajo, en «User Token Scopes», añade estos cinco permisos: channels:read, groups:read, channels:history, groups:history y chat:write.",
+        "En «User Token Scopes», añade channels:read, groups:read, channels:history, groups:history y chat:write. Para ver mensajes en las fichas de clientes, añade también users:read y users:read.email.",
         "En «Agents», enciende «Slack Model Context Protocol (MCP) Server».",
         "En «Basic Information», copia «Client ID» y «Client Secret», pégalos aquí y pulsa «Guardar»."
       ]

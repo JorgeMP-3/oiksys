@@ -17,6 +17,7 @@ const no = (status, code) => { throw new Refused(status, code); };
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, B64 = /^[A-Za-z0-9_-]{43}$/, KEY = /^[\x21-\x7e]{1,4096}$/;
 const DAY = 86400_000, HOUR = 3600_000, MINUTE = 60_000, PER_MINUTE = 20, SIGNING_IN = 10 * MINUTE, BEGUN = 5;
+const PROFILE_SCOPES = ["users:read", "users:read.email"];
 /** How many times the program is asked for its places, page after page. */
 const PAGES = 5;
 const TIMES = { portal: 3000, sign: 8000, work: 9000 };
@@ -201,7 +202,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (typeof key !== "string" || account && form.code && !pick(said, account)) tellOnce({ not_understood: "keys" }, { fields: fieldsOf(said) });
     if (typeof key !== "string" || !KEY.test(key)) return { refused: true };
     const fresh = typeof again === "string" && KEY.test(again) ? again : null, has = anyOf(key, fresh, secret), called = (path) => { const one = cleaned(path && pick(said, path), 200)?.text; return one && !has(one) ? one : null; };
-    return { keys: { access: key, refresh: fresh, ends: seconds > 0 ? now() + seconds * 1000 : null }, account: called(account), name: called(name) };
+    const profiles = typeof said.scope === "string" && PROFILE_SCOPES.every(scope => said.scope.split(/[ ,]+/).includes(scope));
+    return { keys: { access: key, refresh: fresh, ends: seconds > 0 ? now() + seconds * 1000 : null }, profiles, account: called(account), name: called(name) };
   }
   /** The key of a person, renewed if it has ended or if the program has just refused `old`. One request at a time: the one before is good once.
    *  Nor is it stopped with the question that needed it: the program may have changed the key already, and the new one would be lost. */
@@ -213,7 +215,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     const said = keys.refresh ? await keysFrom({ grant_type: "refresh_token", refresh_token: keys.refresh }, AbortSignal.timeout(wait.sign)) : { refused: true };
     // Nor is a key used if the program says that it is of another account.
     if (said.refused || said.keys && said.account && one.account && said.account !== one.account) { keep.refused(one); keep.note(null, "refused", one.id); throw new Failure("reconnect"); }
-    const fresh = { ...said.keys, refresh: said.keys.refresh ?? keys.refresh };
+    const fresh = { ...said.keys, refresh: said.keys.refresh ?? keys.refresh, ...(keys.messages && said.profiles ? { messages: true } : {}) };
     // OikSys was registered again meanwhile, and nobody is connected.
     if (keep.own(one.person)?.id !== one.id) throw new Failure("reconnect");
     // On the disk before it is used: the one before is no longer good.
@@ -299,9 +301,11 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
   // ---- A client card and the same read with a separate agent grant
 
   const recent = operations.get("slack.recent@1");
-  async function exchange(pass, me, one, closed) {
+  const enabled = one => Boolean(recent && one && keep.keysOf(one)?.messages === true);
+  async function recentChannel(pass, me, one, closed) {
     const empty = status => ({ messages: [], status });
     if (stateOf(one) !== "connected") return empty(stateOf(one));
+    if (!enabled(one)) return empty("not_connected");
     if (!me.contacts.length) return empty("complete");
     const { channel, members } = recent.mcp, { find, read } = operations.get(channel).mcp;
     try {
@@ -333,9 +337,9 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     const query = agent ? "" : "?client=" + client, me = await live(pass, query), target = me.clientes?.[0]?.id;
     if (!target || me.clientes.length !== 1 || !agent && target !== client || typeof me.client_name !== "string" || !Array.isArray(me.contacts)) no(403, "forbidden");
     const one = alive(pass.sub, me.agents_generation);
-    const result = await exchange(pass, me, one, closed), after = await live(pass, query);
+    const result = await recentChannel(pass, me, one, closed), after = await live(pass, query);
     if (after.agents_generation !== me.agents_generation || after.clientes?.[0]?.id !== target || after.client_name !== me.client_name
-        || JSON.stringify(after.contacts) !== JSON.stringify(me.contacts) || keep.own(pass.sub)?.id !== one?.id || result.messages.length && !same(one)) no(403, "forbidden");
+        || JSON.stringify(after.contacts) !== JSON.stringify(me.contacts) || keep.own(pass.sub)?.id !== one?.id || result.messages.length && (!same(one) || !enabled(one))) no(403, "forbidden");
     if (agent) return forAgent(target, result, when);
     if (["not_connected", "reconnect", "not_ready"].includes(result.status)) no(404, "not_found");
     if (!["complete", "incomplete", "no_match"].includes(result.status)) no(503, "unavailable");
@@ -466,19 +470,22 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     } catch { /* the same as a body of another shape */ }
     return no(422, "invalid_request");
   }
-  const about = (id, generation, administers) => { const one = alive(id, generation); return { schema_version: "oiksys.outside-mcp.v1", program: card.programa, state: stateOf(one), account: one?.name ?? null, since: day(one?.since), until: day(one?.until), administers }; };
+  const about = (id, generation, administers) => { const one = alive(id, generation); return { schema_version: "oiksys.outside-mcp.v1", program: card.programa, state: stateOf(one), account: one?.name ?? null, since: day(one?.since), until: day(one?.until), administers, ...(recent ? { messages: enabled(one) } : {}) }; };
 
   /** The address to open. Only the tab that has the secret of this mark can end what begins here. */
-  function begin(who, generation, { mark }) {
+  function begin(who, generation, { mark }, messages = false) {
     const known = registered();
     if (!known) no(409, "not_ready");
+    const connection = messages && keep.own(who);
+    if (messages && (stateOf(connection) !== "connected" || connection.generation !== generation)) no(409, "sign_in_over");
     if (typeof mark !== "string" || !B64.test(mark)) no(422, "invalid_request");
     for (const [one, { until }] of signing) if (until <= now()) signing.delete(one);
     const own = [...signing].filter(([, one]) => one.who === who);
     if (own.length >= BEGUN) signing.delete(own[0][0]);
     const state = randomBytes(32).toString("base64url"), verifier = randomBytes(32).toString("base64url");
-    signing.set(state, { who, generation, mark, verifier, client: known.id, until: now() + SIGNING_IN });
-    return { go: authorize + "?" + new URLSearchParams({ response_type: "code", client_id: known.client, redirect_uri: back, scope: card.sign_in.scope, state, code_challenge: sha(verifier), code_challenge_method: "S256", resource }) };
+    signing.set(state, { who, generation, mark, verifier, messages, connection: connection?.id, client: known.id, until: now() + SIGNING_IN });
+    const scope = recent && !messages ? card.sign_in.scope.split(" ").filter(word => !PROFILE_SCOPES.includes(word)).join(" ") : card.sign_in.scope;
+    return { go: authorize + "?" + new URLSearchParams({ response_type: "code", client_id: known.client, redirect_uri: back, scope, state, code_challenge: sha(verifier), code_challenge_method: "S256", resource }) };
   }
   async function finish(who, generation, { code, state, secret }) {
     const begun = typeof state === "string" ? signing.get(state) : null;
@@ -496,11 +503,13 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       // It has taken a while outside: whoever left meanwhile is not connected.
       const current = await person(who);
       if (!current.may || current.generation !== generation) no(403, "forbidden");
+      const before = keep.own(who);
+      if (begun.messages && (before?.id !== begun.connection || before.account !== said.account)) no(409, "sign_in_over");
+      if (begun.messages && !said.profiles) no(422, "refused");
       const holder = said.account && keep.holder(said.account);
       if (holder && holder.person !== who) { keep.note(who, "account_taken"); no(409, "account_taken"); }
-      const before = keep.own(who);
       if (before && before.account !== said.account && before.state === "connected") keep.leave(before, "replaced");
-      keep.connect({ person: who, generation, account: said.account, name: said.name, keys: said.keys });
+      keep.connect({ person: who, generation, account: said.account, name: said.name, keys: begun.messages ? { ...said.keys, messages: true } : said.keys });
       keep.note(who, "connected");
     });
     // So that whoever administers has them to read. If it fails, the first question asks again.
@@ -554,8 +563,9 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (rest.length) no(404, "not_found");
     if (recent && what === "connected" && name === undefined && method === "GET") {
       const one = keep.own(by);
-      return json(200, { connected: Boolean(one && one.generation === generation && stateOf(one) === "connected") });
+      return json(200, { connected: Boolean(one && one.generation === generation && stateOf(one) === "connected" && enabled(one)) });
     }
+    if (recent && what === "messages" && name === undefined && method === "POST") return json(200, begin(by, generation, await bodyOf(req, "mark"), true));
     if (what === "me" && name === undefined) {
       if (method === "POST") return json(200, begin(by, generation, await bodyOf(req, "mark")));
       if (method === "PUT") await finish(by, generation, await bodyOf(req, "code", "state", "secret"));

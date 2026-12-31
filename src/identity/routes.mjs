@@ -205,7 +205,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
       if (req.method !== 'GET') fail(405, 'method_not_allowed');
       // forward_auth preserves the original query; authority comes only from forwarded URI/session.
       // Only a personal browser pass of these installed sources. An agent's client is bound to its live call.
-      const source = INSTALLED.get(claims.aud);
+      const source = path === ME && INSTALLED.get(claims.aud);
       const client = path === ME && claims.canal === undefined && !claims.membership_check && !claims.herramienta && !claims.intento
         && (claims.aud === 'mail' && source?.mail || claims.aud === 'slack' && source?.mcp)
         && source.manifest.interfaz.cliente && req.url.startsWith(ME + '?client=')

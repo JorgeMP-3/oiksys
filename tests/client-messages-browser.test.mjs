@@ -67,6 +67,54 @@ test("the last messages keep their place, belong to whoever looks, and distingui
     await shot(page, "failed");
     await retry.click();
     await open.waitFor();
+
+    // The slack endpoint has its own integration test. Here its timing and answers can be set independently of the real mailbox.
+    const channel = "/api/slack/v1/mensajes", now = Date.now(), chat = { href: "https://slack.com/app_redirect?channel=C01BRIZAL", program: "Slack", exact: false };
+    const at = ago => new Date(now - 60_000 * ago).toISOString();
+    const messages = [
+      { at: at(1), mine: false, about: "#cocinas-brizal", text: "¿Me mandas el plano antes de venir?", people: ["Julia Brizal"], opens: chat },
+      { at: at(7), mine: true, about: "#cocinas-brizal", text: "Tendremos las medidas al mediodía.", people: ["Julia Brizal"], opens: chat },
+      { at: at(12), mine: false, about: "#cocinas-brizal", text: "Te paso el enlace.", people: ["Julia Brizal"], opens: { ...chat, href: "https://elsewhere.test/link" } },
+    ];
+    await page.route("**/clients/*/card", async route => {
+      const response = await route.fetch(), body = await response.json();
+      body.blocks[0].sources.push({ id: "slack", kind: "channel", name: "Slack", endpoint: channel });
+      await route.fulfill({ response, json: body });
+    });
+    let attempts = 0, mailReads = 0;
+    page.on("request", one => { if (one.url().includes(MAIL)) mailReads++; });
+    await page.route("**" + channel + "?*", route => ++attempts === 1 ? route.fulfill({ status: 503, json: {} })
+      : route.fulfill({ json: { schema_version: "oiksys-work.v1", client_id: BAKERY, messages } }));
+    await page.reload();
+    await open.waitFor();
+    await retry.waitFor();
+    assert.match(await strip.innerText(), /No se ha podido leer Slack/);
+    await shot(page, "chat-retry");
+    await retry.click();
+    await strip.getByText(/¿Me mandas/).waitFor();
+    assert.equal(mailReads, 1, "only retry the failed source");
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      if (width !== 3440) {
+        await (width === 390 ? page.locator(".ok-messages-phone button") : open).focus();
+        await page.keyboard.press("Enter");
+      }
+      const shown = width === 3440 ? page.locator(".ok-message-all") : page.getByRole("dialog");
+      await shown.getByText("De tu correo y de tus canales").waitFor();
+      const dates = await shown.locator("li").evaluateAll(all => all.map(one => one.querySelector("time").dateTime));
+      assert.equal(dates.length, 5);
+      assert.deepEqual(dates, dates.toSorted().reverse());
+      assert.deepEqual([dates[0], dates[2], dates[4]], [at(1), at(7), at(12)]);
+      assert.deepEqual(await shown.locator("a.ok-message").evaluateAll(links => links.map(one => one.href)), [chat.href, chat.href]);
+      assert.match(await shown.innerText(), /Julia escribió/);
+      for (const mode of ["dark", "light"]) {
+        await page.evaluate(to => { document.documentElement.dataset.theme = to; document.documentElement.dataset.okMode = to; }, mode);
+        await page.emulateMedia({ colorScheme: mode });
+        await shot(page, `chat-${width}-${mode}`);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width));
+      }
+      if (width !== 3440) await page.keyboard.press("Escape");
+    }
   });
   await on("dueno", async ({ page, quiet }) => {
     page.setDefaultTimeout(12_000);

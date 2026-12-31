@@ -173,6 +173,7 @@ function recipe(m, op, fillers) {
     fields(op.mcp, at, ["channel", "members"]);
     const channel = m.agent_operations.find(one => one.id === "slack.channel" && one.version === "1");
     check(op.version === "1" && op.por_cliente && op.mcp.channel === "slack.channel@1" && channel?.tipo === "lectura" && channel.mcp?.read?.by && m.servidor.mcp.sign_in.answer.account
+      && ["users:read", "users:read.email"].every(scope => m.servidor.mcp.sign_in.scope.split(" ").includes(scope))
       && channel.mcp.find?.action === "slack_list_user_channels" && channel.mcp.read.action === "slack_read_channel"
       && op.mcp.members?.action === "slack_list_channel_members" && step(op.mcp.members, "members", []).includes("{id}"), at);
     return;
