@@ -116,7 +116,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       const { left } = await portal("proposals/v1/mail-gone", { authorization }, { person_id, address, at });
       if (left === 0) keep.told(n); else setTimeout(tell, wait.leaving).unref();
     } catch { /* it is still written down */ }
-  });
+  }).catch(() => {});
   /** The own mailbox of a person, once it is known that nothing has ended since they connected it. */
   function alive(id, generation) {
     const one = keep.own(id);
@@ -562,7 +562,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     try {
       if (route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`)) {
         // Whoever has just disconnected a mailbox finds in Inicio that what was prepared from it is not there any more.
-        try { out = await keyPage(req, route); } finally { if (!["GET", "HEAD"].includes(req.method) && keep.gone().length) await tell(); }
+        try { out = await keyPage(req, route); } finally { if (!["GET", "HEAD"].includes(req.method) && keep.gone().length) await Promise.race([tell(), new Promise((done) => setTimeout(done, wait.portal).unref())]); }
       }
       else if (req.url === "/reply" && ["GET", "POST"].includes(req.method)) out = json(200, await letter(req, closed.signal));
       else if (req.url === "/letters" && req.method === "GET") out = json(200, await letters(req, closed.signal));

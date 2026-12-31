@@ -2,6 +2,7 @@
 // with a question for the person whose mail it is. That question is given to whoever called, and it is never answered here.
 import { messageOf, textOf } from "../mcp-out/client.mjs";
 import { Failure } from "./failure.mjs";
+import { lineOf } from "./letter.mjs";
 
 export const VERSION = "2026-07-28";
 const MOST = 2 * 1024 * 1024, ABOUT = "io.modelcontextprotocol/", FIELD = "approval_choice";
@@ -24,9 +25,9 @@ function refused({ content, _meta }) {
 /** What Google asks: its words, the answers that it takes, and what has to go back with one. */
 function questionOf({ inputRequests, requestState }) {
   const { message, requestedSchema } = inputRequests?.[FIELD]?.params ?? {}, { title, enum: ids, enumNames: names } = requestedSchema?.properties?.[FIELD] ?? {};
-  const choices = (Array.isArray(ids) ? ids : []).map((id, n) => ({ id, label: typeof names?.[n] === "string" ? names[n] : id })).filter(({ id }) => CHOICES.includes(id));
+  const choices = (Array.isArray(ids) ? ids : []).map((id, n) => ({ id, label: lineOf(names?.[n], 200) ?? id })).filter(({ id }) => CHOICES.includes(id));
   if (typeof requestState !== "string" || !choices.length) no("unreachable");
-  return { text: typeof message === "string" ? message : "", title: typeof title === "string" ? title : "", choices, state: requestState };
+  return { text: typeof message === "string" ? message : "", title: lineOf(title, 300) ?? "", choices, state: requestState };
 }
 
 /**
