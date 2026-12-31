@@ -325,9 +325,23 @@ test("the line of the list says which client somebody gets, also when another on
   await refused([["Norte"]], listed(`Norte;;${project(1)}\n`), "client_unlinked", /deja vacía esa casilla/);
   await refused([["Norte Antiguo", 1], ["Norte Sur", 9]], listed(`Norte-Sur;;${project(1)}\n`, "Ana;ana@taller.test;Equipo;Norte Sur\n"), "client_looks", /«Norte Sur» es un cliente que ya está en OikSys, y se confunde con «Norte-Sur», de la línea 2/);
 
+  // «Sur» with a project of nobody, and its own is of the line of «Norte»: Ana would have that one, and for Bea nobody knows which one it is. Nothing is saved.
+  const crossed = await gets([["Sur", 1]], listed(`Norte;;${project(1)}\nSur;;${project(3)}\n`, ONE + "Bea;bea@taller.test;Equipo;Sur\n"));
+  assert.deepEqual([crossed.saved, crossed.has, crossed.wrong, crossed.says], [false, undefined, [["people", 3, "client_unlinked"]], "ve a Sur"]);
+  assert.equal((await crossed.one.registry.list()).clients.length, 1);
+
   // In no line: it is the one of OikSys, and the plan says so. Without a list of clients there is nothing to tell it from.
   await right([["Norte", 9]], listed("Este;;\n"), [0], "ve a Norte (el de OikSys, que no está en la lista de clientes)");
   await right([["Norte", 9]], lists(null, ONE), [0], "ve a Norte");
+
+  // The same list later: its client has another name in OikSys, and there is another «Norte». Whoever is new in it gets the one that Ana got.
+  const later = await right([], listed(`Norte;;${project(1)}\n`), [-1], "ve a Norte"), clients = async () => (await later.one.registry.list()).clients;
+  const [first] = await clients(), of = async (name) => (await later.one.permissions.person((await later.one.person(`${name}@taller.test`)).user_id)).permisos.clientes.leer;
+  await later.one.registry.update(OWNER, first.id, { version: first.version, name: "Norte Antiguo" }, yes);
+  await later.one.registry.create(OWNER, { name: "Norte", plane_project_id: project(9) }, yes);
+  const { plan, saved } = await later.one.fill(listed(`Norte;;${project(1)}\n`, ONE + "Bea;bea@taller.test;Equipo;Norte\n"));
+  assert.deepEqual([saved, await of("ana"), await of("bea")], [true, [first.id], [first.id]]);
+  assert.match(later.one.says.plan(plan), /Bea · bea@taller\.test · Equipo · ve a Norte Antiguo\n/);
 });
 
 test("two people with the same name are two, and it is said before the yes", async (t) => {
