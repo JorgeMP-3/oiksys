@@ -81,8 +81,12 @@ export class RequestStore {
    * people is what takes longest here, so each request does it once at most, and a write before it takes the lock (`ahead`). */
   async crowd(tx, clientId, area = null, also = null, ahead = null) {
     if (ahead?.covers(clientId, area, also) && ahead.standing === await this.standing(tx)) return ahead.people;
+    return this.readers(tx, clientId, [...await this.known(tx, area), also].filter(Boolean));
+  }
+  /** Everybody that there is, or whoever has the role of an area, with the owners. */
+  async known(tx, area = null) {
     const rows = await tx.query(area === null ? "SELECT user_id FROM identities UNION SELECT user_id FROM role_assignments" : "SELECT user_id FROM role_assignments WHERE role=$1", area === null ? [] : [area]);
-    return this.readers(tx, clientId, [...rows.map(row => row.user_id), ...this.permissions.roles.owners, also].filter(Boolean));
+    return [...rows.map(row => row.user_id), ...this.permissions.roles.owners];
   }
   /** The mark of what `among` depends on: how many changes of permissions, roles and people there are, and the revision of the clients. How many, and not
    * the greatest `id`: one that was on its way keeps a lower one. */
@@ -103,18 +107,20 @@ export class RequestStore {
   }
   async aheadOfAsking(me, { client_id: clientId, area }) { return this.ahead(me, async tx => { await this.context.access(tx, me.id, clientId); return { clientId, area }; }); }
   async aheadOfDraft(me, id) { return this.ahead(me, async tx => { const { row, may } = await this.open(tx, me, id); return { clientId: row.client_id, area: may.approves ? null : row.area }; }); }
+  reached(crowd, area, asker) {
+    return crowd.filter(one => one.role === area && one.id !== asker && (one.may("context", "editar") || one.may("context", "confirmar"))).map(one => one.id);
+  }
   /** The people of each of these areas who would see the question, without whoever asks. Nobody asks a role: they ask people. */
   async inside(tx, crowd, areas, asker) {
-    const of = area => crowd.filter(one => one.role === area && one.id !== asker && (one.may("context", "editar") || one.may("context", "confirmar"))).map(one => one.id);
+    const of = area => this.reached(crowd, area, asker);
     const who = await this.context.people(tx, areas.flatMap(of));
     return area => of(area).map(who).sort((a, b) => a.display_name.localeCompare(b.display_name, "es"));
   }
   /** Whether an area can answer, without counting whoever asks: somebody confirms what somebody writes. `drafter`: whoever wrote the
    * draft that waits, who counts as somebody who writes also when they are of another area since. */
   answers(crowd, area, asker, drafter = null) {
-    const others = crowd.filter(one => one.id !== asker);
-    return this.areas.has(area) && others.some(who => who.role === area && who.may("context", "confirmar")
-      && others.some(author => (author.role === area || author.id === drafter) && author.may("context", "editar") && mayConfirm({ confirm: true }, who.id, author.id)));
+    const others = crowd.filter(one => one.id !== asker), authors = others.filter(one => (one.role === area || one.id === drafter) && one.may("context", "editar"));
+    return this.areas.has(area) && others.some(who => who.role === area && who.may("context", "confirmar") && authors.some(author => mayConfirm({ confirm: true }, who.id, author.id)));
   }
   /** Which of the three ways to approve somebody has now, with the draft there is and the texts of the client. */
   choices(me, { row, may, access }, texts, drafterWrites) {
@@ -223,6 +229,19 @@ export class RequestStore {
       const inside = await this.inside(tx, crowd, areas.map(([id]) => id), me.id);
       return { schema_version: REQUESTS_SCHEMA, areas: areas.map(([id, name]) => ({ id, name, people: inside(id) })) };
     });
+  }
+
+  /** Whom this person can ask something, of any client that they read: everybody that `areasFor` would give for one of them. */
+  async askable(tx, person) {
+    const team = await this.permissions.amongAll(await this.known(tx), tx), found = new Set();
+    for (const client of await this.context.reads(tx, person)) {
+      const crowd = team.filter(one => one.may("clientes", "leer", client) && one.may("context", "leer", client)).map(one => ({ id: one.id, role: one.role, may: (app, action) => one.may(app, action, client) }));
+      for (const area of this.areas.keys()) {
+        const more = this.reached(crowd, area, person).filter(id => !found.has(id));
+        if (more.length && this.answers(crowd, area, person)) for (const id of more) found.add(id);
+      }
+    }
+    return found;
   }
 
   // The writes. Whoever calls holds the lock that the changes of permissions, roles and clients take, so what was allowed when it

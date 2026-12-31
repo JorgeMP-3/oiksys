@@ -181,7 +181,7 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 
 Both are read with `readCapability("bff.my-team", {})` or `useCapability("bff.my-team", {})`: no parameters and no permissions. In the manifest, `{ "id": "bff.my-team", "version": "1" }`. Declare only the one that the page uses: whoever publishes the tool sees it written.
 
-- **It is not a list of the company.** Each person gets themselves and the colleagues who write what is known of a client that they also see, and whoever administers gets everybody. Two people get different lists: try with `ana` and with `carla`, who only gets herself.
+- **It is not a list of the company.** Each person gets themselves and the colleagues whom they can ask in the portal about a client that they also see, and whoever administers gets everybody. Two people get different lists: try with `ana` and with `carla`, who only gets herself.
 - **Keep the `id`, never the name.** Somebody whose `id` is not in the list is «Alguien del equipo», not a fault.
 - Two people can have the same name. When somebody is chosen, what is kept is the `id`.
 - There is no mail, photo, role or telephone, and choosing somebody does not tell them: if the person expects that, say so.
