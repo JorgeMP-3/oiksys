@@ -31,13 +31,24 @@ for (const { name, launch, context } of browsers(["computer"])) {
             const tab = !bar && document.querySelector("[data-ok-applications], [data-ok-clients]");
             const profile = !bar && document.querySelector("[data-ok-profile]");
             const title = document.querySelector(bar ? ".ok-topnav a" : tab ? ".ok-bar [aria-current]" : ".ok-band-title");
+            // The fourth name has to fit in the blue column of the directory, next to the brand.
+            const compact = innerWidth === 1440 && document.querySelector("[data-ok-clients]") && document.querySelector(".ok-topnav li:nth-child(4)");
+            if (compact) {
+              let end = document.querySelector(".ok-topbar-main > .ok-brand").getBoundingClientRect().right;
+              const gaps = [...document.querySelectorAll(".ok-topnav a")].map((link) => {
+                const box = link.getBoundingClientRect(), style = getComputedStyle(link), gap = box.left + parseFloat(style.paddingLeft) - end;
+                end = box.right - parseFloat(style.paddingRight);
+                return Math.round(gap);
+              });
+              return { bar, title: { gaps, inside: end <= 652 }, search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
+            }
             return { bar, title: profile ? getComputedStyle(title.closest(".ok-band")).clipPath : tab ? title.innerText : box(title), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
           }));
         }
         // The pages with the bar at the top are the same among them, and so are the ones with the menu at the side.
         for (const [i, one] of seen.entries()) {
           const first = seen.find(({ bar }) => bar === one.bar);
-          assert.deepEqual(one, { ...first, ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), ...(!one.bar && PAGES[i] === "/next/clientes/" && { title: "Clientes" }), ...(!one.bar && PAGES[i] === "/next/perfil/" && { title: "inset(50%)" }), wide: 0 }, `${PAGES[i]} at ${width}`);
+          assert.deepEqual(one, { ...first, ...(width === 1440 && PAGES[i] === "/next/clientes/" && { title: { gaps: [24, 20, 20, 20], inside: true } }), ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), ...(!one.bar && PAGES[i] === "/next/clientes/" && { title: "Clientes" }), ...(!one.bar && PAGES[i] === "/next/perfil/" && { title: "inset(50%)" }), wide: 0 }, `${PAGES[i]} at ${width}`);
         }
       }
     });
