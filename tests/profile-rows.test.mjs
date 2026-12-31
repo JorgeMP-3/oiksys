@@ -1,7 +1,7 @@
 // What each thing of Mi perfil means, without a screen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canDo, grantText, keysOf, meantBy, placesOf, postOf } from "../public/_frame/v1/profile-rows.js";
+import { canDo, directoryOf, grantText, keysOf, meantBy, placesOf, postOf } from "../public/_frame/v1/profile-rows.js";
 import { roleMenu } from "../public/_frame/v1/profile-rows.js";
 import { rolesOf } from "../src/render-profile.mjs";
 
@@ -67,6 +67,16 @@ test("a role that could not be read is not «none»: they may have asked for one
   assert.deepEqual([postOf(user, ready({ proposed_role: "studio" })).kind, postOf({ role: "studio" }, ready({ proposed_role: "studio" })).kind, postOf({ role: "studio" }, { kind: "down" }).kind], ["waiting", "confirmed", "confirmed"]);
 });
 
+
+test("the office stays within reach but never adds a client to the profile or its application counts", () => {
+  const office = { name: "La oficina" }, similar = { name: "La oficina azul" };
+  assert.deepEqual(directoryOf({ items: [office] }), { list: [], offices: [office] });
+  assert.deepEqual(directoryOf({ items: [office, similar] }), { list: [similar], offices: [office] });
+  const see = names => ({ id: "appointments", cells: [{ action: "leer", scope: "some", names, count: names.length, unnamed: 0 }] });
+  assert.equal(canDo(see([office.name]), 0), "Ves citas en La oficina");
+  assert.equal(canDo(see([office.name, similar.name]), 2), "Ves citas en uno de tus dos clientes y en La oficina");
+  assert.equal(canDo(see([similar.name]), 1), "Ves citas");
+});
 
 test("the summary names what the person does, with counts only for a smaller scope", () => {
   const see = some("leer", 4), edit = some("editar", 4);
