@@ -33,7 +33,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     assert.deepEqual((await api("/api/company/v1")).body.company.menus, menus);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
     await page.goto(origin + "/next/clientes/");
-    await page.locator("h1", { hasText: "Pacientes" }).waitFor();
+    await page.locator(".ok-topnav, .ok-bar").getByRole("link", { name: "Pacientes", exact: true }).waitFor();
     assert.equal(await page.locator(".ok-brand-company").first().textContent(), "Pérez & Hijos");
     await page.goto(origin + PAGE);
     assert.equal(await page.locator(READY).inputValue(), "Pérez & Hijos");
