@@ -2340,14 +2340,14 @@ class Installation(unittest.TestCase):
                          "item, copies (client, title, due, replace (text, with))", card["input"]["copies"]["fields"]["replace"]["fields"]["text"]["help"], "título, de quién, para cuándo, etiquetas, texto. Como máximo, 40",
                          "Sale a Plane", "no lo puede deshacer", "/api/tareas/v1/hecha", "description_html, target_date", "autorizar en Mi perfil que su agente prepare",
                          "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ assignees",
-                         "plane-tasks.finish@2", "plane-tasks.handover@2", "tasks (item, to)", "The name of who receives it", "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ state"):
+                         "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1", "tasks (item, to)", "The name of who receives it", "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ state"):
             self.assertIn(expected, said)
         prepared, done = said.split("Con el sí, lee y escribe:")[:2]
         self.assertNotIn("POST", prepared[prepared.index("Al prepararlo solo lee:"):])
         self.assertIn("POST", done)
         policies = {"read_instances": {"plane-tasks.mine@1": "a" * 32}}
         changed = module.prepare_reads(policies, manifest, previous)
-        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.finish@2", "plane-tasks.handover@2"])
+        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1"])
         self.assertEqual(policies["read_instances"]["plane-tasks.mine@1"], "a" * 32)
         first = policies["read_instances"]["plane-tasks.copy@1"]
         # A card that asks for something else starts again without anybody's consent, and the old one is read beside it.
