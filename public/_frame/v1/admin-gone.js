@@ -4,14 +4,17 @@
 import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { button, icon, problemLine } from "./work-controls.js";
+import { logo } from "./faces.js";
+import { LIST, onlyTheirs, permitChange, thingOf, union, valueOf } from "./admin-model.js";
 import A from "./es-admin.js";
 import D from "./es-departures.js";
 import P from "./es-admin-people.js";
 
-const G = P.gone, L = P.leaves;
+const G = P.gone, L = P.leaves, W = P.alone, SEEN = 5;
 
-export function goneView({ admin, exits, name, firstOf, portrait, mark, oiksys, agentMark, when, day, personOf, trouble, history, whoDid, onlyOwner, older, waiting, open, settle, parts }) {
+export function goneView({ admin, exits, looks, name, firstOf, portrait, mark, oiksys, agentMark, when, day, personOf, trouble, history, whoDid, onlyOwner, older, waiting, open, settle, parts }) {
   const state = admin.state, d = exits.people, outside = (app) => app.kind !== "integrated";
+  const client = (one, size) => logo(looks.client(one), size);
   const back = () => (admin.agentsDoor ? G.backAll : G.backPhoto);
 
   /** Whose it is to take them out: with a face only when the program says which person it is, never by their name. */
@@ -53,23 +56,48 @@ export function goneView({ admin, exits, name, firstOf, portrait, mark, oiksys, 
   }
   const shut = (sign, label) => html`<li>${sign}<b>${label}</b>${icon("check")}<span class="ok-sr">${G.yes}</span></li>`;
   function side(one) {
-    const exit = d.exitOf(one), { at } = cut(one, exit), may = admin.may(one);
+    const exit = d.exitOf(one), { at } = cut(one, exit), may = admin.may(one), found = admin.locked(one) ? null : alone(one);
     return html`<h3 class="adp-h2">${at ? G.closed(when(at)) : G.yes}</h3>
       <ul class="adp-shut">${shut(oiksys(), "OikSys")}${(exit?.programs ?? []).filter((app) => !outside(app)).map((app) => shut(mark(app.id, d.label(app)), d.label(app)))}${admin.agentsDoor ? shut(agentMark(one, false), G.agent) : nothing}</ul>
+      ${found ? nobody(one, found) : nothing}
       <div class="adp-note"><h3>${G.stays[0]}</h3><p>${G.stays[1]}</p>${admin.agents().length ? html`<p>${D.company}</p>` : nothing}</div>
       <div class="adp-note"><h3>${G.back}</h3><p>${back()}</p>${may.on ? html`<div class="adp-do">${button({ label: G.give, click: () => admin.ask("on", { person: one }) })}</div>` : nothing}</div>
       ${parts.later(one)}`;
+  }
+
+  // ── The clients that are left with nobody ──
+  function alone(one) {
+    const { permits, people, clients, admins, has } = state(), found = onlyTheirs(permits, one, { people, clients, admins, ready: has.clients === "ready" });
+    if (!found?.clients.length) return null;
+    return { ...found, people: found.people.filter((each) => admin.may(each).permit), names: found.clients.map((each) => each.name), admins: !found.admins.length ? "none" : found.admins.every(({ id }) => id === admin.me.id) ? "me" : "some" };
+  }
+  /** Only to see those clients, and nothing else of what they have moves. */
+  const adding = (found, whom) => { const { permits } = state(), thing = thingOf(permits, LIST); return whom.map((each) => permitChange(permits, each, thing, "leer", union(valueOf(permits, each, thing, "leer").value, found.clients.map(({ id }) => id)))); };
+  /** `pressed`: who is marked, before anything is done. Without it, pressing a face gives them at once. */
+  function nobody(one, found, pressed) {
+    const { form } = state(), n = found.names.length, off = Boolean(form?.saving) || form?.problem?.kind === "unknown";
+    const give = (who) => { admin.ask("lend", { people: [who], changes: adding(found, [who]), title: W.offer(firstOf(who), found.names), did: [W.did(firstOf(who), found.names), ""], quiet: true }); settle(admin.save()); };
+    const mark = (who) => admin.change({ chosen: pressed.includes(who.id) ? pressed.filter((id) => id !== who.id) : [...pressed, who.id] });
+    return html`<section class="adp-alone" aria-labelledby="adp-alone"><p class="adp-alone-of">${found.clients.slice(0, SEEN).map((each) => client(each, "l"))}${n > SEEN ? html`<b>${W.more(n - SEEN)}</b>` : nothing}</p>
+      <h3 id="adp-alone">${W.title(found.names)}</h3><p>${n > 1 ? P.list(found.names) + ". " : ""}${pressed ? W.before(firstOf(one), n, found.admins) : W.after(n, found.admins)}${found.people.length ? " " + W.whom(n) : ""}</p>
+      ${found.people.length ? html`<div class="adp-faces" role="group" aria-label=${W.faces}>${repeat(found.people, ({ id }) => id, (who) => html`<button type="button" data-key=${who.id} aria-pressed=${pressed ? String(pressed.includes(who.id)) : nothing} ?disabled=${off} @click=${() => (pressed ? mark(who) : give(who))}>${portrait(who, "l")}<small>${firstOf(who)}</small></button>`)}</div>` : nothing}</section>`;
+  }
+  /** Taking the access away never waits for the other. What was chosen goes behind it, and each thing is said only when the server has said it. */
+  function takeAway(one, found, pressed) {
+    const whom = found?.people.filter(({ id }) => pressed.includes(id)) ?? [];
+    admin.change(whom.length ? { lending: { version: state().permits.version, changes: adding(found, whom) }, did: [W.gone(firstOf(one), admin.agentsDoor), ""], notes: { given: W.given(found.names, whom.map(firstOf)), notGiven: W.notGiven(found.names) } } : { lending: null, did: null, notes: null });
+    settle(admin.save());
   }
 
   // ── Before pressing ──
   const line = (sign, label, more, who = nothing) => html`<li>${sign}<span><b>${label}</b>${more ? html`<small>${more}</small>` : nothing}</span>${who}</li>`;
   const by = (app) => { const who = app.responsible_id && personOf(app.responsible_id); return html`<span class="adp-by">${who ? portrait(who, "l") : nothing}<small>${who?.id === admin.me.id ? G.yours : G.by(who ? firstOf(who) : app.responsible || D.admin)}</small></span>`; };
   function leaves(one) {
-    const { form } = state(), first = firstOf(one), programs = d.data()?.programs, own = d.leavingOf(one), closed = (programs ?? []).filter((app) => !outside(app)), open = [...(programs ?? []).filter(outside), ...(own ?? [])];
-    return html`<div class="adp-leaves" @keydown=${(event) => { if (event.key === "Escape" && !form.saving) { event.preventDefault(); settle(admin.closeForm()); } }}>
+    const { form } = state(), first = firstOf(one), programs = d.data()?.programs, own = d.leavingOf(one), closed = (programs ?? []).filter((app) => !outside(app)), open = [...(programs ?? []).filter(outside), ...(own ?? [])], found = alone(one), pressed = form.chosen ?? [];
+    return html`<div class="adp-leaves" ?data-alone=${Boolean(found)} @keydown=${(event) => { if (event.key === "Escape" && !form.saving) { event.preventDefault(); settle(admin.closeForm()); } }}>
       <div class="adp-leaves-who">${portrait(one, "xl")}<h2 class="ok-panel-title adp-big" id="ok-admin-title" tabindex="-1">${L.title(first)}</h2>
-        ${trouble(form)}
-        <div class="adp-do">${button({ label: L.yes, variant: "primary", disabled: form.saving || form.problem?.kind === "unknown", click: () => settle(admin.save()) })}${button({ label: L.no, disabled: form.saving, click: () => settle(admin.closeForm()) })}</div>
+        ${found ? nobody(one, found, pressed) : nothing}${trouble(form)}
+        <div class="adp-do">${button({ label: L.yes, variant: "primary", disabled: form.saving || form.problem?.kind === "unknown", click: () => takeAway(one, found, pressed) })}${button({ label: L.no, disabled: form.saving, click: () => settle(admin.closeForm()) })}</div>
         <p class="adp-foot">${G.back}, ${P.small(back())}</p></div>
       <div class="adp-closes"><h3>${L.closes}</h3><ul>${line(oiksys(), "OikSys", L.devices)}${closed.map((app) => line(mark(app.id, d.label(app)), d.label(app)))}${admin.agentsDoor && !one.guest ? line(agentMark(one), G.agent, L.agent(first)) : nothing}</ul></div>
       <div class="adp-stays"><h3>${L.stays}</h3>${d.problem()}

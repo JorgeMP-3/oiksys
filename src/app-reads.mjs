@@ -11,6 +11,7 @@ const READ = "/internal/app-reads/v1/read";
 const FIND = "/internal/app-reads/v1/search";
 const LOOK = "/internal/app-reads/v1/home";
 const LEAVE = "/internal/app-reads/v1/leave";
+const CHANNEL = "slack.recent@1";
 const hidden = () => fail(404, "not_found");
 export const version = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
@@ -45,7 +46,9 @@ function catalogue(signer) {
     for (const op of app.manifest.agent_operations ?? []) {
       const id = op.id + "@" + op.version, instance = app.readInstances[id];
       if (!instance) continue;
-      const stamp = version([instance, ordered(op), app.outside]), gateway = "http://gateway-" + app.id + ":8080";
+      // The client read also depends on the way this channel is found and read.
+      const recipe = id === CHANNEL ? [ordered(app.manifest.agent_operations.find(one => one.id + "@" + one.version === op.mcp.channel).mcp)] : [];
+      const stamp = version([instance, ordered(op), app.outside, ...recipe]), gateway = "http://gateway-" + app.id + ":8080";
       if (op.tipo === "accion") {
         actions.set(id, { ...op, id, stamp, gateway, program: app.program, app: app.program ?? app.label, outsideMcp: app.mcp, bot: app.bot, permission: op.permisos[0].split(":")[1],
           listed: { id, purpose: op.purpose, app: app.label, input: op.input } });
@@ -59,7 +62,7 @@ function catalogue(signer) {
         homes.set(app.id, { ...op, id, url: gateway + op.path, app: { id: app.id, label: app.label, menu: app.manifest.interfaz.menu !== false } });
         continue;
       }
-      const previousStamp = version([instance, op, app.outside]), helped = Object.entries(op.input).filter(([, { help }]) => help);
+      const previousStamp = id === CHANNEL ? stamp : version([instance, op, app.outside]), helped = Object.entries(op.input).filter(([, { help }]) => help);
       reads.set(id, { ...op, id, stamp, previousStamp, url: gateway + op.path,
         listed: { id, purpose: op.purpose, inputs: Object.keys(op.input), ...(helped.length ? { help: Object.fromEntries(helped.map(([name, { help }]) => [name, help])) } : {}) } });
     }
@@ -170,7 +173,7 @@ export class AppReads {
       // The same names as to prepare a change. Of nobody, of two or not theirs is one answer. Here the read itself is allowed, so it can be told from what is not.
       const client = clientCalled(rows, given.client, { part: true }) ?? fail(404, "not_found", { reason: "no_client" });
       // The contacts are part of the live authorization version too, but never of the read record.
-      if (op.id === RECENT) client.contacts = await mailContacts(tx, client.id);
+      if ([RECENT, CHANNEL].includes(op.id)) client.contacts = await mailContacts(tx, client.id);
       return [client];
     }
     return rows.map(row => ({ ...row, project: proyectos?.[row.id] ?? null }));
@@ -254,7 +257,8 @@ export class AppReads {
       // Of whom, since when or of which place the person asks. The program hears it from here, and neither from the agent nor in an address.
       ...(call.asks ? { input: call.asks } : asked.length ? { input: Object.fromEntries(asked.map(name => [name, call.given[name]])) } : {}),
       ...(ofCompany ? { capabilities: { manage_people: manages } } : {}),
-      ...(call.op.id === RECENT ? { contacts: clients[0].contacts } : {}),
+      ...([RECENT, CHANNEL].includes(call.op.id) ? { contacts: clients[0].contacts } : {}),
+      ...(call.op.id === CHANNEL ? { client_name: clients[0].name } : {}),
       agents_generation: call.given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
   }

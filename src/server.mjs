@@ -756,11 +756,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const person = await permissions.person(userId, tx);
       return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
     }),
-    clientMail: (person, client) => permissions.snapshot(async tx => {
-      if (!(await permissions.check(person, "mail", "leer", null, tx)).permitido
+    clientMessages: (person, client, app) => permissions.snapshot(async tx => {
+      if (!(await permissions.check(person, app, "leer", null, tx)).permitido
           || !(await permissions.check(person, "clientes", "leer", client, tx)).permitido) return null;
       const [user] = await tx.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [person]);
-      return { agents_generation: user.agents_generation, contacts: await mailContacts(tx, client) };
+      const [row] = await tx.query("SELECT name FROM oiksys_clients WHERE id=$1 AND state='active'", [client]);
+      if (!row) return null;
+      return { agents_generation: user.agents_generation, contacts: await mailContacts(tx, client), ...(app === "slack" ? { client_name: row.name } : {}) };
     }),
     clientsPanel: config.clientsPanel ?? '0', panelClients: (...args) => permissions.identityClients(...args),
     personalTokenActive: activeToken, appReads, changes,

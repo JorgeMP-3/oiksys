@@ -6,7 +6,7 @@
   background: var(--my-paper); color: var(--ok-fg); font: 400 1.0625rem / 1.4 var(--ok-font); overflow-wrap: anywhere; overflow-anchor: none; }
 .ok-profile > * { min-width: 0; }
 .ok-profile > .ok-panel, .ok-profile-me + .ok-profile-access { grid-column: 2 / -1; }
-.ok-profile > .ok-panel { padding: 2rem var(--pad) 7rem; }
+.ok-profile > .ok-panel { padding: 0 var(--pad) 7rem; }
 .ok-work .ok-profile :is(.ok-lets h3, .ok-profile-access h2) { font: var(--ok-head-weight) 1.5625rem / 1.1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); }
 .ok-work .ok-profile :is(.ok-profile-lead, .ok-profile-me) h2 { font: 860 var(--size) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; text-wrap: balance; outline: none; }
 .ok-profile :is(.ok-profile-lead, .ok-profile-access, .ok-lets) small { display: block; font-size: 0.9375rem; color: var(--ok-fg-2); line-height: 1.32; }
@@ -15,6 +15,7 @@
 .ok-work .ok-profile :is(.ok-profile-me, .ok-profile-agent) .ok-btn { min-height: 2.875rem; padding: 0.5rem 1.125rem; font-size: 1rem; line-height: 1.25; white-space: normal; }
 @media (min-width: 64rem) {
   .ok-work { --ok-topbar-cols: minmax(0, 1fr) minmax(max-content, var(--my-right)); --ok-topbar-me-ground: var(--my-side); }
+  .ok-work[data-ok-open] { --ok-topbar-cols: minmax(0, 1fr) auto; --ok-topbar-me-ground: var(--my-paper); }
   .ok-work .ok-topbar-main { background: linear-gradient(to right, var(--ok-hero) var(--my-left), var(--my-paper) 0); }
   .ok-work .ok-topbar-main > .ok-brand { width: calc(var(--my-left) - var(--ok-topbar-pad)); padding-right: 1rem; color: var(--ok-on-hero); --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); }
   .ok-work .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
@@ -28,10 +29,12 @@
 }
 
 @media (max-width: 59.99rem) {
-  .ok-work:not([data-ok-open]) .ok-crown, .ok-work:not([data-ok-open]) .ok-crown::before { background: var(--ok-hero); color: var(--ok-on-hero); }
-  .ok-work:not([data-ok-open]) .ok-crown > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: inherit; }
-  .ok-work:not([data-ok-open]) .ok-crown .ok-brand-company { color: inherit; }
-  .ok-work:not([data-ok-open]) .ok-band { position: absolute; width: 1px; min-height: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ok-work .ok-crown, .ok-work .ok-crown::before { background: var(--ok-hero); color: var(--ok-on-hero); }
+  .ok-work .ok-crown > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: inherit; }
+  .ok-work .ok-crown .ok-brand-company { color: inherit; }
+  .ok-work .ok-crown { --ok-topbar-me-ground: var(--ok-hero); --crown-piece: var(--ok-hero-piece-apps); --crown-ink: var(--ok-hero); --crown-name: var(--ok-on-hero); }
+  .ok-work[data-ok-open] .ok-band-back { display: none; }
+  .ok-work .ok-band { position: absolute; width: 1px; min-height: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* The photograph, the mode of the page and where notices arrive. */
@@ -158,9 +161,89 @@
 .is-profile .ok-about small { display: block; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .is-profile .ok-panel-text { text-wrap: pretty; }
 .is-profile .ok-panel-text a { color: var(--ok-link); }
-.is-profile .ok-fill { max-width: 26rem; }
+/* Client names and application access, on the same grounds as the rest of the profile. */
+.ok-my-access { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.75rem; }
+.ok-my-access > section { min-width: 0; }
+.ok-work .ok-my-access h3 { font: 860 clamp(2.125rem, 3.2vw, 2.875rem) / 1 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; text-wrap: balance; }
+.ok-work .ok-my-access h4 { margin: 2.75rem 0 0; font: var(--ok-head-weight) 1.5em / 1.1 var(--ok-font-head); letter-spacing: var(--ok-head-tracking); }
+.ok-my-reason { margin-top: 0.875rem; }
+.ok-my-reason small { font-size: inherit; }
+.ok-my-reason .ok-profile-links { display: inline-flex; gap: 1em; margin: 0 0 0 0.75em; }
+.ok-my-reason .ok-profile-links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.ok-my-clients { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr)); gap: 1.125rem 0.75rem; margin-top: 1.375rem; }
+.ok-my-clients a { display: grid; align-content: start; }
+.ok-work .ok-my-clients .ok-logo { --s: 4rem; }
+.ok-work .ok-my-access a { color: inherit; text-decoration: none; }
+.ok-my-access a:hover b, .ok-work .ok-my-access :is(.ok-my-reason, .ok-profile-ask) a { text-decoration: underline; text-underline-offset: 0.1875rem; }
+.ok-my-clients b { display: block; margin-top: 0.4375rem; font-size: 0.90625rem; font-weight: 560; line-height: 1.2; }
+.ok-my-programs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 3rem; margin-top: 1.125rem; --icon: 3.75rem; }
+.ok-my-programs li { position: relative; display: grid; align-content: center; grid-template-columns: var(--icon) minmax(0, 1fr); gap: 0.125rem 1.125rem; align-items: center; padding-block: 0.8125rem; border-top: 1px solid var(--ok-line); line-height: 1.3; }
+.ok-my-programs .ok-profile-sign { grid-row: 1 / 3; }
+.ok-my-programs li > :is(small, details) { grid-column: 2; font-weight: 620; }
+.ok-my-programs a { display: grid; align-content: center; min-height: 2.75rem; }
+.ok-my-programs a::after { content: ""; position: absolute; inset: 0; }
+.ok-my-programs details { position: relative; font-size: var(--ok-t-small); }
+.ok-my-programs b { display: block; font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.014em; }
+.ok-my-programs small { display: block; font-size: var(--ok-t-small); }
+.ok-my-programs div small { color: var(--ok-fg-2); }
+.ok-my-access .ok-profile-ask { gap: 1.25rem; margin-top: 1.625rem; padding: 1.25rem 1.5rem; background: var(--ok-surface-2); }
+.ok-work .ok-my-access .ok-face { --s: 4.5rem; }
+[data-ok-mode="dark"] .ok-work .ok-my-access .ok-face { background: var(--my-paper); }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-my-access { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 6rem; }
+  .ok-work .ok-my-access h3 { font-size: 5.25rem; }
+  .ok-my-reason { margin-top: 1.125rem; }
+  .ok-my-clients { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1.625rem 1.375rem; margin-top: 2.75rem; }
+  .ok-work .ok-my-clients .ok-logo { --s: 6.5rem; }
+  .ok-my-clients b { margin-top: 0.625rem; font-size: 1.125rem; }
+  .ok-my-programs { grid-template-columns: minmax(0, 1fr); margin-top: 2.625rem; --icon: 5.25rem; --ok-t-small: 1.25rem; }
+  .ok-my-programs li { grid-template-columns: var(--icon) minmax(0, 1fr) fit-content(40%); gap: 1.75rem; padding-block: 0.9375rem; }
+  .ok-my-programs .ok-profile-sign { grid-row: auto; }
+  .ok-my-programs b { font-size: 1.6875rem; letter-spacing: -0.022em; }
+  .ok-my-programs div small { margin-top: 0.25rem; }
+  .ok-my-programs li > :is(small, details) { grid-column: 3; color: var(--ok-fg-2); font-weight: 560; }
+  .ok-my-access .ok-profile-ask { margin-top: 1.875rem; padding: 1.625rem 2rem; gap: 1.75rem; }
+  .ok-my-access .ok-profile-ask b { font-size: 1.625rem; letter-spacing: -0.02em; }
+  .ok-work .ok-my-access .ok-face { --s: 5.75rem; }
+}
+@media (max-width: 51.25rem) {
+  .ok-my-clients { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem 0.75rem; }
+  .ok-work .ok-my-clients .ok-logo { --s: min(3.75rem, 17vw); }
+  .ok-my-clients b { font-size: 0.8125rem; }
+  .ok-my-programs { grid-template-columns: minmax(0, 1fr); }
+  .ok-my-access .ok-profile-ask { padding: 1rem 1.125rem; gap: 1rem; }
+  .ok-work .ok-my-access .ok-face { --s: 3.5rem; }
+}
 
-
+/* The same two tabs on every second page. The work bar keeps its own title for screen readers. */
+.ok-profile > .ok-panel { gap: 1.25rem; grid-template-columns: minmax(0, 1fr); --ok-t-small: 0.9375rem; }
+.ok-profile-tabs { --tab: 0.875rem; display: flex; align-items: center; gap: 0.125rem; min-height: 3.75rem; margin-inline: calc(-1 * var(--tab)); }
+.ok-work .ok-profile-tabs .ok-panel-title { font: inherit; letter-spacing: normal; text-wrap: wrap; }
+.ok-work .ok-profile-tabs a { display: flex; align-items: center; min-height: 2.75rem; padding: 0.625rem var(--tab); color: var(--ok-fg-2); font-weight: 620; text-decoration: none; line-height: 1.35; }
+.ok-profile-tabs > a { flex: none; }
+.ok-profile-tabs a:hover { background: var(--ok-surface-2); }
+.ok-work .ok-profile-tabs [aria-current] { border-radius: 0.125rem; color: var(--my-paper); background: var(--ok-fg); }
+.ok-profile .ok-panel > :is(.ok-fill, .ok-about, .ok-panel-text, .ok-quiet, .ok-more-of, .ok-block-of, .ok-secret) { width: 100%; max-width: 46em; }
+.ok-profile .ok-panel .ok-fill { max-width: 26em; }
+.ok-profile .ok-panel :is(.ok-panel-text, .ok-fill select, .ok-more-of > summary, .ok-btn, .ok-todos) { font-size: inherit; }
+.ok-profile .ok-panel .ok-more-of > summary { color: inherit; text-decoration: underline; text-decoration-color: var(--ok-accent); text-underline-offset: 0.25rem; }
+.ok-profile .ok-panel :is(.ok-about dt, .ok-quiet, .ok-todos small, .ok-panel-list small) { color: var(--ok-fg-2); }
+.ok-profile .ok-panel .ok-about > div { grid-template-columns: minmax(6rem, 11em) minmax(0, 2fr); gap: 1em; padding-block: 0.875em; }
+.ok-profile .ok-panel .ok-block-of h3 { font-size: 1.25em; }
+.ok-profile .ok-rec td time { white-space: nowrap; }
+.ok-work .ok-profile .ok-panel .ok-btn { min-height: 2.875rem; padding: 0.5rem 1.125rem; white-space: normal; }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-profile > .ok-panel { --ok-t-small: 1.1875rem; font-size: 1.375rem; gap: 2.25rem; }
+  .ok-profile-tabs { --tab: 1.125rem; min-height: 4.5rem; font-size: 1.25rem; }
+  .ok-work .ok-profile-tabs a { padding-block: 0.75rem; }
+  .ok-work .ok-profile .ok-panel .ok-btn, .ok-profile .ok-panel .ok-fill select { min-height: 3.75rem; font-size: 1.25rem; }
+  .ok-profile .ok-panel .ok-fill { gap: 1.5rem; }
+}
+@media (max-width: 51.25rem) {
+  .ok-profile-tabs { min-height: 0; padding-top: 0.625rem; }
+  .ok-profile > .ok-panel { gap: 0.875rem; }
+  .ok-profile .ok-panel .ok-about > div { grid-template-columns: minmax(0, 1fr); gap: 0.25em; }
+}
 
 @media (min-width: 64rem) and (max-height: 51.875rem) {
   .ok-profile-me { --photo: 10.625rem; }

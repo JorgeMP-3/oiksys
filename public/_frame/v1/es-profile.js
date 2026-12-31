@@ -1,6 +1,7 @@
 // OikSys frame v1 · the Spanish text of Mi perfil: the name of each part, what its row says of it and what can be done
 // inside. `{who}` is who administers, by name. What a company does not have is not named (render-profile.mjs).
 import { agree, catalogue, phrase } from "./client-words.js";
+import { COMPANY as office } from "./es-known-topics.js";
 
 const small = ["cero", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
@@ -8,7 +9,6 @@ const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -
 
 export default catalogue({
   title: "Mi perfil", anyone: "quien administra", unread: "No se ha podido leer", unreadLong: "No se ha podido leer ahora.", list, many,
-  groups: { look: "Cómo lo ves", can: "Tu acceso", connected: "Conexiones", more: "Tu cuenta" },
   notices: { name: "Avisos por correo", on: "Sí", off: "No", saving: "Guardando…", failed: "No se sabe si se ha guardado.", check: "Comprobar" },
   unknown: ["Eso no está en tu perfil", "Elige otra cosa de la lista."],
   look: { title: "Aspecto", mode: "Claro u oscuro", light: "Claro", dark: "Oscuro", opens: (name) => `Se abre en ${name}` },
@@ -19,12 +19,15 @@ export default catalogue({
     role: "Puesto", department: "Departamento", empty: "Ninguno", save: "Pedir el cambio", saveFirst: "Pedir este puesto", other: "Pedir otro puesto", note: "De tu puesto depende lo que puedes abrir.", did: "Pedido. Falta que lo confirmen", kept: "Guardado", failed: "No se ha guardado. Prueba otra vez.", unknown: "No se sabe si se ha guardado. Esto es lo que hay ahora: si falta, hazlo otra vez.",
   },
   can: {
+    inOffice: `en ${office}`, alsoOffice: ` y en ${office}`,
     count: (n) => n === 1 ? phrase`Ves un cliente` : phrase`Ves ${small[n] ?? n} clientes`,
     clientsFrom: (n, by, day) => {
       const what = n === 1 ? agree("lo", "la") : agree("los", "las");
       return by ? `Te ${what} dio ${by} ${day}` : `Te ${what} dieron a ti ${day}`;
     },
     fewer: (n, total) => phrase`en ${n === 1 ? agree("uno", "una") : small[n] ?? n} de tus ${small[total] ?? total} clientes`,
+    programs: n => n === 1 ? "Y abres un programa" : `Y abres ${small[n] ?? n} programas`,
+    missing: names => `No abres ${names.join(" ni ")}.`,
     use: names => `Puedes ${list(names)}`,
     does: {
       "plane-tasks": { leer: "ves tus tareas", crear: "creas y copias tareas", terminar: "terminas tus tareas", pasar: "pasas tus tareas a otra persona" },
@@ -58,6 +61,7 @@ export default catalogue({
   // An agent is a program of theirs, connected to their account: each one is seen and disconnected here (`door`), where the
   // company has it open. The guides, the plugins and WhatsApp are of the companies that have them.
   agent: {
+    unavailable: "Ahora no se pueden conectar agentes desde aquí.",
     title: "Tu agente", about: "Claude o ChatGPT, con tu cuenta", now: (n) => (n ? many(n, "conectado", "conectados") : "Ninguno conectado"), asks: "WhatsApp espera tu permiso", text: "Ve y hace lo mismo que tú, nada más.", connect: "Conectarlo",
     guides: [["/conectar/", "Por dónde empezar", "Una vez, con tu cuenta"], ["/conectar/plane/", "{marca} y Plane", "Tus proyectos y tus tareas"], ["/conectar/correo/", "Tu correo", "Eliges qué lee y a quién escribe"], ["/conectar/clickup/", "ClickUp", "Solo para consultar lo de antes"]],
     door: {
@@ -79,7 +83,8 @@ export default catalogue({
       allowRead: "Permitir", stopRead: "Quitar permiso", allowAll: (n) => (n === 1 ? "Permitir el que falta" : `Permitir los ${small[n] ?? n} que faltan`),
       // What a press gave, when they are more than three: as many as its button said, and of which group.
       those: (n, group) => `Los ${small[n] ?? n} que faltaban en «${group}»`,
-      // Reading one's mail is not given among other things.
+      // Some operations need their own consent.
+      channelApart: "Se decide aparte, porque compara los perfiles del canal con los contactos del cliente.",
       apart: "Este permiso se da por separado.", lacksMail: "Para contestar, también tiene que poder leer tu correo.",
       left: (names, some) => `No se ha podido permitir ${names}.${some ? " Lo demás, sí." : ""}`, leftAll: "No se ha podido permitir nada. Prueba otra vez.",
       summary: "Lee lo que sabemos de tus clientes, y lo que marques aquí. Nunca aprueba, envía ni borra, ni ve más que tú.", stays: "Lo que lea puede quedar en el chat.",

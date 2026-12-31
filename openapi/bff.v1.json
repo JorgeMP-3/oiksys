@@ -16002,6 +16002,7 @@
                             "sources": {
                               "type": "array",
                               "minItems": 1,
+                              "maxItems": 2,
                               "items": {
                                 "type": "object",
                                 "additionalProperties": false,
@@ -16013,16 +16014,16 @@
                                 ],
                                 "properties": {
                                   "id": {
-                                    "const": "mail"
+                                    "enum": ["mail", "slack"]
                                   },
                                   "name": {
                                     "type": "string"
                                   },
                                   "kind": {
-                                    "const": "mail"
+                                    "enum": ["mail", "channel"]
                                   },
                                   "endpoint": {
-                                    "const": "/api/buzon/v1/mensajes"
+                                    "enum": ["/api/buzon/v1/mensajes", "/api/slack/v1/mensajes"]
                                   }
                                 }
                               }

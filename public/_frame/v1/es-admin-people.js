@@ -5,6 +5,7 @@ import { agree, catalogue, clientText, phrase } from "./client-words.js";
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} ${/^h?i(?![aeou])/i.test(names.at(-1)) ? "e" : "y"} ${names.at(-1)}`);
 const WORDS = ["ninguna", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
 const small = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+const big = (text) => String(text).charAt(0).toUpperCase() + String(text).slice(1), them = (n) => (n === 1 ? agree("lo", "la") : agree("los", "las"));
 /** Up to ten, a number is said in words. */
 const said = (n) => WORDS[n] ?? n;
 const theClients = (n) => (n === 1 ? agree("el único", "la única") + clientText(" cliente") : `${agree("los", "las")} ${said(n)}${clientText(" clientes")}`);
@@ -40,6 +41,19 @@ export default catalogue({
   leaves: {
     title: (first) => `${first} se va`, yes: "Quitarle el acceso", no: "Ahora no", closes: "Se cierra al pulsar", devices: "En todos sus ordenadores y en su teléfono", agent: (first) => `No vuelve aunque ${first} vuelva`,
     stays: "Sigue abierto hasta que alguien se lo quite", looks: "OikSys mirará si ya está fuera", key: "OikSys dejará de usar su clave. La cuenta sigue allí", none: "OikSys no conoce ningún otro programa que tenga que cerrar alguien.", more: "Los demás programas se apuntan en Aplicaciones", unread: "No se ha podido leer si tiene cuenta en algún programa más.",
+  },
+
+  // ── The clients that are left with nobody ──
+  alone: {
+    title: (names) => (names.length === 1 ? `${names[0]} se queda sin nadie` : `${big(said(names.length))}${clientText(" clientes")} se quedan sin nadie`),
+    // `admins`: whether only whoever looks administers and sees them, somebody else too, or nobody.
+    before: (first, n, admins) => ({ me: `Solo ${them(n)} veis ${first} y tú, que administras.`, some: `Solo ${them(n)} ven ${first} y quien administra.`, none: `Solo ${them(n)} ve ${first}.` })[admins],
+    after: (n, admins) => ({ me: `Solo ${them(n)} ves tú, que administras.`, some: `Solo ${them(n)} ve quien administra.`, none: `No ${them(n)} ve nadie.` })[admins],
+    whom: (n) => `¿A quién se ${them(n)} das?`, more: (n) => `y ${n} más`, faces: "A quién se da",
+    gone: (first, agent) => `${first} ya no entra en OikSys${agent ? ", ni su agente" : ""}`,
+    given: (names, people) => `${names.length === 1 ? names[0] : `Sus ${said(names.length)}${clientText(" clientes")}`} ${them(names.length)} ${people.length === 1 ? "ve" : "ven"} ${list(people)}`,
+    notGiven: (names) => (names.length === 1 ? `${names[0]} sigue sin nadie: no se ha podido dar` : `Sus ${said(names.length)}${clientText(" clientes")} siguen sin nadie: no se han podido dar`),
+    offer: (first, names) => `Dar ${names.length === 1 ? names[0] : theClients(names.length)} a ${first}`, did: (first, names) => `${first} ya ve ${names.length === 1 ? names[0] : theClients(names.length)}`,
   },
 
   /** Under the list: who has in an application a client that is not in their list. */

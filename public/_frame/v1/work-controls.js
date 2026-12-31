@@ -20,7 +20,7 @@ export function programIcon(sign, label) {
   if (sign !== "apps" && Object.hasOwn(ICONS, sign)) return icon(sign);
   const name = String(label ?? "").trim(), word = name.toLocaleLowerCase("es");
   for (const [key, title] of Object.entries(T.programSigns)) if (title.toLocaleLowerCase("es") === word) return icon(key);
-  return name ? [...name][0].toLocaleUpperCase("es") : icon("apps");
+  return name ? html`<span class="ok-program-letter" aria-hidden="true">${[...name][0].toLocaleUpperCase("es")}</span>` : icon("apps");
 }
 /** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, type?: string, disabled?: boolean, popup?: string, about?: string, name?: string, keys?: string }} o  `only`: the icon alone, with the label for who cannot see it; `about`: which row it is of, for who hears the button without its row; `keys`: the letter that also presses it, which is drawn in the label, and then `name` is the label without it */
 export const button = ({ label: name, click, variant, icon: sign, only = false, type = "button", disabled = false, popup, about, name: heard = name, keys }) => html`<button

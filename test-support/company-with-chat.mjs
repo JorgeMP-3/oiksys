@@ -75,9 +75,9 @@ export async function companyWithChat(t, options = {}, program = CHAT) {
     };
     const register = async (client) => owner.api(ours + "registration", "PUT", client ?? program.registered(chat, (await owner.api(ours + "registration")).body.return_address));
     /** As the page does: a secret of the tab, the program, and back with what it gave. */
-    const begin = async (who) => { const mine = randomBytes(32).toString("base64url"); return { mine, answer: await who.api(ours + "me", "POST", { mark: createHash("sha256").update(mine).digest("base64url") }) }; };
-    const connect = async (who, account) => {
-      const { mine, answer } = await begin(who), { searchParams: back } = chat.agree(answer.body.go, account);
+    const begin = async (who, messages = false) => { const mine = randomBytes(32).toString("base64url"); return { mine, answer: await who.api(ours + (messages ? "messages" : "me"), "POST", { mark: createHash("sha256").update(mine).digest("base64url") }) }; };
+    const connect = async (who, account, messages = false) => {
+      const { mine, answer } = await begin(who, messages), { searchParams: back } = chat.agree(answer.body.go, account);
       return who.api(ours + "me", "PUT", { code: back.get("code"), state: back.get("state"), secret: mine });
     };
     const actions = async () => (await owner.api(ours + "actions")).body.actions;

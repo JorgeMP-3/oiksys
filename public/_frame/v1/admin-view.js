@@ -7,7 +7,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
 import { departurePanel } from "./admin-departures.js";
-import { leaving, read, send } from "./work-frame.js";
+import { drafts, leaving, read, send } from "./work-frame.js";
 import { LEVELS, LIST, admits, agentIn, clientNamed, levelOf, limitOf, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { wayOut } from "./work-actions.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, focusRow, programIcon, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
@@ -150,7 +150,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   };
   const options = { ...shared, settings, looks, exits, send, redraw, mark, more, controls };
   const roles = rolesView({ ...options, main, sections, data, lines, covers, limited, verb, noteOf, clientName, about: JSON.parse(decodeURIComponent(place.dataset.about ?? "[]")) });
-  const boards = { programs: applicationsView(options), agents: agentPrograms(options), roles: roles.board };
+  const boards = { programs: applicationsView({ ...options, drafts }), agents: agentPrograms(options), roles: roles.board };
   const people = peopleView({ ...shared, looks, redraw, read, verb, data, name, roleName, clientName, listLabel, exits, planeSilent });
 
   // ── Questions and forms ───────────────────────────────────────────────────
@@ -196,6 +196,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   function wordsOf(form) {
     const { action, person: who } = form, own = f[action === "cancelInvite" && who.invite?.state === "prepared" ? "unlist" : action], whose = who ? name(who) : "", grave = GRAVE.has(action) || form.taking || (action === "adopt" && form.back);
     if (action === "permit") return form.changes ? { title: form.title, text: form.text, yes: form.taking ? p.take : p.back, grave } : { title: form.give ? p.giveTo(name(form.target)) : p.changeFor(thingOf(state().permits, form.thing)?.label ?? "", name(form.target)), text: form.give ? "" : `${A.list(form.actions.map((one) => verb(thingOf(state().permits, form.thing), one)))}.`, yes: form.give ? p.give : p.save };
+    if (action === "lend") return { title: form.title };
     if (action === "level") return { title: A.roles.level(form.label, roleName(form.role)), text: "", yes: p.save };
     if (action === "factor") return { title: own.title(whose, form.required), text: own.text(form.required), yes: own.yes(form.required) };
     if (action === "config") return { title: A.settings[form.topic][0] };
@@ -233,7 +234,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     // What was not done, or nobody knows, goes with what was asked: «Acceso quitado» would not be true.
     if (done.failed) return { name: wordsOf(done.form).title, title: "" };
     const thing = done.action === "permit" ? thingOf(state().permits, done.form.thing)?.label : "", [title, what] = (!done.failed && done.form.did) || A.did[done.action](done.form, roleName, thing);
-    return { name: title, title: done.note ? A.didNote[done.note] ?? A.departures[done.note] ?? what : what };
+    return { name: title, title: done.note ? done.form.notes?.[done.note] ?? A.didNote[done.note] ?? A.departures[done.note] ?? what : what };
   }
 
   // ── The page ──────────────────────────────────────────────────────────────
