@@ -12,6 +12,14 @@ function tell(entry) {
 }
 const bea = { name: "Bea" }, ana = { name: "Ana" };
 
+test("a link in the team menu is recorded with its name, even after it has gone", () => {
+  const entry = { kind: "aplicacion", action: "link_added", actor: { id: "a", name: "Ana" }, program: "Agenda" };
+  assert.equal(tell(entry), "Ana añadió «Agenda» a las aplicaciones del equipo");
+  assert.equal(sentenceOf({ ...entry, action: "link_removed" }, { ...context, me: "a" }).text, "Quitaste «Agenda» de las aplicaciones del equipo");
+  assert.equal(tell({ ...entry, program: "" }), "Ana añadió un enlace a las aplicaciones del equipo");
+  assert.equal(tell({ ...entry, action: "application_saved" }), "Ana guardó los datos de una aplicación");
+});
+
 test("what is done on the server has nobody's name, and is not told as if somebody of the team had done it", () => {
   assert.match(tell({ kind: "permiso", actor: { id: "bff:install" }, target: bea, scope: "persona", app: "clientes", operation: "leer", before: null, after: "*" }), /^La instalación del portal cambió lo que Bea puede leer en clientes/);
   assert.equal(tell({ kind: "identidad", action: "user_created", target: bea }), "Quien lleva el servidor creó la cuenta de Bea");

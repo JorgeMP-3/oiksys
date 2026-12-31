@@ -89,6 +89,7 @@ function describe(entry, state) {
   }
   if (Object.hasOwn(r.agents, entry.action)) return r.agents[entry.action](by, entry.program ? quoted(programName(entry.program)) : r.someone, target);
   if (entry.kind === "lista") return r.list(by, entry.clients, entry.people);
+  if (entry.kind === "aplicacion" && Object.hasOwn(r.applications, entry.action)) return r.applications[entry.action](by, entry.program ? quoted(entry.program) : null);
   if (entry.kind === "github" && Object.hasOwn(r.github, entry.action)) return r.github[entry.action](by, entry.organisation);
   if (entry.kind === "permiso") {
     const client = clientChange(entry, state);

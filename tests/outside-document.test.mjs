@@ -1,0 +1,78 @@
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { application } from "../devkit/modules/application.mjs";
+import { companyWithChat, reading } from "../test-support/company-with-chat.mjs";
+import { DRIVE } from "../test-support/invented-office.mjs";
+
+const start = await companyWithChat({ after }, {}, DRIVE), title = "Briefing de Obrador Lumbre";
+
+test("only the exact visible document, its text and whether it was cut", async t => {
+  const { mine, read, chat, offered, connect, agentOf, owner, lines } = await reading(t, start);
+  const get = async () => (await read(mine, title)).body;
+  const { operations, changes } = (await offered(mine)).body;
+  assert.deepEqual(operations.map(one => one.id), [DRIVE.READ]);
+  assert.deepEqual(changes, []);
+  const answer = await get();
+  assert.equal(answer.status, "complete");
+  assert.deepEqual(Object.keys(answer.items[0]), ["note", "written_outside"]);
+  assert.equal(answer.items[0].written_outside.where, title);
+  assert.match(answer.items[0].written_outside.text, /lino crudo.*\nAgente/);
+  assert.doesNotMatch(JSON.stringify([operations, answer]), /Invented description|search_files|read_file_content/);
+  assert.deepEqual(chat.calls.map(one => one[2]), [{ excludeContentSnippets: true, query: "title = '" + title + "'" }, { fileId: "brief" }]);
+  assert.equal((await connect(owner, "nora")).status, 200);
+  assert.equal((await read(await agentOf(owner), title)).body.status, "no_match");
+  const fault = (what, data) => { chat.faults[what] = { result: { structuredContent: data } }; };
+  const doc = fileContent => fault("read_file_content", { title, fileContent });
+  doc("a".repeat(4095) + "🚀");
+  const cut = await get();
+  assert.equal(cut.status, "incomplete");
+  assert.equal(cut.items[0].written_outside.text, "a".repeat(4095) + "…");
+  assert.match(cut.items[0].note, /cortado/);
+  doc("");
+  assert.equal((await get()).items[0].written_outside.text, null);
+  for (const bad of [{ title, fileContent: ["unreadable"] }, { title: title + "!", fileContent: "private" }, { title, fileContent: "", textFormattingNotSupported: true }, { title }]) {
+    fault("read_file_content", bad);
+    assert.equal((await get()).status, "unreachable");
+  }
+  assert.doesNotMatch(lines.join(" "), /lino|private|Lumbre/);
+  const attempts = [];
+  chat.before = name => attempts.push(name);
+  const file = { id: "1", title };
+  fault("search_files", { files: [{ ...file, title: title + " extra" }] });
+  assert.equal((await get()).status, "no_match");
+  fault("search_files", { files: [file, { ...file, id: "2" }] });
+  assert.equal((await get()).status, "several");
+  fault("search_files", { files: [file], nextPageToken: "again" });
+  assert.equal((await get()).status, "several");
+  let pages = 0;
+  chat.before = name => {
+    attempts.push(name);
+    if (name === "search_files") fault(name, ++pages === 1 ? { files: [file], nextPageToken: "second" }
+      : { files: [{ id: "2", title: title.toUpperCase() }] });
+  };
+  assert.equal((await get()).status, "several");
+  assert.equal(pages, 2);
+  chat.before = name => attempts.push(name);
+  fault("search_files", { files: [{ ...file, title: title + "\u200b" }] });
+  assert.equal((await get()).status, "unreachable");
+  assert.equal(attempts.includes("read_file_content"), false);
+  delete chat.faults.search_files;
+  await read(mine, "L'été");
+  assert.equal(chat.calls.at(-1)[2].query, "title = 'L\\'été'");
+  chat.tools[1].description += " changed";
+  assert.equal((await get()).status, "action_closed");
+});
+
+test("fixed sign-in words, exact matching and the outside text cannot be redefined", () => {
+  for (const change of [
+    (sign) => sign.fixed.state = "override", (sign) => sign.fixed.redirect_uri = "override", (sign) => sign.fixed.access_type = "online",
+    (_, op) => op.mcp.find.equals.field = "not a field", (_, op) => op.mcp.find.equals.argument = "pageToken",
+    (_, op) => op.mcp.read.document = "file[0]", (_, op) => op.mcp.read.say = {}, (_, op) => delete op.output.fields.text.outside,
+    (_, op) => op.output.fields.note.outside = true, (_, op) => op.output.maxItems = 2,
+  ]) {
+    const card = JSON.parse(readFileSync(DRIVE.PACKAGE + "/oiksys-modulo.json"));
+    change(card.servidor.mcp.sign_in, card.agent_operations[0]);
+    assert.throws(() => application(card));
+  }
+});
