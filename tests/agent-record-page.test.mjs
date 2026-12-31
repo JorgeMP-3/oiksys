@@ -26,9 +26,11 @@ async function day(t) {
   await old(randomUUID(), [["prepared", 29], ["approved", 28.9], ["unknown", 28.8]], { client: f.cafe });
   await old(randomUUID(), [["prepared", 53], ["discarded", 52]], { action: HANDED, receiver: f.adminId, client: f.cafe });
   await f.list(randomUUID(), [["prepared", now - 54 * HOUR], ["approved", now - 53.5 * HOUR]], [[f.books, "done", Array(4).fill("done")], [f.cafe, "stopped", ["done", "done", "unknown", "none"]]]);
-  await f.read(now - 28 * HOUR, [f.books, f.cafe]); await f.read(now - 27.5 * HOUR, [f.books, f.cafe]);
-  await f.db.run("INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, 'Claude Code', $3, '[]', $4)", [f.memberId, f.mine.id, f.cafe, now - 27 * HOUR]);
-  await f.read(now - 30 * HOUR, [f.cafe], { person: f.adminId, connection: codex, program: "Codex" });
+  // At noon of yesterday, so that they are of one day at whatever hour this runs.
+  const noon = new Date(now); noon.setDate(noon.getDate() - 1); noon.setHours(12, 0, 0, 0);
+  await f.read(+noon - HOUR, [f.books, f.cafe]); await f.read(+noon - HOUR / 2, [f.books, f.cafe]);
+  await f.db.run("INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, 'Claude Code', $3, '[]', $4)", [f.memberId, f.mine.id, f.cafe, +noon]);
+  await f.read(+noon - 3 * HOUR, [f.cafe], { person: f.adminId, connection: codex, program: "Codex" });
   await f.set([grant(f.adminId, "*", "leer", "context"), grant(f.memberId, "*", "leer", "context")]);
   return { ...f, codex };
 }

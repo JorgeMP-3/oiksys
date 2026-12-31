@@ -67,8 +67,7 @@ test("each one has what their agent did with what is only theirs, and nobody els
   assert.equal((await member.api("/api/bff/v1/agents/" + mine.id, "DELETE")).status, 200);
   const { version } = (await owner.api("/api/admin/permisos")).body;
   assert.equal((await owner.api("/api/admin/permisos", "PUT", { version, changes: ["leer", "escribir"].map((action) => ({ kind: "persona", user_id: member.id, app: "canales", action, clients: null })) })).status, 200);
-  const later = (await f.own()).personal;
-  assert.deepEqual([later.asked, later.changes.total, later.changes.lines.map((one) => one.state)], [personal.asked, 5, ["withdrawn", "unknown", "discarded", "refused", "done"]]);
+  assert.deepEqual((await f.own()).personal, personal);
 });
 
 test("what is of a client, or of a program that is not installed, is never taken for something personal", () => {
