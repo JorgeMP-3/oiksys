@@ -270,26 +270,26 @@ test("two copies of the publication cannot replace each other's draft and a clon
   const commit = inside("rev-parse", "main"), plan = path.join(dir, "published.json");
   writeFileSync(plan, JSON.stringify({ schema_version: "oiksys-edit.v1", name, repository: host.repositories.get(name).id,
     published: { version: "0.1.0", commit }, reviewed: createHash("sha256").update(JSON.stringify(commit)).digest("hex") }));
-  const nora = path.join(dir, "nora"), ana = path.join(dir, "ana"), other = path.join(dir, "other");
+  const first = path.join(dir, "first"), second = path.join(dir, "second"), other = path.join(dir, "other");
   const save = async copy => {
-    const first = await devkit("guardar", copy);
-    return first.said.includes("--confirmar") ? devkit("guardar", copy, "--confirmar", confirmation(first)) : first;
+    const asked = await devkit("guardar", copy);
+    return asked.said.includes("--confirmar") ? devkit("guardar", copy, "--confirmar", confirmation(asked)) : asked;
   };
-  for (const folder of [nora, ana]) assert.equal((await devkit("continuar", plan, folder)).status, 0);
+  for (const folder of [first, second]) assert.equal((await devkit("continuar", plan, folder)).status, 0);
   const source = folder => path.join(folder, "src/es.ts");
-  writeFileSync(source(nora), "// Nora's week");
-  writeFileSync(source(ana), "// Ana's lines");
-  assert.equal((await save(nora)).status, 0);
-  const stopped = await save(ana);
+  writeFileSync(source(first), "// Nora's week");
+  writeFileSync(source(second), "// Ana's lines");
+  assert.equal((await save(first)).status, 0);
+  const stopped = await save(second);
   assert.equal(stopped.status, 1, stopped.said);
   assert.match(stopped.said, /otro borrador/);
-  assert.equal(readFileSync(source(ana), "utf8"), "// Ana's lines");
+  assert.equal(readFileSync(source(second), "utf8"), "// Ana's lines");
   const cloned = spawn("git", ["clone", "-q", "--single-branch", "--branch", "draft", host.address + "/" + name + ".git", other]);
   assert.equal(await new Promise(resolve => cloned.on("close", resolve)), 0);
   assert.equal(readFileSync(source(other), "utf8"), "// Nora's week");
   writeFileSync(source(other), "// Nora on another computer");
   assert.equal((await save(other)).status, 0);
-  assert.match((await save(nora)).said, /otro borrador/);
+  assert.match((await save(first)).said, /otro borrador/);
   assert.equal(inside("show", "draft:src/es.ts"), "// Nora on another computer");
   assert.equal(inside("rev-parse", "main"), commit);
 });
