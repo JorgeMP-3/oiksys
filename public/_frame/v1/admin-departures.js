@@ -33,6 +33,8 @@ export function departurePanel({ admin, read, send, redraw, leads, leaving }) {
     if (round !== reading) return;
     data = answer?.schema_version === "oiksys.departures.v1" ? answer : null;
     if (data) data.projects ??= [];
+    const exit = data?.departures.find(one => one.programs.some(pending)), who = exit && admin.one(exit.user_id)?.name;
+    for (const note of document.querySelectorAll("[data-ok-departure-update]")) note.textContent = who ? T.frame.departure(who, exit.programs.filter(pending).length) : "";
     redraw();
     if (!look || !data) return;
     const jobs = data.departures.flatMap(exit => exit.programs.filter(one => pending(one) && one.kind === "connected").map(one => ({ key: exit.event, due: one.due, job: { action: "check", event: exit.event, program: one.id } })));
@@ -117,6 +119,8 @@ export function departurePanel({ admin, read, send, redraw, leads, leaving }) {
     const save = event => {
       event.preventDefault();
       const values = Object.fromEntries([...new FormData(event.currentTarget)].map(([key, text]) => [key, text.trim()]));
+      const original = data?.programs.find(one => one.id === app.id);
+      if (original?.responsible_id && values.responsible === original.responsible) values.responsible_id = original.responsible_id;
       write({ ...values, action: "save", id: app.id, version: app.version });
     };
     return keyed(app, html`<form class="adm-program" @submit=${save}>
@@ -215,5 +219,6 @@ export function departurePanel({ admin, read, send, redraw, leads, leaving }) {
     const held = marks.held(), last = held ?? marks.last();
     return held || last?.kind === "sending" ? doneLine({ done: { title: last.title }, name: D.marking, undo: held ? marks.undo : undefined, dismiss: marks.flush }) : null;
   }
-  return { update, list, person, warningBefore, kind, marking };
+  // «Aplicaciones» draws the programs from the same reading, and asks for it again after it saves.
+  return { update, list, person, warningBefore, kind, marking, current: () => data, reload: load };
 }

@@ -314,3 +314,22 @@ test("the two new tabs only show their own topics and settings keeps both", asyn
     assert.equal(admin.one("factor")?.id, view === "settings" ? "factor" : undefined);
   }
 });
+
+test("a double press only asks once to stop the selected program, and the answer decides", async () => {
+  let release;
+  const key = "agent_program.example", config = { version: 3, settings: [{ key, value: true, group: "agent_programs" }] };
+  const { admin, server } = page({ more: { "/api/admin/config": () => structuredClone(config) } });
+  await admin.start();
+  server.wait = new Promise(resolve => { release = resolve; });
+  const first = admin.switchSetting("programs", key, false, 3);
+  await admin.switchSetting("programs", key, false, 3);
+  assert.equal(admin.state().config.settings[0].value, true);
+  assert.equal(admin.state().done, null);
+  config.settings[0].value = false;
+  config.version++;
+  release();
+  await first;
+  assert.equal(admin.state().config.settings[0].value, false);
+  await admin.switchSetting("programs", key, false, 3);
+  assert.deepEqual(server.writes, [["PUT", "/api/admin/config", { version: 3, values: { [key]: false } }]]);
+});

@@ -8,7 +8,7 @@ import { mayPropose, version } from "./app-reads.mjs";
 import { claimed } from "./characters.mjs";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
 import T from "./es.mjs";
-import { letterNow, repeatOf, WRITE } from "./first-letter.mjs";
+import { contactsLike, letterNow, repeatOf, WRITE } from "./first-letter.mjs";
 import { LETTERS, questionOf, REPLY } from "./mail-reply.mjs";
 import { corrected, ownWords, sealed, textOf, titleOf } from "./own-words.mjs";
 import { personalOf, wordsOf } from "./personal-change.mjs";
@@ -22,6 +22,8 @@ const DAY = 86_400_000, WEEK = 7 * DAY;
 // How many can wait for the same person, and how many can be prepared in a day: of all their agents, and of each one. A whole morning of work fits, and an
 // agent gone mad does not fill Inicio. What a program refuses says something of what is there, so of that there are fewer (`refused`).
 const LIMITS = { waiting: 15, day: 80, refused: 20, connectionWaiting: 10, connectionDay: 40, connectionRefused: 10 };
+// How many of the contacts that a name could be of are told, to ask which one.
+const WHICH = 5, asWhich = found => (found.length ? { contacts: found.slice(0, WHICH).map(({ name, client }) => ({ name, client })), ...(found.length > WHICH ? { more: found.length - WHICH } : {}) } : {});
 // How long a part belongs to the request that is asking for it, and how long the answer is waited for.
 const LEASE = 30_000, ANSWER = 13_000;
 // How often it is looked at whether the company has turned the program on again.
@@ -333,6 +335,11 @@ export class Proposals {
     if (waits.length >= LIMITS.waiting) fail(429, "proposal_limit", { reason: "waiting", waiting: waits.length });
   }
 
+  /** What an agent is told of who could be meant is written down where everything that it is given of a client is. */
+  async #named(tx, given, found) {
+    for (const [client, all] of Map.groupBy(found.slice(0, WHICH), one => one.client_id)) await this.context.record(tx, given.person_id, given, client, all.map(({ id, version: which }) => ({ id, version: which })));
+  }
+
   async prepare(given) {
     const op = this.reads.actions.get(given.operation), person = given.person_id, personal = personalOf(op);
     if (!op) hidden();
@@ -378,14 +385,18 @@ export class Proposals {
         digest = version([op.id, unordered(input)]);
         await this.withinLimit(tx, given, active, digest);
       });
+      // Who a contact is goes with «Lo que sabemos»: an agent without it is told that there are two, and of one whose name is only like that, nothing.
+      const known = writer.areas.context !== "none";
       if (who?.why) {
+        const reason = who.why === "perhaps" && !known ? "no_contact" : who.why, found = known && who.found || [];
         // Written down before it is answered. A name of nobody is a guess, and the answer that there are two says something of what there is.
         await this.db.tx(async tx => {
           await this.permissions.lock(tx);
-          if (who.why === "no_contact") await this.#guess(tx, given, 1);
-          else await this.record(tx, { ...given, id, program: given.program, operation: op.id }, "not_prepared", null, who.why);
+          if (reason === "no_contact") await this.#guess(tx, given, 1);
+          else await this.record(tx, { ...given, id, program: given.program, operation: op.id }, "not_prepared", null, reason);
+          await this.#named(tx, given, found);
         });
-        fail(409, "refused", { reason: who.why });
+        fail(409, "refused", { reason, ...asWhich(found) });
       }
       const kept = [...named.values()].map(({ id, project, does }) => ({ id, project, does })).sort((a, b) => a.id.localeCompare(b.id));
       // For a name of nobody the same is looked at too, of whoever asks: the time of the answer does not tell it from a colleague.
@@ -414,8 +425,15 @@ export class Proposals {
         throw error;
       });
       if (!answer) {
-        await this.db.tx(async tx => { await this.permissions.lock(tx); await this.#guess(tx, given, between ? 1 : nobody); });
-        if (between) fail(409, "refused", { reason: "not_linked" });
+        // «Escríbele a Inés» may be a contact of a client. It is the same whether that name is of somebody here or not, so nothing is learnt of the company.
+        const found = await this.db.tx(async tx => {
+          await this.permissions.lock(tx);
+          await this.#guess(tx, given, between ? 1 : nobody);
+          const all = between && known ? await contactsLike(tx, this.permissions, person, personal.names(input)) : [];
+          await this.#named(tx, given, all);
+          return all;
+        });
+        if (between) fail(409, "refused", { reason: "not_linked", ...asWhich(found) });
         // Everything else has been looked at and is right, the client too: only the name of a person is of nobody, and why is not said.
         fail(404, "not_found", { reason: "no_person" });
       }

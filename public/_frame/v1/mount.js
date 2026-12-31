@@ -99,7 +99,7 @@ async function mount() {
 }
 
 // What the server writes in the menu of somebody, wherever it is, without the content, which is of the module.
-const WRITTEN = [".ok-topnav", ".ok-topbar-now", ".ok-bar", ".ok-who.is-bar > summary", ".ok-who.is-bar .ok-who-menu > ul", ".ok-who.is-top > summary"];
+const WRITTEN = [".ok-topnav", ".ok-topbar-now", ".ok-who.is-bar", ".ok-who.is-top", ".ok-topbar-me .ok-agent-menu", ".ok-crown .ok-agent-menu"];
 const mine = () => (data.catalogue ?? []).some((group) => group.items.some((item) => item.id === document.body.dataset.okCurrent));
 /**
  * Somebody comes back, and it is still theirs: the menu they have now, in its place. What they were writing in the module stays.
@@ -110,6 +110,7 @@ async function back() {
   if (!page || !changed(page)) return;
   const had = mine();
   for (const place of WRITTEN) document.querySelector(place)?.replaceChildren(...page.querySelector(place)?.childNodes ?? []);
+  document.dispatchEvent(new Event("oiksys:theme"));
   adopt(page);
   if (had && !mine()) location.reload();
 }

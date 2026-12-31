@@ -62,7 +62,7 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
     const account = { provider: provider.id, address, signed };
     await inTurn(turnOf(account), async () => {
       const theirs = keep.connections().filter((one) => (address ? isSame(one, account) : one.provider === provider.id));
-      if (!theirs.length && !comes(account)) await provider.page.end({ key, signal: AbortSignal.timeout(wait.connect) }); else if (!address) keep.leave({ person: who, address: asks }, "not_kept");
+      if (!theirs.length && !comes(account)) await provider.page.end({ key, signal: AbortSignal.timeout(wait.connect) }); else if (!address) keep.leave({ person: who, address: asks, provider: provider.id }, "not_kept");
     });
   }
 
