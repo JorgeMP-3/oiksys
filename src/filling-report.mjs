@@ -17,7 +17,7 @@ export function reporter({ roles, files }) {
     const needed = COLUMNS[list], columns = and(Object.values(needed).map(([name]) => name));
     const say = T.problems[code], text = typeof say === "string" ? say : code === "column" || code === "no_headings" ? say(quoted(word), columns) : code.startsWith("role") ? say(quoted(word), allowed)
       : code === "client" ? say(quoted(word), other && quoted(other)) : say(quoted(word), of, other && quoted(other));
-    return `  ${plain(files[list])}, ${T.line(line)}: ${text}.`;
+    return `  ${plain(files[list])}, ${T.line(line)}: ${text}${text.endsWith("?") ? "" : "."}`;
   }
   const sees = ({ role, scope, byRole }) => role === "client" ? T.guest : scope === "*" ? T.seesAll : scope.length ? T.sees(scope.map((one) => plain(one.name)))
     : byRole === "*" ? T.seesRole(T.scope.all) : byRole?.length ? T.seesRole(T.scope.some(byRole.map(plain))) : T.seesNone;
@@ -38,12 +38,12 @@ export function reporter({ roles, files }) {
     /** Everything that would happen, line by line. */
     plan(plan) {
       const parts = plan.given.map((list) => {
-        const fresh = plan[list].filter((one) => !one.there), there = plan[list].filter((one) => one.there), bad = plan.wrong.filter((one) => one.list === list);
-        const lines = [...block(fresh.length && T.creates[list](fresh.length), fresh.map((one) => at(one.line, lineOf[list](one).filter(Boolean).join(" · ")))), ...block(T.there(there.length), there.map((one) => at(one.line, thereOf(list, one)))),
-          ...block(T.wrong(bad.length), bad.map(wrong))];
-        return [`${T.titles[list]} · ${plain(files[list])}`, ...(fresh.length || bad.length ? [] : [T.none[list]]), ...lines].join("\n");
+        const fresh = plan[list].filter((one) => !one.there), there = plan[list].filter((one) => one.there), bad = plan.wrong.some((one) => one.list === list);
+        const lines = [...block(fresh.length && T.creates[list](fresh.length), fresh.map((one) => at(one.line, lineOf[list](one).filter(Boolean).join(" · ")))), ...block(T.there(there.length), there.map((one) => at(one.line, thereOf(list, one))))];
+        return [`${T.titles[list]} · ${plain(files[list])}`, ...(fresh.length || bad ? [] : [T.none[list]]), ...lines].join("\n");
       });
-      return [...parts, ...(toDecide(plan) ? [T.decide] : [])].join("\n\n");
+      // What is wrong goes together and last: it is what has to be read, and a long list would leave it above.
+      return [...parts, ...(toDecide(plan) ? [T.decide] : []), ...(plan.wrong.length ? [[T.wrong(plan.wrong.length), ...plan.wrong.map(wrong)].join("\n")] : [])].join("\n\n");
     },
     done: (plan, waiting) => { const [clients, people] = counts(plan); return [clients && T.created.clients(clients), people && T.created.people(people), waiting && T.next(waiting), T.forget].filter(Boolean).join("\n"); },
     waiting: (rows) => [T.invite.who(rows.length), ...rows.map((row) => `  ${plain(row.name)} · ${row.email}`), "", T.invite.note].join("\n"),

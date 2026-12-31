@@ -4,11 +4,16 @@ import { bare } from "./characters.mjs";
 
 export const LIST_BYTES = 1_000_000, LIST_ROWS = 1000;
 
-/** The text of the file, or null when it is no text: the book of a spreadsheet, saved as it is. */
+// Letters and signs of UTF-8. In the letters of Windows they would be «Ã³» or «â€™», which nobody writes.
+const TWO_WAYS = /((?:\xc3[\x80-\xbf]|\xc2[\xa0-\xbf]|\xe2\x80[\x80-\xbf])+)/;
+/**
+ * The text of the file, or null when it is no text: the book of a spreadsheet, saved as it is. Whoever corrects on the server one that a
+ * spreadsheet wrote leaves both ways of writing the letters in it.
+ */
 function decoded(bytes) {
   if (bytes.includes(0)) return null;
   try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
-  catch { return new TextDecoder("windows-1252").decode(bytes); }
+  catch { return Buffer.from(bytes).toString("latin1").split(TWO_WAYS).map((part, at) => new TextDecoder(at % 2 ? "utf-8" : "windows-1252").decode(Buffer.from(part, "latin1"))).join(""); }
 }
 
 /** The cells of each row. An open quote takes the rest of the file, so it is told apart: `open`, the row where it begins. */

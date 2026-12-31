@@ -15,6 +15,10 @@ test("the same list gives the same rows with semicolons, commas or tabs, and in 
   const old = { "Ó": 0xd3, "ñ": 0xf1, "é": 0xe9, "’": 0x92, "€": 0x80 };
   assert.deepEqual(values(Buffer.from([...text(";")].map((sign) => old[sign] ?? sign.charCodeAt(0)))), rows);
   assert.deepEqual(values(text(";").replaceAll("\r\n", "\r")), rows, "an old Mac");
+  // Whoever corrects that file on the server writes the new letters in the other way, also inside a line of the old ones.
+  const windows = (words) => Buffer.from([...words].map((sign) => old[sign] ?? sign.charCodeAt(0)));
+  assert.deepEqual(values(Buffer.concat([windows("Cliente;Teléfono\r\nÓptica Pe"), Buffer.from("ña y Bar «Olé»"), windows(";1\r\nCafÉ»;2\r\n"), Buffer.from("L’Olla €;\n").subarray(0, 8), windows(" €;\r\n")])),
+    [[2, "Óptica Peña y Bar «Olé»", "1"], [3, "CafÉ»", "2"], [4, "L’Olla €", ""]]);
 });
 
 test("a cell with quotes keeps what is inside, and an empty row counts for the number of the others", () => {
