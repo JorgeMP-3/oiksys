@@ -418,7 +418,8 @@ code, input[autocomplete="one-time-code"], input[name="code"] { font-family: "Je
     .ok-by { margin-top: 18px; }
     .ok-intro, form > ak-empty-state { margin-top: 28px; }
     .ok-ways b { padding: 14px 12px; }
-    fieldset .pf-c-button.pf-m-block:is(button, a), form a.ok-other:not([href*="way=codes"]) { width: 100%; }
+    fieldset .pf-c-button.pf-m-block:is(button, a) { width: 100%; }
+    form a.ok-other:not([href*="way=codes"]) { width: calc(100% - 2 * var(--ok-pad)); }
     fieldset button.pf-c-button::after { display: none; }
   }
 }
