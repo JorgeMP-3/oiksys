@@ -470,7 +470,7 @@ def test_a_message_in_a_program_waits_for_its_person_and_its_place_does_not_come
     result = call()['structuredContent']
     assert set(result) == {'result', 'things', 'message'} and 'Nothing sent' in result['message'] and 'Inicio' in result['message'] and 'outside' not in str(result)
     for reason, said in (('no_match', 'may not exist or not be theirs'), ('several', 'whole name'), ('not_connected', 'has not connected'), ('reconnect', 'connect it again'),
-                         ('not_ready', 'Whoever administers'), ('not_linked', 'without guessing which'), ('sender_name', 'who it is from'), ('action_closed', '«Programas para agentes»'), ('unreachable', 'could not be looked at')):
+                         ('not_ready', 'Whoever administers'), ('not_linked', 'no list of reasons'), ('sender_name', 'who it is from'), ('action_closed', '«Programas para agentes»'), ('unreachable', 'could not be looked at')):
         answers.append(httpx.Response(409, json={'error': {'code': 'refused'}, 'reason': reason}))
         refused = call()
         assert refused['isError'] and 'No change prepared' in refused['content'][0]['text'] and said in refused['content'][0]['text']
@@ -626,7 +626,7 @@ def test_whoever_a_name_could_be_is_asked_with_their_client(client, ask, monkeyp
         result['contacts'] = wrong
         assert prepare()['isError'], wrong
     # A portal of before, and an agent that may not know who they are.
-    for reason, said in (('several', 'More than one contact'), ('no_contact', 'No contact with an address'), ('not_linked', 'nobody of the company has that name')):
+    for reason, said in (('several', 'More than one contact'), ('no_contact', 'No contact with an address'), ('not_linked', 'offer in that same answer what does work: with ask_area')):
         result.update(reason=reason, contacts=[])
         refused = prepare()
         assert refused['isError'] and said in refused['content'][0]['text']
