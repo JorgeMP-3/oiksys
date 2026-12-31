@@ -199,7 +199,9 @@ export default catalogue({
       title: "{name} no disponible · {marca}",
       heading: "{name} no está disponible ahora",
       text: ["No responde o se está actualizando. El resto de {marca} sigue funcionando con normalidad.", "Suele volver en unos minutos."],
+      // [before the link, the link, after it]: with Incidencias, or in Ayuda, where every company tells a problem
       issues: ["Si sigue igual, ", "avísalo en Incidencias", "."],
+      tell: ["Si sigue igual, ", "cuenta el problema", "."],
       retry: "Reintentar",
     },
     denied: {
