@@ -18,7 +18,7 @@ test("a navigation to what does not exist gets the page «no encontrado»; every
     // The frame's look with no rail, the product's mark, what happened, what to do and the way back.
     assert.match(html, /<body class="ok">\n<main class="ok-outside">/, path);
     assert.match(html, /<h1 class="ok-outside-title">Esta página no existe<\/h1>/);
-    assert.match(html, /<p>Vuelve a Inicio y entra desde el menú\.<\/p>\n<a class="ok-btn is-primary" href="\/">Ir a Inicio<\/a>/);
+    assert.match(html, /<p>Vuelve a Inicio\.<\/p>\n<a class="ok-btn is-primary" href="\/">Ir a Inicio<\/a>/);
     assert.match(html, /<title>No encontrado · OikSys<\/title>/);
     assert.doesNotMatch(html, /data-ok-menu|ok-rail|\sstyle=|<style|\son[a-z]+=|\{marca\}/i, path);
     assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js"]);
