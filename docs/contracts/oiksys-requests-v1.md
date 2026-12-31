@@ -89,7 +89,7 @@ person, what the agent knows of a client that the other area cannot see. So **wh
 its person sends it.** The portal does it, and not the words of the tools.
 
 - **It is of its person alone.** To everybody else, an owner who may delete any request included, it is one that does not exist, in every route and in every count.
-- **Its person finds it in «Te toca»** of Inicio, with its exact words, the client, the area and who of it would read it now. They send it as it is, send it with other words or to
+- **Its person finds it in Inicio**, with its exact words, the client, the area and who of it would read it now. They send it as it is, send it with other words or to
   another area, or throw it away. **Sending it is asking it by hand** with its `<id>`: `PUT /requests/<id>`, with everything that asking looks at. Throwing it away is
   `DELETE /requests/<id>` with `{"state": "prepared"}`, which takes only one that still waits: if it was sent meanwhile, in another tab, it stays and the page says so.
 - **What goes is what was on the screen,** because the page sends the words and the area. While it waits nothing changes it: an agent that has something else to say prepares another one.
@@ -363,18 +363,18 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
   Administración, and the others, whom to ask. What was already half written can still be opened. If it cannot be read, the button stays.
 - **A page that stays open finds the answer by itself.** While a question of theirs waits, what they asked is read again every 30 seconds, not
   with the tab out of sight nor with a form open. When it could not be read, what is on the screen stays.
-- **It is answered in «Te toca»** of [Inicio](oiksys-work-v1.md), by whoever has `your_turn`. The question opens in a panel of its own, which
+- **It is answered in** [Inicio](oiksys-work-v1.md), by whoever has `your_turn`. The question opens in a panel of its own, which
   first shows what was said and what is already written. Writing the answer and approving it are two steps, also for the same person: the button
   «Aprobar», or «Guardarla y terminar» once there was a conversation, comes after the exact text, the client, how many people may read it and what is already written. When there is more than one way to
   approve, none is chosen beforehand. The title that the form suggests is the question, and it loses its marks only when it names
   what is asked («Cómo pagan»): in any other case it could say the opposite of the answer.
-- **A question that their agent prepared is sent from «Te toca» too,** in a panel of its own with «Enviar», «Cambiar» and «Descartar». What is half corrected stays in that tab, and what «Enviar» sends from the panel
+- **A question that their agent prepared is sent from Inicio too,** in a panel of its own with «Enviar», «Cambiar» and «Descartar». What is half corrected stays in that tab, and what «Enviar» sends from the panel
   is what the panel says. If it was sent or thrown away from another place, the page says that it does not wait any more.
 - **The conversation has no page of its own.** It is read and written where its question is: in that panel, for the two sides, and in the page of the client, before what is known, because what is agreed ends there. The
   area sees there also the ones that wait for who asked. The first one that waits for them is open, and of the others there is the last thing said.
 - **It says whose turn it is, in words:** «Te toca a ti» or «Le toca a …». People are called by their first name, unless two of that conversation have the same one.
 - **What an agent prepared is read as it will go,** with «Solo la ves tú», and its button says to whom it is sent. To change its words, the box opens with them.
-- **Whoever asked finds in «Te toca» what they are asked back,** under their own question, and it leaves when they write or press «Visto». The area has it again. «Visto» is the first button when nothing is asked of them.
+- **Whoever asked finds in Inicio what they are asked back,** under their own question, and it leaves when they write or press «Visto». The area has it again. «Visto» is the first button when nothing is asked of them.
 - **It ends from the reply that answers it.** Under the last thing that the area said is «Esto lo contesta: guardarlo y terminar», which opens the answer with those words, to be corrected and approved as always.
 - **What was said is folded under the text that was kept,** in the page of the client, for whoever asked and for seven days, which is when they are told of the answer. For whoever answered it is not there: no list says which text came from which question to them.
 - **Whoever asked is told in «Avisos»,** for seven days since it was answered. That it has been read is noted in that browser only, so
@@ -417,7 +417,7 @@ It is the level `write` of the area [`context`](oiksys-mcp-connect-v1.md#areas),
 connected,** and the page says what it does: prepare questions for another area, tell it that something is missing, and draft answers, without sending a question, approving,
 changing or deleting anything. Telling it that something is missing is [preparing a message](#the-conversation), and it was in those words before it existed, so nobody is asked again. Since 30 December 2026 it also covers
 [proposing what is worth knowing of a client](oiksys-proposed-texts-v1.md#what-the-agent-gets), which keeps nothing without the yes of its person, and the page says so. The page also says
-what leaves: **no question goes out by itself. It waits in «Te toca», and the person sends it, in their name, to the people of that area who may answer about that client.** With these words
+what leaves: **no question goes out by itself. It waits in Inicio, and the person sends it, in their name, to the people of that area who may answer about that client.** With these words
 `consent_version` is `3`. With `2`, the agent sent them itself, as it wrote them. **Whoever accepted `2` does not accept again:** the same connection can do less than they allowed.
 
 - **The agent does not ask for permission in the conversation before it prepares one,** because the yes is in the portal, with the exact words in front. It says to its person what it has
@@ -509,13 +509,13 @@ Four tools of the connector. Each answer has a `result` and a `message` in Engli
 
 | `result` | What the agent hears |
 |---|---|
-| `prepared` | It has not been sent, and nobody else knows of it. Only its person sends it, in «Te toca» of the portal. The agent says the exact words, the client and the area, does not say that it has asked, and does not prepare it again in other words |
+| `prepared` | It has not been sent, and nobody else knows of it. Only its person sends it, in «Inicio» of the portal. The agent says the exact words, the client and the area, does not say that it has asked, and does not prepare it again in other words |
 | `asked` | The person had sent it already with these same words, and it waits for that area. The answer does not come in this conversation: it will be in what is known of the client |
 | `which_area` | Nothing was prepared. `areas` has the ones that can answer about that client, and if there is only one it says that it is the one to ask. The same if the one it said cannot |
 | `nobody_can_answer` | Nothing was prepared, because no area can answer about that client now. Whoever administers gives those permissions |
 | `already_waiting` | Nothing was prepared. `requests` has the questions of this person to that area about that client that have no answer, and which of them they still have to send: if one is the same, say so; if not, `another_matter` |
 | `requests`, `no_requests` | The lists. What the agent prepared and is in none, its person threw away, and it is not prepared again unless they say so. The words of each question are read one at a time |
-| `message_prepared` | It has not been sent, and nobody else knows of it. Only its person sends it, in «Te toca» of the portal. The agent says the exact words, does not say that it has answered, and does not wait for a reply: it comes when somebody writes it |
+| `message_prepared` | It has not been sent, and nobody else knows of it. Only its person sends it, in «Inicio» of the portal. The agent says the exact words, does not say that it has answered, and does not wait for a reply: it comes when somebody writes it |
 | `message_waiting` | Nothing was prepared: there is another message there that its person has not sent. `message` has it. Its person decides whether it takes its place |
 | `conversation_over` | Nothing was prepared: the question is answered, was never sent, or has the most messages that it can have. The message says which |
 | `request` | One request, with what was said and whose turn it is, its draft for whoever may see it, or its answer with who confirmed it and when. If nobody can write an answer now, it says so. If the text that answered was deleted or changed since, it says that |
@@ -613,7 +613,7 @@ What an agent may do, in `tests/requests-agent.test.mjs`, the same way, and the 
   one rule, in the context. For assignments and problems, `kind` is already there; a due date would be one more column.
 - **Going on with a question that was answered.** Whoever asked, or their agent, asks again `about` that text.
 - **Ending a conversation with nothing to keep.** Who asked can withdraw the question, which erases it. If nothing of what is asked is ever worth keeping, it was for the program where the company chats.
-- **Files, notices outside OikSys and agents that write by themselves.** A person finds what waits for them in «Te toca», or their agent tells them the next time that they use it.
+- **Files, notices outside OikSys and agents that write by themselves.** A person finds what waits for them in Inicio, or their agent tells them the next time that they use it.
 - **Telling whoever asked that their answer came.** Their agent finds it when it is asked about that client, or with `my_requests`.
 - **A limit for who does it by hand.** Nothing stops a person from asking a thousand in the portal.
 - **Closing a question that nobody waits for any more,** because who asked left the company: it stays until it is answered, or an
