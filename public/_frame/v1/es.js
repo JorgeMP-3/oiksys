@@ -94,6 +94,7 @@ export default catalogue({
       ["{posts}", "El menú de cada puesto y lo que puede abrir, para consultarlo."],
       ["{plane}", "Si tu cuenta está conectada y, si no, el botón para conectarla."],
       ["{agent}", "Cómo conectar tu Claude o tu ChatGPT con tu cuenta, los que tienes conectados, lo que se instala para tu puesto y, si lo tienes, el permiso de WhatsApp."],
+      ["{record}", "Si has conectado alguno, qué clientes ha consultado, qué ha pedido cambiar y cómo acabó. Quien administra ve esto mismo."],
       ["{keys}", "Si tu empresa las usa, para probar una herramienta tuya con tus datos."],
       ["{secondFactor}", "Si entras con tu cuenta de {marca}, el enlace para añadir o quitar tu app de códigos o tu llave de acceso."],
       ["{stored}", "Lo que tienes guardado, y cómo borrarlo."],
