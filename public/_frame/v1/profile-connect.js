@@ -44,6 +44,13 @@ export function connections({ profile, about, draw }) {
   }
   return {
     title: d.select,
+    finish() {
+      const shown = Boolean(choice);
+      choice = null;
+      copied = false;
+      program = Object.keys(LINES)[0];
+      return shown;
+    },
     view(address, problem, another) {
       return html`<div class="ok-connect">
         ${another ? html`<h3>${d.other}</h3>` : nothing}

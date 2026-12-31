@@ -85,7 +85,7 @@
 .ok-work .ok-profile-sign .ok-ic { width: 70%; height: 70%; stroke-width: 1.8; }
 
 /* One pair of groups per connection. Keep room for the label and the group button when the last permission changes. */
-.ok-lets { padding: 2.75rem var(--pad) 1.125rem; }
+.ok-lets { scroll-margin-top: var(--top); padding: 2.75rem var(--pad) 1.125rem; }
 .ok-lets > header { margin-bottom: 0.875rem; }
 .ok-lets > header p { margin-top: 0.5rem; }
 .ok-let { border-top: 1px solid var(--ok-line); }

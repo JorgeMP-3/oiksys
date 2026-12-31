@@ -178,7 +178,7 @@ test("the agent that somebody has just connected is said when they come back, an
   assert.deepEqual(profile.state().problem, { action: "look", kind: "notYet" });
   all[DOOR] = door([AGENT]);
   await profile.readAgents();
-  assert.deepEqual([profile.state().problem, profile.state().done], [null, { action: "arrived", title: "Codex" }]);
+  assert.deepEqual([profile.state().problem, profile.state().done], [null, { action: "arrived", agent: AGENT.id, title: "Codex" }]);
 });
 
 test("an agent has ended when the server says so, and when nobody knows only the list says it", async () => {

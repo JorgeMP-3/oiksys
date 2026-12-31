@@ -104,7 +104,7 @@ export function grantView(profile, redraw) {
       && Object.entries(one.areas).every(([area, level]) => ["mcp", "context"].includes(area) || level === "none");
     const toRead = rows.filter(row => !row.proposal).sort((a, b) => apart(a) - apart(b)), toPrepare = rows.filter(row => row.proposal);
     return html`<section class="ok-lets" data-key=${one.id}>
-      <header><h3>${d.heading}${several ? " · " + quoted(one.program) : ""}</h3>
+      <header><h3 tabindex="-1">${d.heading}${several ? " · " + quoted(one.program) : ""}</h3>
         <p>${usual ? d.summary : mayDo(one, may)}</p>
         ${several ? html`<p>${d.since(when(one.since))}. ${one.used === null ? d.never : d.used(when(one.used))}.</p>` : nothing}
         ${one.goesTo ? html`<p>${d.from(one.goesTo)}</p>` : nothing}

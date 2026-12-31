@@ -69,7 +69,7 @@ export function createProfile({ read, send, session, address, about, data = {} }
     set({ agents: now.kind === "hidden" ? { kind: "off" } : now });
     if (now.kind !== "ready") return;
     if (doubt) return set({ doubt: null, ...(there(doubt.id) ? { problem: { action: "end", kind: "still", title: doubt.program } } : { problem: null, done: { action: "end", title: doubt.program } }) });
-    if (fresh.length) set({ problem: null, done: { action: "arrived", title: fresh.map((one) => one.program).join(", ") } });
+    if (fresh.length) set({ problem: null, done: { action: "arrived", agent: fresh[0].id, title: fresh.map((one) => one.program).join(", ") } });
     else if (asked) set({ problem: { action: "look", kind: "notYet" } });
   }
   /** What they have read is in the portal: it is there also when the agents do not answer, and with their door closed again. */

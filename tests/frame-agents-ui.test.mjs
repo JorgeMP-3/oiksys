@@ -97,6 +97,15 @@ for (const { name, launch, context } of browsers()) {
       await done.filter({ hasText: "Agente conectado" }).filter({ hasText: "Codex" }).waitFor();
       assert.match(await part.innerText(), /Todavía no ha entrado/);
       assert.equal(await button(/^Desconectar Codex/).count(), 1);
+      assert.ok(await part.locator("h2").evaluate(title => title === document.activeElement));
+      await part.getByText("Conectar otro agente", { exact: true }).click();
+      await part.getByText("¿Qué otro programa usas?", { exact: true }).waitFor();
+      assert.equal(await part.locator(".ok-connect-steps").count(), 0);
+      await button("Ver la línea").click();
+      const second = await wire.connect(db, OWNER, { program: "Codex", created_at: now + 1, last_used_at: null });
+      await button("Ver si ya está conectado").click();
+      await page.waitForFunction(id => document.activeElement?.closest(".ok-lets")?.dataset.key === id, second.id);
+      assert.equal(await button(/^Desconectar Codex/).count(), 2);
     });
 
     open("disconnecting asks once and says what will happen, and it is done when the server has said so", async ({ page, go, look, part, done, button, confirm, back, sent }) => {

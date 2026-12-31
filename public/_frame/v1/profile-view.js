@@ -336,6 +336,7 @@ export function mountProfile(place, { profile, about, data, who, contact, role, 
     const side = open === "agente" ? null : open, agent = canConnect(state) || hasRecord(state);
     const held = !!(state.busy || state.problem || done || pending || localDone);
     const restore = !opens && (held || seen.held) && (grants.hold() ?? inHand(place, ".ok-let[open] .ok-grant, .ok-let summary, .ok-profile-lead"));
+    const arrived = done?.action === "arrived" && done !== seen.done && connect.finish();
     if (opens) Object.assign(ui, { post: null, role: null, copied: false });
     if (opens || state.busy || done) localDone = null;
     const action = done && (done.action === "post" && postOf(user(), state.profile).kind !== "waiting" ? r.kept : did[done.action]);
@@ -354,7 +355,16 @@ export function mountProfile(place, { profile, about, data, who, contact, role, 
       seen.agent = true;
     } else if (open !== "agente") seen.agent = false;
     if (focus && focus !== seen.focus && !open) place.querySelector(`[data-part="${focus.key}"]`)?.focus();
-    Object.assign(seen, { open, focus, held });
+    // After setup, take the person to the new connection's own permissions, even when two have the same name.
+    if (arrived && !side) {
+      const first = state.agents.connected.length === 1;
+      const target = place.querySelector(first ? ".ok-profile-agent" : `.ok-lets[data-key="${CSS.escape(done.agent)}"]`);
+      const more = target?.closest("details");
+      if (more) more.open = true;
+      target?.querySelector(first ? "h2" : "h3")?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "start" });
+    }
+    Object.assign(seen, { open, focus, held, done });
   }
   profile.subscribe(draw);
   document.addEventListener("oiksys:theme", draw);
