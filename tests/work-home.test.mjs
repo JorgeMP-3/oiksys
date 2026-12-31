@@ -167,9 +167,11 @@ for (const { name, wide, launch, context } of browsers()) {
       const own = page.locator(row(AGENT)), others = await page.locator(".ok-turn").count();
       let answer; const held = new Promise((done) => { answer = done; });
       await page.route("**/notices/*/read", async (route) => { await held; await route.continue(); }, { times: 1 });
+      assert.equal(await own.locator(".ok-turn-see .ok-agent").count(), 1);
       // Two quick presses on its row open it, and are not its «Visto».
       if (wide) { await own.locator(".ok-row-main").dblclick(); await act(page, "Visto").waitFor(); await page.waitForTimeout(300); assert.equal(await own.getAttribute("data-busy"), null); }
       await choose(page, AGENT);
+      await page.locator(".ok-lead-kind .ok-agent").waitFor();
       await act(page, "Visto").click();
       await page.waitForSelector(`${row(AGENT)}[data-busy]`, { state: "attached" });
       answer();

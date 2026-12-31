@@ -45,7 +45,7 @@ An address has nothing behind and is a name, not a number. Without a port, 993 a
 - **Nobody else reads the mailbox of a person,** and neither does whoever administers. They see the shared ones, and connect them.
 - The keys are files in `/var/lib/oiksys-keys/mail`, that no copy takes, with AES-256-GCM. The encryption key comes from the credential of the application. Each file is tied to the servers of its provider, its connection, mailbox and person: moved to another place, it does not open. Root of the server can open them. Its name is the id of the connection. The round of each hour deletes the ones of no connection, and leaves any file with another kind of name: it is of a later version.
 - The rest is in `/var/lib/oiksys/way-out/mail`, without a key: the three things, a record of who connected and ended what (400 days), and which keys may still work outside.
-- **The incoming letter is never copied.** Each question looks in the mailbox. There is no copy, no synchronisation and no notice: a mail wakes nobody.
+- **The incoming letter is never copied.** Each question looks in the mailbox. Of one that its person lets their agent [leave in their Inicio](oiksys-left-waiting-v1.md), the portal keeps who, when, the subject and how it begins, 240 characters at most, until «Hecho», seven days or the end of the mailbox. There is no copy, no synchronisation and no notice: a mail wakes nobody.
 
 A connection lasts one year. It ends before if its person disconnects it, loses the permission, leaves or has all their agents ended, and the reading of a shared one, in the last two cases. That is asked on every read, and by a round each hour. If the portal does not answer whole, nothing is deleted and nothing is read.
 
@@ -53,7 +53,7 @@ By IMAP a key opens everything. OikSys itself limits what the key is used for, a
 
 ## 3. A provider
 
-How one signs in is apart from what is read. A provider is `{id, name, servers, tie, accepted, key, limit, tidy, connect, open, send}` (`providers.mjs`):
+How one signs in is apart from what is read. A provider is `{id, name, web, servers, tie, accepted, key, limit, tidy, connect, open, send}` (`providers.mjs`):
 
 - `id` is `own` for `--outside`, the one of the list, or `at-` and the reading server of a `--mail`, with `_` before its port. No server name has a `_`, so two servers never give the same one, and with two equal ones the way out does not start. `was` is how it was written before, with a hyphen: what was connected or allowed with it goes on, unless that is now the id of another.
 
@@ -338,7 +338,7 @@ Before transmitting the message bytes, after the SMTP server invites DATA, the w
 
 ### Disconnecting
 
-**When a mailbox of a person is not connected any more, what an agent prepared from it is deleted too,** with any provider and however it ended: they disconnect it or put another one in its place, whoever administers takes the provider off, somebody who proved the address takes it back, their access ends or a year passes. The page says it before the press, and it cannot be undone.
+**When a mailbox of a person is not connected any more, what an agent prepared from it is deleted too, and what it [left in Inicio](oiksys-left-waiting-v1.md),** with any provider and however it ended: they disconnect it or put another one in its place, whoever administers takes the provider off, somebody who proved the address takes it back, their access ends or a year passes. The page says it before the press, and it cannot be undone.
 
 **Whoever did not do it is told** (T, `tests/mail-gone.test.mjs`). The way out writes which mailbox they lost, when and why (`lost`), and keeps it until they connect another one, or 400 days. `why` is one of `provider_off`, `registration`, `no_permission`, `access_ended`, `a_year` and `taken_back`.
 
@@ -350,6 +350,7 @@ How it is deleted:
 
 - The address, the subject, the text and what was sealed go, of the letters that wait, of the ones with a yes that has not begun, and of the ones that already ended. A letter that is leaving at that moment ends first.
 - `oiksys_proposal_log` stays, because it has no address and no subject: its person still sees that a letter went out, and when.
+- Of a mailbox of the company, each one who read it is told of to the portal, when it ends and when they are taken off it. Nothing is prepared from there: what goes is what their agent left in Inicio.
 - The way out writes down that it ended in the same step in which it ends (`gone`), and tells the portal with `POST /internal/proposals/v1/mail-gone` `{person_id, address, at}`, before it answers whoever pressed. With `told: false` it was not that person. **The portal deletes only what was prepared by the application that asks,** also if another one keeps a mailbox with that address. It goes through the gateway of the application (`Gatewayfile`), which lets this `POST` through and no other. What the portal does not hear, or is leaving, is told again in 20 seconds and at each round, every hour. What was prepared after `at` stays.
 - What was already sent stays in the mailbox, and only its person deletes it there.
 
@@ -377,6 +378,7 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 | Address | Who | What |
 |---|---|---|
 | `/buzon/_key/` | Whoever has `mail · leer` | The page |
+| `/buzon/_key/open` | The same | Goes to where that person reads their mail in a browser: `web` of the provider of their own mailbox. It is written in the release for IONOS, Gmail, Google and Microsoft 365. For any other one, or without a mailbox, it is `/buzon/_key/`. No letter and no agent says any of it |
 | `GET /api/buzon/_key/me` | The same | `address`, `state` (`not_connected`, `connected`, `reconnect`), `since`, `until`, the shared ones they read, the steps, `suggested` (the address that they proved to the portal, or null), `provider` (`{id, name}` of what is connected, or null; with a page of its own also `page`, `asks`, if it has a question waiting, `stopped`, if its registration was refused, and `saved`, `{days, at, answers: [{label, at}]}`, if it keeps an answer that lasts), `lost` (null, or `{address, at, why, provider, offered}` of the mailbox that [ended without them](#disconnecting)), `providers` (the ones that can be chosen now, `{id, name, servers, limit, stamp}`, and `page` if each person signs in with its page: those only when the company is registered there), `taken` and `send` (`not_connected`, `connected`, `reconnect`, `not_allowed` or `unavailable`). Never a key. `taken` is null, or `{address, by}` when the address that this person proved is connected by somebody else (`person`) or as a mailbox of the company that they do not read (`company`). It does not say who, and it is only told here |
 | `PUT …/me` `{provider, stamp, address, key}` | The same | Signs in once and keeps it. `invalid_address`, `key_refused` (422), `choose_provider`, `not_allowed`, `another_account`, `account_taken` (409), `try_later`, `outside_unavailable` (503): nothing was kept |
 | `DELETE …/me` | The same | Ends it, and [what was prepared from it](#disconnecting). `still_works` says that the key is still good there |

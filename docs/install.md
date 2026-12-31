@@ -1092,6 +1092,9 @@ Ask «¿Qué tengo hoy?», «¿Qué citas tengo hoy?» or «¿Qué ha pasado con
 The rows of Citas and Campañas are read from 1.8.0 of each on, and those of Tareas from 1.15.0: until you update one of them, the agent says that it cannot read it. Citas and Tareas need one of their own lines allowed too.
 **Administración → Ajustes → Programas para agentes** starts with «Inicio» on. Without it no agent reads it.
 
+**What waits outside.** On the same page choose «Permitir» beside «Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta», and beside the line that reads your mail or the channels.
+Ask «¿Cómo está todo?». What the agent finds there that waits for your answer is [in your Inicio](contracts/oiksys-left-waiting-v1.md) too, five things at most, until you press «Hecho» or seven days go by. Nobody else sees it.
+
 **Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.2 or later. Give the person **Agentes → Editar**
 and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora
 de una cita» in **Mi perfil**. Ask «Pasa la cita de la panadería al martes a las doce». Check the client, reason and both times

@@ -10,6 +10,7 @@ const LIST = "/internal/app-reads/v1/list";
 const READ = "/internal/app-reads/v1/read";
 const FIND = "/internal/app-reads/v1/search";
 const LOOK = "/internal/app-reads/v1/home";
+const LEAVE = "/internal/app-reads/v1/leave";
 const CHANNEL = "slack.recent@1";
 const hidden = () => fail(404, "not_found");
 export const version = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -75,6 +76,7 @@ export class AppReads {
   #calls = new Map();
   search = null; // The search of the portal for an agent (agent-search.mjs), where it is on.
   home = null; // Inicio, for an agent (agent-home.mjs).
+  left = null; // What an agent leaves there for its person (left-waiting.mjs).
   granting = new Set(); // Pending PUTs in this portal, registered before even looking up the session.
   rewording = async () => {}; // What waits because of the words that a line had before (proposals.mjs), where agents prepare changes.
 
@@ -82,9 +84,9 @@ export class AppReads {
     Object.assign(this, { context, agents, signer, fetchImpl, noun });
     Object.assign(this, catalogue(signer));
   }
-  /** What the portal itself reads for an agent. Neither is in the list of what it can ask: each one has a tool of its own. */
-  get #ours() { return [this.home, this.search, this.pages].filter(Boolean).map(({ op }) => op); }
-  /** What a person allows apart from the changes: Inicio, the search of the portal, and what each program reads. */
+  /** What the portal itself does for an agent. None is in the list of what it can ask: each one has a tool of its own. */
+  get #ours() { return [this.home, this.left, this.search, this.pages].filter(Boolean).map(({ op }) => op); }
+  /** What a person allows apart from the changes: Inicio, what is left there, the search of the portal, and what each program reads. */
   get readable() { return [...this.#ours, ...this.reads.values()]; }
 
   // A wildcard or a stale grant can have no active client behind it. Neither discloses a switch
@@ -336,7 +338,7 @@ export class AppReads {
 
   async read(given) {
     await this.active({ given });
-    const op = this.reads.get(given.operation), call = { given, op };
+    const op = this.reads.get(given.operation), call = { given, op }, began = this.context.now();
     const clients = await this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
       const allowed = await this.access(tx, call);
@@ -347,16 +349,17 @@ export class AppReads {
     this.check(call);
     const result = await this.ask(call, clients, op.url, null, response => resultOf(response, op, clients));
     await this.active(call);
-    await this.context.db.tx(async tx => {
+    const items = await this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
       await this.current(tx, call);
       await tx.run("INSERT INTO oiksys_app_reads (person_id, connection_id, program, operation, clients, at) VALUES ($1,$2,$3,$4,$5,$6)",
         [given.person_id, given.connection_id, given.program, op.id, JSON.stringify(clients.filter(one => !op.salida || one.project).map(one => one.id)), this.context.now()]);
+      return this.left ? this.left.marked(tx, given, op, result.items, began) : result.items;
     });
     this.check(call);
     // With a part of the name, whose it is has to be said, also when there is nothing.
     const noun = this.noun(), named = given.client === undefined ? {} : { client: clients[0].name };
-    return { ...result, ...named, ...(noun ? { client_noun: noun } : {}) };
+    return { ...result, items, ...named, ...(noun ? { client_noun: noun } : {}) };
   }
 }
 
@@ -364,4 +367,5 @@ export const createAppReadService = ({ store, ...door }) => agentDoor({ ...door,
   routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [], changes: [] }
     : path === FIND ? body => store?.search ? store.search.find(connected(body, "words")) : hidden()
     : path === LOOK ? body => store?.home ? store.home.look(connected(body)) : hidden()
+    : path === LEAVE ? body => store?.left ? store.left.leave(connected(body, "waiting", "answered")) : hidden()
     : path === READ && (body => store ? store.read(connected(body, "operation", ...INPUTS.filter(name => Object.hasOwn(body ?? {}, name)))) : hidden()) });

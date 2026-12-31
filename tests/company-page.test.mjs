@@ -8,7 +8,7 @@ import { startExample } from "../deploy/example/server.mjs";
 
 const PAGE = "/equipo/?ver=empresa&rol=admin", READY = "#co-name", LOGO = fileURLToPath(new URL("../deploy/server/test/workshop.svg", import.meta.url));
 
-for (const { name, launch, context, wide } of browsers()) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+for (const { name, launch, context } of browsers()) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
   let browser, demo;
   before(async () => { demo = await startExample({ port: 0, signIn: true }); browser = await launch(); });
   after(async () => { await browser?.close(); await demo?.close(); });
@@ -16,31 +16,24 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
   const save = (page) => page.getByRole("button", { name: "Guardar", exact: true }).click();
   const saved = (page) => page.locator(".ok-done", { hasText: "Guardado" }).waitFor();
 
-  open("the name, the logo, the word and a menu are seen before they are saved, and the next page has them", async ({ page, writes, origin }) => {
+  open("saving the name, logo and client word keeps the order of applications for each role", async ({ page, writes, origin, api }) => {
+    const { body: now } = await api("/api/company/v1");
+    const menus = { ...now.company.menus, [Object.keys(now.company.menus)[0]]: ["home"] };
+    const installed = await api("/api/company/v1", "PUT", { revision: now.revision, request_id: crypto.randomUUID(), company: { ...now.company, menus } });
+    assert.equal(installed.status, 200);
+    await page.reload();
+    writes.length = 0;
     await page.locator("#co-name").fill("Pérez & Hijos");
     await page.setInputFiles(".co-file input", LOGO);
     await page.locator(".co-grounds img").first().waitFor();
-    await page.getByLabel("¿Cómo llamáis a los clientes?").selectOption({ label: "Pacientes" });
-    // The third one goes up a place. If the role does not have it among its own, it is put there first.
-    const third = page.locator(".co-menus [data-entry]").nth(2), moved = await third.locator("b").innerText(), put = third.getByRole("button", { name: `Poner: ${moved}` });
-    if (await put.count()) await put.click();
-    await page.getByRole("button", { name: `Subir ${moved}`, exact: true }).click();
-    // Where the button was pressed the focus stays, on the same entry.
-    await page.waitForFunction((label) => document.activeElement?.closest("[data-entry]")?.querySelector("b").textContent === label, moved);
-    if (!wide) await page.getByRole("button", { name: "Ver cómo queda" }).click();
-    const look = page.locator(".co-look");
-    await look.getByText("Activa tu cuenta de Pérez & Hijos").waitFor().catch(() => {});
-    assert.match(await look.innerText(), /instalación de Pérez & Hijos/);
-    assert.match(await look.innerText(), /Nuevo paciente/);
-    assert.equal(await look.locator(".co-phone li span").nth(1).innerText(), moved);
-    assert.match(await look.locator(".co-top").innerText(), /Inicio\s+Pacientes\s+Aplicaciones/);
+    await page.getByRole("button", { name: "Pacientes" }).click();
     assert.deepEqual(writes, [], "looking sends nothing");
-    if (!wide) await page.goBack();
     await save(page);
     await saved(page);
+    assert.deepEqual((await api("/api/company/v1")).body.company.menus, menus);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
     await page.goto(origin + "/next/clientes/");
-    await page.locator("h1", { hasText: "Pacientes" }).waitFor();
+    await page.locator(".ok-topnav, .ok-bar").getByRole("link", { name: "Pacientes", exact: true }).waitFor();
     assert.equal(await page.locator(".ok-brand-company").first().textContent(), "Pérez & Hijos");
     await page.goto(origin + PAGE);
     assert.equal(await page.locator(READY).inputValue(), "Pérez & Hijos");

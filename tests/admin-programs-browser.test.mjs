@@ -19,10 +19,8 @@ for (const { name, launch, context } of browsers().filter((one) => one.name.star
       assert.equal(await fold.evaluate(node => node.open), false);
       await fold.locator("summary").first().click();
       await fold.locator('[data-action="slack_send_message"]').waitFor();
-      await page.goto(address + "/equipo/?ver=ajustes");
-      const topic = page.locator('[data-key="programs"] a, [data-key="programs"] .ok-row-main').first(), panel = page.locator(".ok-panel.is-admin"), row = panel.locator('[data-action="slack_send_message"]'), button = (label) => row.getByRole("button", { name: `${label}: Escribir un mensaje en un canal` });
-      await page.getByText("Hay acciones que han cambiado en Canales").waitFor();
-      await topic.press("Enter");
+      await page.goto(address + "/equipo/?ver=ajustes&abre=programs");
+      const panel = page.locator(".ok-panel.is-admin"), row = panel.locator('[data-action="slack_send_message"]'), button = (label) => row.getByRole("button", { name: `${label}: Escribir un mensaje en un canal` });
       await panel.locator("#ok-admin-title").waitFor();
       assert.doesNotMatch(await panel.locator(".ok-panel-kind").innerText(), /Ajuste/);
       await panel.getByText("Canales ha cambiado la acción «Escribir un mensaje en un canal». Está cerrada para todo el mundo hasta que decidas.").waitFor();

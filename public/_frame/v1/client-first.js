@@ -20,7 +20,7 @@ export function sharingOf(body, client) {
 }
 
 /** A read, a pending write and its undo belong to the page whose name was in front at the time. */
-export function createFirst({ read, send, manages, draw, now = Date.now }) {
+export function createFirst({ read, send, session, manages, draw, now = Date.now }) {
   let front = null;
   async function readers(state) {
     const turn = state.turn;
@@ -29,15 +29,17 @@ export function createFirst({ read, send, manages, draw, now = Date.now }) {
     state.sharing = sharingOf(body, state.client);
     draw();
   }
-  function request(state) {
+  async function request(state) {
     const turn = ++state.turn;
     if (manages && !state.busy) readers(state);
-    read(AGENTS).then(body => ({ status: 200, body }), error => ({ status: error?.status })).then(answer => {
-      if (state !== front || turn !== state.turn) return;
-      const agents = agentsView(answer);
-      state.agent = agents.kind === "ready" ? { connects: agents.may, has: agents.may && agents.connected.some(one => one.areas.mcp === "write" && one.areas.context === "write") } : {};
-      draw();
-    });
+    const own = await session().catch(() => null);
+    if (state !== front || turn !== state.turn) return;
+    const answer = own?.capabilities?.agents === true
+      ? await read(AGENTS).then(body => ({ status: 200, body }), error => ({ status: error?.status })) : null;
+    if (state !== front || turn !== state.turn) return;
+    const agents = agentsView(answer);
+    state.agent = agents.kind === "ready" ? { connects: agents.may, has: agents.may && agents.connected.some(one => one.areas.mcp === "write" && one.areas.context === "write") } : {};
+    draw();
   }
   function seen(client) {
     if (!client) { front = null; return; }

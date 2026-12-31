@@ -47,7 +47,7 @@ export function grantView(profile, redraw) {
     if (!unfolded.has(key)) unfolded.set(key, !index && (wide.matches || !count));
     const choice = read => {
       const first = read.purpose.indexOf(" "), label = read.allowed ? d.stopRead : d.allowRead;
-      const separate = read.id === "slack.recent@1" ? d.channelApart : d.apart;
+      const separate = read.id === "slack.recent@1" ? d.channelApart : read.id?.startsWith("mail.") ? d.mailApart : d.apart;
       const reason = lacksMail(read, one.reads) ? d.lacksMail : rows.length > 1 && apart(read) && !read.allowed && !read.disabled ? separate : null;
       const notes = [read.allowed ? d.allowed : count ? d.notGiven : null, reason].filter(Boolean);
       return html`<li><button type="button" class="ok-grant" aria-label=${label + " · " + read.purpose} aria-description=${notes.join(" ") || nothing}

@@ -3,7 +3,7 @@
 // program, and only the actions that whoever administers accepted go through. Nothing of a message, a key or an error of the outside goes to the output.
 import { createCipheriv, createDecipheriv, createHash, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { bare, UNSEEN } from "../mail-out/letter.mjs";
+import { bare } from "../mail-out/letter.mjs";
 import { WEEKS } from "../mail-out/recent.mjs";
 import { forAgent, fromChannel, withMembers } from "./recent.mjs";
 import { repeated } from "../way-out/way-out.mjs";
@@ -11,6 +11,8 @@ import { conversation, textOf } from "./client.mjs";
 import { Failure } from "./failure.mjs";
 import { covered, layoutOf, proseReader } from "./prose.mjs";
 import t from "./es.mjs";
+import { cleaned, exactName, findArgs, pick, structured, weekOf, when } from "./structured.mjs";
+export { cleaned };
 
 class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
 const no = (status, code) => { throw new Refused(status, code); };
@@ -38,26 +40,14 @@ const part = (text) => JSON.parse(Buffer.from(text, "base64url")), sha = (text) 
 
 // ---- What the program wrote, for whoever reads it
 
-const start = (text, most) => (text.length <= most ? text : text.slice(0, most).replace(/[\uD800-\uDBFF]$/, ""));
-/** Without what is not seen or changes the order of what is read. `lines`: with its lines. */
-export function cleaned(value, most, lines = false) {
-  if (typeof value !== "string" && typeof value !== "number") return null;
-  const text = String(value).toWellFormed().replace(/\r\n?/g, "\n").replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (one) => (lines && one === "\n" ? one : " ")).replace(UNSEEN, "");
-  const clean = (lines ? text : text.replace(/\s+/gu, " ")).trim();
-  return clean ? { text: clean.length > most ? start(clean, most - 1) + "…" : clean, cut: clean.length > most } : null;
-}
 /** Whether a text has one of these keys, looking at it as whoever reads it would copy it. A key has no accents or spaces, so one look finds it as it is too. */
 const anyOf = (...keys) => (text) => { const copied = bare(text); return keys.some((key) => key && repeated(key)(copied)); };
-/** The field of an answer that the card names, with dots if it is inside another one. */
-const pick = (from, path) => path.split(".").reduce((at, name) => (at !== null && typeof at === "object" && Object.hasOwn(at, name) ? at[name] : undefined), from);
 /** The words of a name, without accents, capitals or the signs that a place has in its name. */
 const plain = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
 /** The same name, with its accents and its signs. Only the `#` in front and the capitals do not count. */
 const written = (text) => text.normalize("NFC").trim().replace(/^#/, "").toLowerCase();
 const momentOf = (value) => { const at = /^\d{10}(?:\.\d{1,9})?$/.test(String(value)) ? Number(value) * 1000 : typeof value === "string" && /(?:Z|[+-]\d\d:?\d\d)$/.test(value) ? Date.parse(value) : NaN; return Number.isFinite(at) ? at : null; };
-/** The day and the hour in the zone of the company, which the installer gives to each container. */
-const when = (ms) => { const at = new Date(ms), two = (n) => String(n).padStart(2, "0"); return { date: `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`, time: `${two(at.getHours())}:${two(at.getMinutes())}` }; };
-const filled = (say, values) => Object.fromEntries(Object.entries(say).map(([name, value]) => [name, typeof value === "string" && /^\{(?:where|id|text)\}$/.test(value) ? values[value.slice(1, -1)] : value]));
+const filled = (say, values) => Object.fromEntries(Object.entries(say).map(([name, value]) => [name, typeof value === "string" && /^\{(?:where|id|text|weekStart|weekEnd|timeZone)\}$/.test(value) ? values[value.slice(1, -1)] : value]));
 
 /**
  * @param {{ manifest: object, issuer: string, jwk: object, credential: string, outside: string, signIn: string[], keep: object, base?: string, times?: object, fetchImpl?: Function, tell?: (line: string) => void }} o
@@ -270,12 +260,14 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     return { rows, more: true, next };
   }
   /** The places of this person, as the program calls them, among which `find` looks: page after page, until there are no more or until the one that is `sought`. `more`: some have not come. */
-  async function placesOf(call, find, where, sought = () => false, quiet = false) {
+  async function placesOf(call, find, where, { sought = () => false, quiet = false, exact = false } = {}) {
     const all = new Map();
     for (let page = 0, from = null; page < PAGES; page++) {
-      const { rows, more, next } = rowsOf(await call(find.action, { ...filled(find.say, { where }), ...(from === null ? {} : { [find.next]: from }) }), find, quiet);
+      const said = await call(find.action, { ...filled(find.say, { where }), ...findArgs(find, where), ...(from === null ? {} : { [find.next]: from }) });
+      const { rows, more, next } = exact ? structuredPlaces(said, find) : rowsOf(said, find, quiet);
       for (const row of rows) {
-        const key = pick(row, find.id), called = cleaned(pick(row, find.name), 200)?.text;
+        const key = pick(row, find.id), original = pick(row, find.name), called = cleaned(original, 200)?.text;
+        if (exact && (typeof key !== "string" || !key.trim() || key.length > 200 || !called || called !== original || original.length > 200)) throw new Failure("unreachable");
         // A place may move from one page to the next one while they are asked for.
         if (["string", "number"].includes(typeof key) && String(key).length <= 200 && called) all.set(JSON.stringify([key, called]), { id: key, name: called });
       }
@@ -286,13 +278,25 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     return { more: true, all: [...all.values()] };
   }
   /** The place that a person means: the one with that whole name, or the only one that has those words. If some have not come, one of them may be called almost the same: only the name as it is written says which one. */
-  async function placeOf(call, find, where) {
-    const { all, more } = await placesOf(call, find, where), asked = plain(where), whole = all.filter((one) => (more ? written(one.name) === written(where) : plain(one.name) === asked));
+  function structuredPlaces(said, find) {
+    const rows = pick(said, find.list), next = find.more ? pick(said, find.more) : undefined;
+    if (!Array.isArray(rows) || next !== undefined && (typeof next !== "string" || next.length > 4096)) throw new Failure("unreachable");
+    return { rows, more: Boolean(next), next: next || null };
+  }
+  async function placeOf(call, find, where, exact = false) {
+    const { all, more } = await placesOf(call, find, where, { exact });
+    if (exact) {
+      const matches = all.filter(one => exactName(one.name) === exactName(where));
+      if (more || matches.length > 1) throw new Failure("several");
+      if (!matches.length) throw new Failure("no_match");
+      return matches[0];
+    }
+    const asked = plain(where), whole = all.filter((one) => (more ? written(one.name) === written(where) : plain(one.name) === asked));
     const fit = !asked ? [] : whole.length || more ? whole : all.filter((one) => ` ${plain(one.name)} `.includes(` ${asked} `));
     if (fit.length !== 1) throw new Failure(fit.length || asked && more ? "several" : "no_match");
     return fit[0];
   }
-  const actionsOf = (op) => [op.mcp.find, op.mcp.read ?? op.mcp.send].map(({ action }) => action);
+  const actionsOf = (op) => Object.values(op.mcp).map(({ action }) => action);
   const within = (closed, most) => AbortSignal.any([closed, AbortSignal.timeout(most)]);
   const failureOf = (error) => { if (error instanceof Refused) throw error; return error instanceof Failure ? error : new Failure("unreachable"); };
   /** Whether it is still the same connection at the end. */
@@ -312,7 +316,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       charge(pass.sub);
       return await inside(one, [find.action, read.action, members.action], within(closed, wait.work), async call => {
         // Never send the client's name or addresses to Slack. No partial channel names or guesses on an unfinished list.
-        const { all, more } = await placesOf(call, find, undefined, undefined, true);
+        const { all, more } = await placesOf(call, find, undefined, { quiet: true });
         const name = plain(me.client_name), matches = all.filter(place => name && plain(place.name) === name);
         if (more || matches.length > 1) return empty("several");
         if (!matches.length) return empty("no_match");
@@ -353,22 +357,28 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (pass.canal !== "agent") no(403, "forbidden");
     once(pass);
     const me = await live(pass), where = me.input?.where, one = alive(pass.sub, me.agents_generation);
-    if (typeof where !== "string" || !where.trim()) no(403, "forbidden");
-    if (stateOf(one) !== "connected") return none(stateOf(one));
     const { read: how, find } = op.mcp, { fields, maxItems } = op.output;
-    let place, rows, more;
+    if (how.columns ? me.input !== undefined : typeof where !== "string" || !where.trim()) no(403, "forbidden");
+    if (stateOf(one) !== "connected") return none(stateOf(one));
+    const exact = Boolean(how.document || how.week), range = how.week ? weekOf(now()) : {};
+    let place, rows, more, result;
     try {
       charge(pass.sub);
-      ({ place, rows, more } = await inside(one, actionsOf(op), within(closed, wait.work), async (call) => {
-        const place = await placeOf(call, find, where), said = await call(how.action, filled(how.say, { where, id: place.id }));
+      ({ place, rows, more, result } = await inside(one, actionsOf(op), within(closed, wait.work), async (call) => {
+        const place = find && await placeOf(call, find, where, exact), said = await call(how.action, filled(how.say, { where, id: place?.id, ...range }));
+        if (exact || how.columns) {
+          try { return { result: structured(said, op, place?.name, range) }; }
+          catch (error) { tellOnce({ not_understood: how.action }, { fields: fieldsOf(said, "", 1) }); throw error; }
+        }
         return { place, ...rowsOf(said, how) };
       }));
-      const strange = rows.find((row) => momentOf(pick(row, how.at)) === null);
+      const strange = rows?.find((row) => momentOf(pick(row, how.at)) === null);
       if (strange) { tellOnce({ not_understood: how.action, field: nameOf(how.at) }, { layout: { [nameOf(how.at)]: layoutOf(pick(strange, how.at)) } }); throw new Failure("unreachable"); }
     } catch (error) { return none(failureOf(error).code); }
     // Between what was read and whoever asked for it, everything is asked again.
     const after = await live(pass);
     if (alive(pass.sub, after.agents_generation)?.id !== one.id || !same(one)) return none("reconnect");
+    if (result) return { operation, ...result };
     const since = now() - how.days * DAY, moments = rows.map((row) => momentOf(pick(row, how.at))), all = rows.map((row, n) => ({ row, at: moments[n] })).filter(({ at }) => at >= since).sort((a, b) => a.at - b.at);
     // The newest come first. If the last one is from before those days, all the ones of those days have come, although the program has more.
     const reached = moments.length > 0 && moments.at(-1) < since && moments[0] >= moments.at(-1);
@@ -426,7 +436,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       await inside(one, actionsOf(op), within(closed, wait.work), async (call) => {
         // Their yes was for a place with that name. If it is called another way or is not theirs any more, it is not what they read.
         const still = (one_) => one_.id === place.id && one_.name === place.name;
-        if (!(await placesOf(call, op.mcp.find, place.name, still)).all.some(still)) no(409, "changed");
+        if (!(await placesOf(call, op.mcp.find, place.name, { sought: still })).all.some(still)) no(409, "changed");
         const fresh = await live(pass);
         if (fresh.agents_generation !== generation || JSON.stringify(fresh.approval) !== JSON.stringify(approval) || closed.aborted) no(403, "forbidden");
         if (!same(one)) no(409, "changed");
@@ -470,7 +480,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     } catch { /* the same as a body of another shape */ }
     return no(422, "invalid_request");
   }
-  const about = (id, generation, administers) => { const one = alive(id, generation); return { schema_version: "oiksys.outside-mcp.v1", program: card.programa, state: stateOf(one), account: one?.name ?? null, since: day(one?.since), until: day(one?.until), administers, ...(recent ? { messages: enabled(one) } : {}) }; };
+  const readOnly = !manifest.agent_operations.some(op => op.tipo === "accion");
+  const about = (id, generation, administers) => { const one = alive(id, generation); return { schema_version: "oiksys.outside-mcp.v1", program: card.programa, state: stateOf(one), account: one?.name ?? null, since: day(one?.since), until: day(one?.until), administers, ...(recent ? { messages: enabled(one) } : {}), ...(readOnly ? { read_only: true } : {}) }; };
 
   /** The address to open. Only the tab that has the secret of this mark can end what begins here. */
   function begin(who, generation, { mark }, messages = false) {
@@ -485,7 +496,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     const state = randomBytes(32).toString("base64url"), verifier = randomBytes(32).toString("base64url");
     signing.set(state, { who, generation, mark, verifier, messages, connection: connection?.id, client: known.id, until: now() + SIGNING_IN });
     const scope = recent && !messages ? card.sign_in.scope.split(" ").filter(word => !PROFILE_SCOPES.includes(word)).join(" ") : card.sign_in.scope;
-    return { go: authorize + "?" + new URLSearchParams({ response_type: "code", client_id: known.client, redirect_uri: back, scope, state, code_challenge: sha(verifier), code_challenge_method: "S256", resource }) };
+    return { go: authorize + "?" + new URLSearchParams({ ...card.sign_in.fixed, response_type: "code", client_id: known.client, redirect_uri: back, scope, state, code_challenge: sha(verifier), code_challenge_method: "S256", resource }) };
   }
   async function finish(who, generation, { code, state, secret }) {
     const begun = typeof state === "string" ? signing.get(state) : null;
@@ -553,8 +564,10 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (["canal", "herramienta", "intento", "approval", "membership_check"].some((claim) => Object.hasOwn(pass, claim))) no(403, "forbidden");
     if (route.startsWith(page)) {
       // Whoever comes back from the program finds the same page, that ends what it began.
-      const name = route.slice(page.length), file = files.get(name === "return" ? "" : name) ?? no(404, "not_found");
+      const name = route.slice(page.length), file = name === "open" ? null : files.get(name === "return" ? "" : name) ?? no(404, "not_found");
       if (!["GET", "HEAD"].includes(method)) no(405, "method_not_allowed");
+      // The program itself, at the address that whoever installed accepted to sign in. Never one that somebody wrote there.
+      if (name === "open") return { status: 302, headers: { location: new URL("/", signIn[0]).href, "referrer-policy": "no-referrer" } };
       return { status: 200, type: file.type, body: file.body, headers: { "content-security-policy": CSP, "x-content-type-options": "nosniff" } };
     }
     const [me, { may, generation }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), person(by)]);

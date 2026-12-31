@@ -202,7 +202,7 @@ test("while the company has the program off for agents nothing is prepared, appr
   const [ready] = await lists();
   await turn(false);
   assert.deepEqual((await company.listReads(agent)).body, { operations: [], changes: [], disabled: ["Plane"],
-    not_allowed: [{ app: "Inicio", purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó" }, { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }] });
+    not_allowed: [{ app: "Inicio", purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó" }, { app: "Inicio", purpose: "Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta" }, { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }] });
   // That it is off is only for whoever could do it.
   assert.deepEqual([await prepare([{ client: b }]), await prepare([{ client: "Nadie" }])], [off, [404, "not_found"]]);
   const [seen] = await lists();

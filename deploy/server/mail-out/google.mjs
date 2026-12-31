@@ -69,7 +69,7 @@ export function google({ id = "google", name = "Google", sends, accepted = false
   }
 
   return {
-    id, name, accepted, page, saved: SAVED, key: "renewable", limit: "provider", names: true, tie: [...new Set([places.token, places.door].map((one) => new URL(one).origin))].join(" "),
+    id, name, web: "https://mail.google.com/", accepted, page, saved: SAVED, key: "renewable", limit: "provider", names: true, tie: [...new Set([places.token, places.door].map((one) => new URL(one).origin))].join(" "),
     servers: [...new Set([places.authorize, places.token, places.userinfo, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
     /** Whether a key that has just come opens the mailbox by the door, before it is kept. Whose it is was said by the page. */
     async connect({ account, key, time, registration, may }) {

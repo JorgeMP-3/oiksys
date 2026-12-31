@@ -103,7 +103,11 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     named: (box) => all("SELECT * FROM mailboxes WHERE address = ?", box)[0] ?? null,
     readers: (mailbox) => all("SELECT person, generation FROM readers WHERE mailbox = ? ORDER BY person", mailbox),
     allow: (mailbox, person, generation) => run("INSERT INTO readers VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET generation = excluded.generation", mailbox, person, generation),
-    forbid: (mailbox, person) => run("DELETE FROM readers WHERE mailbox = ? AND person = ?", mailbox, person),
+    /** What an agent left in Inicio from a shared mailbox goes with it too: the portal hears of whoever does not read it any more. */
+    forbid: (mailbox, person) => together(() => {
+      run("INSERT INTO gone (person, address, at) SELECT r.person, m.address, ? FROM readers r JOIN mailboxes m ON m.id = r.mailbox WHERE r.mailbox = ? AND r.person = ?", now(), mailbox, person);
+      run("DELETE FROM readers WHERE mailbox = ? AND person = ?", mailbox, person);
+    }),
 
     /** The key of a connection, or null: there is none, or it does not open. */
     keyOf(one) {
@@ -163,7 +167,11 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
       if (!one.shared && one.does === "read") this.disable(one.person);
       rmSync(join(folder, one.id), { force: true });
       settle();
-      if (one.shared || one.does === "send") return run("DELETE FROM connections WHERE id = ?", one.id);
+      if (one.does === "send") return run("DELETE FROM connections WHERE id = ?", one.id);
+      if (one.shared) return together(() => {
+        run("DELETE FROM connections WHERE id = ?", one.id);
+        run("INSERT INTO gone (person, address, at) SELECT person, ?, ? FROM readers WHERE mailbox = ?", one.address, now(), one.mailbox);
+      });
       // What was prepared from it is in the portal, which hears of it afterwards (mail-out.mjs): both in one step, so that no cut leaves it there.
       return together(() => {
         run("DELETE FROM mailboxes WHERE id = ?", one.mailbox);

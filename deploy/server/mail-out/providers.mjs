@@ -14,7 +14,7 @@ export const OWN = "own";
 /**
  * The ones that come with the release, from the pages of each provider. `signs`, the name with which its server writes what it checked of the sender
  * (`Authentication-Results`): null while nobody has seen it in a letter of there, and then the sender is said to be unchecked.
- * `spaces: false`, its keys have none, and its own page shows them in groups.
+ * `spaces: false`, its keys have none, and its own page shows them in groups. `web`, where a person reads that mail in a browser, as the provider says it.
  */
 export const LIST = JSON.parse(readFileSync(new URL("providers.json", import.meta.url), "utf8"));
 

@@ -31,6 +31,30 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.locator(".ok-needs").count(), 0, "nothing on the page waits for something that does not exist");
     });
 
+    open("the guide to the bar shows the bell, agent and person, and goes back to its own line", "/next/guias/", async ({ page }) => {
+      const link = page.locator('[data-key="sitios"] .ok-row-main');
+      await link.click();
+      await page.locator(".ok-steps").waitFor();
+      assert.deepEqual(await page.locator(".ok-step-mark > *").evaluateAll((marks) => marks.map((one) => one.classList[0])), ["ok-ic", "ok-agent", "ok-face"]);
+      assert.equal(new URL(page.url()).searchParams.get("abrir"), "sitios");
+      await page.keyboard.press("Escape");
+      await page.locator(".ok-panel").waitFor({ state: "detached" });
+      assert.equal(await link.evaluate((one) => one === document.activeElement), true);
+    });
+
+    open("the question takes the words of an empty search but keeps a draft in preference", "/next/guias/", async ({ page }) => {
+      const draft = page.getByLabel("Qué ha pasado");
+      await page.getByLabel("Buscar en la ayuda").fill("plotter");
+      await page.locator(".ok-none button").waitFor();
+      await page.locator("[data-ok-action]").click();
+      assert.equal(await draft.inputValue(), "plotter");
+      await draft.fill("Tinta del plotter");
+      await page.getByRole("button", { name: "Cancelar" }).click();
+      await page.getByLabel("Buscar en la ayuda").fill("dibujo desconocido");
+      await page.locator(".ok-none button").click();
+      assert.equal(await draft.inputValue(), "Tinta del plotter");
+    });
+
     open("a problem is told with one line, it says who gets it, and one that was shared is read", "/next/guias/", async ({ page, writes }) => {
       await page.locator("[data-ok-action]").click();
       await page.getByRole("button", { name: "Enviar" }).click();

@@ -79,13 +79,18 @@ export function rolesView(options) {
     return html`<section class="adm-role-card"><h3>${R.outside}</h3>
       ${has.guests === "ready" ? faces(people.filter(one => one.guest && one.status !== "out")) : html`<p>${A.guests.down}</p>`}
       <h4>${R.noRole}</h4>
-      <div class="adm-role-decisions">${toggle("guests", "clientes.pueden_entrar", null, R.enter, admin.local ? R.guestNote : R.guestPlane)}</div></section>`;
+      <div class="adm-role-decisions">
+        ${toggle("guests", "clientes.pueden_entrar", null, R.enter, admin.local ? R.guestNote : R.guestPlane)}
+        ${toggle("guests", "personas.incluir_clientes", null, ...A.settingNames["personas.incluir_clientes"])}
+      </div></section>`;
   }
   function board() {
     const all = admin.roles().sort((a, b) => b.people.length - a.people.length);
+    // Keep every topic for old links. Only the board omits what is already on these cards or in Agentes.
+    const others = state().topics.filter(one => !["admins", "factor", "guests", "programs", "connected"].includes(one.id));
     return html`<div class="adm-main">${lacks()}<h2>${all.length ? R.ofRole(all[0].people.length, all[0].label) : Profile.posts.title}</h2>
       <div class="adm-role-grid">${all.slice(0, 2).map(card)}${guests()}${all.slice(2).map(card)}</div>
-      <section class="ok-list-area adm-settings"><h3>${R.others}</h3>${more.topics(row, state().topics.map(one => ({ ...one, view: "settings" })))}</section>
+      ${others.length ? html`<section class="ok-list-area adm-settings"><h3>${R.others}</h3>${more.topics(row, others.map(one => ({ ...one, view: "settings" })))}</section>` : nothing}
     </div>`;
   }
   return { board, list: roles, detail: roleDetail(options) };

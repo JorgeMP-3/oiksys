@@ -7,6 +7,12 @@ import { startExample } from "../deploy/example/server.mjs";
 import { OWNER } from "../test-support/tools.mjs";
 
 const PAGES = ["/next/", "/next/clientes/", "/next/todo/", "/next/perfil/", "/next/guias/"], WIDTHS = [1440, 1024, 768, 390];
+const PHONE = {
+  "/next/todo/": { title: "Aplicaciones" },
+  "/next/clientes/": { title: "Clientes" },
+  "/next/perfil/": { title: "inset(50%)" },
+  "/next/guias/": { title: "inset(50%)", heading: "Ayuda" },
+};
 let demo;
 before(async () => { demo = await startExample({ port: 0, signIn: true, person: OWNER, news: "vacio" }); });
 after(() => demo?.close());
@@ -30,6 +36,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
             // On a phone the names of Aplicaciones and Clientes are in their tabs, without an extra title below the brand.
             const tab = !bar && document.querySelector("[data-ok-applications], [data-ok-clients]");
             const profile = !bar && document.querySelector("[data-ok-profile]");
+            const help = !bar && document.querySelector(".ok-help-lead h2");
             const clipped = bar && [...document.querySelectorAll(".ok-topnav a")].some(link => link.scrollWidth > link.clientWidth);
             const title = document.querySelector(bar ? ".ok-topnav a" : tab ? ".ok-bar [aria-current]" : ".ok-band-title");
             // The fourth name has to fit in the blue column of the directory, next to the brand.
@@ -43,15 +50,35 @@ for (const { name, launch, context } of browsers(["computer"])) {
               });
               return { bar, clipped, title: { gaps, inside: end <= 652 }, search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
             }
-            return { bar, clipped, title: profile ? getComputedStyle(title.closest(".ok-band")).clipPath : tab ? title.innerText : box(title), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
+            // Ayuda puts its heading above the guides. Its duplicate in the band stays available to screen readers.
+            const heading = help && help.getBoundingClientRect();
+            const visible = heading && heading.top >= 0 && heading.bottom <= innerHeight && heading.height > 0;
+            const label = profile || help ? getComputedStyle(title.closest(".ok-band")).clipPath : tab ? title.innerText : box(title);
+            return { bar, clipped, title: label, ...(help && { heading: visible && help.innerText }), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
           }));
         }
         // The pages with the bar at the top are the same among them, and so are the ones with the menu at the side.
         for (const [i, one] of seen.entries()) {
           const first = seen.find(({ bar }) => bar === one.bar);
-          assert.deepEqual(one, { ...first, ...(width === 1440 && PAGES[i] === "/next/clientes/" && { title: { gaps: [24, 20, 20, 20], inside: true } }), ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), ...(!one.bar && PAGES[i] === "/next/clientes/" && { title: "Clientes" }), ...(!one.bar && PAGES[i] === "/next/perfil/" && { title: "inset(50%)" }), wide: 0, clipped: false }, `${PAGES[i]} at ${width}`);
+          const compact = width === 1440 && PAGES[i] === "/next/clientes/" && { title: { gaps: [24, 20, 20, 20], inside: true } };
+          assert.deepEqual(one, { ...first, ...compact, ...(!one.bar && PHONE[PAGES[i]]), wide: 0, clipped: false }, `${PAGES[i]} at ${width}`);
         }
       }
+    });
+
+    open("a writing dialog keeps the page type, the whole title and the draft across widths", "/next/guias/?rol=admin#crear", async ({ page }) => {
+      const dialog = page.getByRole("dialog", { name: "Contar un problema" }), field = dialog.getByLabel("Qué ha pasado");
+      await field.fill("No me deja guardar");
+      for (const [width, height, size, title, body] of [[3440, 1409, 1080, 66, 23], [1440, 900, 720, 38, 17], [390, 844, 390, 27, 17]]) {
+        await page.setViewportSize({ width, height });
+        assert.deepEqual(await dialog.evaluate((node) => {
+          const head = node.querySelector("h2"), style = getComputedStyle(head), input = node.querySelector("textarea");
+          return [node.offsetWidth, parseFloat(style.fontSize), parseFloat(getComputedStyle(input).fontSize), Number(style.fontWeight) >= 800, node.scrollWidth - node.clientWidth, getComputedStyle(node).borderRadius];
+        }), [size, title, body, true, 0, "0px"], String(width));
+        assert.equal(await field.inputValue(), "No me deja guardar");
+      }
+      await dialog.getByRole("button", { name: "Cancelar" }).click();
+      await dialog.waitFor({ state: "detached" });
     });
 
     open("the bar starts at the tabs and only opening the agent asks for its last three activities", "/next/todo/", async ({ page, origin }) => {

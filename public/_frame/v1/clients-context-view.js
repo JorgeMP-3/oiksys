@@ -228,7 +228,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
       <label><span>${K.form.text}</span><textarea rows="6" ?autofocus=${Boolean(title)} ?readonly=${saving} .value=${text} placeholder=${K.form.example} aria-invalid=${bad("noText", "longText")} aria-describedby=${problem ? "ok-known-problem" : nothing} @input=${(event) => context.type({ text: event.target.value })}></textarea></label>
       ${why(shown)}
       <p class="ok-quiet">${about} ${K.form.keeps}</p>
-      <div class="ok-ask-end">${button({ label: T.close, click: close })}${saves(both, saving, theirs && version ? K.form.mine : K.form.save, () => context.save())}</div>
+      ${askEnd(close, saves(both, saving, theirs && version ? K.form.mine : K.form.save, () => context.save()), T.close)}
     </form>`;
   }
   function follow() {
