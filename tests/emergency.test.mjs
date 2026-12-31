@@ -61,7 +61,9 @@ test("local issue, single exchange and access without Authentik, with audit", as
   const session = await f.request("/auth/session", { headers: { cookie } });
   assert.equal(session.status, 200);
   assert.equal((await session.json()).user.can_manage_roles, true);
-  for (const section of ["today", "notices", "notifications", "plan"]) {
+  const today = await f.request("/api/sections/today", { headers: { cookie } });
+  assert.deepEqual([today.status, await today.json()], [410, { error: { code: "section_retired", replacement: "/api/sections/plan" } }]);
+  for (const section of ["notices", "notifications", "plan"]) {
     const response = await f.request(`/api/sections/${section}`, { headers: { cookie } });
     assert.equal(response.status, 409);
     assert.deepEqual(await response.json(), { error: { code: "plane_link_required" } });
