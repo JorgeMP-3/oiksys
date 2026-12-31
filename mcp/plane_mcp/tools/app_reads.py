@@ -26,7 +26,15 @@ NO_CLIENT = ('Nothing was read. Among the clients of this person there, none is 
              'Tell the person that you do not find it among their clients. Do not send them to look at permissions. '
              'Ask for the whole name, or look for it with search_oiksys and read again with the name that it gives.')
 # What waits now may be sent, changed or thrown away in an hour, and nobody tells it to the agent.
+# Everything else has been looked at and is right, so there is one thing to say and one to do. Why that name is of nobody, the portal does not say.
+NO_PERSON = ('No change prepared. The client, the rest of it and what the person may do there are right: never give them as a possible cause. '
+             'Among those who have that client, no one person is found by the name of whoever would receive it, and nobody can tell you why. '
+             'Say that in one sentence, and what they can do next: that whoever administers looks in the portal whether that colleague has that client, and gives them the client if not, or that they tell you somebody else. '
+             'Never say that the colleague does not exist or does not have it, and do not ask for the whole name: only if they answer that the colleague does have it, because two may be called the same. '
+             'Do not try other names. If it is the name of the person themselves, say that nothing is prepared for oneself from here.')
 LATER = ' Before you speak of it again, call my_home: it says whether it still waits.'
+# The read of Citas gives one appointment. The search gives them all, of any day, and only the ones that this agent may read.
+NEXT, NEXT_ONLY = 'appointments.next@1', ' This is only the next one of that client, so another one not being here means nothing. To see one of another day, search_oiksys with the client and the time.'
 PROGRAM_OFF = ('Tell the person in their language that the company has disabled this program for agents. '
                'Do not report an empty result or retry.')
 LOOK = ('No confirmation. Do not retry or report a change. Tell the person to look in «Inicio». '
@@ -38,8 +46,8 @@ CHANGE_REFUSALS = {
     'same_slot': 'The appointment is already at that time.',
     'past_slot': 'The proposed time has passed. Ask for a future date and time.',
     'invalid_slot': 'Use YYYY-MM-DD and HH:MM. To move a specific appointment give both from_date and from_time.',
-    'slot_busy': 'There is already another appointment at that time, that the person sees in «Citas». You do not know whose. Tell them, and ask whether they want both or another time. '
-                 'Never decide it yourself, and do not call again before they answer. If they want both, call once more with the same input and `both_at`, that same time.',
+    'slot_busy': 'There is already another appointment at that time, that the person sees in «Citas». To say which one, call search_oiksys once with only that time, such as "17:00", and name the one of that same day, if it comes. '
+                 'Tell them, and ask whether they want both or another time. Never decide it yourself, and do not call this again before they answer. If they want both, call once more with the same input and `both_at`, that same time.',
     'same_title': 'That client already has an open task with that name, that the person sees in Plane. You do not know whose. Tell them, and ask whether they want another one. '
                   'Never decide it yourself, and do not call again before they answer. If they do, call once more with the same input and `same_title`, that same title again.',
     'outside': 'The person is not in the project of that client in Plane, or cannot create anything in it. Whoever administers Plane adds them. Do not ask for other names.',
@@ -182,6 +190,8 @@ def register(server, bridge):
                 # They may have said a part of it: whose it is has to be said, also when there is nothing.
                 result['client'] = body['client']
                 result['message'] += ' Say the whole name of the client, the one in client.'
+            if fields['operation'] == NEXT and items:
+                result['message'] += NEXT_ONLY
             if any('written_outside' in item for item in items):
                 result['message'] += OUTSIDE if mail else OTHERS
             if 'client_noun' in body:
@@ -212,8 +222,10 @@ def register(server, bridge):
         if status == 400:
             where = f' Look at `{field}`.' if re.fullmatch(r'[a-z0-9_.]{1,80}', field) else ''
             return f'No change prepared. The input is not the one that `list_app_reads` gives for this change.{where} Correct it once.'
+        if status == 404 and reason == 'no_person':
+            return NO_PERSON
         if status in (403, 404):
-            return ('No change prepared. Explain all possibilities without guessing: no single client, task, person or item that this person has matches, whoever would receive it does not reach the client, '
+            return ('No change prepared. Explain all possibilities without guessing: no single client, task or item that this person has matches, '
                     'or permission is missing. Ask for the full name. Do not try other names.')
         if status == 429 and code == 'try_later':
             return 'Plane is busy. Ask again in a minute. Do not retry automatically.'

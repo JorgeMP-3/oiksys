@@ -3,7 +3,7 @@
 import { programName } from "./agents-model.js";
 import { row } from "./home-model.js";
 import W from "./es-work.js";
-import { clean as typed, visible } from "./typed.js";
+import { clean as typed, JOINED, visible } from "./typed.js";
 import { longDay } from "./work-dates.js";
 import T, { kindOf, letterKind, messageKind } from "./es-proposals.js";
 
@@ -13,8 +13,8 @@ export const PROPOSALS = "/api/bff/v1/proposals";
 const STATES = ["prepared", "approved", "ended"], PARTS = ["waiting", "stopping", "done", "stopped"], OUTCOMES = ["done", "differs", "unknown", "none"];
 const whole = (value) => Number.isSafeInteger(value) && value >= 0, moment = (value) => typeof value === "string" && !Number.isNaN(Date.parse(value));
 const words = (value) => typeof value === "string" && value.trim() !== "";
-// A character that is not seen, or that turns the line round, could make a text say something else.
-const clean = (value) => value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim(), lines = (value) => visible(value.replace(/[^\P{Cc}\n]/gu, " "));
+// A character that is not seen, or that turns the line round, could make a text say something else. What joins several emojis in one stays, as when it is sent.
+const UNSEEN = new RegExp(`(?!${JOINED.source})[\\p{Cc}\\p{Cf}]`, "gu"), clean = (value) => value.replace(UNSEEN, " ").trim(), lines = (value) => visible(value.replace(/[^\P{Cc}\n]/gu, " "));
 /** A name of the program, and who it is here, for their face: `{ name, id, photo }`. */
 const whoOf = (one) => ({ name: clean(one.name), id: words(one.id) ? one.id : null, photo: words(one.photo?.src) ? one.photo : null });
 const invalid = () => { throw Object.assign(new Error("proposals_invalid"), { status: 502 }); };
