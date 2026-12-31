@@ -38,6 +38,8 @@
 /* Until a new sentence has been there for a moment, none of its answers is heard. */
 @keyframes ok-pt-new { 0%, 90% { opacity: 0.4; } }
 .ok-pt-do.is-new { animation: ok-pt-new 900ms; }
+/* Nor is any letter while somebody may be going on with a sentence. */
+[data-ok-typing] .ok-pt-do.is-new kbd { opacity: 0.35; }
 
 /* ── To correct it, where it is ─────────────────────────────────────────── */
 .ok-work .ok-pt-form .ok-pt-text { display: block; width: calc(100% + 0.75rem); min-height: 2lh; max-height: 46vh; padding: 0.25rem 0.75rem 0.5rem; margin-left: -0.75rem; border: 0; border-bottom: 3px solid var(--mark); border-radius: 0; background: color-mix(in srgb, var(--on-night) 9%, transparent); color: inherit; resize: none; field-sizing: content; }
