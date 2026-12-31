@@ -3,6 +3,7 @@
 // Based on `correo/` of the previous OikSys, of the same owner. How one signs in is in imap-session.mjs.
 import { Failure } from "./failure.mjs";
 import { serverOf, session } from "./imap-session.mjs";
+import { recentOf } from "./recent.mjs";
 import { AHEAD, headed, isFrom, lineOf, readable, senderCheck, threadOf, unpacked } from "./letter.mjs";
 
 const DAY = 86400_000, FOLDER = "INBOX";
@@ -40,13 +41,54 @@ export function imap({ address, receiver = serverOf(address).host, tls, now = Da
       const box = await client.mailboxOpen(FOLDER, { readOnly: true }), validity = String(box.uidValidity);
       if (!box.readOnly) throw new Failure("unreachable");
       /** The letters that came since the day of a moment, the last ones to enter first, and no more than are looked at. */
-      async function came(since) {
+      async function came(since, current = box) {
         // A mailbox with nothing does not take a search in every server.
-        const all = box.exists ? await client.search({ since: new Date(since) }, { uid: true }) : [];
+        const all = current.exists ? await client.search({ since: new Date(since) }, { uid: true }) : [];
         if (!Array.isArray(all)) throw new Failure("unreachable");
         return { all, uids: [...all].sort((a, b) => b - a).slice(0, envelopes) };
       }
+      async function contentOf({ uid, bodyStructure }, original = false) {
+        const { text, attachments, names } = partsOf(bodyStructure ?? { type: "text/plain" });
+        const got = text && (await client.fetchOne(String(uid), { bodyParts: [{ key: text.part, start: 0, maxLength: bytes }] }, { uid: true }))?.bodyParts?.get(text.part);
+        if (original && text && !got) throw new Failure("gone");
+        const body = got && unpacked(got, text.encoding), words = body ? readable(body, { ...text, truncated: got.length >= bytes, has, original }) : null;
+        return { body, words, attachments, names };
+      }
       return work({
+        /** The server flag is authoritative. ImapFlow's specialUse can also be a guess from a folder name. */
+        async recent(options) {
+          const marked = (await client.list()).filter(({ flags, path }) => path.toUpperCase() !== FOLDER && [...flags].some(flag => flag.toLowerCase() === "\\sent"));
+          const sent = marked.length === 1 ? marked[0].path : null, candidates = [];
+          let complete = Boolean(sent);
+          async function select(folder) {
+            const opened = client.mailbox?.path === folder ? client.mailbox : await client.mailboxOpen(folder, { readOnly: true });
+            if (!opened.readOnly || opened.path !== folder) throw new Failure("unreachable");
+            return opened;
+          }
+          const envelopeOf = ({ envelope, uid, internalDate }, folder) => ({
+            uid, folder, sent: folder !== FOLDER, at: new Date(internalDate).getTime(),
+            from: envelope?.from?.length === 1 ? envelope.from[0].address : null,
+            to: ["to", "cc", "bcc"].flatMap(key => (envelope?.[key] ?? []).map(one => one.address)),
+          });
+          const fields = { uid: true, internalDate: true, envelope: true };
+          for (const folder of [FOLDER, sent].filter(Boolean)) {
+            const current = await select(folder), { uids, all } = await came(options.since - DAY, current);
+            if (uids.length !== all.length) complete = false;
+            for (let at = 0; at < uids.length; at += batch) {
+              const ids = uids.slice(at, at + batch), some = await client.fetchAll(ids.join(","), fields, { uid: true });
+              if (ids.length !== some.length) complete = false;
+              for (const one of some) candidates.push({ ...envelopeOf(one, folder), validity: current.uidValidity });
+            }
+          }
+          return recentOf({ ...options, account, has }, candidates, complete, async ({ uid, folder, validity }) => {
+            if ((await select(folder)).uidValidity !== validity) throw new Failure("gone");
+            const one = await client.fetchOne(String(uid), { ...fields, bodyStructure: true }, { uid: true });
+            if (one?.uid !== uid) throw new Failure("gone");
+            const { body, words } = await contentOf(one, true), subject = one.envelope?.subject;
+            const secret = Boolean(body && !words || has && (has(JSON.stringify(one.envelope)) || body && has(body) || subject && has(subject)));
+            return { ...envelopeOf(one, folder), subject, text: words, secret };
+          });
+        },
         /** Which letters are from `who` in these days, the newest first. `complete`: there are no more. */
         async search({ who, days, most }) {
           const { all, uids } = await came(now() - days * DAY), found = [];
@@ -82,10 +124,8 @@ export function imap({ address, receiver = serverOf(address).host, tls, now = Da
           const one = folder === FOLDER && then === validity && box.exists
             && await client.fetchOne(String(uid), { uid: true, envelope: true, internalDate: true, flags: true, bodyStructure: true, headers: ["authentication-results", ...reply ? ["from", "message-id", "references"] : []] }, { uid: true });
           if (!one) throw new Failure("gone");
-          const { envelope, internalDate } = one, { text, attachments, names } = partsOf(one.bodyStructure ?? { type: "text/plain" }), [from = {}, ...more] = envelope?.from ?? [];
-          const got = text && (await client.fetchOne(String(uid), { bodyParts: [{ key: text.part, start: 0, maxLength: bytes }] }, { uid: true }))?.bodyParts?.get(text.part);
-          const body = got && unpacked(got, text.encoding), letter = { ref: { folder, validity, uid }, conversation: null, at: new Date(internalDate).toISOString() };
-          const words = body ? readable(body, { ...text, truncated: got.length >= bytes, has }) : null;
+          const { envelope, internalDate } = one, { body, words, attachments, names } = await contentOf(one), [from = {}, ...more] = envelope?.from ?? [];
+          const letter = { ref: { folder, validity, uid }, conversation: null, at: new Date(internalDate).toISOString() };
           // A letter with the key of this mailbox inside, such as the one that welcomes its owner, is not given to anybody. It is looked for in what came
           // and in each thing that is given, before it is cut: a page writes a key in many ways, and only its text says what is read.
           if (body && !words || has && (has(JSON.stringify([envelope, attachments])) || body && has(body) || [...headed(from, envelope?.subject), ...names].some((one) => typeof one === "string" && has(one)))) return { ...letter, secret: true };

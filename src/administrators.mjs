@@ -33,11 +33,12 @@ export async function teamNow(tx, membership, roles, { out = false } = {}) {
   return team.sort((a, b) => Boolean(a.out) - Boolean(b.out) || a.name.localeCompare(b.name, 'es') || (a.id < b.id ? -1 : 1));
 }
 
-/** Of that team, whom `caller` can ask for access: ten names at most, and nothing else of them. */
-export const toAsk = (team, roles, caller) => team
-  // Administrators need an owner to grant them access, even if somebody else administers too.
-  .filter(person => person.can_manage_roles && !(caller?.can_manage_roles && !caller.is_owner && !roles.owners.has(person.id)))
-  .map(({ name }) => ({ name })).slice(0, 10);
+/** Of that team, who can give access to `caller`. Administrators need an owner to grant it to them, even if somebody else administers too. */
+export const whoGives = (team, roles, caller) => team
+  .filter(person => person.can_manage_roles && !(caller?.can_manage_roles && !caller.is_owner && !roles.owners.has(person.id)));
+
+/** Whom `caller` can ask for access: ten names at most, and nothing else of them. */
+export const toAsk = (team, roles, caller) => whoGives(team, roles, caller).map(({ name }) => ({ name })).slice(0, 10);
 
 export async function administrators(db, membership, roles, caller) {
   return db.tx(async tx => {

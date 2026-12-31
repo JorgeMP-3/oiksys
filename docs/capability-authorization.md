@@ -73,6 +73,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `GET /api/bff/v1/my-clients` | **Own data**: the active clients the person reaches through `clientes · leer`, `anuncios · leer`, `crm · leer` or the project of the client in Plane. It grants nothing: each module checks again | scope, `my-clients`, `without-plane` |
 | `GET /api/bff/v1/clientes` | **Team**, and only the clients of `anuncios · leer` | scope |
 | `GET /api/bff/v1/administrators` | **Team**. Ten names at most, nothing else | `administrators` |
+| `GET /api/bff/v1/my-arrival` | **Own data**, for the team and not the probe of a tool: in one's first seven days, the name of who invited one and of who gave one each client that one sees now | `my-arrival` |
 | `GET /api/bff/v1/people` | **Team**, and not the probe of a tool. Only the names of the identifiers that are asked for, 60 at most. A guest is absent | `peopleOf` |
 | `GET /api/bff/v1/buscar` | **Team**. Clients as above (with Plane, `clientes`, otherwise `my-clients`), tools the person may use, and answers only with both `clientes · leer` and `context · leer` for the same active client | `search`, `search-answers`, `without-plane` |
 | `GET /api/capacidades/v1` | **Team**, and only what their permissions let them read | `capabilities` |
