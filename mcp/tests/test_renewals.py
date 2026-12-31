@@ -36,6 +36,35 @@ def test_no_recovery_with_a_missing_or_shared_source(client, portal, monkeypatch
     assert row(connection).ended_by == 'program'
 
 
+@pytest.mark.parametrize('device', ['100.64.0.1', 'fd7a:115c:a1e0::3'])
+def test_serve_device_recovers_its_own_answer_only(client, portal, monkeypatch, device):
+    monkeypatch.setattr(oauth.get_settings(), 'public_base_url', 'https://school.music.ts.net:8473')
+    monkeypatch.setattr(oauth, '_client_ip', lambda req: '172.18.0.1')
+    connection, original = connected(verified=False)
+
+    def forwarded(address):
+        return client.post('/oauth/token', headers={'X-Oiksys-Device': address}, data={
+            'grant_type': 'refresh_token', 'client_id': 'agent',
+            'refresh_token': original.refresh_token, 'resource': tokens.resource_url()})
+
+    first = pair(forwarded(device))
+    assert pair(forwarded(device)).refresh_token == first.refresh_token
+    with Session(_engine) as db:
+        assert tokens.verify_access(db, first.access_token) is not None
+    assert forwarded('100.64.0.2').status_code == 400
+    with Session(_engine) as db:
+        assert tokens.verify_access(db, first.access_token) is None
+    assert row(connection).ended_by == 'program'
+
+
+@pytest.mark.parametrize('device', ['unknown', '100.64.0.1, 100.64.0.2', '100.64.999.1', '192.0.2.1', 'fd7a:115c:a1e0::1%5'])
+def test_no_private_renewal_fallback_for_invalid_addresses(monkeypatch, device):
+    from starlette.datastructures import Headers
+    monkeypatch.setattr(oauth.get_settings(), 'public_base_url', 'https://school.music.ts.net:8473')
+    request = SimpleNamespace(headers=Headers({'x-oiksys-device': device}))
+    assert oauth._renewal_peer(request) == 'unknown'
+
+
 def pair(response):
     assert response.status_code == 200
     assert response.headers['cache-control'] == 'no-store'

@@ -148,6 +148,15 @@ less than 60 seconds after the original rotation. This is only for a person's dy
 client (loopback callback), the same client ID, connection, account version, source address seen by the connector,
 resource and grant. First-party and remote clients keep strict reuse detection. A wrong client gets nothing.
 
+On a public installation the address is the direct peer supplied by the deployment proxy. On a
+[private installation](../install.md#private-access-through-tailscale-serve) the shared address of Serve
+is never used for recovery. Caddy keeps the sign-in proxy's host-side check and copies the single
+Tailscale device address to `X-Oiksys-Device` after stripping inbound internal headers. The connector is
+private to the proxy and portal. On a configured `*.ts.net` origin it requires a single IPv4 or IPv6
+address in the Tailscale ranges. Missing, invalid or ambiguous addresses, including an old proxy without
+the field, leave strict rotation in place. A change of address between attempts ends recovery.
+Registration and authorization limits still use their original counters.
+
 The original response and a late copy contain the **same pair**. Both work until the next rotation. The expiry
 times stay fixed and `expires_in` gives the remaining seconds. If the access alone has already expired, this
 is zero and the recovered renewal still works. No chain forks. If a pair was shared this way,

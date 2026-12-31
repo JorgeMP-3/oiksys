@@ -19,7 +19,7 @@ import re
 import secrets
 import time
 from functools import lru_cache
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 from urllib.parse import unquote, urlencode, urlsplit, urlunsplit
 
 import httpx
@@ -140,14 +140,19 @@ def _client_ip(request: Request) -> str:
 
 
 def _renewal_peer(request: Request) -> str:
-    # Private installations use one Serve address for all devices. Never treat
-    # that shared address as evidence of which device asked for the renewal.
-    if (urlsplit(get_settings().public_base_url).hostname or "").endswith(".ts.net"):
-        return "unknown"
+    # Private installations have a *.ts.net address (deploy/server/addresses.py).
+    # Never fall back to the shared address of Serve, including with an older proxy.
+    private = (urlsplit(get_settings().public_base_url).hostname or "").rstrip(".").endswith(".ts.net")
     try:
-        return str(ip_address(_client_ip(request)))
+        if not private:
+            return str(ip_address(_client_ip(request)))
+        device, = request.headers.getlist("x-oiksys-device")
+        address = ip_address(device)
+        if "%" not in device and (address in ip_network("100.64.0.0/10") or address in ip_network("fd7a:115c:a1e0::/48")):
+            return str(address)
     except ValueError:
-        return "unknown"
+        pass
+    return "unknown"
 
 
 # Dynamic registration (RFC 7591) --------------------------------------------------------------------------------------
