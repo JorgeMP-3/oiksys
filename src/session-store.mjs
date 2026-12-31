@@ -146,8 +146,8 @@ export class SessionStore {
   }
 }
 
-// Check the local return path on both sides of sign-in.
+// Check the local return path on both sides of sign-in. `_key/` is the page where the account of an application is connected.
 export function safeNext(value) {
-  return typeof value === "string" && value.length <= 200 && /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\/?$/.test(value)
+  return typeof value === "string" && value.length <= 200 && /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+(?:\/|\/_key\/)?$/.test(value)
     && !/^\/shell\/?$/.test(value) ? value : null;
 }

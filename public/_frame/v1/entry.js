@@ -8,7 +8,7 @@ const say = (id) => { for (const node of document.querySelectorAll("[data-ok-not
 // An old link to a section of the previous home (/#results…) reaches this page with its fragment, which the sign-in would
 // lose: the way back is that section's page. A `next` in the address, asked on purpose, comes first.
 const next = query.get("next");
-const back = (next && /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\/?$/.test(next))
+const back = (next && /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+(?:\/|\/_key\/)?$/.test(next))
   ? next : pageOfFragment(location.hash, PAGES) ?? "/next/";
 const plane = document.querySelector("[data-ok-login-plane]"), own = document.querySelector("[data-ok-login]");
 if (plane) plane.href = "/auth/login?" + new URLSearchParams({ next: back });

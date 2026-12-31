@@ -6,7 +6,7 @@ import { generateKeyPairSync, randomBytes, sign, verify } from 'node:crypto';
 import { chmod, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { SessionStore } from '../src/session-store.mjs';
+import { SessionStore, safeNext } from '../src/session-store.mjs';
 import { testDb } from '../test-support/pg.mjs';
 import { createIdentityHandler, withdrawClients } from '../src/identity/routes.mjs';
 import { IDENTITY_MODULES, PROBE_AUDIENCE, PROBE_TTL, createIdentitySigner, verifyIdentity } from '../src/identity/jwt.mjs';
@@ -357,6 +357,24 @@ test('with no session, a page of the module leads to the sign-in and comes back 
     const response = await f.request('/internal/auth/v1/verify', { ...anonymous, 'x-forwarded-uri': uri, 'x-forwarded-method': method });
     assert.equal(response.status, 401, uri); assert.equal((await response.json()).error.code, 'authentication_required');
   }
+});
+
+test('what somebody brings from the page of another program leaves the address with any answer that is not the page', async t => {
+  const f = await fixture(t), other = await fixture(t), page = { accept: 'text/html', 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'cross-site' }, clean = '/anuncios/_key/return';
+  const ask = async (uri, more, of = f) => { const { status, headers } = await of.request('/internal/auth/v1/verify', { ...of.authHeaders, ...page, 'x-forwarded-uri': uri, ...more }); return [status, headers.get('location')]; };
+  // Without a session, with one that is over and with a person who lost the permission. Then the clean address has the answer of always, and the sign-in comes back to the page.
+  for (const more of [{ cookie: '' }, { cookie: '__Host-nexo=' + 'x'.repeat(43) }]) {
+    assert.deepEqual(await ask(clean + '?state=STATE&code=4%2FCODE', more), [302, clean]);
+    assert.deepEqual(await ask(clean, more), [302, '/?next=%2Fanuncios%2F_key%2F']);
+    assert.deepEqual(await ask('/anuncios/_key/', more), [302, '/?next=%2Fanuncios%2F_key%2F']);
+  }
+  assert.equal(safeNext('/anuncios/_key/'), '/anuncios/_key/');
+  assert.deepEqual(['/_key/', '/anuncios/_key', '/anuncios/_key/return', '//x/_key/', '/anuncios/_other/'].map(safeNext), [null, null, null, null, null]);
+  assert.equal((await ask(clean + '?code=x'))[0], 204, 'the page itself needs it');
+  other.source.user.plane_role = 5;
+  assert.deepEqual([await ask(clean + '?code=x', {}, other), await ask(clean, {}, other)], [[302, clean], [302, '/_shell/sin-acceso/anuncios/']]);
+  // What is not a page keeps its code.
+  assert.deepEqual([(await ask('/api/anuncios/_key/me?code=x', { cookie: '' }))[0], (await ask(clean + '?code=x', { cookie: '', 'x-forwarded-method': 'POST' }))[0]], [401, 401]);
 });
 
 test('module allowlist binds audience to its route and rejects reuse across modules', async t => {
