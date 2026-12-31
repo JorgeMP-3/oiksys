@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { holdsAddress } from "./characters.mjs";
+import { claimed, holdsAddress } from "./characters.mjs";
 import { sameLook } from "./same-look.mjs";
 import { verifiedDigest, ToolRegistry } from "./tool-registry.mjs";
 import { ToolReturns, currentVersion, later, named, reasonOf } from "./tool-returns.mjs";
@@ -25,6 +25,8 @@ export const handedInRoute = (path) => ROUTE.test(path);
 const DIGEST = /^[0-9a-f]{64}$/;
 const sha256 = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const fail = (status, error) => ({ status, body: { error } });
+// What a version is, beside the one that it says it brings back: the collector looked at the source of both.
+const beside = (one, other) => (!one.source || !other.source ? null : one.source.own !== other.source.own ? "changed" : one.source.kit !== other.source.kit ? "kit" : "same");
 // What the publisher refuses, and is of the tool. Anything else is a fault of the portal.
 const REFUSALS = new Set(["name_in_use", "tool_identity_mismatch", "area_title_conflict", "tool_bundle_collision", "review_digest_mismatch"]);
 class Stop extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
@@ -162,7 +164,7 @@ export class HandedIn {
     const maker = dir ? await readFile(join(dir, "oiksys-modulo.json"), "utf8").then((text) => JSON.parse(text).dueno).catch(() => null) : null, plain = (text) => String(text ?? "").trim().toLowerCase();
     if (!maker) return null;
     const same = sameLook(maker.nombre) === sameLook(owner);
-    return same && plain(maker.correo) === plain(address) ? null : { name: maker.nombre, same_name: same };
+    return same && plain(maker.correo) === plain(address) ? null : { name: claimed(maker.nombre), same_name: same };
   }
 
   // A file for the person's agent. No session, repository address, unpublished source or trial digest
@@ -203,13 +205,14 @@ export class HandedIn {
       // In use with its repository deleted, it is still here to be withdrawn.
       if (repository.gone && !live) continue;
       if (!repository.public && !repository.gone && !repository.archived) {
+        // Who published each one that has been in use, with the commit that they approved.
+        const published = (number) => { const one = mine?.live && !later(number, mine.live.version) && publications.get(mine.id + "/" + repository.versions[number]?.commit); return one && one.version === number ? one : null; };
         row.history = Object.entries(repository.versions).filter(([, entry]) => !entry.refused || entry.refused === "copy_evicted")
           .sort(([a], [b]) => later(a, b) ? -1 : 1).map(([number, entry]) => {
-            const published = mine?.live && !later(number, mine.live.version) && publications.get(mine.id + "/" + entry.commit);
-            const recorded = published && published.version === number;
-            return { version: number, requested: entry.requested ?? null, submitted: entry.submitted ?? null,
-              owner: named(entry.owner), restore: entry.restore ?? null,
-              published: recorded ? { by: named(published.name), at: Number(published.published_at) } : null,
+            const recorded = published(number), restore = entry.restore && later(number, entry.restore) && published(entry.restore) ? entry.restore : null;
+            return { version: number, requested: claimed(entry.requested), submitted: claimed(entry.submitted),
+              owner: claimed(entry.owner), restore, restored: restore && beside(entry, repository.versions[restore]),
+              published: recorded ? { by: named(recorded.name), at: Number(recorded.published_at) } : null,
               recoverable: Boolean(recorded && !entry.moved && repository.name === mine.name) };
           });
       }
@@ -218,7 +221,7 @@ export class HandedIn {
       const reason = repository.gone ? "gone" : repository.public ? "public" : repository.archived ? "archived" : version ? last.refused ?? null : "no_version", bundle = reason ? null : await this.bundle(last.digest);
       if (!bundle) { list.push({ ...row, state: "refused", reason: reason ?? "damaged", published: live }); continue; }
       const { manifest } = bundle, other = tools.some((tool) => tool.name === manifest.nombre && tool !== mine);
-      const about = { title: manifest.titulo, text: manifest.descripcion, owner: bundle.owner, arrived: last.at ?? null, digest: last.digest, open: trialAddress(last.digest),
+      const about = { title: manifest.titulo, text: manifest.descripcion, owner: claimed(bundle.owner), arrived: last.at ?? null, digest: last.digest, open: trialAddress(last.digest),
         reads: manifest.capacidades.map((one) => one.id), everybody: manifest.publicacion.nivel === "general", roles: this.#roles(manifest).map(({ id, label }) => ({ id, label })), published: live };
       const before = mine?.live ?? mine?.pending?.manifest;
       const different = before?.version === version && (mine.away ? mine.live.digest !== last.digest : mine.live ? await this.published.registry.resolve(mine.name, version, last.digest) !== mine.id : mine.pending.digest !== last.digest);

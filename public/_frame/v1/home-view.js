@@ -215,7 +215,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (row.proposal) out.push(line(agentFace(me, "l"), row.proposal.program, row.at ? words.since(row.at) : ""));
     // Whose turn it is in a question that is being talked about.
     else if (panels[row.source]?.turn?.(row)) { const [sign, whose, more] = panels[row.source].turn(row); out.push(line(sign, html`<strong>${whose}</strong>`, more)); }
-    else if (panels[row.source] && row.context) out.push(line(row.prepared ? agentFace(me, "l") : signOf(row, row.author || row.context.split(" · ").at(-1)), row.context.split(" · ").slice(row.client ? 1 : 0).join(" · ") || row.context, row.at ? words.since(row.at) : ""));
+    else if (panels[row.source] && row.context) out.push(line(row.prepared ? agentFace(me, "l") : signOf(row, row.author || row.tool?.owner || row.context.split(" · ").at(-1)), row.context.split(" · ").slice(row.client ? 1 : 0).join(" · ") || row.context, row.at ? words.since(row.at) : ""));
     return out.length ? html`<ul class="ok-lead-talk">${out}</ul>` : nothing;
   }
   /** The leaf of a calendar, or the hour: what a thing without a picture has to be seen. */

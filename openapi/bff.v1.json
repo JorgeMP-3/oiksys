@@ -2888,7 +2888,11 @@
                             "type": "string"
                           },
                           "owner": {
-                            "type": "string"
+                            "description": "Who answers for it by its own file. Null when what the file says cannot be shown as a name.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "history": {
                             "type": "array",
@@ -2911,7 +2915,10 @@
                             ],
                             "properties": {
                               "name": {
-                                "type": "string"
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "same_name": {
                                 "type": "boolean"
@@ -3450,7 +3457,11 @@
                             "type": "string"
                           },
                           "owner": {
-                            "type": "string"
+                            "description": "Who answers for it by its own file. Null when what the file says cannot be shown as a name.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "history": {
                             "type": "array",
@@ -3473,7 +3484,10 @@
                             ],
                             "properties": {
                               "name": {
-                                "type": "string"
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "same_name": {
                                 "type": "boolean"
@@ -20417,13 +20431,14 @@
       },
       "ToolDelivery": {
         "type": "object", "additionalProperties": false,
-        "required": ["version", "requested", "submitted", "owner", "restore", "published", "recoverable"],
+        "required": ["version", "requested", "submitted", "owner", "restore", "restored", "published", "recoverable"],
         "properties": {
           "version": { "type": "string" },
           "requested": { "type": ["string", "null"] },
           "submitted": { "type": ["string", "null"] },
           "owner": { "type": ["string", "null"] },
-          "restore": { "type": ["string", "null"] },
+          "restore": { "type": ["string", "null"], "description": "The version that this one says it starts from. Only one of this tool that was published before" },
+          "restored": { "enum": ["same", "kit", "changed", null], "description": "This one beside `restore`: the same source, the same with other files of the kit, or changed. Null without `restore`, or when they could not be compared" },
           "published": {
             "type": ["object", "null"], "additionalProperties": false, "required": ["by", "at"],
             "properties": { "by": { "type": ["string", "null"] }, "at": { "type": "integer" } }

@@ -20,7 +20,7 @@ export const readsOf = (tool) => (tool.reads ?? []).map((id) => T.what[id] ?? id
 /** What has to be read before publishing: another tool that looks the same, another maker, and who stops having it or begins. */
 export function attribution(tool) {
   const item = tool.history?.find(one => one.version === tool.version);
-  return [item?.restore && T.restored(item.restore), (item?.requested || item?.submitted) && T.delivery(item)].filter(Boolean);
+  return [item?.restore && T.restored(item.restore, item.restored), (item?.requested || item?.submitted) && T.delivery(item)].filter(Boolean);
 }
 export const alerts = (tool) => [tool.twins?.length && T.twins(tool.twins), tool.owner_before && T.otherMaker(tool.owner, tool.owner_before, tool.unfinished), tool.withdrawn && away(tool), tool.unfinished && T.unfinished(tool.unfinished),
   tool.unfinished ? tool.who && T.willHave(names(tool.begins)) : tool.state === "update" && (tool.withdrawn ? T.willHave(names(tool.begins)) : tool.who ? change(tool) : T.sameUse)].filter(Boolean);
@@ -63,7 +63,7 @@ function history(tool) {
     const { version, published } = item;
     return el("li", {},
       el("strong", { text: version === current ? T.active(version) : T.version(version) }),
-      item.restore && el("p", { text: T.restored(item.restore) }),
+      item.restore && el("p", { text: T.restored(item.restore, item.restored) }),
       el("p", { text: T.delivery(item) + " " + T.responsible(item.owner) }),
       el("p", { class: "ok-meta", text: published ? T.publisher(published.by, when(published.at)) : T.noPublication }),
       item.recoverable && version === current && el("a", { class: "ok-btn", href: `/api/herramientas/v1/${encodeURIComponent(tool.name)}/edicion`, download: true }, T.edit),

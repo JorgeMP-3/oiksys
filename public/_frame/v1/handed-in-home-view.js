@@ -45,7 +45,7 @@ export function handedView({ handed, timeZone, close }) {
     front = tool;
     return shell(row, html`
       <p class="ok-panel-text">${tool.text}</p>
-      ${facts([[t.facts.whom, forWhom(tool)], [t.facts.reads, reads.length ? T.things(reads) : t.nothing], [t.facts.owner, `${tool.owner}, ${t.proves}`], [t.facts.version, t.version(tool.version, tool.published?.version)]])}
+      ${facts([[t.facts.whom, forWhom(tool)], [t.facts.reads, reads.length ? T.things(reads) : t.nothing], [t.facts.owner, `${t.owner(tool.owner)}, ${t.proves}`], [t.facts.version, t.version(tool.version, tool.published?.version)]])}
       ${attribution(tool).map(quiet)}
       ${said.map((text) => html`<p class="ok-note">${text}</p>`)}
       <section class="ok-block-of"><h3>${t.try}</h3>${quiet(t.invented(Object.values(T.invented)))}<div class="ok-known-do">

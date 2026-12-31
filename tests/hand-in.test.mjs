@@ -64,7 +64,7 @@ async function trial(t) {
   manifest({ descripcion: "Una herramienta de prueba.", dueno: { nombre: "Persona de prueba", correo: "persona@empresa.example" }, publicacion: { nivel: "grupo", roles: ["paid"] } });
   const inside = (...args) => { const r = spawnSync("git", ["--git-dir", host.folder(name), ...args], { encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   const show = async () => { const r = await devkit("proponer", tool); assert.equal(r.status, 0, r.said); return { ...r, code: r.said.match(/--entregar ([0-9a-f]{12})/)?.[1] }; };
-  return { host, point, devkit, manifest, inside, show, dir, stub, interruptPush, colleague, asksForLogin: () => existsSync(log) };
+  return { host, point, devkit, withEnv: (more) => command(cli, { ...env, ...more }), manifest, inside, show, dir, stub, interruptPush, colleague, asksForLogin: () => existsSync(log) };
 }
 
 test("a tool is shown, handed in with a yes, and handed in again as another version", async (t) => {
@@ -262,6 +262,91 @@ test("a private draft can be resumed elsewhere and is never part of a version", 
   assert.equal(inside("rev-list", "v0.1.0", "--not", "draft"), inside("rev-parse", "main"));
   assert.match((await devkit("guardar", other)).said, /^He guardado/);
   assert.equal(asksForLogin(), false);
+});
+
+// The file from Herramientas, for the version that is on main.
+const ticket = (dir, host, inside, version = "0.1.0") => {
+  const commit = inside("rev-parse", "main"), plan = path.join(dir, `published-${version}.json`);
+  writeFileSync(plan, JSON.stringify({ schema_version: "oiksys-edit.v1", name, repository: host.repositories.get(name).id,
+    published: { version, commit }, reviewed: createHash("sha256").update(JSON.stringify(commit)).digest("hex") }));
+  return plan;
+};
+
+test("what somebody else hands in or saves in the same second is said in our words, and what arrived without an answer is there", async t => {
+  const { host, dir, devkit, inside, show, manifest, stub } = await trial(t), reference = /^Tool: .*$/m, real = 'env -i PATH="${PATH#*:}" git';
+  assert.equal((await devkit("proponer", tool, "--entregar", (await show()).code)).status, 0);
+  const main = inside("rev-parse", "main"), by = ["-c", "user.name=x", "-c", "user.email=x@x.example", "commit-tree", "main^{tree}", "-p", "main", "-m"], line = inside("show", "-s", "--format=%B", "main").match(reference)[0];
+  // The other one is first, after this one has looked and before it pushes.
+  const during = (what) => stub("git", `for arg in "$@"; do if [ "$arg" = push ]; then ${what}; fi; done\nPATH="\${PATH#*:}" exec git "$@"`);
+  const theirs = inside(...by, "Version 0.1.9", "-m", line), folder = host.folder(name);
+  manifest({ version: "0.2.0" }); writeFileSync(path.join(tool, "src/es.ts"), "// mine\n");
+  const { code } = await show();
+  during(`${real} --git-dir='${folder}' update-ref refs/tags/v0.1.9 ${theirs}; ${real} --git-dir='${folder}' update-ref refs/heads/main ${theirs}`);
+  const late = await devkit("proponer", tool, "--entregar", code);
+  assert.equal(late.status, 1); assert.match(late.said, /Hay otra entrega\. Conserva tu copia/); assert.doesNotMatch(late.said, /error:|rejected|Git no ha podido/);
+  assert.deepEqual([inside("rev-parse", "main"), inside("tag"), readFileSync(path.join(tool, "src/es.ts"), "utf8")], [theirs, "v0.1.0\nv0.1.9", "// mine\n"]);
+
+  // A draft, the same: this folder saved the last one, and somebody else saves over it.
+  assert.equal((await devkit("guardar", tool)).status, 0);
+  const saved = inside("rev-parse", "draft"), draft = inside(...by.slice(0, 5), "draft^{tree}", "-p", "draft", "-m", "Save work in progress", "-m", line);
+  writeFileSync(path.join(tool, "src/es.ts"), "// mine, later\n");
+  during(`${real} --git-dir='${folder}' update-ref refs/heads/draft ${draft}`);
+  const other = await devkit("guardar", tool);
+  assert.equal(other.status, 1); assert.match(other.said, /Hay otro borrador/); assert.doesNotMatch(other.said, /error:|rejected|stale|Git no ha podido/);
+  assert.notEqual(saved, draft); assert.equal(inside("rev-parse", "draft"), draft);
+
+  // It arrives, and the connection goes before anybody says so.
+  inside("update-ref", "refs/heads/main", main); inside("update-ref", "-d", "refs/tags/v0.1.9");
+  stub("git", 'for arg in "$@"; do if [ "$arg" = push ]; then PATH="${PATH#*:}" git "$@"; exit 1; fi; done\nPATH="${PATH#*:}" exec git "$@"');
+  const arrived = await devkit("proponer", tool, "--entregar", (await show()).code);
+  assert.equal(arrived.status, 0, arrived.said); assert.equal(inside("tag"), "v0.1.0\nv0.2.0");
+  // And what is not of anybody else still says what Git said.
+  stub("git", 'for arg in "$@"; do if [ "$arg" = push ]; then echo "no route" >&2; exit 1; fi; done\nPATH="${PATH#*:}" exec git "$@"');
+  manifest({ version: "0.3.0" });
+  assert.match((await devkit("proponer", tool, "--entregar", (await show()).code)).said, /Git no ha podido subirla:\nno route/);
+});
+
+test("a joined copy says what stays out, and two names that differ only in capitals stop it before anything is written", async t => {
+  const { host, dir, devkit, inside, show } = await trial(t), list = (folder) => readdirSync(folder, { recursive: true }).sort();
+  writeFileSync(path.join(tool, "src/Tabla.ts"), "export {};\n");
+  assert.equal((await devkit("proponer", tool, "--entregar", (await show()).code)).status, 0);
+  const plan = ticket(dir, host, inside), other = path.join(dir, "other");
+  assert.equal((await devkit("continuar", plan, other)).status, 0);
+  // Ana publishes a file. Whoever has the first folder has added another with that name in small letters, and a document of their own.
+  writeFileSync(path.join(other, "src/Boton.ts"), "export const a = 1;\n");
+  const asked = await devkit("proponer", other);
+  assert.equal((await devkit("proponer", other, "--entregar", asked.said.match(/--entregar ([0-9a-f]{12})/)[1])).status, 0);
+  writeFileSync(path.join(tool, "notas-mias.docx"), "mine"); writeFileSync(path.join(tool, "src/boton.ts"), "export const b = 1;\n");
+  const second = ticket(dir, host, inside, "0.1.1"), joined = path.join(dir, "joined"), was = list(tool);
+  const stopped = await devkit("continuar", second, joined, "--reunir", tool);
+  assert.equal(stopped.status, 1); assert.match(stopped.said, /"src\/boton\.ts"/); assert.match(stopped.said, /"src\/Boton\.ts"/); assert.match(stopped.said, /mayúsculas/);
+  assert.equal(existsSync(joined), false, "nothing is left behind"); assert.deepEqual(list(tool), was);
+  // With another name it is joined. One whose capitals somebody changes is not two.
+  rmSync(path.join(tool, "src/boton.ts")); rmSync(path.join(tool, "src/Tabla.ts")); writeFileSync(path.join(tool, "src/tabla.ts"), "export {};\n");
+  const done = await devkit("continuar", second, joined, "--reunir", tool);
+  assert.equal(done.status, 0, done.said); assert.match(done.said, /no va en la copia nueva[^]*"notas-mias\.docx"/);
+  assert.deepEqual([existsSync(path.join(joined, "notas-mias.docx")), list(path.join(joined, "src")).filter((file) => /tabla|boton/i.test(file))], [false, ["Boton.ts", "tabla.ts"]]);
+});
+
+test("a cut while the kit notes where the work started leaves the note of before, and one that cannot be read is said and not replaced", async t => {
+  const { host, dir, devkit, withEnv, inside, show, manifest } = await trial(t), record = path.join(tool, ".oiksys-repository.json"), cut = path.join(dir, "cut.mjs");
+  assert.equal((await devkit("proponer", tool, "--entregar", (await show()).code)).status, 0);
+  const plan = ticket(dir, host, inside), before = readFileSync(record, "utf8");
+  writeFileSync(cut, `import fs from "node:fs"; import { syncBuiltinESMExports } from "node:module"; const write = fs.writeFileSync;
+fs.writeFileSync = (file, data, ...more) => { if (!String(file).includes(".oiksys-repository.json")) return write(file, data, ...more); write(file, data.slice(0, 40)); process.kill(process.pid, "SIGKILL"); }; syncBuiltinESMExports();`);
+  manifest({ version: "0.2.0" }); writeFileSync(path.join(tool, "src/es.ts"), "// mine\n");
+  assert.equal((await withEnv({ NODE_OPTIONS: `--import ${pathToFileURL(cut)}`, TMPDIR: dir })("proponer", tool)).status, null, "killed");
+  assert.equal(readFileSync(record, "utf8"), before);
+  const after = await show();
+  assert.doesNotMatch(after.said, /oiksys-repository/, "what the cut left is not of the person");
+  // One that something else has broken: joining, handing in and saving say it, and none makes a new one over it.
+  writeFileSync(record, before.slice(0, 40));
+  for (const order of [["continuar", plan, path.join(dir, "half"), "--reunir", tool], ["proponer", tool], ["guardar", tool]]) {
+    const { status, said } = await devkit(...order);
+    assert.equal(status, 1, said); assert.match(said, /No sé de qué versión partió esta carpeta[^]*sin --reunir/, order[0]);
+  }
+  assert.equal(readFileSync(record, "utf8"), before.slice(0, 40)); assert.equal(existsSync(path.join(dir, "half")), false);
+  assert.equal((await devkit("continuar", plan, path.join(dir, "fresh"))).status, 0, "and what it says to do works");
 });
 
 test("two copies of the publication cannot replace each other's draft and a clone can resume it", async t => {

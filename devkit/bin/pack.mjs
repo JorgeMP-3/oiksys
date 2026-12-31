@@ -21,6 +21,21 @@ export function sourceFile(file) {
     && (FILES.test(name) || (parts[0] === "oiksys" && OWN_FILES.has(name)));
 }
 
+/** The first two paths that many computers take for one, or null: only capitals, or how an accent is kept, tell them apart. Folders count. */
+export function alike(files) {
+  const seen = new Map();
+  for (const file of files) {
+    let at = "";
+    for (const part of file.split("/")) {
+      at += (at && "/") + part;
+      const key = at.normalize("NFC").toLowerCase();
+      if (seen.has(key) && seen.get(key) !== at) return [seen.get(key), at];
+      seen.set(key, at);
+    }
+  }
+  return null;
+}
+
 /** @returns {{ files: string[], left: string[] }} paths inside the folder, with `/`; `left`, what stays out */
 export function packed(dir) {
   const files = [], left = [];
@@ -30,7 +45,7 @@ export function packed(dir) {
       if (entry.isDirectory() && REBUILT.has(entry.name)) continue;
       if (entry.isDirectory() && !hidden && (at || FOLDERS.has(entry.name))) walk(rel + "/");
       else if (entry.isFile() && sourceFile(rel)) files.push(rel);
-      else if (rel !== RECORD) left.push(entry.isDirectory() ? rel + "/" : rel);
+      else if (!rel.startsWith(RECORD)) left.push(entry.isDirectory() ? rel + "/" : rel);
     }
   };
   walk("");
