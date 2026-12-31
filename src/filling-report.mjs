@@ -7,7 +7,8 @@ const plain = (text) => String(text ?? "").replace(UNSEEN, "�").replace(/[\p{C
 /** What somebody wrote and is wrong: enough of it to find it. */
 const quoted = (word) => { const signs = [...plain(word)]; return `«${signs.length > 60 ? signs.slice(0, 60).join("") + "…" : signs.join("")}»`; };
 const wordsOf = ({ name, phone, email }) => [name, phone, email].filter(Boolean).map(plain).join(", ");
-const namesOf = (scope) => scope === "*" ? T.scope.all : scope.length ? T.scope.some(scope.map((one) => plain(one.name ?? one))) : T.scope.none;
+/** In one order, whatever the one of the list or of the database: these are compared. */
+const namesOf = (scope) => scope === "*" ? T.scope.all : scope.length ? T.scope.some(scope.map((one) => plain(one.name)).sort((a, b) => a.localeCompare(b, "es"))) : T.scope.none;
 
 export function reporter({ roles, files }) {
   const roleOf = (id) => plain(roles.find((role) => role.id === id)?.label ?? T.noRole), allowed = and(["member", "client"].filter((id) => roles.some((role) => role.id === id)).map(roleOf));

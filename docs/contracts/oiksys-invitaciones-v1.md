@@ -20,6 +20,7 @@ they are 404. Everything here needs `can_manage_roles` and a sign-in with the se
 
 | `state` | Meaning |
 |---|---|
+| `prepared` | The person is there, with their role and clients, and nobody has written to them. Only [a list](oiksys-lists-v1.md) leaves one like this |
 | `pending` | Saved. The accounts service has not confirmed it yet |
 | `sent` | The accounts service has sent it |
 | `resend_pending`, `cancel_pending` | A resend or a cancellation is waiting for the accounts service |
@@ -40,8 +41,8 @@ Dates are milliseconds. `retryable` says whether `retry` would be accepted.
 | Request | What it does |
 |---|---|
 | `POST /api/admin/invitations` with `{"nombre", "correo", "role", "plane"?}` | 202 `{"id", "user_id"}`. The person is already active, with that role, before the mail goes out |
-| `POST /api/admin/invitations/<id>/resend` | 202. Another mail, and the earlier link stops working. Only for a `sent` one whose person is active |
-| `POST /api/admin/invitations/<id>/cancel` | 202. The person is deactivated when the accounts service confirms it, and it refuses if they have already completed the sign-up |
+| `POST /api/admin/invitations/<id>/resend` | 202. Another mail, and the earlier link stops working. Only for a `sent` one whose person is active. For a `prepared` one it is the first mail |
+| `POST /api/admin/invitations/<id>/cancel` | 202. The person is deactivated when the accounts service confirms it, and it refuses if they have already completed the sign-up. A `prepared` one ends at once, here, because that service does not know it |
 | `POST /api/admin/invitations/<id>/retry` | 202. Repeats what failed five times: the invitation, the resend or the cancellation. Not for one that was refused |
 
 - `nombre` has 1 to 150 characters. `correo` is in lower case. `role` is one of the installation. `plane` is only `{}`,

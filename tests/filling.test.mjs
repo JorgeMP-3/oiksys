@@ -88,6 +88,8 @@ Se crean 5 personas, sin escribirles todavía:
   assert.doesNotMatch(one.says.plan(again.plan), /en la lista,|se cambia/, "nothing is different");
   await one.filling.load(given, again.mark);
   assert.deepEqual(await one.all(), kept);
+  // The clients of somebody are the same in any order: the one of the database is that of their identifiers, which nobody chooses.
+  for (const names of ["Óptica Sol | Ruiz e Hijos, S.L.", "Ruiz e Hijos, S.L. | Óptica Sol"]) assert.doesNotMatch(await one.told(lists(null, `Bea Gil;bea@taller.test;Equipo;${names}\n`)), /en la lista,/);
 });
 
 test("each wrong thing says its line and its word, and while there is one nothing is kept", async (t) => {

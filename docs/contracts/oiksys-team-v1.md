@@ -102,6 +102,7 @@ From the newest to the oldest, with `at` in milliseconds. `next` is opaque, and 
 | `acceso` | `access_changed` | `role`, `section`, `before`, `after` |
 | `permiso` | `permission_changed` | `scope`, `role?`, `app`, `operation`, `before`, `after` |
 | `cliente` | `client_created`, `client_renamed`, `client_archived`, `client_restored`, `plane_linked`, `plane_unlinked` | `client: {id, name}`, `before`, `after` |
+| `lista` | `list_loaded`: the clients and people that came in [from a list](oiksys-lists-v1.md) | `clients`, `people`: how many |
 | `membresia` | `membership_changed` | `before`, `after` |
 | `mfa` | `mfa_required`, `mfa_by_role` | |
 | `agente` | `agent_ended`, `agent_end_requested` if the connector has not confirmed it: [the agents of a person](oiksys-agent-connections-v1.md) | `program` |
