@@ -49,10 +49,12 @@ test("what an agent may do names only what its person allowed, and never more th
   assert.match(may({}), /No puede cambiar ni borrar nada/);
   assert.equal(may({ plane: "write", anuncios: "read", mcp: "write" }), "Plane: ver y cambiar · Anuncios: ver. Nunca más que tú.");
   assert.equal(may({ plane: "write", anuncios: "read", mcp: "write" }, true), "Plane: ver, cambiar y borrar · Anuncios: ver. Nunca más que tú.");
-  assert.equal(may({ context: "read" }), "Lo que sabemos: ver. No puede cambiar ni borrar nada.");
-  assert.equal(may({ context: "write", mcp: "write" }), "Lo que sabemos: ver y preparar preguntas y respuestas. No puede enviar, aprobar, cambiar ni borrar nada.");
-  assert.equal(may({ context: "write", plane: "write", mcp: "write" }, true), "Plane: ver, cambiar y borrar · Lo que sabemos: ver y preparar preguntas y respuestas. Nunca más que tú.");
-  assert.equal(may({ context: "write" }), "Lo que sabemos: ver. No puede cambiar ni borrar nada.");
+  assert.equal(may({ context: "read" }), "Lo que sabemos de tus clientes: ver. No puede cambiar ni borrar nada.");
+  assert.equal(may({ context: "write", mcp: "write" }), "Lo que sabemos de tus clientes: ver y preparar preguntas y respuestas. No puede enviar, aprobar, cambiar ni borrar nada.");
+  assert.equal(may({ context: "write", plane: "write", mcp: "write" }, true), "Plane: ver, cambiar y borrar · Lo que sabemos de tus clientes: ver y preparar preguntas y respuestas. Nunca más que tú.");
+  assert.equal(may({ context: "write" }), "Lo que sabemos de tus clientes: ver. No puede cambiar ni borrar nada.");
+  // With permissions written under it, it says that the rest is there.
+  assert.equal(mayDo({ areas: { ...READS, context: "write", mcp: "write" }, deletes: false, reads: [{}] }), "Lo que sabemos de tus clientes: ver y preparar preguntas y respuestas. Para lo demás necesita tu permiso. No puede enviar, aprobar, cambiar ni borrar nada.");
   // Every call also asks for `mcp`: with that one only to read, nothing can be changed.
   assert.equal(may({ plane: "write" }, true), "Plane: ver. No puede cambiar ni borrar nada.");
   assert.equal(may({ plane: "write", mcp: "none" }), T.agent.door.notAllowed);
