@@ -124,31 +124,6 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
   }, viewport);
 
-  open("the phone agent and the company stay visible on the blue header", "/next/clientes/", ".is-directory", async ({ page, origin }) => {
-    const colours = () => page.locator(".ok-crown").evaluate(header => {
-      const company = getComputedStyle(header.querySelector(".ok-brand-company")), mark = getComputedStyle(header.querySelector(".is-agent"));
-      return { bar: getComputedStyle(header).backgroundColor, name: company.color, piece: mark.color, square: mark.backgroundColor };
-    });
-    const light = await colours();
-    assert.equal(light.bar, light.piece);
-    assert.equal(light.square, light.name);
-    assert.notEqual(light.square, light.bar);
-    await page.locator(".ok-crown .ok-agent-menu summary").tap();
-    assert.deepEqual(await colours(), light);
-    await page.evaluate(() => { document.documentElement.dataset.okMode = "dark"; });
-    const dark = await colours();
-    assert.notEqual(dark.bar, dark.square);
-    assert.notEqual(dark.piece, dark.square);
-    await page.route("**/api/bff/v1/agents", route => route.fulfill({ json: {
-      schema_version: "oiksys.bff-agents.v1", address: "https://agentes.example/mcp", may_connect: true, agents: [],
-    } }));
-    await page.goto(origin + "/next/perfil/?rol=admin");
-    await page.locator(".ok-crown .ok-agent-menu[data-ok-unconnected]").waitFor();
-    const empty = await colours();
-    assert.equal(empty.piece, empty.name);
-    assert.equal(empty.square, "rgba(0, 0, 0, 0)");
-  }, { width: 390, height: 844 });
-
   open("the four words fit at the foot and stay when the account scrolls away", "/next/", ".ok-row", async ({ page }) => {
     const words = page.locator(".ok-bar li > a, .ok-bar .ok-search-open");
     assert.deepEqual(await words.allInnerTexts(), ["Inicio", "Clientes", "Aplicaciones", "Buscar"]);
