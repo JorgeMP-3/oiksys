@@ -252,18 +252,21 @@ test("box: whoever has no permission neither sees it in the menu nor opens it; o
   const { como: as } = await open(t, new Set([`${ANA}:prueba`]));
   const bea = await as(BEA);
   await bea.page.goto(PUBLIC_ORIGIN + "/next/todo/");
-  assert.equal(await bea.page.locator('[data-ok-all-group] a[href="/next/"]').isVisible(), true);
+  assert.equal(await bea.page.locator(".ok-applications").isVisible(), true);
   assert.equal(await bea.page.locator('a[href^="/m/"]').count(), 0);
+  assert.doesNotMatch(await bea.page.content(), /Persona de ejemplo/);
   const direct = await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/");
   assert.equal(direct.status(), 404);
   assert.equal((await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/index.html")).status(), 404);
 
-  // Ana does see it in Todo. Opened loose in a tab, the document of the tool does not exist (it does
+  // Ana does see it in «Aplicaciones». Opened loose in a tab, the document of the tool does not exist (it does
   // not run outside the box: neither a script nor a meta refresh that takes it away), and an SVG of the bundle is
   // inert.
   const ana = await as(ANA);
   await ana.page.goto(PUBLIC_ORIGIN + "/next/todo/");
   assert.equal(await ana.page.locator('[data-ok-all-group] a[href="/m/prueba/"]').innerText().then(text => text.split("\n")[0]), "Herramienta de prueba");
+  assert.match(await ana.page.locator(".ok-team").innerText(), /Según su archivo, responde «Persona de ejemplo»/);
+  assert.doesNotMatch(await ana.page.content(), /persona@ejemplo.invalid/);
   for (const path of ["/m/prueba/index.html", "/m/prueba/fuga.html"]) {
     assert.equal((await ana.page.goto(PUBLIC_ORIGIN + path)).status(), 404, path);
     await ana.page.waitForTimeout(500);

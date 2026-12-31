@@ -1,6 +1,7 @@
 // The agent of a person finds what that person finds (oiksys.agent-search.v1): the search of the portal (search.mjs) and what each application finds, with
 // the permissions of that moment. What is left out for being of a client that they do not see is never said, nor that there is something.
 import { foundOf } from "../public/_frame/v1/application-work.js";
+import { isCompany } from "../public/_frame/v1/known-topics.js";
 import { askedOf } from "../public/_frame/v1/search-asked.js";
 import { orderOf, seen } from "../public/_frame/v1/search-words.js";
 import { AgentLook, hidden } from "./agent-look.mjs";
@@ -57,8 +58,10 @@ export class AgentSearch extends AgentLook {
     // Only where there is something to allow.
     const [read] = await permissions.reaches(person, [["context", "leer"]], tx), texts = new Set(clients.map(({ id }) => id).filter(id => read.has(id)));
     if (!known && texts.size) closed.push(T.agentSearch.known);
+    // Where the company keeps how it works itself, only for whoever may read it there. Of two that are called so, nobody can tell which one is.
+    const offices = known ? clients.filter(({ id, name }) => isCompany(name) && texts.has(id)) : [], office = offices.length === 1 ? offices[0] : null;
     const { who, grants } = allowed, tools = [...await permissions.allowedTools(person, tx)].sort();
-    return { identity: { id: person, is_guest: false, ...effective }, clients, texts, tools: new Set(tools), known, apps, disabled, closed, absent,
+    return { identity: { id: person, is_guest: false, ...effective }, clients, texts, tools: new Set(tools), known, office, apps, disabled, closed, absent,
       mark: version([who.role, who.permisos, effective, grants, portal, known, clients, tools, disabled, closed, absent, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
   }
 
@@ -97,6 +100,6 @@ export class AgentSearch extends AgentLook {
     this.reads.check({ given });
     const names = (state, key) => [...fuentes.filter(({ estado }) => estado === state).map(({ fuente }) => SOURCES[fuente]), ...apps.filter(one => one[key]).map(({ label }) => label)], noun = this.reads.noun();
     return { schema_version: AGENT_SEARCH_SCHEMA, found: found.map(({ ref, ...one }) => one), more: names("parcial", "more"), failed: names("error", "failed"), partial: names(null, "partial"),
-      disabled: before.disabled, not_allowed: before.closed, not_offered: before.absent, ...(noun ? { client_noun: noun } : {}) };
+      disabled: before.disabled, not_allowed: before.closed, not_offered: before.absent, ...(before.office ? { office: before.office } : {}), ...(noun ? { client_noun: noun } : {}) };
   }
 }

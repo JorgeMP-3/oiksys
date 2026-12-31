@@ -188,8 +188,11 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 From 60 rem the bar links Inicio, Clientes and Aplicaciones (`PAGES.all`), then Administración only for those who administer.
 An application has its own name lit after the links. The bar includes search where enabled, the company day and notices.
 On a phone the same three destinations and search stay in sight at the foot (at the side in landscape), independently of the saved menu.
-The top scrolls away. On both sizes the agent and the account open downwards. The face leads to Mi perfil, Contar un problema,
-Ayuda, Administración where allowed, light or dark and sign-out. Updates come only from what the page has already read.
+The top scrolls away. On both sizes the agent and the account open downwards. The face leads to Mi perfil, Avisos on a phone
+where Inicio is available, Contar un problema, Ayuda, Administración where allowed, light or dark and sign-out. Updates come only
+from what the page has already read. The agent links to Mi perfil (`?ver=agente`). Only opening this menu asks for the person's
+[own agent record](oiksys-agent-reads-v1.md) to show up to three recent activities. A read or request has the last time of its
+group, a proposal the time it was prepared. Closing the menu discards these rows.
 
 A page has one sheet under the bar,
 with its margins, and what moves is that sheet; with `sheet: false` it has columns of its own, up to the edges of the window, and the window moves.
@@ -298,6 +301,9 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 | `/next/clientes/?cliente=<cl_…>&texto=<uuid>&version=<n>` | The same page focused on a text it can still show. [Search](oiksys-busqueda-v1.md) may add `desde` and `hasta` to mark a passage |
 | `/next/clientes/?cliente=<cl_…>&contacto=<uuid>` | The same page with who to call there. One that is not there any more opens the page, and says nothing |
 | `/next/clientes/?buscar=<text>` | The list, filtered, 80 characters at most |
+| `/next/clientes/#q=<text>` | The same search by client, contact or phone. The office is separate and its readable texts are searched too |
+| `/next/clientes/#nuevo=<name>` | Start registering a client with this name. Administrators only |
+| `/next/clientes/#archivados` | Archived clients and recovery. Administrators only |
 | `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue. `#crear`: the form. `#admin`: its administration |
 | `/next/noticias/?tipo=<application>` | The news of that application |
 | `/next/guias/?tipo=<application>` | The guides of that application |

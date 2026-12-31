@@ -27,20 +27,60 @@ for (const { name, launch, context } of browsers(["computer"])) {
           seen.push(await page.evaluate(() => {
             const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = document.querySelector("[data-ok-search-open]");
             const bar = Boolean(document.querySelector(".ok-topbar")) && innerWidth >= 960;
-            // The bar at the top does not write the title: its pages say which one it is.
-            return { bar, title: box(document.querySelector(bar ? ".ok-topnav a" : ".ok-band-title")), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
+            // On a phone the name of Aplicaciones is in its tab, without an extra title below the brand.
+            const tab = !bar && document.querySelector("[data-ok-applications]");
+            const title = document.querySelector(bar ? ".ok-topnav a" : tab ? ".ok-bar [aria-current]" : ".ok-band-title");
+            return { bar, title: tab ? title.innerText : box(title), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
           }));
         }
         // The pages with the bar at the top are the same among them, and so are the ones with the menu at the side.
-        for (const [i, one] of seen.entries()) assert.deepEqual(one, { ...seen.find(({ bar }) => bar === one.bar), wide: 0 }, `${PAGES[i]} at ${width}`);
+        for (const [i, one] of seen.entries()) {
+          const first = seen.find(({ bar }) => bar === one.bar);
+          assert.deepEqual(one, { ...first, ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), wide: 0 }, `${PAGES[i]} at ${width}`);
+        }
       }
+    });
+
+    open("the bar starts at the tabs and only opening the agent asks for its last three activities", "/next/todo/", async ({ page, origin }) => {
+      const agent = { id: "a", program: "Assistant" }, day = "2026-12-30";
+      const lines = ["Uno", "Dos", "Tres", "Cuatro"].map((name, i) => ({
+        day, agent, client: { id: name, name }, known: 1, questions: 0, last_at: day + "T0" + i + ":00:00Z",
+      }));
+      let asked = 0;
+      await page.route("**/api/bff/v1/agent-reads", route => {
+        asked++;
+        return route.fulfill({ json: { schema_version: "oiksys.agent-reads.v1", lines, total: lines.length } });
+      });
+      for (const width of [1280, 1440, 3440]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await page.goto(origin + "/equipo/?rol=admin");
+        const start = node => Math.round(node.getBoundingClientRect().x + parseFloat(getComputedStyle(node).paddingLeft));
+        assert.equal(await page.locator(".ok-topnav a").first().evaluate(start), await page.locator(".ok-views a").first().evaluate(start));
+      }
+      await page.locator(".ok-topbar-own[data-ok-view=arrived]").click();
+      await page.waitForURL(origin + "/next/?ver=llegado");
+      await page.goto(origin + "/next/todo/");
+      const menu = page.locator(".ok-topbar .ok-agent-menu"), row = menu.locator("li"), mark = menu.locator(".is-agent");
+      const colour = () => mark.evaluate(el => getComputedStyle(el).backgroundColor);
+      const before = await colour();
+      await mark.hover();
+      assert.equal(await colour(), before);
+      assert.equal(asked, 0);
+      await mark.click();
+      await row.nth(2).waitFor();
+      assert.equal(asked, 1);
+      assert.deepEqual((await row.allTextContents()).map(text => text.split(" ").at(-1)), ["Cuatro.", "Tres.", "Dos."]);
+      assert.equal(await colour(), before);
+      assert.equal(await menu.getByRole("link", { name: "Lo que ha hecho y lo que le dejas" }).getAttribute("href"), "/next/perfil/?ver=agente");
+      await page.keyboard.press("Escape");
+      await row.first().waitFor({ state: "detached" });
     });
 
     open("where you are is marked once in the menu, and the title says the same", "/next/", async ({ page, origin }) => {
       for (const path of PAGES) {
         await page.goto(origin + path);
         const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(".ok-topnav > ul > li > [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
-        assert.deepEqual(marked, [path === "/next/todo/" ? "Aplicaciones" : title], `${path} has its own name lit in the bar`);
+        assert.deepEqual(marked, [title], `${path} has its own name lit in the bar`);
         assert.equal(h1, 1, `${path} has one title`);
       }
     });
@@ -63,15 +103,14 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.locator(".ok-list-area[aria-label=Novedades]").waitFor();
     });
 
-    open("Todo leaves what is written in its filter, and Enter opens the first", "/next/todo/", async ({ page }) => {
-      const input = page.getByRole("searchbox", { name: "Filtrar" });
-      await input.fill("zzz");
-      await page.getByText("Nada con ese nombre").waitFor();
-      await input.fill("guia");
-      assert.ok(await page.locator(".ok-all li:visible").count() < 5);
-      await input.fill("clientes trabajo");
-      await input.press("Enter");
-      await page.waitForURL(/\/next\/clientes\/$/);
+    open("the old full menu address opens applications with the links the server gives", "/next/todo/", async ({ page }) => {
+      await page.locator(".ok-applications").waitFor();
+      const missing = await page.evaluate(() => {
+        const { catalogue } = JSON.parse(document.querySelector("#ok-data").textContent);
+        const links = [...document.querySelectorAll("a[href]")].map((link) => link.getAttribute("href"));
+        return catalogue.flatMap(({ items }) => items).filter((entry) => !links.includes(entry.href)).map((entry) => entry.id);
+      });
+      assert.deepEqual(missing, []);
     });
 
     open("light and dark are chosen in the menu of the person and stay", "/next/todo/", async ({ page }) => {
@@ -202,7 +241,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       const taken = async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace(/<li>(?:(?!<\/li>).)*Inicio(?:(?!<\/li>).)*<\/li>/gs, "").replace('"can":[', '"can":["x",') }); };
       const write = async (text) => { await page.locator(".ok-client").first().waitFor(); await page.getByRole("button", { name: "Nuevo cliente" }).click(); await field.fill(text); };
       const gone = () => page.locator(".ok-topnav").getByRole("link", { name: "Inicio", exact: true, includeHidden: true }).waitFor({ state: "detached" });
-      await page.locator(".ok-row-main", { hasText: "Panadería Calamiga" }).click();
+      await page.locator(".ok-row-main", { hasText: "Panadería Calamiga" }).press("Enter");
       await page.locator("#ok-client-title").waitFor();
       await page.goBack();
       await page.locator("[data-ok-search-open]").click();
@@ -212,18 +251,18 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await write("Taller");
       page.on("load", () => loads.push(page.url()));
       await page.route(own, taken);
-      const before = await page.evaluate(() => document.body.textContent);
-      for (const word of ["Calamiga", "Nortelia", "Inicio"]) assert.match(before, new RegExp(word));
-      await back();
+      // This form is inline. The new frame replaces the last one and picks the draft up again in this tab.
+      await Promise.all([page.waitForEvent("load"), back()]);
       await gone();
-      assert.deepEqual([loads.length, await field.count()], [0, 1], "the page is not loaded again under what is being written");
+      await field.waitFor();
+      assert.deepEqual([loads.length, await field.count()], [1, 1]);
       assert.deepEqual([await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], ["Taller", true]);
       assert.doesNotMatch(await page.evaluate(() => document.title + document.body.textContent), /Calamiga|Nortelia/, "neither the rows, nor the open client, nor what the search had found");
       assert.equal(await page.locator(".ok-topnav").getByRole("link", { name: "Clientes" }).count(), 1, "the menu they have now");
       // It goes on being the same form, also when they come back once more.
       await back();
       await page.keyboard.type(" en " + name);
-      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Crear cliente" }).click()]);
+      await page.getByRole("button", { name: "Crear cliente" }).click();
       await page.waitForFunction((one) => document.querySelector("#ok-client-title")?.textContent === one, client);
       await page.locator(".ok-done").getByText("Cliente creado").waitFor();
       const { clients } = (await api("/api/admin/client-registry")).body, made = clients.filter((one) => one.name === client);
@@ -239,9 +278,10 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.evaluate(() => { const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); Date.now = () => now() + 61_000; set(false); Date.now = now; });
       await gone();
       await page.locator(".ok-covered").waitFor({ state: "detached" });
-      assert.deepEqual([await field.isVisible(), await field.inputValue(), await field.evaluate((one) => document.activeElement === one), await page.title()], [true, "Otro", true, "OikSys"]);
+      await field.waitFor();
+      assert.deepEqual([await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], ["Otro", true]);
       loads.length = 0;
-      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Cancelar" }).click()]);
+      await page.getByRole("button", { name: "Dejarlo" }).click();
       await write("Otro");
       await page.unroute(own);
       await page.route(own, (route) => route.fulfill({ status: 403, contentType: "text/html; charset=utf-8", body: "<!doctype html><title>OikSys</title><h1>No tienes permiso para entrar aquí</h1>" }));
