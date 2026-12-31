@@ -2,7 +2,7 @@
 
 Tareas offers `plane-tasks.mine@1`, Citas `appointments.next@1` and Buzón [`mail.written-by@1`](oiksys-mail-v1.md). The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
 Call `list_app_reads()` each time. It returns `operations`, each with only `id`, `purpose` and the names of its required
-`inputs`, with their `help` if the card has it, and `changes`, what [can be prepared](oiksys-proposals-v1.md) for a yes of the person: `id`, `purpose`, `app` and its `input`. No grant gives two empty lists. Then use `read_app(operation, client?, who?, where?)` with exactly those inputs.
+`inputs`, with their `help` if the card has it, and `changes`, what [can be prepared](oiksys-proposals-v1.md) for a yes of the person: `id`, `purpose`, `app` and its `input`. No grant gives two empty lists, and what could be allowed in `not_allowed`. Then use `read_app(operation, client?, who?, where?)` with exactly those inputs.
 The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
 and stop on refusal. A chat may remember earlier answers.
 [Preparing a change](oiksys-proposals-v1.md) needs separate consent. No change travels on a read pass.
@@ -15,6 +15,13 @@ For a client-scoped program it must also be readable for an active client. No cl
 by the hint. Only `changes` lists callable changes. The connector asks the agent to explain that an
 administrator grants the named permission. Missing consent or a read-only connection alone never
 implies the person lacks an application permission.
+
+**What its person has not allowed yet.** Discovery adds `not_allowed`, one `{app, purpose}` for each thing that this person may allow
+to this connection and has not: the same lines, with the same words, that «Mi perfil», «Tu agente», offers them with «Permitir», the
+search of the portal among them. It comes also when nothing is allowed. What the person may not do is not there, nor what a connection
+that only reads could not prepare, nor anything of a program that the company turned off. It has no operation ID and no input, and it
+allows nothing: `read_app` and `prepare_change` refuse the same as before. The connector asks the agent to say the name and the place
+instead of saying that it does not exist. A portal of before does not send the field, and then the connector answers as before.
 
 ## Company switches
 
