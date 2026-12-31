@@ -17,7 +17,7 @@ export const realDay = value => typeof value === "string" && /^\d{4}-\d\d-\d\d$/
   && new Date(value).toISOString().slice(0, 10) === value;
 
 /** Which of these clients is called so, by its identifier or its name. Without accents only if nobody has the exact one, and null if two could be.
- * With `part`, for what its person reads before it is done, whole words of the name are enough if they are of only one: «Benimar». */
+ * With `part`, where the whole name is said back, whole words of it are enough if they are of only one: «Benimar». */
 export function clientCalled(rows, given, { part = false } = {}) {
   const name = s => s.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
   const plain = s => name(s).normalize("NFKD").replace(/\p{M}/gu, "");

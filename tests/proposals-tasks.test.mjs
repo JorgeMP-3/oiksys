@@ -112,7 +112,11 @@ test("what is refused of a task, or because there is no room, is the same for an
   assert.match(await said(at(bookshop, 70), "Rosa"), /^404 not_found  [1-9]$/);
   assert.equal(await counted(), 1);
   for (const item of [at(bookshop, 70), at(bookshop, 71), at(cafe, 80)]) assert.equal((await company.prepare(agent, { tasks: [{ item }] }, FINISH)).status, 200);
-  for (const name of ["Lucía", "Rosa", "Roble", "Mateo"]) assert.equal(await said(at(bookshop, 70), name), "429 proposal_limit  0");
+  // Until ten wait: seven more as the last one.
+  await company.db.query(`WITH more AS (INSERT INTO oiksys_proposals (id, person_id, connection_id, generation, program, grant_id, operation, digest, named, subject, made, result, mail_read_grant)
+    SELECT gen_random_uuid(), person_id, connection_id, generation, program, grant_id, operation, md5(digest || n) || md5(n::text), named, subject, made, result, mail_read_grant
+    FROM (SELECT * FROM oiksys_proposals WHERE result='prepared' ORDER BY made DESC LIMIT 1) last, generate_series(1, 7) n RETURNING id) SELECT count(*) FROM more`);
+  for (const name of ["Lucía", "Rosa", "Roble", "Mateo"]) assert.equal(await said(at(bookshop, 70), name), "429 proposal_limit waiting_agent 0");
   assert.equal(await counted(), 1);
 });
 

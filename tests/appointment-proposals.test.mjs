@@ -218,6 +218,63 @@ test("moving even to the same target, cancelling or recording arrival stops the 
   assert.equal(visits.next(a), null);
 });
 
+test("a whole morning of changes fits, what is full is said with its number, and deciding one makes room", { timeout: 120_000 }, async t => {
+  const { wire, agent, db, member, consent, prepare, lists } = await open(t);
+  const at = n => ({ time: String(8 + Math.floor(n / 4)).padStart(2, "0") + ":" + ["00", "15", "30", "45"][n % 4] }), full = more => ({ status: 429, body: { error: { code: "proposal_limit" }, ...more } });
+  const discard = async one => assert.equal((await member(LIST, "POST", { id: one.id, decision: "discard" })).status, 200);
+  for (let n = 0; n < 10; n++) assert.equal((await prepare(at(n))).status, 200, String(n));
+  assert.deepEqual(await prepare(at(10)), full({ reason: "waiting_agent", waiting: 10 }));
+  // Another agent of the same person has its own, until there are fifteen of all of them.
+  const other = await wire.connect(db, ANA, { program: "Claude Code" });
+  other.areas.mcp = "write";
+  const { proposals } = (await member(AGENTS)).body.agents.find(({ id }) => id === other.id), more = input => wire.ask(other, "proposals/v1/prepare", { operation: MOVE, input: { ...slot, ...input } });
+  assert.equal((await member(`${AGENTS}/${other.id}/proposals/${proposals.find(({ id }) => id === MOVE).stamp}`, "PUT")).status, 200);
+  for (let n = 10; n < 15; n++) assert.equal((await more(at(n))).status, 200, String(n));
+  assert.deepEqual(await more(at(15)), full({ reason: "waiting", waiting: 15 }));
+  const all = await lists();
+  assert.equal(all.length, 15);
+  await discard(all.at(-1));
+  assert.equal((await more(at(15))).status, 200);
+  for (const one of (await lists()).filter(({ id }) => all.slice(0, 10).some(old => old.id === id))) await discard(one);
+  // Two at the same moment: one of them hears why, and that it is not a limit that lasts.
+  const two = await Promise.all([prepare(at(16)), prepare(at(17))]);
+  assert.deepEqual(two.map(({ status }) => status).sort(), [200, 429]);
+  assert.deepEqual(two.find(({ status }) => status === 429), full({ reason: "one_at_a_time" }));
+  // The one of the day does not go away by deciding what waits.
+  for (const one of (await lists()).slice(-1)) await discard(one);
+  const already = async () => (await db.query("SELECT count(*)::int AS n FROM oiksys_proposals WHERE connection_id=$1", [agent.id]))[0].n;
+  assert.equal(await already(), 11);
+  await db.query(`INSERT INTO oiksys_proposals (id, person_id, connection_id, generation, program, grant_id, operation, digest, named, made, decided, result)
+    SELECT gen_random_uuid(), person_id, connection_id, generation, program, grant_id, operation, digest, named, made, made, 'discarded'
+    FROM (SELECT * FROM oiksys_proposals WHERE connection_id=$1 LIMIT 1) one, generate_series(12, 39)`, [agent.id]);
+  assert.equal((await prepare(at(20))).status, 200);
+  assert.equal(await already(), 40);
+  assert.deepEqual(await prepare(at(21)), full({ reason: "day" }));
+  assert.equal((await more(at(21))).status, 200, "the other one goes on");
+});
+
+test("a client is read by the part of its name that a person says, whole in the answer, and one that is not theirs is the same as none", async t => {
+  const { wire, agent, member, owner, put, a, b } = await open(t), READ = "appointments.next@1", read = client => wire.ask(agent, "app-reads/v1/read", { operation: READ, client });
+  const none = { status: 404, body: { error: { code: "not_found" }, reason: "no_client" } }, { client } = await firstDay(owner);
+  // Without consent nothing is said of a name.
+  assert.deepEqual([await read("Lumbre"), await read("Nadie")], [hidden, hidden]);
+  const { reads } = (await member(AGENTS)).body.agents[0];
+  assert.equal((await member(`${AGENTS}/${agent.id}/reads/${reads.find(({ id }) => id === READ).stamp}`, "PUT")).status, 200);
+  for (const said of [NAME, "lumbre", "el obrador LUMBRE".slice(3), a]) {
+    const { status, body } = await read(said);
+    assert.deepEqual([status, body.client, body.items.map(one => one.client)], [200, NAME, [{ id: a, name: NAME }]], said);
+  }
+  for (const said of ["Cocinas Brizal", "Brizal", b, "Nadie", "umbre", "Lu"]) assert.deepEqual(await read(said), none, said);
+  // With nothing written, whose it is is said too. And a part that is of two is of nobody.
+  const cafe = (await client("Café de la Plazuela")).id;
+  await put([grant("leer", [a, cafe], "clientes"), grant("leer", [a, cafe])]);
+  assert.deepEqual([(await read("la Plazuela")).body.client, (await read("la plazuela")).body.items], ["Café de la Plazuela", []]);
+  const second = (await client("Flores de la Plazuela")).id;
+  await put([grant("leer", [a, cafe, second], "clientes"), grant("leer", [a, cafe, second])]);
+  assert.deepEqual(await read("la Plazuela"), none);
+  assert.equal((await read("Café de la Plazuela")).body.client, "Café de la Plazuela");
+});
+
 test("a newly occupied time stops the move, and only the person sees the clash on a new proposal", async t => {
   const { visits, id, b, member, prepare, lists, ready, yes, ended } = await open(t);
   const one = await ready(), other = randomUUID();
