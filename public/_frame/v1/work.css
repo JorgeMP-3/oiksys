@@ -246,7 +246,7 @@
   .ok-topbar .ok-band-title { position: absolute; width: 1px; height: 1px; flex: none; clip-path: inset(50%); }
   .ok-topbar .ok-band-back { display: none; }
   /* The search gives way before the button of the page, whose name stays in one line. */
-  .ok-topbar .ok-search-box { flex: 0 99999 20.625rem; min-width: 5.5rem; }
+  .ok-topbar .ok-search-box { flex: 0 99999 20.625rem; width: 5.5rem; min-width: 5.5rem; }
   .ok-topbar .ok-search-open { container: ok-search / inline-size; min-height: 2.875rem; padding-left: 0.875rem; background: var(--ok-topbar-field, var(--ok-surface-2)); color: inherit; }
   @container ok-search (max-width: 7.5rem) { .ok-topbar .ok-search-open > span { display: none; } .ok-topbar .ok-search-open > kbd { margin-left: auto; } }
 
