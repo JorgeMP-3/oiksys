@@ -1,4 +1,4 @@
 [
-  { "id": "google", "name": "Google", "servers": ["accounts.google.com", "oauth2.googleapis.com", "gmailmcp.googleapis.com"] },
+  { "id": "google", "name": "Google", "servers": ["accounts.google.com", "oauth2.googleapis.com", "openidconnect.googleapis.com", "gmailmcp.googleapis.com"] },
   { "id": "microsoft", "name": "Microsoft 365", "servers": ["login.microsoftonline.com", "graph.microsoft.com"] }
 ]

@@ -190,6 +190,11 @@ export async function inventedGoogle({ now = Date.now, domain = "tejado.test", h
         await google.signed?.(said);
         return json(...said);
       }
+      // Whose the account of a key for now is.
+      if (req.method === "GET" && pathname === "/v1/userinfo") {
+        const one = access.get((req.headers.authorization ?? "").replace("Bearer ", ""));
+        return one ? json(200, JSON.parse(Buffer.from(identity(one.account).split(".")[1], "base64url"))) : json(401, { error: "invalid_token" });
+      }
       if (req.method === "POST" && pathname === "/revoke") {
         const key = new URLSearchParams(body).get("token"), one = grants.get(key) ?? access.get(key);
         if (google.faults.revoke) return json(google.faults.revoke, {});
@@ -204,7 +209,7 @@ export async function inventedGoogle({ now = Date.now, domain = "tejado.test", h
   server.listen(port, host);
   await once(server, "listening");
   const at = origin ?? "http://127.0.0.1:" + server.address().port;
-  google.places = { authorize: at + "/o/oauth2/v2/auth", token: at + "/token", revoke: at + "/revoke", door: at + "/mcp/v1" };
+  google.places = { authorize: at + "/o/oauth2/v2/auth", token: at + "/token", revoke: at + "/revoke", userinfo: at + "/v1/userinfo", door: at + "/mcp/v1" };
   google.saved = saved;
   google.stop = () => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); };
   return google;

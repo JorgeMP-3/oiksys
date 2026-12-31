@@ -63,5 +63,17 @@
 			header_up Authorization {http.request.header.Authorization}
 		}
 	}
+	# What keeps the mailboxes says that one has ended. The portal refuses it from any other application.
+	@gone {
+		method POST
+		path /internal/proposals/v1/mail-gone
+	}
+	handle @gone {
+		reverse_proxy router:8081 {
+			header_up -*
+			header_up Authorization {http.request.header.Authorization}
+			header_up Content-Type {http.request.header.Content-Type}
+		}
+	}
 	respond 404
 }

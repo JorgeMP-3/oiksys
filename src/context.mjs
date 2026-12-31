@@ -308,7 +308,7 @@ export function connected(body, ...fields) {
 }
 /** A door for the connector, which speaks for the agent of a person. `services`: those of oiksys.permisos.v1. `isProxy(req)`: the
  * connection comes from the peer «proxy». `routes(path)`: what answers there, given the body, or nothing. `scope`: the one that opens it. */
-export function agentDoor({ services, isProxy, scope, most, routes }) {
+export function agentDoor({ services, isProxy, scope, allows = service => service.scopes.includes(scope), most, routes }) {
   return async function forTheConnector(req, res) {
     const url = req.url ?? "", path = url.split("?")[0], does = routes(path);
     if (!does) return false;
@@ -320,7 +320,7 @@ export function agentDoor({ services, isProxy, scope, most, routes }) {
       if (proxy !== true) fail(404, "not_found");
       if (req.method !== "POST") fail(405, "method_not_allowed");
       const service = authenticatedService(services, req.headers.authorization) ?? fail(401, "invalid_service");
-      if (!service.scopes.includes(scope)) fail(403, "scope_forbidden");
+      if (!allows(service)) fail(403, "scope_forbidden");
       if (url !== path || !/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) invalid();
       let size = 0, body; const chunks = [];
       for await (const chunk of req) { size += chunk.length; if (size > most) fail(413, "body_too_large"); chunks.push(chunk); }

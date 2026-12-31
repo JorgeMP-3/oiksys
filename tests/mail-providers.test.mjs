@@ -330,6 +330,6 @@ test("the list of the release: names and not numbers, encrypted from the first b
   assert.deepEqual(made.map(({ id, accepted, servers, tie, send }) => [id, accepted, servers, tie, send]), [
     ["own", true, ["mail.example.test"], "imaps://mail.example.test", null], ["at-imap.example.test_1993", false, ["imap.example.test"], "imaps://imap.example.test:1993 smtps://imap.example.test", null],
     ["ionos", false, ["imap.ionos.es", "smtp.ionos.es"], "imaps://imap.ionos.es smtps://smtp.ionos.es", null], ["gmail", false, ["imap.gmail.com", "smtp.gmail.com"], "imaps://imap.gmail.com smtps://smtp.gmail.com", null],
-    ["google", false, ["accounts.google.com", "oauth2.googleapis.com", "gmailmcp.googleapis.com"], "https://oauth2.googleapis.com https://gmailmcp.googleapis.com", null],
+    ["google", false, ["accounts.google.com", "oauth2.googleapis.com", "openidconnect.googleapis.com", "gmailmcp.googleapis.com"], "https://oauth2.googleapis.com https://gmailmcp.googleapis.com", null],
     ["microsoft", false, ["login.microsoftonline.com", "graph.microsoft.com"], "https://login.microsoftonline.com https://graph.microsoft.com", null]]);
 });

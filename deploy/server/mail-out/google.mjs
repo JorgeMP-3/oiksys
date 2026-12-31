@@ -1,13 +1,13 @@
 // The mail of Google: a company with Workspace, or an account that only signs in with the page of Google (docs/contracts/oiksys-mail-v1.md, «Google»). It is a provider as the ones of
 // a password (providers.mjs), with a page of its own. It reads and sends by the door that Google has made for agents, with four of its actions and no other.
 import { Failure } from "./failure.mjs";
-import { doorOf } from "./google-door.mjs";
+import { DENY, doorOf } from "./google-door.mjs";
 import { askedOf, isFrom, lineOf, readable } from "./letter.mjs";
 import { pageOf } from "./sign-in.mjs";
 
 const DAY = 86400_000, SCOPE = "https://www.googleapis.com/auth/";
 /** Where it goes, from the pages of Google, and nowhere else. The first one is only opened by the browser of the person. */
-export const PLACES = { authorize: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", revoke: "https://oauth2.googleapis.com/revoke", door: "https://gmailmcp.googleapis.com/mcp/v1" };
+export const PLACES = { authorize: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", revoke: "https://oauth2.googleapis.com/revoke", userinfo: "https://openidconnect.googleapis.com/v1/userinfo", door: "https://gmailmcp.googleapis.com/mcp/v1" };
 /** How many pages of conversations are looked at and how many come in each one, how many long conversations are asked for whole, how many letters are asked for at a time, and how much of the text of each one is read. */
 const LOOK = { pages: 3, page: 50, whole: 10, together: 5, bytes: 128 * 1024 };
 /** What Google counts for each action, and how much of the day one mailbox may take. Google gives 5,000 a day to the whole company, so an agent that does not stop asking leaves the others without mail. */
@@ -62,7 +62,7 @@ export function google({ id = "google", name = "Google", sends, accepted = false
 
   return {
     id, name, accepted, page, key: "renewable", limit: "provider", names: true, tie: [...new Set([places.token, places.door].map((one) => new URL(one).origin))].join(" "),
-    servers: [...new Set([places.authorize, places.token, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
+    servers: [...new Set([places.authorize, places.token, places.userinfo, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
     /** Whether a key that has just come opens the mailbox by the door, before it is kept. Whose it is was said by the page. */
     async connect({ account, key, time, registration, may }) {
       const use = await enter({ account, key, registration, signal: until(time), may });
@@ -151,16 +151,23 @@ export function google({ id = "google", name = "Google", sends, accepted = false
       }
       return null;
     },
-    /** Without a letter it only signs in. Google writes who sends it and its identifier: it takes neither from us. */
-    send: sends ? async ({ key, time, signal, registration, may, message, beforeData }) => {
+    /**
+     * Without a letter it only signs in. Google writes who sends it and its identifier: it takes neither from us.
+     * If Google wants to ask its person first, nothing has left, and it gives what it asks: `{ question, again }`. `answer`, `{ again, choice }`, what they chose of the question before, for the same letter.
+     */
+    send: sends ? async ({ account, signed = null, key, time, signal, registration, may, message, beforeData, answer = null }) => {
       const stop = until(time, signal), { access } = await page.renew({ registration, key, what: "send", signal: stop, may });
       if (!message) return;
+      // Google sends from the mailbox of the account, whatever its address is now. Its person said yes to one address.
+      const theirs = await page.who({ access, signal: stop, may });
+      if (theirs?.address !== account || signed && theirs.id !== signed) throw new Failure("reconnect");
       const values = { to: [message.to], subject: message.subject, body: message.text, ...(message.thread ? { replyThreadId: message.thread.conversation } : {}) };
       // This call may send it already: whether Google asks is of the company, and is not known before.
       await beforeData();
-      const { said, asks } = await call("send_message", values, { access, signal: stop, may });
-      // Only its person answers Google, and nobody has shown them its question. Nothing has left.
-      if (asks) throw new Failure("needs_confirmation", { undone: true });
+      const { said, asks } = await call("send_message", values, { access, signal: stop, may, language: "es", answer: answer && { state: answer.again, choice: answer.choice } })
+        .catch((error) => { throw answer?.choice === DENY && error.undone ? Object.assign(Error("denied"), { code: "denied", undone: true }) : error; });
+      // Only its person answers Google, and with any of the choices that it gives.
+      if (asks) return { question: { title: asks.title, text: asks.text, choices: asks.choices.map((one) => (one.id === DENY ? { ...one, denies: true } : one)) }, again: asks.state };
       if (typeof said.id !== "string" || !said.id) throw new Failure("unreachable");
     } : null,
   };

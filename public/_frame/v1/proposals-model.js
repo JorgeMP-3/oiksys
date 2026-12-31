@@ -35,6 +35,11 @@ const ungreeted = (text) => text.replace(/^[^\n]{1,40}[:,]\s*\n\s*(?=\S)/u, "");
 const folded = (text) => text.normalize("NFKC").toLowerCase();
 /** The words of a message that call everybody in its place, compared as the server does. */
 export const callsIn = ({ everybody }, text) => everybody.filter((one) => folded(text).includes(folded(one)));
+/** What the provider of a mailbox asks before a letter leaves, in its words, and what it can be answered. */
+function questionOf({ id, from, title, text, choices } = {}) {
+  if (!words(id) || !words(from) || typeof title !== "string" || typeof text !== "string" || !Array.isArray(choices) || !choices.length || !choices.every((one) => words(one?.id) && words(one.label))) invalid();
+  return { id, from: clean(from), title: clean(title), text: lines(text), choices: choices.map((one) => ({ id: one.id, label: clean(one.label), denies: one.denies === true })) };
+}
 /** A letter that answers none: who it is for, by the card of a client or because they wrote. With `why` it cannot go any more, and of a client that is not seen there is nothing else. */
 function letterOf({ from, name = null, to, contact, wrote, ready, why, repeats = null } = {}, timeZone) {
   const client = (one) => words(one?.id) && words(one.name), lost = why === "client";
@@ -60,7 +65,7 @@ function partOf(part, waits, mail, timeZone) {
     || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due)) && (one.notes === undefined || Array.isArray(one.notes) && one.notes.every(words))))
     || without !== null && !Array.isArray(without) || text !== null && typeof text !== "string"
     || (waits ? !client && !mail && !message && !letter || !items && !lost : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
-  return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), ...(letter ? { letter } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
+  return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), ...(letter ? { letter } : {}), question: waits && part.question ? questionOf(part.question) : null, answer: words(part.answer?.label) && words(part.answer.from) ? { from: clean(part.answer.from), label: clean(part.answer.label), denies: part.answer.denies === true } : null, client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
     items: items?.map((one) => ({ title: drawn(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, notes: one.notes?.map(clean) ?? [] })) ?? null,
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
@@ -149,7 +154,7 @@ export function changeRows(body, timeZone) {
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply, subject = words(one.subject) ? drawn(one.subject) : null;
     const own = wordsIn(one.words, waits, parts, subject), due = parts[0].items?.[0].due ?? null;
     const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject, leaves, disabled, parts, all, made, good, words: own };
-    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && drawn(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
+    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && drawn(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits && parts[0].question ? T.question.label(parts[0].question.from) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
       context: message || letter ? lineFor(list) : (reply ? [lineFor(list), arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.when?.(due && dayOf(due)) ?? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
@@ -176,15 +181,15 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
   const load = () => home.load("changes"), stateOf = (key) => home.find(key)?.list.state;
   /** Until it begins, its person can take the yes back. The page only shows it: who decides is the server. */
   const holds = ({ list }) => list.state === "approved" && Date.parse(list.begins) > now();
-  /** The yes is for what is on the screen (`seen`). Whatever is answered, or nothing, the list is read again, and that is what is shown. */
-  async function decide({ key, id, list }, decision) {
+  /** The yes is for what is on the screen (`seen`). `choice`, what they answer (`answer`) to the question of the provider of their mailbox. Whatever is answered, or nothing, the list is read again, and that is what is shown. */
+  async function decide({ key, id, list }, decision, choice = null) {
     if (busy.has(key)) return;
     busy.add(key); problems.delete(key); tell();
     try {
       const { reply, message, letter } = decision === "approve" ? list.parts[0] : {}, own = message ? "message" : letter ? "letter" : reply ? "reply" : decision === "approve" && list.words ? "words" : null, text = own && typed(draft(list));
-      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" ? { seen: list.seen } : {}), ...(own ? { text } : {}), ...(letter || own === "words" ? { subject: typed(subject(list)) } : {}), ...(message && callsIn(message, text).length ? { everybody: true } : {}) }).catch(() => null), good = answer?.status === 200;
+      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" || decision === "answer" ? { seen: list.seen } : {}), ...(decision === "answer" ? { choice } : {}), ...(own ? { text } : {}), ...(letter || own === "words" ? { subject: typed(subject(list)) } : {}), ...(message && callsIn(message, text).length ? { everybody: true } : {}) }).catch(() => null), good = answer?.status === 200;
       if (good) drafts.delete(list.id);
-      if (decision === "approve") {
+      if (decision === "approve" || decision === "answer") {
         since = now();
         await load();
         // If the company has turned the program off, the list that has just been read says it.

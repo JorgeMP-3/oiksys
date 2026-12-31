@@ -23,20 +23,20 @@ import { providersFor } from "./invented-providers.mjs";
 import { justInstalled } from "./just-installed.mjs";
 
 export const APP = "mail", READ = "mail.written-by@1";
-const MINE = /^\/(?:api\/)?buzon(?:\/|$)/, KEY = /^\/(?:api\/)?buzon\/_key\//;
+const GONE = "/internal/proposals/v1/mail-gone", MINE = /^\/(?:api\/)?buzon(?:\/|$)/, KEY = /^\/(?:api\/)?buzon\/_key\//;
 const { servidor: { correo } } = JSON.parse(readFileSync(new URL("../deploy/mail/oiksys-modulo.json", import.meta.url), "utf8"));
 
 /** Prepares the installation and gives what starts a company in it, as justInstalled(). */
 export async function companyWithMail(t, options = {}) {
   const start = await justInstalled(t, { ...options, applications: [APP], outside: { [APP]: "imaps://mail.example.test" } });
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
-  /** `wire`: the connector, as connector() of connected-agents.mjs. `domain`, the one of the mailboxes. `others`, more providers of mail, as in invented-providers.mjs. `google`: with an invented Google among them, that sends too, or only reads with "reads", as the release does for now. `microsoft`: with an invented Microsoft. */
+  /** `wire`: the connector, as connector() of connected-agents.mjs. `domain`, the one of the mailboxes. `others`, more providers of mail, as in invented-providers.mjs. `google`: with an invented Google among them. `microsoft`: with an invented Microsoft. */
   return async ({ wire, domain, others, google: withIt = false, microsoft: withOffice = false, ...more } = {}) => {
     const mail = await inventedMail({ domain }), smtp = await submission(mail), { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     const signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"] } });
     const [token, secret] = [1, 2].map(() => randomBytes(40).toString("hex")), folder = mkdtempSync(join(tmpdir(), "company-mail-"));
     const there = withIt ? await inventedGoogle({ domain }) : null, office = withOffice ? await inventedMicrosoft({ domain }) : null;
-    const providers = providersFor(mail, { send: smtp.send, ...others, pages: [...there ? [({ sends }) => google({ sends: sends && withIt !== "reads", places: there.places })] : [], ...office ? [({ sends }) => microsoft({ sends, places: office.places })] : []] });
+    const providers = providersFor(mail, { send: smtp.send, ...others, pages: [...there ? [({ sends }) => google({ sends, places: there.places })] : [], ...office ? [({ sends }) => microsoft({ sends, places: office.places })] : []] });
     const keep = openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token, providers });
     let box = null, way = null, portal;
     const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); return { server, own: "http://127.0.0.1:" + server.address().port }; };
@@ -70,11 +70,16 @@ export async function companyWithMail(t, options = {}) {
     };
     /** What the connector asks for an agent: `ask(connection)` lists, and `ask(connection, { operation, who })` reads. `home(connection)`, the Inicio of its person. */
     const ask = (connection, input) => post(connection, ["mail.reply@1", "mail.write@1"].includes(input?.operation) ? "proposals/v1/prepare" : "app-reads/v1/" + (input ? "read" : "list"), input), home = connection => post(connection, "app-reads/v1/home");
+    /** What the way out says when a mailbox is not connected any more. `as`, with which credential. */
+    async function tell(person_id, address, at, as = APP) {
+      const response = await fetch(portal + GONE, { method: "POST", headers: { authorization: "Bearer " + ({ [APP]: token, mcp: secret }[as] ?? as), "content-type": "application/json" }, body: JSON.stringify({ person_id, address, at }) });
+      return { status: response.status, body: await response.json() };
+    }
     const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
     const onward = (address) => address.replace(PUBLIC_ORIGIN, company.address), back = PUBLIC_ORIGIN + "/buzon/_key/return";
     if (there) Object.assign(there, { onward }).registration.back = back;
     if (office) for (const one of Object.values(Object.assign(office, { onward }).apps)) one.back = back;
-    return { ...company, mail, google: there, microsoft: office, smtp, keep, ask, home,
+    return { ...company, mail, google: there, microsoft: office, smtp, keep, ask, home, tell,
       /** What the portal answers the gateway of somebody without a session who opens this address: the front of this company would let them in as its owner. */
       stranger: (uri, module) => fetch(portal + "/internal/auth/v1/verify", { redirect: "manual", headers: { accept: "text/html", "sec-fetch-mode": "navigate", "sec-fetch-site": "cross-site", "x-oiksys-module": module, "x-forwarded-method": "GET", "x-forwarded-uri": uri } }),
       keys: () => readdirSync(folder), round: () => way?.round(),
@@ -99,7 +104,7 @@ export async function allowMail(api, ...people) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const closers = [], start = await companyWithMail({ after: (fn) => closers.push(fn) });
-  const company = await start({ port: Number(process.env.PORT ?? 4398), host: process.env.HOST, google: process.env.GOOGLE === "1" && "reads", microsoft: process.env.MICROSOFT === "1" });
+  const company = await start({ port: Number(process.env.PORT ?? 4398), host: process.env.HOST, google: process.env.GOOGLE === "1", microsoft: process.env.MICROSOFT === "1" });
   console.log(`A company with Buzón: ${company.address}/buzon/  (its owner; the other person, /__entrar?quien=empleado. The mailboxes and their keys: ${Object.entries(company.mail.keys).map((one) => one.join(" ")).join(", ")}.${company.google ? ` Its registration in Google: ${REGISTRATION.client} ${REGISTRATION.secret}.` : ""}${company.microsoft ? ` Its registrations in Microsoft: of ${TENANT}, to read ${REGISTRATIONS.read.client} ${REGISTRATIONS.read.secret} and to send ${REGISTRATIONS.send.client} ${REGISTRATIONS.send.secret}.` : ""} Stop with Ctrl+C)`);
   const stop = async () => { await company.close(); for (const close of closers) await close(); process.exit(0); };
   process.once("SIGINT", stop); process.once("SIGTERM", stop);

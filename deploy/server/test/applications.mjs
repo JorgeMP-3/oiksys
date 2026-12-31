@@ -60,6 +60,8 @@ async function isolation() {
     for (const path of ["/application/o/token/", "/internal/auth/v1/verify", "/auth/session"])
       assert.equal((await fetch("http://proxy:8081" + path)).status, 404);
     assert.equal((await fetch("http://proxy:8081/internal/permisos/v1/clientes")).status, 401);
+    assert.equal((await fetch("http://proxy:8081/internal/proposals/v1/mail-gone", { method: "POST" })).status, 401);
+    assert.equal((await fetch("http://proxy:8081/internal/proposals/v1/prepare", { method: "POST" })).status, 404);
   `);
 
   // A normal internal bridge can still reach listeners on its host gateway.
