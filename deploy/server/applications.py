@@ -683,9 +683,9 @@ def apply(state, compose, recovering=False):
         # Before the overlay exists the new application has never been live.
         retire = not plan["add"] and (not cancelled or (
             (state / OVERLAY).exists() and "app-" + name in read(state / OVERLAY)["services"]))
-        running = read(state / OVERLAY)["services"] if (state / OVERLAY).exists() else {}
-        going = [way_out.service(name)] if way_out.service(name) in running else []
-        leaves = (state / OVERLAY).exists() and "out-" + name in read(state / OVERLAY)["networks"]
+        overlay = read(state / OVERLAY) if (state / OVERLAY).exists() else {"services": {}}
+        going = [way_out.service(name)] if way_out.service(name) in overlay["services"] else []
+        leaves = bool(going) or "out-" + name in overlay.get("networks", {})
         targets = ["gateway-" + name, *going, "app-" + name] if retire else []
         compose("rm", "-sf", "proxy", "portal", *targets)
         if retire:
