@@ -44,7 +44,7 @@ async function installed(t, { look, times, keys, others } = {}) {
     }
     assert.equal(req.headers.authorization, "Bearer " + CREDENTIAL);
     const person = req.url.split("/").at(-1);
-    return say({ schema_version: "oiksys.permisos.v1", user_id: person, ...world.team.get(person) ?? { member_type: null, role: null, permisos: {}, agents_generation: null } });
+    return say({ schema_version: "oiksys.permisos.v1", user_id: person, ...world.team.get(person) ?? { member_type: null, role: null, permisos: {}, agents_generation: null }, manage_people: world.team.get(person)?.role === "admin" });
   }));
   world.folder = await tempDir(t, "mail-");
   world.db = new DatabaseSync(":memory:");

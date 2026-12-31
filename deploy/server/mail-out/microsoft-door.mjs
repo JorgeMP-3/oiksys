@@ -21,12 +21,13 @@ export function doorOf({ address, fetchImpl = fetch }) {
   }
   /**
    * `route`, what comes after the address, or the whole address of a next page as Microsoft gave it, which is only followed inside the door. `mime`, a letter that is submitted: without it, it only reads.
-   * `may`, whether the key may still leave: it goes in each request.
+   * `may`, whether the key may still leave: it goes in each request. `before`, what has to be asked first, once there is a place: behind it there is no more waiting.
    * `undone` in the failure: Microsoft says that it did nothing with it. `refused`: that it does not take this access.
    */
-  return (route, { account, access, signal, may = () => true, mime = null }) => inLine(account, async () => {
+  return (route, { account, access, signal, may = () => true, before = async () => {}, mime = null }) => inLine(account, async () => {
     const to = URL.parse(route.startsWith("/") ? address + route : route);
     if (to?.origin !== origin || !to.pathname.startsWith(pathname + "/")) no("unreachable", { undone: true });
+    await before();
     // There is no wait between this and the key that leaves.
     if (!may() || signal?.aborted) no("unreachable", { undone: true });
     let response;
