@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { programState, requireProgram } from "./agent-programs.mjs";
 import { answerOf, clientCalled, exact, realDay } from "./app-read-schema.mjs";
 import { mayPropose, version } from "./app-reads.mjs";
+import { claimed } from "./characters.mjs";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
 import { letterNow, WRITE } from "./first-letter.mjs";
 import { LETTERS, REPLY } from "./mail-reply.mjs";
@@ -218,6 +219,12 @@ export class Proposals {
     return one?.id === person && one.name === from;
   }
 
+  /** With which name a letter of this person goes out. Without one that can be shown whole, it goes with the address alone. */
+  async #nameOf(tx, person) {
+    const [row] = await tx.query("SELECT name FROM identities WHERE user_id=$1", [person]);
+    return claimed(row?.name) || null;
+  }
+
   // ---- Preparing
 
   async record(tx, row, event, part = null, reason = null) {
@@ -419,6 +426,8 @@ export class Proposals {
       if (words.letter.why === "client") Object.assign(words, { items: null, text: null });
     }
     const lost = [...texts.values()].some(words => words?.letter?.why === "client");
+    // Whoever receives it reads this name, so it is part of what is said yes to.
+    if (waits) for (const words of texts.values()) for (const mail of [words?.reply, words?.letter]) if (mail && mail.why !== "client") mail.name = await this.#nameOf(tx, row.person_id);
     // Who each name is here, for their photo: only whoever is of the team now, that anybody of the team already sees.
     const faces = await this.#faces(tx, [...texts.values()].flatMap(words => words?.items?.flatMap(item => item.people ?? []) ?? []));
     const itemOf = ({ people, who, ...item }) => ({ ...item, who: who.map((name, n) => ({ name, ...faces.get(people?.[n]) ?? { id: null, photo: null } })) });
@@ -640,10 +649,11 @@ export class Proposals {
       WHERE p.id=$1 AND l.id=$2 AND l.result='approved' AND p.state='waiting'`, [part.id, row.id]);
     this.reads.check({ given, claims });
     if (!live || this.#calls.get(claims.jti) !== call) hidden();
+    const name = [REPLY, WRITE].includes(op.id) ? { name: await this.#nameOf(this.db, row.person_id) } : {};
     return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" }, authorization_version: claims.authorization_version,
       valid_until: iso(claims.exp * 1000), agents_generation: given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])),
-      approval: { id: row.id, part: part.id, operation: op.id, client: part.client_id, project: clients.find(({ id }) => id === part.client_id)?.project ?? null, seal: call.seal,
+      approval: { id: row.id, part: part.id, operation: op.id, client: part.client_id, project: clients.find(({ id }) => id === part.client_id)?.project ?? null, seal: call.seal, ...name,
         ...(part.people ? { people: JSON.parse(part.people).map(({ id }) => id) } : {}) } };
   }
 

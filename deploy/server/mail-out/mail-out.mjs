@@ -266,7 +266,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const outgoing = same(), key = keep.keyOf(outgoing), messageId = "<" + part + "@" + one.address.split("@")[1] + ">";
     if (!key || holds(key)(seal.text) || subject && holds(key)(subject)) no(409, answers ? "cannot_reply" : "has_key");
     try {
-      await room(() => send({ account: one.address, key, time: wait.read, signal: closed, message: { from: preview.from, to: preview.to, subject: subject ?? preview.subject, thread, messageId, text: seal.text },
+      await room(() => send({ account: one.address, key, time: wait.read, signal: closed, message: { from: preview.from, name: typeof approval.name === "string" ? approval.name : null, to: preview.to, subject: subject ?? preview.subject, thread, messageId, text: seal.text },
         beforeData: async () => {
           const fresh = await live(pass);
           if (fresh.agents_generation !== generation || JSON.stringify(fresh.approval) !== JSON.stringify(approval) || closed.aborted) no(403, "forbidden");

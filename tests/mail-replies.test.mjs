@@ -25,7 +25,7 @@ test("only the holder of both consents prepares one personal reply, and only its
   assert.equal(one.subject, "Re: Reunión del martes");
   const { received_at, ...reply } = part.reply;
   assert.equal(new Date(received_at).toISOString(), received_at);
-  assert.deepEqual(reply, { from: mail.mail.marta, to: "luis@panaderia-sol.example", check: "unknown", answered: null, answered_at: null, ready: false });
+  assert.deepEqual(reply, { from: mail.mail.marta, name: "Mateo Lino", to: "luis@panaderia-sol.example", check: "unknown", answered: null, answered_at: null, ready: false });
   assert.equal(part.text, ANSWER);
   assert.equal(part.client, null);
   assert.deepEqual(mail.look(), before);

@@ -5,22 +5,23 @@ import { Failure } from "./failure.mjs";
 
 const unavailable = () => { throw new Failure("unreachable"); };
 const encoded = text => Buffer.from(text).toString("base64");
-function subjectOf(subject) {
-  // Fold between UTF-8 encoded words. A stranger never supplies the bytes of a header.
+/** What somebody wrote, a subject or a name, as a header takes it. */
+function headerOf(text) {
+  // Fold between UTF-8 encoded words. Nobody supplies the bytes of a header: a line break inside is one more letter of the word.
   const words = [];
   let word = "";
-  for (const letter of subject) {
+  for (const letter of text) {
     if (Buffer.byteLength(word + letter) > 42) { words.push(word); word = ""; }
     word += letter;
   }
   return [...words, word].map(value => `=?UTF-8?B?${encoded(value)}?=`).join("\r\n ");
 }
 
-function messageOf({ from, to, subject, text, thread, messageId }) {
+function messageOf({ from, name, to, subject, text, thread, messageId }) {
   // A new letter, that answers none, has no thread. Base64 has no dots. Even a line containing only a dot in the text cannot end DATA.
-  return ["From: <" + from + ">", "To: <" + to + ">", "Date: " + new Date().toUTCString(),
+  return ["From: " + (name ? headerOf(name) + "\r\n " : "") + "<" + from + ">", "To: <" + to + ">", "Date: " + new Date().toUTCString(),
     "Message-ID: " + messageId, ...(thread ? ["In-Reply-To: " + thread.id, "References: " + [...thread.references, thread.id].join("\r\n ")] : []),
-    "Subject: " + subjectOf(subject), "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64",
+    "Subject: " + headerOf(subject), "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64",
     "", ...encoded(text.replaceAll("\n", "\r\n")).match(/.{1,76}/g), ".", ""].join("\r\n");
 }
 

@@ -3,9 +3,10 @@
 // wrote to them can say to be anybody: their address goes first, and the name that they gave stays between «».
 import { html, nothing } from "./lib/lit-html.js";
 import { face } from "./faces.js";
+import { sender } from "./mail-reply.js";
 
 export function firstLetter(list, words, changes, disabled) {
-  const [{ letter, text }] = list.parts, { contact, wrote, to, from, why } = letter, waits = list.state === "prepared", edit = waits && letter.ready && !why;
+  const [{ letter, text }] = list.parts, { contact, wrote, to, why } = letter, waits = list.state === "prepared", edit = waits && letter.ready && !why;
   // The subject is one line, and all of it is in sight before the yes: its box grows as the one of the words, and what is pasted in several lines is one.
   const retitle = ({ target }) => { if (/[\r\n]/.test(target.value)) target.value = target.value.replace(/\s*[\r\n]+\s*/g, " "); changes.retitle(list, target.value); }, oneLine = event => { if (event.key === "Enter" && !event.isComposing) event.preventDefault(); };
   // Of a client that they do not see any more nothing is left here.
@@ -16,7 +17,7 @@ export function firstLetter(list, words, changes, disabled) {
       : html`<p>${words.to} ${address}</p>
         <p>${words.wrote(wrote.name)} <time datetime=${wrote.received_at} title=${wrote.received}>${wrote.received}</time>. ${words.check[wrote.check]}.</p>
         <p>${known ? words.known(known) : words.stranger}</p>`}
-    <p class="ok-meta">${words.from} <bdi dir="ltr">${from}</bdi></p>
+    <p class="ok-meta">${sender(words, letter)}</p>
     ${edit ? html`<label class="ok-field">${words.subject}
         <textarea class="ok-input is-line" rows="1" maxlength="200" required ?disabled=${disabled} .value=${changes.subject(list)} @keydown=${oneLine} @input=${retitle}></textarea></label>
       <label class="ok-field">${words.words}
