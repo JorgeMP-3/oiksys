@@ -150,3 +150,22 @@ test("A name of nobody and a colleague who has not linked theirs cost the same, 
   assert.deepEqual(new Set(each).size, 1, each.join());
   Object.assign(db, { tx: real, query, run });
 });
+
+test("Of a message that may have arrived her agent is told what her page says, and neither a reason nor for whom it was", { timeout: 60_000 }, async (t) => {
+  const { post, mine, owner, one, approve, ended, phone } = await writing(t, { hold: 100 });
+  const { reads } = (await owner.api("/api/bff/v1/agents")).body.agents.find(({ id }) => id === mine.id), line = reads.find(({ purpose }) => purpose.startsWith("Leer lo que me espera en Inicio"));
+  assert.equal((await owner.api(`/api/bff/v1/agents/${mine.id}/reads/${line.stamp}`, "PUT")).status, 200);
+  const UNKNOWN = ["No sabemos si salió. No se volverá a enviar. Pregunta a esa persona si lo tiene.", undefined], REFUSED = ["No se ha enviado el mensaje.", "Telegram no responde. Pídelo de nuevo más tarde."];
+  for (const [fault, outcome, words] of [["cut", "unknown", UNKNOWN], [500, "unknown", UNKNOWN], [400, "none", REFUSED]]) {
+    const row = await one("Mateo Lino", `${WORDS}, ${fault}`);
+    phone.faults.sendMessage = fault;
+    assert.equal((await approve(row)).status, 200);
+    assert.deepEqual((await ended(row.id)).outcome, [outcome], String(fault));
+    phone.faults = {};
+    const { status, body } = await post("/internal/app-reads/v1/home", mine, {}), [waits] = body.waits, [prepared] = body.prepared;
+    assert.equal(status, 200);
+    assert.deepEqual([[waits.result, waits.why], [prepared.result, prepared.why], waits.says, body.waits.length], [words, words, undefined, 1], String(fault));
+    assert.doesNotMatch(JSON.stringify(body), /Mateo|Lino|cartel/);
+    await owner.api("/api/bff/v1/proposals", "POST", { id: row.id, decision: "read" });
+  }
+});

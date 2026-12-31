@@ -27,7 +27,7 @@ test("a visit has its hour today and its day after, a task its own list, and wha
   // One that somebody cancelled and was still to come is said with who did it, and is not the last one that there was.
   const ended = { did: "La anuló", person: { id: "p", name: "Luis" }, at: "2026-12-29T09:05:00Z" }, off = { done: true, state: "Anulada", last: ended };
   const after = page([], [visit("off", "2027-01-08", "07:00", off), visit("old", "2026-12-28", "07:00", off), visit("was", "2026-12-20", "10:00", { done: true, state: "Última cita" })]);
-  assert.deepEqual([after.next.length, after.off.map(({ id, state, last }) => [id, state, last.person.name]), after.last.map(({ id }) => id)], [0, [["off", "Anulada", "Luis"]], ["old", "was"]]);
+  assert.deepEqual([after.next.length, after.off.map(({ id, when, said, last }) => [id, when, said, last.person.name]), after.last.map(({ id }) => id)], [0, [["off", "8 ene", "Fotos, a las 7:00", "Luis"]], ["old", "was"]]);
   assert.deepEqual([now.tasks.length, now.others.length, now.lead, now.pieces.length], [1, 0, null, 0]);
 });
 

@@ -288,7 +288,7 @@ The block of `interfaz.cliente` can bring, beside `items`, the pieces of that cl
 - **`done: true`**: nothing waits in it, and its day is never late.
 - `last`, `{ "person": { "id": "<uuid>" }, "did": "La movió", "at": "2026-12-30T16:20:00.000Z" }`: the last thing that somebody did with it. `did` is said **before their
   name**, in 1 to 40 characters, and the portal writes the name and when: «La movió Luis, ayer a las 17:20». Without the three, or when nobody may read that name, nothing is said.
-  The page of the client says it of what has a `time`. One that is `done` and has a `last` and a day still to come was ended by that person: it is said once, with its `state`.
+  The page of the client says it of what has a `time`. One that is `done` and has a `last` and a day still to come was ended by that person: it is said once, crossed out where it was, with who ended it or, if the portal does not name them, with its `state`.
 - They come in the order in which they are shown. `more` is how many there are besides.
 - **`items` says the same in words,** for a portal of before, and never comes empty when there is `work`. A page that draws `work` does not draw `items` too.
 - One that has no `id`, `title` or `state`, or that repeats an `id`, is left out, and the others stay. With none left, the block is `items`.

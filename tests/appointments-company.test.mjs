@@ -25,7 +25,7 @@ for (const { name, wide, launch, context } of browsers()) {
       });
     });
 
-    const week = (page) => page.locator(".cit-day li"), box = (page) => page.getByRole("dialog"), note = (page) => page.locator(".cit .ok-alert");
+    const week = (page) => page.locator(".cit-day li[data-id]"), box = (page) => page.getByRole("dialog"), note = (page) => page.locator(".cit .ok-alert");
     const on = (time) => `el lunes 28 de diciembre a las ${time}`;
     /** The other person, with a client and everything they need in Citas, writing an appointment at nine. */
     async function writing({ page, client, put, enter }) {
@@ -286,7 +286,7 @@ for (const { name, wide, launch, context } of browsers()) {
         answer = null;
         then(others);
         await comeBack(page);
-        await page.waitForFunction((many) => document.querySelectorAll(".cit-day li").length === many, kept(company).length);
+        await page.waitForFunction((many) => document.querySelectorAll(".cit-day li[data-id]").length === many, kept(company).length);
         if (next) await reads(note(page), next);
         else await note(page).waitFor({ state: "detached" });
         if (now()?.arrived_by) others.arrive(false);
@@ -491,7 +491,7 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("whoever comes to look for one that was moved or cancelled reads who did it and when, in the agenda and in the page of the client", async (tools) => {
       const { page, company, enter, put } = tools, one = await booked(tools, [TODAY, "09:00"], [TODAY, "10:00"], [TODAY, "11:00"], [TODAY, "12:00"]), press = (what, time) => page.getByRole("button", { name: `${what}: Coral del Puerto, ${time}` });
-      const when = /, .+ a las \d\d:\d\d$/, off = page.locator(".cit-off");
+      const off = page.locator(".cit-off");
       await put([all("leer"), all("editar"), all("leer", "clientes")].map((one) => ({ ...one, role: "admin" })));
       await enter("empleado", "/citas/");
       for (const [time, at] of [["09:00", "17:00"], ["10:00", "18:00"]]) {
@@ -509,23 +509,30 @@ for (const { name, wide, launch, context } of browsers()) {
       await press("Anular", "11:00").click();
       await off.filter({ hasText: "11:00" }).waitFor();
       assert.deepEqual([await week(page).filter({ hasText: "11:00" }).count(), await off.count()], [0, 2]);
-      assert.match(await said(off.filter({ hasText: "11:00" })), /^11:00 · Coral del Puerto, Clase 3 La anuló Lucía Roble, hoy a las \d\d:\d\d$/);
-      assert.equal(await said(off.filter({ hasText: "12:00" })), "12:00 · Coral del Puerto, Clase 4");
+      assert.match(await said(off.filter({ hasText: "11:00" })), /^11:00 Coral del Puerto, Clase 3 La anuló Lucía Roble, hoy a las \d\d:\d\d LR$/);
+      assert.equal(await said(off.filter({ hasText: "12:00" })), "12:00 Coral del Puerto, Clase 4 Anulada");
+      // Each one at its hour, among the others of its day.
+      assert.deepEqual(await page.locator(".cit-lead li time").allInnerTexts(), ["11:00", "12:00"]);
       await page.getByRole("button", { name: "Semana siguiente" }).click();
-      const moved = week(page).filter({ hasText: "17:00" }).getByText(/^La movió Mateo Lino/);
+      const moved = week(page).filter({ hasText: "17:00" }).locator(".cit-by", { hasText: "La movió" });
       await moved.waitFor();
-      assert.match(await said(moved), when);
+      // The face is of whoever moved it, who is said first.
+      assert.match(await said(moved), /^La movió Mateo Lino, .+ a las \d\d:\d\d(?: La apuntó .+)? ML$/);
       // One still to come that is cancelled: the page of the client says it once, beside the one that was moved.
       await press("Anular", "18:00").click();
       await off.filter({ hasText: "18:00" }).waitFor();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "nothing is cut at the side");
       await page.clock.setFixedTime(new Date(TODAY + "T10:00:00"));
       await enter("dueno", "/next/clientes/?cliente=" + one);
-      const next = page.locator(".ok-cl-next li"), ended = next.filter({ hasText: "Anulada" });
+      const next = page.locator(".ok-cl-next li"), ended = next.filter({ hasText: "La anuló" });
       await ended.waitFor();
-      assert.match(await said(ended), /La anuló Lucía Roble, .+ a las \d\d:\d\d$/);
+      assert.match(await said(ended), /, a las 18:00 La anuló Lucía Roble, .+ a las \d\d:\d\d$/);
       assert.match(await said(next.first()), /La movió Mateo Lino, .+ a las \d\d:\d\d$/);
       assert.equal(await ended.count(), 1);
+      // It opens the agenda where it was, that says there what came of it.
+      await ended.getByRole("link").click();
+      await page.locator(".cit-off[aria-current]", { hasText: "18:00" }).waitFor();
+      assert.equal(await note(page).count(), 0);
     });
 
     open("an open agenda is brought up to date when somebody comes back to it and every minute, and moves nothing if nothing has changed", async (tools) => {

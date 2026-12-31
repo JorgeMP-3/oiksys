@@ -115,7 +115,7 @@ export function companyOf({ company, redraw, look }) {
   function history() {
     const { server, saving } = company.state(), O = C.older;
     if (!server.last) return nothing;
-    const { at, by, parts } = server.last, items = server.versions.filter((version) => version.parts.length).map((version) => ({ label: version.id === 1 ? O.first : version.changed.join() === "name" ? O.called(version.name) : O.before(version.changed), hint: longMoment(version.until), run: () => company.back(version.id) }));
+    const { at, by, parts } = server.last, items = server.versions.filter((version) => version.parts.length).map((version) => ({ id: version.id, label: version.id === 1 ? O.first : version.changed.join() === "name" ? O.called(version.name) : O.before(version.changed), hint: longMoment(version.until), run: () => company.back(version.id) }));
     return html`<div class="co-history"><p>${upper(C.last(longMoment(at), (by ?? C.server) || C.someone, parts))}</p>${!items.length ? nothing : items.length === 1 ? button({ label: O.one, disabled: saving || company.parts().length > 0, click: items[0].run }) : menu({ title: O.title, items, trigger: { label: O.many, disabled: saving || company.parts().length > 0 } })}</div>`;
   }
   function trouble() {

@@ -204,13 +204,16 @@ test("of what waits in Inicio the agent is told a letter to a contact as the pag
   assert.deepEqual((await result(one.id)).outcome, ["unknown"]);
   const after_ = await look(), cut = by(after_, one.id);
   assert.deepEqual([cut.title, cut.says, cut.from], ["Correo para Inés Lumbre, de Obrador Lumbre", "No se sabe si salió", "Sin terminar"]);
+  // As its page says it, in what waits and in what the agent prepared, and with no reason: one would pass for a letter that did not leave.
+  const UNKNOWN = "No sabemos si salió. No se volverá a enviar. Compruébalo en tu correo.";
+  assert.deepEqual([cut.result, cut.why, after_.prepared.filter(({ result }) => result === UNKNOWN).map(({ why }) => why)], [UNKNOWN, undefined, [undefined]]);
   assert.match(line((await rows()).find(({ id }) => id === one.id)), /^No se sabe si salió · Entre nosotros · /);
   assert.doesNotMatch(JSON.stringify(after_), /Entre nosotros|escrito yo/);
 
   // Why one cannot leave any more, and nothing of a client that is lost.
   await contact(BAKERY, "Inés Lumbre", "nueva@obrador-lumbre.example", { id: ines, version: 1 });
   const poster = page.find(({ list }) => list.subject === "El cartel de Reyes").id;
-  assert.match(by(await look(), poster).why, /^Los datos de Inés Lumbre han cambiado en la ficha de Obrador Lumbre/);
+  assert.equal(by(await look(), poster).why, "Los datos de ese contacto han cambiado, o ya no está. Míralo y pide el correo otra vez.");
   await sees([OTHER]);
   const lost = await look();
   assert.deepEqual([by(lost, poster).why, lost.prepared.some(({ about }) => about)], ["Ya no ves a ese cliente, así que no puede salir.", false]);

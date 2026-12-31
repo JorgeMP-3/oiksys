@@ -39,7 +39,8 @@ test("«¿Qué tengo hoy?»: what waits, the most pressing first, with who asks,
 test("«¿Qué cambios me han pedido?»: the words of whoever asked for the change", async () => {
   const body = await answer(await f.connect("nora")), story = of(body, "Historia del roscón");
   assert.deepEqual(story.wrote.map(({ by, text }) => [by, text]), [["Bea Soto", "Que se lea la fecha: hasta el 4 de enero."]]);
-  assert.match(story.says, /Bea.*Que se lea la fecha: hasta el 4 de enero/);
+  // What the portal says ends where the words of somebody else begin: they are only in `wrote`.
+  assert.deepEqual([story.says, JSON.stringify(body).split("Que se lea la fecha").length], ["Bea pide cambios", 2]);
 });
 
 test("each agent has only the Inicio of its person, and a client that is not theirs leaves no sign", async () => {

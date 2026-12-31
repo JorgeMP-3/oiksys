@@ -45,7 +45,8 @@ describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
     return { said: plain(said), waits: all.filter(({ apart }) => !apart).map(({ key, title, line }) => [key, plain(title), plain(line)]), past: all.filter(({ apart }) => apart).map(({ key }) => key), day: day.map(plain),
       notices: (await rows(page)).filter(({ apart }) => !apart).map(({ key, title, line }) => [key, plain(title), plain(line)]) };
   }
-  const told = row => [keyOf(row.url), plain(row.title), plain(row.says ?? row.client?.name ?? "")];
+  // In the page the change that somebody asks for ends the line. The agent has those words apart, in `wrote`, and nothing else is asked of whoever reads.
+  const told = row => [keyOf(row.url), plain(row.title), plain((row.says ?? row.client?.name ?? "") + (row.wrote && !row.asks ? `: «${row.wrote[0].text}»` : ""))];
   const asTold = ({ count, waits, day, notices }) => ({ said: plain(I.waits(count)), waits: waits.map(told), past: day.filter(({ past }) => past).map(({ url }) => keyOf(url)).reverse(), day: day.map(({ time, title }) => [time, title]), notices: notices.map(told) });
 
   for (const [who, enters] of [["marta", "dueno"], ["nora", "nora"], ["bea", "bea"], ["luis", "empleado"]])

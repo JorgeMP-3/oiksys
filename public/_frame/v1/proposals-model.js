@@ -60,13 +60,21 @@ function partOf(part, waits, mail, timeZone) {
 
 /**
  * Why something of a list was not done, in a sentence. `reason`: what its part says. `leaves`: how the program where it goes is called.
- * `message`: where a message went, and `letter`: who a new one is for. Once the words are forgotten nobody knows, and it is said without them.
+ * What goes to one person or place has reasons of its own: `endingOf`.
  */
-export function whyOf(operation, reason, { leaves, message, letter } = {}) {
-  const kind = message ? messageKind(message) : letter ? letterKind(letter) : kindOf(operation), said = kind.stopped ? whyIn(kind, reason) : T.stops[reason] ?? T.stops.other;
-  return typeof said === "function" ? said(leaves ?? kind.app) : said;
+export function whyOf(operation, reason, { leaves } = {}) {
+  const said = T.stops[reason] ?? T.stops.other;
+  return typeof said === "function" ? said(leaves ?? kindOf(operation).app) : said;
 }
-/** The same of what goes to one person or place, that has reasons of its own. */
+/**
+ * What became of what goes to one person or place, a letter or a message, for its page (mail-reply.js) and for the agent of its person (src/change-ending.mjs): `said`, and `why` it was not done.
+ * Of what nobody knows there is no reason. `kind`: its words (es-proposals.js).
+ */
+export function endingOf(kind, { outcome, reason }) {
+  const what = outcome?.[0] ?? "unknown";
+  return what === "done" ? { said: kind.done() } : what === "none" ? { said: kind.part(), why: whyIn(kind, reason) } : { said: kind.unknown };
+}
+/** The reasons of what goes to one person or place. */
 export const whyIn = (kind, reason) => kind.why?.[reason] ?? { access: kind.access, answered: kind.already, changed: kind.changed, gone: kind.changed }[reason] ?? kind.stopped;
 
 // A number with its euros is one word: what changes is the price, and not only its figure.

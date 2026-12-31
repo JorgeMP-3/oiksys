@@ -41,7 +41,7 @@ export async function changeRows(tx, { since, person }) {
     FROM oiksys_proposal_parts p LEFT JOIN oiksys_client_plane_links l ON l.client_id = p.client_id AND l.valid_to IS NULL WHERE p.proposal_id = ANY($1) ORDER BY p.proposal_id, p.n`, [[...new Set(lists.map(row => row.proposal_id))]]), row => row.proposal_id);
   return [...tasks, ...lists.map(row => ({ ...row, parts: (parts.get(row.proposal_id) ?? []).map(({ outcome, ...part }) => ({ ...part, ...counted(outcome ? JSON.parse(outcome) : []) })) }))];
 }
-const counted = outcome => ({ made: outcome.filter(one => one === "done" || one === "differs").length, unknown: outcome.filter(one => one === "unknown").length });
+export const counted = outcome => ({ made: outcome.filter(one => one === "done" || one === "differs").length, unknown: outcome.filter(one => one === "unknown").length });
 
 const STATES = { prepared: "waiting", paused: "waiting", undone: "waiting", approved: "doing", discarded: "discarded", expired: "expired", done: "done", refused: "refused", unknown: "unknown" };
 /** Each change with its last yes and what is known of it now. What the portal has not written down yet, because it was off, is said as it will be. */
@@ -92,7 +92,7 @@ export function changeLines(changes, sees, client = null) {
 }
 /** What became of a list that is being done, from the parts that whoever looks may know. */
 const over = (one, parts) => one.parts && one.state === "doing" ? { state: endOf(parts), at: Math.max(one.at, ...parts.map(part => part.at ?? 0)) } : {};
-function endOf(parts) {
+export function endOf(parts) {
   const sum = key => parts.reduce((all, part) => all + part[key], 0), made = sum("made");
   return parts.some(part => !part.over) ? "doing" : made === sum("things") ? "done" : made ? "partly" : sum("unknown") ? "unknown" : "refused";
 }

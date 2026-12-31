@@ -18111,7 +18111,8 @@
                           "text": { "type": "string" },
                           "since": { "type": "string" },
                           "by_agent": { "type": "string" },
-                          "why": { "type": "string" },
+                          "result": { "type": "string", "description": "How a change ended, as its page says it" },
+                          "why": { "type": "string", "description": "What stopped what was not done. Of what nobody knows there is none" },
                           "url": { "type": "string", "description": "Where it opens, in the portal" }
                         }
                       }
@@ -18176,7 +18177,8 @@
                           "text": { "type": "string" },
                           "since": { "type": "string" },
                           "by_agent": { "type": "string" },
-                          "why": { "type": "string" },
+                          "result": { "type": "string", "description": "How a change ended, as its page says it" },
+                          "why": { "type": "string", "description": "What stopped what was not done. Of what nobody knows there is none" },
                           "url": { "type": "string", "description": "Where it opens, in the portal" }
                         }
                       }

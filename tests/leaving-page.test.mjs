@@ -55,6 +55,8 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
     await page.goto(company.address + "/__entrar?quien=dueno");
     await page.goto(at + "&propuestas=1");
     await page.locator(".ok-pt").waitFor();
+    // What has just come has to be read before a press counts, and each answer that arrives counts as new.
+    await page.waitForLoadState("networkidle");
     await page.waitForTimeout(1_000);
     await page.getByRole("button", { name: /^Sí, guardarlo/ }).first().click();
     await page.locator(".ok-done", { hasText: "Las llamadas" }).waitFor();
