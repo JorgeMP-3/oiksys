@@ -103,7 +103,11 @@ membership, role, generation, consent and `mcp · leer`. It intersects the activ
 application's `leer`. Within that intersection it first matches a client ID or a unique name, ignoring case,
 surrounding whitespace and repeated spaces. Only when no name matches does it try without accents.
 An exact name therefore distinguishes «Peña Órbita» from «Pena Orbita».
-An absent, ambiguous or hidden client gives the same 404. Only that client is named in the pass lookup and record for a one-client read.
+When nobody has the whole name, some whole words of it are enough if they are of only one client of this person: «la Plazuela»
+finds «Café de la Plazuela». [Preparing a change](oiksys-proposals-v1.md) takes the same names. The answer to a read of one client has its
+whole name in `client`, also with no items. Only that client is named in the pass lookup and record.
+An absent, ambiguous or hidden client gives the same 404, with `reason: "no_client"`. It is said only once the person, the connection and the
+consent for that read are right, so the agent says that it does not find that name among their clients, and sends nobody to look at permissions.
 
 When the company uses its own word for a client, a successful read also includes `client_noun`
 with `singular`, `plural` and `gender` from the live portal settings. Use it for labels. Do not rewrite names or task titles.

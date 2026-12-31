@@ -74,6 +74,15 @@ function page(answer, after, first = waiting()) {
   return { changes, sent, left, waits, row: () => rows[0], turn: (next) => { after = next; }, fresh: () => fresh };
 }
 
+test("two answers to the same letter are told apart in the list by how they begin", () => {
+  const reply = { from: "marta@tejado.test", to: "ines@lumbre.test", received_at: "2026-12-30T12:20:00.000Z", check: "unknown", ready: true };
+  const letter = (text) => waiting({ operation: "mail.reply@1", subject: "Re: El cartel de Reyes", parts: [{ client: null, things: 1, text, reply, without: [], items: [item("Re: El cartel de Reyes")] }] });
+  const rows = changeRows({ proposals: [letter("Hola, Inés:\n\nEl roscón lo cambiamos hoy."), letter("El horario queda como dices, de nueve a dos, y los domingos hasta la una."), letter("Uno » de » dos"), letter("Hola, Inés:")] }, "Europe/Madrid");
+  assert.deepEqual(rows.map(({ title }) => title), Array(4).fill("Re: El cartel de Reyes"));
+  const rest = " · 30/12/26, 13:20 · ines@lumbre.test";
+  assert.deepEqual(rows.map(({ context }) => context), ["«El roscón lo cambiamos hoy.»", "«El horario queda como dices…»", "«Uno ' de ' dos»", "«Hola, Inés:»"].map((words) => words + rest));
+});
+
 test("the yes is for what was on the screen, and whatever is answered, what is shown is what the server says", async () => {
   const key = "changes:l1", yes = async (...o) => { const one = page(...o); await one.changes.decide(one.row(), "approve"); return one; };
   const good = await yes({ status: 200, body: { result: "approved" } }, over(done, { state: "waiting", made: 0, outcome: null, reason: null }, "approved"));

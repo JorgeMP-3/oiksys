@@ -41,6 +41,8 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
         await page.setViewportSize(context.viewport);
       }
       await field.fill("El cartel está mañana a las 10");
+      // Straight from the text no key sends it (work-controls.js, goingOn). With Tab, or with the pointer, the button is the next thing.
+      await field.press("Tab");
       await warned.waitFor({ state: "detached" });
       const send = button("Enviar mensaje");
       assert.ok((await send.boundingBox()).height >= 44);
@@ -51,6 +53,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       assert.equal(said().length, before, "taken back, nothing has left");
       if (!wide) chat.faults = { slack_send_message: "cut" };
       await field.fill("@todos El cartel está mañana a las 10");
+      await field.press("Tab");
       await button("Enviar y avisar a todo el mundo").press("Enter");
       await panel.getByText(wide ? "Enviado. Ya está en Canales." : /^No sabemos si salió\. No se volverá a enviar\. Compruébalo en Canales\./).waitFor({ timeout: 30_000 });
       assert.deepEqual(said().slice(before), [["C01", "marta", "@todos El cartel está mañana a las 10"]]);

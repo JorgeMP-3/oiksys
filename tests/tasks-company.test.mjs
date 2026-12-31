@@ -12,6 +12,9 @@ import { endAllAgents } from "../src/agents-generation.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const BESIDE = "appointments", start = await companyWithTasks({ after }, { beside: BESIDE }), APP = "plane-tasks", KEY = "clave:plane-tasks";
+// What only lacks «Permitir», and a name of no client of theirs, once the read is allowed.
+const LOOKS = { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }, OPEN = { app: "Plane", purpose: "Ver mis tareas abiertas con cliente, estado y fecha" };
+const nobody = { status: 404, body: { error: { code: "not_found" }, reason: "no_client" } };
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_marked" }];
 const grant = (user_id, clients, action = "leer") => ({ kind: "persona", user_id, app: APP, action, clients });
 
@@ -214,7 +217,7 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
   const path = await taskConsent(member, mine);
   const hidden = { status: 404, body: { error: { code: "not_found" } } };
   assert.deepEqual(await readApp(mine), hidden);
-  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [], changes: [] } });
+  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [], changes: [], not_allowed: [LOOKS, OPEN] } });
   assert.equal((await owner.api(path, "PUT")).status, 404);
   assert.equal((await member.api(path, "PUT", undefined, { "x-csrf-token": "bad" })).status, 403);
   assert.equal((await member.api(path.slice(0, -2) + "xx", "PUT")).status, 404);
@@ -238,7 +241,8 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
     INSTALLED.set(APP, { ...app, readInstances: { [id]: "a".repeat(32) } });
     assert.equal((await afterRestart()).allowed, false);
   } finally { INSTALLED.set(APP, app); }
-  const { missing_permissions, ...listed } = (await listReads(mine)).body;
+  const { missing_permissions, not_allowed, ...listed } = (await listReads(mine)).body;
+  assert.deepEqual(not_allowed, [LOOKS]);
   assert.deepEqual(listed, { operations: [
     { id: "plane-tasks.mine@1", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", inputs: [] }], changes: [] });
   assert.ok(missing_permissions.some(row => row.permission === "Crear y copiar tareas"));
@@ -273,7 +277,7 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
   await db.run("ALTER TABLE oiksys_app_reads DROP CONSTRAINT full_disk");
   assert.equal((await member.api(path, "DELETE")).status, 200);
   assert.deepEqual(await readApp(mine), hidden);
-  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [], changes: [] } });
+  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [], changes: [], not_allowed: [LOOKS, OPEN] } });
 });
 
 test("a withdrawal while waiting for Plane stops the whole answer, even its size", async t => {
@@ -342,20 +346,20 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   assert.deepEqual(await readApp(other), hidden);
   assert.equal((await next(mine)).status, 400);
   assert.equal((await readApp(mine, { client: b })).status, 400);
-  assert.deepEqual(await next(other, a), { status: 200, body: { operation, status: "complete", items: [] } });
+  assert.deepEqual(await next(other, a), { status: 200, body: { operation, status: "complete", items: [], client: "Librería Papel de Río" } });
   const id = randomUUID(), reason = "Reunión privada";
   visits.make({ id, client: b, date: "2030-01-09", time: "15:20", reason }, owner.id);
   visits.make({ id: randomUUID(), client: b, date: "2030-01-07", time: "13:45", reason }, owner.id);
   const page = await owner.api("/api/citas/v1/cliente?client=" + b);
   assert.match(page.text, /15:20/);
   assert.match(page.text, /Reunión privada/);
-  const expected = (date, time) => ({ status: 200, body: { operation, status: "complete", items: [{ date, time, client: { id: b, name } }] } });
+  const expected = (date, time) => ({ status: 200, body: { operation, status: "complete", items: [{ date, time, client: { id: b, name } }], client: name } });
   assert.deepEqual(await next(mine, "  cafe   de la PLAZUELA "), expected("2030-01-09", "15:20"));
   visits.move({ id, revision: 0, date: "2030-01-10", time: "09:15" });
   assert.deepEqual(await next(mine, b), expected("2030-01-10", "09:15"));
-  for (const client of [b, name, "Ausente", "cl_absent"]) assert.deepEqual(await next(other, client), hidden);
+  for (const client of [b, name, "la Plazuela", "Ausente", "cl_absent"]) assert.deepEqual(await next(other, client), nobody);
   await set([{ ...grant(owner.id, [a]), app: "clientes" }]);
-  for (const client of [b, name]) assert.deepEqual(await next(mine, client), hidden);
+  for (const client of [b, name]) assert.deepEqual(await next(mine, client), nobody);
   const records = await db.query("SELECT * FROM oiksys_app_reads ORDER BY id");
   assert.deepEqual(records.map(r => [r.person_id, r.connection_id, r.operation, JSON.parse(r.clients)]), [
     [member.id, other.id, operation, [a]], [owner.id, mine.id, operation, [b]], [owner.id, mine.id, operation, [b]]]);
@@ -365,7 +369,7 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   await db.run("UPDATE oiksys_clients SET name=$1 WHERE id=$2", ["Cafe  de la Plazuela", a]);
   assert.deepEqual(await next(mine, name), expected("2030-01-10", "09:15"));
   assert.deepEqual((await next(mine, " CAFE de la   PLAZUELA ")).body.items, []);
-  assert.deepEqual(await next(mine, "Càfe de la Plazuela"), hidden, "two matches only after ignoring accents");
+  assert.deepEqual(await next(mine, "Càfe de la Plazuela"), nobody, "two matches only after ignoring accents");
   assert.deepEqual((await next(other, name)).body.items, [], "only one visible match");
 });
 
@@ -450,14 +454,14 @@ test("three projects and two accounts: the same open rows as Inicio and only eac
       const page = await person.api("/api/citas/v1/cliente?client=" + client);
       assert.ok(page.text.includes(time) && page.text.includes(reason));
       assert.deepEqual(await next(agent, names[i]), { status: 200, body: { operation: NEXT, status: "complete",
-        items: [{ date, time, client: { id: client, name: names[i] } }] } });
+        items: [{ date, time, client: { id: client, name: names[i] } }], client: names[i] } });
     }
   }
   await set([{ ...grant(member.id, [a, b]), app: "clientes" }]);
   const before = plane.asked.length;
   assert.deepEqual((await compare(member, two, 2)).map(row => row.client.id).sort(), [a, b].sort());
   assert.equal(plane.asked.slice(before).some(request => request.project === third), false);
-  for (const input of [c, names[2], "No existe"]) assert.deepEqual(await next(two, input), missing);
+  for (const input of [c, names[2], "No existe"]) assert.deepEqual(await next(two, input), nobody);
   assert.equal((await next(one, c)).body.items[0].client.id, c);
   const records = await db.query("SELECT * FROM oiksys_app_reads ORDER BY id");
   assert.doesNotMatch(JSON.stringify(records), /moldes|horno|Consulta privada|12:15/);
@@ -488,7 +492,7 @@ async function readingBoth(t) {
 test("a prepared reply cannot pass a withdrawal, a lost client or a disconnection", async t => {
   const { store, db, member, set, a, mine, paths, next, readApp, list } = await readingBoth(t);
   const gateway = store.fetchImpl;
-  async function during(read, withdraw) {
+  async function during(read, withdraw, said = missing) {
     let ready;
     t.mock.method(store, "fetchImpl", async (...args) => {
       const response = await gateway(...args);
@@ -498,14 +502,14 @@ test("a prepared reply cannot pass a withdrawal, a lost client or a disconnectio
     }, { times: 1 });
     const answer = await read(mine);
     assert.deepEqual([ready.status, ready.items.length], ["complete", 1]);
-    assert.deepEqual(answer, missing);
+    assert.deepEqual(answer, said);
   }
   await during(next, async () => {
     assert.equal((await member.api(paths[NEXT], "DELETE")).status, 200);
     assert.equal((await member.api(paths[NEXT], "PUT")).status, 200);
   });
-  await during(next, () => set([{ ...grant(member.id, [a]), app: "clientes" }]));
-  assert.deepEqual(await next(mine), missing);
+  await during(next, () => set([{ ...grant(member.id, [a]), app: "clientes" }]), nobody);
+  assert.deepEqual(await next(mine), nobody);
   await during(readApp, async () => {
     assert.equal((await member.api("/api/bff/v1/agents/" + mine.id, "DELETE")).status, 200);
   });
@@ -595,7 +599,7 @@ test("the agent can explain a missing permission only for a program this person 
   const theirs = await wire.connect(db, owner.id);
   const path = await taskConsent(member, mine);
   const list = async agent => (await listReads(agent)).body;
-  const empty = { operations: [], changes: [] };
+  const empty = { operations: [], changes: [], not_allowed: [LOOKS, OPEN] };
   assert.deepEqual(await list(mine), empty);
   await member.api(path, "PUT");
   await set([grant(member.id, "*", "terminar"), grant(member.id, "*", "pasar")]);
@@ -609,7 +613,7 @@ test("the agent can explain a missing permission only for a program this person 
   assert.deepEqual(await list(theirs), empty);
   assert.equal(plane.asked.length, before);
   await switchProgram(owner, false);
-  assert.deepEqual(await list(mine), { ...empty, disabled: ["Plane"] });
+  assert.deepEqual(await list(mine), { ...empty, disabled: ["Plane"], not_allowed: [LOOKS] });
   await switchProgram(owner, true);
   // Neither a read-only connection nor withholding consent means the person lacks an application permission.
   await set([grant(member.id, [a], "crear"), { ...grant(member.id, "*", "editar"), app: "mcp" }]);
@@ -626,13 +630,15 @@ test("the agent can explain a missing permission only for a program this person 
   assert.deepEqual(paused.proposals.find(one => one.id === copy.id), { ...copy, allowed: true, disabled: "Plane" });
   await switchProgram(owner, true);
   await set([grant(member.id, [], "crear")]);
-  assert.deepEqual(await list(mine), known);
+  // They may prepare changes by now, and these two they have not allowed.
+  const waits = ["Preparar tareas mías para darlas por terminadas", "Preparar tareas mías para pasarlas a otra persona"].map(purpose => ({ app: "Plane", purpose }));
+  assert.deepEqual(await list(mine), { ...known, not_allowed: [LOOKS, ...waits] });
   assert.equal((await prepare(mine, { item: bookshop + "." + randomUUID(), copies: [{ client: b }] })).status, 404);
   await switchProgram(owner, false);
   // The saved consent is still shown under Plane until the person withdraws it, even if they can only read now.
   assert.equal((await choices()).proposals.find(one => one.id === copy.id).disabled, "Plane");
   await set([grant(member.id, [])]);
-  assert.deepEqual(await list(mine), empty);
+  assert.deepEqual(await list(mine), { ...empty, not_allowed: [LOOKS] }, "what they may not see any more is not named");
   const revoked = await choices();
   const read = revoked.reads.find(one => one.id === MINE);
   assert.deepEqual([read.allowed, read.disabled], [true, undefined]);
@@ -665,7 +671,7 @@ test("company switches apply to every connection, spare the portal and never rev
     assert.ok(!listed.operations.some(op => op.id === MINE));
   }
   assert.deepEqual(await readApp(pending), missing);
-  assert.deepEqual((await readApp(pending, null)).body, { operations: [], changes: [] });
+  assert.deepEqual((await readApp(pending, null)).body, { operations: [], changes: [], not_allowed: [LOOKS, { app: "Citas", purpose: "Ver la fecha y hora de la próxima cita de un cliente" }] });
   assert.equal((await db.query("SELECT count(*) AS n FROM oiksys_app_reads"))[0].n, before);
   assert.equal((await next(mine)).body.items.length, 1);
   assert.ok((await member.api("/api/tareas/v1/inicio")).body.items.length);
@@ -674,7 +680,7 @@ test("company switches apply to every connection, spare the portal and never rev
   assert.deepEqual(await next(mine), off);
   assert.equal((await member.api("/api/citas/v1/cliente?client=" + b)).status, 200);
   assert.equal((await member.api(paths[MINE], "DELETE")).status, 200);
-  assert.deepEqual((await readApp(mine, null)).body, { operations: [], changes: [], disabled: ["Citas"] });
+  assert.deepEqual((await readApp(mine, null)).body, { operations: [], changes: [], disabled: ["Citas"], not_allowed: [LOOKS] });
   await switchProgram(owner, true);
   assert.deepEqual(await choices(), original.map(row => row.id === MINE ? { ...row, allowed: false } : row.id === SEARCH ? row : { ...row, disabled: "Citas" }));
   assert.deepEqual(await readApp(mine), missing);

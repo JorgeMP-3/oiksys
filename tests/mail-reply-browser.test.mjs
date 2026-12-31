@@ -79,6 +79,8 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
         assert.ok(await reply.evaluate(element => element.scrollWidth <= element.clientWidth));
       }
       smtp.cut = !wide;
+      // Straight from the text no key sends it (work-controls.js, goingOn). With Tab, or with the pointer, the button is the next thing.
+      await field.press("Tab");
       await send.press("Enter");
       if (wide) {
         await panel.getByRole("button", { name: "Deshacer" }).press("Enter");
