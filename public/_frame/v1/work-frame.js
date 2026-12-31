@@ -133,6 +133,7 @@ function search() {
   // Keep the same input, results and keyboard shortcuts when the window changes size.
   const phone = matchMedia("(max-width: 59.99rem)"), band = box.parentElement;
   const place = () => {
+    if (!box.isConnected) return; // A new frame may have replaced it while a draft is open.
     const foot = $("[data-ok-find]");
     if (phone.matches && foot) foot.append(box);
     else band.prepend(box);

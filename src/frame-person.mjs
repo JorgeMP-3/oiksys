@@ -36,7 +36,7 @@ function navigation(catalogue, foot, here, current, search) {
   return {
     pages: `<ul>${bar.map(link).join("")}${own}</ul>`,
     tabs: `<ul>${tabs.join("")}${search ? '<li data-ok-find></li>' : ""}</ul>`,
-    foot: face.map(({ id, label, href }) => `<a href="${esc(href)}"${id === current ? ' aria-current="page"' : ""}><b>${esc(label)}</b>${id === "incidencias" ? '<small data-ok-problem-update></small>' : ""}</a>`).join(""),
+    foot: face.map(({ id, label, href }) => `<a href="${esc(href)}"${id === current ? ' aria-current="page"' : ""}><b>${esc(label)}</b>${id === "incidencias" ? '<small data-ok-problem-update></small>' : id === "administration" ? '<small data-ok-departure-update></small>' : ""}</a>`).join(""),
   };
 }
 // The agents' piece of the mark (brand/oiksys-mark-small.svg): with the small face of a person, it is their agent.

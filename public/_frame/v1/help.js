@@ -42,7 +42,8 @@ const toAdmin = (meant) => meant?.at === "admin" && (document.getElementById("ok
 const top = band({ onAction: () => tell(), onView: (view) => help.go({ ver: VIEWS[view], abrir: null, tipo: null, buscar: null }), onBack: () => help.go({ abrir: null }) });
 const show = () => {
   const { view, open } = help.state();
-  top.view(view, { problems: (problems ?? help).count() });
+  const fresh = problems?.state().list.items.filter(one => one.unread && one.kind !== "tool").length;
+  top.view(view, { problems: (problems ?? help).count(), problemUpdate: fresh ? W.frame.problemNews(fresh) : "" });
   top.open(Boolean(open));
   top.offer((problems ?? help).mayTell());
 };

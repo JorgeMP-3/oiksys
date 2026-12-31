@@ -8,6 +8,8 @@ export default catalogue({
   frame: {
     nav: "Principal", more: "Más", tabs: "Secciones", crown: "OikSys y tu cuenta", skip: "Saltar al contenido", home: (name) => (name ? `OikSys, ${name}. Ir a Inicio` : "OikSys. Ir a Inicio"),
     all: "Menú completo", allShort: "Aplicaciones", applications: "Aplicaciones", agent: "Tu agente", agentAbout: "Lee lo que tú puedes ver y te propone. No aprueba ni envía nada: decides tú.", search: "Buscar", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Claro u oscuro", person: "Tu cuenta",
+    departure: (who, n) => `Falta sacar a ${who} de ${plural(n, "programa", "programas")}`,
+    problemNews: (n) => plural(n, "problema con novedades", "problemas con novedades"),
     offline: "Necesitas conexión para abrir esta página.",
     unread: "No se ha podido volver a leer esta pantalla.", back: (page) => `Volver a ${page}`, views: "Vistas", entryDown: "No disponible",
   },
