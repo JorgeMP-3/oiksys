@@ -48,8 +48,8 @@ function documentOf({ script, style, source, displayed, revision }) {
 export function preview({ db, now, origin, catalogue, sessionOf, render, sheet }) {
   // Only published tools open the font routes to an opaque origin. Carry the frame's Archivo
   // in the existing hashed stylesheet instead. The print sheet copies the same style element.
-  const archivo = readFileSync(new URL("../public/_frame/v1/fonts/archivo-latin-standard-5.3.0.woff2", import.meta.url), "base64");
-  const type = `@font-face{font-family:"OK Archivo";font-weight:100 900;font-stretch:62% 125%;src:url(data:font/woff2;base64,${archivo}) format("woff2")}`;
+  const face = readFileSync(new URL("../public/_frame/v1/fonts/archivo-latin-standard-5.3.0.woff2", import.meta.url), "base64");
+  const type = `@font-face{font-family:"OK Archivo";font-weight:100 900;font-stretch:62% 125%;src:url(data:font/woff2;base64,${face}) format("woff2")}`;
 
   async function mine(session, id, { open = false, code = false } = {}) {
     if (!UUID.test(id) || !(session?.tokens.provider === "oidc" || session?.tokens.oidc) || session.user.is_guest !== false || session.user.role === "client") return null;

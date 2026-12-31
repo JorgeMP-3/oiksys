@@ -24,7 +24,8 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     assert.ok(await page.locator(".adm-role-card .adm-faces a").count());
     assert.equal(await card.getByRole("switch").count(), 2);
     const outside = page.locator(".adm-role-card:not([data-role])").getByRole("switch");
-    await outside.waitFor();
+    assert.equal(await outside.count(), 2);
+    assert.match(await outside.last().innerText(), /Salen en las aplicaciones/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await card.locator(".adm-history a").click();
     await page.locator(".ok-panel #ok-admin-title").waitFor();
@@ -49,19 +50,54 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     }
   }));
 
+  test("the switch for guests in applications waits for the server and can be undone without changing sign-in", (t) => openOn(t, { browser, context, origin: demo.address, path: "/equipo/?rol=admin&ver=puestos", ready: ".adm-role-card" }, async ({ page }) => {
+    const switches = page.locator(".adm-role-card:not([data-role])").getByRole("switch");
+    const enter = switches.first(), apps = switches.last(), checked = control => control.getAttribute("aria-checked");
+    const before = await checked(apps), entry = await checked(enter), writes = [];
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    await page.route("**/api/admin/config", async route => {
+      if (route.request().method() === "PUT") {
+        writes.push(route.request().postDataJSON().values);
+        await held;
+      }
+      await route.continue();
+    });
+    const done = page.locator(".ok-done");
+    try {
+      await apps.dblclick();
+      assert.equal(await checked(apps), before);
+      assert.equal(await done.count(), 0);
+    } finally { release(); }
+    const on = before !== "true";
+    await done.getByText(on ? "Desde ahora salen en las listas de las aplicaciones." : "Ya no salen en las listas de las aplicaciones.").waitFor();
+    await page.locator(`.adm-role-card:not([data-role]) [role="switch"]:last-of-type[aria-checked="${on}"]`).waitFor();
+    assert.deepEqual(writes, [{ "personas.incluir_clientes": on }]);
+    await done.getByRole("button", { name: "Deshacer" }).click();
+    await page.locator(`.adm-role-card:not([data-role]) [role="switch"]:last-of-type[aria-checked="${before}"]`).waitFor();
+    assert.equal(await checked(enter), entry);
+    assert.deepEqual(writes[1], { "personas.incluir_clientes": !on });
+  }));
+
   test("every setting opens, touched and loaded again", (t) => openOn(t, { browser, context, origin: demo.address, path: "/equipo/?rol=admin&ver=ajustes", ready: ".ok-row-main" }, async ({ page }) => {
     // «Tu empresa» is a page of its own.
     const rows = page.locator(".ok-list-area .ok-row-main[href*='abre=']"), list = page.url(), title = page.locator(".ok-panel #ok-admin-title");
     const settings = await rows.evaluateAll((all) => all.map((row) => ({ name: row.querySelector("b").textContent.trim(), to: row.getAttribute("href") })));
-    assert.equal(settings.length, 9, "the settings of a company with Plane and with agents");
+    const moved = ["admins", "factor", "guests", "programs", "connected"];
+    assert.equal(settings.length, 9 - moved.length, "only settings without their own controls remain");
+    for (const id of moved) assert.equal(await page.locator(`.adm-settings [data-key="${id}"]`).count(), 0);
     for (const { name: setting, to } of settings) {
       await page.locator(`.ok-row-main[href="${to}"]`).click();
       await title.filter({ hasText: setting }).waitFor();
       await page.reload();
       await title.filter({ hasText: setting }).waitFor();
-      await page.locator(".ok-list-area:not([aria-busy])").waitFor({ state: "attached" });
       await page.goto(list);
       await rows.first().waitFor();
+    }
+    for (const id of moved) {
+      await page.goto(new URL(`?ver=ajustes&abre=${id}&rol=admin`, list).href);
+      await title.waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("abre"), id);
     }
   }));
 

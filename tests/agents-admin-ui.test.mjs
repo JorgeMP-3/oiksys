@@ -49,7 +49,7 @@ for (const { name, launch, context } of browsers()) {
       });
       wire.asked.length = 0;
       await page.goto(origin + "/equipo/?ver=ajustes");
-      await page.getByText("Quién administra").first().waitFor();
+      await page.locator(".adm-role-card").first().waitFor();
       // Only the page is told that the door is closed: the portal goes on having what turns the search off (agent-search-portal.test.mjs).
       assert.deepEqual([await page.locator("main").getByText(/agente/i).filter({ hasNotText: "Programas para agentes" }).count(), wire.asked], [0, []]);
     });
