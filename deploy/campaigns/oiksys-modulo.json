@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "campaigns",
   "tipo": "aplicacion",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "titulo": "Campañas",
   "descripcion": "Cada pieza con sus versiones, lo que se ha dicho de ella y cuál es la buena.",
   "ruta": "/campanas/",

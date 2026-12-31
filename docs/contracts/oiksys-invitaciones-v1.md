@@ -99,7 +99,8 @@ the ones verified with the accounts service.
 
 - 200 `{"orden", "resultado"}`, and `plane` if the link was also sent to Plane, with what failed there. 400 or 403
   `{"error": {"code"}}`; `identity_taken` and `plane_user_taken` say that it already belongs to somebody else. Nothing is
-  taken from one person to give it to another: it is removed first.
+  taken from one person to give it to another: it is removed first. The identifier that somebody else has in OikSys is
+  theirs too, with or without Plane: linked to another person, their photo and their private views would go with that person.
 - `enlazar`, `enlazar-plane` and the last two need Plane, and otherwise are 404.
 - **Only an owner manages an administrator's account.** A non-owner gets 403 `forbidden` for linking, unlinking,
   adopting, undoing an adoption, disabling or reactivating an owner or somebody assigned an administering role.

@@ -64,7 +64,7 @@ test("a check follows exactly the active client, project, person and current adm
   await give(ANA, [other.id]);
   const restricted = await as(company, "empleado");
   assert.equal((await restricted()).status, 200);
-  assert.equal((await restricted()).projects.length, 0);
+  assert.deepEqual((await restricted()).projects.map(({ person, client, name, manage, who }) => [person, client, name, manage, who]), [[HUGO, null, null, null, ["Marta Roble"]]]);
   assert.ok(!JSON.stringify(await restricted()).includes(book.name));
   const asked = plane.asked.length;
   assert.equal((await restricted(check)).status, 409);

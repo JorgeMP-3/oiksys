@@ -423,6 +423,10 @@ logos and for «Tus clientes», after the rows are in sight.
 **«Más tarde» leaves a row for another moment,** this afternoon, tomorrow at nine or on Monday, never after the day it is for. It goes to the end, apart, is not counted, and can be brought back. It is only of this person
 in this browser (`localStorage`, `ok:later:<person>`), and nothing is said to the application. A row that changes meanwhile, another version or another day, comes back at once.
 
+**On a computer, M opens «Luego» for the one that leads, Intro presses its large button, and the arrows, j and k walk the rows.** Whoever has just written may be going on with
+their sentence after Intro, with another row already in front: until they press something that is no part of a sentence (a click, Tab, an arrow), or have typed nothing for 2 seconds,
+no letter, space or Intro is for the page, and those keys are dimmed.
+
 **A page left open is read again** two minutes after the last time, while it is in sight: what somebody else has done or undone does not stay.
 
 ### The plan, and what is not whole
