@@ -1541,6 +1541,11 @@ class Installation(unittest.TestCase):
         file = self.state / "release" / self.way_out.MCP
         file.parent.mkdir(parents=True)
         file.touch()
+        # Every way out that the installer can start is in the image of the release.
+        image = (REPO / "deploy/server/Dockerfile").read_text()
+        for program in (self.way_out.PROGRAM, self.way_out.MAIL, self.way_out.MCP):
+            folder = str(Path(program).parent)
+            self.assertIn(f"\nCOPY {folder} {folder}\n", image)
         for args.outside, args.sign_in, reason in ((outside, None, "needsSignIn"), (None, [page], "needsAddress"), (outside, ["ftp://chat.example.test"], "onlyHttps")):
             with self.subTest(reason), self.assertRaisesRegex(ValueError, re.escape(text[reason])):
                 module.prepare(self.state, "test", args)

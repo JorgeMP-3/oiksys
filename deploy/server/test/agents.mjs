@@ -497,7 +497,9 @@ async function rehearse() {
       const { body: { request } } = await send(answerer, "GET", "/api/bff/v1/requests/" + id);
       assert.equal((await send(answerer, "POST", "/api/bff/v1/requests/" + id + "/approve", { draft_id: request.draft.id, known: request.review.known, choice: "new", text_id: null })).status, 200);
       for (const program of [first, second]) assert.match(await says(program, "get_client_context", { client: asks.client }), /A 30 días\. A 45 no\..*"confirmed_by":\s*"Marta Gil"/);
-      console.log("Both programs prepared a question, the owner sent it, the agents of both sides prepared messages that only their person sent, the one of Marta drafted, she approved it, and both read the answer");
+      // The night looks for the first of these lines, word for word.
+      console.log("Both programs prepared a question, the owner sent it, the agent of Marta drafted, she approved it, and both read the answer");
+      console.log("The agents of both sides prepared messages, over and over, and only their person sent one");
       console.log(sql("SELECT program || ', ' || action || ' ' || count(*) FROM oiksys_request_log GROUP BY program, action ORDER BY 1"));
     }
 
