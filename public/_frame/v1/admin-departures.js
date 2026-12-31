@@ -215,5 +215,6 @@ export function departurePanel({ admin, read, send, redraw, leads, leaving }) {
     const held = marks.held(), last = held ?? marks.last();
     return held || last?.kind === "sending" ? doneLine({ done: { title: last.title }, name: D.marking, undo: held ? marks.undo : undefined, dismiss: marks.flush }) : null;
   }
-  return { update, list, person, warningBefore, kind, marking };
+  // «Aplicaciones» draws the programs from the same reading, and asks for it again after it saves.
+  return { update, list, person, warningBefore, kind, marking, current: () => data, reload: load };
 }
