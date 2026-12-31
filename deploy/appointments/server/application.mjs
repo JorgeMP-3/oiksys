@@ -174,9 +174,9 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       if (!who) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/` }).end();
       if (who.check) return json(200, { items: visits.receipt(who.check, who.person) ? ["done"] : [] });
       if (who.prepare) {
-        const made = who.operation === MAKE, seal = made ? visits.prepareMake(who.prepare, who.reads) : visits.prepareMove(who.prepare), { change } = seal;
+        const made = who.operation === MAKE, seal = made ? visits.prepareMake(who.prepare, who.reads) : visits.prepareMove(who.prepare), { change } = seal, found = seal.busy && visits.sees(change, who.reads);
         // Only the person sees the reason and any clash. Never copy another appointment's details.
-        const item = made ? { title: change.reason, ...(seal.busy && { notes: [t.clash(change.time)] }) } : { title: seal.busy ? t.overlap(seal.from.reason, change.time) : seal.from.reason };
+        const item = made ? { title: change.reason, ...(seal.busy && { notes: [(found ? t.clash : t.clashUnseen)(change.time)] }) } : { title: seal.busy ? (found ? t.overlap : t.overlapUnseen)(seal.from.reason, change.time) : seal.from.reason };
         return json(200, { operation: who.operation, subject: made ? t.on(change, visits.today()) : t.reschedule(seal.from, change), parts: [{
           client: { id: who.prepare.client }, do: change, text: null, without: [],
           items: [{ ...item, who: [], due: null, labels: [], seal }],

@@ -7,6 +7,7 @@ import { permitted, version } from "./app-reads.mjs";
 import { endingFor } from "./change-ending.mjs";
 import { fail } from "./context.mjs";
 import T from "./es.mjs";
+import { REPLY } from "./mail-reply.mjs";
 import { ownWords } from "./own-words.mjs";
 import { searchRateLimit } from "./search-rate-limit.mjs";
 import { saidOf } from "../public/_frame/v1/agent-record.js";
@@ -38,6 +39,8 @@ const ofNobody = ({ parts }) => parts.every(({ client }) => client === null);
 const contactOf = (list, known) => (known && list?.parts[0].letter?.contact) || null;
 /** Whether an agent that has a program open is told which one of these it is. */
 const canTell = (one, known) => ofNobody(one) && (!one.parts[0].letter || Boolean(contactOf(one, known)));
+/** How a change is for this agent: of a program that is closed for it, only what it prepared itself with a line that is still allowed is told. */
+const toldIn = ({ prepared, owns }, app, operation, own) => { const state = prepared[app] ?? "not_allowed"; return own && state === "not_allowed" ? owns[operation] ?? state : state; };
 const cut = (text, most) => { const all = Array.from(text); return all.length > most ? all.slice(0, most - 1).join("").trimEnd() + "…" : text; };
 const only = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined && value !== null && value !== "" && value !== false && !(Array.isArray(value) && !value.length)));
 
@@ -67,6 +70,15 @@ export class AgentHome extends AgentLook {
     if (!lines.some(op => permitted(who, op) && has(op))) return "not_allowed";
     return (await programState(tx, app)).enabled ? "open" : "disabled";
   }
+  /**
+   * The changes that this agent may prepare, each with whether its program is on. What it prepared itself is told with that line alone: the line of Inicio says so to its person.
+   * Not an answer to a letter, which also needs the letters to be read.
+   */
+  async #owns(tx, { who, has }) {
+    const own = {};
+    for (const op of this.reads.actions.values()) if (op.id !== REPLY && permitted(who, op) && has(op)) own[op.id] = (await programState(tx, op.dueno)).enabled ? "open" : "disabled";
+    return own;
+  }
   /** Everything that decides what comes out, and one text that is another when any of it changes. */
   async scope(tx, given, { areas }) {
     const person = given.person_id, allowed = await this.allowed(tx, given), program = await requireProgram(tx, HOME), effective = await this.reads.context.permissions.roles.effective({ id: person, is_guest: false }, tx);
@@ -79,8 +91,9 @@ export class AgentHome extends AgentLook {
     // Its page sends rows to Inicio, and nobody has told this agent how to ask for them: that is said, or it would be taken for nothing.
     for (const one of this.reads.unhomed) if (permitted(allowed.who, one) && (one.por_cliente === false || (await this.clients(tx, person, one.dueno)).length)) closed.not_offered.push(one.label);
     for (const app of new Set([...this.reads.actions.values()].map(({ dueno }) => dueno))) prepared[app] = await this.#opens(tx, allowed, app);
-    return { identity: { id: person, is_guest: false, ...effective }, clients, known, apps, prepared, closed,
-      mark: version([allowed.who.role, allowed.who.permisos, effective, allowed.grants, program, known, clients, prepared, closed, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
+    const owns = await this.#owns(tx, allowed);
+    return { identity: { id: person, is_guest: false, ...effective }, clients, known, apps, prepared, owns, closed,
+      mark: version([allowed.who.role, allowed.who.permisos, effective, allowed.grants, program, known, clients, prepared, owns, closed, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
   }
 
   /** What one application sends to Inicio of this person. It asks the portal who it is for: the same is looked at again then, so what was taken away meanwhile closes it. */
@@ -94,12 +107,12 @@ export class AgentHome extends AgentLook {
   }
 
   /** What became of what their agents prepared these days, as «Lo que ha hecho tu agente» says it in «Mi perfil». Of a program that is closed for this agent, only its place, because there is something. */
-  async #became(given, { prepared, clients: theirs }, closed) {
+  async #became(given, scope, closed) {
     const person = given.person_id, all = readsOf({ status: 200, body: await this.turn(() => this.did.own(person, person, { agent: null, client: null })) });
     if (all.kind !== "ready") throw new Error("agent_reads_invalid");
-    sentIn(all.changes.lines.filter(({ personal }) => !personal).flatMap(({ clients }) => clients.map(client => ({ client }))), theirs);
-    const when = at => longMoment(at, new Date(this.now()), this.timeZone), recent = all.changes.lines.filter(({ at }) => Date.parse(at) >= this.now() - NEWS), mine = recent.filter(({ app }) => prepared[app.id] === "open");
-    for (const { app } of recent) if (prepared[app.id] !== "open") closed[prepared[app.id] ?? "not_allowed"]?.push(app.name);
+    sentIn(all.changes.lines.filter(({ personal }) => !personal).flatMap(({ clients }) => clients.map(client => ({ client }))), scope.clients);
+    const when = at => longMoment(at, new Date(this.now()), this.timeZone), recent = all.changes.lines.filter(({ at }) => Date.parse(at) >= this.now() - NEWS), stateOf = ({ app, change, agent }) => toldIn(scope, app.id, change, agent.id === given.connection_id), mine = recent.filter(one => stateOf(one) === "open");
+    for (const one of recent) if (stateOf(one) !== "open") closed[stateOf(one)]?.push(one.app.name);
     const shown = mine.slice(0, MOST.prepared), parts = await this.#parts(person, shown.map(({ id }) => id));
     return { more: mine.length - shown.length, rows: shown.map(one => {
       const said = saidOf(one, when), clients = one.personal ? [] : one.clients, own = (parts.get(one.id) ?? []).filter(({ client }) => client === null || clients.some(({ id }) => id === client));
@@ -138,11 +151,14 @@ export class AgentHome extends AgentLook {
   async #inicio(given, scope, data) {
     const apps = new Map(scope.apps.map(one => [one.op.path, one])), closed = structuredClone(scope.closed), items = data.catalogue.find(({ id }) => id === "applications")?.items ?? [], names = new Map();
     const outside = data.sources.filter(id => OF_SESSION.has(id)), shut = scope.known ? [] : data.sources.filter(id => KNOWN.has(id));
-    const itsOwn = id => !id.startsWith("app:") || apps.has(items.find(item => "app:" + item.id === id)?.home), stateOf = ({ operation }) => scope.prepared[operation.split(".")[0]] ?? "not_allowed";
+    const itsOwn = id => !id.startsWith("app:") || apps.has(items.find(item => "app:" + item.id === id)?.home);
     const read = async url => {
       if (apps.has(url)) return this.#ask(given, apps.get(url));
       const { pathname, searchParams } = new URL(url, "http://portal"), own = this.portal[pathname] ?? fail(404, "not_found"), body = sentIn(await this.turn(() => own(scope.identity, searchParams)), scope.clients);
       if (pathname !== PROPOSALS) return body;
+      // The page is not told which connection prepared each one.
+      const mine = new Set((await this.reads.context.db.query("SELECT id FROM oiksys_proposals WHERE person_id=$1 AND connection_id=$2", [given.person_id, given.connection_id])).map(({ id }) => id));
+      const stateOf = ({ id, operation }) => toldIn(scope, operation.split(".")[0], operation, mine.has(id));
       for (const one of body.proposals) if (stateOf(one) !== "open") closed[stateOf(one)]?.push(programs.get(one.operation.split(".")[0])?.label ?? T.agentHome.program);
       const seen = body.proposals.filter(one => stateOf(one) === "open"), { told, theirs } = await this.#tells(given.person_id, seen, scope.known);
       const open = seen.map(one => (!ofNobody(one) && theirs.has(one.id) ? { ...one, subject: null, words: undefined } : one));

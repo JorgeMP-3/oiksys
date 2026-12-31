@@ -45,7 +45,7 @@ CHANGE_REFUSALS = {
     'ambiguous_slot': 'More than one appointment starts then. Ask the person to move the right one in «Citas».',
     'same_slot': 'The appointment is already at that time.',
     'past_slot': 'The proposed time has passed. Ask for a future date and time.',
-    'invalid_slot': 'Use YYYY-MM-DD and HH:MM. To move a specific appointment give both from_date and from_time.',
+    'invalid_slot': 'Use YYYY-MM-DD and HH:MM. If you did, that hour is not there on that day, because the clocks go forward: say so, and ask for another one. To move a specific appointment give both from_date and from_time.',
     'slot_busy': 'There is already another appointment at that time, that the person sees in «Citas». To say which one, call search_oiksys once with only that time, such as "17:00", and name the one of that same day, if it comes. '
                  'Tell them, and ask whether they want both or another time. Never decide it yourself, and do not call this again before they answer. If they want both, call once more with the same input and `both_at`, that same time.',
     'same_title': 'That client already has an open task with that name, that the person sees in Plane. You do not know whose. Tell them, and ask whether they want another one. '

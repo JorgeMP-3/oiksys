@@ -5,6 +5,12 @@ const DAY = /^20\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/, TIME = /^(?:[0
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, CLIENT = /^cl_[A-Za-z0-9]{1,60}$/;
 export const addDays = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
 const real = day => DAY.test(day) && addDays(day, 0) === day;
+/** Whether the clock of the company passes by that minute: when it goes forward, an hour of that day is not there. */
+function onClock(day, time) {
+  if (!real(day) || !TIME.test(time)) return false;
+  const at = new Date(`${day}T${time}:00`);
+  return localDay(at) === day && at.toTimeString().slice(0, 5) === time;
+}
 /** Today where the company is: the installer sets TZ to its zone. */
 export const localDay = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 const short = day => new Date(day + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "short" });
@@ -133,7 +139,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     /** The browser names each new one, so asking twice for the same makes one, and none once somebody has cancelled it. */
     make({ id, client, date, time, reason }, person) {
       const text = typeof reason === "string" ? reason.trim() : "";
-      if (!UUID.test(id ?? "") || !CLIENT.test(client ?? "") || !real(date ?? "") || !TIME.test(time ?? "") || !text || text.length > 120) throw new Refused(422, "invalid_request");
+      if (!UUID.test(id ?? "") || !CLIENT.test(client ?? "") || !onClock(date ?? "", time ?? "") || !text || text.length > 120) throw new Refused(422, "invalid_request");
       if (wasCancelled.get(id)) throw new Refused(410, "cancelled");
       const before = one.get(id);
       if (before && (before.made_by !== person || before.client !== client || before.date !== date || before.time !== time || before.reason !== text)) throw new Refused(409, "version_conflict");
@@ -154,7 +160,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     },
     /** Another day or another time. Asking twice for the same change makes it once. */
     move({ id, revision, date, time }, person = null) {
-      if (!real(date ?? "") || !TIME.test(time ?? "") || !Number.isSafeInteger(revision)) throw new Refused(422, "invalid_request");
+      if (!onClock(date ?? "", time ?? "") || !Number.isSafeInteger(revision)) throw new Refused(422, "invalid_request");
       const there = one.get(String(id));
       if (there?.revision === revision + 1 && there.date === date && there.time === time) return { revision: there.revision };
       if (known(id, revision).arrived_by) throw new Refused(409, "version_conflict");
@@ -164,7 +170,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     /** With no original slot, the same next appointment as in the read. Never choose between two at the same time. */
     prepareMove({ client, date, time, from_date: fromDate, from_time: fromTime }) {
       const { ahead } = clock(), specified = fromDate !== undefined || fromTime !== undefined;
-      if (!real(date) || !TIME.test(time) || specified && (!real(fromDate) || !TIME.test(fromTime))) throw new Refused(422, "invalid_slot");
+      if (!onClock(date, time) || specified && (!real(fromDate) || !TIME.test(fromTime))) throw new Refused(422, "invalid_slot");
       if (!ahead({ date, time })) throw new Refused(409, "past_slot");
       const upcoming = ofClient.all(client).filter(v => !v.arrived_by && ahead(v));
       const visit = specified ? upcoming.find(v => v.date === fromDate && v.time === fromTime) : upcoming[0];
@@ -179,12 +185,14 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
      * `both` is that time, and says that they want both. Of any other client nothing is said to the agent, and its person reads it before the yes.
      */
     prepareMake({ client, date, time, reason, both_at: both }, reads) {
-      if (!real(date) || !TIME.test(time)) throw new Refused(422, "invalid_slot");
+      if (!onClock(date, time)) throw new Refused(422, "invalid_slot");
       if (!clock().ahead({ date, time })) throw new Refused(409, "past_slot");
       const there = occupied.all(date, time);
       if (both !== time && there.some((visit) => reads.has(visit.client))) throw new Refused(409, "slot_busy");
       return { change: { date, time, reason }, ...clash(there) };
     },
+    /** Whether one of `reads`, the clients that this person sees, has one at that time: if not, they do not find it in Citas. */
+    sees: ({ date, time }, reads) => occupied.all(date, time).some((visit) => reads.has(visit.client)),
     receipt,
     /** A move by hand to the proposed time is never our receipt. */
     approvedMove(part, person, client, seal) {
