@@ -273,3 +273,54 @@ test("The optional line on a new client is one write with the registry and needs
   assert.deepEqual((await f.as(OWNER, "GET", path)).body.clients.map(item => item.id), [made.body.id]);
   assert.equal((await f.as(OWNER, "POST", path, { name: "Taza chica" })).status, 201);
 });
+
+test("client sharing gives one client only, once, and can restore the role without touching the rest", async t => {
+  const f = await company(t), name = "Taller Candela", id = await f.client(name), keep = await f.client("Taller antiguo");
+  const path = "/api/bff/v1/clients/" + id + "/sharing", see = () => f.as(OWNER, "GET", path), put = (body, actor = OWNER) => f.as(actor, "PUT", path, body);
+  await f.give(OWNER, id, ...WRITES);
+  await f.give(READER, keep, "clientes.leer");
+  await f.give(WRITER, id, ...WRITES);
+  const { body, status } = await see();
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.equal(body.schema_version, "oiksys.client-sharing.v1");
+  assert.deepEqual(body.client, { id, name });
+  assert.equal(body.created_by_me_at, new Date(f.clock.now).toISOString());
+  assert.deepEqual(body.people.map(one => one.id).sort(), [WRITER, READER, OTHER]);
+  const person = user => body.people.find(one => one.id === user);
+  assert.deepEqual(person(READER), { id: READER, display_name: NAMES[READER], role: null, inherited: false, sees: false, all: false, editable: true });
+  assert.equal(person(OTHER).inherited, true);
+  const give = { version: body.version, user_id: READER, display_name: NAMES[READER], client_name: name, role: null, give: true, inherit: false };
+  for (const actor of [GUEST, READER, WRITER]) {
+    assert.equal((await f.as(actor, "GET", path)).status, 403);
+    assert.equal((await put(give, actor)).status, 403);
+  }
+  for (const user of [OWNER, GUEST]) assert.equal((await put({ ...give, user_id: user, display_name: NAMES[user] })).status, 403);
+  assert.equal((await put({ ...give, user_id: [READER] })).status, 400);
+  assert.equal((await put({ ...give, clients: "*" })).status, 400);
+  for (const change of [{ display_name: "Ana" }, { client_name: "Taller" }, { role: "admin" }, { inherit: true }]) assert.equal((await put({ ...give, ...change })).status, 409);
+  const both = await Promise.all([put(give), put(give)]);
+  assert.deepEqual(both.map(one => one.status).sort(), [200, 409]);
+  assert.deepEqual((await f.mine(READER)).map(one => one.id).sort(), [id, keep].sort());
+  assert.equal((await f.page(READER, id)).status, 403, "reading the card does not give access to its texts");
+  const undo = await put({ ...give, version: both.find(one => one.status === 200).body.version, give: false });
+  assert.equal(undo.status, 200);
+  assert.deepEqual((await f.mine(READER)).map(one => one.id), [keep]);
+  const once = { ...give, version: undo.body.version, user_id: OTHER, display_name: NAMES[OTHER] };
+  const yes = await put(once);
+  assert.equal(yes.status, 200);
+  assert.equal((await put({ ...once, version: yes.body.version, give: false, inherit: true })).status, 200);
+  assert.deepEqual((await see()).body.people.find(one => one.id === OTHER), person(OTHER));
+  assert.equal((await put(once)).status, 409);
+  const changes = [{ kind: "persona", user_id: READER, app: "clientes", action: "leer", clients: "*" }];
+  assert.equal((await f.as(OWNER, "PUT", "/api/admin/permisos", { version: (await see()).body.version, changes })).status, 200);
+  const latest = (await see()).body, all = latest.people.find(one => one.id === READER);
+  assert.ok(all.all && all.sees && !all.editable);
+  assert.equal((await put({ ...give, version: latest.version, give: false })).status, 403);
+  assert.equal((await f.card(READER, id)).status, 200);
+  await f.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [OTHER]);
+  assert.equal((await see()).body.people.some(one => one.id === OTHER), false);
+  assert.equal((await put({ ...once, version: latest.version })).status, 403);
+  await f.give(OWNER, id);
+  assert.equal((await see()).status, 404);
+  assert.equal((await put(once)).status, 404);
+});
