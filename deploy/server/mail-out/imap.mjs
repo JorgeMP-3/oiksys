@@ -24,12 +24,13 @@ export function partsOf(structure) {
 /**
  * A provider: what OikSys asks of any mail, whoever keeps it (section 4).
  * `key`, how its key lives; `limit`, who makes sure that it only reads: here the key opens everything, and the limit is of OikSys.
- * @param {{ address: string, tls?: object, now?: () => number, look?: object }} o
+ * `receiver`, the name with which its server says what it checked of who sends, or null if nobody has seen it.
+ * @param {{ address: string, receiver?: string | null, tls?: object, now?: () => number, look?: object }} o
  */
-export function imap({ address, tls, now = Date.now, look = {} }) {
-  const { envelopes, batch, bytes } = { ...LOOK, ...look }, receiver = serverOf(address).host;
+export function imap({ address, receiver = serverOf(address).host, tls, now = Date.now, look = {} }) {
+  const { envelopes, batch, bytes } = { ...LOOK, ...look };
   return {
-    id: "imap", key: "fixed", limit: "oiksys",
+    key: "fixed", limit: "oiksys",
     /** Whether a key opens a mailbox, and which one. By IMAP it is the one that was asked for: nothing says another. */
     connect: ({ account, key, time }) => session({ address, tls, account, key, time }, () => ({ account })),
     /** Gives `work` what can be done inside. `has`, what looks for the key in what comes from outside. */

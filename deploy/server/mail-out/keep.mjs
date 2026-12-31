@@ -3,15 +3,19 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, randomUUID } from "node:crypto";
 import { closeSync, fsyncSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
 import { join } from "node:path";
+import { OWN } from "./providers.mjs";
 
 export const DAY = 86400_000, YEAR = 365 * DAY, RECORD = 400 * DAY;
 const NONCE = 12, TAG = 16;
+/** The names of the files of keys: the id of a connection, and the same while it is being written. */
+const WRITTEN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(\.new)?$/;
 
 /**
- * @param {{ folder: string, db: import("node:sqlite").DatabaseSync, credential: string, address: string, now?: () => number }} o
- *   `folder`, the one of the keys; `credential`, the one of the application, from which the encryption key comes; `address`, the accepted server
+ * @param {{ folder: string, db: import("node:sqlite").DatabaseSync, credential: string, providers: { id: string, tie: string, accepted?: boolean }[], now?: () => number }} o
+ *   `folder`, the one of the keys; `credential`, the one of the application, from which the encryption key comes; `providers`, the ones there are (providers.mjs)
  */
-export function openKeep({ folder, db, credential, address, now = Date.now }) {
+export function openKeep({ folder, db, credential, providers, now = Date.now }) {
+  const ties = new Map(providers.map(({ id, tie }) => [id, tie]));
   const secret = Buffer.from(hkdfSync("sha256", credential, Buffer.alloc(0), "oiksys.mail.v1", 32));
   // `people`, `outside` and `rounds` are what the installer reads of any way out (deploy/server/way_out.py): who had a key, which may still work outside, and until when it is known.
   db.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;
@@ -28,14 +32,19 @@ export function openKeep({ folder, db, credential, address, now = Date.now }) {
     CREATE TABLE IF NOT EXISTS outside (n INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT, email TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS record (at INTEGER NOT NULL, actor TEXT, mailbox TEXT NOT NULL, what TEXT NOT NULL, detail TEXT);
     CREATE TABLE IF NOT EXISTS rounds (one INTEGER PRIMARY KEY CHECK (one = 1), at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS connected_with (connection TEXT PRIMARY KEY REFERENCES connections ON DELETE CASCADE, provider TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS allowed (provider TEXT PRIMARY KEY, yes INTEGER NOT NULL CHECK (yes IN (0, 1)), person TEXT NOT NULL, at INTEGER NOT NULL);
     BEGIN IMMEDIATE;
     DROP VIEW IF EXISTS people;
     CREATE VIEW people AS SELECT m.address AS email, c.since AS since, c.state AS state FROM connections c JOIN mailboxes m ON m.id = c.mailbox WHERE c.does = 'read';
     COMMIT;`);
   const run = (sql, ...values) => db.prepare(sql).run(...values), all = (sql, ...values) => db.prepare(sql).all(...values);
-  const CONNECTED = "SELECT c.*, m.address, m.shared FROM connections c JOIN mailboxes m ON m.id = c.mailbox";
-  // The file of one connection is of no use to another one, to another mailbox, or in another server.
-  const tied = (one) => Buffer.from(JSON.stringify([address, one.id, one.mailbox, one.address, one.does, one.person]));
+  // Which provider each one is of goes apart, so that the version before this one goes on writing its connections. Without it, it is of the one that was alone then.
+  const OF = `COALESCE(w.provider, '${OWN}') AS provider`, WITH = "LEFT JOIN connected_with w ON w.connection = c.id", CONNECTED = `SELECT c.*, m.address, m.shared, ${OF} FROM connections c JOIN mailboxes m ON m.id = c.mailbox ${WITH}`;
+  const isOf = (id, provider) => { if (provider !== OWN) run("INSERT INTO connected_with VALUES (?, ?)", id, provider); };
+  // The file of one connection is of no use to another one, to another mailbox, or in another server. Of a provider that is not here any more, it does not open.
+  const tied = (one) => Buffer.from(JSON.stringify([ties.get(one.provider) ?? no(one.provider), one.id, one.mailbox, one.address, one.does, one.person]));
+  const no = (provider) => { throw Error("unknown provider " + provider); };
   const settle = () => { const at = openSync(folder, "r"); try { fsyncSync(at); } finally { closeSync(at); } };
   function together(work) {
     db.exec("BEGIN IMMEDIATE");
@@ -68,7 +77,7 @@ export function openKeep({ folder, db, credential, address, now = Date.now }) {
     accepted: part => run("UPDATE submissions SET result='accepted' WHERE part=?", part),
     outcome: (part, person) => all("SELECT result FROM submissions WHERE part=? AND person=?", part, person)[0]?.result ?? null,
     /** The shared mailboxes that a person may read, each with the generation they had when it was given to them. */
-    shared: (person) => all("SELECT c.*, m.address, m.shared, r.generation AS given FROM readers r JOIN mailboxes m ON m.id = r.mailbox JOIN connections c ON c.mailbox = m.id AND c.does = 'read' WHERE r.person = ? ORDER BY m.address", person),
+    shared: (person) => all(`SELECT c.*, m.address, m.shared, r.generation AS given, ${OF} FROM readers r JOIN mailboxes m ON m.id = r.mailbox JOIN connections c ON c.mailbox = m.id AND c.does = 'read' ${WITH} WHERE r.person = ? ORDER BY m.address`, person),
     named: (box) => all("SELECT * FROM mailboxes WHERE address = ?", box)[0] ?? null,
     readers: (mailbox) => all("SELECT person, generation FROM readers WHERE mailbox = ? ORDER BY person", mailbox),
     allow: (mailbox, person, generation) => run("INSERT INTO readers VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET generation = excluded.generation", mailbox, person, generation),
@@ -83,12 +92,13 @@ export function openKeep({ folder, db, credential, address, now = Date.now }) {
       } catch { return null; }
     },
     /** Connects a mailbox to be read. The file goes first: a cut before the row leaves one of nobody, which the round takes away. */
-    connect({ address: box, shared, person = null, generation = null, key, kind }) {
-      const found = this.named(box), mailbox = found?.id ?? randomUUID(), one = { id: randomUUID(), mailbox, address: box, does: "read", person };
+    connect({ address: box, provider, shared, person = null, generation = null, key, kind }) {
+      const found = this.named(box), mailbox = found?.id ?? randomUUID(), one = { id: randomUUID(), mailbox, address: box, provider, does: "read", person };
       write(one, key);
       together(() => {
         if (!found) run("INSERT INTO mailboxes VALUES (?, ?, ?)", mailbox, box, Number(shared));
         run("INSERT INTO connections VALUES (?, ?, 'read', ?, ?, ?, 'connected', ?, ?)", one.id, mailbox, person, generation, kind, now(), now() + YEAR);
+        isOf(one.id, provider);
       });
       return this.connection(one.id);
     },
@@ -96,9 +106,12 @@ export function openKeep({ folder, db, credential, address, now = Date.now }) {
     enable(one, key) {
       const id = randomUUID();
       write({ ...one, id, does: "send" }, key);
-      run("INSERT INTO connections VALUES (?, ?, 'send', ?, ?, ?, 'connected', ?, ?)", id, one.mailbox, one.person, one.generation, one.key, now(), one.until);
+      together(() => {
+        run("INSERT INTO connections VALUES (?, ?, 'send', ?, ?, ?, 'connected', ?, ?)", id, one.mailbox, one.person, one.generation, one.key, now(), one.until);
+        isOf(id, one.provider);
+      });
     },
-    /** The key of a connection that goes on: a new one in the place of the one before, in one step. */
+    /** The key of a connection that goes on, with the same provider: a new one in the place of the one before, in one step. */
     replace(one, key) {
       if (!one.shared) this.disable(one.person);
       write(one, key);
@@ -121,11 +134,15 @@ export function openKeep({ folder, db, credential, address, now = Date.now }) {
       if (one.shared || one.does === "send") run("DELETE FROM connections WHERE id = ?", one.id); else run("DELETE FROM mailboxes WHERE id = ?", one.mailbox);
     },
     forget: (mailbox) => run("DELETE FROM mailboxes WHERE id = ?", mailbox),
+    /** Whether the people may choose this provider: what whoever administers said last or, until then, whether it came with the installation. */
+    allowed: ({ id, accepted = false }) => { const [said] = all("SELECT yes FROM allowed WHERE provider = ?", id); return said ? said.yes === 1 : accepted; },
+    decide: (provider, yes, person) => run("INSERT INTO allowed VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET yes = excluded.yes, person = excluded.person, at = excluded.at", provider, Number(yes), person, now()),
     mailboxes: () => all("SELECT * FROM mailboxes WHERE shared = 1 ORDER BY address"),
-    /** Files of no connection: a cut between a file and its row, before anybody was told that it was kept. */
+    /** Files of no connection: a cut between a file and its row, before anybody was told that it was kept. Only the ones that `write` makes: another
+     *  file here is of a later version, which keeps what a provider shows only once, and going back to this one must not lose it. */
     tidy() {
       const right = new Set(all("SELECT id FROM connections").map(({ id }) => id));
-      for (const name of readdirSync(folder)) if (!right.has(name)) rmSync(join(folder, name), { force: true });
+      for (const name of readdirSync(folder)) if (WRITTEN.test(name) && !right.has(name)) rmSync(join(folder, name), { force: true });
     },
 
     /** What may still work outside, until its owner changes it there. */

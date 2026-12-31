@@ -339,7 +339,7 @@ and whenever it presents new routes for approval.
 Only this way out gets the host mapping and read-only certificate (`NODE_EXTRA_CA_CERTS`). Docker
 still resolves services on its networks, with external DNS forwarding disabled for this way out. It checks
 the name, chain and validity of HTTPS, uses the accepted URL and refuses redirects. Treat this authority as
-trusted for **every** TLS connection in that process. Protect its private key separately on the destination.
+trusted for **every** TLS connection in that process, but for [the one of the mail](oiksys-mail-v1.md#1-what-is-declared-and-accepted), that also goes to public providers. Protect its private key separately on the destination.
 The installer records `private_outside: true` next to `outside` in the application policy when first
 accepting the address. Later updates recheck the files and retain this choice without either option.
 An update to an application using public DNS refuses both the private option and a leftover folder.
