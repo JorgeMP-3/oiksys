@@ -389,9 +389,9 @@ function keyboard(signal) {
   };
   for (const change of ["resize", "scroll"]) seen.addEventListener(change, tell, { signal });
   addEventListener("focusin", ({ target }) => { if (!root.hasAttribute("data-ok-keyboard")) return; tell(); if (isSide()) bring(target); }, { signal });
-  // A button that is pressed takes the focus from the field before it is told so: the keyboard closes, on its side the
+  // A button that is pressed takes the focus from the field before it is told so: the keyboard closes, the
   // whole form moves, and the press falls outside the button. So the field keeps the focus until the press has arrived.
-  const pressed = ({ target }) => isSide() && target.closest?.(":is(.ok-writes, .ok-writes-in) button");
+  const pressed = ({ target }) => root.hasAttribute("data-ok-keyboard") && target.closest?.(isSide() ? ":is(.ok-writes, .ok-writes-in) button" : ".ok-ask.ok-writes button");
   addEventListener("mousedown", (event) => { if (pressed(event)) event.preventDefault(); }, { signal });
   addEventListener("click", (event) => { if (pressed(event)) document.activeElement?.blur(); }, { signal, capture: true });
   // The filter of a list has already filtered: there its key only puts the keyboard away.
