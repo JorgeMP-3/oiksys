@@ -23,7 +23,7 @@ test("the day of Slack: registered, two people inside, each agent reads what its
   const company = await two(t), { chat, owner, member, mine, theirs, read, prepare, list, approve, ended, actions, keys, keep, went } = company;
   // What is asked of each person is the five permissions of the page, and nothing of searching or of everybody.
   assert.deepEqual(chat.scope, ["channels:read", "groups:read", "channels:history", "groups:history", "chat:write"]);
-  assert.deepEqual((await actions()).map(({ name, state, writes }) => [name, state, writes]), [["slack_list_user_channels", "on", false], ["slack_read_channel", "on", false], ["slack_send_message", "on", true]]);
+  assert.deepEqual((await actions()).map(({ name, state, writes }) => [name, state, writes]), [["slack_list_user_channels", "on", false], ["slack_read_channel", "on", false], ["slack_list_channel_members", "on", false], ["slack_send_message", "on", true]]);
   const read_ = await read(mine, WHERE);
   assert.deepEqual([read_.body.status, textsOf(read_)], ["complete", [["obrador-lumbre", "Nora Vidal", "¿Cuándo está el cartel de Reyes?\n\nEs para el escaparate"], ["obrador-lumbre", "Luis Pardo", "El viernes"]]]);
   assert.doesNotMatch(JSON.stringify(read_.body), /tejado\.test|U0[123]|C01/, "neither addresses nor identifiers of anybody");
@@ -62,7 +62,7 @@ test("the switch of the MCP that nobody turned on is not a connection, and a key
   await register();
   chat.app.mcp = false;
   assert.equal((await connect(member, "marta")).status, 200);
-  assert.deepEqual((await actions()).map(({ state }) => state), ["unseen", "unseen", "unseen"]);
+  assert.deepEqual((await actions()).map(({ state }) => state), ["unseen", "unseen", "unseen", "unseen"]);
   chat.app.mcp = true;
   const mine = await agentOf(member);
   assert.equal((await read(mine, WHERE)).body.status, "unreachable");
@@ -301,6 +301,10 @@ test("a card says how its prose is, or it is not a card", () => {
   application(card);
   // The first card that was joined, that somebody may have installed, is still read by this release: without this, no update would go in.
   const first = structuredClone(card);
+  first.agent_operations.pop();
+  delete first.interfaz.cliente;
+  delete first.servidor.mcp.actions.slack_list_channel_members;
+  first.servidor.mcp.sign_in.scope = "channels:read groups:read channels:history groups:history chat:write";
   for (const { mcp } of first.agent_operations) { mcp.find.prose.end = mcp.find.prose.end[0]; delete mcp.find.prose.none; }
   delete read(first).more; delete read(first).by; delete read(first).prose.end; delete first.servidor.mcp.somebody;
   read(first).prose.row = ["=== Message from {name} <{}> (U{}) at {} ===", "=== Message from {name} ({}) at {} ==="];
