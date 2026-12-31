@@ -4,6 +4,7 @@ What the folder is called is the whole decision: the tools are on, or off with t
 closed. One rename changes it, so a cut leaves the one before or the one after. A release from before `tools-off`, and the
 timers that it leaves on the server, look only for «tools»: they find nothing, and open neither the deliveries nor the pages.
 """
+from contextlib import suppress
 import getpass
 import json
 import os
@@ -31,6 +32,8 @@ ORGANIZATION, APPLICATION = re.compile(r"(?i:[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])
 MANIFEST = "tools.yaml"
 EXIT = "git-api.yaml"
 ON, KEPT, CLOSED = PLACES = ("tools", "tools-kept", "tools-closed")
+# Any of them, and the ones that `move` puts aside.
+FOLDER = re.compile("(?:" + "|".join(PLACES) + r")(?:-\d{8}-\d{6})?")
 # What the portal gets while they are off, with what Administración says of it.
 OFF = {KEPT: "tools-kept.yaml", CLOSED: "tools-closed.yaml"}
 
@@ -68,38 +71,60 @@ def move(state, target):
     flush_directory(state)
 
 
-def registered(state):
+def others(state):
+    """The folders that are not the one that counts: put aside, or closed here before an earlier release enabled them again."""
+    now = place(state)
+    return sorted(path.name for path in state.glob("tools*") if path.name != now and FOLDER.fullmatch(path.name) and path.is_dir())
+
+
+def registered(state, folder=None):
     """The applications of GitHub that the collector knows of, also one that somebody disconnected: they exist there until
     somebody deletes them. Only two names are taken from its files. None stands for a file that does not say them."""
     found = []
     for file in ("connection.json", "pending.json"):
         try:
             # The collector writes in that folder. Neither a link nor a pipe of its own is followed from here.
-            with open(os.open(state / place(state) / "app" / file, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), encoding="utf-8") as stream:
+            with open(os.open(state / (folder or place(state)) / "app" / file, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), encoding="utf-8") as stream:
                 value = json.loads(stream.read(100_000)) if stat.S_ISREG(os.fstat(stream.fileno()).st_mode) else {}
             one = (value["organisation"], value["slug"])
             if not (ORGANIZATION.fullmatch(one[0]) and APPLICATION.fullmatch(one[1])):
                 one = None
         except FileNotFoundError:
             continue
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
+            # Whatever it left there. This runs with the portal closed, and nothing in that file may keep it so.
             one = None
         if one not in found:
             found.append(one)
     return found
 
 
-def left(state):
-    """What goes on in GitHub with the tools off. Nothing here can take it away, nor see whether somebody did."""
-    lines = [TEXT["leftApp"].format(organization=one[0], app=one[1]) if one else TEXT["leftUnknown"] for one in registered(state)]
+def known(state, folder):
+    """What one folder gave access to in GitHub, in words."""
+    lines = [TEXT["leftApp"].format(organization=one[0], app=one[1]) if one else TEXT["leftUnknown"] for one in registered(state, folder)]
     try:
-        name = organization(state)
+        name = organization(state, folder)
         if name != NOBODY:
             lines.append(TEXT["leftKey"].format(organization=name))
     except (OSError, ValueError):
         # What cannot be read is not «nothing».
         lines.append(TEXT["leftUnknownKey"])
-    return [TEXT["left"], *("- " + line for line in lines), TEXT["leftOthers"], TEXT["leftAgain"]] if lines else [TEXT["leftNothing"]]
+    return ["- " + line for line in lines]
+
+
+def left(state):
+    """What goes on in GitHub with the tools off. Nothing here can take it away, nor see whether somebody did."""
+    lines = known(state, place(state))
+    return [TEXT["left"], *lines, TEXT["leftOthers"], TEXT["leftAgain"]] if lines else [TEXT["leftNothing"]]
+
+
+def left_aside(state):
+    """The same of each folder that is not used, or its access is forgotten. What the one that counts also has is not said again: it
+    may be in use, and nobody has to delete it."""
+    used = known(state, place(state))
+    for folder in others(state):
+        lines = [line for line in known(state, folder) if line not in used]
+        yield "\n".join([TEXT["other"].format(folder=state / folder), *([TEXT["left"], *lines] if lines else [])])
 
 
 def status(state):
@@ -107,11 +132,24 @@ def status(state):
     if now is None:
         return
     if now != ON:
-        print("\n".join([TEXT["off"], TEXT["pagesKept" if now == KEPT else "pagesClosed"], TEXT["team"], *left(state), TEXT["on"]]), flush=True)
+        print("\n".join([TEXT["off"], TEXT["pagesKept" if now == KEPT else "pagesClosed"], TEXT["team"], *left(state), *left_aside(state), TEXT["on"]]), flush=True)
         return
     result = subprocess.run(["du", "-sk", state / "tools/published/.handed-in"], capture_output=True, text=True)
     print(TEXT["enabled"])
     print(TEXT["usage"].format(kib=result.stdout.split()[0]) if result.returncode == 0 else TEXT["unavailable"], flush=True)
+    for one in left_aside(state):
+        print(one, flush=True)
+
+
+def restored(state, close):
+    """A copy brings them back as they were that day, and the pages that were closed later open with the portal. Whoever restores reads
+    it before that, or has asked in the same order that they stay closed."""
+    now = place(state)
+    if now in (None, CLOSED):
+        return
+    if close:
+        move(state, CLOSED)
+    print(TEXT["restoredClosed" if close else "restoredOn" if now == ON else "restoredKept"], flush=True)
 
 
 def require_support(release):
@@ -120,8 +158,8 @@ def require_support(release):
         raise ValueError(TEXT["first"])
 
 
-def organization(state):
-    name = (state / place(state) / "organization").read_text().strip()
+def organization(state, folder=None):
+    name = (state / (folder or place(state)) / "organization").read_text().strip()
     if not NAME.fullmatch(name):
         raise ValueError(TEXT["invalid"])
     return name
@@ -133,12 +171,23 @@ def connects(release):
 
 
 def prepare(state):
-    """The private folder of the connection, in an installation from before it. Docker would create it for root."""
+    """The private folder of the connection, in an installation from before it. Docker would create it for root.
+
+    And all of them private again: each one belongs to the program that writes in it, which can change that, and `check` would then
+    leave the portal closed until somebody corrected it by hand."""
     folder = state / "tools/app"
     if enabled(state) and not folder.exists():
         folder.mkdir(mode=0o700)
         os.chown(folder, 1000, 1000)
         flush_directory(state / "tools")
+    for name in FOLDERS if place(state) else ():
+        # What is missing or is something else is for `check` to say.
+        with suppress(OSError):
+            at = os.open(state / place(state) / name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                os.fchmod(at, 0o700)
+            finally:
+                os.close(at)
 
 
 def read_key(state, release, name, lab):
@@ -241,7 +290,8 @@ def check_folders(root, folders):
 def compose(state, release, config, files, lab):
     manifest = OFF.get(place(state))
     if manifest and (release / "deploy/server" / manifest).is_file():
-        config.update(TOOLS_LEFT=" ".join("/".join(one) if one else "?" for one in registered(state)))
+        config.update(TOOLS_LEFT=" ".join("/".join(one) if one else "?" for one in dict.fromkeys(
+            one for folder in (place(state), *others(state)) for one in registered(state, folder))))
         files.extend(["-f", manifest])
     if not enabled(state):
         return
