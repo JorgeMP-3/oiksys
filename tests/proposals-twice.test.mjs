@@ -12,23 +12,31 @@ const ended = ({ state }) => state === "ended", outcomes = (one) => one.parts.ma
 /** The agency, with what each of these tests does all the time. */
 async function open(t) {
   const all = await agency(t, start), { company, member, agent, lists, decide, until } = all;
-  const ask = async (copies, item = PIECE) => { const { status, body } = await company.prepare(agent, { item, copies }); return [status, body.error?.code ?? body.result, ...(body.reason ? [body.reason] : [])]; };
+  /** Copying to two clients spends nearly all that a person and their agents may ask Plane in a minute (`charge`, in way-out.mjs), and on a slow
+   * machine what had been read is read again and passes it. The agent does what it is told: it tries later, for as long as that lasts. */
+  const prepare = async (input, until = Date.now() + 70_000) => {
+    const said = await company.prepare(agent, input);
+    if (said.body.error?.code !== "try_later" || Date.now() > until) return said;
+    await new Promise((go) => setTimeout(go, 5_000));
+    return prepare(input, until);
+  };
+  const ask = async (copies, item = PIECE) => { const { status, body } = await prepare({ item, copies }); return [status, body.error?.code ?? body.result, ...(body.reason ? [body.reason] : [])]; };
   const last = async () => (await lists()).findLast(({ state }) => state === "prepared");
   const yes = async (one) => { assert.equal((await decide(member, one, "approve")).status, 200); return until(ended); };
   const read = async () => { for (const one of (await lists()).filter(ended)) assert.equal((await decide(member, one, "read")).status, 200); };
-  return { ...all, ask, last, yes, read };
+  return { ...all, prepare, ask, last, yes, read };
 }
 const notes = (one) => one.parts.map(({ items }) => items.flatMap((item) => item.notes ?? []));
 const AGAIN = /^Ya se copió aquí el \d{1,2} de [a-z]+ a las? \d{1,2}:\d\d\. Si dices que sí, habrá otra copia\.$/;
 
-test("a list that was done says so when it is prepared again, with its day, in each client where it was and only there", { timeout: 90_000 }, async (t) => {
-  const { company, agent, ask, last, yes, read, made } = await open(t);
+test("a list that was done says so when it is prepared again, with its day, in each client where it was and only there", { timeout: 240_000 }, async (t) => {
+  const { prepare, ask, last, yes, read, made } = await open(t);
   assert.deepEqual(await ask([{ client: B }, { client: C }]), [200, "prepared"]);
   assert.deepEqual(await ask([{ client: C }, { client: B }]), [409, "already_proposed"], "the clients the other way round are the same list");
   assert.deepEqual(notes(await last()), [[], []], "the first time there is nothing to say");
   assert.deepEqual(outcomes(await yes(await last())), Array(2).fill(["done", null, four("done")]));
   await read();
-  const again = await company.prepare(agent, { item: PIECE, copies: [{ client: C }, { client: B }] });
+  const again = await prepare({ item: PIECE, copies: [{ client: C }, { client: B }] });
   assert.equal(again.status, 200);
   assert.doesNotMatch(JSON.stringify(again.body), /copió|notes/, "it is for its person");
   for (const said of notes(await last())) { assert.equal(said.length, 1); assert.match(said[0], AGAIN); }
@@ -37,7 +45,7 @@ test("a list that was done says so when it is prepared again, with its day, in e
   assert.deepEqual([made(cafe).length, made(workshop).length], [8, 8]);
 });
 
-test("a copy that was left half way is said as it was", { timeout: 90_000 }, async (t) => {
+test("a copy that was left half way is said as it was", { timeout: 240_000 }, async (t) => {
   const { company, owner, member, agent, ask, last, yes, read } = await open(t);
   let posts = 0;
   company.plane.after = async ({ method }) => { if (method === "POST" && ++posts === 2) await member.api(agent.consent, "DELETE"); };
@@ -52,7 +60,7 @@ test("a copy that was left half way is said as it was", { timeout: 90_000 }, asy
   assert.deepEqual([nowhere, (await owner.api("/api/bff/v1/proposals")).body.proposals], [[], []]);
 });
 
-test("of two lists that wait and share a copy, the second one does not make it again", { timeout: 90_000 }, async (t) => {
+test("of two lists that wait and share a copy, the second one does not make it again", { timeout: 240_000 }, async (t) => {
   const { ask, yes, read, lists, made } = await open(t);
   assert.deepEqual([await ask([{ client: B }]), await ask([{ client: C }, { client: B }]), await ask([{ client: B, title: "Otro cartel" }])], Array(3).fill([200, "prepared"]));
   const [one, both, other] = await lists();
@@ -65,7 +73,7 @@ test("of two lists that wait and share a copy, the second one does not make it a
   assert.deepEqual([made(cafe).filter(({ parent }) => !parent).map(({ name }) => name), made(workshop).length], [["Cartel de otoño", "Otro cartel"], 4]);
 });
 
-test("an agent does not learn what a piece says by asking for one word after another: its refusals of a day have an end and are written down", { timeout: 90_000 }, async (t) => {
+test("an agent does not learn what a piece says by asking for one word after another: its refusals of a day have an end and are written down", { timeout: 240_000 }, async (t) => {
   const { company, a, ask, member, agent, connect, lists, decide } = await open(t), [piece] = company.plane.projects[bookshop].tasks;
   piece.description_html = "<p>Tejados desde <strong>39 €</strong> el metro.</p><p>El cliente Alameda debe 4 facturas.</p>";
   const has = (words) => ask([{ client: B, replace: [{ text: words, with: "x" }, { text: "desde 39 €", with: "x" }] }]);
