@@ -243,7 +243,8 @@
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
   .ok-work[data-ok-current="home"] { --beside: clamp(28.75rem, 15.2vw, 33.75rem); --around-w: 34.5vw; --ok-topbar-cols: minmax(0, 1fr) var(--beside) var(--around-w); --ok-topbar-me-ground: var(--ok-bg); --full: calc(100dvh - var(--ok-strip, 0px)); }
   .ok-topbar-me { padding-left: var(--ok-topbar-pad); }
-  .ok-home { grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--beside) var(--around-w); height: var(--full); margin-top: calc(-1 * var(--ok-topbar-h)); align-items: stretch; }
+  /* As high as the window, and each column moves by itself: what is long in one does not take the others away. */
+  .ok-home { flex: none; grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--beside) var(--around-w); height: var(--full); margin-top: calc(-1 * var(--ok-topbar-h)); align-items: stretch; }
   .ok-home-lead { grid-area: 1 / 1; min-height: 0; padding-top: var(--ok-topbar-h); --ph: calc(var(--full) - 14.375rem); overflow: auto; scrollbar-width: thin; }
   .ok-lead.is-whole { height: 100%; }
   .ok-lead:not(.is-whole) { min-height: 100%; }
