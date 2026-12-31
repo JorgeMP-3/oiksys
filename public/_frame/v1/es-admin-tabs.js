@@ -20,8 +20,8 @@ export default catalogue({
   allowed: (n, names) => "Los agentes entran en " + (n > 3 ? count(n).toLowerCase() + " sitios" : names), stopped: names => "Ningún agente entra en " + names,
   none: "No hay programas para los agentes", stop: name => "Parar " + name + " para todos los agentes",
   resume: name => "Volver a dejarles " + name, stoppedBy: (name, when) => name + " lo paró " + when, stoppedAt: when => "Parado " + when,
-  agentsLose: "Si paras una, ningún agente entra en ella", unfinished: "Ni termina lo que tenga a medias",
-  stays: "Las personas la siguen usando", same: "Para ellas no cambia nada", wait: "Lo que ya habían propuesto espera",
+  agentsLose: "Si paras uno, ningún agente entra en él", unfinished: "Ni termina lo que tenga a medias",
+  stays: "Las personas lo siguen usando", same: "Para ellas no cambia nada", wait: "Lo que ya habían propuesto espera",
   expiry: "Se puede descartar. A las 24 horas de pedirlo, caduca.", hours: "24 h", waits: "Espera",
   neither: names => names.join(" ni en "), grants: "Cada agente usa solo lo que le deja su persona.",
   operations: {
