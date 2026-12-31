@@ -132,6 +132,11 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
       assert.equal(await card.locator("button, textarea, input").count(), 0);
       await arrow(1).press("Escape");
       assert.equal(await card.count(), 0);
+      // Chromium can count a tap on a different row or page as the previous press. Only a repeat on this row is ignored.
+      await arrow(0).dispatchEvent("click", { detail: 2 });
+      await arrow(0).dispatchEvent("click", { detail: 3 });
+      await card.getByText("Esto proponía, y nadie lo contestó").waitFor();
+      await arrow(0).press("Escape");
       const read = part.locator(".ok-rec-read"), said = read.getByRole("status");
       assert.match(flat(await read.locator("header").innerText()), /Cada logo es un cliente, y quien administra también lo ve\. Cada icono es algo solo tuyo, y quien administra no lo ve\.$/);
       await read.getByRole("button", { name: /^Panadería Sol, / }).click();

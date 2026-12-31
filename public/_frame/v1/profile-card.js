@@ -37,13 +37,18 @@ function sheets({ operation, parts }, client) {
 
 /** Give the shared row just its control, words and action. The existing link in the row still goes to the application. */
 export function profileCard(profile, client) {
+  let lastPress = null;
   return (one, what, when) => {
     const { card, cards } = profile.state();
     if (cards?.kind !== "ready") return null;
     if (!cards.available.has(one.id)) return { note: d.gone };
     const open = card?.id === one.id, body = open && card.body;
     const click = event => {
-      if (!event.target.closest("a, .ok-rec-card") && event.detail < 2) profile.toggleCard(one);
+      if (event.target.closest("a, .ok-rec-card")) return;
+      // On a phone the link into the record and the first row can land under the same finger.
+      const twice = event.detail > 1 && lastPress?.id === one.id && event.timeStamp - lastPress.at < 500;
+      lastPress = event.detail ? { id: one.id, at: event.timeStamp } : null;
+      if (!twice) profile.toggleCard(one);
     };
     const escape = event => {
       if (open && event.key === "Escape") { event.stopPropagation(); profile.closeCard(); }
