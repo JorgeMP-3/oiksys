@@ -177,21 +177,24 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
       (!now.lead || now.lead.row.source === "proposed") && ![now.others, now.arrived, now.pieces, now.tasks, now.next, now.last, now.off].some(rows => rows.length);
     const start = starting.seen(writable && (starting.here(one.id) || empty) ? one : null);
     const messages = lastSaid?.(one) ?? nothing;
-    if (start && !deciding) return html`<article class="ok-cl ok-first" aria-labelledby="ok-client-title" data-known>
-      ${who(one, now, false, start)}
+    // Keep the title and its open menu mounted when the last read reveals the first steps.
+    const first = !deciding && start;
+    const article = body => html`<article class=${first ? "ok-cl ok-first" : "ok-cl"} aria-labelledby="ok-client-title" ?data-lead=${whole && now.lead && !deciding && !first} ?data-known=${sees}>
+      ${who(one, now, deciding, first)}${body}
+    </article>`;
+    if (first) return article(html`
       <div class="ok-cl-main">${messages}
         ${starting.main(start, said, app, figures.length ? html`<div class="ok-blocks">${dated.length ? period() : nothing}${repeat(figures, ({ id }) => id, block => blockOf(block, one))}</div>` : nothing)}
         ${lacking(one, own)}${away(one)}
         ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
       </div>${reading(own)}
       <aside class="ok-cl-known" data-block="context" aria-labelledby="ok-b-context">${starting.notes(start, said)}</aside>
-    </article>`;
+    `);
     // What is known and every application have said no: they see who the client is, and nothing more. An empty client is another thing,
     // and so are something that could not be read and Tareas, which has no block that says no: whoever has it may see their tasks here.
     const missing = away(one) !== nothing || clients.workLacks().length || clients.workUnseen(one.id).length, parts = own.filter(({ id }) => !["card", "reads"].includes(id));
     const alone = parts.length > 0 && parts.every(({ id }) => clients.answer(id)?.refused) && !missing && !now.lead && ![now.others, now.arrived, now.pieces, now.tasks].some((all) => all.length), only = alone && !app("plane-tasks");
-    return html`<article class="ok-cl" aria-labelledby="ok-client-title" ?data-lead=${whole && now.lead && !deciding} ?data-known=${sees}>
-      ${who(one, now, deciding)}
+    return article(html`
       <div class="ok-cl-main">${deciding ? offered.stage(one.id) : html`
         ${clients.state().list.old ? notRead(t.old, () => clients.fresh()) : nothing}
         ${!whole ? html`<div class="ok-cl-do">${loading()}</div>` : html`${waiting(one, now)}
@@ -211,7 +214,7 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
       ${!sees ? nothing : html`<aside class="ok-cl-known" data-block="context" aria-labelledby="ok-b-context" aria-busy=${!whole || !said || said.kind === "loading" ? "true" : nothing}>${!whole || !said || said.kind === "loading" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${loading()}</div>`
         : said.kind === "down" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${problemLine(isCompany(one.name) ? T.office.down : K.down, html`<button type="button" @click=${() => clients.retry("context")}>${W.retry}</button>`)}</div>`
         : known.column(said, one.id)}</aside>`}
-    </article>`;
+    `);
   }
 
   // ── Whoever comes to call somebody ──
