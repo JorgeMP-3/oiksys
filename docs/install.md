@@ -630,7 +630,7 @@ sudo deploy/server/oiksys add-app /root/canales --digest "$REVIEWED_SHA256" --ro
 
 Then, in this order:
 
-1. In **Administración**, give whoever is going to use it the permission of reading, and the one of writing apart. Whoever administers needs the first one too.
+1. In **Administración**, give whoever is going to use it the permission of reading. To write there too, the one of writing and the one of writing through the connector: without both, their agent is not offered it. Whoever administers needs the first one too.
 2. Whoever administers opens the page of the program in the portal, registers OikSys in the program with the steps and the return address that it shows, and pastes the identifier and the secret there.
 3. They connect their own account. Only then is it known what the program says of its actions.
 4. In **Administración → Programas para agentes** they turn on the actions, one by one. **Until then nothing can be read or written.** If the program changes one, it closes for everybody until somebody reads it again there.
