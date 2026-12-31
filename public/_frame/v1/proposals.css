@@ -67,7 +67,7 @@
 .ok-changes > .ok-problem { margin: 1rem 0 0; padding: 0.75rem 1rem; background: var(--ok-surface); color: var(--ok-bad); }
 
 /* ── The yes ────────────────────────────────────────────────────────────── */
-.ok-changes-foot { position: sticky; z-index: 3; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; margin-inline: calc(-1 * var(--pad, 1.25rem)); padding: 0.875rem var(--pad, 1.25rem) 1.125rem; background: var(--foot); user-select: none; }
+.ok-changes-foot { position: sticky; z-index: 3; bottom: var(--ok-on-bar); display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; margin-inline: calc(-1 * var(--pad, 1.25rem)); padding: 0.875rem var(--pad, 1.25rem) 1.125rem; background: var(--foot); user-select: none; }
 /* While something of the list is still under the foot, its edge shades it: nobody takes what is cut for the end. When all of it is in sight the foot
    covers nothing, and it has no ground of its own. A browser that cannot tell keeps the ground. */
 .ok-changes-foot::before { content: ""; position: absolute; inset: auto 0 100%; height: 3rem; background: linear-gradient(transparent, var(--foot)); opacity: 0; pointer-events: none; }
@@ -148,7 +148,7 @@
   .ok-changes-sheet { padding: 1rem; }
   .ok-changes-sheet h3 { font-size: 1.375rem; }
   .ok-changes-left { grid-template-columns: minmax(0, 1fr); }
-  .ok-changes-foot { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  .ok-changes-foot { padding-bottom: calc(1rem + var(--ok-on-edge)); }
   .ok-changes-foot:has(.ok-changes-do) > p { order: -1; font-size: 0.9375rem; }
   .ok-changes-do, .ok-changes-do > * { flex: 1 1 auto; }
   .ok-changes-do > .is-primary { flex-basis: 100%; }
