@@ -305,12 +305,34 @@ export default catalogue({
     groups: { clientes: "Clientes", contactos: "Contactos", herramientas: "Herramientas", respuestas: "Lo que sabemos", personas: "Personas", inicio: "tu Inicio", ayuda: "Ayuda" },
     // The line under each thing: what it is, and of whom.
     said: {
-      client: "Cliente", contact: "Contacto de {client}", role: "{role} de {client}", known: "Lo que sabemos de {client}", confirmed: "Lo último confirmado de {client}",
+      client: "Cliente", office: "Es de la oficina", officeConfirmed: "Es de la oficina. Lo último confirmado", contact: "Contacto de {client}", role: "{role} de {client}", known: "Lo que sabemos de {client}", confirmed: "Lo último confirmado de {client}",
       tool: "Herramienta del equipo", app: "Aplicación", admin: "Administra {marca}", out: "Sin acceso", help: "Ayuda",
       late: "Venció {day}", due: "Vence {day}", at: "{day}, a las {hour}", asks: "{person} {asks}",
       // What an application calls its work, by its id: with its client, and without one. Another one has its name.
       work: { "plane-tasks": ["Tarea de {client}, en Plane", "Tarea, en Plane"], appointments: ["Cita de {client}", "Cita"], campaigns: ["{client}", "Pieza"] },
       other: "{name}. {client}",
+    },
+    noMatch: {
+      title: (words) => `Nada sobre «${words}»`, example: "Vacaciones, impresora, furgoneta, llaves",
+      where: ({ office, count, complete, pieces, visits, known, apps }) => {
+        const places = office ? ["en la oficina"] : [];
+        if (count) {
+          const n = ["", "", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"][count] ?? count;
+          const what = [pieces && "sus piezas", visits && "sus citas", known && (count === 1 ? agree("lo que sabemos de él", "lo que sabemos de ella") : agree("lo que sabemos de ellos", "lo que sabemos de ellas"))].filter(Boolean);
+          const clients = !complete ? phrase`en tus clientes` : count === 1 ? phrase`en tu cliente` : phrase`en tus ${n} clientes`;
+          places.push([clients, new Intl.ListFormat("es").format(what)].filter(Boolean).join(", "));
+        }
+        const rest = apps ? "en las aplicaciones" : "en Ayuda";
+        const line = places.length ? places.join(", ") + (count && (pieces || visits || known) ? ", y " : " y ") + rest : rest;
+        return `Buscado ${line}.` + (!count && complete ? phrase` Aún no tienes clientes.` : "");
+      },
+      ask: "Pregúntaselo al equipo.", write: "Pregúntaselo al equipo, o escríbelo si lo sabes.",
+      choose: "¿Es de la oficina o de un cliente?", which: "¿De qué cliente es?",
+      team: "Pregunta al equipo", about: (name) => `Pregunta sobre ${name}`, back: "Volver",
+      stays: "Lo que te contesten se queda escrito en La oficina.", readers: "Lo que te contesten se queda escrito en «Lo que sabemos».",
+      only: (name) => `Se lo preguntas a ${name}.`, nobody: "Aquí nadie más puede contestar.",
+      sent: "Pregunta enviada", answered: "Ya te han contestado", down: "No se ha podido abrir la pregunta. Vuelve a pulsar.",
+      missing: "Si te falta un cliente o una aplicación, díselo a {who}.", directory: "No se han podido leer tus clientes. ", retry: "Reintentar",
     },
     // When nothing is found: the same words, in the answers of Ayuda.
     inHelp: "Buscar «{text}» en la ayuda",

@@ -360,6 +360,10 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 
 - **It is asked from «Lo que sabemos»,** in the page of the client, by whoever reads it. They choose among people, with the name of
   their role under them. Their questions that wait stay there, with who can answer them, and can be withdrawn.
+  [A search with no results](oiksys-busqueda-v1.md#what-the-person-sees) can open the same form on the spot with the full query.
+  The draft for that person and client takes precedence. Selecting a client sends nothing. The same read of `request-areas`
+  and the same checks on sending apply. For the office, «Escribirlo yo» opens the office with that query only if the
+  [context](oiksys-context-v1.md) read grants `may_write`.
 - **Where nobody else can answer, it is said before they write.** The page reads `request-areas` with what is known of the client. When
   there is none, that takes the place of «Preguntar»: the owner reads which permission somebody else needs, with the link to
   Administración, and the others, whom to ask. What was already half written can still be opened. If it cannot be read, the button stays.
