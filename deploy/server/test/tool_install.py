@@ -34,6 +34,35 @@ class ToolInstallation(unittest.TestCase):
         with patch("os.chown"), patch("os.fchown"):
             tools.save(self.state, "workshop", self.key)
 
+    def test_draft_clients_have_their_own_switch_and_survive_a_retry(self):
+        settings = self.state / "settings.json"
+        settings.write_text(json.dumps({"LAB": "1", "PORTAL": "portal.example.test", "LOGIN": "login.example.test"}))
+        choose, compose = OPS["change_draft_clients"], OPS["compose"]
+        restarts, calls = [], []
+
+        def run(*args, env, **kwargs):
+            calls.append((env["PAGE_DRAFTS"], env["DRAFT_CLIENTS"], "drafts.yaml" in args))
+
+        with patch.dict(choose.__globals__, STATE=self.state, RELEASE=self.release, SETTINGS=settings,
+                        revision=lambda: "example", detach=lambda: None, start=lambda: restarts.append(True), run=run):
+            compose("config")
+            self.assertEqual(calls[-1], ("0", "0", False))
+            choose(True)
+            compose("config")
+            self.assertEqual(calls[-1], ("0", "1", False))
+            self.assertEqual(restarts, [])
+            OPS["agents"].change(settings, "1", "PAGE_DRAFTS")
+            compose("config")
+            self.assertEqual(calls[-1], ("1", "1", True))
+            with patch.dict(choose.__globals__, start=lambda: sys.exit("interrupted")):
+                with self.assertRaises(SystemExit):
+                    choose(False)
+            for value in (False, False, True, True):
+                choose(value)
+                compose("config")
+                self.assertEqual(calls[-1], ("1", str(int(value)), True))
+            self.assertEqual(len(restarts), 4)
+
     def test_off_by_default_and_no_exit_in_a_lab(self):
         files, config = [], {}
         tools.compose(self.state, self.release, config, files, False)

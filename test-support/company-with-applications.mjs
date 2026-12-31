@@ -46,7 +46,7 @@ export async function companyWithApplications(t, options = {}) {
   const start = await justInstalled(t, { ...options, own: { name: "Agencia Tejado", ...options.own }, applications: APPS, outside: { [TASKS]: ADDRESS, adverts: "https://graph.example.test" } });
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
   const { TIME_ZONE } = await import("../src/installation.mjs");
-  return async ({ day = () => new Intl.DateTimeFormat("sv-SE", { timeZone: TIME_ZONE }).format(new Date()), now = Date.now, wire, hold, pageDrafts, ...more } = {}) => {
+  return async ({ day = () => new Intl.DateTimeFormat("sv-SE", { timeZone: TIME_ZONE }).format(new Date()), now = Date.now, wire, hold, pageDrafts, draftClients, ...more } = {}) => {
     const people = [{ id: ownerThere, name: "Marta", email: "marta@example.test", key: "plane_api_marta" }, { id: memberThere, name: "Luis", email: "luis@example.test", key: "plane_api_luis" }];
     people.push({ id: hugoThere, name: "Hugo", email: "hugo@example.test", key: randomBytes(36).toString("hex") });
     const projects = someTasks();
@@ -106,7 +106,7 @@ export async function companyWithApplications(t, options = {}) {
       if (url !== "http://gateway-plane-tasks:8080/api/tareas/_key/membership") throw Error("Unexpected address");
       return fetch(at(KEY) + new URL(url).pathname, options);
     };
-    const company = await start({ fetchImpl, now, ...more, team, serve, config: { pageDrafts, ...(wire ? { agents: AGENTS, mcpPerson: true, ...(hold === undefined ? {} : { proposalHold: hold }) } : {}), identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
+    const company = await start({ fetchImpl, now, ...more, team, serve, config: { pageDrafts, draftClients, ...(wire ? { agents: AGENTS, mcpPerson: true, ...(hold === undefined ? {} : { proposalHold: hold }) } : {}), identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
     // `received`: what has come for the applications, also what was refused, which no browser tells of a page that has gone.
     return { ...company, received, plane, pieces: own, visits, gallery, calendar, close: async () => {
       await company.close();

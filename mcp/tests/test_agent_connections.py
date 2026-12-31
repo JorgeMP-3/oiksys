@@ -210,6 +210,28 @@ def test_the_access_can_end_between_accepting_and_the_first_token(client, portal
         assert db.exec(select(OAuthToken)).all() == []
 
 
+def test_a_draft_uses_effective_access_of_its_writer(client, portal, monkeypatch):
+    from plane_mcp.models import AgentPolicy
+
+    monkeypatch.setattr(get_settings(), 'page_drafts', True)
+    connection, _ = connected()
+    read = lambda: ask(client, 'people/' + MARTA).json()['connections'][0]
+    assert 'draft_clients' not in read()
+    with Session(_engine) as db:
+        row = db.get(AgentConnection, UUID(connection).hex)
+        row.levels = json.dumps({**LEVELS, 'context': 'read'})
+        db.add(row)
+        db.commit()
+        assert read()['draft_clients'] is True
+        db.add(AgentPolicy(user_id=MARTA, levels='{"context": "none"}'))
+        db.commit()
+        assert 'draft_clients' not in read()
+        db.delete(db.get(AgentPolicy, MARTA))
+        db.commit()
+        assert read()['draft_clients'] is True
+    assert 'draft_clients' not in ask(client, 'all').json()['connections'][0]
+
+
 def test_the_portal_reads_what_each_person_has(client, portal):
     older, _ = connected(created_at=datetime.now(timezone.utc) - timedelta(days=2))
     newer, pair = connected(name='Codex', goes_to='agents.example')

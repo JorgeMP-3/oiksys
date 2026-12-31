@@ -3,5 +3,6 @@ services:
   portal:
     environment:
       OIKSYS_PAGE_DRAFTS: "1"
+      OIKSYS_DRAFT_CLIENTS: ${DRAFT_CLIENTS:-0}
     volumes:
       - build-socket:/run/rebuild:ro

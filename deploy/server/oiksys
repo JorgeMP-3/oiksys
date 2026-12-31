@@ -438,6 +438,7 @@ def compose(*args, initializing=False, connector=False, **options):
             files.extend(["-f", manifests[1]])
     tools.compose(STATE, RELEASE, config, files, lab)
     config["PAGE_DRAFTS"] = "1" if drafts(RELEASE, config) else "0"
+    config["DRAFT_CLIENTS"] = "1" if config.get("DRAFT_CLIENTS") == "1" else "0"
     if config["PAGE_DRAFTS"] == "1":
         files.extend(["-f", "drafts.yaml"])
         if not tools.enabled(STATE):
@@ -703,6 +704,17 @@ def change_drafts(enabled):
         compose("rm", "-sf", "rebuilder")
     agents.change(SETTINGS, "1" if enabled else "0", "PAGE_DRAFTS")
     start()
+
+
+def change_draft_clients(enabled):
+    """Choose whether authors can use their clients. Never enable the draft compiler here."""
+    config = json.loads(SETTINGS.read_text())
+    if not (RELEASE / "deploy/server/drafts.yaml").is_file():
+        sys.exit(agents.TEXT["updateFirst"])
+    detach()
+    agents.change(SETTINGS, "1" if enabled else "0", "DRAFT_CLIENTS")
+    if drafts(RELEASE, config):
+        start()
 
 
 def change_door(name):
@@ -1315,6 +1327,8 @@ def main():
         "email", nargs="?", help="only to this one")
     commands.add_parser("recover").add_argument("email")
     commands.add_parser("open-agents", help="let people connect their agents at a name of its own").add_argument("name")
+    commands.add_parser("open-draft-clients", help="let authors choose their own clients in private drafts")
+    commands.add_parser("close-draft-clients", help="return private drafts to invented people only")
     commands.add_parser("open-drafts", help="allow private page drafts with invented people")
     commands.add_parser("close-drafts", help="stop serving and compiling private drafts")
     commands.add_parser("close-agents", help="close that door and end every connection")
@@ -1434,6 +1448,8 @@ def main():
         if args.action != "update-app":
             detach()
         change_application(args)
+    elif args.action in ("open-draft-clients", "close-draft-clients"):
+        change_draft_clients(args.action == "open-draft-clients")
     elif args.action in ("open-drafts", "close-drafts"):
         change_drafts(args.action == "open-drafts")
     elif args.action in ("open-agents", "close-agents"):
@@ -1481,7 +1497,10 @@ def main():
         applications.status(STATE)
         tools.status(STATE)
         print(agents.TEXT["open"].format(name=door()) if door() else agents.TEXT["closed"])
-        print(agents.TEXT["draftsOn" if drafts(RELEASE, json.loads(SETTINGS.read_text())) else "draftsOff"])
+        settings = json.loads(SETTINGS.read_text())
+        print(agents.TEXT["draftsOn" if drafts(RELEASE, settings) else "draftsOff"])
+        if drafts(RELEASE, settings):
+            print(agents.TEXT["draftClientsOn" if settings.get("DRAFT_CLIENTS") == "1" else "draftClientsOff"])
         if args.action == "status" and subprocess.check_output(
                 ["docker", "ps", "-q", "--filter", "name=^/oiksys-portal-1$"]).strip():
             compose("exec", "-T", "portal", "node", "bootstrap.mjs", "status")

@@ -1,8 +1,8 @@
 # oiksys.private-pages.v1
 
 A member of the team can ask a connected agent for a private preview and try it as Vera or Leo.
-The installation starts with this off. Nothing is handed in or published. A draft can neither read
-the company's data nor keep what somebody enters on the page.
+A second, independent choice lets only the author try it with clients the writing agent can already read.
+Both choices start off. Nothing is handed in or published. No draft can write or keep what somebody enters.
 
 ## Opening it
 
@@ -17,6 +17,11 @@ Each connection needs its own [consent](oiksys-app-reads-v1.md#consent),
 with MCP read access and the connection still current. This grant permits writing the private working
 copy only. It grants no action on a client, a colleague, an application or a published tool.
 No administrator exception. A replacement connection starts without a grant.
+
+`oiksys open-draft-clients` enables the author’s choice on an installation that already serves drafts.
+`oiksys close-draft-clients` withdraws it without removing drafts, consents or the compiler.
+The setting `DRAFT_CLIENTS` survives updates and has no effect while drafts are closed.
+Closing or restarting the portal ends every personal view. Neither operation turns on published tools.
 
 ## Through the same MCP
 
@@ -63,6 +68,17 @@ Listing, changing a draft and checking for updates do not extend this. Removing 
 sign-in, disabling their account or removing team membership erases their drafts in the same
 transaction. The normal pruning pass runs even when private pages are closed.
 
+## Finding and erasing a draft
+
+Aplicaciones shows the signed-in author's private pages, the expiry date and the option to erase one
+after a single confirmation. The bar above the page also shows the date, in the installation's time zone.
+`GET /api/bff/v1/private-pages` returns the author's current working copies, including those still building,
+with their title, purpose, revision, state and expiry in Unix milliseconds. Only a displayed page has a link.
+No source or preview runs in this list. `DELETE /api/bff/v1/private-pages/<id>/<revision>` requires the
+author's session, same origin, CSRF check and the exact working revision. It removes the copy and preview
+together, immediately freeing a place. A missing, changed or foreign row returns 404. A late build cannot
+restore it. The hourly build count remains. No agent operation erases a page.
+
 ## What runs
 
 The [installed rebuilder](oiksys-handed-in-v1.md#what-the-compiler-can-do) handles one job at a
@@ -83,7 +99,7 @@ that is printed. The parts stay out of `@oiksys/ui` because a tool handed in is 
 carries, and one more file there would change its stylesheet. A page that does not import `./page` compiles as before. A
 revision keeps the parts it was compiled with. What `page_guide` says about them is all that an agent knows of the look.
 
-Only the author's signed-in browser may open `/m/~draft-<id>/`. The two options are
+Only the author's signed-in browser may open `/m/~draft-<id>/`. The only choices in an address are
 `?como=vera` (default) and `?como=leo`. The portal uses the [existing box](oiksys-caja-v1.md),
 including its guard, opaque sandbox and printing controls. The inner document and print sheet
 require the session again, an iframe request from the same origin and the displayed revision.
@@ -93,12 +109,43 @@ data URL so the opaque frame and print sheet can use it without enabling publish
 CORS or allowing another style source. The outer frame checks for a new revision
 every four seconds while visible and reloads the same address.
 
-`GET /api/bff/v1/private-pages/<id>` gives only `id`, `nombre` and the displayed `version`.
-The relay uses that same path followed by `/<version>/<alias>/<capability>` and gets only
-[the invented answers](oiksys-handed-in-v1.md#as-an-invented-person) for `bff.my-clients`,
-`bff.my-name` and `bff.my-team`. For private drafts, Vera has nine directory entries and Leo has three different ones. The fixed names
-include long examples and have no testing suffix. The frame identifies the data as invented, also when the
-normal portal has real clients. No fallback to a real person, company, tool storage or action.
+The relay reads `GET /api/bff/v1/private-pages/<id>/<version>/<alias>/<capability>` for just
+`bff.my-clients`, `bff.my-name` and `bff.my-team`. By default these are
+[the invented answers](oiksys-handed-in-v1.md#as-an-invented-person). Vera has nine directory entries
+and Leo has three different ones. The fixed names include long examples and have no testing suffix.
+The bar identifies them as invented. There is no automatic transition to personal data.
+
+## Con mis clientes
+
+Migration 73 associates a successful display with the exact grant that wrote it. A failed edit leaves
+that association alone. Older pages and pages rewritten on an earlier release remain usable with Vera
+and Leo. They need a fresh successful build with all source files from one grant to become eligible.
+A partial edit, metadata update or retry from another grant cannot make inherited code eligible.
+The saved source and displayed build track their grants and revisions independently. Withdrawal and granting again give a
+different grant. Another connection of the same person cannot replace a missing grant for a displayed version.
+
+The portal explains the choice before a press. Only a trusted click with current user activation in
+the top-level bar submits its single-use challenge by same-origin form POST to the page. The portal checks
+Origin, Fetch Metadata (including `Sec-Fetch-User`), session, authorship, grant and displayed revision.
+The resulting view belongs to this document. Only the surrounding portal carries its new opaque value
+in `X-Private-Draft-View` for `mine` reads. Neither value reaches the frame, a URL, a cookie, local storage
+or an agent. Reloading, following a link or showing a new build starts with invented data.
+`GET /api/bff/v1/private-pages/<id>` returns `id`, `nombre` and displayed `version`. In an invented
+preview the outer portal can send `X-Private-Draft-Offer` to recheck the button (`offered`).
+In a personal view it sends the view header to recheck access.
+
+For each personal read, visible tab check and print, the server verifies the live session, revision,
+team membership, MCP permission, original page grant, generation and live writing connection with
+`context` read access. The connector must affirm effective access under the current account policy. It recomputes the permitted answers. A revoked grant, failure or changed scope
+ends the view, including the ability to print the old sheet. The bar identifies personal data throughout.
+The existing [browser limits](oiksys-caja-v1.md#known-limit) still apply. The maximum is what that agent
+already may see, even if the portal could return more to a published tool.
+
+- Clients are active and in both the author's directory and the connection's `get_client_context` scope
+  (`clientes.leer` and `context.leer`). Only ids and names. No card, logo, project or membership detail.
+- The author's own id and displayable name are available to `whoami`.
+- There is no equivalent agent read for the full team directory. The team contains only the author
+  when their name is displayable, otherwise nobody.
 
 ## What the agent can know
 
@@ -109,8 +156,8 @@ Both `read_page` and the draft entries of `list_pages` give exactly one of these
   to its signed-in author as a top-level document. This does not mean the page rendered or was tested.
 
 A reload renews the seven-day lifetime without changing the first opening. A newly displayed revision
-starts unopened. The inner document, print sheet, polling and invented reads cannot mark a revision
-as opened. Migration 72 discards old frame reports and starts the opening record afresh. A compiler
+starts unopened. The personal choice, inner document, print sheet, polling and reads cannot mark
+a revision as opened. No mode, eligibility, read, result, client count, interaction or print reaches MCP. Migration 72 discards old frame reports and starts the opening record afresh. A compiler
 diagnostic is returned only for an unsuccessful attempt.
 
 The author alone can see a warning about hard-to-read words, horizontal overflow or a page error in

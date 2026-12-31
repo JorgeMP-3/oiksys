@@ -88,7 +88,7 @@ function plan(app, plane, answer, status, whom) {
   </section>`;
 }
 
-export function applicationsView({ data, campaign, answered, calendar, tasks, plane, other, outside, state, load, open, visible, decisions, undo, admin, departure, whom, team }) {
+export function applicationsView({ data, campaign, answered, calendar, tasks, plane, other, outside, state, load, open, visible, decisions, undo, admin, departure, whom, team, mine }) {
   const status = (app) => {
     const answer = state.get(app);
     if (!answer) return html`<p role="status">${T.loading}</p>`;
@@ -110,6 +110,7 @@ export function applicationsView({ data, campaign, answered, calendar, tasks, pl
     ${calendar ? html`<section class="ok-appointments">${title(calendar, calendar.responsible && H.responsible(calendar.responsible))}${status(calendar)}
       ${visits?.rows && (visits.rows.length || !visits.partial) ? html`<h2>${t.visits(visits.rows.length && I.dates(visits.rows.length))}</h2>${appointments(visits.rows, data.time_zone)}` : nothing}</section>` : nothing}
     <div class="ok-app-more-work">
+      ${mine.view()}
       ${tasks ? plan(tasks, plane, state.get(tasks), status, whom) : nothing}
       ${team.view(mark)}
       ${other.length ? html`<section class="ok-other-apps" aria-label=${t.others}>${other.map((app) => html`<div>

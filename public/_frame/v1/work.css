@@ -901,7 +901,10 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-stage > .caja-prueba { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: 0; padding: .625rem var(--ok-gutter); border-bottom: 1px solid var(--ok-line); font-size: .875rem; }
 .ok-stage > .caja-prueba > p { flex: 1 1 18rem; margin: 0; }
 .ok-stage > [data-private-draft] > p { flex-basis: 11rem; }
-.ok-stage > [data-private-draft] > .ok-seg > a { min-height: 2.75rem; min-width: 2.75rem; justify-content: center; }
+@media (min-width: 90rem) {
+  .ok-stage > [data-private-draft] > p, .ok-stage > [data-private-draft] > .ok-seg > * { font-size: 1rem; }
+}
+.ok-stage > [data-private-draft] > .ok-seg > :is(a, button) { min-height: 2.75rem; min-width: 2.75rem; justify-content: center; }
 .ok-stage > .caja-prueba > .ok-seg > a { display: inline-flex; align-items: center; text-decoration: none; }
 .ok-stage > .caja-prueba > .ok-btn { margin-left: auto; }
 .ok-stage > iframe { flex: 1; width: 100%; border: 0; background: var(--ok-surface); }

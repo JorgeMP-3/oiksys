@@ -1025,6 +1025,16 @@ Run `sudo deploy/server/oiksys close-drafts` to hide previews and agent operatio
 Repeating either command preserves the setting. Closing and a normal update keep grants and saved drafts, including the previous preview.
 The [seven-day expiry and removal on departure](contracts/oiksys-private-pages-v1.md) still apply. An interrupted build can be retried.
 
+**Trying a draft with the author's own clients is separately off by default.** With drafts open,
+`sudo deploy/server/oiksys open-draft-clients` allows **Con mis clientes** on new builds whose
+writing connection can read client context. Check `sudo deploy/server/oiksys status` for
+«Puedes probar tus borradores con tus clientes». Read the [browser limit](contracts/oiksys-caja-v1.md#known-limit)
+before enabling it. The page sees at most the ids and names the agent can already read.
+`sudo deploy/server/oiksys close-draft-clients` returns previews to invented people. These commands
+keep the setting across updates, preserve drafts and restart the portal when drafts are open.
+Earlier drafts remain private and use only invented people until rebuilt. The author finds and removes
+their pages in Aplicaciones.
+
 People connect their own agent, such as Claude Code or Codex, to the company. The agent enters as that person and does
 nothing that they cannot do. **The door has an address of its own and is closed until you give it one.** While it is closed
 nothing of it runs, no address answers and no page speaks of it. It needs no application and no Plane.
