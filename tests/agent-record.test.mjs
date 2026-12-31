@@ -86,7 +86,7 @@ test("the yes of now is being done until a minute has gone by", () => {
   assert.deepEqual([back.state, back.yes, again.state, again.yes], ["waiting", null, "doing", 6000]);
 });
 
-test("the letters that an agent read and the reply that it prepared have no client, and nobody finds them here", () => {
+test("the letters that an agent read and the reply that it prepared have no client, and are not among what is of one", () => {
   const sees = () => new Map([["cl_a", "Librería Faro"]]), row = { person: "p", agent: "a", at: 0 };
   assert.deepEqual(askedLines([{ ...row, day: "2026-12-30", operation: "mail.written-by@1", clients: "[]", times: 1 }], sees), []);
   const [reply] = folded([{ ...row, proposal_id: "r", event: "prepared", action: "mail.reply@1", parts: [{ client_id: null, things: 1, over: false, made: 0, unknown: 0, at: null }] }], 0);

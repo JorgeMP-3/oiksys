@@ -62,18 +62,20 @@ stays. It is the same for a new text and for a change, and when somebody presses
 are removed, and one with nothing that can be seen is refused. They are counted as a browser counts them for `maxlength`
 (UTF-16 units), so an emoji is two or more.
 
-**What cannot be seen is refused,** by hand and by an agent: 400 `invalid_request`. An order in characters that no screen draws would go
-out with the yes of somebody who could not read it. They are the control characters, those that change the direction of the text
-(U+202A to U+202E and U+2066 to U+2069) and those from U+E0000 to U+E0FFF, with which the flags of England, Scotland and Wales are
-written too. Any other emoji passes, and so do accents and the characters that join letters. The page takes the last two groups out of
-what somebody types or pastes, because they could not find them. **What was written before with some of them is still read as it is,**
-and changing it in the page takes them out.
+**What leaves with a yes is what a screen draws.** It is one rule for every text that a person writes or says yes to: these, a [proposal](oiksys-proposed-texts-v1.md),
+a [question, its answer and a message about it](oiksys-requests-v1.md), the [card](oiksys-client-card-v1.md) of a client, the [reply to a letter](oiksys-mail-v1.md) and
+a [message in another program](oiksys-outside-mcp-v1.md). An agent could put another text inside in characters that nobody sees, and it would go out with that yes.
+Each character that no screen draws has one of these three ends:
 
-**What draws nothing and hides nothing goes out by itself,** by hand and by an agent, and nothing is refused for it. It comes with what is copied
-from a web or a chat, and cuts in two a word that somebody looks for later: U+00AD, U+180E, U+200B, U+2060 to U+2064, U+206A to U+206F and U+FEFF.
-U+3164 and U+FFA0 draw a gap, and stay as a space. The text is counted, compared and answered without them. The ones that join or separate
-letters and emojis stay (U+200C, U+200D, U+200E, U+200F and U+FE0F). It is so in every text that a person writes or says yes to: also a proposal, a question,
-its answer, a message about it and the card of a client.
+| End | Which ones |
+|---|---|
+| It stays | What is of the sign beside it, one alone: U+FE0F or U+FE0E after an emoji that has it (❤️), U+FE0F inside a number with its square (1️⃣), U+200D between two emojis (👩‍👩‍👧), and U+200C or U+200D between two letters of the Arabic alphabet or of those of India |
+| It goes out by itself, and nothing is refused for it | What comes with what is copied from a web, a chat or a document: U+00AD, U+061C, U+180E, U+200B to U+200F, U+2060 to U+2064, U+206A to U+206F, U+FEFF and U+FFFC. The spaces at the end of a line, and all but one between two words. A space of any other width, U+2800, U+3164, U+FFA0 and U+1D159 stay as a space, and U+2028 and U+2029 as the end of a line |
+| The text is refused: 400 `invalid_request` | All the rest: the control characters, those that change the direction of the text (U+202A to U+202E and U+2066 to U+2069), the variation selectors that are of nothing or more than one (U+FE00 to U+FE0F), U+E0000 to U+E0FFF, with which the flags of England, Scotland and Wales are written too, and every other one that Unicode lists as a format character or as not drawn |
+
+Accents, any other emoji and other alphabets pass. The page takes all of them out of what somebody types or pastes, because they could not find them. The text is counted, compared
+and answered without them. **What was written before with some of them is still read as it is,** and changing it in the page takes them out. Two characters that are drawn the
+same, as an «а» of the Russian alphabet and an «a», are not of this rule: both are seen.
 
 **Nothing limits how many texts a client has.** Every answer carries all of them, so thousands of long ones make it slow, for
 the page and for the agent.

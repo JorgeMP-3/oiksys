@@ -198,7 +198,7 @@ It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part,
 
 - It did not leave when it stopped before that line on the disk, or when the program did not let the request in: HTTP 401, 403 or 429. **Any other thing is that nobody knows:** a cut, a slow answer, a 500, an action that says that it failed, any JSON-RPC error, or an answer that does not say what a good one says. The official SDK answers -32602 also after running the action, when what it gives back is not as it had said.
 - **It is never sent again,** not even after a restart: the portal asks once, and from then on it only asks for the receipt. The receipt has the part, the person, the moment and the result, no word of the message, and lasts 400 days.
-- It is in the record of what agents propose, as everything else.
+- It is in the record of what its person's agents have done, with the yes and how it ended, and only that person has it: [what is only of its person](oiksys-agent-reads-v1.md#what-is-only-of-its-person). So is that the agent read there. Neither the place nor the words are in it.
 
 ## 7. How it is installed
 
@@ -209,6 +209,8 @@ It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part,
 Whoever installs reads the addresses, each action with its words and whether it writes, and each operation. **They are turned on later,** by whoever administers in the portal, when the program has said what they are.
 
 An update that changes how an operation is done starts it again without anybody's consent, as in any card. The accounts, the registration and the accepted actions stay.
+
+**A copy has the card, the identifier of the registration, the accepted actions and what was sent. It has no key and not the secret either.** So after a restore nobody is connected and the program is `not_ready`: whoever administers writes the identifier and the secret again, and each person connects. The actions stay accepted, and what was sent is not sent again.
 
 ## 8. Addresses
 
