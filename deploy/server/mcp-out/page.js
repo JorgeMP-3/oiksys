@@ -62,9 +62,10 @@ async function comingBack() {
 function mine(me) {
   const cut = () => button(t.disconnect, () => press("me", "DELETE", null, t.gone(me.program)), "is-quiet"), join = () => button(t.connect(me.program), () => connect(), "is-primary");
   if (me.state === "not_ready") return el("section", {}, el("p", { class: "account-state" }, el("b", {}, t.none)), el("p", {}, me.administers ? t.register : t.wait(me.program)));
-  if (me.state !== "connected") return el("section", {}, me.state === "reconnect" ? alert(t.lost(me.program)) : el("p", { class: "account-state" }, el("b", {}, t.none)), el("p", {}, t.why(me.program)), el("div", { class: "account-do" }, join(), me.state === "reconnect" && cut()));
+  const warning = me.unverified_account && alert(t.unverified(me.program));
+  if (me.state !== "connected") return el("section", {}, me.state === "reconnect" ? alert(t.lost(me.program)) : el("p", { class: "account-state" }, el("b", {}, t.none)), el("p", {}, t.why(me.program)), warning, el("div", { class: "account-do" }, join(), me.state === "reconnect" && cut()));
   return el("section", {}, el("p", { class: "account-state" }, el("b", {}, t.connected(me.program)), me.account && el("bdi", {}, me.account)), el("p", { class: "ok-meta" }, t.until(me.until)),
-    el("p", {}, t.allow), el("div", { class: "account-do" }, el("a", { class: "ok-btn is-primary", href: AGENT }, t.agent), cut()),
+    warning, el("p", {}, t.allow), el("div", { class: "account-do" }, el("a", { class: "ok-btn is-primary", href: AGENT }, t.agent), cut()),
     me.messages === true && el("p", {}, t.enabled),
     me.messages === false && el("p", {}, t.profiles),
     me.messages === false && el("div", { class: "account-do" }, button(t.messages, () => connect(true))));

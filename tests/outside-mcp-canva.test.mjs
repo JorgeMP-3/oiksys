@@ -19,7 +19,9 @@ test("two accounts, one private design, one new comment in the name of the perso
   assert.deepEqual((await actions()).map(({ name, writes, state }) => [name, writes, state]), [
     ["search-designs", false, "on"], ["list-comments", false, "on"], ["comment-on-design", true, "on"],
   ]);
-  assert.equal((await connect(owner, "nora")).status, 200);
+  const connected = await connect(owner, "nora");
+  assert.equal(connected.status, 200);
+  assert.equal(connected.body.unverified_account, true);
   const theirs = await agentOf(owner);
   chat.write("DA_SHARED", "luis", "Viejo", Date.now() - 31 * DAY);
   chat.write("DA_SHARED", "nora", "¿Más grande el título?", Date.now() - DAY);

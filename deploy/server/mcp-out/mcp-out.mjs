@@ -189,11 +189,15 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     } catch { throw new Failure("unreachable"); }
     const { access, refresh, expires, account, name } = card.sign_in.answer, key = pick(said, access), again = refresh && pick(said, refresh), seconds = Number(expires && pick(said, expires));
     // An answer without the key, or without whose it is, may only have them in another place.
-    if (typeof key !== "string" || account && form.code && !pick(said, account)) tellOnce({ not_understood: "keys" }, { fields: fieldsOf(said) });
+    const raw = account && pick(said, account);
+    if (typeof key !== "string" || account && form.code && !card.sign_in.optional_account && !raw) tellOnce({ not_understood: "keys" }, { fields: fieldsOf(said) });
     if (typeof key !== "string" || !KEY.test(key)) return { refused: true };
     const fresh = typeof again === "string" && KEY.test(again) ? again : null, has = anyOf(key, fresh, secret), called = (path) => { const one = cleaned(path && pick(said, path), 200)?.text; return one && !has(one) ? one : null; };
     const profiles = typeof said.scope === "string" && PROFILE_SCOPES.every(scope => said.scope.split(/[ ,]+/).includes(scope));
-    return { keys: { access: key, refresh: fresh, ends: seconds > 0 ? now() + seconds * 1000 : null }, profiles, account: called(account), name: called(name) };
+    const id = called(account);
+    // A supplied identifier must survive intact. A malformed one cannot opt out of the uniqueness check.
+    if (raw != null && (!id || id !== String(raw))) return { refused: true };
+    return { keys: { access: key, refresh: fresh, ends: seconds > 0 ? now() + seconds * 1000 : null }, profiles, account: id, name: called(name) };
   }
   /** The key of a person, renewed if it has ended or if the program has just refused `old`. One request at a time: the one before is good once.
    *  Nor is it stopped with the question that needed it: the program may have changed the key already, and the new one would be lost. */
@@ -203,11 +207,15 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (!keys) throw new Failure("reconnect");
     if (keys.access !== old && (!keys.ends || keys.ends - MINUTE > now())) return keys;
     const said = keys.refresh ? await keysFrom({ grant_type: "refresh_token", refresh_token: keys.refresh }, AbortSignal.timeout(wait.sign)) : { refused: true };
-    // Nor is a key used if the program says that it is of another account.
-    if (said.refused || said.keys && said.account && one.account && said.account !== one.account) { keep.refused(one); keep.note(null, "refused", one.id); throw new Failure("reconnect"); }
-    const fresh = { ...said.keys, refresh: said.keys.refresh ?? keys.refresh, ...(keys.messages && said.profiles ? { messages: true } : {}) };
     // OikSys was registered again meanwhile, and nobody is connected.
-    if (keep.own(one.person)?.id !== one.id) throw new Failure("reconnect");
+    const current = keep.own(one.person);
+    if (current?.id !== one.id) throw new Failure("reconnect");
+    // A renewal may be the first time the program identifies the account.
+    if (said.refused || said.account && (current.account ? current.account !== said.account : keep.holder(said.account))) {
+      keep.refused(one); keep.note(null, "refused", one.id); throw new Failure("reconnect");
+    }
+    if (said.account && !current.account) keep.marked(one, said.account);
+    const fresh = { ...said.keys, refresh: said.keys.refresh ?? keys.refresh, ...(keys.messages && said.profiles ? { messages: true } : {}) };
     // On the disk before it is used: the one before is no longer good.
     keep.renewed(one, fresh);
     return fresh;
@@ -267,7 +275,15 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       const { rows, more, next } = exact ? structuredPlaces(said, find) : rowsOf(said, find, quiet);
       for (const row of rows) {
         const key = pick(row, find.id), original = pick(row, find.name), called = cleaned(original, 200)?.text;
-        if (exact && (typeof key !== "string" || !key.trim() || key.length > 200 || !called || called !== original || original.length > 200)) throw new Failure("unreachable");
+        if (exact) {
+          if (typeof key !== "string" || !key.trim() || key.length > 200 || original != null && typeof original !== "string") throw new Failure("unreachable");
+          // An unrelated untitled or unrepresentable result cannot be chosen. Never hide a lookalike of the requested name.
+          if (!called) continue;
+          if (called !== original) {
+            if (exactName(called) === exactName(where)) throw new Failure("unreachable");
+            continue;
+          }
+        }
         // A place may move from one page to the next one while they are asked for.
         if (["string", "number"].includes(typeof key) && String(key).length <= 200 && called) all.set(JSON.stringify([key, called]), { id: key, name: called });
       }
@@ -481,7 +497,12 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     return no(422, "invalid_request");
   }
   const readOnly = !manifest.agent_operations.some(op => op.tipo === "accion");
-  const about = (id, generation, administers) => { const one = alive(id, generation); return { schema_version: "oiksys.outside-mcp.v1", program: card.programa, state: stateOf(one), account: one?.name ?? null, since: day(one?.since), until: day(one?.until), administers, ...(recent ? { messages: enabled(one) } : {}), ...(readOnly ? { read_only: true } : {}) }; };
+  const about = (id, generation, administers) => {
+    const one = alive(id, generation), state = stateOf(one);
+    const unknown = state === "connected" ? !one.account : !card.sign_in.answer.account;
+    return { schema_version: "oiksys.outside-mcp.v1", program: card.programa, state, account: one?.name ?? null, since: day(one?.since), until: day(one?.until), administers,
+      ...(recent ? { messages: enabled(one) } : {}), ...(readOnly ? { read_only: true } : {}), ...(unknown ? { unverified_account: true } : {}) };
+  };
 
   /** The address to open. Only the tab that has the secret of this mark can end what begins here. */
   function begin(who, generation, { mark }, messages = false) {
@@ -510,7 +531,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       // OikSys was registered again meanwhile: these keys are of the one before.
       if (keep.registration()?.id !== begun.client) no(409, "sign_in_over");
       // Without knowing whose the account is, two people could have the same one.
-      if (said.refused || card.sign_in.answer.account && !said.account) no(422, "refused");
+      if (said.refused || card.sign_in.answer.account && !card.sign_in.optional_account && !said.account) no(422, "refused");
       // It has taken a while outside: whoever left meanwhile is not connected.
       const current = await person(who);
       if (!current.may || current.generation !== generation) no(403, "forbidden");

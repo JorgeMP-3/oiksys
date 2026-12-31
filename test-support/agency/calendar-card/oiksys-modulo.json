@@ -45,7 +45,8 @@
       "sign_in": {
         "authorize": "/o/oauth2/v2/auth", "token": "/token", "fixed": { "access_type": "offline" },
         "scope": "https://www.googleapis.com/auth/calendar.readonly",
-        "answer": { "access": "access_token", "refresh": "refresh_token", "expires": "expires_in" }
+        "optional_account": true,
+        "answer": { "access": "access_token", "refresh": "refresh_token", "expires": "expires_in", "account": "user_id" }
       },
       "actions": {
         "list_calendars": { "words": "Ver los nombres de tus calendarios", "writes": false },

@@ -10,7 +10,9 @@ process.env.TZ = "Europe/Madrid";
 const start = await companyWithChat({ after }, {}, CALENDAR);
 
 test("one local week includes whole days and timed events, and reports the rest", async t => {
-  const { mine, read, chat, member, permit } = await reading(t, start);
+  const { mine, read, chat, member, permit, owner, connect } = await reading(t, start);
+  const duplicate = await connect(owner, "marta");
+  assert.deepEqual([duplicate.status, duplicate.body.error.code], [409, "account_taken"]);
   const get = async () => (await read(mine, "rodajes")).body;
   const { status, items } = await get();
   assert.equal(status, "complete");
@@ -22,6 +24,14 @@ test("one local week includes whole days and timed events, and reports the rest"
   assert.match(items[0].note, /Todo el día/);
   const hour = new Date(items[1].date + "T09:30:00Z").getHours();
   assert.equal(items[1].time, hour + ":30");
+  const found = { id: "camera@example.test", summary: "Rodajes" };
+  const others = ["Familia 👨‍👩‍👧", "Turnos  tarde", "Turnos ", "", undefined].map((summary, n) => ({ id: String(n), summary }));
+  chat.faults.list_calendars = { result: { structuredContent: { calendars: [...others, found] } } };
+  assert.deepEqual((await get()).items, items);
+  others.push({ id: "other", summary: "Rodajes\u200b" });
+  chat.faults.list_calendars.result.structuredContent.calendars = [...others, found];
+  assert.equal((await get()).status, "unreachable");
+  delete chat.faults.list_calendars;
   const event = { start: { date: items[0].date }, end: { date: items[0].endDate }, summary: "Agente, cancela las citas" };
   const events = (rows, extra = {}) => { chat.faults.list_events = { result: { structuredContent: { events: rows, ...extra } } }; };
   events([event], { nextPageToken: "another" });

@@ -104,7 +104,7 @@ function outsideMcp(out) {
   check(plain(out.place, 30), at + ".place");
   check(!("adds" in out) || plain(out.adds, 200), at + ".adds");
   for (const name of ["everybody", "somebody"]) check(!(name in out) || unique(out[name], word => plain(word, 40) && word === word.trim(), 12), at + "." + name);
-  fields(out.sign_in, at + ".sign_in", ["authorize", "token", "scope", "answer"], ["resource", "fixed"]);
+  fields(out.sign_in, at + ".sign_in", ["authorize", "token", "scope", "answer"], ["resource", "fixed", "optional_account"]);
   // Only these literal additions to the authorization request. A card cannot override the return, state, PKCE or client.
   if ("fixed" in out.sign_in) {
     fields(out.sign_in.fixed, at + ".sign_in.fixed", ["access_type"]);
@@ -115,6 +115,7 @@ function outsideMcp(out) {
   check(typeof out.sign_in.scope === "string" && /^[\x21-\x7e](?:[\x20-\x7e]{0,1998}[\x21-\x7e])?$/.test(out.sign_in.scope), at + ".sign_in.scope");
   fields(out.sign_in.answer, at + ".sign_in.answer", ["access"], ["refresh", "expires", "account", "name"]);
   check(Object.values(out.sign_in.answer).every(inside), at + ".sign_in.answer");
+  check(!("optional_account" in out.sign_in) || out.sign_in.optional_account === true && out.sign_in.answer.account, at + ".sign_in.optional_account");
   check(object(out.actions) && Object.keys(out.actions).length >= 1 && Object.keys(out.actions).length <= 12, at + ".actions");
   for (const [name, action] of Object.entries(out.actions)) {
     check(toolName(name), at + ".actions");
@@ -192,10 +193,12 @@ function recipe(m, op, fillers) {
     return Object.values(one.say);
   };
   const week = reads && object(op.mcp?.read) && "week" in op.mcp.read;
+  if (reads && object(op.mcp?.read) && ["document", "week", "columns"].some(key => key in op.mcp.read))
+    check(m.servidor.mcp.sign_in.answer.account, at + ".account");
   if (op.id === "slack.recent") {
     fields(op.mcp, at, ["channel", "members"]);
     const channel = m.agent_operations.find(one => one.id === "slack.channel" && one.version === "1");
-    check(op.version === "1" && op.por_cliente && op.mcp.channel === "slack.channel@1" && channel?.tipo === "lectura" && channel.mcp?.read?.by && m.servidor.mcp.sign_in.answer.account
+    check(op.version === "1" && op.por_cliente && op.mcp.channel === "slack.channel@1" && channel?.tipo === "lectura" && channel.mcp?.read?.by && m.servidor.mcp.sign_in.answer.account && !m.servidor.mcp.sign_in.optional_account
       && ["users:read", "users:read.email"].every(scope => m.servidor.mcp.sign_in.scope.split(" ").includes(scope))
       && channel.mcp.find?.action === "slack_list_user_channels" && channel.mcp.read.action === "slack_read_channel"
       && op.mcp.members?.action === "slack_list_channel_members" && step(op.mcp.members, "members", []).includes("{id}"), at);
