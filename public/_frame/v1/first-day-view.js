@@ -7,7 +7,7 @@ import { AGENTS, agentsView } from "./agents-model.js";
 import { namePeople, worksOf } from "./application-work.js";
 import { clientPageOf } from "./client-id.js";
 import { agentFace, face, logo } from "./faces.js";
-import { flat, notedBy, ofDay } from "./home-model.js";
+import { asksToRepair, flat, notedBy, ofDay } from "./home-model.js";
 import { arrivalOf, confirmedOf, factsOf, firstName, givenOf, inFront, lastPiece, lineOf, onDay, teamOf, titleOf } from "./first-day.js";
 import { shot } from "./wall.js";
 import { vars } from "./set-vars.js";
@@ -75,10 +75,12 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
       draw();
     });
   }
+  /** What an application asks to connect before it can work, that is nobody's work. */
+  const repairs = () => flat(home.lists(), "mine").filter(asksToRepair);
   /** Nothing waits for them, by what is known now: what is theirs, what they noted, what was withdrawn or left for later. */
   function calm() {
     const lists = home.lists();
-    return !flat(lists, "mine").length && !lists.withdrawn.length && !home.later().length && !home.beyond().mine && [...lists.coming, ...lists.past].every((row) => notedBy(row, data.person));
+    return flat(lists, "mine").every(asksToRepair) && !lists.withdrawn.length && !home.later().length && !home.beyond().mine && [...lists.coming, ...lists.past].every((row) => notedBy(row, data.person));
   }
 
   /** The clients that lead. */
@@ -104,20 +106,20 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
   }
   /**
    * The column: who they are going to work with, and what is missing of themselves.
-   * @param {{ notes: unknown, trouble: unknown, sure: boolean }} o  what home-view.js says over any list, and whether it is known that nothing waits
+   * @param {{ notes: unknown, trouble: unknown, sure: boolean, say: (row: object) => { sign: unknown, name: unknown, line: unknown } }} o  what home-view.js says over any list, whether it is known that nothing waits, and how a row is said there
    */
-  function column({ notes, trouble, sure }) {
+  function column({ notes, trouble, sure, say }) {
     const some = front(), byId = new Map(some.map((client) => [client.id, client])), askable = seen.askable, able = new Set(askable.map(({ id }) => id));
     // Whoever has left keeps their name in what they did, and not their photo: without one, only whom they can ask is known to be here.
     const team = teamOf({ clients: some, today: today(), works, texts, ask: arrival.ask, here: (person) => able.has(person.id) || Boolean(person.photo), askable, me, now: new Date(), clock: clock(), timeZone });
     const rows = team.map(({ person, client, text, line }) => row({ sign: face(person.photo ? person : people.of({ id: person.id, display_name: person.name }), "l"), name: person.name, line,
       href: client ? clientPageOf(client, PAGES.clients, text) : null, mark: client ? clientMark(byId.get(client)) : nothing }));
     const own = [...(data.person?.photo ? [] : [row({ sign: face({ name: data.person?.name }, "l"), name: T.photo[0], line: T.photo[1], press: photo })]),
-      ...(seen.agent ? [row({ sign: html`<span class="ok-first-agent">${agentFace(null, "l")}</span>`, name: T.agent[0], line: T.agent[1], href: `${PAGES.perfil}?ver=agente` })] : [])];
+      ...(seen.agent ? [row({ sign: html`<span class="ok-first-agent">${agentFace(null, "l")}</span>`, name: T.agent[0], line: T.agent[1], href: `${PAGES.perfil}?ver=agente` })] : []), ...repairs().map((one) => row({ ...say(one), href: one.href }))];
     return html`<section class="ok-list-area ok-turns ok-first-team" aria-labelledby="ok-turns" aria-busy="false"><header class="ok-turns-top"><h2 id="ok-turns">${rows.length ? T.team : T.you}</h2></header>
       ${trouble}${rows.length ? html`<ul class="ok-rows">${rows}</ul>` : nothing}
       ${rows.length && (own.length || notes.length) ? html`<h3 class="ok-turns-later">${T.you}</h3>` : nothing}${notes}${own.length ? html`<ul class="ok-rows">${own}</ul>` : nothing}
-      <p class="ok-first-foot">${sure ? T.calm : T.will}</p></section>`;
+      <p class="ok-first-foot">${sure && !repairs().length ? T.calm : T.will}</p></section>`;
   }
   /** What was last confirmed of those clients, each one at its text. */
   function facts() {

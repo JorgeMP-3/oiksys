@@ -7,7 +7,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import I from "./es-home.js";
 import { asking } from "./admins-model.js";
-import { activeIn, countOf, flat, addressOf, listed, notedBy, pageOf } from "./home-model.js";
+import { activeIn, asksToRepair, countOf, flat, addressOf, listed, notedBy, pageOf } from "./home-model.js";
 import { dayOf, homeWords, isGone, labelOf, nameOf } from "./home-words.js";
 import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
@@ -340,14 +340,16 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const foot = new ResizeObserver(([{ target }]) => place.style.setProperty("--ok-done-h", `${target.offsetHeight}px`));
   // What comes by itself is not drawn under a finger.
   const draw = unmoved(place, () => {
-    const state = home.state(), { view, focus } = state, lists = home.lists(), front = home.front(), row = home.row(front);
+    const state = home.state(), { view, focus } = state, lists = home.lists(), front = home.front(), leads = home.row(front);
+    // In somebody's first days what an application asks to connect does not lead, until they open it.
+    const aside = leads && view === "mine" && state.open !== front && asksToRepair(leads) && (first.waits() || first.on()), row = aside ? null : leads;
     const open = row && state.open === front ? front : null, opened = open !== seen.open, night = Boolean(row?.proposal);
     // Somebody's first days, while nothing waits for them.
     const begins = view === "mine" && !row && state.together && first.on(), known = begins && doubt();
     document.body.toggleAttribute("data-ok-night", night);
     render(html`<div class="ok-home" ?data-open=${Boolean(open)} ?data-night=${night} ?data-first=${begins}>
       <div class="ok-home-lead" @click=${stays}>${keyed(row ? row.key : begins ? "first" : view, row ? lead(row) : begins ? first.lead() : calmLead(view, state))}</div>
-      ${begins ? first.column({ notes: ownNotes(true), trouble: trouble(), sure: !known.reading && !known.unsure }) : list(view, front)}
+      ${begins ? first.column({ notes: ownNotes(true), trouble: trouble(), sure: !known.reading && !known.unsure, say: (one) => ({ sign: iconOf(one), name: together(nameOf(one)), line: lineOf(one) }) }) : list(view, front)}
       <div class="ok-home-under">${around.draw(begins ? first : null)}</div>
       ${/* What became of what they had in front is said in the same place, always in sight: the list may be scrolled far from its top. */ doneLine(last())}
     </div>`, place);

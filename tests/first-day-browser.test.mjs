@@ -6,18 +6,18 @@ import { companyWithApplications, firstWeek, newcomer } from "../test-support/co
 import { browsers, homeReady, openOn, patient } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after }), CLIENTS = ["Obrador Lumbre", "Cocinas Brizal", "Librería Papel de Río", "Autoescuela Timón"];
-// At ten to twelve of today, whatever the hour of the machine: the two appointments of the day are still to come.
+// In front of the browser it is ten to twelve of today, whatever the hour of the machine: the two appointments of the day are still to come.
 const base = Date.parse(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) + "T10:50:00Z");
 
 for (const { name, launch, context } of browsers()) test(`the first day of somebody: ${name}`, { skip: !launch, timeout: 240_000 }, async (t) => {
-  const began = Date.now(), now = () => base + Date.now() - began, company = await start({ now }), { address, db } = company;
+  const company = await start(), { address, db } = company;
   t.after(company.close);
   await firstWeek(company);
   const { id } = await newcomer(company, { at: base - 3_600_000 }), browser = await launch();
   t.after(() => browser.close());
   await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=pendiente", ready: "[data-ok-home]" }, async ({ page }) => {
     await patient(page);
-    await page.clock.install({ time: new Date(now()) });
+    await page.clock.install({ time: new Date(base) });
     await page.goto(address + "/");
     const lead = page.locator(".ok-first-clients > li"), team = page.locator(".ok-first-team .ok-rows").first().locator("> li"), title = page.locator("#ok-lead-title");
     await lead.first().waitFor();
@@ -30,6 +30,8 @@ for (const { name, launch, context } of browsers()) test(`the first day of someb
     assert.match(await last.innerText(), /Marta Roble\s+Administra\. Si te falta algo, pídeselo/);
     assert.equal(await last.locator("a, button").count(), 0);
     assert.equal(await page.locator(".ok-first-known li").count(), 3);
+    // What Tareas asks to connect does not take their first day away, and it is where it can be opened.
+    assert.equal(await page.locator('.ok-first-team a[href^="/tareas/"]').count(), 1);
     assert.ok(!(await page.locator(".ok-home").innerText()).includes("Tus clientes"));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     // Their photo is put from here, and closing it leaves them where they were.
@@ -53,7 +55,7 @@ for (const { name, launch, context } of browsers()) test(`the first day of someb
     await lead.first().waitFor();
     // A week later it is over, and the clients are where everybody has them.
     const bakery = (await db.query("SELECT id FROM oiksys_clients WHERE name='Obrador Lumbre'"))[0].id;
-    await db.run("UPDATE oiksys_identities SET first_seen=$2 WHERE user_id=$1", [id, now() - 7 * 86_400_000]);
+    await db.run("UPDATE oiksys_identities SET first_seen=$2 WHERE user_id=$1", [id, Date.now() - 7 * 86_400_000]);
     await page.reload();
     await homeReady(page);
     await page.locator(".ok-theirs li").first().waitFor();
