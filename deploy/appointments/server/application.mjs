@@ -2,6 +2,7 @@
 // The portal says who asks and what they may do, on every request. Nothing of a request goes to the output.
 import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import { Refused, plain } from "./book.mjs";
 import t from "./es.mjs";
@@ -25,7 +26,7 @@ const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
  *   `jwk`, the portal's public key; `authorization`, the credential of this application; `visits`, its book; `base`, where the portal answers it
  */
 export function appointments({ app, issuer, jwk, authorization, visits, base = "http://proxy:8081/internal/" }) {
-  const key = createPublicKey({ format: "jwk", key: jwk });
+  const key = createPublicKey({ format: "jwk", key: jwk }), searching = new Map();
 
   async function portal(path, headers, signal) {
     const response = await fetch(base + path, { headers, signal });
@@ -106,6 +107,12 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     if (!clientes.includes(client)) throw new Refused(404, "not_found");
     if (permitido !== true) throw new Refused(403, "forbidden");
   }
+  /** One search at a time for each person, from any page or agent of theirs, and everybody else is answered in between. */
+  async function inTurn(person, look) {
+    const before = searching.get(person), mine = (async () => { await before?.catch(() => {}); await nextTurn(); return look(); })();
+    searching.set(person, mine);
+    try { return await mine; } finally { if (searching.get(person) === mine) searching.delete(person); }
+  }
   /** What is looked for: each word with the clients that are called so, which only the portal knows (docs/contracts/oiksys-work-v1.md, «What an application finds»). */
   function wordsOf(ask) {
     const words = ask.getAll("word").map((one) => { const [word, ...clients] = one.split(" "); return { word: plain(word), clients: new Set(clients) }; });
@@ -128,7 +135,10 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
         if (!reads.has(ask.get("client"))) throw new Refused(404, "not_found");
         return [200, visits.record(ask.get("client"))];
       }
-      if (path === "buscar") return [200, visits.found({ reads, words: wordsOf(ask) })];
+      if (path === "buscar") {
+        const words = wordsOf(ask);
+        return [200, await inTurn(person, () => { signal.throwIfAborted(); return visits.found({ reads, words }); })];
+      }
       // Whoever may note the appointments of a client and not see them is not offered that client: saving would be refused.
       const can = await drawn(person, signal);
       if (path === "inicio") return [200, visits.home({ reads, can })];
