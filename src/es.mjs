@@ -43,7 +43,15 @@ export default {
   agentSearch: { purpose: "Buscar en OikSys lo mismo que encuentro yo", program: "Búsqueda", known: "Lo que sabemos" },
   privatePages: { program: "Borradores", purpose: "Ver qué páginas tengo y crear, leer y cambiar mis borradores con datos inventados",
     waiting: "Tu página está en cola. Ya he guardado los cambios.",
-    private: "Borrador privado.", invented: "Datos inventados.", as: "Probar como" },
+    private: "Borrador privado.", invented: "Datos inventados.", as: "Probar como",
+    clients: {
+      vera: [
+        [5, "Bruma Café"], [6, "Casa Mimbre"], [7, "Centro de Fisioterapia y Recuperación Deportiva Brisa del Valle"],
+        [8, "Cooperativa de Aceite de la Sierra Clara"], [9, "Escuela de Música La Casa del Viento"],
+        [10, "Muebles Junco"], [1, "Óptica Nortelia"], [3, "Panadería Calamiga"], [11, "Taller Trébol"],
+      ],
+      leo: [[2, "Hotel Cala Surna"], [12, "Librería Nébula"], [13, "Viveros Linde"]],
+    } },
   // Inicio, read by the agent of a person (agent-home.mjs). `became`: how it is called when it could not be read.
   agentHome: { purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", program: "Inicio", became: "qué ha pasado con lo que prepararon tus agentes" },
   // What is left of a letter that had the key of the mailbox inside.

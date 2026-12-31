@@ -85,7 +85,9 @@ every four seconds while visible and reloads the same address.
 `GET /api/bff/v1/private-pages/<id>` gives only `id`, `nombre` and the displayed `version`.
 The relay uses that same path followed by `/<version>/<alias>/<capability>` and gets only
 [the invented answers](oiksys-handed-in-v1.md#as-an-invented-person) for `bff.my-clients`,
-`bff.my-name` and `bff.my-team`. No fallback to a real person, company, tool storage or action.
+`bff.my-name` and `bff.my-team`. For private drafts, Vera has nine directory entries and Leo has three different ones. The fixed names
+include long examples and have no testing suffix. The frame identifies the data as invented, also when the
+normal portal has real clients. No fallback to a real person, company, tool storage or action.
 
 ## What the author saw
 

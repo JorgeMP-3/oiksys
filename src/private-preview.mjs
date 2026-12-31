@@ -1,7 +1,6 @@
 // The same OikSys box as a handed-in tool. Its source, document, sheet, version and
 // invented answers all require the author's live browser session. No public asset path.
 import { createHash } from "node:crypto";
-import { CLIENTS } from "../devkit/simulator/data.mjs";
 import { boxConfig, DRAFT_CHECK, draftCsp, esc, NO_LOOKUPS, PAPER, toolPageCsp, withGuard } from "../devkit/modules/box.mjs";
 import { PEOPLE, inventedAnswer, inventedBox, inventedPerson } from "./invented.mjs";
 import { draftPath, liveAfter } from "./private-pages.mjs";
@@ -15,13 +14,17 @@ const capabilities = ["bff.my-clients", "bff.my-name", "bff.my-team"].map(id => 
 const hash = text => createHash("sha256").update(text).digest("base64");
 const access = id => API + "/" + id;
 const words = T.privatePages;
+// More names and widths for the draft, without changing the simulator's linked ads and projects.
+// Stable ids keep the original three names recognisable across upgrades and reordering.
+const lists = Object.fromEntries(PEOPLE.map(({ alias }) => [alias, words.clients[alias].map(([number, name]) =>
+  ({ id: "cl_" + String(number).padStart(26, "0"), name, plane_project_id: null, directory_only: true }))]));
 const notice = (id, person) => `<div class="caja-prueba" data-private-draft><p><b>${esc(words.private)}</b> ${esc(words.invented)}</p>
 <nav class="ok-seg" aria-label="${esc(words.as)}">${PEOPLE.map(one => `<a href="${draftPath(id)}?como=${one.alias}"${one === person ? ' aria-current="page"' : ""}>${esc(one.name)}</a>`).join("")}</nav></div>`;
 
 // No browser-supplied words cross into the agent's answer. The same index must name a
 // string already in this revision's es.ts or in the fixed set of invented names.
 function labelsOf(source) {
-  const labels = new Set([...CLIENTS, ...PEOPLE].map(one => one.name));
+  const labels = new Set([...Object.values(lists).flat(), ...PEOPLE].map(one => one.name));
   const es = JSON.parse(source).files["es.ts"];
   for (const [, label] of es.matchAll(/["']([^"'\n\\]{2,64})["']/gu)) {
     if (labels.size >= 128) break;
@@ -113,7 +116,9 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet }
       const row = id && await mine(session, id);
       if (!row || version && version !== row.displayed) return null;
       if (!version) return { status: 200, body: { id, nombre: NAME, version: row.displayed } };
-      return inventedAnswer({ manifest: { capacidades: capabilities }, person: inventedPerson(alias), capability, catalogue: await catalogue(), search, now: new Date(now()) });
+      const answer = inventedAnswer({ manifest: { capacidades: capabilities }, person: inventedPerson(alias), capability, catalogue: await catalogue(), search, now: new Date(now()) });
+      if (answer.status === 200 && capability === "bff.my-clients") answer.body.clients = lists[alias];
+      return answer;
     },
   };
 }

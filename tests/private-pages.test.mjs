@@ -46,9 +46,15 @@ test("only the connected author can build and see a read-only private draft", as
   assert.equal(f.ok(await f.api.nora(path)).version, revision);
   const clients = async alias => f.ok(await f.api.nora(path + "/" + revision + "/" + alias + "/bff.my-clients")).clients;
   const firstClients = await clients("vera"), secondClients = await clients("leo");
-  assert.equal(firstClients.length, 2);
-  assert.equal(secondClients.length, 1);
-  assert.ok(!firstClients.some(one => one.id === secondClients[0].id));
+  assert.equal(firstClients.length, 9);
+  assert.equal(secondClients.length, 3);
+  const clientsTogether = [...firstClients, ...secondClients];
+  assert.equal(new Set(clientsTogether.map(one => one.id)).size, 12);
+  assert.equal(new Set(clientsTogether.map(one => one.name)).size, 12);
+  assert.ok(clientsTogether.every(one => !one.name.includes("(") && one.directory_only && one.plane_project_id === null));
+  assert.equal(firstClients.filter(one => one.name.length >= 35).length, 3);
+  assert.ok(firstClients.some(one => one.name.length >= 60));
+  assert.equal((await f.api.nora(path + "/" + revision + "/vera/bff.my-clients?other=1")).status, 400);
   for (const last of ["me/bff.my-clients", "vera/bff.my-tools", "vera/bff.my-apps"])
     assert.equal((await f.api.nora(path + "/" + revision + "/" + last)).status, 404);
   const inspection = path + "/" + revision + "/inspection";
