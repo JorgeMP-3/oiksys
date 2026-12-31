@@ -13,6 +13,7 @@ const asks = (needed, properties) => ({ type: "object", properties: Object.fromE
 const ACTIONS = [
   { name: "slack_list_user_channels", scopes: LISTS, most: 20, description: "Lists the channels the current user is a member of.", inputSchema: asks([], { types: ["string", "Comma-separated conversation types"], exclude_archived: ["boolean", "Leave out archived channels"], limit: ["integer", "Number of results"], cursor: ["string", "Pagination cursor"], name_prefix: ["string", "Beginning of the name"], format: ["string", "full, ids_only or names_only"] }) },
   { name: "slack_read_channel", scopes: READS, most: 50, description: "Reads messages from a Slack channel in reverse chronological order (newest to oldest).", inputSchema: asks(["channel_id"], { channel_id: ["string", "ID of the channel"], limit: ["integer", "Number of messages, 1 to 100"], oldest: ["string", "Start of the time range"], latest: ["string", "End of the time range"], cursor: ["string", "Pagination cursor"], response_format: ["string", "detailed or concise"] }) },
+  { name: "slack_list_channel_members", scopes: LISTS, most: 20, description: "List channel members.", inputSchema: asks(["channel_id"], { channel_id: ["string", "ID of the channel"], limit: ["integer", "Number of results"], response_format: ["string", "detailed or concise"] }) },
   { name: "slack_read_thread", scopes: READS, most: 50, description: "Fetches messages from a specific Slack thread conversation.", inputSchema: asks(["channel_id", "message_ts"], { channel_id: ["string", "ID of the channel"], message_ts: ["string", "Timestamp of the parent message"] }) },
   { name: "slack_send_message", scopes: ["chat:write"], most: 60, description: "Sends a message to a Slack channel identified by channel_id.", inputSchema: asks(["channel_id", "message"], { channel_id: ["string", "ID of the channel"], message: ["string", "Message in markdown"], thread_ts: ["string", "Reply in this thread"] }) },
   { name: "slack_schedule_message", scopes: ["chat:write"], most: 60, description: "Schedules a message for future delivery to a Slack channel.", inputSchema: asks(["channel_id", "message", "post_at"], { channel_id: ["string", "ID of the channel"], message: ["string", "Message in markdown"], post_at: ["integer", "Unix timestamp"] }) },
@@ -117,10 +118,17 @@ export async function inventedSlack({ now = Date.now, host = "127.0.0.1", port =
       if (!all.length) return said({ result: "You are not a member of any channels." });
       return said({ result: [`## My Channels (showing ${shown.length}${left ? ", more results available" : ` of ${all.length} total`})`, "", ...open.flatMap(lines), ...(old.length ? ["---", "## Archived", "", ...old.flatMap(lines)] : []), "---", left ? `Pagination: More results available. Use cursor: "${Buffer.from("id:" + (from + shown.length)).toString("base64")}"` : "Pagination: No more results.", ""].join("\n") });
     },
-    slack_read_channel(one, { channel_id, limit = 100, response_format = "detailed" }) {
+    // Invented detailed profiles. The real connector may have IDs alone, tested as an unavailable source.
+    slack_list_channel_members(one, { channel_id, limit = 30 }) {
+      const channel = seen(one).find(({ id }) => id === channel_id);
+      if (!channel) return failed("channel_not_found");
+      if (!one.scopes.includes("users:read.email") || !one.scopes.includes("users:read")) return failed("missing_scope");
+      return said({ members: channel.who.slice(0, limit).map(key => ({ id: people[key].id, profile: { email: people[key].mail } })), has_more: channel.who.length > limit });
+    },
+    slack_read_channel(one, { channel_id, limit = 100, response_format = "detailed", oldest = 0 }) {
       const channel = channels.find(({ id, who, hidden }) => id === channel_id && who.includes(one.person) && one.scopes.includes(hidden ? "groups:history" : "channels:history"));
       if (!channel) return failed("channel_not_found");
-      const all = slack.messages.filter(({ channel: where }) => where === channel_id).sort((a, b) => b.ts - a.ts), shown = all.slice(0, limit), line = ({ user }) => (people[user] ? `${people[user].name} <${people[user].mail}> (${people[user].id})` : `${user} (B0BOT00001)`);
+      const all = slack.messages.filter(({ channel: where, ts }) => where === channel_id && +ts >= +oldest).sort((a, b) => b.ts - a.ts), shown = all.slice(0, limit), line = ({ user }) => (people[user] ? `${people[user].name} <${people[user].mail}> (${people[user].id})` : `${user} (B0BOT00001)`);
       if (response_format !== "detailed") return said({ messages: shown.map(({ text, user }) => `${people[user]?.name ?? user}: ${text}`).join("\n"), pagination_info: "" });
       return said({ reader_note: 'Slack starts each line that someone typed with "> ".', pagination_info: all.length > limit ? "There are more messages available. To view the next page, use cursor: `bmV4dF90czox`\n" : "There are no more messages available.\n",
         messages: [`Channel: #${channel.name} (${channel_id})`, "", ...shown.flatMap((each) => [`=== Message from ${line(each)} at ${at(each.ts)} === `, `Message TS: ${each.ts}`, ...(each.files ? [`Files: ${each.files}`] : []), ...(each.text ? quoted(each.text) : []), ""])].join("\n") });
@@ -184,6 +192,6 @@ export async function inventedSlack({ now = Date.now, host = "127.0.0.1", port =
 /** The application that whoever administers makes in Slack: the same that the page of the day of Slack says. */
 export const applicationFor = (back) => ({
   display_information: { name: "OikSys" },
-  oauth_config: { redirect_urls: [back], scopes: { user: ["channels:read", "groups:read", "channels:history", "groups:history", "chat:write"] } },
+  oauth_config: { redirect_urls: [back], scopes: { user: ["channels:read", "groups:read", "channels:history", "groups:history", "chat:write", "users:read", "users:read.email"] } },
   settings: { is_mcp_enabled: true, token_rotation_enabled: true },
 });

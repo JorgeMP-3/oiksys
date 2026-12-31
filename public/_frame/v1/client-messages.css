@@ -14,7 +14,7 @@
 .ok-message-status button { min-height: 2.75rem; padding: 0 0.25rem; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .ok-message-strip .ok-message { grid-template-columns: auto minmax(0, 1fr); }
 :is(.ok-message-strip, .ok-messages-phone) .ok-message-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
-.ok-message-strip:has(.ok-message + .ok-message-status) .ok-message-text { display: none; }
+.ok-message-strip:has(.ok-message + .ok-message-status) .ok-message-text { -webkit-line-clamp: 1; }
 .ok-message-list ol { margin: 0; padding: 0; list-style: none; }
 .ok-ask .ok-message-list { font-size: 1rem; }
 .ok-message-list li, .ok-message-wait { border-top: 1px solid var(--ok-line); }
@@ -36,13 +36,16 @@ a.ok-message:is(:focus-visible, :hover) .ok-message-when u { display: inline; te
 @media (max-height: 51.875rem) and (min-width: 51.25rem) {
   .ok-message-strip { height: 4.5rem; }
   .ok-message-strip .ok-message-text { -webkit-line-clamp: 1; }
+  .ok-message-strip > div:has(.ok-message + .ok-message-status) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; }
 }
 @media (max-width: 51.24rem) {
   .ok-messages { display: none; }
   .ok-messages-phone { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; height: 6rem; margin-top: 1.375rem; border-block: 1px solid color-mix(in srgb, currentColor 34%, transparent); }
   .ok-messages-phone > button { border: 0; padding: 0.5rem 0; background: none; font: inherit; color: inherit; cursor: pointer; }
   .ok-messages-phone .ok-message { display: block; }
-  .ok-messages-phone .ok-face, .ok-messages-phone:has(.ok-message-status) .ok-message-text, .ok-message-when { display: none; }
+  .ok-messages-phone .ok-face, .ok-message-when { display: none; }
+  .ok-messages-phone:has(.ok-message-status) .ok-message-text { -webkit-line-clamp: 1; }
+  .ok-messages-phone:has(.ok-message-status) > button { padding: 0; min-height: 2.75rem; }
   .ok-messages-phone .ok-message[data-mine] .ok-message-words, .ok-messages-phone time, .ok-messages-phone .ok-message-status { color: inherit; }
   .ok-ask:has(.ok-message-list) { width: 100%; max-width: none; max-height: 86dvh; inset: auto 0 0; margin: 0; }
   .ok-message-list .ok-message { grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; }

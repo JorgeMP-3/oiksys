@@ -169,6 +169,15 @@ function recipe(m, op, fillers) {
       || typeof value === "string" && value.length <= 200 && (!/[{}]/.test(value) || fillers[name].includes(value)))), at + "." + name + ".say");
     return Object.values(one.say);
   };
+  if (op.id === "slack.recent") {
+    fields(op.mcp, at, ["channel", "members"]);
+    const channel = m.agent_operations.find(one => one.id === "slack.channel" && one.version === "1");
+    check(op.version === "1" && op.por_cliente && op.mcp.channel === "slack.channel@1" && channel?.tipo === "lectura" && channel.mcp?.read?.by && m.servidor.mcp.sign_in.answer.account
+      && ["users:read", "users:read.email"].every(scope => m.servidor.mcp.sign_in.scope.split(" ").includes(scope))
+      && channel.mcp.find?.action === "slack_list_user_channels" && channel.mcp.read.action === "slack_read_channel"
+      && op.mcp.members?.action === "slack_list_channel_members" && step(op.mcp.members, "members", []).includes("{id}"), at);
+    return;
+  }
   fields(op.mcp, at, ["find", reads ? "read" : "send"]);
   // In an answer in prose, each thing is one of its blanks.
   const known = (one, name, paths) => { const blanks = "prose" in one ? prose(one.prose, at + "." + name + ".prose") : null; return paths.every(path => inside(path) && (!blanks || blanks.includes(path))); };
@@ -195,7 +204,7 @@ function recipe(m, op, fillers) {
   check(object(read.fields) && given.length >= 1 && given.length === Object.keys(read.fields).length && given.every(name => Object.hasOwn(read.fields, name) && inside(read.fields[name])
     && row[name].type === "string" && row[name].outside && row[name].nullable), at + ".read.fields");
 }
-const FILLERS = { find: ["{where}"], read: ["{where}", "{id}"], send: ["{where}", "{id}", "{text}"] };
+const FILLERS = { find: ["{where}"], read: ["{where}", "{id}"], members: ["{id}"], send: ["{where}", "{id}", "{text}"] };
 /** The address of the MCP, whole, and the names where people sign in: where the browser goes, and where the keys are asked for if it is another one. */
 const mcpAddress = value => typeof value === "string" && value.length <= 200 && /^https?:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*(?::[1-9]\d{0,4})?(?:\/[A-Za-z0-9_-]+)*\/?$/.test(value)
   && URL.canParse(value) && !/(?:^|\.)\d+$/.test(new URL(value).hostname);
@@ -257,9 +266,9 @@ function operation(m, op, keys) {
   check(!keys.has(key), at + ".id");
   keys.add(key);
   // A personal change is a reply to one letter or a new letter in a personal mailbox, what a person writes in a program with an MCP, or to somebody of the company by its bot.
-  // The mailbox is personal. Its recent exchange with one client additionally needs access to that client.
-  const recent = key === "mail.recent@1";
-  if (recent) check(m.servidor.correo && op.tipo === "lectura" && op.datos_personales && op.path === m.interfaz.cliente && op.input?.client, at);
+  // The account is personal. Its recent exchange with one client additionally needs access to that client.
+  const recent = key === "mail.recent@1" || key === "slack.recent@1";
+  if (recent) check((m.nombre === "slack" ? m.servidor.mcp : m.servidor.correo) && op.tipo === "lectura" && op.datos_personales && op.path === m.interfaz.cliente && op.input?.client, at);
   check(plain(op.purpose, 160) && op.por_cliente === (recent || m.acceso.por_cliente) && (op.por_cliente || ["lectura", "inicio"].includes(op.tipo) || m.servidor.mcp || m.servidor.bot || ["mail.reply@1", "mail.write@1"].includes(key) && m.servidor.correo) && typeof op.datos_personales === "boolean", at);
   check(Object.hasOwn(m.acceso.acciones, "leer") && Array.isArray(op.permisos) && op.permisos.length === 1, at + ".permisos");
   return key;
@@ -283,7 +292,7 @@ function agentRead(m, op, keys, endpoint) {
   check(op.tipo === "lectura" && !m.servidor.bot, at);
   check(op.permisos[0] === m.nombre + ":leer", at + ".permisos");
   check(op.method === "GET" && endpoint(op.path) && op.path !== m.servidor.salud, at + ".path");
-  const says = m.servidor.mcp ? "where" : op.por_cliente ? "client" : "who";
+  const says = op.por_cliente ? "client" : m.servidor.mcp ? "where" : "who";
   if ("correo" in m.servidor && object(op.input) && "since" in op.input) mailInput(op.input, at + ".input");
   else {
     fields(op.input, at + ".input", m.servidor.mcp ? [says] : [], [says]);
@@ -483,7 +492,8 @@ export function application(m) {
   fields(ui, "interfaz", ["menu"], ["inicio", "cliente", "busqueda"]);
   check(typeof ui.menu === "boolean", "interfaz.menu");
   if ("inicio" in ui) check(endpoint(ui.inicio), "interfaz.inicio");
-  if ("cliente" in ui) check((m.acceso.por_cliente || m.nombre === "mail" && server.correo && m.agent_operations?.some(op => op.id === "mail.recent" && op.version === "1")) && endpoint(ui.cliente), "interfaz.cliente");
+  if ("cliente" in ui) check((m.acceso.por_cliente || (m.nombre === "mail" && server.correo || m.nombre === "slack" && server.mcp)
+    && m.agent_operations?.some(op => op.id === m.nombre + ".recent" && op.version === "1")) && endpoint(ui.cliente), "interfaz.cliente");
   if ("busqueda" in ui) check(unique(ui.busqueda, a => actions.includes(a)), "interfaz.busqueda");
   return { id: m.nombre, label: m.titulo, path, page: ui.menu, perClient: m.acceso.por_cliente,
     actions, labels, health: server.salud, protected: server.protegida, timeout: server.timeout_s, wayOut: server.salida ?? null, mail: server.correo ?? null, mcp: server.mcp ?? null, bot: server.bot ?? null,
