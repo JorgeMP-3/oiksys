@@ -8,14 +8,16 @@ const TWICE = 500, READS = 1000, FINGER = 40, WINDOWS = ["dialog[open]", ".ok-pa
 const shown = () => WINDOWS.map((one) => document.querySelectorAll(one).length).join();
 /** @param {AbortSignal} [signal]  takes it back */
 export function onePress(signal) {
-  const notices = document.getElementsByClassName("ok-changed"), watch = new MutationObserver(() => { if (notices.length !== were) { were = notices.length; moved = performance.now(); } });
-  let last = null, were = notices.length, moved = 0;
-  watch.observe(document, { childList: true, subtree: true });
-  signal?.addEventListener("abort", () => watch.disconnect(), { once: true });
+  const notices = () => document.querySelectorAll(".ok-changed").length;
+  let last = null, watch = null, were = 0, moved = 0;
+  // From the first press: before it nothing is under a finger.
+  function look() { were = notices(); watch = new MutationObserver(() => { const now = notices(); if (now !== were) { were = now; moved = performance.now(); } }); watch.observe(document, { childList: true, subtree: true }); }
+  signal?.addEventListener("abort", () => watch?.disconnect(), { once: true });
   addEventListener("click", (event) => {
     // The keyboard goes to what has the focus, and not to a place.
     if (!event.detail) return;
-    const { timeStamp: at, clientX: x, clientY: y } = event, open = shown(), notice = notices.length, other = last && last.notice !== notice;
+    if (!watch) look();
+    const { timeStamp: at, clientX: x, clientY: y } = event, open = shown(), notice = notices(), other = last && last.notice !== notice;
     const soon = last && last.open !== open && at - Math.max(last.at, other ? moved : 0) < (other ? READS : TWICE);
     if (soon && Math.hypot(x - last.x, y - last.y) < FINGER) { event.preventDefault(); event.stopImmediatePropagation(); last.at = at; } else last = { at, x, y, open, notice };
   }, { capture: true, signal });

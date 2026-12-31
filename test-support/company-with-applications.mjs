@@ -50,7 +50,7 @@ export async function companyWithApplications(t, options = {}) {
     projects[bookshop].members = { ...projects[bookshop].members, [hugoThere]: 15 };
     const plane = await inventedPlane(t, { projects, people }), outside = plane.address + "/demo", folder = mkdtempSync(join(tmpdir(), "company-keys-"));
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: Object.fromEntries([...APPS, KEY].map((app) => [app, ["team"]])) });
-    const token = Object.fromEntries(APPS.map((app) => [app, randomBytes(40).toString("hex")])), kept = {}, servers = {};
+    const token = Object.fromEntries(APPS.map((app) => [app, randomBytes(40).toString("hex")])), kept = {}, servers = {}, received = [];
     const calendar = new DatabaseSync(":memory:"), gallery = new DatabaseSync(":memory:");
     const visits = book(calendar, { retention: 30, day }), own = pieces(gallery, { retention: 730, day });
     for (const name of [...APPS, KEY]) {
@@ -73,6 +73,7 @@ export async function companyWithApplications(t, options = {}) {
     async function serve(req, res, { url, base, cookie }) {
       const app = APPS.find((id) => url.pathname.startsWith(PAGES[id][0]) || url.pathname.startsWith("/api" + PAGES[id][0]));
       if (!app) return false;
+      received.push(req.method + " " + url.pathname);
       if (!kept[app]) begin(base + "/internal/");
       const name = app === TASKS && /^\/(?:api\/)?tareas\/_key\//.test(url.pathname) ? KEY : app, writes = !["GET", "HEAD"].includes(req.method), chunks = [];
       const same = (names) => Object.fromEntries(names.flatMap((one) => (req.headers[one] ? [[one, req.headers[one]]] : [])));
@@ -91,7 +92,8 @@ export async function companyWithApplications(t, options = {}) {
       return fetch(at(KEY) + new URL(url).pathname, options);
     };
     const company = await start({ fetchImpl, ...more, team, serve, config: { identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
-    return { ...company, plane, pieces: own, visits, gallery, calendar, close: async () => {
+    // `received`: what has come for the applications, also what was refused, which no browser tells of a page that has gone.
+    return { ...company, received, plane, pieces: own, visits, gallery, calendar, close: async () => {
       await company.close();
       for (const server of Object.values(servers)) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); }
       calendar.close();

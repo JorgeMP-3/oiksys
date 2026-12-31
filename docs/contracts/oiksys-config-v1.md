@@ -15,7 +15,7 @@ no setting can leave the company with nobody to administer it.
 ## Company switches for agents
 
 An installed program with a configured agent operation has a boolean `agent_program.<application ID>` in
-group `agent_programs`. Its name is the outside program when there is one. The portal initializes it on for
+group `agent_programs`. Its name is the outside program when there is one. For a [program with an MCP of its own](oiksys-outside-mcp-v1.md#what-programas-para-agentes-needs) it also has `actions`, the address where its actions are read and accepted. The portal initializes it on for
 existing connections. A missing decision after a change, malformed value or unknown program is off. The
 setting and its audit entry commit under the same administration lock as permissions and approval decisions.
 Only an administrator's session can change it. The administration record shows actor, time, program and both values.

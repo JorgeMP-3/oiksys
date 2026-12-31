@@ -7,7 +7,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import I from "./es-home.js";
 import { asking } from "./admins-model.js";
-import { activeIn, countOf, flat, addressOf, pageOf } from "./home-model.js";
+import { activeIn, countOf, flat, addressOf, notedBy, pageOf } from "./home-model.js";
 import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
@@ -79,11 +79,15 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const key = (name) => html`<kbd aria-hidden="true">${name}</kbd>`;
 
   // ── What each one says ────────────────────────────────────────────────────
-  const dayOf = (row) => (row.due ? forDay(row.due, row.today) : "");
+  const dayOf = (row) => (row.due ? forDay(row.due, row.today) : ""), isPast = (row) => home.lists().past.some((one) => one.key === row.key);
+  /** Whose an appointment is, when it is not of whoever looks. */
+  const noted = (row) => { const name = notedBy(row, data.person)?.name; return name ? I.noted(I.given(name)) : ""; };
   /** The line under its name: who is waiting and for when, or what is known of it. */
   function lineOf(row) {
-    const { person, asks, hour } = row.shows ?? {}, day = dayOf(row), days = row.due ? daysTo(row) : 0, late = row.urgency === "late", app = row.out ? T.home.sources.notifications : "";
-    if (hour && day) return I.at(I.for(namedDay(row.due, row.today) || day), hour);
+    const { person, asks, hour, back } = row.shows ?? {}, day = dayOf(row), days = row.due ? daysTo(row) : 0, late = row.urgency === "late", app = row.out ? T.home.sources.notifications : "";
+    if (hour && day) return [(isPast(row) ? I.wasAt : I.at)(I.for(namedDay(row.due, row.today) || day), hour), noted(row)].filter(Boolean).join(" · ");
+    // What has to be changed, and not only that something has.
+    if (back) return I.words(I.asks(person?.name ? I.given(person.name) : "", asks), back);
     if (person?.name && asks) return row.due ? I.needs(I.given(person.name), days, day) : I.asks(I.given(person.name), asks);
     if (late) return html`<em data-late>${I.expired(day)}</em>${app ? `, en ${app}` : ""}`;
     const said = [row.urgent ? I.urgent : "", day && row.source !== "handed" ? I.for(day) : "", row.kind === "work" ? "" : besides(row), row.kind === "notice" ? agoMoment(row.at) : "", row.shared ? t.team : ""].filter(Boolean);
@@ -178,7 +182,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       ${mine && above.length ? html`<p class="ok-own-note" role="status"><span>${above.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(above.map(({ id }) => t.moreNames[id]))) : t.moreIn[above[0].id][0]}</span>${above.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${none ? nothing : rows(shown)}
       ${hidden.size ? html`<button class="ok-older" type="button" @click=${() => { set({ pending: true }); focusRow(pending[FEW].key, true); }}>${t.unconfirmed.more} <span>${t.unconfirmed.left(rest)}</span></button>` : rest ? html`<p class="ok-list-note">${t.unconfirmed.rest(rest)}</p>` : nothing}
-      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked || away.length || (mine && lists.coming.length) ? nothing : empty(mine ? ["", (home.lacking().length ? t.unseen(named(home.lacking())) : t.empty.mine)[1]] : t.empty[view])}${mine ? start() : nothing}`}
+      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked || away.length || (mine && (lists.coming.length || lists.past.length)) ? nothing : empty(mine ? ["", (home.lacking().length ? t.unseen(named(home.lacking())) : t.empty.mine)[1]] : t.empty[view])}${mine ? start() : nothing}`}
+      ${mine && lists.past.length ? html`<h3 class="ok-turns-later">${I.pastName}</h3>${rows(lists.past)}` : nothing}
       ${away.length ? html`<h3 class="ok-turns-later">${I.laterName}</h3>${rows(away, true)}` : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? html`<section aria-labelledby="ok-g-seen"><h3 class="ok-turns-later" id="ok-g-seen">${t.seen}</h3>${rows(lists.seen)}</section>` : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
       ${mine ? sources.map(([id, source]) => (!source.next ? nothing : source.failed ? listProblem(t.olderDown, () => home.load(id, true)) : html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older(source.beyond)}</button>`)) : nothing}
@@ -221,9 +226,11 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const line = (sign, words, small) => html`<li>${sign}<p>${words}${small ? html`<small>${small}</small>` : nothing}</p></li>`;
   /** Who has said what, as a person would tell it. */
   function talk(row) {
-    const { person, asks, since, before } = row.shows ?? {}, me = data.person ?? {}, out = [];
+    const { person, asks, since, before, back } = row.shows ?? {}, me = data.person ?? {}, out = [];
     if (before) out.push(line(face(before.person ?? null, "l"), html`<q>${before.text}</q>`, before.person?.id === me.id ? I.yourWords(agoMoment(before.at)) : I.theirWords(before.person?.name, agoMoment(before.at))));
-    if (person?.name && asks) out.push(line(face(person, "l"), I.asks(person.name, asks), since ? I.since(agoMoment(since)) : ""));
+    if (back) out.push(line(face(person, "l"), html`<q>${back}</q>`, [I.asks(person?.name ?? "", asks), agoMoment(since)].filter(Boolean).join(" · ")));
+    else if (person?.name && asks) out.push(line(face(person, "l"), I.asks(person.name, asks), since ? I.since(agoMoment(since)) : ""));
+    if (noted(row)) out.push(line(face(person, "l"), I.noted(person.name), ""));
     if (row.proposal) out.push(line(agentFace(me, "l"), row.proposal.program, row.at ? I.since(agoMoment(row.at)) : ""));
     // Whose turn it is in a question that is being talked about.
     else if (panels[row.source]?.turn?.(row)) { const [sign, whose, more] = panels[row.source].turn(row); out.push(line(sign, html`<strong>${whose}</strong>`, more)); }
@@ -261,13 +268,13 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const mainLink = (label, href, out = false) => html`<a class="ok-btn is-primary" data-ok-main href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}>${label}${key(I.enter)}</a>`;
   /** What puts it off until another moment, or brings back what was put off. */
   const whenLater = (row) => (later.until(row.key) && home.later().some((one) => one.key === row.key) ? button({ label: I.bring, click: () => bring(row) })
-    : home.lists().coming.some((one) => one.key === row.key) ? nothing
+    : row.shows?.hour ? nothing
     : html`<span class="ok-lead-later">${menu({ title: I.when, trigger: { label: html`${I.later}${key("M")}` }, items: momentsOf(row).map(({ id, until }) => ({ id, label: I.moments[id][0], hint: I.moments[id][1], run: () => putOff(row, until) })) })}</span>`);
   function does(row) {
-    const state = home.state(), busy = state.busy.has(row.key), has = (id) => row.actions.includes(id), page = pageOfClient(row.client), picture = row.shows?.picture, out = [];
+    const state = home.state(), busy = state.busy.has(row.key), has = (id) => row.actions.includes(id), page = pageOfClient(row.client), picture = row.shows?.picture, out = [], wait = busy || !decisions.can();
     if (picture) out.push(mainButton(I.big, () => openPieces(series(), row.key)));
     else if (row.answering) out.push(mainButton(I.answer, () => openPieces([row], row.key)));
-    if (has("finish")) out.push(out.length ? button({ label: row.finish.label, disabled: busy, click: (event) => { if (!resting(event)) finish(row); } }) : mainButton(row.finish.label, () => finish(row), true, busy, row.finish.about));
+    if (has("finish")) out.push(out.length ? button({ label: row.finish.label, disabled: wait, click: (event) => { if (!resting(event)) finish(row); } }) : mainButton(row.finish.label, () => finish(row), true, wait, row.finish.about));
     if (has("seen")) out.push(mainButton(a.seen, () => home.act("seen", row.key), true, busy));
     if (!panels[row.source]) {
       if (has("see") && page) out.push(mainLink(a.openClient, page));
@@ -300,7 +307,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   }
   /** Nothing waits, or nothing has been chosen: what comes next, and otherwise one quiet sentence. */
   function calmLead(view, state) {
-    const [next] = home.lists().coming;
+    // The appointment that somebody else noted leads for them, and not for whoever only sees it.
+    const next = home.lists().coming.find((row) => !notedBy(row, data.person));
     if (!state.together) return html`<div class="ok-lead is-quiet is-coming"><p class="ok-lead-text">${I.reading}</p></div>`;
     if (view === "mine" && next) return lead(home.row(next.key));
     // The list says the rest: here is only the first line of it.

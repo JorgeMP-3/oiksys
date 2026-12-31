@@ -1,0 +1,15 @@
+{
+  "title": "Canales",
+  "agency": "Agencia Tejado",
+  "enter": "¿Quién eres?",
+  "allow": "Conectar con OikSys",
+  "grant": "Elige con qué cuenta permites a OikSys leer tus canales y escribir en tu nombre. También podrá crear canales y borrar mensajes tuyos.",
+  "deny": "Cancelar",
+  "switch": "Cambiar de persona",
+  "today": "Hoy",
+  "yesterday": "Ayer",
+  "private": "Privado",
+  "empty": "Todavía no hay mensajes.",
+  "missing": "No se encuentra el canal.",
+  "invalid": "No se pudo abrir la solicitud. Vuelve a empezar desde OikSys."
+}

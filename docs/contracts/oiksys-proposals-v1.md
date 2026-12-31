@@ -77,9 +77,13 @@ Whoever installs reads it too.
 `review-app`, `add-app` and `update-app` show all of it before asking. Each change gets its random identifier in
 `read_instances`, as the reads do, so a package that alters the card starts again without anybody's consent.
 
+### A personal change
+
+An action with `por_cliente: false` is of a person and of no client. For the portal that is enough for three things: its only part has `client: null`, the `text` is the one of its person, who sends it whole with the yes, corrected or not, and **it is asked for once**: a stopped or interrupted attempt only asks for the receipt. There are two kinds, `mail.reply@1` and the ones of a [program with an MCP](oiksys-outside-mcp-v1.md#6-the-yes-and-writing-once), whose part has `message: {program, account, place, where, everybody}` in the place of `reply`.
+
 ### A personal reply
 
-The only action with `por_cliente: false` is [mail.reply@1](oiksys-mail-v1.md#preparing-a-reply). It requires `servidor.correo`, leaves through the mail service, has no `salida` or project, and takes exactly two strings, `ref` and `text`. It needs no client permission. It needs both mail permissions (`leer` and `responder`), a writing agent and both original grants. A fresh grant cannot revive a draft. It has one part, with `client: null`, `reply: {from, to, check, received_at, answered, answered_at, ready}` and the complete text. The agent gets the name of the operation as subject, an empty client list and `answered: true` if [that letter was already answered](oiksys-mail-v1.md#preparing-a-reply).
+This is [mail.reply@1](oiksys-mail-v1.md#preparing-a-reply). It requires `servidor.correo`, leaves through the mail service, has no `salida` or project, and takes exactly two strings, `ref` and `text`. It needs no client permission. It needs both mail permissions (`leer` and `responder`), a writing agent and both original grants. A fresh grant cannot revive a draft. It has one part, with `client: null`, `reply: {from, to, check, received_at, answered, answered_at, ready}` and the complete text. The agent gets the name of the operation as subject, an empty client list and `answered: true` if [that letter was already answered](oiksys-mail-v1.md#preparing-a-reply).
 
 `reply.received_at` is the original message's arrival in UTC. It is included in `seen` and the seal. The proposal's own `at` is when the agent prepared the answer. Older proposals without an arrival time have `received_at: null` and `ready: false`. Their drafts can be discarded but cannot be approved.
 
@@ -165,11 +169,11 @@ from any page of that person, leaves the list as it was, waiting for a yes. It i
 An `undo` and the first part cannot both win (T, `tests/proposals-tasks.test.mjs`).
 What is not done 24 hours after `yes_at` stops.
 
-Only for `mail.reply@1` the approval also requires `text`, the complete reviewed message. The server stores it in the displayed part and its seal in the approval transaction. A draft prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
+Only for [a personal change](#a-personal-change) the approval also requires `text`, the complete reviewed message. If it has one of the words of `message.everybody` it needs `everybody: true` too, or it is 409 `calls_everybody`. The server stores it in the displayed part and its seal in the approval transaction. A reply prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
 
 ## 4. Doing it
 
-**Exception for mail.** The portal asks for submission once. A stopped or interrupted attempt asks only for the [receipt](oiksys-mail-v1.md#submitting-once), even across a restart. The part outcome is `done` for SMTP acceptance, `none` if no message was submitted and `unknown` when acceptance cannot be established. There is no automatic resubmission.
+**Exception for a personal change.** The portal asks for it once. A stopped or interrupted attempt asks only for the receipt, of [the mail](oiksys-mail-v1.md#submitting-once) or of [the program](oiksys-outside-mcp-v1.md#6-the-yes-and-writing-once), even across a restart. The part outcome is `done` when it was accepted, `none` if no message was submitted and `unknown` when acceptance cannot be established. There is no automatic resubmission.
 
 The portal posts `{"id", "do"}` to `do` of the program for each part, one after another for each person. Two portals at once may do two parts of the same
 person at a time, and each part is still done once. `id` is the one of the part and never
