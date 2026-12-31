@@ -315,7 +315,10 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     const found = officeWords.length && !archiveOn ? texts.filter((item) => says(item, officeWords)) : [];
     const strip = officeClient ? office(officeClient, found.length ? found : texts, found.length ? officeWords : [], known) : nothing;
     const all = list.clients.filter((one) => !isCompany(one.name));
-    if (!all.length && !manages && !list.missing && !list.old) return empty(strip, notices);
+    // Keep the sticky message inside the whole list, so it can be seen before reaching the figures.
+    const late = state.together && state.chosen.kind === "list" && clients.workReading() && clients.hasWork()
+      ? html`<p class="ok-own-note is-late" data-foot role="status"><span>${t.workReading}</span></p>` : nothing;
+    if (!all.length && !manages && !list.missing && !list.old) return empty(strip, html`${notices}${late}`);
     const rowsOf = (id) => {
       const rows = clients.rowsOf(id).filter((one) => !decided(one.key) && !(one.pending && later.is(one.row))).sort(byVisit);
       const visit = state.coming?.of?.get(id);
@@ -373,6 +376,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
             ${figures && rows.length ? html`<details @toggle=${(e) => { ui.figures = e.target.open; draw(); }}><summary>${L.figures}</summary>${ui.figures ? figures(rows.map(({ client }) => client)) : nothing}</details>` : nothing}
           </div>
         </div>
+        ${late}
       </section>
     </div>`;
   }

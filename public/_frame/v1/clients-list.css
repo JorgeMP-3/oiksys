@@ -114,6 +114,7 @@
 .ok-directory-miss { font-size: 1.125rem; }
 .ok-directory-miss :is(button, a) { color: var(--ok-link); text-decoration: underline; font-weight: 650; }
 .ok-directory-foot { margin-top: 1rem; }
+.ok-directory-side > .is-late[data-foot] { height: auto; min-height: 2.75rem; }
 .ok-directory-foot summary { cursor: pointer; min-height: 2.75rem; font-weight: 600; }
 
 /* The office is a separate destination, never a row in the directory. */
@@ -157,9 +158,12 @@
 .ok-directory-empty aside small { display: block; }
 .ok-directory-empty .ok-directory-office { display: block; margin-top: 1.25rem; }
 
+/* Keep the count on one line as late work arrives on a phone. */
+@media (max-width: 85rem) {
+  .ok-directory-head h2 { font-size: 1.4375rem; }
+}
 @media (max-width: 85rem) and (min-width: 51.3125rem) {
   .ok-work[data-ok-current="clients"] { --directory-width: min(36.25rem, 46vw); }
-  .ok-directory-head h2 { font-size: 1.4375rem; }
   .ok-directory-say .ok-directory-title { font-size: 2.875rem; }
   .ok-directory-side, .ok-directory-new { padding-inline: 1.375rem; }
   .ok-directory-grid.is-waiting[data-count] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -340,6 +344,7 @@
 }
 @media (max-width: 51.25rem) {
   .ok-directory, .ok-directory-empty, .ok-directory-empty > section { display: block; }
+  .ok-directory { container: ok-directory / inline-size; }
   .ok-directory-lead, .ok-directory kbd { display: none; }
   .ok-directory-side, .ok-directory-new { padding: 1rem 1.25rem 1.875rem; }
   .ok-directory-head > div { margin-inline: -0.625rem; }
@@ -367,8 +372,10 @@
   .ok-directory-paper > div { padding: 3.5rem 1.25rem 1.375rem; }
   .ok-work .ok-directory-paper textarea { font-size: 1.4375rem; }
 }
-@media (max-width: 22.5rem) {
+/* A larger type setting also leaves room for just one card. */
+@container ok-directory (max-width: 22.5rem) {
   .ok-directory-grid:is(.is-match, .is-waiting)[data-count], .ok-directory-office { grid-template-columns: minmax(0, 1fr); }
   .ok-directory-grid .ok-directory-visual { display: none; }
   .ok-directory-grid:is(.is-others, .is-active) .ok-row-main { grid-template-columns: minmax(0, 1fr); }
+  .ok-directory-grid .is-work > span + span { white-space: normal; }
 }

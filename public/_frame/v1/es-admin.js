@@ -11,7 +11,7 @@ const owners = (names) => ["un propietario", ...(names.length ? [new Intl.ListFo
 const first = (names, max, one = 1) => (names.length > max ? `${names.slice(0, max).join(", ")} y ${names.length - max === 1 ? one : names.length - max} más` : list(names));
 
 export default catalogue({
-  title: "Administración", invite: "Invitar", views: { people: "Personas", programs: "Aplicaciones", agents: "Agentes", roles: "Puestos", record: "Registro", settings: "Ajustes", company: "Empresa" }, list, first,
+  title: "Administración", back: "Volver", invite: "Invitar", views: { people: "Personas", programs: "Aplicaciones", agents: "Agentes", roles: "Puestos", record: "Registro", settings: "Ajustes", company: "Empresa" }, list, first,
   unavailable: { programs: "No hay aplicaciones que configurar aquí.", agents: "No hay agentes que administrar aquí." },
   denied: ["Esta página es de quien administra", "Tu cuenta no administra el portal. Si necesitas algo de aquí, pídeselo a quien administra."], down: ["No se ha podido cargar Administración", "Prueba otra vez en unos minutos."],
   missing: (names) => `No ${names.length > 1 || /^(los|las) /.test(names[0]) ? "responden" : "responde"} ${first(names, 4)}. Lo demás está al día.`,

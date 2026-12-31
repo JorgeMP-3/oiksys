@@ -22,7 +22,7 @@ for (const { name, launch, context } of browsers().filter((one) => one.name.star
       await page.goto(address + "/equipo/?ver=ajustes&abre=programs");
       const panel = page.locator(".ok-panel.is-admin"), row = panel.locator('[data-action="slack_send_message"]'), button = (label) => row.getByRole("button", { name: `${label}: Escribir un mensaje en un canal` });
       await panel.locator("#ok-admin-title").waitFor();
-      assert.doesNotMatch(await panel.locator(".ok-panel-kind").innerText(), /Ajuste/);
+      assert.equal(await panel.locator(".ok-panel-kind").count(), 0);
       await panel.getByText("Canales ha cambiado la acción «Escribir un mensaje en un canal». Está cerrada para todo el mundo hasta que decidas.").waitFor();
       assert.deepEqual((await row.locator(".adm-sides p").allTextContents()).map((one) => one.trim()), ["Send a message", chat.tools[2].description]);
       assert.equal(await row.locator("img").count(), 0);

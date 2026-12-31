@@ -143,6 +143,32 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.equal(empty.square, "rgba(0, 0, 0, 0)");
     });
 
+    open("enlarged phone text leaves the company and both menus in reach", "/next/clientes/", async ({ page }) => {
+      await page.locator(".is-directory").waitFor();
+      const crown = page.locator(".ok-crown");
+      await page.evaluate(async () => { document.documentElement.style.fontSize = "200%"; await document.fonts.ready; });
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        const fit = await crown.evaluate(header => {
+          const box = selector => header.querySelector(selector).getBoundingClientRect();
+          const company = header.querySelector(".ok-brand-company"), style = getComputedStyle(company);
+          const name = company.getBoundingClientRect(), agent = box(".ok-agent-menu summary"), face = box(".ok-who summary");
+          return {
+            lines: Math.round(name.height / parseFloat(style.lineHeight)),
+            clear: Math.max(name.right, box(".ok-brand-name").right) <= agent.left && agent.right <= face.left && face.right <= innerWidth,
+            touch: Math.min(agent.width, agent.height, face.width, face.height),
+          };
+        });
+        assert.ok(fit.clear && fit.touch >= 44 && fit.lines > 0 && fit.lines <= 3, JSON.stringify({ width, fit }));
+        for (const selector of [".ok-agent-menu", ".ok-who"]) {
+          await crown.locator(selector + " summary").click();
+          const panel = crown.locator(selector + " .ok-who-menu");
+          assert.ok(await panel.evaluate(node => node.getBoundingClientRect().left >= 0 && node.getBoundingClientRect().right <= innerWidth && node.scrollWidth <= node.clientWidth));
+          await page.keyboard.press("Escape");
+        }
+      }
+    });
+
     open("the agent mark follows only the connections already read on that page", "/next/todo/", async ({ page, origin, quiet }) => {
       const connected = { id: "00000000-0000-4000-8000-000000000001", program: "Assistant", verified: false, goes_to: null,
         areas: { mcp: "read" }, allow_delete: false, created_at: 1800000000, last_used_at: null, connected: true, ended_at: null, ended_by: null };

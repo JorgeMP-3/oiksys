@@ -53,8 +53,9 @@ for (const { name, wide, launch, context } of browsers()) {
       const said = async (sentence) => { await page.reload(); await page.getByText(sentence, { exact: true }).waitFor(); };
       // Nobody is told to ask themselves.
       await said("No tienes acceso a Anuncios, así que la lista va sin sus cifras. Si lo necesitas, pídeselo a Berta Prueba u Olga Prueba.");
-      assert.ok(await page.locator(".ok-client").count() > 0);
-      assert.equal(await page.locator(".ok-client-head, .ok-client-total").count(), 0, "no columns without figures");
+      // On a phone the warning may arrive before the first group of clients.
+      await page.locator("[data-client-row]").first().waitFor();
+      assert.equal(await page.locator(".ok-directory-foot summary, .ok-client-head, .ok-client-total").count(), 0, "no figures or way to open them");
       await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill(clients));
       await said("Tu cuenta no tiene acceso a los clientes. Si lo necesitas, pídeselo a Berta Prueba u Olga Prueba.");
       clients = { json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [] } };
@@ -157,7 +158,8 @@ for (const { name, wide, launch, context } of browsers()) {
         await down.waitFor({ state: "attached" });
         await page.locator(".ok-covered").waitFor({ state: "detached" });
       };
-      const again = async () => { await page.unroute(LIST); await down.getByRole("button", { name: "Reintentar" }).click(); await page.locator(".ok-client").first().waitFor({ state: "attached" }); };
+      // The first retry returns to the directory. The second opens the renamed client, without a list behind it.
+      const again = async () => { await page.unroute(LIST); await down.getByRole("button", { name: "Reintentar" }).click(); await down.waitFor({ state: "detached" }); };
       await page.getByRole("button", { name: "Nuevo cliente" }).click();
       await field.fill("Flores Estrella");
       await away();
@@ -350,6 +352,8 @@ for (const { name, wide, launch, context } of browsers()) {
         // Its cross is at the end of the first line.
         const [all, did, cross] = await Promise.all([line, line.getByText("Archivado"), line.getByRole("button", { name: "Cerrar" })].map((one) => one.boundingBox()));
         assert.ok(all.x + all.width - cross.x - cross.width < 40 && Math.abs(cross.y + cross.height / 2 - did.y - did.height / 2) < 12, `${where}: the cross, ${JSON.stringify(cross)}, beside ${JSON.stringify(did)}`);
+        // On a small phone Undo can be under the finger that just confirmed Archive. Wait out the double tap.
+        if (!wide) await page.waitForTimeout(600);
         await line.getByRole("button", { name: "Deshacer" }).click();
         await line.getByText("No se sabe si se ha guardado.").waitFor();
         assert.deepEqual(await clear(`${where}, two sentences`), []);
