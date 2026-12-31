@@ -113,14 +113,16 @@ export class AgentHome extends AgentLook {
   /**
    * What is told of each of these changes that goes to one person or place, by its id: what its row says in the page (`toldOf`), with the words of the agent and never with what its person corrected.
    * Whose they are is read after the list: with one corrected between both, its words are not said. Of a yes from before that was kept, neither.
-   * `theirs`: the ones of a client whose title or text its person corrected (own-words.mjs). Of those the agent hears who it is for, and not what it says.
+   * `theirs`: the ones with a title and a text that are not known to be of the agent (own-words.mjs): its person corrected them, or pressed «Entendido» after the list and
+   * nothing is left to tell. Of those the agent hears who it is for, and not what it says.
    */
   async #tells(person, proposals, known) {
-    const some = proposals.filter(one => canTell(one, known)), ids = [...some, ...proposals.filter(({ operation }) => ownWords(this.reads.actions.get(operation)))].map(({ id }) => id);
+    const some = proposals.filter(one => canTell(one, known)), worded = proposals.filter(({ operation }) => ownWords(this.reads.actions.get(operation))), ids = [...some, ...worded].map(({ id }) => id);
     const rows = ids.length ? await this.reads.context.db.query(`SELECT p.id, p.decided, a.shown FROM oiksys_proposals p JOIN oiksys_proposal_parts a ON a.proposal_id=p.id
       WHERE p.person_id=$1 AND p.id=ANY($2) AND a.shown IS NOT NULL`, [person, ids]) : [], said = rows.map(({ shown, ...one }) => ({ ...one, own: JSON.parse(shown).own }));
     const own = new Set(said.filter(({ decided, own: is }) => decided === null || is === true).map(({ id }) => id)), told = changeRows({ proposals: some }, this.timeZone).map((row, n) => [some[n].id, toldOf(row, own.has(some[n].id))]);
-    return { told: new Map(told), theirs: new Set(said.filter(({ own: is }) => is === false).map(({ id }) => id)) };
+    const agents = new Set(said.filter(({ own: is }) => is !== false).map(({ id }) => id));
+    return { told: new Map(told), theirs: new Set(worded.map(({ id }) => id).filter(id => !agents.has(id))) };
   }
   /** How a change ended and what stopped it, as its page says it. `program`: how it is called when its application is not installed any more. */
   #ending({ operation, personal, program, parts }) {

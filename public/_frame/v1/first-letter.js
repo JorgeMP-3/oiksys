@@ -4,6 +4,7 @@
 import { html, nothing } from "./lib/lit-html.js";
 import { face } from "./faces.js";
 import { sender } from "./mail-reply.js";
+import { wholeBox } from "./whole-box.js";
 
 export function firstLetter(list, words, changes, disabled) {
   const [{ letter, text }] = list.parts, { contact, wrote, to, why } = letter, waits = list.state === "prepared", edit = waits && letter.ready && !why;
@@ -19,9 +20,9 @@ export function firstLetter(list, words, changes, disabled) {
         <p>${known ? words.known(known) : words.stranger}</p>`}
     <p class="ok-meta">${sender(words, letter)}</p>
     ${edit ? html`<label class="ok-field">${words.subject}
-        <textarea class="ok-input is-line" rows="1" maxlength="200" required ?disabled=${disabled} .value=${changes.subject(list)} @keydown=${oneLine} @input=${retitle}></textarea></label>
+        <textarea class="ok-input is-line" rows="1" maxlength="200" required ?disabled=${disabled} .value=${changes.subject(list)} @keydown=${oneLine} @input=${retitle} ${wholeBox()}></textarea></label>
       <label class="ok-field">${words.words}
-        <textarea class="ok-input" rows="4" maxlength="2048" required ?disabled=${disabled} .value=${changes.draft(list)} @input=${event => changes.edit(list, event.target.value)}></textarea></label>`
+        <textarea class="ok-input" rows="4" maxlength="2048" required ?disabled=${disabled} .value=${changes.draft(list)} @input=${event => changes.edit(list, event.target.value)} ${wholeBox()}></textarea></label>`
       : html`<p class="ok-message-from"><bdi>${waits ? changes.subject(list) : list.subject}</bdi></p><p class="ok-panel-text">${waits ? changes.draft(list) : text}</p>`}
   </section>`;
 }

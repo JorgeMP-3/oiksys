@@ -9,7 +9,7 @@ import { startExample } from "../deploy/example/server.mjs";
 import { newClientId } from "../src/clients.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { BEA, OWNER } from "../test-support/tools.mjs";
-import { apiOf, browsers } from "../test-support/work-browser.mjs";
+import { apiOf, browsers, wholeIn, withoutFieldSizing } from "../test-support/work-browser.mjs";
 
 const HOME = "/next/", LIST = "/next/clientes/", LIMIT = 240_000, folder = await tempDir({ after }, "talk-page-"), HOTEL = newClientId(Buffer.alloc(16, 1));
 const engine = (name) => browsers().find((one) => one.name === name), PHONE = engine("webkit, phone"), COMPUTER = engine("chromium, computer");
@@ -43,6 +43,8 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     page.setDefaultTimeout(20_000);
     page.on("pageerror", (error) => / due to access control checks\.$/.test(error.message) || errors.push(error.message));
     await page.addLocatorHandler(page.locator(".is-late button"), (late) => late.click());
+    // Whoever asks has a browser that does not make a box as high as its text (whole-box.js).
+    if (!at) await withoutFieldSizing(page);
     await page.goto(`${demo.address}${HOME}?rol=${role}`);
     await page.locator(".ok-list-area[aria-busy=false] .ok-row").first().waitFor(); // While it is still reading, a press on a row can be lost.
     return { page, errors, api: apiOf(page), wide: (at ? ANSWERERS : ASKERS).wide,
@@ -170,6 +172,9 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     assert.deepEqual([await panel(asker.page).locator(".is-ready .ok-talk-answer").innerText(), await theirs()], [READY, [[[WHEN, null]], null]]);
     await button(panel(asker.page), "Cambiarla").click();
     assert.equal(await box(panel(asker.page)).inputValue(), READY, "its words, to be changed before they go");
+    await box(panel(asker.page)).fill(READY + " Traed las muestras de la carta y el logotipo grande.");
+    assert.deepEqual(await wholeIn(box(panel(asker.page))).then(({ whole, measured }) => [whole, measured]), [true, true], "all of it is in sight before it goes");
+    await box(panel(asker.page)).fill(READY);
     await calm(asker.page);
     await button(panel(asker.page), "Enviársela a Marta").click();
     await done(asker.page, "Mensaje enviado");
