@@ -342,7 +342,7 @@ It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part,
   "without": [] }
 ```
 
-- `account` is how the person is called there, or null: «tu cuenta de Canales». `account` and `where` were written in the program: they are shown as such, isolated in their direction, and never as words of OikSys.
+- `account` is how the person is called there, or null when the program does not say it. Then Inicio never says «con tu nombre»: it goes with the name of the account that was used to sign in, that may be the one that a colleague had left open. `account` and `where` were written in the program: they are shown as such, isolated in their direction, and never as words of OikSys.
 - `adds` is there if the card has it: «Slack añade debajo una línea que dice que se ha enviado con OikSys.»
 - `everybody` is there to look for in the words **as they are being written:** if one is in them, the person reads before the yes that it calls everybody in that place. `somebody`, that may be missing, is the same for the codes that call one person or a group, as «<@U02NORA002>»: they read that it calls somebody, and that nothing here says whom.
 - The yes is `{id, decision: "approve", seen, text}`, and `everybody: true` too when the words call everybody or somebody. Without it, 409 `calls_everybody` and nothing happens. So a page that did not say it cannot send it.

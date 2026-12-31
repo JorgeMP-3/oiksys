@@ -4,7 +4,7 @@
   "tipo": "aplicacion",
   "version": "0.1.0",
   "titulo": "Canva",
-  "descripcion": "Lee los comentarios iniciales de un diseño de Canva con tu agente. Revisa cada comentario nuevo en Inicio antes de enviarlo con tu nombre.",
+  "descripcion": "Lee los comentarios iniciales de un diseño de Canva con tu agente. Revisa cada comentario nuevo en Inicio antes de enviarlo.",
   "ruta": "/canva/",
   "dueno": {
     "nombre": "OikSys",
@@ -114,7 +114,7 @@
       "version": "1",
       "dueno": "canva",
       "tipo": "accion",
-      "purpose": "Preparar un comentario nuevo en un diseño de Canva para que lo revises antes de que salga con tu nombre",
+      "purpose": "Preparar un comentario nuevo en un diseño de Canva para que lo revises antes de que salga",
       "permisos": [
         "canva:escribir"
       ],
