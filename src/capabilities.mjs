@@ -3,7 +3,7 @@ import { APPS, ACTIONS, APP_ACTIONS } from './permissions.mjs';
 import { namesAllowed } from '../devkit/modules/box.mjs';
 import { isTeamAction } from './tools.mjs';
 import { installationFile } from './installation.mjs';
-import { CLIENTS_READ } from './my-clients.mjs';
+import { MY_CLIENTS_SCHEMA } from './my-clients.mjs';
 import { NAME_READS } from './my-team.mjs';
 
 // The output only copies known public fields; it never copies gates or the whole OpenAPI.
@@ -76,10 +76,16 @@ export async function availableCapabilities(snapshot, permissions, person) {
   });
 }
 
+// The portal adds it to the catalogue of any company, so that a tool can always begin with the clients of whoever looks.
+const CLIENTS_READ = { '/api/bff/v1/my-clients': { get: { operationId: 'bff.my-clients',
+  summary: 'Active clients visible through directory, Ads or CRM read access or current Plane project membership', 'x-oiksys-capacidad': {
+    id: 'bff.my-clients', version: '1', dueno: 'bff', contrato: MY_CLIENTS_SCHEMA, documento: 'https://oiksys.example/docs/contracts/oiksys-bff-my-clients-v1.md',
+    tipo: 'lectura', permisos: [], por_cliente: false, acceso: 'propio', visibilidad: 'equipo', estabilidad: 'estable', datos_personales: false, consumidores: ['shell'] } } } };
 const NO_FILE = JSON.stringify({ oiksys_sha: '0'.repeat(40), catalogo: { openapi: '3.1.0', info: { 'x-oiksys-catalogo': 'oiksys-capacidades.v1' }, paths: {} } });
 /** What the file of the installation says and, in every company, what the portal answers by itself. The installer writes no file: that
  * company has only the second. One that cannot be read or understood is an error, never an empty one. */
-export async function packagedCatalogue() {
-  const snapshot = JSON.parse(await readFile(installationFile('capabilities.json'), 'utf8').catch(error => { if (error.code === 'ENOENT') return NO_FILE; throw error; }));
+export async function packagedFrom(file) {
+  const snapshot = JSON.parse(await readFile(file, 'utf8').catch(error => { if (error.code === 'ENOENT') return NO_FILE; throw error; }));
   return { ...snapshot, catalogo: { ...snapshot.catalogo, paths: { ...CLIENTS_READ, ...snapshot.catalogo.paths, ...NAME_READS } } };
 }
+export const packagedCatalogue = () => packagedFrom(installationFile('capabilities.json'));

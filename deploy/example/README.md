@@ -18,7 +18,7 @@ An **installation** is one folder like this one.
 | `news.json` | The news of the portal |
 | `roles.json` | Roles, departments, menu sections and initial access. [Format and compatibility](../../docs/contracts/oiksys-access-v1.md#installation-matrix) |
 | `roles-plugins.json` | Which agent plugins each role gets |
-| `capabilities.json` | What the team's tools may read |
+| `capabilities.json` | What the team's tools may read of the applications. Without this file, only what the portal answers by itself: the clients of whoever looks, and the names of the team |
 
 ### `site.json`
 

@@ -72,9 +72,11 @@ If each row is about a client, use `cliente`. The manifest then says `"clientes_
 ```ts
 import { readCapability, useCapability, OikSysError } from "@oiksys/client";
 
-const clients = useCapability("bff.clientes", {});   // in a component
-const list = await readCapability("bff.clientes", {});        // outside React
+const clients = useCapability("bff.my-clients", {});   // in a component
+const list = await readCapability("bff.my-clients", {});        // outside React
 ```
+
+`bff.my-clients` are the clients that the person sees, whatever for. Every company has it, and it needs no permission. `bff.clientes` are only those whose ads they see, with `anuncios:leer`: for a page that goes on to read figures of the ads.
 
 `useCapability` gives `{ status: "loading" }`, `{ status: "ready", data }` or `{ status: "error", error }`. With `null` instead of the parameters it waits, in `idle`.
 

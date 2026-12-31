@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
-import { availableCapabilities, readCatalogue, packagedCatalogue } from '../src/capabilities.mjs';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { availableCapabilities, readCatalogue, packagedCatalogue, packagedFrom } from '../src/capabilities.mjs';
 import { readBoxCatalogue, boxConfig } from '../src/tools.mjs';
 import { readRequest } from '../public/herramientas/rele.js';
 import { createBffServer } from '../src/server.mjs';
@@ -299,6 +300,23 @@ test('the self-reads are team reads in the catalogue and the box builds their re
   assert.equal(readCatalogue(doc).capacidades.length, 2);
 });
 
+test('a company with only the portal offers the clients of whoever looks, and a file that cannot be understood, nothing', async t => {
+  const folder = await tempDir(t, 'capabilities-'), file = join(folder, 'capabilities.json'), clients = '/api/bff/v1/my-clients', packagedCatalogue = () => packagedFrom(file);
+  const offered = async () => [...readBoxCatalogue(await packagedCatalogue()).keys()].sort(), alone = ['bff.my-clients@1', 'bff.my-name@1', 'bff.my-team@1'];
+  assert.deepEqual(await offered(), alone, 'as the installer leaves it, without the file');
+  assert.equal(readCatalogue(await packagedCatalogue()).capacidades.length, 3);
+  await writeFile(file, await readFile(new URL('../deploy/workshop/capabilities.json', import.meta.url)));
+  assert.deepEqual(await offered(), alone, 'and with one that has nothing');
+  // What it says is what the portal answers.
+  const declared = JSON.parse(await readFile(new URL('../openapi/bff.v1.json', import.meta.url), 'utf8')).paths[clients].get, { get } = (await packagedCatalogue()).catalogo.paths[clients];
+  assert.deepEqual([get.summary, get['x-oiksys-capacidad']], [declared.summary, declared['x-oiksys-capacidad']]);
+  // The one of the installation counts.
+  const own = JSON.parse(await readFile(file, 'utf8')); own.catalogo.paths = { [clients]: { get: { ...get, summary: 'Of the installation' } } };
+  await writeFile(file, JSON.stringify(own));
+  assert.equal((await packagedCatalogue()).catalogo.paths[clients].get.summary, 'Of the installation');
+  await writeFile(file, '{ half');
+  await assert.rejects(packagedCatalogue());
+});
 
 test('the snapshot offers the self-reads to any team person with no permission, and the box calls them', async () => {
   const snapshot = await packagedCatalogue();

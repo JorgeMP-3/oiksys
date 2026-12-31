@@ -38,14 +38,12 @@ export function View({ state }: { state: ReadState<CapabilityAnswers["bff.my-cli
       <TableHeader>
         <TableRow>
           <TableHead>{es.client}</TableHead>
-          <TableHead>{es.line}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {rows.map((row) => (
           <TableRow key={row.id}>
             <TableCell>{row.name}</TableCell>
-            <TableCell className="text-fg-2">{row.line ?? "—"}</TableCell>
           </TableRow>
         ))}
       </TableBody>
