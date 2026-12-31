@@ -73,7 +73,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const access = page.locator(".ok-profile-access");
       await access.getByText("Todavía no te han dado ningún cliente").waitFor();
       await access.getByText("Ves citas en La oficina", { exact: true }).waitFor();
-      assert.equal(await access.getByRole("link", { name: "La oficina" }).getAttribute("href"), "/next/clientes/?cliente=cl_office");
+      assert.equal(await access.getByRole("link", { name: "La oficina", exact: true }).getAttribute("href"), "/next/clientes/?cliente=cl_office");
       assert.equal(await access.locator(".ok-profile-clients a").count(), 0);
       assert.deepEqual(tools, []);
     });
