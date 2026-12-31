@@ -152,6 +152,21 @@ test("an answer that is not understood is not that nobody has done anything, and
   assert.equal(answer({ changes: { total: 1, lines: [proposed({ href: "javascript:alert(1)" })] } }).changes.lines[0].href, null);
 });
 
+test("what is only of the person goes with the rest by its day, and one that is not understood is not that there is nothing", () => {
+  const app = { id: "canales", name: "Canales" }, read = (own = {}) => ({ day: "2026-12-30", agent: { id: "a", program: "Codex" }, app, read: "canales.channel@1", purpose: "Leer un canal", times: 2, last_at: "2026-12-30T09:00:00.000Z", ...own });
+  const sent = (own = {}) => ({ id: "m", day: "2026-12-30", agent: { id: "a", program: "Codex" }, app, change: "canales.say@1", purpose: null, prepared_at: AT, yes_at: AT, state: "unknown", at: "2026-12-30T09:00:00.000Z", ...own });
+  const own = (asks = [read()], sends = [sent()], more = {}) => answer({ personal: { asked: { total: asks.length, lines: asks, ...more }, changes: { total: sends.length, lines: sends } } }), all = own();
+  assert.deepEqual([all.asked.total, all.changes.total, all.changes.lines.map((one) => [one.id, one.personal])], [2, 2, [["m", true], ["c", undefined]]]);
+  assert.deepEqual(all.changes.lines[0].clients, [{ id: "app canales", name: "Canales", program: "canales", things: 1, made: 0, unknown: 1 }]);
+  assert.equal(doubtOf(all.changes.lines, Date.parse(AT)).one.id, "m");
+  const [cell, other] = consulted(own([read(), read({ read: "canales.people@1", times: 1 })])).rows[0].days.get("2026-12-30");
+  assert.deepEqual([cell.client.name, cell.parts.map((one) => [one.purpose, one.times]), other.client.name], ["Canales", [["Leer un canal", 2], ["Leer un canal", 1]], "La oficina"]);
+  for (const wrong of [own([read({ read: 1 })]), own([read({ times: 0 })]), own([], [sent({ state: "partly" })]), own([], [sent({ app: {} })]), answer({ personal: null }), answer({ personal: { asked: null } })]) assert.equal(wrong.kind, "down");
+  // Where one list is cut the other one ends too.
+  const cut = own([read({ last_at: "2026-12-30T07:00:00.000Z" }), read({ day: "2026-12-29", last_at: "2026-12-29T07:00:00.000Z" })], [], { total: 300 });
+  assert.deepEqual([cut.asked.total, cut.asked.lines.length, own([read({ last_at: "2026-12-30T09:00:00.000Z" })], [], { total: 300 }).asked.lines.length], [301, 3, 1]);
+});
+
 test("who answered and what became of it are said apart, and what is not known is said", () => {
   const says = (state, yes = null, who = null, own = {}) => { const one = told({ state, prepared: AT, yes, at: AT }); return [D.yes[one.yes.what](who), D.result[one.result.what]({ app: "Tareas", change: "x", things: 1, made: 0, unknown: 0, ...own })]; };
   assert.deepEqual(says("waiting"), ["Falta tu sí", "Aún no se ha hecho"]);
