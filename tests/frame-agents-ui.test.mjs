@@ -189,6 +189,25 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(await shown(), 1);
     });
 
+    open("the reason for an individual grant belongs to the kind of reading", async ({ page, go, part }) => {
+      await wire.connect(db, OWNER, { created_at: now - 60 });
+      const reads = [
+        ["mail.written-by@1", "Buzón", "Ver en tu correo", "Se decide aparte, porque es tu correo."],
+        ["slack.recent@1", "Slack", "Ver mensajes de un canal", "Se decide aparte, porque compara los perfiles del canal con los contactos del cliente."],
+        ["oiksys-pages.draft@1", "Páginas", "Ver el borrador", "Este permiso se da por separado."],
+      ];
+      await page.route("**/api/bff/v1/agents", async route => {
+        const response = await route.fetch(), body = await response.json();
+        for (const agent of body.agents) agent.reads = reads.map(([id, app, purpose], i) => ({ id, app, purpose, stamp: String(i + 1).repeat(64), allowed: false }));
+        await route.fulfill({ response, json: body });
+      });
+      await go();
+      for (const [, , purpose, why] of reads) {
+        const button = part.getByRole("button", { name: "Permitir · " + purpose, exact: true });
+        assert.equal(await button.getAttribute("aria-description"), why);
+      }
+    });
+
     open("one press gives a group whole, and says what was refused; reading one's mail goes apart", async ({ page, go, look, part, done, sent }) => {
       await wire.connect(db, OWNER, { created_at: now - 60 });
       const given = new Set(), refused = new Set([PROPOSALS[1]]), group = (name) => part.getByRole("group", { name, exact: true }), whole = (name) => group(name).getByRole("button", { name: /^Permitir (?:los|el) / });
