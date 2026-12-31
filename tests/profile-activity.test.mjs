@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { highlights, waitingForMe } from "../public/_frame/v1/profile-activity.js";
 import { missing, programsOf } from "../public/_frame/v1/agents-model.js";
+import T from "../public/_frame/v1/es-profile.js";
 import { placeOf } from "../public/_frame/v1/home-model.js";
 
 const at = "2026-12-30T10:00:00Z", client = { id: "cl_1", name: "Benimar" }, person = { id: "me" };
@@ -30,6 +31,17 @@ test("the decisions come first and open the same question, client or proposal as
   const two = result.rows.slice(0, 2);
   const three = highlights({ rows: two }, { lines: [{ client, at }], changes: { lines: [{ ...recent, prepared: "2026-12-29T10:00:00Z" }] } });
   assert.deepEqual(three, [...two, { client, at, source: "known" }]);
+});
+
+test("the proposal heading counts in words and stopped programs have the same names as their doors", () => {
+  const d = T.agent.door;
+  assert.equal(d.proposes(1, false), "Tu agente te propone una cosa");
+  assert.equal(d.proposes(3, true), "Tus agentes te proponen tres cosas");
+  assert.equal(d.proposes(10, false), "Tu agente te propone diez cosas");
+  assert.equal(d.proposes(11, true), "Tus agentes te proponen 11 cosas");
+  const apps = programsOf([{ id: "mail.reply@1", app: "Correo" }, { id: "plane-tasks.give@1", disabled: "Plane" }, { id: "other.send@1", app: "Correo" }]);
+  assert.deepEqual(apps.map(app => app.name), ["Buzón", "Tareas", "Correo"]);
+  assert.equal(d.stopped(apps.slice(0, 2).map(app => app.name), false), "Tu agente no entra en Buzón y Tareas");
 });
 
 test("what cannot be read is said, and no other source is asked for", async () => {
