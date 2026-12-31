@@ -130,7 +130,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   const shared = { admin, leads, onlyOwner, row, head, seesOf, lacks, admins, panel, permits };
   const settings = () => state().config?.settings.filter(one => one.group === "agent_programs") ?? [];
   const mark = (id, name = "") => {
-    const sign = state().sections.find(one => one.id === id)?.icon ?? ({ "oiksys-home": "home", oiksys: "search", profile: "profile", vault: "vault", correo: "mail", "plane-tasks": "task", plane: "plane", mcp: "connections" })[id];
+    const sign = state().sections.find(one => one.id === id)?.icon ?? ({ clientes: "clients", context: "guides", "oiksys-home": "home", oiksys: "search", profile: "profile", vault: "vault", correo: "mail", "plane-tasks": "task", plane: "plane", mcp: "connections" })[id];
     return html`<span class="adm-mark" aria-hidden="true">${programIcon(sign, name)}</span>`;
   };
   const controls = {
@@ -145,7 +145,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     },
   };
   const options = { ...shared, settings, looks, exits, send, redraw, mark, more, controls };
-  const roles = rolesView({ ...options, main, sections, data, lines, covers, limited, verb, noteOf, about: JSON.parse(decodeURIComponent(place.dataset.about ?? "[]")) });
+  const roles = rolesView({ ...options, main, sections, data, lines, covers, limited, verb, noteOf, clientName, about: JSON.parse(decodeURIComponent(place.dataset.about ?? "[]")) });
   const boards = { programs: applicationsView(options), agents: agentPrograms(options), roles: roles.board };
   const people = peopleView({ ...shared, looks, redraw, read, verb, data, name, roleName, clientName, listLabel, exits, planeSilent });
 

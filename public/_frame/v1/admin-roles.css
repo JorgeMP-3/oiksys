@@ -92,6 +92,12 @@
 .adm-grants .adm-mark { width: 100%; }
 .adm-grants > li > span > b { font-size: 1.0625rem; font-weight: 680; }
 .adm-grants small > span { display: block; }
+.adm-role-names, .adm-role-names summary { display: inline; }
+.adm-role-names summary { cursor: pointer; color: var(--ok-link); text-decoration: underline; }
+.adm-role-names[open] { display: block; }
+@media (max-width: 59.99rem), (pointer: coarse) {
+  .adm-role-names summary { display: inline-block; padding-block: 0.75rem; min-height: 2.75rem; }
+}
 .adm-role-change { display: flex; gap: 1.375rem; align-items: center; justify-content: flex-end; color: var(--ok-fg-2); font-size: 0.9375rem; }
 .adm-role-change > span { max-width: 20rem; text-align: right; }
 .adm-role-page .adm-role-change .adm-text { padding: 0; font-weight: 560; color: var(--ok-link); }

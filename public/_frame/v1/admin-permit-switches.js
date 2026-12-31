@@ -4,7 +4,7 @@ import { html, nothing } from "./lib/lit-html.js";
 export function permitSwitches({ lines, label, flip, busy, disabled, hint, footer }) {
   return html`<div class="adp-switches">${lines.map((line, i) => html`<div>
     <button type="button" role="switch" class="adp-switch" aria-checked=${String(line.on)} aria-busy=${busy ? "true" : nothing}
-      ?disabled=${disabled} @click=${event => { if (!busy && event.detail < 2) flip(line); }}>
+      ?disabled=${disabled?.(line)} @click=${event => { if (!busy && event.detail < 2) flip(line); }}>
       <span><b>${label(line)}</b></span><i aria-hidden="true"></i>
     </button>${hint?.(line, i)}
   </div>`)}${footer}</div>`;
