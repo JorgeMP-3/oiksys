@@ -82,13 +82,15 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
     const { by, at } = text.confirmed ?? {};
     return html`<p class="ok-kept-from">${Q.kept.from} <a href=${clientPageOf(client.id, PAGES.clients, text)}>${text.title}</a>. ${!at ? Q.kept.unsure : by?.id === me ? Q.kept.yourself(when(at)) : Q.kept.sure(whoOf(by), when(at))}${source.changed ? html` <b>${Q.kept.moved}</b>` : nothing}</p>`;
   }
+  /** On a computer «Aprobar» is always in sight, and where the answer goes may be further down: whoever has not said it is taken there. On a phone it is over the button, and nothing moves under the finger. */
+  const shows = (approve) => { if (getComputedStyle(approve.parentElement).position === "sticky") approve.closest(".ok-panel").querySelector(".ok-fill legend")?.scrollIntoView({ block: "center" }); };
   /** What will be kept, word by word, whose it is, who will read it and what is already there: all of it before the button. */
   function drafted(request, state) {
     const { client, draft, drafted_by: author, drafted_at: at, drafted_program: program, may: could, review } = request, said = Boolean(request.messages?.length);
     const { busy, place, front, changed } = state, may = changed ? NOTHING : could, texts = review?.texts ?? [], several = texts.length > 0 && may.approve.replaces, on = (choice, id = null) => place?.choice === choice && place.text_id === id;
     const pick = (choice, one, words) => html`<label class="ok-pick"><input type="radio" name="ok-where" .checked=${on(choice, one?.id)} ?disabled=${Boolean(busy)} @change=${() => answers.choose(choice, one?.id, front)}><span>${words}${one ? html`<small class="ok-known-text">${Q.kept.now} ${one.text}</small>` : nothing}</span></label>`;
     const acts = [
-      (may.approve.new || may.approve.replaces) && button({ label: said ? (busy === "approving" ? L.kept.approving : L.kept.approve) : busy === "approving" ? Q.kept.approving : Q.kept.approve, variant: "primary", disabled: Boolean(busy), click: () => answers.approve(undefined, front) }),
+      (may.approve.new || may.approve.replaces) && button({ label: said ? (busy === "approving" ? L.kept.approving : L.kept.approve) : busy === "approving" ? Q.kept.approving : Q.kept.approve, variant: "primary", disabled: Boolean(busy), click: ({ target }) => { answers.approve(undefined, front); if (several && !place) shows(target); } }),
       may.draft && button({ label: answers.half(answers.state().id) ? Q.resume : said ? L.change : Q.kept.change, disabled: Boolean(busy), click: () => answers.write(front) }),
       may.discard && button({ label: busy === "discarding" ? Q.kept.discarding : Q.kept.discard, variant: "quiet", disabled: Boolean(busy), click: () => askDiscard(draft, front) }),
       talk.opens(request, state, "quiet"),

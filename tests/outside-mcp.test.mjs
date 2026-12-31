@@ -83,8 +83,10 @@ test("an action that changes closes for everybody until whoever administers acce
   const changed = (await actions())[2];
   assert.deepEqual([changed.state, changed.before.description, changed.now.description], ["changed", "Send a message", "Send a message, and a copy to everybody"]);
   // It stays closed when it goes back, and an old screen cannot accept another thing.
+  assert.ok(!("back" in changed));
   chat.tools[2] = before;
   assert.equal((await prepare(mine, "Obrador Lumbre", "Otra vez")).body.reason, "action_closed");
+  assert.deepEqual([(await actions())[2].state, (await actions())[2].back], ["changed", true]);
   assert.equal((await owner.api("/api/canales/_key/actions/slack_send_message", "PUT", { on: true, print: changed.print })).body.error.code, "changed");
   await accept("slack_send_message");
   assert.equal((await prepare(mine, "Obrador Lumbre", "Otra vez")).status, 200);

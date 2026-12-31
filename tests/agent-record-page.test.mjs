@@ -59,12 +59,12 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
       await page.goto(origin + "/next/perfil/?ver=registro");
       const part = page.locator(".ok-panel .ok-rec"), lead = part.locator(".ok-rec-lead");
       await part.locator(".ok-rec-asked li").nth(4).waitFor();
-      assert.equal(flat(await lead.locator(".ok-rec-say").innerText()), `De una tarea de ${CAFE} no se sabe si se ha dado por hecha`);
+      assert.equal(flat(await lead.locator(".ok-rec-say").innerText()), `De una tarea de ${CAFE} no se sabe si se ha terminado`);
       assert.match(flat(await lead.innerText()), /La propuso tu agente Dijiste que sí .+ Buscarla en Plane$/);
       const look = await lead.getByRole("link", { name: "Buscarla en Plane" }).getAttribute("href");
       assert.match(look, /^https:\/\/plane\.example\.test\/demo\/projects\/[0-9a-f-]+\/issues\/[0-9a-f-]+$/);
       const [finished, expired, unknown, refused, copied] = await rowsOf(part);
-      assert.deepEqual([finished[0], finished[2], finished[4]], ["Dar una tarea por hecha", "Dijiste que sí", "Hecho"]);
+      assert.deepEqual([finished[0], finished[2], finished[4]], ["Terminar una tarea", "Dijiste que sí", "Hecho"]);
       assert.deepEqual([expired[1], expired[2], expired[3].slice(0, 7), expired[4]], [BOOKS, "Nadie contestó", "Caducó ", "No se hizo"]);
       assert.deepEqual([unknown[1], unknown[2], unknown[4]], [CAFE, "Dijiste que sí", "No se sabe si se hizo"]);
       assert.deepEqual([refused[0], refused[2], refused[4]], ["Pasar una tarea a Lucía Roble", "Dijiste que no", "No se hizo"]);
@@ -174,7 +174,7 @@ test("who answered and what became of it are said apart, and what is not known i
 test("a change that this page has no words for has those of its program", () => {
   const [one] = answer().changes.lines, what = (own) => D.what({ ...one, app: one.app.name, things: 1, ...own }), clients = ["La oficina", "Isla Norte"], doubt = (change, count) => D.doubt({ change, clients, count });
   assert.deepEqual([what({}), what({ purpose: null }), what({ change: "appointments.move@1" }), what({ change: "plane-tasks.handover@1", to: "" }), what({ change: "plane-tasks.copy@1", things: 3 })], ["Mover una cita", "Un cambio en Citas", "Mover una cita", "Pasar una tarea a otra persona", "Crear 3 tareas"]);
-  assert.deepEqual([what({ change: "plane-tasks.finish@2", things: 2 }), what({ change: "plane-tasks.handover@2", to: "Lucía", things: 3 }), doubt("plane-tasks.finish@2", 2)], ["Dar 2 tareas por hechas", "Pasar 3 tareas a Lucía", "De 2 tareas de La oficina e Isla Norte no se sabe si se han dado por hechas"]);
+  assert.deepEqual([what({ change: "plane-tasks.finish@2", things: 2 }), what({ change: "plane-tasks.handover@2", to: "Lucía", things: 3 }), doubt("plane-tasks.finish@2", 2)], ["Terminar 2 tareas", "Pasar 3 tareas a Lucía", "De 2 tareas de La oficina e Isla Norte no se sabe si se han terminado"]);
   assert.equal(doubt("x.move@1", 1), "De un cambio de La oficina e Isla Norte no se sabe si se ha hecho");
   assert.equal(doubt("plane-tasks.copy@1", 2), "De 2 tareas de La oficina e Isla Norte no se sabe si están en Plane");
 });

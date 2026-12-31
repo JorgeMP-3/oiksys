@@ -105,6 +105,21 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     await form(answerer.page).waitFor({ state: "detached" });
     assert.deepEqual([await panel(answerer.page).locator(".is-kept .ok-talk-answer").innerText(), await turn(answerer.page).innerText()], [KEPT.text, "Te toca a ti"]);
     await panel(answerer.page).getByText(/^Lo leerán las \d+ personas que llevan Hotel Cala Surna, y sus agentes\.$/).waitFor();
+    // On a computer the yes is in sight however long the answer is; and in the widest window the page does not grow with it.
+    if (answerer.wide) {
+      const { page } = answerer, was = page.viewportSize(), words = panel(page).locator(".is-kept .ok-talk-answer"), long = (height) => words.evaluate((it, high) => { it.style.minHeight = high; }, height);
+      await long("2400px");
+      for (const [width, height] of [[1440, 900], [1280, 720], [3440, 1409]]) {
+        await page.setViewportSize({ width, height });
+        assert.deepEqual(await button(panel(page), "Guardarla y terminar").evaluate((it) => {
+          for (const one of [document.scrollingElement, document.querySelector(".ok-home-lead")]) one.scrollTop = 0;
+          const { left, right, top, bottom } = it.getBoundingClientRect();
+          return [bottom <= innerHeight && it.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2)), innerWidth < 2200 || document.scrollingElement.scrollHeight === innerHeight];
+        }), [true, true], `${width} × ${height}`);
+      }
+      await long("");
+      await page.setViewportSize(was);
+    }
 
     // Lucía writes at the last moment, from the page of the client: the approval stops until Marta has read it.
     await asker.page.goto(`${demo.address}${LIST}?cliente=${HOTEL}`);

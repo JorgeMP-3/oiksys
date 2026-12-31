@@ -17,6 +17,8 @@ import { icon, plain } from "./work-controls.js";
 const AT_ONCE = 2, APPS = 10;
 // From this proportion a picture is cut at the right, as a page that goes on; any other one is seen whole.
 const WIDE = 1.2;
+/** A program of outside is said by its address, and not by words. */
+const isAddress = (line) => /^[^\s]+\.[^\s]+$/.test(line);
 /** What an application is for, in the first words of its own line. */
 /** A program of outside is said by its address, and not by words. */
 const isAddress = (line) => /^[^\s]+\.[^\s]+$/.test(line);
