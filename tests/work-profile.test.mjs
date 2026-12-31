@@ -70,12 +70,14 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
   open("a key is made with one press, shown once, and withdrawn", "/next/perfil/?rol=studio", LIST, async ({ page }) => {
     const row = page.locator("[data-part=claves]");
     await row.click();
+    await panel(page).getByText("No tienes ninguna clave activa").waitFor();
     await press(panel(page), "Crear clave");
     const secret = page.locator(".ok-secret code");
     await secret.waitFor();
     assert.match(await secret.innerText(), /^oks_pat_[\w-]{20,}$/);
     // The key is shown first, and the list is read again after it.
     await panel(page).getByRole("button", { name: "Retirar", exact: true }).waitFor();
+    await panel(page).getByText("Tienes una clave activa").waitFor();
     // It is not said again: neither when the part is closed and opened, nor when the page is loaded.
     if (wide) await panel(page).getByRole("link", { name: "Mi perfil", exact: true }).click(); else await page.goBack();
     await row.click();
@@ -84,15 +86,16 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await press(panel(page), "Retirar");
     await page.getByText("Clave retirada").waitFor();
     await panel(page).getByText("Anteriores").waitFor();
+    await panel(page).getByText("No tienes ninguna clave activa").waitFor();
     assert.equal(await panel(page).getByRole("button", { name: "Retirar", exact: true }).count(), 0);
   });
 
   open("a post is asked for and waits, and what is stored is read whole and deleted only when it is confirmed", "/next/perfil/?rol=studio&ver=puesto", ".ok-panel-title", async ({ page, api, origin }) => {
-    await panel(page).getByText("Ahora eres").waitFor();
+    await panel(page).getByText("Tu puesto es Estudio").waitFor();
     await panel(page).getByText("Pedir otro puesto").click();
     await panel(page).getByRole("combobox", { name: "Puesto", exact: true }).selectOption({ label: "Cuentas" });
     await press(panel(page), "Pedir el cambio");
-    await panel(page).getByText("Has pedido Cuentas.").waitFor();
+    await panel(page).getByText("Has pedido Cuentas", { exact: true }).waitFor();
 
     await page.goto(origin + "/next/perfil/");
     await page.getByRole("link", { name: "Lo que elegiste en el portal de antes" }).click();
@@ -100,6 +103,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await page.reload();
     const asked = [], stored = async () => (await api("/api/profile")).body.profile;
     await panel(page).getByText("Puesto pedido", { exact: true }).waitFor();
+    assert.equal(await panel(page).locator(":scope > :last-child button").innerText(), "Borrar todo");
     assert.match(await panel(page).innerText(), /Puesto pedido\s+Cuentas/);
     await page.route("**/api/profile", (route) => (route.request().method() === "DELETE" ? (asked.push("DELETE"), asked.length === 1 ? route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }) : route.fallback()) : route.fallback()));
     await press(panel(page), "Borrar todo");
@@ -115,7 +119,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.equal(await stored(), null);
     // The post who administers gave is as it was.
     await page.goto(origin + "/next/perfil/?ver=puesto");
-    await panel(page).getByText("Ahora eres Estudio.").waitFor();
+    await panel(page).getByText("Tu puesto es Estudio").waitFor();
   });
 
   open("what each post sees is for anybody of the team to read, without asking Administración", "/next/perfil/?rol=paid&ver=puestos", ".ok-panel select", async ({ page }) => {
@@ -124,7 +128,9 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     const options = await panel(page).locator("option").allInnerTexts();
     for (const post of options) {
       await panel(page).locator("select").selectOption({ label: post });
-      assert.match(await panel(page).innerText(), /Su menú\s+Inicio/, post);
+      assert.ok((await panel(page).locator(".ok-profile-statement").innerText()).startsWith(post + " "));
+      assert.equal(await panel(page).locator(".ok-role-doors li > span:last-child").first().innerText(), "Inicio", post);
+      assert.ok(await panel(page).locator(".ok-role-doors .ok-profile-sign").count());
     }
     assert.deepEqual(asked.filter((path) => /admin/.test(path)), []);
   });

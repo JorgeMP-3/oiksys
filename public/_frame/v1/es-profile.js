@@ -15,7 +15,9 @@ export default catalogue({
   menu: { title: "Tu menú" },
   account: { code: "Código de esta versión", saved: "Tu nombre, tu correo y tu puesto", mode: "Si lo ves claro u oscuro", activity: "De qué cliente ha leído tu agente, y cuándo. También lo ve quien administra." },
   post: {
-    title: "Tu puesto", none: "Sin elegir", choose: "Elegir", confirmed: "Confirmado", waiting: (name) => `Pedido: ${name}`, asks: "Pide el tuyo y {who} lo confirma.", now: (name) => `Ahora eres ${name}.`, waits: (name) => `Has pedido ${name}. Lo confirma {who}; hasta entonces no cambia nada.`,
+    title: "Tu puesto", none: "Sin elegir", choose: "Elegir", confirmed: "Confirmado", waiting: (name) => `Pedido: ${name}`, ask: "Pide tu puesto", asks: "Elige el tuyo y {who} lo confirma.",
+    now: name => `Tu puesto es ${name}`, requested: name => `Has pedido ${name}`,
+    waits: name => name ? `Lo confirma {who}. Hasta entonces, tu puesto sigue siendo ${name}.` : "Lo confirma {who}. Hasta entonces no cambia nada.",
     role: "Puesto", department: "Departamento", empty: "Ninguno", save: "Pedir el cambio", saveFirst: "Pedir este puesto", other: "Pedir otro puesto", note: "De tu puesto depende lo que puedes abrir.", did: "Pedido. Falta que lo confirmen", kept: "Guardado", failed: "No se ha guardado. Prueba otra vez.", unknown: "No se sabe si se ha guardado. Esto es lo que hay ahora: si falta, hazlo otra vez.",
   },
   can: {
@@ -25,11 +27,14 @@ export default catalogue({
       const what = n === 1 ? agree("lo", "la") : agree("los", "las");
       return by ? `Te ${what} dio ${by} ${day}` : `Te ${what} dieron a ti ${day}`;
     },
-    fewer: (n, total) => phrase`en ${n === 1 ? agree("uno", "una") : small[n] ?? n} de tus ${small[total] ?? total} clientes`,
+    inside: "Y dentro de OikSys", in: "en",
+    fewer: (n, total) => phrase`${n === 1 ? agree("uno", "una") : small[n] ?? n} de tus ${small[total] ?? total} clientes`,
     programs: n => n === 1 ? "Y abres un programa" : `Y abres ${small[n] ?? n} programas`,
     missing: names => `No abres ${names.join(" ni ")}.`,
     use: names => `Puedes ${list(names)}`,
     does: {
+      mcp: { leer: "ves tus agentes", editar: "cambias tus agentes", both: "ves y cambias tus agentes" },
+      context: { leer: "lees", editar: "escribes", confirmar: "confirmas" },
       "plane-tasks": { leer: "ves tus tareas", crear: "creas y copias tareas", terminar: "terminas tus tareas", pasar: "pasas tus tareas a otra persona" },
       appointments: { leer: "ves citas", editar: "apuntas y anulas citas", llegada: "avisas de que han llegado", both: "ves, apuntas y anulas citas" },
       adverts: { leer: "ves los anuncios" },
@@ -45,14 +50,15 @@ export default catalogue({
       const more = by ? `te dio ${by}` : "te dieron a ti";
       return base ? `${base}, y algo más que ${more}` : `Permisos que ${more}`;
     },
-    personal: (by, when) => [by ? `Te lo dio ${by}` : "Te lo dieron a ti", when].filter(Boolean).join(" · "),
+    personal: (by, when) => [by ? `Te lo dio ${by}` : "Te lo dieron a ti", when].filter(Boolean).join(" "),
     outside: "Quién entra se decide allí", detail: "Qué puedes ver y por qué",
     title: "Qué puedes ver", clients: (n, label) => `${n} en ${label}`, places: (n) => many(n, "sitio", "sitios"), ask: "¿Te falta algo?", askWho: "Pídeselo a {who}.", askYou: "Administras tú: cámbialo en", 
     noClients: "Nada todavía.", moreClients: (n) => `Ver los ${n}`, open: "Lo que puedes abrir", tools: "Herramientas del equipo", not: "Lo que no tienes", apps: { plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", mcp: "Agentes" }, actions: { leer: "ver", editar: "editar", borrar: "borrar" },
-    all: "todo", some: (n, of) => (of > n ? `${n} de ${of}` : many(n, "ficha", "fichas")), which: "Cuáles", unnamed: (n) => many(n, "sin nombre aquí", "sin nombre aquí"), down: "No se ha podido leer lo que puedes hacer en cada aplicación.", toolsDown: "No se han podido leer tus herramientas.", silent: (names) => `No se ha podido leer ahora: ${list(names)}.`, parts: { clients: "tus clientes", can: "lo que puedes hacer en cada aplicación", tools: "tus herramientas" },
+    all: "todo", some: (n, of) => (of > n ? `${n} de ${of}` : many(n, "ficha", "fichas")), unnamed: (n) => many(n, "sin nombre aquí", "sin nombre aquí"), down: "No se ha podido leer lo que puedes hacer en cada aplicación.", toolsDown: "No se han podido leer tus herramientas.", silent: (names) => `No se ha podido leer ahora: ${list(names)}.`, parts: { clients: "tus clientes", can: "lo que puedes hacer en cada aplicación", tools: "tus herramientas" },
   },
-  plane: { title: "Plane", on: (n) => (n === null ? "Conectado" : n ? `Conectado · ${many(n, "proyecto", "proyectos")}` : "Conectado, sin proyectos"), off: "Falta conectar tu cuenta", connect: "Conectar", why: "De ahí salen tus tareas, tus avisos y tus informes.", ask: "La conecta {who}.", unknown: "Ahora no se puede saber qué proyectos tienes.", none: "Tu cuenta no está en ningún proyecto. Pídeselo a {who}.", open: "Abrir Plane", ready: (n) => `Puedes abrir ${many(n, "proyecto", "proyectos")}.` },
+  plane: { title: "Plane", active: "Tu cuenta de Plane está conectada", inactive: "Falta conectar tu cuenta de Plane", on: (n) => (n === null ? "Conectado" : n ? `Conectado · ${many(n, "proyecto", "proyectos")}` : "Conectado, sin proyectos"), off: "Falta conectar tu cuenta", connect: "Conectar", why: "De ahí salen tus tareas, tus avisos y tus informes.", ask: "La conecta {who}.", unknown: "Ahora no se puede saber qué proyectos tienes.", none: "Tu cuenta no está en ningún proyecto. Pídeselo a {who}.", open: "Abrir Plane", ready: (n) => `Puedes abrir ${many(n, "proyecto", "proyectos")}.` },
   keys: {
+    count: n => !n ? "No tienes ninguna clave activa" : n === 1 ? "Tienes una clave activa" : `Tienes ${small[n] ?? n} claves activas`,
     title: "Claves de acceso", none: "Ninguna activa", active: (n) => many(n, "activa", "activas"), about: "Sirve para probar una herramienta tuya con tus datos. Los datos llegan a tu ordenador: trátalos con cuidado. Dura 8 horas.", create: "Crear clave", fresh: "Tu clave nueva", copy: "Copiar", copied: "Copiada", once: "Cópiala ahora: no se vuelve a enseñar. No se la des a nadie ni la guardes en la carpeta de la herramienta.",
     list: "Activas", until: (when) => `Caduca ${when}`, old: "Anteriores", expired: "Caducada", withdrawn: "Retirada", withdraw: "Retirar", more: "Ver más",
     log: "Qué se ha hecho con ellas", actions: { create: "Creada", revoke: "Retirada", use: "Lectura" }, refused: "rechazada", did: { create: "Clave creada", withdraw: "Clave retirada" },
@@ -60,6 +66,16 @@ export default catalogue({
   },
   // An agent is a program of theirs, connected to their account: each one is seen and disconnected here (`door`), where the
   // company has it open. The guides, the plugins and WhatsApp are of the companies that have them.
+  consulted: ({ count, several, personal, officeOnly, cut }) => {
+    const who = several ? "Tus agentes han consultado" : "Tu agente ha consultado";
+    if (count) {
+      const clients = count === 1 ? phrase`un cliente` : phrase`${small[count] ?? count} clientes`;
+      return cut ? `${who} al menos ${clients}` : `${who} ${clients}`;
+    }
+    if (officeOnly) return `${who} ${office}`;
+    if (personal) return `${who} tus programas`;
+    return cut ? "" : "Tu agente no ha consultado nada";
+  },
   agent: {
     unavailable: "Ahora no se pueden conectar agentes desde aquí.",
     title: "Tu agente", about: "Claude o ChatGPT, con tu cuenta", now: (n) => (n ? many(n, "conectado", "conectados") : "Ninguno conectado"), asks: "WhatsApp espera tu permiso", text: "Ve y hace lo mismo que tú, nada más.", connect: "Conectarlo",
@@ -118,8 +134,10 @@ export default catalogue({
     plugins: "Para tu puesto", how: "Cómo se instalan", soon: "Más adelante", studio: "Antes necesitas invitación a GitHub, cuenta de Claude y estar en el proyecto de Plane.",
     whatsapp: "WhatsApp", number: (four) => `Número terminado en ${four}`, reads: "Contesta con lo que tú puedes ver. No escribe nada, ni lee adjuntos ni datos de otras personas.", accept: "Dar permiso", revoke: "Quitar el permiso", did: { opt_in: "Permiso dado", revoke: "Permiso quitado" }, failed: "No se ha guardado. Prueba otra vez.", unknown: "No se sabe si se ha guardado. Esto es lo que hay ahora: si falta, hazlo otra vez.",
   },
-  posts: { title: "Qué ve cada puesto", about: "Su menú y lo que puede abrir", pick: "Puesto", menu: "Su menú", opens: "Lo que abre", part: "En parte", not: "Lo que no abre", plugins: "Para su agente", note: "Es el reparto de partida. Quien administra puede haber cambiado algo.", plane: "Dentro de cada sitio, los proyectos los decide Plane." },
+  posts: { count: (role, n) => !n ? `${role} no abre ningún programa` : n === 1 ? `${role} abre un programa` : `${role} abre ${small[n] ?? n} programas`,
+    title: "Qué ve cada puesto", about: "Su menú y lo que puede abrir", pick: "Puesto", menu: "Su menú", opens: "Lo que abre", part: "En parte", not: "Lo que no abre", plugins: "Para su agente", note: "Es el reparto de partida. Quien administra puede haber cambiado algo.", plane: "Dentro de cada sitio, los proyectos los decide Plane." },
   second: { title: "Segundo factor", about: "Un código o una llave, además de la contraseña" },
-  stored: { title: "Lo que se guarda de ti", previous: "Lo que elegiste en el portal de antes", nothing: "Nada", some: (n) => many(n, "dato", "datos"), about: "Tu puesto pedido y lo que elegiste en la versión anterior del portal.", rows: { role: "Puesto pedido", department: "Departamento", theme: "Aspecto", background: "Fondo", apps: "Aplicaciones", interests: "Intereses", blocks: "Bloques de Inicio", dismissed: "Sugerencias descartadas" }, remove: "Borrar todo", ask: "¿Borrar lo que elegiste en el portal de antes?", text: "También se borra el puesto que has pedido. No cambia lo que puedes ver. No se puede deshacer.", did: "Borrado", failed: "No se ha borrado. Prueba otra vez.", unknown: "No se sabe si se ha borrado. Esto es lo que hay ahora: si sigue ahí, bórralo otra vez.", none: "No queda nada de lo que elegiste en el portal de antes." },
+  stored: { count: n => !n ? "No queda nada de lo que elegiste en el portal de antes." : n === 1 ? "Queda una cosa del portal de antes" : `Quedan ${small[n] ?? n} cosas del portal de antes`,
+    title: "Lo que se guarda de ti", previous: "Lo que elegiste en el portal de antes", nothing: "Nada", some: (n) => many(n, "dato", "datos"), about: "Tu puesto pedido y lo que elegiste en la versión anterior del portal.", rows: { role: "Puesto pedido", department: "Departamento", theme: "Aspecto", background: "Fondo", apps: "Aplicaciones", interests: "Intereses", blocks: "Bloques de Inicio", dismissed: "Sugerencias descartadas" }, remove: "Borrar todo", ask: "¿Borrar lo que elegiste en el portal de antes?", text: "También se borra el puesto que has pedido. No cambia lo que puedes ver. No se puede deshacer.", did: "Borrado", failed: "No se ha borrado. Prueba otra vez.", unknown: "No se sabe si se ha borrado. Esto es lo que hay ahora: si sigue ahí, bórralo otra vez." },
   out: "Salir", me: "Tú",
 });
