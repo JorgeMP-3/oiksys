@@ -42,8 +42,8 @@ test("the pages of the build: what each one promises is in the file that is serv
     `const { build } = await import("./src/build.mjs"); console.log(JSON.stringify((await build(process.argv[1])).pages));`, workshop], { cwd: root, env: { ...process.env, OIKSYS_INSTALLATION_DIR: join(root, "deploy/workshop") } })]);
   const served = [[dist, pages], [workshop, JSON.parse(stdout)]], page = (address, from = dist) => readFile(join(from, address, "index.html"), "utf8");
 
-  await t.test("Inicio, Clientes and Menú completo are the ones of the new interface, with Plane and without it", async () => {
-    for (const [from] of served) for (const [address, script, place] of [[PAGES.home, "home.js", "data-ok-home"], [PAGES.clients, "clients.js", "data-ok-clients"], [PAGES.all, "all.js", "data-ok-all-filter"]]) {
+  await t.test("Inicio, Clientes and Aplicaciones are the ones of the new interface, with Plane and without it", async () => {
+    for (const [from] of served) for (const [address, script, place] of [[PAGES.home, "home.js", "data-ok-home"], [PAGES.clients, "clients.js", "data-ok-clients"], [PAGES.all, "all.js", "data-ok-applications"]]) {
       const html = await page(address, from);
       assert.deepEqual(scripts(html), [FRAME + "pre.js", FRAME + script], address);
       for (const mark of [place, "<!--ok:pages-->", "<!--ok:foot-->", "<!--ok:tabs-->", "<!--ok:data-->", "data-ok-search", 'href="#ok-main"']) assert.ok(html.includes(mark), `${address}: ${mark}`);
