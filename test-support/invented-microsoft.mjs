@@ -77,7 +77,9 @@ export async function inventedMicrosoft({ now = Date.now, domain = "tejado.test"
   }
 
   // ---- The keys
-  const identity = (one) => ["{}", JSON.stringify({ iss: `https://login.microsoftonline.com/${there.tenant}/v2.0`, aud: one.app.client, tid: there.tenant, sub: sha(one.account + one.app.client), oid: randomUUID(), email: one.account, preferred_username: one.account, nonce: one.nonce, iat: Math.floor(now() / 1000), exp: Math.floor(now() / 1000) + 3600, ver: "2.0", ...there.claims }), "signature"].map((part) => Buffer.from(part).toString("base64url")).join(".");
+  /** How Microsoft calls an account of this company: the same in every registration, where `sub` is another one in each. */
+  const numbered = (account) => sha("oid " + account).replace(/[^0-9a-f]/g, "0").padEnd(32, "0").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, "$1-$2-$3-$4-$5");
+  const identity = (one) => ["{}", JSON.stringify({ iss: `https://login.microsoftonline.com/${there.tenant}/v2.0`, aud: one.app.client, tid: there.tenant, sub: sha(one.account + one.app.client), ...(one.scopes.includes("profile") ? { oid: numbered(one.account) } : {}), email: one.account, preferred_username: one.account, nonce: one.nonce, iat: Math.floor(now() / 1000), exp: Math.floor(now() / 1000) + 3600, ver: "2.0", ...there.claims }), "signature"].map((part) => Buffer.from(part).toString("base64url")).join(".");
   function keys(tenant, form) {
     const refuse = (error, number, status = 400) => [status, { error, error_description: `AADSTS${number}: invented. Trace ID: ${randomUUID()}`, error_codes: [number], timestamp: "2026-12-31 12:00:00Z", trace_id: randomUUID(), correlation_id: randomUUID() }];
     const { refuses } = there.faults, one = appOf(form.get("client_id"));

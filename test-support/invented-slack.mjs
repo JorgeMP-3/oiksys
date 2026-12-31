@@ -108,12 +108,14 @@ export async function inventedSlack({ now = Date.now, host = "127.0.0.1", port =
   const seen = ({ person, scopes }) => channels.filter((one) => one.who.includes(person) && scopes.includes(one.hidden ? "groups:read" : "channels:read"));
   /** What each action does. An argument that is not of it is passed over without saying so. */
   const does = {
-    slack_list_user_channels(one, { types = "public_channel,private_channel", exclude_archived = false, limit = 100 }) {
-      const kinds = types.split(","), all = seen(one).filter(({ hidden, archived }) => kinds.includes(hidden ? "private_channel" : "public_channel") && !(exclude_archived && archived)), shown = all.slice(0, Math.min(limit, slack.rows)), left = all.length > shown.length;
+    slack_list_user_channels(one, { types = "public_channel,private_channel", exclude_archived = false, limit = 100, cursor = null }) {
+      const from = cursor === null ? 0 : Number(/^id:(\d+)$/.exec(Buffer.from(String(cursor), "base64").toString())?.[1] ?? NaN);
+      if (Number.isNaN(from)) return failed("invalid_cursor");
+      const kinds = types.split(","), all = seen(one).filter(({ hidden, archived }) => kinds.includes(hidden ? "private_channel" : "public_channel") && !(exclude_archived && archived)), shown = all.slice(from, from + Math.min(limit, slack.rows)), left = all.length > from + shown.length;
       const lines = ({ id, name, hidden, topic, archived }) => [`### #${name}`, `- **ID:** ${id}`, `- **Type:** ${hidden ? "Private" : "Public"} Channel`, `- **Topic:** ${topic}`, "- **Purpose:** ", `- **Archived:** ${archived ? "Yes" : "No"}`, ""];
       const [open, old] = [false, true].map((yes) => shown.filter(({ archived = false }) => archived === yes));
       if (!all.length) return said({ result: "You are not a member of any channels." });
-      return said({ result: [`## My Channels (showing ${shown.length}${left ? ", more results available" : ` of ${all.length} total`})`, "", ...open.flatMap(lines), ...(old.length ? ["---", "## Archived", "", ...old.flatMap(lines)] : []), "---", left ? 'Pagination: More results available. Use cursor: "aWQ6MTIzNA=="' : "Pagination: No more results.", ""].join("\n") });
+      return said({ result: [`## My Channels (showing ${shown.length}${left ? ", more results available" : ` of ${all.length} total`})`, "", ...open.flatMap(lines), ...(old.length ? ["---", "## Archived", "", ...old.flatMap(lines)] : []), "---", left ? `Pagination: More results available. Use cursor: "${Buffer.from("id:" + (from + shown.length)).toString("base64")}"` : "Pagination: No more results.", ""].join("\n") });
     },
     slack_read_channel(one, { channel_id, limit = 100, response_format = "detailed" }) {
       const channel = channels.find(({ id, who, hidden }) => id === channel_id && who.includes(one.person) && one.scopes.includes(hidden ? "groups:history" : "channels:history"));

@@ -2,11 +2,12 @@
 // with a question for the person whose mail it is. That question is given to whoever called, and it is never answered here.
 import { messageOf, textOf } from "../mcp-out/client.mjs";
 import { Failure, NOT_TAKEN } from "./failure.mjs";
+import { lineOf } from "./letter.mjs";
 
 export const VERSION = "2026-07-28";
 const MOST = 2 * 1024 * 1024, ABOUT = "io.modelcontextprotocol/", FIELD = "approval_choice";
 /** What a person can answer to Google. Any other choice that comes is not shown. */
-export const CHOICES = ["ALLOW_ONCE", "ALLOW_RESOURCE_ALWAYS", "ALLOW_OWNER_ALWAYS", "ALLOW_AUDIENCE_ALWAYS", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"];
+export const DENY = "DENY_ONCE", CHOICES = ["ALLOW_ONCE", "ALLOW_RESOURCE_ALWAYS", "ALLOW_OWNER_ALWAYS", "ALLOW_AUDIENCE_ALWAYS", "ALLOW_TOOL_ALWAYS", DENY];
 
 const no = (code, more) => { throw new Failure(code, more); };
 /** Why the door refused a call that it understood. `undone`: Google says that it did nothing with it. Without its own words for programs, only two of its sentences are known. */
@@ -24,9 +25,9 @@ function refused({ content, _meta }) {
 /** What Google asks: its words, the answers that it takes, and what has to go back with one. */
 function questionOf({ inputRequests, requestState }) {
   const { message, requestedSchema } = inputRequests?.[FIELD]?.params ?? {}, { title, enum: ids, enumNames: names } = requestedSchema?.properties?.[FIELD] ?? {};
-  const choices = (Array.isArray(ids) ? ids : []).map((id, n) => ({ id, label: typeof names?.[n] === "string" ? names[n] : id })).filter(({ id }) => CHOICES.includes(id));
+  const choices = (Array.isArray(ids) ? ids : []).map((id, n) => ({ id, label: lineOf(names?.[n], 200) ?? id })).filter(({ id }) => CHOICES.includes(id));
   if (typeof requestState !== "string" || !choices.length) no("unreachable");
-  return { text: typeof message === "string" ? message : "", title: typeof title === "string" ? title : "", choices, state: requestState };
+  return { text: typeof message === "string" ? message : "", title: lineOf(title, 300) ?? "", choices, state: requestState };
 }
 
 /**

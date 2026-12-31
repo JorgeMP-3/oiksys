@@ -58,7 +58,7 @@ const id = (name) => "AAkALg-" + name + "=";
 test("Marta goes to the page of Microsoft, enters, and her letters of Luis are read by Graph", async (t) => {
   const one = await world(t), { there, mail } = one, kept = await one.connected("read"), [asked] = there.pages;
   assert.deepEqual([asked.tenant, asked.client_id, asked.scope, asked.response_mode, asked.code_challenge_method, asked.login_hint, asked.redirect_uri, "prompt" in asked, "include_granted_scopes" in asked],
-    [TENANT, REGISTRATIONS.read.client, "openid email offline_access https://graph.microsoft.com/Mail.Read", "query", "S256", mail.marta, BACK, false, false], "one permission, in the page of the company");
+    [TENANT, REGISTRATIONS.read.client, "openid profile email offline_access https://graph.microsoft.com/Mail.Read", "query", "S256", mail.marta, BACK, false, false], "one permission, in the page of the company");
   const { complete, all: [orders, poster, ...rest] } = await one.letters(kept, { who: "Luis" });
   assert.deepEqual([complete, rest, orders.subject, poster.subject], [true, [], "Reunión del martes", "El cartel de Reyes"], "the newest first, and neither the one that she put away nor the one of the summer");
   assert.deepEqual(poster, { ref: { message: id("m-poster") }, conversation: "c-m-poster", at: poster.at, from: { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, sender_check: "unknown", signed_by: null, subject: "El cartel de Reyes",
@@ -342,5 +342,5 @@ test("it goes only to the places of Microsoft, and never follows it elsewhere", 
   assert.deepEqual([wrong(), wrong({ until: "2027-01-01" }), real.page.apart, real.page.wants], [null, null, true, ["tenant", "until"]]);
   for (const [part, all] of Object.entries({ tenant: ["common", "tejado.onmicrosoft.com", ""], client: [registration.secret, "x"], secret: ["33333333-cccc-4ccc-8ccc-333333333333"], until: ["2026-12-31", "2026-12-01", "2029-02-01", "30/12/2028", "2028-13-01", "2028-02-31x", ""] })) for (const one of all) assert.equal(wrong({ [part]: one }), part, one);
   const go = new URL(real.page.go({ registration, back: BACK, state: "s", nonce: "n", challenge: "c", account: "marta@tejado.test", what: "send" }));
-  assert.deepEqual([go.origin, go.pathname, go.searchParams.has("client_secret"), go.searchParams.get("scope")], ["https://login.microsoftonline.com", `/${TENANT}/oauth2/v2.0/authorize`, false, "openid email offline_access https://graph.microsoft.com/Mail.Send"]);
+  assert.deepEqual([go.origin, go.pathname, go.searchParams.has("client_secret"), go.searchParams.get("scope")], ["https://login.microsoftonline.com", `/${TENANT}/oauth2/v2.0/authorize`, false, "openid profile email offline_access https://graph.microsoft.com/Mail.Send"]);
 });

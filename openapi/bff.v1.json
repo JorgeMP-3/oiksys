@@ -12559,6 +12559,29 @@
                       ],
                       "description": "The changes that the agents proposed, with the yes and the result apart",
                       "properties": {
+                        "lost": {
+                          "type": "array",
+                          "description": "What waits of a client that this person does not see any more, and that they cannot answer now. Nothing says of whom. Empty when a client is chosen",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["id", "day", "agent", "app", "change", "purpose", "things", "closed", "prepared_at", "yes_at", "state", "at"],
+                            "properties": {
+                              "id": { "type": "string", "format": "uuid" },
+                              "day": { "type": "string", "format": "date" },
+                              "agent": { "type": "object", "additionalProperties": false, "required": ["id", "program"], "properties": { "id": { "type": "string", "format": "uuid" }, "program": { "type": "string" } } },
+                              "app": { "type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+                              "change": { "type": "string", "description": "The identifier of the change, with its version" },
+                              "purpose": { "type": ["string", "null"] },
+                              "things": { "type": "integer", "minimum": 1, "description": "How many it was going to change" },
+                              "closed": { "const": true },
+                              "prepared_at": { "type": "string", "format": "date-time" },
+                              "yes_at": { "type": ["string", "null"], "format": "date-time" },
+                              "state": { "const": "waiting" },
+                              "at": { "type": "string", "format": "date-time" }
+                            }
+                          }
+                        },
                         "total": {
                           "type": "integer",
                           "minimum": 0,
@@ -13261,6 +13284,8 @@
               "text": { "type": "string", "maxLength": 2048, "description": "Required for a personal change, as mail.reply: the full final words as the person left them. Of a list with words, the text as they left it, together with subject, and empty for none" },
               "subject": { "type": "string", "minLength": 1, "maxLength": 255, "description": "One line as the person left it. Required for mail.write, 200 at most. Of a list with words, its title, together with text" },
               "everybody": { "const": true, "description": "The person has read that these words call everybody in that place. Without it, 409 calls_everybody" } } },
+          { "type": "object", "additionalProperties": false, "required": ["id", "decision", "seen", "choice"],
+            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "answer" }, "seen": { "type": "string", "description": "The one of the list that was on the screen" }, "choice": { "type": "string", "maxLength": 40, "description": "One of the choices of the question that is in the part" } } },
           { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["undo", "discard", "read"] } } }
         ] } } } },
@@ -13312,6 +13337,31 @@
           "409": { "description": "already_proposed, program_off, or refused with its reason" },
           "413": { "description": "Body too large" },
           "429": { "description": "proposal_limit, too_many_names, or try_later when the program outside is busy" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
+    "/internal/proposals/v1/mail-gone": {
+      "post": {
+        "operationId": "agent.mailGone",
+        "summary": "Delete what was prepared from a mailbox that is not connected any more",
+        "security": [{ "servicioBearer": [] }],
+        "x-oiksys-sin-capacidad": "Only the application that keeps the mailboxes, with its own credential.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "additionalProperties": false, "required": ["person_id", "address", "at"], "properties": {
+            "person_id": { "type": "string" }, "address": { "type": "string", "maxLength": 254 }, "at": { "type": "integer", "description": "When it ended, in milliseconds. What was prepared later stays" }
+          }
+        } } } },
+        "responses": {
+          "200": { "description": "Deleted", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["left"], "properties": { "left": { "type": "integer", "minimum": 0, "description": "How many are leaving at this moment. They end first, and it is asked for again" } }
+          } } } },
+          "400": { "description": "Invalid request" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Another service" },
+          "404": { "description": "Not from inside" },
+          "405": { "description": "Method not allowed" },
+          "413": { "description": "Body too large" },
           "503": { "description": "Unavailable" }
         }
       }
@@ -20472,6 +20522,11 @@
           "words": { "type": "object", "additionalProperties": false, "required": ["title", "text"], "description": "Only while it waits for a yes, of a change whose title and text its person can correct: the most characters of each one", "properties": { "title": { "type": "integer", "minimum": 1 }, "text": { "type": "integer", "minimum": 1 } } },
           "parts": { "type": "array", "minItems": 1, "items": {
             "type": "object", "required": ["client", "things", "items", "text", "without"], "properties": {
+              "question": { "type": "object", "description": "Only while it waits, of a personal change: what the program asks its person before it does it, in its words. It is answered with the decision answer", "required": ["id", "from", "title", "text", "choices"], "properties": {
+                "id": { "type": "string", "format": "uuid" }, "from": { "type": "string", "description": "How whoever asks is called" }, "title": { "type": "string" }, "text": { "type": "string" },
+                "choices": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["id", "label", "denies"], "properties": { "id": { "type": "string" }, "label": { "type": "string" }, "denies": { "type": "boolean", "description": "With this one nothing is done" } } } }
+              } },
+              "answer": { "type": "object", "description": "Only after its yes and until it ends: what its person answered", "required": ["from", "label", "denies"], "properties": { "from": { "type": "string" }, "label": { "type": "string" }, "denies": { "type": "boolean" } } },
               "reply": { "type": "object", "description": "Only for mail.reply, a personal part without a client", "required": ["from", "to", "check", "received_at", "ready"], "properties": {
                 "received_at": { "type": ["string", "null"], "format": "date-time", "description": "Arrival of the original in the mailbox. Null only on older proposals, which cannot be approved" },
                 "from": { "type": "string" }, "name": { "type": ["string", "null"], "description": "Only while it waits for a yes: the name of its person that whoever receives it will read beside the address. Null if it cannot be shown whole, or if their provider writes its own, which is not known here" }, "to": { "type": "string" }, "check": { "enum": ["passed", "failed", "unknown"] }, "ready": { "type": "boolean" }

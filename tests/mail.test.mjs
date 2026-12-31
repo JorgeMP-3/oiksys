@@ -44,7 +44,7 @@ async function installed(t, { look, times, keys, others } = {}) {
     }
     assert.equal(req.headers.authorization, "Bearer " + CREDENTIAL);
     const person = req.url.split("/").at(-1);
-    return say({ schema_version: "oiksys.permisos.v1", user_id: person, ...world.team.get(person) ?? { member_type: null, role: null, permisos: {}, agents_generation: null } });
+    return say({ schema_version: "oiksys.permisos.v1", user_id: person, ...world.team.get(person) ?? { member_type: null, role: null, permisos: {}, agents_generation: null }, manage_people: world.team.get(person)?.role === "admin" });
   }));
   world.folder = await tempDir(t, "mail-");
   world.db = new DatabaseSync(":memory:");
@@ -273,7 +273,7 @@ test("a round ends what is of nobody and what is a year old, and with a portal t
   const world = await installed(t);
   await world.ready();
   const cut = randomUUID();
-  for (const name of [cut, cut + ".new", "registration-later"]) writeFileSync(join(world.folder, name), "x");
+  for (const name of [cut, cut + ".new", "registration-later", "registration-google.new"]) writeFileSync(join(world.folder, name), "x");
   world.portal = () => 503;
   await world.way.round();
   assert.ok(world.keep.own(owner), "nobody could be asked");

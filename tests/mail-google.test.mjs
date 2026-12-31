@@ -28,7 +28,7 @@ async function world(t, { look, share, sends = true, ...more } = {}) {
   one.open = (key, work, more = {}) => one.gmail.open({ account: there.mail.marta, key, time: TIME, registration: one.registration, ...more }, work);
   /** What an agent would be given: every letter found, read. */
   one.letters = (key, ask, more) => one.open(key, async ({ search, read }) => { const { refs, complete } = await search({ days: 30, most: 10, ...ask }), all = []; for (const ref of refs) all.push(await read(ref)); return { complete, all }; }, more);
-  one.send = (key, message, beforeData = async () => {}) => one.gmail.send({ key, time: TIME, registration: one.registration, message, beforeData });
+  one.send = (key, message, beforeData = async () => {}, answer = null) => one.gmail.send({ account: one.mail.marta, key, time: TIME, registration: one.registration, message, beforeData, answer });
   return one;
 }
 const MESSAGE = { to: "luis@panaderia-sol.example", subject: "Re: El cartel de Reyes", text: "Hola, Luis:\n\nEl viernes lo tienes. ñ €", thread: { conversation: "t-poster" } };
@@ -143,7 +143,7 @@ test("a yes to reading does not send, one to sending does not read, and each key
   assert.equal(there.calls.length, 0, "not even the door hears of it");
   // And if somebody skipped what is looked at here, the door says no.
   const loose = google({ sends: true, places: there.places, fetchImpl: async (to, how) => { const said = await fetch(to, how); return String(to).endsWith("/token") ? new Response(JSON.stringify({ ...await said.json(), scope: undefined })) : said; } });
-  await failsWith(loose.send({ key: read, time: TIME, registration: one.registration, message: MESSAGE, beforeData: async () => {} }), "not_allowed", { undone: true });
+  await failsWith(loose.send({ account: mail.marta, key: read, time: TIME, registration: one.registration, message: MESSAGE, beforeData: async () => {} }), "not_allowed", { undone: true });
   assert.deepEqual(there.sent, []);
   assert.deepEqual((await one.letters(luis, { who: "Luis" })).all.map(({ message }) => message), ["m-l1"]);
   assert.equal(await one.gmail.page.end({ key: read }), true);
@@ -239,19 +239,30 @@ test("a Google that asks its person before an agent reads: the agent does not wa
   await failsWith(one.letters(key, { who: "Luis" }), "not_allowed");
 });
 
-test("an approved reply goes out once, and with a question of Google nothing goes out and nobody answers it", async (t) => {
+test("an approved reply goes out once, and with a question of Google nothing goes out until it is answered", async (t) => {
   const one = await world(t), { there, mail } = one, key = await one.keyOf("send", mail.marta), marks = [];
   await one.send(key, null);
   assert.deepEqual([there.calls, there.sent], [[], []], "without a letter it only signs in");
   there.policy.send = "ask";
-  await failsWith(one.send(key, MESSAGE), "needs_confirmation", { undone: true });
-  assert.deepEqual([there.calls.map(({ choice }) => choice), there.saved.size, there.sent], [[null], 0, []], "only its person answers Google");
+  const { question, again } = await one.send(key, MESSAGE);
+  assert.deepEqual([question.choices.map(({ id, denies = false }) => [id, denies]), typeof again, there.calls.map(({ choice }) => choice), there.saved.size, there.sent],
+    [[["ALLOW_ONCE", false], ["ALLOW_TOOL_ALWAYS", false], ["DENY_ONCE", true]], "string", [null], 0, []], "only its person answers Google");
+  // The answer is for the letter that Google asked about: for another one it asks again.
+  assert.ok((await one.send(key, { ...MESSAGE, text: "Another" }, undefined, { again, choice: "ALLOW_ONCE" })).question);
+  assert.deepEqual(there.sent, []);
   there.policy.send = "allow";
   await one.send(key, MESSAGE, async () => marks.push(there.calls.length));
-  assert.deepEqual([marks, there.calls.length], [[1], 2], "what is irreversible was written before the call");
+  assert.deepEqual([marks, there.calls.length], [[2], 3], "what is irreversible was written before the call");
   assert.deepEqual(there.sent, [{ account: mail.marta, to: [MESSAGE.to], subject: MESSAGE.subject, body: MESSAGE.text, replyThreadId: "t-poster" }], "what she read, letter for letter, in its conversation");
   await one.send(key, { ...MESSAGE, thread: undefined });
-  assert.deepEqual([there.sent.length, there.calls.length, "replyThreadId" in there.sent[1]], [2, 3, false]);
+  // Google sends from the account of the key. If its address is another one now, it is not the one that its person said yes to.
+  const sent = there.sent.length;
+  there.claims = { email: "marta.otra@tejado.test" };
+  await failsWith(one.send(key, MESSAGE, async () => marks.push("before")), "reconnect");
+  there.claims = null;
+  await failsWith(one.gmail.send({ account: mail.marta, signed: "another", key, time: TIME, registration: one.registration, message: MESSAGE, beforeData: async () => marks.push("before") }), "reconnect");
+  assert.deepEqual([there.sent.length, marks.includes("before")], [sent, false]);
+  assert.deepEqual([there.sent.length, there.calls.length, "replyThreadId" in there.sent[1]], [2, 4, false]);
   const read = await one.keyOf("read", mail.marta);
   assert.equal((await one.letters(read, { who: "Luis" })).all.find(({ message }) => message === "m-poster").answered, true, "and the letter that it answered says so");
 });
@@ -280,7 +291,7 @@ test("it goes only to the places of Google, and never follows it elsewhere", asy
   await failsWith(real.open({ key: "k", time: 100, registration }, () => null), "unreachable");
   assert.equal(await real.page.end({ key: "k" }), false);
   assert.deepEqual(seen, [["https://oauth2.googleapis.com/token", "manual", "POST"], ["https://oauth2.googleapis.com/revoke", "manual", "POST"]]);
-  assert.deepEqual([real.servers, real.tie, real.key, real.limit, real.accepted], [["accounts.google.com", "oauth2.googleapis.com", "gmailmcp.googleapis.com"], "https://oauth2.googleapis.com https://gmailmcp.googleapis.com", "renewable", "provider", false]);
+  assert.deepEqual([real.servers, real.tie, real.key, real.limit, real.accepted], [["accounts.google.com", "oauth2.googleapis.com", "openidconnect.googleapis.com", "gmailmcp.googleapis.com"], "https://oauth2.googleapis.com https://gmailmcp.googleapis.com", "renewable", "provider", false]);
   // What the installer says of it is what it does.
   assert.deepEqual(JSON.parse(readFileSync(new URL("../deploy/server/mail-out/pages.json", import.meta.url), "utf8")).filter(({ id }) => id === real.id), [{ id: real.id, name: real.name, servers: real.servers }]);
   assert.ok(Object.values(PLACES).every((one) => one.startsWith("https://")));

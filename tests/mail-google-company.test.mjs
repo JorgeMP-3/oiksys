@@ -37,7 +37,7 @@ async function installed(t, { bare = false } = {}) {
   world.team = new Map([owner, luis, ada].map((id, n) => [id, { member_type: "team", permisos: { mail: may }, agents_generation: uuid(8, n + 1) }]));
   const portal = await listening(t, createServer(async (req, res) => {
     const say = (body) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
-    if (req.url !== "/identity/v1/me") { await world.between?.(); return say({ user_id: req.url.split("/").at(-1), ...world.team.get(req.url.split("/").at(-1)) }); }
+    if (req.url !== "/identity/v1/me") { await world.between?.(); return say({ user_id: req.url.split("/").at(-1), ...world.team.get(req.url.split("/").at(-1)), manage_people: req.url.endsWith(ada) }); }
     const { sub, authorization_version } = JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")), one = world.team.get(sub);
     return say({ user: { id: sub, member_type: "team" }, authorization_version, agents_generation: one.agents_generation, capabilities: { manage_people: sub === ada }, input: { who: world.who } });
   }));
@@ -69,7 +69,7 @@ async function installed(t, { bare = false } = {}) {
   if (!bare) { await world.key("providers/google", ada, "PUT"); assert.equal((await world.register()).status, 200); }
   return world;
 }
-const code = ({ status, body }) => [status, body.error?.code];
+const pause = (time) => new Promise((go) => { setTimeout(go, time); }), code = ({ status, body }) => [status, body.error?.code];
 const LETTERS = ["Reunión del martes", "El cartel de Reyes"].map((subject) => HERS + " " + subject);
 
 test("Marta chooses Google by its name and her agent reads, while Luis goes on with his password", async (t) => {
@@ -279,6 +279,70 @@ test("disconnecting ends it in Google too, and without its answer nobody says th
   await world.key("providers/google", ada, "DELETE");
   for (let n = 0; n < 50 && there.grants.size; n++) await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual([world.keep.connections(), there.grants.size], [[], 0]);
+});
+
+test("an account is known by what Google calls it and not by its address, which can change or pass to another one", async (t) => {
+  const world = await installed(t), { there, keep } = world, NEW = "marta.sol@tejado.test", { id } = (await world.sign(ada, { use: "shared", address: INFO }), keep.mailboxes()[0]);
+  await world.key(`shared/${id}/readers/${owner}`, ada, "PUT");
+  await world.sign(owner);
+  const reads = await world.read(owner);
+  // The one of the company is called another way in Google now. Luis has it open there and enters with it by mistake: it goes on.
+  there.claims = { email: "hola@tejado.test" };
+  assert.deepEqual((await world.sign(luis, { address: HIS, as: INFO })).body.error, { code: "another_account", account: "hola@tejado.test" });
+  // And so does the one of Marta, when she writes the address of before, and when she writes the new one.
+  there.claims = { email: NEW };
+  assert.deepEqual((await world.sign(owner, { address: HERS, as: HERS })).body.error, { code: "another_account", account: NEW });
+  assert.deepEqual([reads[0], reads[1].length, await world.read(owner)], ["complete", 3, reads]);
+  const { status, body } = await world.sign(owner, { address: NEW, as: HERS });
+  assert.deepEqual([status, body.address, body.still_works, keep.left()], [200, NEW, false, []]);
+  await pause(50);
+  assert.equal((await world.read(owner))[0], "complete", "her key goes on, and so does the one of the company");
+  there.claims = null;
+  // Somebody else's account that had her address, taken back by her: that one ends there.
+  await world.key("me", owner, "DELETE");
+  there.accounts["otra@tejado.test"] = there.accounts[HIS];
+  there.claims = { email: HERS };
+  assert.equal((await world.sign(luis, { address: HERS, as: "otra@tejado.test" })).status, 200);
+  there.claims = null;
+  world.team.get(owner).email = HERS;
+  assert.equal((await world.sign(owner)).status, 200);
+  await pause(50);
+  assert.deepEqual([...new Set([...there.grants.values()].map(({ account }) => account))].toSorted(), [INFO, HERS].toSorted());
+  assert.equal((await world.read(owner))[0], "complete");
+  // Nobody knows whose the last one was, and it could be of any: whoever administers is told.
+  assert.deepEqual((await world.sign(luis, { address: HIS, without: ["openid"] })).body.error.missing, ["account"]);
+  assert.deepEqual(keep.left().map(({ person, email, reason }) => [person, email, reason]), [[luis, HIS, "not_kept"]]);
+});
+
+test("an end that comes late does not take the key that has just come", async (t) => {
+  const world = await installed(t), { there } = world, put = (back) => world.key("sign-in", owner, "PUT", back);
+  await world.sign(owner);
+  const back = await world.go(owner), busy = await world.go(owner);
+  let go, asked;
+  const held = new Promise((free) => { go = free; }), arrived = new Promise((free) => { asked = free; });
+  // The turn of her mailbox is taken for a while in Google. In another tab she disconnects what she had, and in a third one she comes back.
+  there.before = async () => { there.before = null; asked(); await held; };
+  const first = put(busy);
+  await arrived;
+  const second = world.key("me", owner, "DELETE");
+  await pause(100);
+  const third = put(back);
+  await pause(100);
+  go();
+  assert.deepEqual([(await first).status, (await second).status, (await third).status], [200, 200, 200]);
+  await pause(50);
+  assert.deepEqual([await world.read(owner), (await world.me(owner)).state], [["complete", LETTERS], "connected"]);
+});
+
+test("less at the renewal is not lasting, and on disconnecting it ends there too", async (t) => {
+  const world = await installed(t), { there, keep } = world;
+  await world.sign(owner);
+  const [grant] = there.grants.values(), all = grant.scopes;
+  grant.scopes = all.filter((one) => !one.endsWith("gmail.readonly"));
+  assert.equal((await world.read(owner))[0], "reconnect");
+  assert.equal(there.grants.size, 1);
+  assert.equal((await world.key("me", owner, "DELETE")).body.still_works, false);
+  assert.deepEqual([there.grants.size, keep.left()], [0, []]);
 });
 
 test("the registration of the company: another secret changes nothing, another identifier ends what there was, and a bad one takes nobody's key for dead", async (t) => {

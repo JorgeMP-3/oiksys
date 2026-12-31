@@ -137,10 +137,11 @@ test("what nobody knows whether it left is said so, and is never sent again", as
   await told("Sin enviar · Canales", ...REFUSED);
   assert.doesNotMatch(JSON.stringify((await home(mine)).body), /palabras del agente/);
   assert.equal(await send("Aviso a @Todos"), "calls_everybody");
-  // Without the line to read there, that agent is told that there is something, and nothing of it.
-  assert.equal((await member.api(mine.consents[READ], "DELETE")).status, 200);
-  const { body: closed } = await home(mine);
-  assert.deepEqual([closed.waits, closed.prepared, closed.not_allowed], [[], [], ["Canales"]]);
+  // Without the line to read there, that agent is still told what became of what it prepared itself. Without the one to prepare it too, only that there is something.
+  const { prepared } = (await home(mine)).body, without = async (operation) => { assert.equal((await member.api(mine.consents[operation], "DELETE")).status, 200); return (await home(mine)).body; };
+  const own = await without(READ), none = await without(SAY);
+  assert.deepEqual([own.prepared, own.not_allowed], [prepared, []]);
+  assert.deepEqual([none.waits, none.prepared, none.not_allowed], [[], [], ["Canales"]]);
   await new Promise((resolve) => setTimeout(resolve, 1500));
   assert.equal(chat.messages.filter(({ text }) => text === "Se corta después").length, 1);
   assert.deepEqual(chat.asked.filter((url) => !["/mcp", "/api/oauth.v2.user.access"].includes(url)), [], "it follows no redirection");

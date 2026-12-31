@@ -101,7 +101,7 @@ test("each person chooses their provider by its name, and reads where the key go
     const box = page.getByRole("checkbox", { name: MILL });
     await page.getByText("1 buzón conectado", { exact: true }).waitFor();
     await box.press("Space");
-    await page.getByText(`Hay 1 buzón conectado con ${MILL}. Se desconectará y OikSys borrará su clave.`).waitFor();
+    await page.getByText(`Hay 1 buzón conectado con ${MILL}. Se desconectará y OikSys borrará su clave y lo que su agente ha preparado.`).waitFor();
     await picture("ends");
     assert.ok(await box.isChecked(), "nothing has changed yet");
     await page.getByRole("button", { name: "Cancelar" }).press("Enter");
