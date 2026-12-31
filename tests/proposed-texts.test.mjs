@@ -234,9 +234,9 @@ test("the words that nobody decided about go by themselves, when nobody comes an
   assert.deepEqual(await beat(), [waits, waits], "not one day before");
   f.clock.now += 2 * DAY;
   assert.deepEqual(await beat(), [gone, waits]);
-  // Somebody is writing that one: it is left for the next time, and nobody waits for anybody.
+  // Somebody is writing that one: it is left for the next time, and nobody waits for anybody. PGlite has one connection, and there each one would wait for the other.
   f.clock.now += 30 * DAY;
-  await f.db.tx(async tx => {
+  if (process.env.OIKSYS_TEST_PG_URL) await f.db.tx(async tx => {
     await tx.query("SELECT 1 FROM oiksys_proposed_texts WHERE outcome IS NULL FOR UPDATE");
     assert.deepEqual(await beat(), [gone, waits]);
   });
