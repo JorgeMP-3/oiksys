@@ -173,8 +173,7 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
     const cardNow = clients.answer("card"), figures = others.filter(({ id }) => id === "app:adverts" || dated.some(block => block.id === id));
     const writable = whole && !isCompany(one.name) && !clients.state().list.old && cardNow?.kind === "ready" && cardNow.writes && said?.kind === "ready" && said.writes;
     // Once opened here, a save updates the contact, notes and count in place until the person leaves this client.
-    // A missing task or appointment read can hide work. Show its warning and retry before deciding the client is empty.
-    const empty = writable && !clients.workReading() && !clients.workDown() && !said.texts.length && !said.deleted.length && others.length === figures.length &&
+    const empty = writable && !clients.workReading() && !said.texts.length && !said.deleted.length && others.length === figures.length &&
       (!now.lead || now.lead.row.source === "proposed") && ![now.others, now.arrived, now.pieces, now.tasks, now.next, now.last, now.off].some(rows => rows.length);
     const start = starting.seen(writable && (starting.here(one.id) || empty) ? one : null);
     const messages = lastSaid?.(one) ?? nothing;
@@ -185,8 +184,8 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
     </article>`;
     if (first) return article(html`
       <div class="ok-cl-main">${messages}
-        ${starting.main(start, said, app, figures.length ? html`<div class="ok-blocks">${dated.length ? period() : nothing}${repeat(figures, ({ id }) => id, block => blockOf(block, one))}</div>` : nothing)}
-        ${lacking(one, own)}${away(one)}
+        ${starting.main(start, said, app, lacking(one, own), figures.length ? html`<div class="ok-blocks">${dated.length ? period() : nothing}${repeat(figures, ({ id }) => id, block => blockOf(block, one))}</div>` : nothing)}
+        ${away(one)}
         ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
       </div>${reading(own)}
       <aside class="ok-cl-known" data-block="context" aria-labelledby="ok-b-context">${starting.notes(start, said)}</aside>

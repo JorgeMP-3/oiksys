@@ -499,7 +499,7 @@ for (const { name, wide, launch, context } of browsers()) {
     const firstLine = async (page, words) => {
       const line = page.locator(".ok-now", { hasText: words });
       await line.waitFor();
-      const box = await line.boundingBox(), first = await page.locator(".ok-cl-do > :not(.ok-now)").first().boundingBox();
+      const box = await line.boundingBox(), first = await page.locator(".ok-cl-do > :not(.ok-now), .ok-first-start h3").first().boundingBox();
       assert.ok(box.y >= 0 && (!first || box.y + box.height <= first.y + 1), `${words}: ${JSON.stringify(box)} over ${JSON.stringify(first)}`);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
       return line;
