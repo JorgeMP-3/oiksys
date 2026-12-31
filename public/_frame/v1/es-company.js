@@ -33,6 +33,6 @@ export default {
     invitation: "Cuando entra alguien nuevo", place: name => `Ya tienes sitio en ${name}`,
     who: name => `Te ha invitado ${name}`, today: hour => `Hoy a las ${hour}`,
     start: "Entra sin contraseña", unlock: "Tu ordenador te pedirá lo mismo que cuando lo enciendes.", open: "Abrir mi cuenta",
-    bar: "Arriba, en todas las páginas", reads: "Donde sale la palabra", mail: "En el correo de una invitación", sender: (who, company) => `${who}, de ${company}`, subject: name => `Ya puedes entrar en ${name}`,
+    bar: "Arriba, en todas las páginas", reads: "Donde sale la palabra", mail: "En el correo de una invitación", sender: (who, name) => `${who}, de ${name}`, subject: name => `Ya puedes entrar en ${name}`,
   },
 };
