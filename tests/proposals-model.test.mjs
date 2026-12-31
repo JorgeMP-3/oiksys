@@ -89,6 +89,12 @@ test("two answers to the same letter are told apart in the list by how they begi
   assert.deepEqual([toldOf(rows[0], true), toldOf(rows[0], false)], [{ says: "«El roscón lo cambiamos hoy.»", wrote }, { says: "", wrote }]);
 });
 
+test("a question of the provider of a mailbox is whole unless the server says that it is cut", () => {
+  const reply = { from: "marta@tejado.test", to: "ines@lumbre.test", received_at: "2026-12-30T12:20:00.000Z", check: "unknown", ready: true }, asked = { id: "q1", from: "Google", title: "¿Permitir?", text: "Una\nDos", choices: [{ id: "ALLOW_ONCE", label: "Permitir una vez", denies: false }] };
+  const cutOf = (more) => rowsOf(waiting({ operation: "mail.reply@1", subject: "Re: El cartel", parts: [{ client: null, things: 1, text: "Hola", reply, without: [], items: [item("Re: El cartel")], question: { ...asked, ...more } }] }))[0].list.parts[0].question.cut;
+  assert.deepEqual([cutOf({}), cutOf({ cut: true }), cutOf({ cut: "no" })], [false, true, false]);
+});
+
 test("the agent of whoever has a message is told the title and the line of its row, and of one that its person corrected only how it ended", () => {
   const cut = { ...begun, seen: undefined, state: "ended" }, ended = (outcome) => { const { parts: [part], ...one } = talk("El cartel está listo"); return { ...one, ...cut, parts: [{ ...part, state: "stopped", made: 0, outcome, reason: null }] }; };
   for (const [list, line, left] of [[talk("El cartel está listo"), "«El cartel está listo» · Canales", "Canales"], [ended(["unknown"]), "No se sabe si salió · «El cartel está listo» · Canales", "No se sabe si salió · Canales"], [ended(["none"]), "Sin enviar · «El cartel está listo» · Canales", "Sin enviar · Canales"]]) {

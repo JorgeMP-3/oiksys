@@ -203,6 +203,7 @@ export default catalogue({
   off: { label: (program) => `${program ?? "Programa"} desactivado para agentes`, note: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes. Queda pendiente hasta que caduque.` },
   // The provider of a mailbox asks its person before a letter of an agent leaves. What it asks, and the answers, come in its words.
   question: { label: (name) => `${name} te pregunta`, before: (name) => `Aún no se ha enviado. ${name} te pregunta antes.`, title: (name) => `${name} pregunta`,
+    cut: (name) => `La pregunta de ${name} es muy larga y aquí no está entera. Por eso no puedes permitirlo para siempre.`,
     said: (name, label) => `A ${name} le has respondido «${label}».`, how: "Si lo permites, saldrá una sola vez, tal como lo has aprobado. Si no respondes, caducará sin enviarse." },
   // The yes is already kept. For a few seconds nothing begins, and it can be taken back.
   held: "Has dicho que sí", soon: "Empieza dentro de un momento.", heldNote: "Aún no se ha tocado nada.", undo: "Deshacer",

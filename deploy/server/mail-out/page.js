@@ -78,7 +78,7 @@ async function comingBack() {
 }
 /** What a provider wants to ask its person before an agent reads this mailbox. `at`, where it is asked for; `first`, the one that has already been. */
 function asking(at, name, first = null) {
-  const box = el("div", { class: "mail-asks", role: "group", "aria-label": t.there.asks(name) }), later = () => button(t.there.later, () => paint(null), "is-quiet");
+  const box = el("div", { class: "mail-asks is-question", role: "group", "aria-label": t.there.asks(name) }), later = () => button(t.there.later, () => paint(null), "is-quiet");
   const answer = async (method, body) => {
     hold();
     const { said, wrong } = method === "GET" ? await read(API + at).then((all) => ({ said: all }), () => ({ wrong: {} })) : await change(API + at, method, body);
@@ -89,9 +89,9 @@ function asking(at, name, first = null) {
     box.querySelector("button").focus();
   };
   const paint = (one) => box.replaceChildren(...one === null ? [el("h2", { class: "ok-h2" }, t.there.asks(name)), el("p", {}, t.there.waits), el("div", { class: "mail-do" }, button(t.there.see, () => answer("GET"), "is-primary"))]
-    : !one.choices.length ? [el("h2", { class: "ok-h2" }, t.there.asks(name)), el("p", {}, t.there.each(name)), el("div", { class: "mail-do" }, later())]
+    : !one.choices.length && !one.cut ? [el("h2", { class: "ok-h2" }, t.there.asks(name)), el("p", {}, t.there.each(name)), el("div", { class: "mail-do" }, later())]
       // Its words are of the provider, as they came. A line that it wrote whole in bold is shown so, without the marks.
-      : [el("h2", { class: "ok-h2" }, one.title || t.there.asks(name)), ...one.text.split("\n").filter(Boolean).map((line) => { const bold = /^\*\*([^*]+)\*\*\s*$/.exec(line)?.[1]; return el("p", {}, bold ? el("b", {}, bold) : line); }), el("div", { class: "mail-do" }, one.choices.map((each, n) => button(each.label, () => answer("PUT", { question: one.id, choice: each.id }), n ? "" : "is-primary")), later())]);
+      : [...one.cut ? [el("p", { class: "ok-alert is-warn" }, t.there.cut(name))] : [], el("h2", { class: "ok-h2" }, one.title || t.there.asks(name)), ...one.text.split("\n").filter(Boolean).map((line) => { const bold = /^\*\*([^*]+)\*\*\s*$/.exec(line)?.[1]; return el("p", {}, bold ? el("b", {}, bold) : line); }), el("div", { class: "mail-do" }, one.choices.map((each, n) => button(each.label, () => answer("PUT", { question: one.id, choice: each.id }), n ? "" : "is-primary")), later())]);
   paint(first);
   return box;
 }
