@@ -257,6 +257,8 @@
 @container adp-open (max-width: 36rem) { .adp-two { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── A large window ─────────────────────────────────────────────────────── */
+/* Of somebody from outside there is little to say, and it does not cross the whole window. */
+@container adp-open (min-width: 60rem) { .adp-below:has(> section + section) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0 3.5rem; } }
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
   .is-admin[data-view="people"] { --adp-right: 51.25rem; --adp-pad: 4rem; }
   .is-admin[data-view="people"] > .ok-list-area { --adp-pad: 3.5625rem; padding-top: 1.5rem; }
