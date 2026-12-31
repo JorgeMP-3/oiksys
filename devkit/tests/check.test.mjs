@@ -44,7 +44,9 @@ test("the client dashboard passes", async () => {
 
 test("too many permissions, too few, or a capability that does not exist", async () => {
   copyExample();
-  editManifest((m) => ({ ...m, permisos: ["anuncios:leer", "plane:leer"] }));
+  editManifest((m) => ({ ...m, permisos: ["anuncios:leer"] }));
+  assert.match((await errorsOf(dir)).manifest, /exactamente \[\]/);
+  editManifest((m) => ({ ...m, permisos: [], capacidades: [{ id: "bff.clientes", version: "1" }] }));
   assert.match((await errorsOf(dir)).manifest, /exactamente \["anuncios:leer"\]/);
   editManifest((m) => ({ ...m, permisos: ["anuncios:leer"], capacidades: [...m.capacidades, { id: "crm.contactos", version: "1" }] }));
   assert.match((await errorsOf(dir)).manifest, /crm\.contactos» no está en el catálogo/);
