@@ -58,7 +58,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
   open("Administración: without the names of the clients, a permission says how many they are, and not their references", "/equipo/?rol=admin&equipo=ok", async ({ page }) => {
     await silence(page, ["/api/admin/client-registry"]);
     await page.locator(".adm-row .ok-row-main", { hasText: "Bea Ejemplo" }).click();
-    await page.locator(".adp-side li", { hasText: "Solo de 3 clientes" }).first().waitFor();
+    await page.locator(".adp-its", { hasText: "No se ha podido leer la lista de clientes. Bea ve tres." }).waitFor();
     assert.doesNotMatch(await page.locator("[data-ok-admin]").innerText(), /cl_/);
   });
 

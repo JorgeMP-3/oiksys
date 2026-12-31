@@ -69,7 +69,12 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
 
   open("the role of somebody without access can be changed before letting them in again", TEAM, ROWS, async ({ page }) => {
     await row(page, "Iván Soto").getByRole("link").click();
-    await page.locator(".adp-side").getByRole("button", { name: "Más" }).click();
+    // A menu closes when what is around it moves: it is pressed once it is in sight and everything has been read.
+    const more = page.locator(".adp-side").getByRole("button", { name: "Más" });
+    await page.waitForLoadState("networkidle");
+    await more.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(200);
+    await more.click();
     await page.getByText("Cambiar puesto", { exact: true }).waitFor();
   });
 

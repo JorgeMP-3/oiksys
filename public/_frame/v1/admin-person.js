@@ -108,9 +108,11 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
         ${admin.locked(one) || !row.manage ? nothing : html`${button({ label: P.gone.look, about: title, disabled: off, click: () => d.look({ action: "project", id: row.id }) })}${row.failed ? button({ label: P.gone.seen, about: title, disabled: off, click: () => d.hold({ key: row.id, title, job: { action: "confirm", id: row.id, checked: row.checked } }) }) : nothing}`}` : nothing}
         ${may ? button({ label: C.back, about: each.name, disabled: Boolean(form?.saving), click: () => askClient(one, each, false, true) }) : nothing}</div></li>`;
   }
+  /** Without the names it is known how many they are: that comes with the permission. */
+  const held = (one) => { const value = listOf(state().permits, one); return value === "*" ? value : value.length; };
   function itsClients(one, list) {
     const { clients, has } = state(), may = admin.may(one).permit, form = quietly(one), first = firstOf(one), open = d.projects(one), closed = d.closed(one), key = d.ownKey();
-    if (!list) return has.clients !== "ready" && !one.guest && !one.unknown && !one.waiting ? html`<section class="adp-its">${problemLine(C.unread, html`<button type="button" @click=${admin.start}>${T.retry}</button>`)}</section>` : nothing;
+    if (!list) return has.clients !== "ready" && !one.guest && !one.unknown && !one.waiting ? html`<section class="adp-its">${problemLine(`${C.unread}${one.mine ? "" : ` ${C.still(first, held(one))}`}`, html`<button type="button" @click=${admin.start}>${T.retry}</button>`)}</section>` : nothing;
     const taken = list.lacks.filter((each) => takenAt(one, each)), rows = new Map(open.filter((row) => row.name).map((row) => [row.client, row])), bands = [...(taken.length <= BANDS ? taken : []), ...list.lacks.filter((each) => rows.has(each.id) && !(taken.length <= BANDS && taken.includes(each)))], rest = list.lacks.filter((each) => !bands.includes(each));
     // Of a client that whoever looks does not have, its name is not theirs to know.
     const hidden = open.filter((row) => !row.name || !clients.some(({ id }) => id === row.client)), asked = form?.client ? form : null;
@@ -164,7 +166,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
   const empty = (one) => clientsOf(one)?.value.length === 0;
   function opens(one, thing) {
     const lines = linesOf(one, thing), open = lines.some((line) => line.on), agent = thing.id === "mcp", first = firstOf(one), may = !admin.locked(one) && (admin.may(one).permit || one.status === "out"), here = adjusting?.id === one.id && adjusting.thing === thing.id;
-    const title = agent ? (one.mine ? O.yourAgent : O.agent) : thing.label, usual = lines.filter((line) => line.on && some(line.role)), apart = lines.filter((line) => line.invalid || line.on !== some(line.role)), part = usual.find((line) => line.value !== "*" && !line.same);
+    const title = agent ? (one.mine ? O.yourAgent : O.agent) : thing.label, usual = lines.filter((line) => line.on && some(line.role)), apart = lines.filter((line) => line.invalid || line.on !== some(line.role)), list = listOf(state().permits, one), part = usual.find((line) => line.value !== "*" && (!line.same || !same(line.value, list)));
     const gone = thing.tool && thing.state !== "published" ? A.permits.gone[thing.state] ?? A.permits.gone.unpublished : "";
     return html`<li data-key=${thing.id} ?data-open=${here}>${agent ? agentMark(one) : mark(thing.id, title)}<span><b>${title}</b>
         ${!open ? html`<small>${agent ? O.noAgent : one.mine ? O.noOwn : O.no}</small>` : agent ? html`<small>${one.mine ? O.readsYou : O.reads(first)}</small>` : usual.length ? html`<small>${sentence(usual.map((line) => actionName(one, thing, line.action)))}</small>` : nothing}
