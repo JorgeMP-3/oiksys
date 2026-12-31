@@ -10,6 +10,7 @@ incus exec "$box" --env TRIAL_URL="$address" -- bash -ec '
   cd /srv/app
   for f in *.mjs; do node --check "$f"; done
   systemctl disable --now ask-a-page-browser
+  systemctl reset-failed ask-a-page-browser
   install -m644 page-door.service /etc/systemd/system/
   mkdir -p /etc/systemd/system/{ask-a-page,page-door}.service.d
   printf "[Service]\nEnvironment=PLACE_ADDRESS=%s\n" "$TRIAL_URL" > /etc/systemd/system/page-door.service.d/address.conf
@@ -19,4 +20,12 @@ incus exec "$box" --env TRIAL_URL="$address" -- bash -ec '
   systemctl enable page-door
   systemctl restart ask-a-page page-door
 '
-echo "$address/mcp"
+for _ in $(seq 40); do
+  if curl -sf "$address/mcp" -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"ping"}' >/dev/null; then
+    echo "$address/mcp"
+    exit 0
+  fi
+  sleep 0.5
+done
+incus exec "$box" -- journalctl -u page-door -n 12 --no-pager
+exit 1
