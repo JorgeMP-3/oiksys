@@ -34,7 +34,7 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
   }
   const mark = (state, look) => html`<label class="ok-first-logo">${logo(look, "l")}<u>${look.logo ? F.replace : F.logo}</u>
     <input type="file" accept="image/*" ?disabled=${state.reading || card.form()?.saving} @change=${event => picture(event, state)}></label>`;
-  function contact({ client: { id }, sharing }) {
+  function contact({ client: { id }, sharing }, contacts) {
     const current = card.form(), inline = current?.inline && current.client === id && current.kind === "contact";
     const fields = inline ? current.fields : card.draft(id, "contact")?.fields ?? {}, made = momentOf(sharing?.made, Date.now(), data.time_zone);
     const start = () => { if (!inline) card.open(id, "contact", null, true); };
@@ -47,9 +47,9 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
       start();
       card.save();
     };
-    return html`<form class="ok-first-call" data-ok-kept @submit=${save}><b>${F.call}</b>
+    return html`${contacts ?? html`<form class="ok-first-call" data-ok-kept @submit=${save}><b>${F.call}</b>
       ${field("name", F.name)}${field("role", F.role)}${field("phone", F.phone)}${fields.email ? field("email", C.contact.email) : nothing}
-      ${button({ label: F.save, type: "submit", disabled: current?.saving })}</form>
+      ${button({ label: F.save, type: "submit", disabled: current?.saving })}</form>`}
       ${made ? html`<p class="ok-first-date">${F.made(made)}</p>` : nothing}`;
   }
 
@@ -74,22 +74,21 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
       ${problem ? known.why(own) : nothing}
     </form>`;
   }
-  function notes(state) {
+  function notes(state, said) {
     const { id } = state.client, own = context.noted(id);
     const cue = title => {
       if (!own?.title || (!own.text && F.cues.includes(own.title))) context.note(id, { title });
       document.querySelector(".ok-first-quick textarea")?.focus();
     };
-    const missing = offered.missing(id);
+    if (said.texts.length) return known.column(said, id, nothing, write(state, false));
     return html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>
       <div class="ok-first-cues"><p>${F.empty}</p>${F.cues.map(title => html`<button type="button" @click=${() => cue(title)}>${title}</button>`)}</div>
-      ${asked.talks(id)}${asked.own(id)}<div class="ok-known-do">${asked.button(id)}</div>${asked.alone(id)}
-      ${missing === nothing ? nothing : html`<details><summary>${P.missing.title}</summary>${missing}</details>`}
+      ${asked.talks(id)}${asked.own(id)}<div class="ok-known-do">${asked.button(id)}</div>
       ${known.agentLine(id, false)}</div>${write(state, false)}`;
   }
 
   const agent = () => agentFace(people.of(data.person), "l");
-  function lead(state) {
+  function lead(state, count) {
     const { client: { name, id }, agent: connected } = state, prompt = F.prompt(name), waiting = proposed.of(id).waiting?.length;
     const copy = async () => {
       try { await navigator.clipboard.writeText(prompt); state.copied = true; } catch { state.copied = false; }
@@ -112,7 +111,7 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
     const mine = !has || state.manual;
     if (waiting) return html`<section class="ok-first-start is-proposed"><div><h3>${P.title(waiting)}</h3>
       <p class="ok-first-hint">${agent()}${F.proposals}</p>${button({ label: F.open, click: offered.review })}</div></section>`;
-    return html`<section class="ok-first-start"><div><h3>${F.title}</h3>
+    return html`<section class="ok-first-start"><div><h3>${count ? F.count(count) : F.title}</h3>
       ${!connected ? loading() : mine ? html`${write(state, true)}
         ${has ? html`<p class="ok-first-hint"><button type="button" @click=${() => { state.manual = false; draw(); }}>${F.agent}</button></p>`
           : connected.connects ? html`<p class="ok-first-hint">${icon("agent")}<span>${F.easier} <a href=${PAGES.perfil + "?ver=agente"}>${F.connect}</a></span></p>` : nothing}`
@@ -161,5 +160,6 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
     else if (tasks || root) first.push(link(tasks, tasks?.href ?? root, [F.tasks, F.plane], !tasks));
     return first.length || figures !== nothing ? html`<section class="ok-cl-part ok-first-work"><h3 class="ok-cl-h">${F.work}</h3><div class="ok-first-apps">${first}</div>${figures}</section>` : nothing;
   }
-  return { seen: first.seen, mark, contact, notes, notice, main: (state, app, figures) => html`${lead(state)}${readers(state)}${work(state, app, figures)}` };
+  return { seen: first.seen, here: id => first.current()?.client.id === id, mark, contact, notes, notice,
+    main: (state, said, app, figures) => html`${lead(state, said.texts.length)}${readers(state)}${work(state, app, figures)}` };
 }

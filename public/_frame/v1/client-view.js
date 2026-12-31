@@ -58,13 +58,14 @@ export function clientView({ clients, starting, data, blocks, known, readerAdmin
     const looks = own ? { name: one.name, logo: own.logo, colour: own.colour } : one, few = some("people", contacts, PEOPLE), line = own?.line;
     const company = isCompany(one.name), moreLabel = company ? T.office.more : T.acts.more;
     const mark = company && !looks.logo && companyLogo ? { name: one.name, logo: { src: companyLogo, width: 84, height: 84, on: "any" } } : looks;
+    const contactsOf = () => html`<ul class="ok-cl-people">${repeat(few, ({ id }) => id, (each, n) => person(each, !n, writes))}</ul>${rest("people", contacts, PEOPLE, T.lead.rest)}`;
     const doing = [...(writes ? [{ id: "card", label: T.acts.card, run: () => card.open(one.id, "card") }, ...company ? [] : [{ id: "contact", label: T.acts.contact, run: () => card.open(one.id, "contact") }]] : []), ...acts(one)];
     return html`<aside class="ok-cl-who" aria-label=${company ? one.name : T.who}>
       <div class="ok-cl-top">${start ? starting.mark(start, mark) : logo(mark, "l")}${menu({ title: moreLabel, items: doing, trigger: { label: moreLabel, icon: "dots", only: true, variant: "quiet" } })}</div>
       <h2 class="ok-cl-name" id="ok-client-title" tabindex="-1" ${vars({ "--n": longest(one.name).toFixed(2) })}>${one.name}${refOf(one.id, true)}</h2>
       ${line || company ? html`<p class="ok-cl-line">${line || T.office.line}</p>` : nothing}
       ${answer?.kind === "down" ? problemLine(company ? T.office.down : T.down, html`<button type="button" @click=${() => clients.retry("card")}>${W.retry}</button>`) : nothing}
-      ${deciding ? offered.list(one.id) : start ? starting.contact(start) : html`${company ? (offered.wholeTeam(one.id) && clients.answer("context")?.kind === "ready" ? html`<p class="ok-office-team">${T.office.team}</p>` : nothing) : contacts.length ? html`<ul class="ok-cl-people">${repeat(few, ({ id }) => id, (each, n) => person(each, !n, writes))}</ul>${rest("people", contacts, PEOPLE, T.lead.rest)}`
+      ${deciding ? offered.list(one.id) : start ? starting.contact(start, contacts.length ? contactsOf() : null) : html`${company ? (offered.wholeTeam(one.id) && clients.answer("context")?.kind === "ready" ? html`<p class="ok-office-team">${T.office.team}</p>` : nothing) : contacts.length ? contactsOf()
         : ready ? html`<div class="ok-cl-none"><p>${T.empty.contacts}</p>${writes ? button({ label: T.empty.contact, click: () => card.open(one.id, "contact") }) : nothing}</div>` : nothing}
       ${readersView({ clients, data, people, asking: readerAdmin, questionsForReaders, one, blocks: ownOf(one), wholeTeam: company && offered.wholeTeam(one.id) })}
       ${page.next.length || page.off.length || page.last.length ? html`<ul class="ok-cl-next" aria-label=${T.next.name}>${page.next.slice(0, FEW).map((next) => html`<li><a href=${next.href}><b ?data-late=${next.late}>${company && /^\p{L}{3}$/u.test(next.when) ? `${next.when} ${Number(next.due.slice(-2))}` : next.when}</b><span>${next.said}${didLine(next)}</span></a></li>`)}
@@ -162,20 +163,21 @@ export function clientView({ clients, starting, data, blocks, known, readerAdmin
     // What an application says only in words, and the figures of some days.
     const others = own.filter(({ id }) => { const answer = clients.answer(id); return !["context", "reads", "card"].includes(id) && !["omit", "link"].includes(answer?.kind) && !answer?.work && answer; }), dated = others.filter(({ id }) => ["ads", "attention", "crm"].includes(id));
     const sees = context && !["omit", "link"].includes(said?.kind), unclear = clients.workUnclear(one), tell = clients.workMore(), deciding = Boolean(context) && offered.deciding(one.id);
-    if (isCompany(one.name) && !deciding) return officePage(one, own, now, said, whole);
+    if (isCompany(one.name) && !deciding) { starting.seen(null); return officePage(one, own, now, said, whole); }
     // A figures block (including the example agency's sample spend) comes even with a newly registered client.
     const cardNow = clients.answer("card"), figures = others.filter(({ id }) => id === "app:adverts" || dated.some(block => block.id === id));
-    const start = starting.seen(whole && !deciding && !isCompany(one.name) && !clients.state().list.old &&
-      cardNow?.kind === "ready" && cardNow.writes && !cardNow.contacts.length && said?.kind === "ready" && said.writes && !said.texts.length &&
-      !said.deleted.length && others.length === figures.length && (!now.lead || now.lead.row.source === "proposed") &&
-      ![now.others, now.arrived, now.pieces, now.tasks, now.next, now.last, now.off].some(rows => rows.length) ? one : null);
-    if (start) return html`<article class="ok-cl ok-first" aria-labelledby="ok-client-title" data-known>
+    const writable = whole && !isCompany(one.name) && !clients.state().list.old && cardNow?.kind === "ready" && cardNow.writes && said?.kind === "ready" && said.writes;
+    // Once opened here, a save updates the contact, notes and count in place until the person leaves this client.
+    const empty = writable && !said.texts.length && !said.deleted.length && others.length === figures.length &&
+      (!now.lead || now.lead.row.source === "proposed") && ![now.others, now.arrived, now.pieces, now.tasks, now.next, now.last, now.off].some(rows => rows.length);
+    const start = starting.seen(writable && (starting.here(one.id) || empty) ? one : null);
+    if (start && !deciding) return html`<article class="ok-cl ok-first" aria-labelledby="ok-client-title" data-known>
       ${who(one, now, false, start)}
-      <div class="ok-cl-main">${starting.main(start, app, figures.length ? html`<div class="ok-blocks">${dated.length ? period() : nothing}${repeat(figures, ({ id }) => id, block => blockOf(block, one))}</div>` : nothing)}
+      <div class="ok-cl-main">${starting.main(start, said, app, figures.length ? html`<div class="ok-blocks">${dated.length ? period() : nothing}${repeat(figures, ({ id }) => id, block => blockOf(block, one))}</div>` : nothing)}
         ${lacking(one, own)}${away(one)}
         ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
       </div>${reading(own)}
-      <aside class="ok-cl-known" data-block="context" aria-labelledby="ok-b-context">${starting.notes(start)}</aside>
+      <aside class="ok-cl-known" data-block="context" aria-labelledby="ok-b-context">${starting.notes(start, said)}</aside>
     </article>`;
     // What is known and every application have said no: they see who the client is, and nothing more. An empty client is another thing,
     // and so are something that could not be read and Tareas, which has no block that says no: whoever has it may see their tasks here.

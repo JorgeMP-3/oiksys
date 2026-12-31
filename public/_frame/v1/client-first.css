@@ -56,9 +56,6 @@
 .ok-work .ok-first-cues button { display: block; width: 100%; padding: 0.9375rem 0; border: 0; border-top: 1px solid var(--ok-line); color: inherit; background: none; text-align: left; font: 700 1.15625rem / 1.3 var(--ok-font); cursor: pointer; }
 .ok-first-cues button:last-child { border-bottom: 1px solid var(--ok-line); }
 .ok-first-cues button:hover { text-decoration: underline; text-underline-offset: 0.25rem; }
-.ok-first details { margin-top: 1rem; }
-.ok-first summary { cursor: pointer; }
-.ok-first summary + .ok-pt-lacks > h4 { display: none; }
 
 /* The first note also fits in a single line, at the foot of what is known. */
 .ok-first-quick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; padding: 0.625rem 0.875rem 0.625rem 1.75rem; border-top: 1px solid var(--ok-line); background: var(--first-field); }

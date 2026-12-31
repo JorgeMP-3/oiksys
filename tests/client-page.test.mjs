@@ -267,7 +267,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await page.getByText(/^(Cambiar logo|Añadir a alguien|Cambiar nombre|Archivar)/).count(), 0);
   });
 
-  open("the new client keeps the first drafts and goes to the ordinary page after the first save", "dueno", async ({ page, api, named, origin, writes, calm }) => {
+  open("the new client keeps both drafts and all first steps in place until the next visit after a note", "dueno", async ({ page, api, named, origin, writes, calm }) => {
     const { id } = (await api("/api/admin/client-registry", "POST", { name: "Café de la Plazuela" })).body;
     const at = "/api/bff/v1/clients/" + id;
     await page.goto(origin + "/next/clientes/?cliente=" + id + "#sin-agente");
@@ -292,16 +292,28 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await page.reload();
     assert.equal(await write.locator("textarea").inputValue(), "Antes de las diez.");
     assert.equal(await call.getByLabel("Su nombre").inputValue(), "María Olmo");
+    await named("Guardar", call).dblclick();
+    await start.locator(".ok-cl-person").getByText("María Olmo").waitFor();
+    assert.equal(await write.locator("textarea").inputValue(), "Antes de las diez.");
+    await page.reload();
+    await start.locator(".ok-cl-person").getByText("María Olmo").waitFor();
     await named("Guardar", write).dblclick();
     const saved = page.locator(".ok-known");
     await saved.getByText("Antes de las diez.").waitFor();
     assert.equal(await saved.locator("h4").innerText(), "Cuándo llamar");
     assert.equal((await api(at + "/context")).body.texts[0].confirmed, null);
     await saved.getByRole("button", { name: /Confirmar/ }).waitFor();
+    await start.getByText("Ya sabemos una cosa de ellos").waitFor();
+    assert.equal(await start.locator(".ok-first-cues").count(), 0);
+    await quick.locator("textarea").fill("Cobran el día veinte.");
+    await calm();
+    await named("Guardar", quick).click();
+    await start.getByText("Ya sabemos dos cosas de ellos").waitFor();
+    assert.equal((await saved.allInnerTexts()).join(" ").split("Cobran el día veinte.").length - 1, 1);
+    await page.reload();
+    await saved.getByText("Antes de las diez.").waitFor();
     assert.equal(await start.count(), 0);
-    await named("Más de este cliente").click();
-    await page.getByRole(wide ? "menuitem" : "button", { name: "Añadir a alguien", exact: true }).click();
-    assert.equal(await page.locator(".ok-ask").getByLabel("Nombre", { exact: true }).inputValue(), "María Olmo");
+    await page.locator(".ok-cl-person").getByText("María Olmo").waitFor();
   });
 
   open("whoever may see only who the client is reads it once, and who gives the rest; a client with nothing yet says another thing", "dueno", async ({ page, go, api, as }) => {

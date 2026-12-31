@@ -2,6 +2,7 @@
 const names = new Intl.ListFormat("es", { type: "conjunction" });
 export default {
   title: "Todavía no sabemos nada de ellos",
+  count: n => n === 1 ? "Ya sabemos una cosa de ellos" : `Ya sabemos ${["", "", "dos", "tres", "cuatro", "cinco"][n] ?? n} cosas de ellos`,
   call: "¿A quién llamamos allí?", name: "Su nombre", role: "Qué hace allí", phone: "Su teléfono", save: "Guardar", saved: "Guardado. Lo lee quien ve lo que sabemos de ellos.",
   made: when => `Lo has creado ${when}`, logo: "Poner su logo", replace: "Cambiar su logo",
   starts: "Tu agente puede empezar por ti", give: "Dale una conversación con ellos: un correo, un chat o tus notas.",

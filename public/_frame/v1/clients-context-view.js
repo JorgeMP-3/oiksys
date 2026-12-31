@@ -128,7 +128,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     </form>`;
   }
 
-  function column(answer, client, extra = nothing) {
+  function column(answer, client, extra = nothing, firstWriter = null) {
     link = new URLSearchParams(location.search);
     const top = html`<h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>`;
     if (answer.kind === "denied") return html`<div class="ok-cl-scroll">${top}${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}</div>`;
@@ -143,8 +143,8 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     const after = html`${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
       ${asked.own(client)}
       ${asks && !(office && words.length && !shown.length) ? html`<div class="ok-known-do">${asks}</div>` : nothing}
-      ${asked.alone(client)}
-      ${offered.missing(client)}
+      ${firstWriter ? nothing : asked.alone(client)}
+      ${firstWriter ? nothing : offered.missing(client)}
       ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}
       ${agentLine(client, texts.length > 0)}`;
     if (office) {
@@ -175,7 +175,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
       ${words.length && !shown.length ? html`<p class="ok-cl-nothing" role="status">${C.known.none(find.words.trim())}${writes ? " " + C.known.write : ""}</p>` : nothing}
       ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
       ${after}</div>
-    ${writes ? writing(client, first) : nothing}`;
+    ${writes ? firstWriter ?? writing(client, first) : nothing}`;
   }
 
   // ── The questions ──
