@@ -50,14 +50,14 @@ export default catalogue({
   notFound: {
     title: "No encontrado · {marca}",
     heading: "Esta página no existe",
-    text: ["La dirección no lleva a ninguna página de {marca}: puede estar mal escrita o ser de algo que ya no está.", "Vuelve a Inicio y entra desde el menú."],
+    text: ["La dirección no lleva a ninguna página de {marca}: puede estar mal escrita o ser de algo que ya no está.", "Vuelve a Inicio."],
     home: "Ir a Inicio",
   },
   // A page of the portal, and not of a module, that the person's permissions do not reach.
   noAccess: {
     title: "Sin acceso · {marca}",
     heading: "No tienes permiso para entrar aquí",
-    text: ["Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú."],
+    text: ["Los permisos los da quien administra {marca}. Pídeselo y vuelve a Inicio."],
     home: "Volver a Inicio",
   },
   menuGuide: (modules, size, admin) => ({
