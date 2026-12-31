@@ -16,8 +16,9 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     const read = async () => (await api("/api/admin/permisos")).body, listOf = async (id) => (await read()).exceptions[id]?.clientes?.leer ?? null;
     const clients = (await api("/api/admin/client-registry")).body.clients, id = (label) => clients.find((one) => one.name === label).id;
     const people = (await company.db.query("SELECT user_id AS id, name FROM identities")), who = (label) => people.find((one) => one.name === label).id, NORA = who(sample.people.nora), BEA = who(sample.people.bea);
-    // Nobody of the team sees any client, except Hugo, one, and Bea, another.
-    const now = await read(), own = (user_id, list) => ({ kind: "persona", user_id, app: "clientes", action: "leer", clients: list }), others = Object.keys(now.exceptions).filter((one) => now.exceptions[one].clientes && ![HUGO, BEA, NORA].includes(one));
+    const ME = (await api("/auth/session")).body.user.id;
+    // Nobody of the team sees any client, except Hugo, one, and Bea, another. Whoever looks administers and sees all of them.
+    const now = await read(), own = (user_id, list) => ({ kind: "persona", user_id, app: "clientes", action: "leer", clients: list }), others = Object.keys(now.exceptions).filter((one) => now.exceptions[one].clientes && ![ME, HUGO, BEA, NORA].includes(one));
     const wrote = await api("/api/admin/permisos", "PUT", { version: now.version, changes: [{ kind: "rol", role: "member", app: "clientes", action: "leer", clients: [] }, own(HUGO, [id(CAFE)]), own(BEA, [id(BOOKS)]), own(NORA, []), ...others.map((one) => own(one, []))] });
     assert.equal(wrote.status, 200, JSON.stringify(wrote.body));
     const alone = page.locator(".adp-alone"), face = (label) => alone.getByRole("button", { name: label.split(" ")[0], exact: true }), done = page.locator(".ok-done"), given = () => writes.filter((one) => one === "/api/admin/permisos").length;
