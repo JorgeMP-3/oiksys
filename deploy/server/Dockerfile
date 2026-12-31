@@ -70,6 +70,7 @@ COPY devkit/ui devkit/ui
 COPY devkit/server devkit/server
 COPY devkit/templates/light-tool/index.html devkit/templates/light-tool/oiksys-modulo.json devkit/templates/light-tool/tsconfig.json devkit/templates/light-tool/package.json draft/
 COPY devkit/templates/light-tool/src/main.tsx devkit/templates/light-tool/src/index.css draft/src/
+COPY deploy/rebuild/draft draft/src
 RUN node --input-type=module -e 'import { prepare } from "./devkit/bin/prepare.mjs"; prepare("draft")' && \
     echo '@page { size: A4 portrait; margin: 10mm; } @media print { html, body, .ox-app, .ox-main { background: none; min-height: 0; } }' >> draft/src/index.css
 

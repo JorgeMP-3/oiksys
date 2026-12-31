@@ -4,7 +4,7 @@ import { cp, writeFile } from "node:fs/promises";
 import ts from "typescript";
 
 const files = ["App.tsx", "es.ts", "logic.ts", "data.ts"];
-const imports = ["react", "@oiksys/ui", "@oiksys/client", "lucide-react", "./es", "./logic", "./data"];
+const imports = ["react", "@oiksys/ui", "@oiksys/client", "lucide-react", "./es", "./logic", "./data", "./page"];
 const why = message => { throw new Error(message); };
 
 function inspect(file, text) {

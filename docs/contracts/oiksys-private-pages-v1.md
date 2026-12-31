@@ -76,6 +76,13 @@ the compiled stylesheet before returning either bundle. The whole job has a 60 C
 when the cgroup counter is available, with a four-minute wall deadline even without it.
 The compiler cannot establish that arbitrary browser code terminates.
 
+The template also has `./page`, the parts that carry the look of a page ([`deploy/rebuild/draft/`](../../deploy/rebuild/draft/page.tsx)):
+`Page`, `Action`, `Choice`, `Rows`, `Row`, `Groups`, `Group`, `Big`, `Sheets` and `Fit`. The agent imports them, never
+sends them, and `read_page` does not return them. `Sheets` draws A4 paper at its real proportions in both themes, and only
+that is printed. The parts stay out of `@oiksys/ui` because a tool handed in is rebuilt with the copy of the kit that it
+carries, and one more file there would change its stylesheet. A page that does not import `./page` compiles as before. A
+revision keeps the parts it was compiled with. What `page_guide` says about them is all that an agent knows of the look.
+
 Only the author's signed-in browser may open `/m/~draft-<id>/`. The two options are
 `?como=vera` (default) and `?como=leo`. The portal uses the [existing box](oiksys-caja-v1.md),
 including its guard, opaque sandbox and printing controls. The inner document and print sheet
