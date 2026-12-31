@@ -145,7 +145,7 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       const can = await drawn(person, signal);
       if (path === "inicio") return [200, visits.home({ reads, can })];
       if (path !== "lista") throw new Refused(405, "method_not_allowed");
-      const item = ask.has("item") ? visits.find(ask.get("item")) : ask.has("client") ? visits.ofClient(ask.get("client")) : null, seen = item && reads.has(item.client) ? item : null;
+      const item = ask.has("item") ? visits.find(ask.get("item")) ?? visits.cancelledOne(ask.get("item")) : ask.has("client") ? visits.ofClient(ask.get("client")) : null, seen = item && reads.has(item.client) ? item : null;
       return [200, { ...visits.list({ from: seen?.date ?? ask.get("desde") ?? visits.today(), days: Number(ask.get("dias") ?? 7), reads, can, person }), item: seen?.id ?? null, editable: [...can.edit].filter((id) => reads.has(id)), waiting }];
     }
     if (req.method !== "POST" || ["cliente", "buscar"].includes(path)) throw new Refused(405, "method_not_allowed");
@@ -158,7 +158,7 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     const visit = visits.find(body.id);
     if (!visit || !reads.has(visit.client)) throw new Refused(404, "not_found");
     await must(person, path === "inicio" ? "llegada" : "editar", visit.client, signal);
-    return [200, path === "inicio" ? visits.arrive(body, person) : path === "mover" ? visits.move(body) : visits.cancel(body)];
+    return [200, path === "inicio" ? visits.arrive(body, person) : path === "mover" ? visits.move(body, person) : visits.cancel(body, person)];
   }
 
   return async (req, res) => {

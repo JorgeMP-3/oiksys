@@ -157,6 +157,44 @@ test("from the page of a client the next appointment is opened, or the last one 
   assert.equal(app.ofClient("cl_a").id, id(4));
 });
 
+test("who moved or cancelled one, and when, is read by whoever sees its client, and by nobody else", () => {
+  let clock = new Date(2026, 11, 28, 10, 20);
+  const db = new DatabaseSync(":memory:"), app = book(db, { retention: 30, day: (on = clock) => localDay(on), now: () => clock.getTime() }), only = (client) => new Set([client]);
+  const seen = (reads) => { const { items, cancelled } = app.list({ from: TODAY, days: 14, reads, can, person: ana }); return [items.map(({ id, moved }) => [id, moved]), cancelled]; };
+  for (const [n, client, reason] of [[1, "cl_a", "Clase"], [2, "cl_a", "Escaparate"], [3, "cl_b", "Ensayo"]]) app.make({ id: id(n), client, date: "2026-12-30", time: "17:00", reason }, ana);
+  assert.deepEqual(seen(all), [[[id(1), null], [id(2), null], [id(3), null]], []]);
+  app.move({ id: id(1), revision: 0, date: "2026-12-31", time: "18:00" }, bea);
+  clock = new Date(2026, 11, 29, 9, 5);
+  // The same press again, whose answer was lost: it is still the first one.
+  app.move({ id: id(1), revision: 0, date: "2026-12-31", time: "18:00" }, ana);
+  app.cancel({ id: id(2), revision: 0 }, bea);
+  assert.throws(() => app.cancel({ id: id(2), revision: 0 }, ana), refused(404));
+  const gone = { id: id(2), client: "cl_a", date: "2026-12-30", time: "17:00", reason: "Escaparate", cancelled: { by: bea, date: "2026-12-29", time: "09:05" } };
+  assert.deepEqual(seen(only("cl_a")), [[[id(1), { by: bea, date: "2026-12-28", time: "10:20" }]], [gone]]);
+  assert.deepEqual(seen(only("cl_b")), [[[id(3), null]], []]);
+  assert.deepEqual(app.cancelledOne(id(2)), { id: id(2), client: "cl_a", date: "2026-12-30" });
+  // In the page of the client, in words and as the portal draws it, until its hour has passed.
+  const last = (did, at) => ({ last: { person: { id: bea }, did, at: at.toISOString() } });
+  const record = app.record("cl_a");
+  assert.deepEqual(record.items, [{ label: "Anulada", text: "30 dic · 17:00 · Escaparate" }, { label: "Próxima cita", text: "31 dic · 18:00 · Clase" }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(record.work)), [
+    { id: id(1), title: "18:00 · Clase", due: "2026-12-31", time: "18:00", person: { id: ana }, state: "Próxima cita", ...last("La movió", new Date(2026, 11, 28, 10, 20)) },
+    { id: id(2), title: "17:00 · Escaparate", due: "2026-12-30", time: "17:00", state: "Anulada", done: true, ...last("La anuló", new Date(2026, 11, 29, 9, 5)) }]);
+  assert.deepEqual(app.record("cl_b").work.map(({ state }) => state), ["Próxima cita"]);
+  clock = new Date(2026, 11, 30, 17, 0);
+  // Inicio, and the agent of a person with it, get neither what was cancelled nor who changed anything.
+  const today = () => app.home({ reads: all, can }).items.map((item) => [item.id, "last" in item]);
+  assert.deepEqual(today(), [[id(3), false]]);
+  clock = new Date(2026, 11, 31, 8, 0);
+  assert.deepEqual(today(), [[id(1), false]]);
+  clock = new Date(2026, 11, 30, 17, 0);
+  assert.deepEqual(app.record("cl_a").items.map(({ label }) => label), ["Próxima cita"]);
+  // It goes when the appointments of its day go.
+  clock = new Date(2027, 1, 15, 9, 0);
+  app.forget();
+  assert.equal(db.prepare("SELECT count(*) AS n FROM cancelled").get().n, 0);
+});
+
 test("the appointments that version 1.0.0 wrote are there with the new one, and can be moved and cancelled", () => {
   const db = new DatabaseSync(":memory:");
   db.exec(`CREATE TABLE visits (id TEXT PRIMARY KEY, client TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL,
@@ -169,6 +207,18 @@ test("the appointments that version 1.0.0 wrote are there with the new one, and 
   app.move({ id: id(3), revision: 2, date: TODAY, time: "12:00" });
   app.cancel({ id: id(2), revision: 0 });
   assert.deepEqual(now(), [["09:15", true, 1], ["12:00", false, 3]]);
+  // Of what was changed when nobody was kept, nothing is made up. And the version before opens what this one leaves: it writes the columns that it knows.
+  db.prepare("INSERT INTO cancelled (id, date) VALUES (?, ?)").run(id(4), TODAY);
+  const { items, cancelled } = book(db, { retention: 30, day: () => TODAY }).list({ from: TODAY, reads: all, can, person: ana });
+  assert.deepEqual([items.map(({ moved }) => moved), cancelled], [[null, null], []]);
+  db.prepare("INSERT INTO visits (id, client, date, time, reason, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id(5), "cl_a", TODAY, "13:00", "Clase", ana, 0);
+  assert.equal(now().length, 3);
+  // It moves one that somebody had moved here. Who moved it the last time is not known, and it is not the one before.
+  const moved = () => app.list({ from: TODAY, reads: all, can, person: ana }).items.find((item) => item.id === id(5)).moved?.by;
+  app.move({ id: id(5), revision: 0, date: TODAY, time: "14:00" }, bea);
+  assert.equal(moved(), bea);
+  db.prepare("UPDATE visits SET date = ?, time = ?, revision = revision + 1 WHERE id = ?").run(TODAY, "15:00", id(5));
+  assert.equal(moved(), undefined);
 });
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" };

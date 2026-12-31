@@ -5,7 +5,9 @@ import { html, nothing } from "./lib/lit-html.js";
 import { face } from "./faces.js";
 
 export function firstLetter(list, words, changes, disabled) {
-  const [{ letter, text }] = list.parts, { contact, wrote, to, from, why } = letter, edit = list.state === "prepared" && letter.ready && !why;
+  const [{ letter, text }] = list.parts, { contact, wrote, to, from, why } = letter, waits = list.state === "prepared", edit = waits && letter.ready && !why;
+  // The subject is one line, and all of it is in sight before the yes: its box grows as the one of the words, and what is pasted in several lines is one.
+  const retitle = ({ target }) => { if (/[\r\n]/.test(target.value)) target.value = target.value.replace(/\s*[\r\n]+\s*/g, " "); changes.retitle(list, target.value); }, oneLine = event => { if (event.key === "Enter" && !event.isComposing) event.preventDefault(); };
   // Of a client that they do not see any more nothing is left here.
   if (why === "client") return nothing;
   const address = html`<strong><bdi dir="ltr">${to}</bdi></strong>`, known = wrote?.known;
@@ -16,9 +18,9 @@ export function firstLetter(list, words, changes, disabled) {
         <p>${known ? words.known(known) : words.stranger}</p>`}
     <p class="ok-meta">${words.from} <bdi dir="ltr">${from}</bdi></p>
     ${edit ? html`<label class="ok-field">${words.subject}
-        <input class="ok-input" type="text" maxlength="200" required ?disabled=${disabled} .value=${changes.subject(list)} @input=${event => changes.retitle(list, event.target.value)}></label>
+        <textarea class="ok-input is-line" rows="1" maxlength="200" required ?disabled=${disabled} .value=${changes.subject(list)} @keydown=${oneLine} @input=${retitle}></textarea></label>
       <label class="ok-field">${words.words}
         <textarea class="ok-input" rows="4" maxlength="2048" required ?disabled=${disabled} .value=${changes.draft(list)} @input=${event => changes.edit(list, event.target.value)}></textarea></label>`
-      : html`<p class="ok-message-from"><bdi>${list.subject}</bdi></p><p class="ok-panel-text">${text}</p>`}
+      : html`<p class="ok-message-from"><bdi>${waits ? changes.subject(list) : list.subject}</bdi></p><p class="ok-panel-text">${waits ? changes.draft(list) : text}</p>`}
   </section>`;
 }

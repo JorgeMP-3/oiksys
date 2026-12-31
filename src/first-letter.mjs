@@ -34,7 +34,8 @@ async function clientsOf(tx, permissions, person) {
   const [seen] = await permissions.reaches(person, [["clientes", "leer"]], tx);
   return tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id", [[...seen]]);
 }
-const said = name => name.normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s+/gu, " ").trim().toLowerCase();
+// The words of a name. A sign beside one is no part of it: «Inés» is in «Inés, la del obrador», in «Inés/Marta» and in «Lumbre (Inés)».
+const said = name => name.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
 /**
  * The contact that is called like that, `{ contact }`, or `{ why }`. Whole words of the name are enough, without accents or capitals. Two that could be are
  * `several`, also when one of them has exactly that name: only with their client said is that one meant. Nobody, one of a client that this person does not
@@ -45,7 +46,7 @@ export async function contactCalled(tx, permissions, person, { to, client }) {
   const rows = await tx.query("SELECT id, client_id, name, role, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY id",
     [client === undefined ? clients.map(({ id }) => id) : of ? [of.id] : []]);
   const asked = said(to), whole = rows.filter(row => said(row.name) === asked), some = asked.length < 3 ? whole : rows.filter(row => ` ${said(row.name)} `.includes(` ${asked} `));
-  const [one, ...more] = of && whole.length ? whole : some;
+  const [one, ...more] = !asked ? [] : of && whole.length ? whole : some;
   if (!one) return { why: "no_contact" };
   // Another one whose name nobody can tell from this one on a screen counts as called the same.
   if (more.length || rows.some(row => row !== one && sameLook(row.name) === sameLook(one.name))) return { why: "several" };

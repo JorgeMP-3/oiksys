@@ -645,6 +645,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-message-from { margin-block: 1rem 0; font-weight: 700; }
 .ok-message-from + .ok-field, .ok-message-from + .ok-panel-text { margin-block-start: 0; }
 .ok-mail-reply textarea.ok-input { field-sizing: content; min-height: 7rem; width: 100%; max-height: none; }
+.ok-mail-reply textarea.ok-input.is-line { min-height: 0; resize: none; }
 .ok-mail-reply .ok-panel-text { white-space: pre-wrap; margin-block-start: 1rem; }
 /* What is about to leave with somebody's name is read at the size of what is read, also in a very wide window. */
 .ok-mail-reply, .ok-mail-reply .ok-input { font-size: 1rem; }

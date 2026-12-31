@@ -56,7 +56,7 @@ test("nobody learns who there is by asking: one that is not there, one of a clie
 });
 
 test("with two called the same it is asked which, and an address is never taken from the agent", async t => {
-  const { write, contact, waiting, list } = await writingAgency(t, start);
+  const { write, contact, waiting, list, owner } = await writingAgency(t, start);
   for (const [wrong, field] of [[{ to: "ines@obrador-lumbre.example" }, "to"], [{ to: "Inés ＠ casa" }, "to"], [{ ref: "abc" }, "to"], [{ to: null }, "to"], [{ email: "a@b.example" }, "email"], [{ cc: "Ana" }, "cc"],
     [{ to: undefined, ref: "abc", client: "Lumbre" }, "client"], [{ subject: "Una\nBcc: a@b.example" }, "subject"], [{ subject: "Hola\u202e" }, "subject"], [{ subject: undefined }, "subject"], [{ text: "x".repeat(2049) }, "text"]]) {
     assert.deepEqual(refused(await write(wrong)), [400, "invalid_request", field], JSON.stringify(wrong));
@@ -67,6 +67,13 @@ test("with two called the same it is asked which, and an address is never taken 
   assert.equal((await waiting()).parts[0].letter.to, "ines@ribera.example");
   assert.equal((await write({ client: "obrador" })).status, 200);
   assert.equal((await waiting()).parts[0].letter.to, "ines@obrador-lumbre.example");
+  // A sign beside a name does not hide it, and one made of signs is of nobody.
+  for (const name of ["Inés, la del obrador", "Inés/Marta", "Lumbre (Inés)", "Marta-Inés"]) {
+    const id = await contact(OTHER, name, "otra@ribera.example");
+    assert.deepEqual(refused(await write({ client: "Hotel Ribera", subject: name })), [409, "refused", "several"], name);
+    assert.equal((await owner.api(`/api/bff/v1/clients/${OTHER}/contacts/${id}`, "DELETE", { version: 1 })).status, 200);
+  }
+  assert.deepEqual(refused(await write({ to: "…" })), [409, "refused", "no_contact"]);
   // One that nobody can tell from another on a screen, with a letter of another alphabet.
   await contact(OTHER, "Inés Lumbrе", "otra@ribera.example");
   assert.deepEqual(refused(await write({ to: "Inés Lumbre" })), [409, "refused", "several"]);

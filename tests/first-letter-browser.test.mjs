@@ -49,8 +49,25 @@ test("a new letter says the whole address and who it is, and leaves with the sub
     assert.match(await panel.innerText(), /ines@obrador-lumbre\.example\s+Encargada, en la ficha de Obrador Lumbre/);
     assert.deepEqual(await panel.getByLabel("Asunto").inputValue(), "Fotos del obrador");
     await picture("contact");
-    await panel.getByLabel("Asunto").fill("Fotos: viernes 8 a las diez");
-    await panel.getByLabel("Tu correo").fill("Hola, Inés.\n\nVamos el viernes 8 a las diez.");
+    const subject = panel.getByLabel("Asunto"), text = panel.getByLabel("Tu correo"), whole = () => subject.evaluate(box => box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth);
+    // The longest subject is all in sight in every window, Enter in it does nothing, and what is pasted in two lines is one.
+    const LONG = "Presupuesto de la campaña de Reyes: ".repeat(5).slice(0, 180) + "4.000 euros y no 400";
+    await subject.fill(LONG);
+    for (const [width, height] of [...SIZES, [390, 844]]) { await page.setViewportSize({ width, height }); assert.ok(await whole(), `${width}: the end of the subject is out of sight`); }
+    await picture("long");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await subject.press("Enter");
+    await subject.fill("Fotos: viernes 8\na las diez");
+    assert.deepEqual([await subject.inputValue(), smtp.received.length], ["Fotos: viernes 8 a las diez", 0]);
+    await text.fill("Hola, Inés.\n\nVamos el viernes 8 a las diez.");
+    // The role of the contact changes while he writes, and the page reads again by itself: his words stay, and it is said.
+    await contact(BAKERY, "Inés Lumbre", "ines@obrador-lumbre.example", { id: ines, version: 1, role: "Gerente" });
+    await page.evaluate(() => { const { now } = Date; Date.now = () => now() + 121_000; });
+    await panel.getByText("Algo ha cambiado mientras escribías.").waitFor({ timeout: 20_000 });
+    await panel.getByText("Gerente, en la ficha de Obrador Lumbre").waitFor();
+    assert.deepEqual([await subject.inputValue(), await text.inputValue()], ["Fotos: viernes 8 a las diez", "Hola, Inés.\n\nVamos el viernes 8 a las diez."]);
+    await picture("kept");
+    await text.focus();
     // From the words to the button with Tab: Enter while somebody is still writing is no yes (goingOn, work-controls.js).
     await page.keyboard.press("Tab");
     assert.ok(await panel.getByRole("button", { name: "Enviar correo" }).evaluate(button => button === document.activeElement));
@@ -58,7 +75,7 @@ test("a new letter says the whole address and who it is, and leaves with the sub
     await panel.getByText("Tu servidor de correo ha aceptado el correo.").waitFor({ timeout: 20_000 });
     assert.deepEqual([smtp.received.length, smtp.received[0].to, smtp.received[0].text], [1, "ines@obrador-lumbre.example", "Hola, Inés.\n\nVamos el viernes 8 a las diez."]);
     // The contact changes while the other one waits.
-    await contact(BAKERY, "Inés Lumbre", "nueva@obrador-lumbre.example", { id: ines, version: 1 });
+    await contact(BAKERY, "Inés Lumbre", "nueva@obrador-lumbre.example", { id: ines, version: 2 });
     await page.reload();
     await page.locator('[data-key^="changes:"] .ok-row-main', { hasText: "El cartel de Reyes" }).press("Enter");
     await panel.getByText("Los datos de Inés Lumbre han cambiado en la ficha de Obrador Lumbre").waitFor();

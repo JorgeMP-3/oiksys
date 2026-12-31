@@ -117,7 +117,7 @@ export function changeRows(body, timeZone) {
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
       context: message ? kind.line(brief(parts[0].text), ended) : letter ? kind.line(clean(one.subject ?? ""), brief(ungreeted(parts[0].text ?? ""), 32), ended) : (reply ? [kind.line(brief(ungreeted(parts[0].text), 32)), arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
-      list: { state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject: words(one.subject) ? clean(one.subject) : null, ...(letter ? { fate: kind.line("", "", ended) } : {}), leaves, disabled, parts, all, made, good } });
+      list: { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject: words(one.subject) ? clean(one.subject) : null, ...(letter ? { fate: kind.line("", "", ended) } : {}), leaves, disabled, parts, all, made, good } });
   });
 }
 
@@ -131,9 +131,11 @@ const SOON = 1500, CALM = 10_000, FIRST = 60_000;
  */
 export function createChanges({ send, home, away = () => false, wait = setTimeout, now = Date.now }) {
   const listeners = new Set(), busy = new Set(), problems = new Map(), tell = () => { for (const one of listeners) one(); };
-  // In memory only, scoped to the exact preview. A refresh while typing must not restore the agent’s words.
-  const drafts = new Map(), draft = list => drafts.get(list.seen) ?? list.parts[0].text;
-  const edit = (list, text) => drafts.set(list.seen, text), titles = new Map(), subject = list => titles.get(list.seen) ?? list.subject, retitle = (list, text) => titles.set(list.seen, text);
+  // What its person writes over the words of the agent, in memory only, until they decide: `{ seen, text, subject }`, with what was on the screen when they began.
+  // Whatever else changes meanwhile, reading the list again never brings back the words of the agent. `moved`: that something did, and the page says it.
+  const drafts = new Map(), draft = list => drafts.get(list.id)?.text ?? list.parts[0].text, subject = list => drafts.get(list.id)?.subject ?? list.subject;
+  const keep = (list, words) => drafts.set(list.id, { seen: list.seen, ...drafts.get(list.id), ...words }), edit = (list, text) => keep(list, { text }), retitle = (list, title) => keep(list, { subject: title });
+  const moved = list => list.state === "prepared" && drafts.has(list.id) && drafts.get(list.id).seen !== list.seen && (draft(list) !== list.parts[0].text || subject(list) !== list.subject);
   let timer = null, since = 0, pending = new Set();
   const load = () => home.load("changes"), stateOf = (key) => home.find(key)?.list.state;
   /** Until it begins, its person can take the yes back. The page only shows it: who decides is the server. */
@@ -145,7 +147,7 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
     try {
       const { reply, message, letter } = decision === "approve" ? list.parts[0] : {}, own = message ? "message" : letter ? "letter" : reply ? "reply" : null, text = own && typed(draft(list));
       const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" ? { seen: list.seen } : {}), ...(own ? { text } : {}), ...(letter ? { subject: typed(subject(list)) } : {}), ...(message && callsIn(message, text).length ? { everybody: true } : {}) }).catch(() => null), good = answer?.status === 200;
-      if (good) { drafts.delete(list.seen); titles.delete(list.seen); }
+      if (good) drafts.delete(list.id);
       if (decision === "approve") {
         since = now();
         await load();
@@ -168,5 +170,5 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
     since ||= now();
     timer = wait(async () => { if (!away()) await Promise.resolve(load()).catch(() => {}); timer = null; follow(); }, now() - since < FIRST ? SOON : CALM);
   }
-  return { draft, edit, subject, retitle, decide, follow, holds, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, again: tell, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
+  return { draft, edit, subject, retitle, moved, decide, follow, holds, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, again: tell, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
 }

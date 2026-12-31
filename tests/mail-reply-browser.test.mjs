@@ -66,6 +66,11 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       await field.fill("Una línea larga con el texto entero. ".repeat(55));
       assert.ok(await field.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "the whole draft is in the page");
       await field.fill(corrected);
+      // Inicio reads again by itself after two minutes, and meanwhile the connector says who the agent is. Her words stay in the box, and she is told.
+      agency.mine.verified = true;
+      await page.evaluate(() => { const { now } = Date; Date.now = () => now() + 121_000; });
+      await panel.getByText("Algo ha cambiado mientras escribías.").waitFor({ timeout: 20_000 });
+      assert.equal(await field.inputValue(), corrected);
       const send = panel.getByRole("button", { name: "Enviar respuesta" });
       assert.ok((await send.boundingBox()).height >= 44);
       assert.deepEqual(smtp.received, []);
