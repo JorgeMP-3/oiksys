@@ -10,7 +10,7 @@ export const unfilteredReads = (scope) => test(`isolation finds reads without th
   const manifestFile = path.join(tool, 'oiksys-modulo.json');
   const manifest = JSON.parse(readFileSync(manifestFile));
   manifest.datos_propios.alcance = scope;
-  if (scope === 'cliente') manifest.datos_propios.clientes_de = 'anuncios';
+  if (scope === 'cliente') manifest.datos_propios.clientes_de = 'clientes';
   writeFileSync(manifestFile, JSON.stringify(manifest));
   dummyServerTests(tool);
   const green = await check(tool);
