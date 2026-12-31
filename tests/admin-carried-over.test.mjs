@@ -72,8 +72,10 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await page.getByText("Cambiar puesto", { exact: true }).waitFor();
   });
 
-  open("a role says the pages that each application decides", TEAM.replace("&", "&ver=puestos&abre=studio&"), ".ok-panel #ok-pages", async ({ page }) => {
-    const fixed = page.locator("section[aria-labelledby=ok-pages] li", { hasText: "Lo decide cada aplicación" });
+  open("a role says the pages that each application decides", TEAM.replace("&", "&ver=puestos&"), "[data-role=studio]", async ({ page }) => {
+    const post = page.locator("[data-role=studio] .adm-base");
+    await post.locator("summary").click();
+    const fixed = post.locator("li", { hasText: "Lo decide cada aplicación" });
     await fixed.waitFor();
     assert.equal(await fixed.getByRole("button").count(), 0);
   });
