@@ -349,8 +349,6 @@
   .ok-home:has(.is-coming) :is(.ok-turns, .ok-home-under) { display: none; }
   .ok-work[data-ok-open] :is(.ok-turns, .ok-home-under) { display: none; }
   .ok-work[data-ok-open] .ok-home-lead { flex: 1; }
-  /* The bar of the phone is not there, and neither is its place. */
-  .ok-work[data-ok-open] .ok-page { padding-bottom: 0; }
 }
 @media (max-width: 59.99rem) and (min-width: 45rem) {
   .ok-lead:not(.is-whole) { grid-template-columns: minmax(0, 1fr) auto; }

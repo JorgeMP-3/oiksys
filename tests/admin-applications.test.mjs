@@ -25,8 +25,11 @@ for (const { name, launch, context } of browsers()) test(name + " · a program g
       await page.locator('[data-ok-view="agents"]').click();
       await page.locator(`[href*="${connection.id}"]`).waitFor();
       const plane = page.locator('[data-switch="plane-tasks"]');
-      await plane.getByText("Las personas lo siguen usando").waitFor();
-      await plane.getByText("Lo que ya habían propuesto espera").waitFor();
+      await plane.getByText("Ven las tareas de su persona y preparan cambios").waitFor();
+      await page.getByText("Las personas lo siguen usando").waitFor();
+      await page.getByText("Lo que ya habían propuesto espera").waitFor();
+      assert.equal(await page.locator(".adm-effects").count(), 1);
+      await page.getByRole("link", { name: "Qué pueden hacer y cómo se desconectan" }).waitFor();
       await plane.getByRole("button", { name: /^Parar/ }).click();
       await plane.getByText(/Lo paraste/).waitFor();
       await page.reload();

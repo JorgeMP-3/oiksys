@@ -66,6 +66,7 @@ A contract says what one piece promises to another: the address, the fields, the
 |---|---|---|
 | [`oiksys-frame-v1`](oiksys-frame-v1.md) | What a module or a tool loads to be a page of the portal: look, components, menu and addresses | In force |
 | [`oiksys-work-v1`](oiksys-work-v1.md) | What the frame, Inicio, Clientes and Aplicaciones receive, and what their buttons ask for | In force |
+| [`oiksys-unsent-v1`](oiksys-unsent-v1.md) | What a person has written in Inicio over something that waits for them, and has not sent, is there when they come back | Built |
 | [`oiksys-shell-v1`](oiksys-shell-v1.md) | The menu and the look that the pages of tools and modules load | In force |
 | [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool or application | In force |
 | [`oiksys-caja-v1`](oiksys-caja-v1.md) | The box where a tool runs | Off: `OIKSYS_BFF_HERRAMIENTAS` |

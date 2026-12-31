@@ -10,7 +10,8 @@ import { isStacked } from "./work-controls.js";
 import { createPeople } from "./people.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { createLater } from "./later.js";
-import { answersRead, createAnswers } from "./requests.js";
+import { createUnsent } from "./unsent.js";
+import { answersRead, askedAsTheirs, createAnswers } from "./requests.js";
 import { createTold, toldOf } from "./withdrawn.js";
 import { answersView } from "./requests-view.js";
 import { createSending } from "./requests-send.js";
@@ -34,7 +35,9 @@ startFrame();
 // fingerprint, so it opens at once, and nothing else (/sw.js). A browser tab does not need it.
 if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => { /* it opens without it */ });
 const may = (what) => (data.can ?? []).includes(what);
-const { sources } = homeReads({ data, read, pages: PAGES, held: () => answers?.held() ?? null });
+// What they write over something that waits for them is there in any page of theirs, until they send it.
+const unsent = createUnsent({ read, send, drafts });
+const { sources } = homeReads({ data, read, pages: PAGES, held: () => answers?.held() ?? null, unsent });
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 let calm = true;
 for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "scroll"]) addEventListener(type, () => { calm = false; }, { once: true, capture: true, passive: true });
@@ -70,6 +73,7 @@ decisions.subscribe(() => {
   if (last.kind === "done") home.load(last.key.slice(0, last.key.indexOf(":", 4)));
 });
 sentOnLeaving(decisions, { out: leaving });
+sentOnLeaving(unsent, { out: leaving });
 /** A piece in large. Its layer comes the first time that somebody opens one. */
 const open = async (series, key, back) => {
   const { openLayer } = await import("./layer.js");
@@ -102,7 +106,7 @@ const place = document.querySelector("[data-ok-home]"), { okNewInterface: until,
 // The first days of the new interface: one line with the way to the written guide, until the person closes it.
 if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close }) => { const user = data.person; if (user?.id && stillNew(until) && !closedBy(user)) notes.unshift({ id: "new_interface", href: guide, close: () => close(user) }); }).catch(() => { /* Inicio works without it */ });
 const me = data.person?.id ?? "", people = createPeople({ read });
-const kept = { read, send, drafts, finished: (id, what, title) => home.finished(OWN + id, what, title), left: (id) => { home.bare(OWN + id); return home.load("requests"); } };
+const kept = { read, send, drafts: unsent, finished: (id, what, title) => home.finished(OWN + id, what, title), left: (id) => { home.bare(OWN + id); return home.load("requests"); } };
 sending = createSending(kept);
 answers = createAnswers({ ...kept, stays: (id) => { home.go({ open: OWN + id }, { replace: true }); return home.load("requests"); }, told: (id) => answersRead(me).add(id) && home.load("requests") });
 // What somebody else changed of what they wrote opens in its own panel too, and having it in front is having seen it.
@@ -111,7 +115,7 @@ const changed = createChanged({ read, seen: (one) => changesSeen(me).add(one) &&
 const pending = createUnconfirmed({ read, send, me, left: () => home.load("unconfirmed"), finished: (id) => Promise.all([home.finished("unconfirmed:" + id, "confirmed"), home.load("context")]) });
 const handed = createHanded({ send, finished: (id, what) => home.finished("handed:" + id, what), again: () => home.load("handed") });
 // A list of changes with one yes: it is followed until it is done, whatever is open.
-const changes = createChanges({ send, home, away: () => document.hidden });
+const changes = createChanges({ send, home, unsent, away: () => document.hidden });
 home.subscribe(() => { const open = home.front(); for (const [own, one] of [[OWN, answers], [OWN, sending], ["context:", changed], ["unconfirmed:", pending]]) if (one.state() && open !== own + one.state().id) one.leave(); });
 // The first one leads by itself, so its text may have been read long before somebody opens it: it is read again then.
 let opened = null;
@@ -126,7 +130,9 @@ const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean),
   handed: handedView({ handed, ...o }),
   changes: { ...changesView({ changes, me: data.person, ...o }), whole: true },
   requests: { panel: (row) => (row.prepared ? toSend : toAnswer).panel(row), turn: (row) => (row.prepared ? null : toAnswer.turn(row)), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
-for (const one of [answers, sending, changed, pending, handed, changes, people]) one.subscribe(shown.draw);
+// The question in front has the same words in its panel, in its title and in its row.
+for (const one of [sending, unsent]) one.subscribe(() => { const row = home.find(OWN + sending.state()?.id); if (row) home.rename(row.key, { title: askedAsTheirs(row, unsent).title }); });
+for (const one of [answers, sending, changed, pending, handed, changes, people, unsent]) one.subscribe(shown.draw);
 // The conversations without a client had their own block in the previous home, and links that lead to it.
 const pointed = () => { if (location.hash === "#por-clasificar") started.then(() => home.point(toClassify)); };
 addEventListener("hashchange", pointed);
