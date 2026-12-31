@@ -63,6 +63,48 @@ test("invitations, changes of role and removal check the current assignment and 
   assert.equal((await f.db.query("SELECT status FROM oiksys_users WHERE id=$1", [old.user_id]))[0].status, "active");
 });
 
+test("only an owner puts, confirms or takes away the phone of an owner or of an administrator", async t => {
+  const [owner, admin, peer, member] = Array.from({ length: 4 }, () => randomUUID());
+  const f = await company(t, {
+    names: { [owner]: "Sol", [admin]: "Luz", [peer]: "Mar", [member]: "Mel" },
+    roles: { [admin]: "admin", [peer]: "admin", [member]: "carpentry" }, whatsappBinding: { key: Buffer.alloc(32, 21) },
+    accountsGateway: { async send() { return { ok: true }; } },
+  });
+  const ask = (who, body) => f.as(who, "POST", "/api/admin/whatsapp-binding", body);
+  const phone = last => "+" + "1".repeat(9) + last, enroll = (who, person_id, last) => ask(who, { action: "enroll", person_id, sender: phone(last) });
+  const rows = () => f.db.query("SELECT person_id, binding_id, version, state, last_four FROM whatsapp_bindings ORDER BY person_id, binding_id");
+  const own = async who => (await f.as(who, "GET", "/api/whatsapp-binding")).body;
+  const accept = async who => { const { binding_id, version } = await own(who); return f.as(who, "POST", "/api/whatsapp-binding", { action: "opt_in", binding_id, version }); };
+  const confirm = async (who, person_id) => { const { binding_id, version } = await own(person_id); return ask(who, { action: "confirm", person_id, binding_id, version }); };
+
+  assert.equal((await enroll(owner, owner, 1)).status, 200);
+  assert.equal((await enroll(owner, peer, 2)).status, 200);
+  const before = await rows();
+  // `person_id` in capitals is the same person, or nobody.
+  for (const person of [owner, owner.toUpperCase(), peer, peer.toUpperCase(), admin]) {
+    const { binding_id, version } = await own(person.toLowerCase());
+    assert.equal((await enroll(admin, person, 9)).status, 403);
+    assert.equal((await ask(admin, { action: "revoke", person_id: person })).status, 403);
+    if (binding_id) assert.equal((await ask(admin, { action: "confirm", person_id: person, binding_id, version })).status, 403);
+  }
+  assert.deepEqual(await rows(), before);
+  assert.equal((await confirm(owner, owner)).status, 200);
+  assert.equal((await accept(owner)).status, 200);
+  assert.equal((await enroll(admin, owner, 9)).status, 403, "the one in use stays");
+  assert.deepEqual([(await own(owner)).state, (await own(owner)).last_four], ["opted_in", "1111"]);
+
+  // The people that whoever administers may manage, as before.
+  assert.equal((await enroll(admin, member, 3)).status, 200);
+  assert.equal((await confirm(admin, member)).status, 200);
+  assert.equal((await accept(member)).status, 200);
+  assert.equal((await ask(admin, { action: "revoke", person_id: member })).status, 200);
+  assert.equal((await enroll(admin, member, 4)).status, 200);
+  assert.equal((await f.as(owner, "PUT", "/api/admin/roles", { user_id: member, role: "admin" })).status, 200);
+  assert.equal((await confirm(admin, member)).status, 403, "administers since the number was put");
+  assert.equal((await f.as(admin, "POST", "/api/whatsapp-binding", { action: "revoke" })).status, 403, "there was none of theirs");
+  assert.equal((await f.as(peer, "POST", "/api/whatsapp-binding", { action: "revoke" })).status, 200, "one's own goes with one's own yes");
+});
+
 test("company agents: first linking a Plane project checks any client it would add", async t => {
   const [owner, admin, peer, project] = Array.from({ length: 4 }, () => randomUUID());
   const f = await company(t, { names: { [owner]: "Sol", [admin]: "Luz", [peer]: "Mar" }, roles: { [admin]: "admin", [peer]: "admin" } });
