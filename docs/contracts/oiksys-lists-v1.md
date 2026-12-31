@@ -13,6 +13,7 @@ names do not count. A cell that is empty is «nothing», never a zero.
 |---|---|---|
 | Clients | `Cliente` | The name. 1 to 200 characters |
 | | `Contacto`, `Teléfono`, `Correo` | Optional. Whom to call there. With a telephone or an address there has to be a name |
+| | `Proyecto de Plane` | Optional. The address of its project, as the browser shows it in Plane, or only its identifier |
 | People | `Nombre` | 1 to 150 characters |
 | | `Correo` | The address they will sign in with |
 | | `Puesto` | **Equipo**, or **Invitado** where there is no Plane, by the name that the role has in the company |
@@ -36,6 +37,9 @@ names do not count. A cell that is empty is «nothing», never a zero.
 - **Twice is the same as once.** A client is the one with that exact name, and a person the one with that address. New
   rows are added. Nothing is taken away, and nobody who is there gets less or more: the difference is said, for whoever
   administers to decide.
+- **A project of Plane says which client it is,** whatever it is called in OikSys, because it is of one client for ever. A new client
+  comes already linked to it. One that is there without that project is not linked from a list: the difference is said. A project
+  that an agent of the company already has is refused, because the agent would get a client that nobody gave it.
 - **Two that look the same are not both created.** A client whose name differs from another only in a capital, an accent, a
   hyphen, a dot or a letter of another alphabet is refused, with the one it looks like. Two people may have the same name:
   the line says so before the yes.
@@ -56,6 +60,17 @@ names do not count. A cell that is empty is «nothing», never a zero.
   it is whoever has its key.
 - **Neither the files nor their names stay in OikSys.** No name, address or telephone goes to a log of the server: if it
   fails, it says a code.
+
+## The list that a Plane writes
+
+`oiksys list-from-plane ADDRESS FILE` writes the list of clients from the projects of a Plane, one row for each, with its address.
+Whoever installs takes away the rows that are not clients and loads it like any other.
+
+- It asks for a personal key of Plane, which goes in a header to that address and nowhere else. It is not kept, and it does not
+  follow a Plane that sends to another place. It only reads `GET /api/v1/workspaces/<workspace>/projects/`.
+- It gives the projects that whoever made the key sees, up to 2,000, without the archived ones. Read in the source of Plane 1.5.1.
+- The file is only for its owner, and is never written over another. A name that a spreadsheet would run, such as one that
+  begins with `=`, has a space before it, which the load takes away.
 
 ## Inside
 

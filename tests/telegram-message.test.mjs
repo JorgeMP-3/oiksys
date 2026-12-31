@@ -185,7 +185,7 @@ test("Of each message her agent is told what her page says: who it is for, how i
   await decide(again.id, "read");
   // How each one ended. Of what nobody knows there is no reason: it would pass for one that did not arrive.
   const UNKNOWN = ["No sabemos si salió. No se volverá a enviar. Pregunta a esa persona si lo tiene.", undefined], REFUSED = ["No se ha enviado el mensaje.", "Telegram no responde. Pídelo de nuevo más tarde."];
-  for (const [fault, outcome, words, begins] of [["cut", "unknown", UNKNOWN, "No se sabe si salió"], [500, "unknown", UNKNOWN, "No se sabe si salió"], [400, "none", REFUSED, "Sin enviar"]]) {
+  for (const [fault, outcome, words, begins] of [["cut", "unknown", UNKNOWN, "No se sabe si salió"], [500, "unknown", UNKNOWN, "No se sabe si salió"], [400, "none", REFUSED, "No enviado"]]) {
     const row = await one("Mateo Lino", `${WORDS}, ${fault}`);
     phone.faults.sendMessage = fault;
     assert.equal((await approve(row)).status, 200);

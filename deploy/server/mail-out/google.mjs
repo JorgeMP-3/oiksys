@@ -15,6 +15,10 @@ export const PLACES = { authorize: "https://accounts.google.com/o/oauth2/v2/auth
 const LOOK = { pages: 3, page: 50, whole: 10, every: 30, together: 5, bytes: 128 * 1024 };
 /** What Google counts for each action, and how much of the day one mailbox may take. Google gives 5,000 a day to the whole company, so an agent that does not stop asking leaves the others without mail. */
 const COSTS = { search_threads: 10 }, SHARE = 1500;
+/** The three actions of an agent that reads, in the order in which they are tried so that Google asks what it wants to ask: each one can have its own question. */
+const READS = ["search_threads", "get_thread", "get_message"];
+/** How long Google keeps an answer that lasts, in days, and where its person takes it back before (its guide of confirmations, 31 December 2026). */
+const SAVED = { days: 90, at: "https://studio.workspace.google.com/settings" };
 
 /** What Google is asked for. It finds whole words, and nobody knows whether it minds the accents: it is asked with them and without. Which letters are of whom is decided here, with what comes. Null: nobody is called that. */
 export function queryOf(who, days) {
@@ -44,7 +48,7 @@ function atOf({ internalDate, date }) {
  */
 export function google({ id = "google", name = "Google", sends, accepted = false, places = PLACES, fetchImpl, now = Date.now, look = {}, share = SHARE }) {
   const { pages, page: most, whole: long, every, together, bytes } = { ...LOOK, ...look }, call = doorOf({ address: places.door, fetchImpl });
-  const page = pageOf({ ...places, issuers: ["https://accounts.google.com", "accounts.google.com"], does: { read: SCOPE + "gmail.readonly", send: SCOPE + "gmail.send" }, client: /^[\w-]{1,200}\.apps\.googleusercontent\.com$/, fetchImpl, now,
+  const page = pageOf({ ...places, issuers: ["https://accounts.google.com", "accounts.google.com"], does: { read: SCOPE + "gmail.readonly", send: SCOPE + "gmail.send" }, client: /^[\w-]{1,200}\.apps\.googleusercontent\.com$/, tries: true, fetchImpl, now,
     // So that the key lasts, and it comes also the second time. What was allowed before is not added.
     more: { access_type: "offline", prompt: "consent", include_granted_scopes: "false" } });
   /** Everything has to fit in one question of an agent, so it is not asked for one after another. */
@@ -57,20 +61,20 @@ export function google({ id = "google", name = "Google", sends, accepted = false
     taken.set(account, { day, spent });
   }
   const until = (time, signal) => (signal ? AbortSignal.any([AbortSignal.timeout(time), signal]) : AbortSignal.timeout(time));
-  /** Enters to read. Google may want to ask its person first: an agent does not wait for that. */
+  /** Enters to read. Google may want to ask its person first: an agent does not wait for that. If no answer to it lasts, asking them again and again would be of no use: it is their company that has to allow it (`asks`). */
   async function enter({ account, key, registration, signal, may }) {
     const { access } = await page.renew({ registration, key, what: "read", signal, may });
-    return async (action, values) => { count(account, action); const { said, asks } = await call(action, values, { access, signal, may }); if (asks) throw new Failure("needs_confirmation"); return said; };
+    return async (action, values) => { count(account, action); const { said, asks } = await call(action, values, { access, signal, may }); if (asks) throw asks.choices.some(({ lasts }) => lasts) ? new Failure("needs_confirmation") : new Failure("not_allowed", { asks: true }); return said; };
   }
 
   return {
-    id, name, accepted, page, key: "renewable", limit: "provider", names: true, tie: [...new Set([places.token, places.door].map((one) => new URL(one).origin))].join(" "),
+    id, name, accepted, page, saved: SAVED, key: "renewable", limit: "provider", names: true, tie: [...new Set([places.token, places.door].map((one) => new URL(one).origin))].join(" "),
     servers: [...new Set([places.authorize, places.token, places.userinfo, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
     /** Whether a key that has just come opens the mailbox by the door, before it is kept. Whose it is was said by the page. */
     async connect({ account, key, time, registration, may }) {
       const use = await enter({ account, key, registration, signal: until(time), may });
       // If Google wants to ask something first, the key is good, and its person answers it afterwards (`question`).
-      await use("search_threads", { query: "in:inbox", pageSize: 1, view: "THREAD_VIEW_IDS_ONLY" }).catch((error) => { if (error.code !== "needs_confirmation") throw error; });
+      await use("search_threads", { query: "in:inbox", pageSize: 1, view: "THREAD_VIEW_IDS_ONLY" }).catch((error) => { if (error.code !== "needs_confirmation" && !error.asks) throw error; });
       return { account };
     },
     /** Gives `work` what can be done inside. `has`, what looks for the key in what comes from outside. */
@@ -152,22 +156,22 @@ export function google({ id = "google", name = "Google", sends, accepted = false
     },
     /**
      * What Google wants to ask its person before an agent can read, or null: it tries the same three things as an agent, in Spanish. `answer`, `{ again, choice }`, what they chose of the question before.
-     * Only the answers that last are of use here, because an agent asks again. Without any, the company wants one for each letter.
+     * Only the answers that last are of use here, because an agent asks again. Without any, the company wants one for each letter. `more`, how many questions there can still be after this one.
      */
     async question({ account, key, time, days, registration, may, answer = null }) {
       const signal = until(time), { access } = await page.renew({ registration, key, what: "read", signal, may }), say = (action, values, more = null) => { count(account, action); return call(action, values, { access, signal, may, language: "es", answer: more }); };
-      const shown = ({ text, title, choices, state }, action, values) => ({ text, title, choices: choices.filter(({ lasts }) => lasts), again: { action, values, state } });
+      const shown = ({ text, title, choices, state }, action, values) => ({ text, title, choices: choices.filter(({ lasts }) => lasts), more: READS.length - 1 - READS.indexOf(action), again: { action, values, state } });
       if (answer) {
         const { action, values, state } = answer.again, { asks } = await say(action, values, { state, choice: answer.choice });
         if (asks) return shown(asks, action, values);
       }
-      const values = { query: `in:inbox newer_than:${days}d`, pageSize: 20, view: "THREAD_VIEW_METADATA_ONLY" }, { said, asks } = await say("search_threads", values);
-      if (asks) return shown(asks, "search_threads", values);
+      const values = { query: `in:inbox newer_than:${days}d`, pageSize: 20, view: "THREAD_VIEW_METADATA_ONLY" }, { said, asks } = await say(READS[0], values);
+      if (asks) return shown(asks, READS[0], values);
       const letters = listOf(said.threads).flatMap(({ id: thread, messages }) => listOf(messages).map((one) => ({ ...one, thread }))).filter((one) => has(one, "INBOX")), own = "@" + account.split("@")[1];
       // The ones that come from another company are the ones that Google asks about.
       const one = letters.find(({ sender }) => !String(sender).toLowerCase().endsWith(own)) ?? letters[0];
-      // Each action can have its own question. The whole conversation is for a long one, and to prepare a reply.
-      for (const [action, read] of one ? [["get_thread", { threadId: one.thread, messageFormat: "METADATA_ONLY" }], ["get_message", { messageId: one.id, messageFormat: "FULL_CONTENT" }]] : []) {
+      // The whole conversation is for a long one, and to prepare a reply.
+      for (const [action, read] of one ? [[READS[1], { threadId: one.thread, messageFormat: "METADATA_ONLY" }], [READS[2], { messageId: one.id, messageFormat: "FULL_CONTENT" }]] : []) {
         const opened = await say(action, read);
         if (opened.asks) return shown(opened.asks, action, read);
       }
@@ -184,10 +188,10 @@ export function google({ id = "google", name = "Google", sends, accepted = false
       const theirs = await page.who({ access, signal: stop, may });
       if (theirs?.address !== account || signed && theirs.id !== signed) throw new Failure("reconnect");
       const values = { to: [message.to], subject: message.subject, body: message.text, ...(message.thread ? { replyThreadId: message.thread.conversation } : {}) };
-      // This call may send it already: whether Google asks is of the company, and is not known before.
+      // This call may send it already: whether Google asks is of the company, and is not known before. After a no it ends without sending, however Google says it and in whatever language.
       await beforeData();
       const { said, asks } = await call("send_message", values, { access, signal: stop, may, language: "es", answer: answer && { state: answer.again, choice: answer.choice } })
-        .catch((error) => { throw answer?.choice === DENY && error.undone ? Object.assign(Error("denied"), { code: "denied", undone: true }) : error; });
+        .catch((error) => { throw answer?.choice === DENY && (error.undone || error.refused) ? Object.assign(Error("denied"), { code: "denied", undone: true }) : error; });
       // Only its person answers Google, and with any of the choices that it gives.
       if (asks) return { question: { title: asks.title, text: asks.text, choices: asks.choices.map((one) => (one.id === DENY ? { ...one, denies: true } : one)) }, again: asks.state };
       if (typeof said.id !== "string" || !said.id) throw new Failure("unreachable");

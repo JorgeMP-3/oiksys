@@ -308,7 +308,7 @@ export function connected(body, ...fields) {
   return { ...body, program: written(typeof body.program === "string" ? body.program.replace(UNSEEN, "") : null, 300, "") };
 }
 /** A door for the connector, which speaks for the agent of a person. `services`: those of oiksys.permisos.v1. `isProxy(req)`: the
- * connection comes from the peer «proxy». `routes(path)`: what answers there, given the body, or nothing. `scope`: the one that opens it. */
+ * connection comes from the peer «proxy». `routes(path)`: what answers there, given the body and which service asks, or nothing. `scope`: the one that opens it. */
 export function agentDoor({ services, isProxy, scope, allows = service => service.scopes.includes(scope), most, routes }) {
   return async function forTheConnector(req, res) {
     const url = req.url ?? "", path = url.split("?")[0], does = routes(path);
@@ -326,7 +326,7 @@ export function agentDoor({ services, isProxy, scope, allows = service => servic
       let size = 0, body; const chunks = [];
       for await (const chunk of req) { size += chunk.length; if (size > most) fail(413, "body_too_large"); chunks.push(chunk); }
       try { body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))); } catch { invalid(); }
-      answer(200, await does(body));
+      answer(200, await does(body, service));
     } catch (error) {
       if (error instanceof ContextError) answer(error.status, { error: { code: error.code }, ...error.extra });
       else answer(503, { error: { code: "unavailable" } });
