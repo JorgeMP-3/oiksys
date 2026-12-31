@@ -163,7 +163,7 @@ export function mountClients(place, { clients, read, first, context, proposed, c
     const kind = !manages || all.kind !== "ready" || visible.length ? all.kind : registered === null ? "loading" : registered === "down" ? "down" : "ready";
     const problem = () => empty(kind === "denied" ? t.denied.map(named) : t.down, kind === "denied" ? nothing : button({ label: T.retry, click: clients.start }));
     if (state.form?.kind === "create") return html`<section class="ok-list-area is-directory">${directory.newClient(state.form, ["down", "denied"].includes(kind) ? problem() : nothing)}</section>`;
-    if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
+    if (kind === "loading") return html`<section class=${state.chosen.kind === "list" ? "ok-list-area is-directory" : "ok-list-area"} aria-busy="true">${loading()}</section>`;
     if (kind !== "ready") return html`<section class="ok-list-area">${problem()}</section>`;
     // Everything that could not be read is one notice, with one button that asks for all of it.
     const lacks = [all.old && t.old, all.missing === "down" && t.missing.down, known.kind === "down" && t.figuresDown, clients.workDown() && t.workDown(namesOf(clients.workLacks()))].filter(Boolean);
