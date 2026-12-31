@@ -6,6 +6,8 @@ import { companyWithAppointments, firstDay } from "../test-support/company-with-
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithAppointments({ after }), TODAY = "2026-12-28", LIST = "**/api/citas/v1/lista";
+// Seven in the morning, whatever the clock says: with the hour of whoever runs it, which one comes next, that is drawn larger, was another one between nine and ten.
+const NOW = () => new Date(TODAY + "T07:00:00").getTime();
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 const all = (action, app = "appointments") => ({ kind: "rol", role: "member", app, action, clients: "*" });
 
@@ -15,7 +17,7 @@ for (const { name, wide, launch, context } of browsers()) {
     before(async () => { browser = await launch(); });
     after(() => browser?.close());
     const open = (title, use, more = {}) => test(title, { timeout: 120_000 }, async (t) => {
-      const company = await start({ day: () => TODAY });
+      const company = await start({ day: () => TODAY, now: NOW });
       t.after(company.close);
       await openOn(t, { browser, context: { ...context, ...more }, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async (tools) => {
         const { page, origin, api } = tools, enter = async (who, path) => { await page.goto(`${origin}/__entrar?quien=${who}`); await page.goto(origin + path); };
