@@ -135,10 +135,9 @@ export function changesView({ changes, me = null, timeZone, close }) {
       ${waits ? html`<p class="ok-meta">${row.proposal.program} · ${momentOf(row.at, Date.now(), timeZone)}</p>` : nothing}
       <div role="status">${waits ? nothing : state === "ended" && !list.good ? html`<p class="ok-alert is-warn"><span>${replyResult(part, kind)}</span></p>` : html`<p class="ok-panel-text">${held ? `${T.held}. ${T.soon}` : state === "approved" ? `${kind.doing()} ${T.alone}` : replyResult(part, kind)}</p>`}</div>
       ${(message ? outsideMessage : mailReply)(list, kind, changes, doing || off)}
-      ${wrong}
-      ${state === "approved" && !held ? nothing : html`<footer class="ok-change-foot">
+      ${state === "approved" && !held ? wrong : html`<footer class="ok-change-foot">
         ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : blocked ? kind.offline(part.reply) : kind.will(all, where)}</p>` : nothing}
-        <div class="ok-known-do">${calls.length ? html`<p class="ok-alert is-warn" role="alert"><span>${kind.calls(calls)}</span></p>` : nothing}${held ? quiet(T.undo, "undo") : waits ? html`${blocked ? nothing : first(kind.yes(all, calls.length > 0), "approve", doing || off)}${quiet(T.discard, "discard")}` : first(T.understood, "read")}</div>
+        <div class="ok-known-do">${wrong}${calls.length ? html`<p class="ok-alert is-warn" role="alert"><span>${kind.calls(calls)}</span></p>` : nothing}${held ? quiet(T.undo, "undo") : waits ? html`${blocked ? nothing : first(kind.yes(all, calls.length > 0), "approve", doing || off)}${quiet(T.discard, "discard")}` : first(T.understood, "read")}</div>
       </footer>`}
     </article>`;
   }
