@@ -9,11 +9,11 @@ import { el, read } from "./dom.js";
 import { ask } from "./session.js";
 import { lookOf } from "./search-look.js";
 import PAGES from "./pages.js";
-import { mostOf, shareOf } from "./search-words.js";
-import { MOST, PAGES_GROUP, TIMEOUT, WAIT, byTurns, clientsOf, fill, inHelp, inPlace, isNothing, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, together, withoutPages } from "./search-model.js";
+import { mostOf, namesOf, seen, shareOf } from "./search-words.js";
+import { MOST, PAGES_GROUP, TIMEOUT, WAIT, byTurns, clientsOf, count, fill, inHelp, inPlace, isNothing, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, together, withoutPages } from "./search-model.js";
 
 const t = T.search;
-// How long the first list waits for the clients, and the second look for the applications, in ms.
+// How long the first list waits for the clients, and for the applications the second look and, in the first one, what only speaks of what was written, in ms.
 const WAITS = 600;
 
 /**
@@ -41,6 +41,8 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
   // drawn: the groups the list has now, each as text and with its links; placed: their order while the same text is looked for.
   // own and help: what looks through what waits for this person and through Ayuda, once their scripts are here; late: whether some of it has not answered yet.
   let chosen = false, drawn = [], placed = [], own = null, help = null, late = false;
+  // patience: until it ends, what only speaks of what was written waits for the ones that have not answered; held: whether something is waiting so.
+  let patience = 0, held = false;
   // The options that open over this page.
   const pieces = new WeakSet();
   const waiting = () => Boolean(timer || flight);
@@ -140,8 +142,10 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     const all = work ? together(answered, own ? own.find(text, answered.mark, order) : NOTYET.own, help ? help.find(text, order) : NOTYET.help, { page: PAGES.guias, t }) : answered;
     const found = withoutPages(all, mine), most = !alone && !unread && isNothing(found) && queryOf(mostOf(shown, first?.map(({ title }) => title)));
     if (most) return void look(shown, { word: most });
-    const offer = inHelp(found, text, PAGES.guias, t), line = noteOf(found, t);
-    const ordered = offer ? [{ id: "offer", items: [offer] }] : alone ? byTurns([{ id: PAGES_GROUP, items: mine }, ...found.groups].filter(({ items }) => items.length), placed, order) : inPlace(found.groups, placed);
+    const offer = inHelp(found, text, PAGES.guias, t), whole = !patience || !found.pending?.length;
+    const ordered = offer ? [{ id: "offer", items: [offer] }] : alone ? byTurns([{ id: PAGES_GROUP, items: mine }, ...found.groups].filter(({ items }) => items.length), placed, order) : inPlace(found.groups, placed, namesOf(seen(text)), whole);
+    held = !whole && ordered.length < found.groups.length;
+    const line = noteOf(held ? { ...found, total: count(ordered) + mine.length } : found, t);
     placed = offer ? [] : ordered.map((group) => group.ids ?? group.id);
     late = Boolean(found.pending?.length);
     paint(ordered, alone && found.total ? fill(t.fewer, { word: alone }) : "");
@@ -186,7 +190,8 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
   const go = (option) => (option.getAttribute("target") || pieces.has(option) ? option.click() : location.assign(option.getAttribute("href")));
   function settle() {
     clearTimeout(timer);
-    timer = 0;
+    clearTimeout(patience);
+    timer = patience = 0;
     flight?.abort();
     flight = null;
     list.removeAttribute("aria-busy");
@@ -240,6 +245,8 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
       shown = query;
       answered = found;
       placed = [];
+      clearTimeout(patience);
+      patience = work && !word ? setTimeout(() => { patience = 0; if (held) came(); }, WAITS) : 0;
       keeping(showAnswer);
     } catch {
       if (flight !== mine) return;
