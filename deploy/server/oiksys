@@ -440,6 +440,7 @@ def compose(*args, initializing=False, connector=False, **options):
     if config["PAGE_DRAFTS"] == "1":
         files.extend(["-f", "drafts.yaml"])
         if not tools.enabled(STATE):
+            config.setdefault("TOOLS_ADDRESS", "")  # Compose expands the shared rebuilder manifest.
             files.extend(["-f", "drafts-builder.yaml"])
     overlay = STATE / applications.OVERLAY
     if overlay.is_file():

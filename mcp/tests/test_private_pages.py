@@ -11,13 +11,14 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from plane_mcp.config import get_settings
 from plane_mcp.mcp_server import PlaneMCP
-from plane_mcp.oiksys_tool_policies import PAGE_TOOLS
+from plane_mcp.oiksys_tool_policies import PAGE_TOOLS, RETIRED_TOOLS
 from plane_mcp.tools import pages
 
 pytestmark = pytest.mark.oiksys_guard
 
 
 def test_installation_switch(monkeypatch):
+    assert PAGE_TOOLS.isdisjoint(RETIRED_TOOLS)
     for enabled in (False, True):
         monkeypatch.setattr(get_settings(), 'page_drafts', enabled)
         bridge = PlaneMCP()

@@ -41,11 +41,17 @@ try {
   }
   const draft = (code, extra) => compile({ "App.tsx": code, "es.ts": 'export default { title: "Mis clientes" };', ...extra }, socketPath);
   const app = `import es from "./es";
-    import { Card } from "@oiksys/ui";
+    import { Lead } from "@oiksys/ui";
     import { useCapability } from "@oiksys/client";
     export function App() {
       const c = useCapability("bff.my-clients", {});
-      return <Card className="p-6">{es.title}{c.status === "ready" && c.data.clients.map(x => <p key={x.id}>{x.name}</p>)}</Card>;
+      return <Lead className="grid gap-6 p-6 lg:col-span-2">{es.title}
+        {c.status === "ready" && c.data.clients.map(x =>
+          <button type="button" key={x.id} className="flex min-h-16 w-full items-center gap-4 border-2 bg-surface px-4 py-3 text-left text-h1 font-bold disabled:opacity-50">
+            <span className="break-words">{x.name}</span>
+          </button>)}
+        <p className="bg-white"/><p className="bg-surface-2"/><p className="bg-surface-3"/>
+      </Lead>;
     }`;
   for (const [source, extra, message] of [
     [app, { "../x": "text" }, /App.tsx/],
@@ -61,6 +67,7 @@ try {
   const answer = await draft(app);
   assert.equal(answer.state, "ready", answer.diagnostic);
   assert.ok(answer.script.includes("Mis clientes") && answer.style.includes(".p-6"));
+  if (process.argv.includes("--browser")) await (await import("./draft-browser.mjs")).inspectSheet(answer.style);
   assert.equal(asCompiler("ls", "-A", "/work"), "");
   console.log("The fixed private template compiled after refusing paths, sizes, packages, loops and invalid types.");
   await good();
