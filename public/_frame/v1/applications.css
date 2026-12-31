@@ -76,7 +76,7 @@
 .ok-app-task small { margin-top: .125rem; }
 .ok-app-task small[data-late] { color: var(--ok-bad); font-weight: 650; }
 .ok-app-task .ok-for-client { display: none; }
-.ok-app-more, .ok-team-gallery, .ok-app-item { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.ok-plan .ok-app-more, .ok-team-gallery, .ok-app-item { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .ok-app-links { display: flex; flex-wrap: wrap; gap: .375rem 1.75rem; }
 .ok-app-links .ok-ic { margin-left: .5rem; width: 1.125rem; height: 1.125rem; }
 .ok-team { display: grid; gap: 1.625rem; align-content: start; --ok-around: var(--paper); }
