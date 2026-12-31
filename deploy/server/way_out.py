@@ -19,6 +19,7 @@ import ssl
 import stat
 import subprocess
 import textwrap
+import time
 from urllib.parse import urlsplit
 from durable import flush_directory, store
 
@@ -33,6 +34,8 @@ BOT = "deploy/server/telegram-out/index.mjs"
 USER = 1000
 CA_LABEL = "org.oiksys.private-ca"
 LEFT, LEFT_FOLDER = "keys-left.txt", "-keys"
+# What is read of the record of a way out: so many rows, in so many seconds.
+MOST, SECONDS = 50_000, 5
 TEXT = json.loads(Path(__file__).with_name("way-out.es.json").read_text())
 
 
@@ -303,16 +306,46 @@ def configure(state, name, policy, network, keys, *, mail=False, card=None):
     return config
 
 
+class Unread(Exception):
+    """What its container left there is not its record."""
+
+
 def read(state, name, query):
+    """The container writes this file, with what comes from outside. It is read with the portal closed, or just restored: whatever it
+    has, whoever reads it goes on (`Unread`). It never counts as «nobody»."""
     file = state / KEEP / name / "accounts.db"
-    if not file.is_file():
+    if not os.path.lexists(file):
         return []
-    with closing(sqlite3.connect(file)) as db:
-        return db.execute(query).fetchall()
+    there = file.lstat()
+    if not stat.S_ISREG(there.st_mode):
+        raise Unread
+    if not there.st_size:
+        # Its program was cut before it wrote its first table.
+        return []
+    try:
+        with closing(sqlite3.connect(file)) as db:
+            # A view can have no end.
+            until = time.monotonic() + SECONDS
+            db.set_progress_handler(lambda: time.monotonic() > until, 10_000)
+            db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 100_000)
+            rows = db.execute(query).fetchmany(MOST + 1)
+    except sqlite3.Error as error:
+        raise Unread from error
+    if len(rows) > MOST or any(isinstance(value, bytes) for row in rows for value in row):
+        raise Unread
+    return rows
 
 
 def day(at):
-    return datetime.datetime.fromtimestamp(at / 1000).strftime("%d/%m/%Y %H:%M")
+    try:
+        return datetime.datetime.fromtimestamp(at / 1000).strftime("%d/%m/%Y %H:%M")
+    except (TypeError, ValueError, OverflowError, OSError) as error:
+        raise Unread from error
+
+
+def shown(text):
+    """An address as it is, without what would move the cursor or turn the line around."""
+    return "".join(c if c.isprintable() else "?" for c in str(text))
 
 
 def company_reader(state, name):
@@ -333,6 +366,27 @@ def mail_reader(state, name):
 
 def write_left(state, name, folder):
     """Who had a key, before it is erased: erasing it here does not end it outside. Gives the lines, which are also in `folder`."""
+    record, aside = state / KEEP / name, folder / "unread"
+    try:
+        lines = who_had(state, name, folder)
+    except Unread:
+        lines = [TEXT["unreadLeft"].format(name=name, folder=aside)]
+    else:
+        aside = None
+    if not lines:
+        return []
+    folder.mkdir(parents=True, exist_ok=True)
+    store(folder / LEFT, ("\n".join(lines) + "\n").encode())
+    flush_directory(folder)
+    if aside:
+        # Not erased: it is the only record. Without it in its place, whoever repeats this after a cut finds nothing more to say.
+        record.rename(aside)
+        flush_directory(record.parent)
+        flush_directory(folder)
+    return lines
+
+
+def who_had(state, name, folder):
     rows = read(state, name, "SELECT email, since FROM people WHERE state IN ('connected', 'refused') UNION SELECT email, at FROM outside ORDER BY 1, 2")
     if company_reader(state, name):
         columns = ["id", "network", "account", "client", "first", "last", "publication", "succeeded"]
@@ -345,13 +399,10 @@ def write_left(state, name, folder):
             print(TEXT["ties"].format(file=file))
         lines = [TEXT["companyLeft"].format(name=name), *(f"  {day(at)}" for _, at in rows)]
     else:
-        lines = [TEXT["mailLeft" if mail_reader(state, name) else "botLeft" if bot_reader(state, name) else "mcpLeft" if mcp_reader(state, name) else "left"].format(name=name), *(f"  {email} · {day(at)}" for email, at in rows)]
+        lines = [TEXT["mailLeft" if mail_reader(state, name) else "botLeft" if bot_reader(state, name) else "mcpLeft" if mcp_reader(state, name) else "left"].format(name=name), *(f"  {shown(email)} · {day(at)}" for email, at in rows)]
     # The key of a bot is still good there, also when nobody had linked theirs.
     if not rows and not (bot_reader(state, name) and read(state, name, "SELECT 1 FROM registration")):
         return []
-    folder.mkdir(parents=True, exist_ok=True)
-    store(folder / LEFT, ("\n".join(lines) + "\n").encode())
-    flush_directory(folder)
     return lines
 
 
@@ -373,9 +424,12 @@ def empty():
 def warn_restored(state):
     """A copy only knows of the keys that there were when it was made."""
     for folder in sorted((state / KEEP).glob("*")):
-        rounds = read(state, folder.name, "SELECT at FROM rounds")
-        message = "companyRestored" if company_reader(state, folder.name) else "mailRestored" if mail_reader(state, folder.name) else "botRestored" if bot_reader(state, folder.name) else "mcpRestored" if mcp_reader(state, folder.name) else "restored"
-        print(TEXT[message].format(name=folder.name, at=day(rounds[0][0]) if rounds else TEXT["neverLooked"]))
+        try:
+            rounds = read(state, folder.name, "SELECT at FROM rounds")
+            message = "companyRestored" if company_reader(state, folder.name) else "mailRestored" if mail_reader(state, folder.name) else "botRestored" if bot_reader(state, folder.name) else "mcpRestored" if mcp_reader(state, folder.name) else "restored"
+            print(TEXT[message].format(name=folder.name, at=day(rounds[0][0]) if rounds else TEXT["neverLooked"]))
+        except Unread:
+            print(TEXT["unreadRestored"].format(name=folder.name))
 
 
 def warn_door(state, policies):

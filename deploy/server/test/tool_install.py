@@ -337,6 +337,94 @@ class TurningThemOff(unittest.TestCase):
         self.assertIn(str(aside), said)
         self.assertEqual({str(path.relative_to(aside)): path.read_bytes() if path.is_file() else None for path in aside.rglob("*")}, before)
 
+    def test_status_names_every_folder_and_what_each_one_gave_access_to(self):
+        def connected(folder, organisation, slug):
+            (self.state / folder / "app/connection.json").write_text(json.dumps({"organisation": organisation, "slug": slug, "pem": self.key.decode()}))
+        def said():
+            with redirect_stdout(StringIO()) as output:
+                tools.status(self.state)
+            return output.getvalue()
+        connected("tools", "First-Org", "oiksys-first")
+        (self.state / "tools/organization").write_text(tools.NOBODY)
+        self.order("disable_tools", False)
+        self.assertNotIn("otra carpeta", said())
+        # A release from before looks only for «tools», and turns them on again with another organisation.
+        shutil.copytree(self.state / "tools-closed", self.state / "tools")
+        # The same application in both is the one in use: nobody is told to delete it.
+        self.assertIn(tools.TEXT["other"].format(folder=self.state / "tools-closed"), said())
+        self.assertNotIn("First-Org", said())
+        connected("tools", "Second-Org", "oiksys-second")
+        self.assertIn(tools.TEXT["enabled"], said())
+        self.assertIn("https://github.com/organizations/First-Org/settings/apps/oiksys-first", said())
+        self.assertNotIn("Second-Org", said())
+        # Closed again, the first one is put aside and still named, here and to whoever administers.
+        self.order("disable_tools", False)
+        [aside] = self.state.glob("tools-closed-*")
+        for text in (str(aside), "First-Org/settings/apps/oiksys-first", "Second-Org/settings/apps/oiksys-second"):
+            self.assertIn(text, said())
+        config = {}
+        tools.compose(self.state, self.release, config, [], False)
+        self.assertEqual(config, {"TOOLS_LEFT": "Second-Org/oiksys-second First-Org/oiksys-first"})
+        # What the collector left in that one harms no more than in the one that counts.
+        (aside / "app/connection.json").write_text("[" * 99_000)
+        self.assertIn(tools.TEXT["leftUnknown"], said())
+
+    def test_a_folder_that_its_program_opened_to_others_is_private_again_and_the_portal_opens(self):
+        def start():
+            tools.prepare(self.state)
+            tools.check(self.state, self.release)
+            self.step("start")
+        self.globals["start"] = start
+        for keep, target in ((True, "tools-kept"), (False, "tools-closed")):
+            for folder in tools.FOLDERS:
+                (self.state / "tools" / folder).chmod(0o755)
+            self.order("disable_tools", keep)
+            self.assertEqual(self.did[-1], ("start", target))
+            self.order("enable_tools", None)
+            self.assertEqual({(self.state / "tools" / folder).stat().st_mode & 0o777 for folder in tools.FOLDERS}, {0o700})
+
+    def restore(self, place, damaged=False, **options):
+        """A copy with the tools in that folder, on an empty server. What was said when the portal opened, and after."""
+        if place != "tools":
+            (self.state / "tools").rename(self.state / place)
+        (self.state / OPS["cold"].INVENTORY).write_text("{}")
+        if damaged:
+            (self.state / "way-out/plane-tasks").mkdir(parents=True)
+            (self.state / "way-out/plane-tasks/accounts.db").write_bytes(b"not a database")
+        archive = self.state.parent / "copy.tar.gz"
+        subprocess.run(["tar", "-C", self.state.parent, "-czf", archive, self.state.name], check=True)
+        archive.chmod(0o600)
+        shutil.rmtree(self.state)
+        opened, output, names = [], StringIO(), OPS["restore"].__globals__
+        def nothing(*_, **__):
+            pass
+        with patch.dict(names, STATE=self.state, start=lambda: opened.append((tools.place(self.state), output.getvalue())), compose=nothing,
+                        private_installation=lambda *_: False, preflight=nothing, check_database=nothing), \
+                patch.object(names["cold"], "verify", nothing), patch.object(names["cold"], "validate", return_value={"LAB": "0", "PORTAL": "", "LOGIN": ""}), \
+                patch.object(names["watch"], "before_restore", nothing), patch.object(names["way_out"], "empty", nothing), \
+                redirect_stdout(output), redirect_stderr(output):
+            OPS["restore"](archive, **options)
+        self.assertTrue(self.state.is_dir())
+        [(place, before)] = opened
+        return place, before, output.getvalue()[len(before):]
+
+    def test_a_restore_says_that_the_pages_open_before_the_portal_does(self):
+        self.assertEqual(self.restore("tools"), ("tools", tools.TEXT["restoredOn"] + "\n", ""))
+
+    def test_a_restore_can_keep_the_pages_closed_in_the_same_order(self):
+        before = self.tree()
+        self.assertEqual(self.restore("tools", close_pages=True), ("tools-closed", tools.TEXT["restoredClosed"] + "\n", ""))
+        self.assertEqual(self.tree(), before)
+
+    def test_a_restore_with_the_pages_kept_says_it_too_and_with_them_closed_there_is_nothing_to_say(self):
+        self.assertEqual(self.restore("tools-kept"), ("tools-kept", tools.TEXT["restoredKept"] + "\n", ""))
+        (self.state / "tools-kept").rename(self.state / "tools")
+        self.assertEqual(self.restore("tools-closed"), ("tools-closed", "", ""))
+
+    def test_a_record_that_cannot_be_read_does_not_take_a_restored_company_away(self):
+        place, _, after = self.restore("tools", damaged=True)
+        self.assertEqual((place, after), ("tools", OPS["way_out"].TEXT["unreadRestored"].format(name="plane-tasks") + "\n"))
+
     def test_never_enabled_and_incomplete_change_nothing(self):
         self.order("disable_tools", True)
         (self.state / "tools-kept/key").chmod(0o644)
@@ -372,7 +460,7 @@ class TurningThemOff(unittest.TestCase):
         self.assertNotIn("caduque", said)
         # The collector writes in that folder: what is not a name is not repeated, and nothing there is followed nor waited for.
         (app / "pending.json").unlink()
-        for bad in ('{"organisation": "\\u001b[2J", "slug": "a"}', '["organisation"]', "{", ""):
+        for bad in ('{"organisation": "\\u001b[2J", "slug": "a"}', '["organisation"]', "{", "", "[" * 99_000, '{"a":' * 19_000):
             (app / "connection.json").write_text(bad)
             said = self.order("disable_tools", False)
             self.assertIn(tools.TEXT["leftUnknown"], said)
