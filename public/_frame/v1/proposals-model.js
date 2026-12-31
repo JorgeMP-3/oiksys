@@ -13,6 +13,10 @@ export const PROPOSALS = "/api/bff/v1/proposals";
 const STATES = ["prepared", "approved", "ended"], PARTS = ["waiting", "stopping", "done", "stopped"], OUTCOMES = ["done", "differs", "unknown", "none"];
 const whole = (value) => Number.isSafeInteger(value) && value >= 0, moment = (value) => typeof value === "string" && !Number.isNaN(Date.parse(value));
 const words = (value) => typeof value === "string" && value.trim() !== "";
+/** The reason of what hung from a permission whose words an application changed (oiksys.proposals.v1): its part says which ones, `lines`. */
+const REWORDED = "words_changed";
+/** Which permissions have to be given again for what this list was, or null: that is not why it was not done. */
+export const rewordedIn = ({ state, parts }) => (state === "ended" ? parts.find(({ reason }) => reason === REWORDED)?.lines ?? null : null);
 // A character that is not seen, or that turns the line round, could make a text say something else. What joins several emojis in one stays, as when it is sent.
 const UNSEEN = new RegExp(`(?!${JOINED.source})[\\p{Cc}\\p{Cf}]`, "gu"), clean = (value) => value.replace(UNSEEN, " ").trim(), lines = (value) => visible(value.replace(/[^\P{Cc}\n]/gu, " "));
 /** What will be written as it is, in one line: as the program that gets it draws it. A name keeps the gap, that says that it is not the one that it looks like. */
@@ -69,6 +73,7 @@ function partOf(part, waits, mail, timeZone) {
     || (waits ? !client && !mail && !message && !letter || !items && !lost : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
   return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), ...(letter ? { letter } : {}), question: waits && part.question ? questionOf(part.question) : null, answer: words(part.answer?.label) && words(part.answer.from) ? { from: clean(part.answer.from), label: clean(part.answer.label), denies: part.answer.denies === true } : null, client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
     items: items?.map((one) => ({ title: drawn(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, notes: one.notes?.map(clean) ?? [] })) ?? null,
+    lines: Array.isArray(part.lines) ? part.lines.filter(words).map(clean) : [],
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
 
@@ -77,6 +82,7 @@ function partOf(part, waits, mail, timeZone) {
  * What goes to one person or place has reasons of its own: `endingOf`.
  */
 export function whyOf(operation, reason, { leaves } = {}) {
+  if (reason === REWORDED) return T.reworded();
   const said = T.stops[reason] ?? T.stops.other;
   return typeof said === "function" ? said(leaves ?? kindOf(operation).app) : said;
 }
@@ -84,12 +90,12 @@ export function whyOf(operation, reason, { leaves } = {}) {
  * What became of what goes to one person or place, a letter or a message, for its page (mail-reply.js) and for the agent of its person (src/change-ending.mjs): `said`, and `why` it was not done.
  * Of what nobody knows there is no reason. `kind`: its words (es-proposals.js).
  */
-export function endingOf(kind, { outcome, reason }) {
+export function endingOf(kind, { outcome, reason, lines }) {
   const what = outcome?.[0] ?? "unknown";
-  return what === "done" ? { said: kind.done() } : what === "none" ? { said: kind.part(), why: whyIn(kind, reason) } : { said: kind.unknown };
+  return what === "done" ? { said: kind.done() } : what === "none" ? { said: kind.part(), why: whyIn(kind, reason, lines) } : { said: kind.unknown };
 }
 /** The reasons of what goes to one person or place. */
-export const whyIn = (kind, reason) => kind.why?.[reason] ?? { access: kind.access, answered: kind.already, changed: kind.changed, gone: kind.changed }[reason] ?? kind.stopped;
+export const whyIn = (kind, reason, lines) => reason === REWORDED ? T.reworded(lines) : kind.why?.[reason] ?? { access: kind.access, answered: kind.already, changed: kind.changed, gone: kind.changed }[reason] ?? kind.stopped;
 
 // A number with its euros is one word: what changes is the price, and not only its figure.
 const WORD = /\d+(?:[.,]\d+)*(?:\s?€)?|[\p{L}\p{N}]+|\s+|[^\p{L}\p{N}\s]/gu, MOST = 1_000_000, blank = (word) => !word.trim();
@@ -157,7 +163,7 @@ export function changeRows(body, timeZone) {
     if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject)) || (message || letter) && all !== 1 || one.operation === "mail.write@1" && !letter || letter && letter.why !== "client" && !words(one.subject)) invalid();
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply, subject = words(one.subject) ? drawn(one.subject) : null;
     const own = wordsIn(one.words, waits, parts, subject), due = parts[0].items?.[0].due ?? null;
-    const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject, leaves, disabled, parts, all, made, good, words: own };
+    const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject, leaves, disabled, parts, all, made, good, words: own, waited: one.waited === true };
     return row("changes", one.id, good ? "notice" : "decision", { title: isWiped(list) ? T.wiped[letter ? "letter" : "reply"] : kind.title(one.subject && drawn(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits && parts[0].question ? T.question.label(parts[0].question.from) : waits ? kind.label : running ? parts[0].answer?.denies ? T.refusing : T.running : kind.ends ? kind.ends[good ? "done" : cutOf(list)] ?? kind.ends.unknown : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), ...(over ? { over } : {}), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
       context: message || letter ? lineFor(list) : (reply ? [lineFor(list), ...isWiped(list) ? [] : [arrival(reply.received_at, timeZone, "short"), reply.to]] : [waits ? kind.when?.(due && dayOf(due)) ?? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
