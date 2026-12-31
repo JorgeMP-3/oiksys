@@ -107,7 +107,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
     const { list } = row, { state, all, leaves, parts, disabled: off } = list, kind = kindOf(list.operation), waits = state === "prepared", held = changes.holds(row), doing = changes.busy(row.key), problem = changes.problem(row.key);
     const now = [row.key, state, held, list.seen].join(" ");
     if (now !== fresh.what) fresh = { what: now, since: performance.now() };
-    const does = (decision) => () => changes.decide(row, decision), where = T.where(leaves), wrong = problem ? problemLine(T.problems[problem]) : nothing, closes = (event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); };
+    const does = (decision) => () => changes.decide(row, decision), where = T.where(leaves), wrong = problem || changes.moved(list) ? problemLine(problem ? T.problems[problem] : T.moved) : nothing, closes = (event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); };
     if (parts[0].reply || parts[0].message) return letter(row, { waits, held, doing, off, wrong, does, closes, where });
     const going = held || state !== "approved" ? null : parts.find((one) => ["waiting", "stopping"].includes(one.state)), lacks = state === "ended" && !list.good ? missing(row) : { said: "", errand: "" };
     const [title, who, small] = saying(row, { held, waits, going, lacks }), sheets = byClient(parts), rows = sheets.map(rowsOf);

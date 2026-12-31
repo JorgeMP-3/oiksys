@@ -169,3 +169,19 @@ test("the yes to a message carries its words, and that they call everybody only 
     assert.deepEqual([own.changes.problem(own.row().key), own.changes.draft(own.row().list)], [problem, "Hola a las 10"], code);
   }
 });
+
+test("what its person is writing stays when something else changes meanwhile, it is said, and that is what the yes sends", async () => {
+  const at = (seen) => ({ ...talk("Hola"), seen }), one = page({ status: 409, body: { error: { code: "changed" } } }, at("s2"), at("s1")), now = () => { const { list } = one.row(); return [list.seen, one.changes.draft(list), one.changes.moved(list)]; };
+  const write = (text) => one.changes.edit(one.row().list, text), yes = async () => { await one.changes.decide(one.row(), "approve"); const { seen, text } = one.sent.at(-1)[1]; return [seen, text]; };
+  write("Hola a las 10");
+  assert.deepEqual(now(), ["s1", "Hola a las 10", false]);
+  assert.deepEqual(await yes(), ["s1", "Hola a las 10"]);
+  assert.deepEqual([one.changes.problem("changes:l1"), ...now()], ["changed", "s2", "Hola a las 10", true]);
+  // What they write next does not hide it, nor does another change bring back the words of the agent.
+  write("Hola a las 11");
+  one.turn(at("s3"));
+  assert.deepEqual([await yes(), now()], [["s2", "Hola a las 11"], ["s3", "Hola a las 11", true]]);
+  // With the words of the agent there is nothing of theirs to look after.
+  write("Hola");
+  assert.deepEqual(now(), ["s3", "Hola", false]);
+});
