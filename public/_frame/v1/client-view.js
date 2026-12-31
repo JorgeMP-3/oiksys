@@ -3,6 +3,7 @@
 import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-client.js";
+import L from "./es-clients-list.js";
 import W from "./es-work.js";
 import K from "./es-context.js";
 import { ago, clientPage, dayOf, folderOf, leadOf } from "./client-model.js";
@@ -172,11 +173,13 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
     // A figures block (including the example agency's sample spend) comes even with a newly registered client.
     const cardNow = clients.answer("card"), figures = others.filter(({ id }) => id === "app:adverts" || dated.some(block => block.id === id));
     const writable = whole && !isCompany(one.name) && !clients.state().list.old && cardNow?.kind === "ready" && cardNow.writes && said?.kind === "ready" && said.writes;
-    // Once opened here, a save updates the contact, notes and count in place until the person leaves this client.
-    const empty = writable && !clients.workReading() && !said.texts.length && !said.deleted.length && others.length === figures.length &&
-      (!now.lead || now.lead.row.source === "proposed") && ![now.others, now.arrived, now.pieces, now.tasks, now.next, now.last, now.off].some(rows => rows.length);
-    const start = starting.seen(writable && (starting.here(one.id) || empty) ? one : null);
     const messages = lastSaid?.(one) ?? nothing;
+    const idle = messages === nothing && others.length === figures.length &&
+      ![now.others, now.arrived, now.pieces, now.tasks, now.next, now.last, now.off].some(rows => rows.length);
+    // Keep an open editor through saves. On returning, the sixth note or the first work ends the first steps.
+    const empty = writable && !clients.workReading() && said.texts.length < 6 && !said.deleted.length &&
+      idle && (!now.lead || now.lead.row.source === "proposed");
+    const start = starting.seen(writable && (starting.here(one.id) || empty) ? one : null);
     // Keep the title and its open menu mounted when the last read reveals the first steps.
     const first = !deciding && start;
     const article = body => html`<article class=${first ? "ok-cl ok-first" : "ok-cl"} aria-labelledby="ok-client-title" ?data-lead=${whole && now.lead && !deciding && !first} ?data-known=${sees}>
@@ -194,6 +197,8 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
     // and so are something that could not be read and Tareas, which has no block that says no: whoever has it may see their tasks here.
     const missing = away(one) !== nothing || clients.workLacks().length || clients.workUnseen(one.id).length, parts = own.filter(({ id }) => !["card", "reads"].includes(id));
     const alone = parts.length > 0 && parts.every(({ id }) => clients.answer(id)?.refused) && !missing && !now.lead && ![now.others, now.arrived, now.pieces, now.tasks].some((all) => all.length), only = alone && !app("plane-tasks");
+    const clear = idle && !now.lead && !alone && !missing && !unclear && !tell && !clients.state().list.old &&
+      !clients.workReading() && !own.some(block => ["loading", "down", "big"].includes(kindOf(block)));
     return article(html`
       <div class="ok-cl-main">${deciding ? offered.stage(one.id) : html`
         ${clients.state().list.old ? notRead(t.old, () => clients.fresh()) : nothing}
@@ -202,6 +207,7 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
           ${lines("others", now.lead ? T.lead.others : T.lead.waits, now.others)}
           ${messages}
           ${only ? (messages === nothing ? quiet(asking(T.only)) : nothing) : html`
+          ${clear ? html`<div class="ok-cl-part ok-cl-say"><h3>${L.noWork}</h3></div>` : nothing}
           ${work(one, now)}
           ${tasks(one, now, alone)}`}
           ${lines("arrived", T.lead.arrived, now.arrived)}

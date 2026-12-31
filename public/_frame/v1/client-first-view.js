@@ -1,4 +1,4 @@
-// A client without work or notes yet. Its own editors keep the drafts throughout the visit.
+// The first steps before a client has work. Its own editors keep the drafts throughout the visit.
 import { html, nothing } from "./lib/lit-html.js";
 import { agentFace, face, logo } from "./faces.js";
 import { button, doneLine, icon, loading, problemLine, programIcon } from "./work-controls.js";
@@ -76,6 +76,9 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
   }
   function notes(state, said) {
     const { id } = state.client, own = context.noted(id);
+    // Returning to existing notes keeps the ordinary editor, including confirmation and the folder cue.
+    state.hadNotes ??= said.texts.length > 0;
+    if (state.hadNotes) return known.column(said, id);
     const cue = title => {
       if (!own?.title || (!own.text && F.cues.includes(own.title))) context.note(id, { title });
       document.querySelector(".ok-first-quick textarea")?.focus();
