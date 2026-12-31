@@ -67,6 +67,9 @@ function leaf(due, today) {
 const clientOf = (id, names) => (names.has(id) ? el("span", { class: "tar-client" }, el("span", {}, names.get(id)), drawn(logo(looks.get(id) ?? { name: names.get(id) }, "s"))) : null);
 const dueLine = (one, today) => el(one.due ? "time" : "span", { datetime: one.due, class: "tar-due" + (one.due && one.due < today ? " is-late" : "") }, dueOf(one, today));
 const alert = (text, look = "is-warn", ...more) => el("p", { class: `ok-alert ${look}`.trim(), role: "status" }, text, ...more);
+/** Why something was not done, by its code. Without a connection that works there is nothing else to do, so the way to it goes beside the words, and in
+    another tab: there may be something half written here. */
+const refused = (words, code, other, before = "") => alert(before + (words[code] ?? other), "is-warn", ...(code === "no_key" ? [" ", el("a", { class: "ok-link", href: KEY, target: "_blank", rel: "noopener" }, t.states.refused.go)] : []));
 const state = ({ title, text, go }) => el("div", { class: "tar-first" }, el("h2", { class: "tar-say" }, title), el("p", { class: "tar-more" }, text), go ? el("div", { class: "tar-do" }, el("a", { class: "ok-btn is-primary", href: KEY }, go)) : null);
 /** «Abrir en Plane» of the one that leads. The list does not say where it is there, and Plane answers each key few times a minute: it is asked for when it is
     pressed, and not in every visit. If it does not come, its own page opens, which has the same button or says why not. */
@@ -117,7 +120,7 @@ const button = (text, onclick, look = "", more = {}) => el("button", { type: "bu
 function write(from = null) {
   writing = true;
   turn++;
-  openPiece({ el, read, button, alert, from, draw: head, names: clientNames(), leave: () => { writing = false; load(); }, made: arrived });
+  openPiece({ el, read, button, alert, refused, from, draw: head, names: clientNames(), leave: () => { writing = false; load(); }, made: arrived });
 }
 /** It is in Plane: it is opened, with what there is to say. */
 function arrived(said, title, names) {
@@ -154,7 +157,7 @@ function handOver(one) {
       seen();
       if (people.length) read("/api/bff/v1/people?ids=" + people.slice(0, 60).map(({ id }) => id).join(), false, { signal: AbortSignal.timeout(NAMES) }).then(({ people: known }) => { for (const person of known) faces.set(person.id, person); seen(); }).catch(() => { /* the initials stay */ });
       say(...before, ...(people.length ? [el("label", { class: "ok-field" }, el("span", { class: "ok-field-label" }, t.hand.who), el("span", { class: "tar-who" }, look, el("span", { class: "ok-select" }, who))), el("p", {}, t.hand.about)] : [el("p", {}, t.hand.nobody)]));
-    } catch (error) { say(error.status === 403 || error.code === "no_key" ? alert(t.hand.not[error.code] ?? t.hand.not.forbidden) : el("div", { role: "alert" }, el("p", {}, t.hand.unread), button(t.retry, () => offer()))); }
+    } catch (error) { say(error.status === 403 || error.code === "no_key" ? refused(t.hand.not, error.code, t.hand.not.forbidden) : el("div", { role: "alert" }, el("p", {}, t.hand.unread), button(t.retry, () => offer()))); }
   }
   async function submit(event) {
     event.preventDefault();
