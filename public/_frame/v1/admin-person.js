@@ -5,7 +5,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { button, facts, icon, linkButton, menu, problemLine } from "./work-controls.js";
 import { departureOf } from "./admin-actions.js";
-import { LIST, admits, clientNamed, levelOf, listOf, permitChange, permissionLines, reasons, seen, thingOf, union, valueOf } from "./admin-model.js";
+import { LIST, admits, clientNamed, levelOf, listOf, permitChange, permissionLines, reasons, same, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { permitSwitches } from "./admin-permit-switches.js";
 import { logo } from "./faces.js";
 import { shortDay } from "./work-dates.js";

@@ -84,6 +84,12 @@ for (const { name, launch, context } of browsers()) test(name + " · a role chan
       await page.locator("dialog[open]").getByRole("checkbox").first().waitFor();
       await page.keyboard.press("Escape");
       await page.locator("dialog[open]").waitFor({ state: "hidden" });
+      // This member also has an exception for just some clients. The personal page compares it with the role above.
+      const person = (await api("/api/admin/roles")).body.users.find(one => one.display_name === "Bea Soto");
+      await page.goto(company.address + "/equipo/?abre=" + person.id);
+      const application = page.locator('.adp-opens > li[data-key="campaigns"]');
+      await application.getByRole("button", { name: /^Cambiar/ }).click();
+      await application.locator('[role="switch"][aria-checked=true]').nth(1).waitFor();
       assert.equal(writes.length, 2);
     });
   });
