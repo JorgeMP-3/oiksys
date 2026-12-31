@@ -31,7 +31,7 @@ Drawn on 30 December 2026. `administracion.html` is `src/administracion.{py,js,c
 
 - «Integrada», «Conectada» and «Enlace» are the three words of `docs/core.md`.
 - Stopping a program is `agent_program.<id>` of `oiksys.config.v1`.
-- «Ajustes» goes away as a tab. «Quién administra» and «Segundo factor» are in Puestos, «Agentes conectados» is Agentes, and «Personas de fuera» is the third card of Puestos (`clientes.pueden_entrar`). In Puestos there is no «Otros ajustes» unless the installation has a setting without a place of its own.
+- «Ajustes» goes away as a tab. «Quién administra» and «Segundo factor» are in Puestos, «Agentes conectados» is Agentes, and «Personas de fuera» is the third card of Puestos, with two switches: «Pueden entrar» (`clientes.pueden_entrar`) and «Salen en Personas» (`personas.incluir_clientes`). In Puestos there is no «Otros ajustes» unless the installation has a setting without a place of its own.
 
 ## The company · `oiksys-company.v1`
 
