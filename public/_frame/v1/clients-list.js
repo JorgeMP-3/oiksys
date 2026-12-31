@@ -1,5 +1,6 @@
 // The list of clients. The choice here is a preview. Only opening it loads the full page and all of its blocks.
 import { html, nothing } from "./lib/lit-html.js";
+import { guard } from "./lib/directives/guard.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import { face, logo, agentFace } from "./faces.js";
@@ -11,7 +12,7 @@ import { clientPageOf, directoryOf, FILTER_MAX, similarClients } from "./clients
 import { refsOf } from "./client-id.js";
 import { isCompany } from "./known-topics.js";
 import { dayIn, momentOf } from "./clients-context.js";
-import { namedDay, shortDay } from "./work-dates.js";
+import { namedDay, shortDay, todayParts } from "./work-dates.js";
 import { clean } from "./typed.js";
 import { LIMITS } from "./problems-model.js";
 import { together } from "./together.js";
@@ -20,7 +21,7 @@ import T from "./es-work.js";
 import L from "./es-clients-list.js";
 
 const t = T.clients;
-const phone = "(max-width: 820px)";
+const phone = "(max-width: 51.25rem)";
 const mark = (text, words) => words.length ? marked(text, words).map(([part, found]) => found ? html`<mark>${part}</mark>` : part) : text;
 const first = (name) => name?.trim().split(/\s+/)[0] || L.someone;
 const key = (name) => html`<kbd aria-hidden="true">${name}</kbd>`;
@@ -118,7 +119,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
   const image = (piece) => piece.shows?.picture ?? piece.picture;
   function wall(client, entry) {
     const all = entry ? pictures(entry).slice(0, 8) : [];
-    return html`<div class="ok-directory-art" data-many=${Math.min(3, all.length)}>${all.length ? all.map((piece) => html`<a href=${piece.href} title=${piece.name ?? piece.title} @click=${(e) => large(e, entry, piece.key)}>${shot(image(piece), { whole: !matchMedia("(max-width: 2199px)").matches })}</a>`)
+    return html`<div class="ok-directory-art" data-many=${Math.min(3, all.length)}>${all.length ? all.map((piece) => html`<a href=${piece.href} title=${piece.name ?? piece.title} @click=${(e) => large(e, entry, piece.key)}>${shot(image(piece), { whole: matchMedia("(min-width: 137.5rem)").matches })}</a>`)
       : html`<span>${client.logo ? logo(client) : [...client.name][0]?.toUpperCase()}</span>`}</div>`;
   }
   function visual({ row, today, due, late }) {
@@ -131,12 +132,20 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     }
     return by ? face(people.of(by), "l") : icon(row.icon);
   }
+  const clock = new Intl.DateTimeFormat("sv-SE", { timeZone: data.time_zone, hour: "2-digit", minute: "2-digit" });
+  const minutes = (hour) => Number(hour.slice(0, 2)) * 60 + Number(hour.slice(3));
+  function appointment(one) {
+    const now = new Date();
+    if (one.due !== todayParts(now, data.time_zone).date) return titleOf(one);
+    const left = minutes(one.row.shows.hour) - minutes(clock.format(now));
+    return left > 0 ? L.until(Math.floor(left / 60), left % 60) : titleOf(one);
+  }
   function work(entry, one) {
     const { row } = one, lead = leadOf(one, one.today), visit = row.shows?.hour;
     const href = one.href ?? row.href ?? PAGES.home + addressOf("", { view: one.place, open: one.key });
     return html`<a href=${href} @click=${lead.picture ? (e) => large(e, entry, one.key) : nothing}>
       <span class="ok-directory-visual">${visual(one)}</span><span><b>${together(visit ? lead.name : lead.title)}</b>
-      <small>${visit ? titleOf(one) : lead.asks}</small></span></a>`;
+      <small>${visit ? appointment(one) : lead.asks}</small></span></a>`;
   }
   const contactOf = (one, words) => html`<p>${face(one, "l")}<span><b>${mark(one.name, words)}</b>${one.role ? html`<small>${mark(one.role, words)}</small>` : nothing}</span>
     ${one.phone ? html`<a href=${"tel:" + one.phone.replace(/[^+0-9]/g, "")}>${one.phone}</a>` : one.email ? html`<a class="is-email" href=${"mailto:" + one.email}>${one.email}</a>` : nothing}</p>`;
@@ -146,7 +155,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     const state = clients.state(), hour = next && visiting(next) ? L.at(next.row.shows.hour) : next?.late ? L.late : "";
     const href = clients.href(one.id), follow = (e) => go(e, one.id);
     const list = contact ? [contact, ...people.filter((item) => item !== contact)] : people;
-    const complete = !clients.workReading() && !clients.workDown() && !clients.workUnclear(one) && !clients.workMore() && !clients.workUnseen(one.id).length;
+    const complete = !state.list.missing && clients.hasWork() && !clients.workReading() && !clients.workDown() && !clients.workUnclear(one) && !clients.workMore() && !clients.workUnseen(one.id).length;
     return html`<div class="ok-directory-say">
       <span class="ok-directory-logo">${logo(one, "l")}</span>
       <h1>${one.name}${refOf(one.id)}${hour ? html`, <span>${hour}</span>` : nothing}</h1>
@@ -177,7 +186,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     return html`<li class="ok-client" data-client-row=${one.id} data-key=${one.id}>
       <a class="ok-row-main" href=${clients.href(one.id)} aria-current=${ui.current === one.id ? "true" : nothing} @click=${(e) => respond(e, one.id)}>
         ${big ? html`<span class="ok-directory-picture">${pieces.length ? pieces.map((piece) => shot(image(piece))) : one.logo ? logo(one, "l") : html`<span class="ok-directory-initial">${[...one.name][0]}</span>`}</span>`
-          : html`<span class="ok-directory-visual">${compact || !first || words.length ? logo(one) : visual(first)}</span>`}
+          : html`<span class="ok-directory-visual">${compact || words.length ? logo(one) : first ? visual(first) : latest[0]?.picture ? visual({ row: { shows: latest[0] } }) : logo(one)}</span>`}
         <span class="ok-directory-name">${big ? logo(one, "s") : nothing}<b>${mark(one.name, words)}${refOf(one.id)}</b></span>
         ${search && person ? html`<span class="ok-directory-tel">${mark(person.name, words)} <strong>${person.phone}</strong></span>` : nothing}
         ${detail ? html`<small class=${first ? "is-work" : ""} ?data-late=${first?.late}>${detail}</small>` : nothing}
@@ -274,6 +283,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
       <aside><h2>${L.meanwhile}</h2>${office}
         ${apps.slice(0, 3).map((app) => html`<a href=${app.href}>${icon(app.icon)}<b>${app.label}</b></a>`)}
         <a href=${PAGES.perfil}>${face(me, "l")}<span><b>${me.photo ? L.profile : L.photo}</b>${me.photo ? nothing : html`<small>${L.initial}</small>`}</span></a>
+        ${data.guides ? html`<a href=${PAGES.perfil + "?ver=agente"}>${agentFace(me, "l")}<span><b>${L.agent}</b><small>${L.agentAbout}</small></span></a>` : nothing}
       </aside></div>`;
   }
 
@@ -287,11 +297,18 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     const strip = officeClient ? office(officeClient, found.length ? found : texts, found.length ? officeWords : [], known) : nothing;
     const all = list.clients.filter((one) => !isCompany(one.name));
     if (!all.length && !manages && !list.missing && !list.old) return empty(strip, notices);
-    const rowsOf = (id) => clients.rowsOf(id).filter((row) => !decided(row.key)).sort(byVisit);
+    const rowsOf = (id) => {
+      const rows = clients.rowsOf(id).filter((row) => !decided(row.key)).sort(byVisit);
+      const visit = state.coming?.of?.get(id);
+      if (visit && !rows.some((row) => row.key === visit.key)) rows.push(visit);
+      return rows;
+    };
     const groups = directoryOf(all, query, rowsOf, contacts.of, clients.recent());
     const { waiting, active, others } = groups, showAll = ui.group === "all";
     const rows = query ? groups.results.filter((one) => showAll || one.group === ui.group) : showAll ? [...waiting, ...active, ...others] : groups[ui.group] ?? [];
-    const entries = (items, style) => html`<ul class="ok-directory-grid is-${style}" data-count=${Math.min(items.length, 5)}>${repeat(items, ({ client }) => client.id, (entry) => card(entry, style, words))}</ul>`;
+    // Most rows only have a name, line and logo. The replies about work must not repaint hundreds of them.
+    const entries = (items, style) => html`<ul class="ok-directory-grid is-${style}" data-count=${Math.min(items.length, 5)}>${repeat(items, ({ client }) => client.id, (entry) =>
+      style === "others" ? guard([entry.client, ui.current === entry.client.id, location.search], () => card(entry, style, words)) : card(entry, style, words))}</ul>`;
     if (!rows.some((item) => item.client.id === ui.selected) && !archiveOn) ui.selected = null;
     const prior = ui.preview && all.find((item) => item.id === ui.preview.id);
     // Keep the last selection beside a search with no clients. Its work and permissions may have changed.
@@ -324,20 +341,23 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
           ${!query && showAll && active.length ? html`<h3>${L.active}</h3>${entries(active, "active")}` : nothing}
           ${!query && showAll && others.length ? html`<h3>${L.others} <small>${L.alphabet(others.length)}</small></h3>${entries(others, "others")}` : nothing}
           <div class="ok-directory-foot">
-            ${notices}${contacts.kind === "down" ? problemLine(L.contactsDown, button({ label: T.retry, click: clients.readDirectory })) : nothing}
+            ${notices}${state.coming?.kind === "down" ? problemLine(L.calendarDown, button({ label: T.retry, click: clients.readCalendar })) : nothing}
+            ${contacts.kind === "down" ? problemLine(L.contactsDown, button({ label: T.retry, click: clients.readDirectory })) : nothing}
             ${figures && rows.length ? html`<details @toggle=${(e) => { ui.figures = e.target.open; draw(); }}><summary>${L.figures}</summary>${ui.figures ? figures(rows.map(({ client }) => client)) : nothing}</details>` : nothing}
           </div>
         </div>
       </section>
     </div>`;
   }
-  let timer, last;
+  let timer, last, minute;
   function follow() {
     const { chosen, form } = clients.state(), list = chosen.kind === "list";
     if (list && !form && location.hash.startsWith("#nuevo") && clients.state().done) history.replaceState(null, "", location.pathname + location.search);
     const input = list && (form?.kind === "create" ? place.querySelector(".ok-directory-new input") : field());
     if (input && input !== ui.focused && !matchMedia(phone).matches && !form?.of && !place.contains(document.activeElement)) input.focus({ preventScroll: true });
     ui.focused = input;
+    clearTimeout(minute);
+    if (list && !form && ui.preview && clients.rowsOf(ui.preview.id).some(visiting)) minute = setTimeout(draw, 60_000 - Date.now() % 60_000);
     const one = list && !form && gallery && ui.preview;
     if (last !== one) {
       last = one;

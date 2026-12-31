@@ -13,7 +13,9 @@ export default catalogue({
   none: "Nadie se llama así, ni hay ese teléfono.", notMine: "Entre los tuyos nadie se llama así, ni hay ese teléfono. Si te falta un cliente, pídeselo a {who}.",
   create: (name) => `Crear «${name}»`, open: "Abrir su página", enter: "Intro", escape: "Esc", more: (n) => n === 1 ? "y otra cosa" : `y ${n} cosas más`,
   at: (hour) => `a las ${hour}`, visit: (day, hour) => `Cita ${day}, a las ${hour}`, late: "con retraso",
+  until: (hours, minutes) => `Dentro de ${[hours && hours + " h", minutes && minutes + " min"].filter(Boolean).join(" ")}`,
   noWork: "No tienes nada pendiente de este cliente.", noContact: "Nadie ha apuntado aún a quién llamar.", write: "Escribirlo",
+  calendarDown: "No se han podido leer las próximas citas.",
   contactsDown: "No se han podido leer los contactos.", piecesDown: "No se han podido leer las piezas.",
   office, officeLine: "Cómo hacemos las cosas aquí", officeOpen: `Abrir ${office}`, note: "Apuntar algo",
   found: "Está en ", officeMatch: (title) => `${office}: «${title}»`, written: (who, day) => `${who ? who + " lo escribió" : "Lo escribiste"} ${day}`,
@@ -33,5 +35,5 @@ export default catalogue({
   copy: "Copiar el mensaje", copied: "Mensaje copiado", manually: "Mándaselo por donde habléis",
   send: (name) => name ? `Enviárselo a ${name}` : "Enviárselo", change: "Cambiarlo", sent: "Ya has pedido tus clientes", sentDetail: "Su respuesta saldrá en tu Inicio",
   failed: "No se ha podido confirmar el envío. El mensaje sigue aquí.", sending: "Enviando el mensaje…", requested: "Solicitud de clientes",
-  photo: "Pon tu foto", initial: "Hoy te ven con tus iniciales", profile: "Mi perfil", help: "Pedir ayuda",
+  photo: "Pon tu foto", initial: "Hoy te ven con tus iniciales", profile: "Mi perfil", agent: "Conecta tu agente", agentAbout: "Lee lo que tú ves y te propone. Decides tú.",
 });

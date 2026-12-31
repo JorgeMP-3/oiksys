@@ -307,20 +307,21 @@ export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()
   const groups = { waiting: [], active: [], others: [] }, results = [];
   for (const client of clients) {
     if (isCompany(client.name)) continue;
-    const people = contacts.get(client.id) ?? [], name = seen(client.name), description = name + " " + seen(client.line ?? "");
-    const named = matches(description);
+    const people = contacts.get(client.id) ?? [], name = text ? seen(client.name) : "", description = text ? name + " " + seen(client.line ?? "") : "";
+    const named = !text || matches(description);
     const contact = text && people.find((one) => (number && one.phone && sameNumber(number, digitsOf(one.phone))) ||
       matches([description, one.name, one.role, one.email, ...(number ? [] : [one.phone, one.phone?.replace(/\D/g, "")])].map((s) => seen(s ?? "")).join(" ")));
     if (text && !contact && !named) continue;
     const rows = rowsOf(client.id), latest = recent.get(client.id) ?? [];
     const waits = rows.filter(({ place, row, due, today }) => place === "mine" && (!row.shows?.hour || due === today));
     const group = waits.length ? "waiting" : rows.length || latest.length ? "active" : "others";
-    const entry = { client, rows, latest, waits, group, people, contact: named ? null : contact, rank: name.startsWith(words[0]) ? 0 : named ? 1 : 2 };
+    const entry = { client, rows, latest, waits, group, people, contact: named ? null : contact, rank: !text || name.startsWith(words[0]) ? 0 : named ? 1 : 2 };
     groups[group].push(entry);
     results.push(entry);
   }
+  const hour = (one) => one.waits.find((w) => w.row.shows?.hour)?.row.shows.hour ?? "99";
   if (text) results.sort((a, b) => a.rank - b.rank || b.waits.length - a.waits.length);
-  else groups.waiting.sort((a, b) => Number(b.waits.some((w) => w.row.shows?.hour)) - Number(a.waits.some((w) => w.row.shows?.hour)) || b.waits.length - a.waits.length);
+  else groups.waiting.sort((a, b) => hour(a).localeCompare(hour(b)) || b.waits.length - a.waits.length);
   return { ...groups, results };
 }
 

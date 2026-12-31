@@ -4,6 +4,7 @@
 .ok-work:has(.is-directory) { --ok-topbar-cols: var(--directory-width) minmax(0, 1fr); --ok-topbar-ground: var(--ok-hero); --ok-topbar-me-ground: var(--ok-surface); }
 .ok-work .is-clients:has(.is-directory) { display: block; min-width: 0; }
 .ok-work .ok-list-area.is-directory { padding: 0; container-type: normal; }
+.ok-directory-figures { container: ok-list / inline-size; }
 .is-directory { --height: calc(100dvh - var(--ok-topbar-h, var(--ok-head)) - var(--ok-strip, 0px)); --pad: var(--ok-topbar-pad, 2.25rem); --soft: var(--ok-surface-2); --side: var(--ok-surface); background: var(--side); font: 400 1.0625rem / 1.3 var(--ok-font); overflow-wrap: anywhere; }
 [data-ok-mode="dark"] .is-directory { --soft: var(--ok-bg); }
 .is-directory :is(h1, h2, h3, ul, li, p) { margin: 0; }
@@ -117,7 +118,7 @@
 .ok-directory-office a:not(.ok-btn) { color: inherit; text-decoration: none; }
 .ok-directory-office a:hover b, .ok-directory-office li a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .ok-directory-office-title, .ok-directory-latest { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.875rem; padding: 0.75rem 0.625rem; line-height: 1.25; }
-.ok-directory-office-title .ok-logo { --s: 2.75rem; }
+.ok-work .ok-directory-office-title .ok-logo { --s: 2.75rem; }
 .ok-directory-office-title b { display: block; font: 820 1.25rem / 1.1 var(--ok-font-head); font-stretch: 110%; letter-spacing: -0.02em; }
 .ok-directory-office small { display: block; margin-top: 2px; }
 .ok-directory-latest .ok-face.is-l { --s: 2.5rem; }
@@ -199,6 +200,7 @@
   .ok-directory-lead .ok-directory-visual .ok-face.is-l { --s: 5rem; }
   .ok-directory-lead .ok-directory-date { height: 5.5rem; font-size: 1.6875rem; }
   .ok-directory-date span { font-size: 1rem; }
+  [data-ok-mode="dark"] .ok-directory-lead .ok-directory-date span { color: var(--ok-fg); background: var(--ok-line); }
   .ok-directory-lead .ok-directory-visual .ok-shot + .ok-face { --s: 2.375rem; }
   .ok-directory-people { gap: 1.25rem; }
   .ok-directory-people p { gap: 1.125rem; font-size: 1.375rem; }
@@ -207,14 +209,14 @@
   .ok-directory-people p a { font-size: min(1.25vw, 2.625rem); }
   .ok-directory-say .ok-directory-buttons { margin-top: 2.25rem; }
   .ok-work .is-directory .ok-btn { min-height: 3.75rem; padding: 0.75rem 1.625rem; font-size: 1.25rem; }
-  .ok-directory-art { display: block; min-width: 0; height: calc(var(--height) - 1.625rem - var(--pad)); overflow: hidden; column-count: 2; column-gap: 1.125rem; column-fill: auto; }
+  .ok-directory-art { display: block; min-width: 0; height: calc(var(--height) - 1.625rem - var(--pad)); overflow: hidden; column-count: 2; column-gap: 1.125rem; column-fill: balance; }
   .ok-directory-art a { display: block; break-inside: avoid; margin-bottom: 1.125rem; }
   .ok-directory-art a:hover { outline: 2px solid currentColor; outline-offset: -2px; }
   .ok-directory-art:not([data-many="3"]) { column-count: 1; display: grid; align-content: start; gap: 1.125rem; }
   .ok-directory-art .ok-shot { width: 100%; height: auto; object-fit: contain; max-height: calc(var(--height) - 12.5rem); background: none; }
   .ok-directory-art[data-many="2"] .ok-shot { max-height: calc((var(--height) - 12.5rem) / 2); }
   .ok-directory-art > span { display: grid; place-items: center; width: 100%; aspect-ratio: 1; background: color-mix(in srgb, currentColor 10%, transparent); font: 860 min(12vw, 23.75rem) / 1 var(--ok-font-head); font-stretch: 117%; }
-  .ok-directory-art > span .ok-logo { --s: 100%; }
+  .ok-work .ok-directory-art > span .ok-logo { --s: 100%; }
   .ok-directory-lead:has([data-many="0"]) .ok-directory-logo { display: none; }
   .ok-directory-lead:has([data-many="0"]) h1 { margin-top: 0; }
   .ok-directory-lead:has([data-many="0"]) .ok-directory-art > span { max-width: 100%; }
@@ -226,7 +228,7 @@
   .ok-directory-main > .ok-directory-office { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; align-items: stretch; margin: 0; padding: 1.875rem 2rem 2rem; min-height: 35rem; }
   .ok-directory-office > a:not(.ok-btn) { padding: 0; }
   .ok-directory-office-title { gap: 1.25rem; }
-  .ok-directory-office-title .ok-logo { --s: 4.5rem; }
+  .ok-work .ok-directory-office-title .ok-logo { --s: 4.5rem; }
   .ok-directory-office-title b { font-size: 2.375rem; }
   .ok-directory-office-title small { font-size: 1.1875rem; margin-top: 0.375rem; }
   .ok-directory-latest { margin-top: 1.875rem; align-items: start; gap: 1.125rem; grid-template-columns: 3rem minmax(0, 1fr); }
@@ -298,13 +300,19 @@
   .ok-directory-paper > div { padding: 8.5rem 3.75rem 3.75rem; font-size: 1.4375rem; }
   .ok-work .ok-directory-paper textarea { font-size: 2.875rem; margin: 1.875rem 0 2.75rem; }
 }
+@media (max-width: 59.99rem) {
+  .ok-work:has(.is-directory):has([data-ok-find]) .ok-topbar .ok-band { display: none; }
+  .ok-work:has(.is-directory) .ok-crown { background: var(--ok-hero); color: var(--ok-on-hero); }
+  .ok-work:has(.is-directory) .ok-crown > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: inherit; }
+  .ok-work:has(.is-directory) .ok-crown .ok-brand-company { color: inherit; }
+}
 @media (max-width: 51.25rem) {
   .ok-directory, .ok-directory-empty, .ok-directory-empty > section { display: block; }
   .ok-directory-lead, .ok-directory kbd { display: none; }
   .ok-directory-side, .ok-directory-new { padding: 1rem 1.25rem 1.875rem; }
   .ok-directory-head > div { margin-inline: -0.625rem; }
   .ok-directory-grid .ok-row-main b { min-width: 0; overflow-wrap: anywhere; }
-  .ok-directory-office-title .ok-logo { --s: 2.75rem; }
+  .ok-work .ok-directory-office-title .ok-logo { --s: 2.75rem; }
   .ok-directory-office-title, .ok-directory-latest { padding-block: 0.625rem; }
   .ok-directory-head:has(button:nth-child(4)) button { font-size: 0.9375rem; padding-inline: 0.375rem; }
   .ok-directory-new .ok-directory-buttons { flex-wrap: wrap; }

@@ -41,7 +41,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
       }
       beside = byClient(lists, clients);
       same = unclear(lists, clients);
-      refs = refsOf(clients);
+      if (change.list) refs = refsOf(clients);
     }
     for (const tell of listeners) tell();
   };
@@ -63,7 +63,13 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   /** What the registry had said is of before, also what it has not answered yet. */
   const unsaid = () => { last("registered"); return { registered: null }; };
   // A single directory read in parallel with the list. Never carry a contact across a refusal or a changed list.
-  let directory, officeRead;
+  let directory, officeRead, calendar;
+  async function readCalendar() {
+    const still = last("calendar");
+    if (!reads.coming || state.chosen.kind !== "list") return;
+    const coming = await reads.coming().then((of) => ({ kind: "ready", of }), () => ({ kind: "down" }));
+    if (still()) set({ coming });
+  }
   async function readDirectory() {
     const still = last("contacts");
     if (state.chosen.kind !== "list" || !reads.contacts) return;
@@ -74,7 +80,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const one = state.list.clients.find(({ name }) => isCompany(name));
     if (one && state.chosen.kind === "list") return readBlock(one, "context");
   }
-  const inList = () => { if (!hidden()) { directory = readDirectory(); officeRead = office(); } };
+  const inList = () => { if (!hidden()) { directory = readDirectory(); calendar = readCalendar(); officeRead = office(); } };
   let newest;
   const readList = (...how) => (newest = askList(...how));
   /**
@@ -86,6 +92,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   async function askList(sure = false, wrote = false) {
     const still = last("list");
     directory = readDirectory();
+    calendar = readCalendar();
     if (sure) {
       // A new scope may still include the client but no longer its application or its texts.
       answers.clear();
@@ -110,8 +117,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
       const kind = listFailure(error), gone = sure || kind === "denied";
       // A list with somebody in it stays. An empty one says that there is nobody, and that is no longer known.
       if (gone || !state.list.clients.length) {
-        answers.clear(); runs.clear(); last("contacts");
-        set({ list: { kind, clients: [] }, contacts: { kind: "down", of: new Map() }, ...unsaid(), figures: { kind: "absent", of: new Map() }, work: unread(), archived: null, ...(gone ? { form: written(kind), done: null } : {}) });
+        answers.clear(); runs.clear(); last("contacts"); last("calendar");
+        set({ list: { kind, clients: [] }, coming: null, contacts: { kind: "down", of: new Map() }, ...unsaid(), figures: { kind: "absent", of: new Map() }, work: unread(), archived: null, ...(gone ? { form: written(kind), done: null } : {}) });
       } else if (owed) set({ list: { ...state.list, old: true } });
       return false;
     }
@@ -165,7 +172,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   async function start() {
     if (state.list.kind === "down") set({ list: { kind: "loading", clients: [] } });
     if (state.registered === "down") set({ registered: null });
-    if (await readList()) { readBlocks(); await Promise.all([readBeside(), reason, directory, officeRead]); }
+    if (await readList()) { readBlocks(); await Promise.all([readBeside(), reason, directory, calendar, officeRead]); }
   }
   // One round at a time; whoever comes back during one gets another, because that one may have asked too early.
   let looking = null, more = false, strict = false;
@@ -196,7 +203,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     // no list: it is not named, and the server says whether it may be taken back.
     const { done } = state;
     if (done?.of && !done.waits && !has(done.of)) set({ done: done.action === "archive" ? { ...done, title: "" } : null });
-    await Promise.all([readBlocks(), readBeside(), reason, directory, officeRead, state.archived && readArchived()]);
+    await Promise.all([readBlocks(), readBeside(), reason, directory, calendar, officeRead, state.archived && readArchived()]);
   }
 
   /**
@@ -250,8 +257,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   // An empty query is not «the same address» for the browser: it needs the path.
   const location_ = () => query({ periodo: null });
   function filter(text) {
-    set({ filter: text });
     address.replace(clientsAddress(address.search(), { buscar: text }));
+    set({ filter: text });
   }
 
   // ── Writing: the registry checks again who asks ──
@@ -436,7 +443,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     /** The same, each one with its whole row: what the page of the client draws of it. */
     rowsOf: (id) => (state.together ? beside.get(id) ?? [] : []).filter(({ key }) => rows.has(key)).map((one) => ({ ...one, row: rows.get(one.key) })),
     recent: () => (state.together ? recent : new Map()),
-    readDirectory, office,
+    readDirectory, readCalendar, office,
     preview: (one, id) => has(one.id) && readBlock(one, id),
     /** Whether something waits that is of this client or of another one with the same name: the source says only the name. */
     workUnclear: ({ name }) => state.together && same.has(name),

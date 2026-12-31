@@ -1,5 +1,6 @@
 // OikSys frame v1 · what Clientes asks each application for, and the shape in which it is drawn. Every read is one that
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
+import { applicationRows } from "./home-model.js";
 import { batchAnswers, batchMissing } from "./inicio-model.js";
 import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, commonPeriodOf, crmBlockOf, crmCostsOf, everyDenied, listFigures, myClientsOf, membershipNotice, periodOf, totalsOf } from "./clients-model.js";
 import { namePeople, worksOf } from "./application-work.js";
@@ -69,7 +70,26 @@ export function clientReads({ read, blocks = [], work = { sources: {} }, session
       return { kind: "ready", items: body.items, ...(seen.work.length ? seen : {}) };
     } };
   }
+  // Inicio says who comes today. The calendar also shows the next visit of each client in one read.
+  const calendar = blocks.find((one) => one.id === "app:appointments" && one.endpoint === "/api/citas/v1/cliente");
+  async function coming() {
+    const body = await read("/api/citas/v1/lista?dias=31");
+    if (!Array.isArray(body?.items) || typeof body.today !== "string") throw failed(502, "appointments_invalid");
+    const items = body.items.filter((visit) => visit.date > body.today && !visit.arrived).map(({ client, id, reason, date, time }) =>
+      ({ client: { id: client }, id, title: reason || time, due: date, time }));
+    const rows = applicationRows({ schema_version: "oiksys-work.v1", items }, { ...calendar, id: "appointments" });
+    const first = new Map();
+    for (const row of rows) {
+      if (!row.shows.hour || !row.due) throw failed(502, "appointments_invalid");
+      const before = first.get(row.client.id);
+      if (!before || row.due + row.shows.hour < before.due + before.row.shows.hour) {
+        first.set(row.client.id, { key: row.key, row, due: row.due, today: body.today, title: row.title, place: "coming" });
+      }
+    }
+    return first;
+  }
   return {
+    coming: calendar && work.sources[calendar.id] ? coming : null,
     clients: async () => { inAds = null; const body = await read("/api/bff/v1/my-clients"); return { clients: myClientsOf(body), missing: membershipNotice(body, session) }; },
     async contacts() {
       const body = await read("/api/bff/v1/my-contacts"), rows = body?.contacts;

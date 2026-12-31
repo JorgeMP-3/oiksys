@@ -1,4 +1,4 @@
-// OikSys frame v1 · Clientes, drawn with lit-html: the list with its figures and, beside it, the open client with a block
+// OikSys frame v1 · Clientes, drawn with lit-html: the directory with its figures and, on opening one, the client with a block
 // from each application. What is read, what is remembered and who may do what is decided before (clients-reads.js,
 // clients-state.js): here there are no requests, no permissions and no rules.
 import { html, nothing, render } from "./lib/lit-html.js";
@@ -25,7 +25,7 @@ import { problemText, TOGETHER } from "./work-actions.js";
 import { shortDay } from "./work-dates.js";
 import { dayIn } from "./clients-context.js";
 import { noteAnswersView } from "./note-answers-view.js";
-import { ask, askEnd, button, doneLine, empty, enter, focusRow, icon, inHand, linkButton, loading, menu, onNarrow, plain, problemLine, heights, settling, unmoved, walk } from "./work-controls.js";
+import { ask, askEnd, button, doneLine, empty, enter, focusRow, inHand, linkButton, loading, menu, onNarrow, plain, problemLine, heights, settling, unmoved, walk } from "./work-controls.js";
 import { together } from "./together.js";
 
 const t = T.clients, a = T.actions;
@@ -221,7 +221,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     return client.page(one, ui.whole);
   }
 
-  /** Creating, renaming and archiving ask in the same place. What is written stays there until it is saved. */
+  /** Renaming and archiving from the client page ask in the same place. What is written stays there until it is saved. */
   function form(close) {
     const own = clients.state().form;
     if (!own) return nothing;
