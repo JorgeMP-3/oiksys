@@ -20,7 +20,7 @@ import { longMoment } from "../public/_frame/v1/work-dates.js";
 export const AGENT_HOME_SCHEMA = "oiksys.agent-home.v1", HOME_READ = HOME + ".read@1";
 const DAY = 86_400_000;
 // How long an application has to answer, how long it is left to wake up before it is asked once more, and when the agent gets what there is. What has not answered by then was not read.
-const ANSWERS = 5_000, WAKES = 1_500, LIMIT = 12_000;
+const ANSWERS = 8_000, WAKES = 1_500, LIMIT = 13_000;
 // How many more readings each person has each second, for all their agents, after ten.
 const PER_SECOND = 0.2;
 // How much fits: the rest is counted. A text of a piece is there to know which one it is.
@@ -29,6 +29,8 @@ const MOST = { waits: 50, day: 40, next: 10, notices: 20, prepared: 30, text: 60
 const NEWS = 7 * DAY;
 // What goes with «Lo que sabemos», and what only the session of that person in Plane, or their browser, can open.
 const KNOWN = new Set(["requests", "context", "unconfirmed", "proposed"]), OF_SESSION = new Set(["tasks", "reception", "signals", "notifications", "agents", "clients"]);
+/** Whether a change is of no client that is said, such as the answer to a letter. Its agent was not told the address nor the subject when it prepared it, so here it is only what it does. */
+const ofNobody = ({ parts }) => parts.every(({ client }) => client === null);
 const cut = (text, most) => { const all = Array.from(text); return all.length > most ? all.slice(0, most - 1).join("").trimEnd() + "…" : text; };
 const only = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined && value !== null && value !== "" && value !== false && !(Array.isArray(value) && !value.length)));
 
@@ -111,7 +113,7 @@ export class AgentHome extends AgentLook {
       if (apps.has(url)) return this.#ask(given, apps.get(url));
       const { pathname, searchParams } = new URL(url, "http://portal"), own = this.portal[pathname] ?? fail(404, "not_found"), body = await this.turn(() => own(scope.identity, searchParams));
       if (pathname !== PROPOSALS) return body;
-      for (const { id, operation, subject } of body.proposals) if (stateOf({ operation }) === "open") names.set(id, subject); else closed[stateOf({ operation })].push(programs.get(operation.split(".")[0])?.label ?? operation.split(".")[0]);
+      for (const one of body.proposals) if (stateOf(one) === "open") names.set(one.id, one); else closed[stateOf(one)].push(programs.get(one.operation.split(".")[0])?.label ?? T.agentHome.program);
       return { proposals: body.proposals.filter(one => stateOf(one) === "open") };
     };
     const now = () => new Date(this.now()), { sources } = homeReads({ data: { ...data, sources: data.sources.filter(id => !outside.includes(id) && !shut.includes(id) && itsOwn(id)) }, read, pages: PAGES, store: null });
@@ -135,9 +137,10 @@ export class AgentHome extends AgentLook {
     const at = (one, view = "mine") => PAGES.home + addressOf("", { view, open: one.key }), clientOf = ({ client }) => (client?.name ? only({ id: client.id, name: client.name }) : null);
     const line = (one, view) => {
       const stopped = one.list?.parts.find(({ state, reason }) => state === "stopped" && reason);
-      return only({ title: nameOf(one), says: words.lineOf(one).map(({ text }) => text).join(""), from: labelOf(one), client: clientOf(one), for_day: one.due, late: one.urgency === "late", urgent: one.urgent, withdrawn: isGone(one),
-        wrote: words.talkOf(one).filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), text: cut(one.body, MOST.text), since: words.since(one.shows?.since ?? one.at), by_agent: one.proposal?.program,
-        why: stopped ? whyOf(one.list.operation, stopped.reason, { leaves: one.list.leaves, message: stopped.message }) : "", url: at(one, view) });
+      const alone = Boolean(one.list) && ofNobody(one.list), says = words.lineOf(one).map(({ text }) => text).join(""), said = words.talkOf(one);
+      return only({ title: alone ? names.get(one.id)?.purpose || labelOf(one) : nameOf(one), says: alone ? "" : says, asks: isGone(one) ? "" : said.filter(({ text, quote }) => text && !quote && text !== says).map(({ text }) => text).join(" · "), from: labelOf(one), client: clientOf(one), for_day: one.due, late: one.urgency === "late", urgent: one.urgent, withdrawn: isGone(one),
+        wrote: said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), text: cut(one.body, MOST.text), since: words.since(one.shows?.since ?? one.at), by_agent: one.proposal?.program,
+        why: stopped ? whyOf(one.list.operation, stopped.reason, { leaves: one.list.leaves }) : "", url: at(one, view) });
     };
     const date = one => only({ time: one.shows.hour, title: nameOf(one), ...(one.due === today ? {} : { for_day: one.due }), client: clientOf(one), noted_by: notedBy(one, data.person)?.name, past: one.urgency === "past", text: cut(one.body, MOST.text), url: at(one) });
     const day = ofDay(lists, today).sort((a, b) => (a.shows.hour < b.shows.hour ? -1 : 1)).slice(0, MOST.day), next = lists.coming.filter(({ due }) => due > today).slice(0, MOST.next), notices = lists.arrived.filter(({ source }) => source !== "changes").slice(0, MOST.notices);
@@ -152,7 +155,7 @@ export class AgentHome extends AgentLook {
     this.reads.check({ given });
     const once = list => [...new Set(list)], noun = this.reads.noun();
     return { schema_version: AGENT_HOME_SCHEMA, today, count, waits: waits.map(one => line(one)), more: Math.max(0, count - waits.filter(one => !isGone(one)).length), day: day.map(date), next: next.map(date), notices: notices.map(one => line(one, "arrived")),
-      prepared: (became?.rows ?? []).map(({ id, ...one }) => ({ ...one, ...only({ about: names.get(id) }) })), prepared_more: became?.more ?? 0,
+      prepared: (became?.rows ?? []).map(({ id, ...one }) => ({ ...one, ...only({ about: names.has(id) && !ofNobody(names.get(id)) ? names.get(id).subject : "" }) })), prepared_more: became?.more ?? 0,
       failed: once(seen.failed), partial: once(seen.partial), disabled: once(seen.closed.disabled), not_allowed: once(seen.closed.not_allowed), not_offered: once(seen.closed.not_offered), ...(noun ? { client_noun: noun } : {}) };
   }
 }

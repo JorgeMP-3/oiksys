@@ -61,6 +61,7 @@ export class AgentSearch extends AgentLook {
     return { identity: { id: person, is_guest: false, ...effective }, clients, texts, tools: new Set(tools), known, apps, disabled, closed, absent,
       mark: version([who.role, who.permisos, effective, grants, portal, known, clients, tools, disabled, closed, absent, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
   }
+
   /** What one application finds. That it does not answer, or refuses, is said, and does not touch the rest. */
   async #ask(given, words, { op, clients, programVersion }) {
     const { url, cut } = askedOf(op.url, words, new Map(clients.map(({ id, name }) => [id, name])));
