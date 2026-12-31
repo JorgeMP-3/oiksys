@@ -2,7 +2,8 @@
 
 An application keeps the identifier of a person, the `sub` of [the pass](oiksys-identity-v1.md#the-pass), and never their name.
 `GET /api/bff/v1/people?ids=<uuid>,<uuid>` gives the page the names of the ones it has in front, as who made a piece. It needs only
-a session of the team. It is not a capability of the catalogue, because it gives names of people.
+a session of the team. It is not a capability of the catalogue, because it gives the name of anybody whose identifier one has. A
+tool asks for [whom the person who is looking may know of](oiksys-bff-my-team-v1.md).
 
 ```json
 {"schema_version": "oiksys.bff-people.v1", "people": [
