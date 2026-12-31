@@ -7,7 +7,7 @@ import { companyWithApplications } from "../test-support/company-with-applicatio
 import { connector } from "../test-support/connected-agents.mjs";
 
 const start = await companyWithApplications({ after });
-const { ANA: LUIS, OWNER: MARTA } = await import("../test-support/tools.mjs");
+const { ANA: MEMBER, OWNER } = await import("../test-support/tools.mjs");
 const TODAY = "2026-12-31", FIND = "app-reads/v1/search", LINE = "Buscar en OikSys lo mismo que encuentro yo", NEXT = "Ver la fecha y hora de la próxima cita de un cliente", HIDDEN = { status: 404, body: { error: { code: "not_found" } } };
 const POSTER = "¿está aprobado ya el cartel de Reyes?", ORDER = "¿qué cliente pide el número de pedido en la factura?";
 
@@ -23,26 +23,26 @@ async function agency(t, { areas = {}, allow = [LINE] } = {}) {
       return { status: answer.status, body: await answer.json() };
     };
   };
-  const marta = await enter("dueno"), luis = await enter("empleado"), ok = ({ status, body }) => { assert.ok(status < 300, status + JSON.stringify(body)); return body; };
-  const client = async name => ok(await marta("/api/admin/client-registry", "POST", { name })).id;
+  const owner = await enter("dueno"), member = await enter("empleado"), ok = ({ status, body }) => { assert.ok(status < 300, status + JSON.stringify(body)); return body; };
+  const client = async name => ok(await owner("/api/admin/client-registry", "POST", { name })).id;
   const [bakery, kitchens] = [await client("Obrador Lumbre"), await client("Cocinas Brizal")], every = [bakery, kitchens];
   /** The owner gives a person those permissions, each one as `app.action`, over those clients. */
   const give = async (person, clients, ...actions) => {
-    const { version } = ok(await marta("/api/admin/permisos"));
-    ok(await marta("/api/admin/permisos", "PUT", { version, changes: actions.map(one => one.split(".")).map(([app, action]) => ({ kind: "persona", user_id: person, app, action, clients })) }));
+    const { version } = ok(await owner("/api/admin/permisos"));
+    ok(await owner("/api/admin/permisos", "PUT", { version, changes: actions.map(one => one.split(".")).map(([app, action]) => ({ kind: "persona", user_id: person, app, action, clients })) }));
   };
-  await give(MARTA, every, "clientes.leer", "context.leer", "context.editar", "campaigns.leer", "campaigns.aprobar", "appointments.leer", "appointments.editar");
-  await give(LUIS, [bakery], "clientes.leer", "context.leer", "campaigns.leer", "appointments.leer");
-  const piece = (client, name, { by = LUIS, approve = false, due = "2027-01-04" } = {}) => {
+  await give(OWNER, every, "clientes.leer", "context.leer", "context.editar", "campaigns.leer", "campaigns.aprobar", "appointments.leer", "appointments.editar");
+  await give(MEMBER, [bakery], "clientes.leer", "context.leer", "campaigns.leer", "appointments.leer");
+  const piece = (client, name, { by = MEMBER, approve = false, due = "2027-01-04" } = {}) => {
     const id = randomUUID(), picture = randomUUID();
     pieces.keep({ id: picture, client, small: { bytes: Buffer.from("s") }, picture: { bytes: Buffer.from("p"), width: 30, height: 40 } }, by);
     pieces.make({ id, client, name, due, picture, file: "cartel.jpg" }, by);
-    if (approve) pieces.decide({ id, n: 1, key: randomUUID(), decision: "approve" }, MARTA);
+    if (approve) pieces.decide({ id, n: 1, key: randomUUID(), decision: "approve" }, OWNER);
     return id;
   };
-  const write = async (client, title, text) => { const id = randomUUID(); ok(await marta(`/api/bff/v1/clients/${client}/context/${id}`, "PUT", { version: 0, title, text })); return id; };
-  const visit = (client, reason, date = "2027-01-08") => visits.make({ id: randomUUID(), client, date, time: "10:00", reason }, MARTA);
-  const api = { [MARTA]: marta, [LUIS]: luis };
+  const write = async (client, title, text) => { const id = randomUUID(); ok(await owner(`/api/bff/v1/clients/${client}/context/${id}`, "PUT", { version: 0, title, text })); return id; };
+  const visit = (client, reason, date = "2027-01-08") => visits.make({ id: randomUUID(), client, date, time: "10:00", reason }, OWNER);
+  const api = { [OWNER]: owner, [MEMBER]: member };
   const lines = async (person, agent) => ok(await api[person]("/api/bff/v1/agents")).agents.find(({ id }) => id === agent.id).reads;
   const consent = async (person, agent, purpose, method = "PUT") => ok(await api[person](`/api/bff/v1/agents/${agent.id}/reads/${(await lines(person, agent)).find(one => one.purpose === purpose).stamp}`, method));
   const connect = async (person, own = {}) => {
@@ -52,7 +52,7 @@ async function agency(t, { areas = {}, allow = [LINE] } = {}) {
     return agent;
   };
   const find = (agent, words) => wire.ask(agent, FIND, { words });
-  const turn = async (key, value) => { const { version } = ok(await marta("/api/admin/config")); ok(await marta("/api/admin/config", "PUT", { version, values: { [key]: value } })); };
+  const turn = async (key, value) => { const { version } = ok(await owner("/api/admin/config")); ok(await owner("/api/admin/config", "PUT", { version, values: { [key]: value } })); };
   const asked = () => db.query("SELECT person_id AS person, operation, clients FROM oiksys_app_reads ORDER BY id");
   return { ...company, wire, api, bakery, kitchens, give, piece, write, visit, lines, consent, connect, find, turn, asked };
 }
@@ -60,7 +60,7 @@ const titles = ({ status, body }) => { assert.equal(status, 200, JSON.stringify(
 const NOTHING = { schema_version: "oiksys.agent-search.v1", found: [], more: [], failed: [], partial: [], disabled: [], not_allowed: [] };
 
 test("Marta's two questions: the state of the poster, and which client asks for the order number, each one with where it opens", async t => {
-  const f = await agency(t), agent = await f.connect(MARTA), id = f.piece(f.bakery, "Cartel de Reyes", { approve: true });
+  const f = await agency(t), agent = await f.connect(OWNER), id = f.piece(f.bakery, "Cartel de Reyes", { approve: true });
   f.piece(f.kitchens, "Folleto de encimeras");
   const text = await f.write(f.kitchens, "Facturas", "Sus facturas llevan siempre el número de pedido. Sin él no pagan.");
   await f.write(f.bakery, "Cómo paga", "A 30 días.");
@@ -72,18 +72,18 @@ test("Marta's two questions: the state of the poster, and which client asks for 
   // The question as she says it finds nothing: which words to look for is for the agent to know (mcp/plane_mcp/tools/search.py).
   for (const words of [POSTER, ORDER]) assert.deepEqual(titles(await f.find(agent, words)), []);
   // And it is what her own page shows her.
-  const page = (await f.api[MARTA]("/api/bff/v1/buscar?q=" + encodeURIComponent("número pedido factura"))).body.fuentes.flatMap(({ resultados }) => resultados);
+  const page = (await f.api[OWNER]("/api/bff/v1/buscar?q=" + encodeURIComponent("número pedido factura"))).body.fuentes.flatMap(({ resultados }) => resultados);
   assert.deepEqual(page.map(({ asunto, contexto, url }) => [asunto, contexto, url]), order.body.found.map(({ title, text, url }) => [title, text, url]));
 });
 
 test("Luis's agent never finds a client that he does not have, nor any sign that there is one", async t => {
-  const f = await agency(t, { allow: [LINE, NEXT] }), his = await f.connect(LUIS), hers = await f.connect(MARTA);
+  const f = await agency(t, { allow: [LINE, NEXT] }), his = await f.connect(MEMBER), hers = await f.connect(OWNER);
   f.piece(f.bakery, "Cartel de Reyes");
   const words = ["brizal", "encimeras", "reyes", "600 111 222"], before = [];
   for (const one of words) before.push(await f.find(his, one));
   // Everything that can be of a client, and more than fit in one answer.
   for (let n = 0; n < 12; n++) { f.piece(f.kitchens, "Folleto de encimeras y Reyes " + n); await f.write(f.kitchens, "Pedido " + n, "Las encimeras de Reyes"); f.visit(f.kitchens, "Medidas para Reyes " + n); }
-  const contact = await f.api[MARTA](`/api/bff/v1/clients/${f.kitchens}/contacts/${randomUUID()}`, "PUT", { version: 0, name: "Inés Brizal", role: "Encimeras de Reyes", phone: "600 111 222", email: null });
+  const contact = await f.api[OWNER](`/api/bff/v1/clients/${f.kitchens}/contacts/${randomUUID()}`, "PUT", { version: 0, name: "Inés Brizal", role: "Encimeras de Reyes", phone: "600 111 222", email: null });
   assert.equal(contact.status, 200, JSON.stringify(contact.body));
   for (const [n, one] of words.entries()) assert.deepEqual(await f.find(his, one), before[n], one);
   assert.deepEqual(before.map(titles), [[], [], ["work: Cartel de Reyes"], []]);
@@ -92,16 +92,16 @@ test("Luis's agent never finds a client that he does not have, nor any sign that
   const { body: all } = await f.find(hers, "reyes");
   assert.deepEqual([all.more, all.found.length, all.found[0]], [["known", "Citas", "Campañas"], 31, { kind: "contact", title: "Inés Brizal", text: "Encimeras de Reyes", phone: "600 111 222", client: { id: f.kitchens, name: "Cocinas Brizal" }, url: all.found[0].url }]);
   // In his record there is only what came out, and in hers both.
-  assert.deepEqual([...new Set((await f.asked()).filter(({ person }) => person === LUIS).map(({ clients }) => clients))].sort(), [JSON.stringify([f.bakery]), "[]"]);
+  assert.deepEqual([...new Set((await f.asked()).filter(({ person }) => person === MEMBER).map(({ clients }) => clients))].sort(), [JSON.stringify([f.bakery]), "[]"]);
 });
 
 test("Citas is found only with a line of its own allowed, and what the company turns off or its person has not allowed is said", async t => {
-  const f = await agency(t), agent = await f.connect(MARTA);
+  const f = await agency(t), agent = await f.connect(OWNER);
   f.piece(f.bakery, "Fotos del horno"); f.visit(f.bakery, "Fotos del horno");
   await f.write(f.bakery, "Fotos", "Las hace siempre Nora.");
   const all = ["work: 10:00 · Fotos del horno", "work: Fotos del horno", "known: Fotos"], look = async () => { const { body } = await f.find(agent, "fotos"); return [body.found.map(({ kind, title }) => kind + ": " + title), body.disabled, body.not_allowed]; };
   assert.deepEqual(await look(), [all.slice(1), [], ["Citas"]]);
-  await f.consent(MARTA, agent, NEXT);
+  await f.consent(OWNER, agent, NEXT);
   assert.deepEqual(await look(), [all, [], []]);
   const [visit] = (await f.find(agent, "fotos horno")).body.found.filter(({ app }) => app === "Citas");
   assert.deepEqual([visit.for_day, visit.time, visit.client.name], ["2027-01-08", "10:00", "Obrador Lumbre"]);
@@ -110,16 +110,16 @@ test("Citas is found only with a line of its own allowed, and what the company t
   await f.turn("agent_program.appointments", false);
   assert.deepEqual(await look(), [[all[2]], ["Citas", "Campañas"], []]);
   // Who has nothing there is not told that it is off.
-  const his = await f.connect(LUIS);
-  await f.give(LUIS, [], "campaigns.leer", "appointments.leer");
+  const his = await f.connect(MEMBER);
+  await f.give(MEMBER, [], "campaigns.leer", "appointments.leer");
   assert.deepEqual((await f.find(his, "fotos")).body.disabled, []);
   await f.turn("agent_program.oiksys", false);
   assert.deepEqual(await f.find(agent, "fotos"), { status: 409, body: { error: { code: "program_off" } } });
-  assert.equal((await f.lines(MARTA, agent)).find(({ purpose }) => purpose === LINE).disabled, "Búsqueda");
+  assert.equal((await f.lines(OWNER, agent)).find(({ purpose }) => purpose === LINE).disabled, "Búsqueda");
 });
 
 test("what is taken away while it searches is not given: a permission, a client, a switch, the line and the agent", async t => {
-  const f = await agency(t), his = await f.connect(LUIS);
+  const f = await agency(t), his = await f.connect(MEMBER);
   f.piece(f.bakery, "Cartel de Reyes");
   const during = async act => {
     let done = false;
@@ -131,24 +131,24 @@ test("what is taken away while it searches is not given: a permission, a client,
   };
   const AGAIN = { status: 503, body: { error: { code: "unavailable" } } }, there = ["work: Cartel de Reyes"], all = ["clientes.leer", "campaigns.leer"];
   assert.deepEqual(titles(await f.find(his, "reyes")), there);
-  assert.deepEqual(await during(() => f.give(LUIS, [], "campaigns.leer")), AGAIN);
+  assert.deepEqual(await during(() => f.give(MEMBER, [], "campaigns.leer")), AGAIN);
   assert.deepEqual(titles(await f.find(his, "reyes")), []);
-  await f.give(LUIS, [f.bakery], ...all);
-  assert.deepEqual(await during(() => f.give(LUIS, [], "clientes.leer")), AGAIN);
-  await f.give(LUIS, [f.bakery], ...all);
+  await f.give(MEMBER, [f.bakery], ...all);
+  assert.deepEqual(await during(() => f.give(MEMBER, [], "clientes.leer")), AGAIN);
+  await f.give(MEMBER, [f.bakery], ...all);
   assert.deepEqual(await during(() => f.turn("agent_program.campaigns", false)), AGAIN);
   await f.turn("agent_program.campaigns", true);
   assert.equal((await during(() => f.turn("agent_program.oiksys", false))).body.error.code, "program_off");
   await f.turn("agent_program.oiksys", true);
   const kept = (await f.asked()).length;
-  assert.deepEqual(await during(() => f.consent(LUIS, his, LINE, "DELETE")), HIDDEN);
-  await f.consent(LUIS, his, LINE);
+  assert.deepEqual(await during(() => f.consent(MEMBER, his, LINE, "DELETE")), HIDDEN);
+  await f.consent(MEMBER, his, LINE);
   assert.deepEqual(await during(() => { Object.assign(his, { ended_at: 1, ended_by: "person" }); }), HIDDEN);
   assert.equal((await f.asked()).length, kept, "what was not given is in no record");
 });
 
 test("an application that does not answer, or says what it was not asked, is a source that failed, and the rest is found", async t => {
-  const f = await agency(t), his = await f.connect(LUIS);
+  const f = await agency(t), his = await f.connect(MEMBER);
   await f.write(f.bakery, "Reyes", "El roscón se encarga antes del día 3.");
   const row = { id: randomUUID(), title: "Cartel de Reyes", due: null, client: { id: f.bakery } }, given = (found, more = false) => new Response(JSON.stringify({ schema_version: "oiksys-work.v1", found, more }), { headers: { "content-type": "application/json" } });
   const wrong = { "nothing": () => { throw new TypeError("fetch failed"); }, "another client": () => given([row, { ...row, client: { id: f.kitchens } }]), "too many": () => given(Array.from({ length: 11 }, () => ({ ...row, id: randomUUID() }))),

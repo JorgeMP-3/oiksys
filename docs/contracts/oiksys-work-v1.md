@@ -305,7 +305,7 @@ an appointment of next month, a piece that was approved in autumn. A GET with th
   in another program does not ask that program for each search: it looks through what it already has, or does not declare this.
 - Without the permission, 403 or 404, and nothing is said. An application without `busqueda` is found by its rows of Inicio, as before.
 
-[Citas](../../deploy/appointments) and [Campañas](../../deploy/campaigns) do it.
+[Citas](../../deploy/appointments) and [Campañas](../../deploy/campaigns) do it. [The agent of a person](oiksys-agent-search-v1.md) looks here too, if the card says so.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
