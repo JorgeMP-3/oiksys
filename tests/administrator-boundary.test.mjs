@@ -136,6 +136,44 @@ test("company agents: first linking a Plane project checks any client it would a
   assert.equal((await store.checkAgent(agent_id, "plane", "leer", other)).permitido, true);
 });
 
+test("company agents: a project of no client reaches an agent through its client only when an owner, or whoever reads all, links it", async t => {
+  const [owner, admin, reader] = Array.from({ length: 3 }, () => randomUUID());
+  const f = await company(t, { names: { [owner]: "Sol", [admin]: "Luz", [reader]: "Mar" }, roles: { [admin]: "admin", [reader]: "admin" } });
+  const registry = "/api/admin/client-registry", agent_id = "ag_aaaaaaaaaaaaaaaaaaaa", store = f.server.permisosStore;
+  await store.setAgent(agent_id, "Informe", "active");
+  const [home, hidden, free] = [await f.client("Taller"), await f.client("Escuela"), await f.client("Museo")];
+  const write = async (...changes) => { const saved = await f.as(owner, "PUT", "/api/admin/permisos", { version: await store.version(), changes }); assert.equal(saved.status, 200, JSON.stringify(saved.body)); };
+  const agent = (...clients) => ({ kind: "agente", agent_id, app: "plane", action: "leer", clients }), person = (user_id, app, clients) => ({ kind: "persona", user_id, app, action: "leer", clients });
+  const read = async () => (await f.as(owner, "GET", registry)).body, version = async id => (await read()).clients.find(one => one.id === id).version;
+  const link = async (who, id, plane_project_id, more = {}) => f.as(who, "PATCH", registry + "/" + id, { version: await version(id), plane_project_id, ...more });
+  const reads = async project => (await store.checkAgent(agent_id, "plane", "leer", project)).permitido;
+  const [first, loose, other, last] = Array.from({ length: 4 }, () => randomUUID());
+  await write(agent(home, hidden), person(admin, "clientes", [home]), person(admin, "plane", [home]), person(reader, "clientes", "*"), person(reader, "plane", "*"));
+
+  // Whether they see that client or not, and also in capitals or with a new name in the same request.
+  for (const [id, project, more] of [[home, loose], [hidden, loose], [hidden, loose.toUpperCase()], [home, loose, { name: "Otro" }]]) {
+    const before = await read(), refused = await link(admin, id, project, more);
+    assert.deepEqual([refused.status, refused.body.error.code], [403, "agent_grant_out_of_scope"]);
+    assert.deepEqual(await read(), before, "nothing is written");
+    assert.equal(await reads(loose), false);
+  }
+  // Of a client that no agent has, as always.
+  assert.equal((await link(admin, free, other)).status, 200);
+  assert.equal(await reads(other), false);
+  assert.equal((await link(owner, home, first)).status, 200);
+  assert.equal(await reads(first), true);
+  // The agent may have the client by a project it had. One that was already its own gives nothing new.
+  await write(agent(first));
+  assert.equal((await link(admin, home, loose)).status, 403);
+  assert.equal((await link(admin, home, null)).status, 200);
+  assert.equal((await link(admin, home, first)).status, 200);
+  assert.equal((await link(reader, home, loose)).status, 200, "whoever reads all could give it by hand");
+  assert.equal(await reads(loose), true);
+  // An agent that has all has this one too, whoever links it.
+  await write({ ...agent(), clients: "*" });
+  assert.equal((await link(admin, home, last)).status, 200);
+});
+
 test("only owners change administrators, including older grants, exceptions and the access of a person's agent", async t => {
   const [owner, admin, peer, member] = Array.from({ length: 4 }, () => randomUUID());
   const f = await company(t, {
