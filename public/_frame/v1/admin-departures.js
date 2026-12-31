@@ -2,12 +2,12 @@ import { html, nothing } from "./lib/lit-html.js";
 import { doneLine } from "./work-controls.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { LIST, thingOf, valueOf } from "./admin-model.js";
+import { outside, programName as label } from "./departure-programs.js";
 import D from "./es-departures.js";
 import T from "./es-work.js";
 
 const path = "/api/admin/departures";
-const label = one => one.name || (one.id === "vault" ? D.account : D.mail);
-const pending = one => one.kind !== "integrated" && !one.finished;
+const pending = one => outside(one) && !one.finished;
 
 // The list and the checks are independent of taking access away. Of what it looks at by itself, the portal says which lines are due (`due`).
 // Coming back from the page of Plane where somebody is taken out looks at that line again, whenever it was.

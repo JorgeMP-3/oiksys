@@ -37,10 +37,13 @@ test("«invitar», «permisos» and «contraseña» lead to an answer, each pers
   assert.ok(ids(boss, "a").length <= 3);
 });
 
-test("the bell, the square and the photo lead to the same guide as the names of the pages", () => {
-  const answers = answersOf(about, data(), session(true));
-  for (const words of ["campana", "cuadrado", "tu foto", "Inicio Clientes Aplicaciones"]) assert.ok(ids(answers, words).includes("sitios"), words);
-  assert.match(answers.find(({ id }) => id === "aspecto").steps[0], /Pulsa tu foto/);
+test("the bar can be found by either kind of portrait and the guide names the one in use", () => {
+  for (const [photo, mark] of [[null, "tus iniciales"], [{ src: "/photo" }, "tu foto"]]) {
+    const answers = answersOf(about, { ...data(), person: { photo } }, session(true));
+    for (const words of ["campana", "cuadrado", "tu foto", "tus iniciales", "Inicio Clientes Aplicaciones"]) assert.ok(ids(answers, words).includes("sitios"), words);
+    assert.equal(answers.find(({ id }) => id === "aspecto").steps[0], `Pulsa ${mark}, arriba a la derecha.`);
+    for (const words of ["instalar ordenador", "Edge", "Mac", "Dock"]) assert.ok(ids(answers, words).includes("ordenador"), words);
+  }
 });
 
 test("Ayuda is read once, says that it is still looking, and one that cannot be read is not one that has nothing", async () => {

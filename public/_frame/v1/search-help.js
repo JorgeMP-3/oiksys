@@ -17,7 +17,7 @@ export function aboutIn(html, parse = (text) => new DOMParser().parseFromString(
 /** The answers for this person, in the order of Ayuda: { id, title, about, also }. `session`: what only the session says, as in help.js; null when it could not be read. */
 export function answersOf(about, data, session) {
   const items = (data.catalogue ?? []).flatMap((group) => group.items), clients = items.find((item) => item.id === "clients")?.label ?? "";
-  const names = { who: H.problems.anyone, own: data.can?.includes("own_permissions") === true, clients, all: W.frame.applications, me: H.me, mine: W.home.views.mine, arrived: W.home.views.arrived };
+  const names = { who: H.problems.anyone, own: data.can?.includes("own_permissions") === true, clients, all: W.frame.applications, me: H.me(data.person), mine: W.home.views.mine, arrived: W.home.views.arrived };
   const known = { ...about, ...(session && saidBy(session, about)), wide: true };
   return guidesFor(known, hasOf(data, known), names).flatMap((group) => group.items);
 }

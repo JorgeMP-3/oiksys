@@ -31,11 +31,14 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.locator(".ok-needs").count(), 0, "nothing on the page waits for something that does not exist");
     });
 
-    open("the guide to the bar shows the bell, agent and person, and goes back to its own line", "/next/guias/", async ({ page }) => {
+    open("the guide to the bar shows the marks on this screen and goes back to its own line", "/next/guias/", async ({ page }) => {
       const link = page.locator('[data-key="sitios"] .ok-row-main');
       await link.click();
       await page.locator(".ok-steps").waitFor();
-      assert.deepEqual(await page.locator(".ok-step-mark > *").evaluateAll((marks) => marks.map((one) => one.classList[0])), ["ok-ic", "ok-agent", "ok-face"]);
+      assert.deepEqual(await page.locator(".ok-step-mark > *").evaluateAll((marks) => marks.map((one) => one.classList[0])), wide ? ["ok-ic", "ok-agent", "ok-face"] : ["ok-agent", "ok-face"]);
+      const steps = await page.locator(".ok-steps").innerText();
+      assert.match(steps, wide ? /En la campana/ : /En «Avisos», en Inicio/);
+      assert.match(steps, await page.locator("[data-ok-who]:visible summary img").count() ? /En tu foto/ : /En tus iniciales/);
       assert.equal(new URL(page.url()).searchParams.get("abrir"), "sitios");
       await page.keyboard.press("Escape");
       await page.locator(".ok-panel").waitFor({ state: "detached" });

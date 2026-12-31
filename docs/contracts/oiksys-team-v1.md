@@ -159,7 +159,11 @@ Disabling the person stops OikSys using their key. The way out removes it separa
 closes any outside account there and records `done` here. No request goes to the program to check or close
 the account. The card supplies no membership management address, so the reminder has no link.
 
-* GET returns `{schema_version, version, programs, departures, projects, confirmedProjects}`. Each departure has `event` (audit ID as text),
+* GET returns `{schema_version, version, programs, cards, departures, projects, confirmedProjects}`.
+  `programs` is the shared list. `cards` lists the possible `personalKey` reminders for installed programs, with the
+  same four fields as in a departure. These are read-only and imply neither permission nor an outside account.
+  For a particular person, replace `cards` with the result of `?leaving`, never add both.
+  Each departure has `event` (audit ID as text),
   `user_id`, `at` (Unix milliseconds) and its own `programs`. A program has `id`, `kind` (integrated, connected or link),
   a name or the installation's mail/password identifier and, for outside services with known addresses, `url`, `manage` and an optional
   `responsible` (defaults to Administration). When Plane is connected, `application: {id, name, key}` identifies the installed
@@ -169,6 +173,9 @@ the account. The card supplies no membership management address, so the reminder
   the page credits Plane. The list shows open work first and keeps closed rows in the person's detail.
   An open Plane line has `due`: whether the page may look at it by itself now. It is true for whoever may take that person
   out, when nobody has looked in the last five minutes, or in the last one if that look could not tell.
+* GET `?catalogue=1` returns `{schema_version, catalogue, cards}` for the administrator's applications page and guide.
+  `catalogue` projects the same shared list to `id`, `kind` and optional `name`. No assignments, addresses, people or events.
+  `cards` is the same list of possible reminders. This query and `leaving` are mutually exclusive.
 * GET `?leaving=<person>` returns `{schema_version, leaving}`: the reminders with `personalKey` that taking that person out now
   would leave, which `programs` does not name. The page asks for them before anybody presses. It reads and writes nothing.
 * POST `{action:"save",version,name,url,manage,responsible,responsible_id?,id?}` adds or edits one link. HTTPS only, no credentials,

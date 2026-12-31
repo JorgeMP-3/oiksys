@@ -3,6 +3,7 @@
 // (problems-state.js, docs/contracts/oiksys-problems-v1.md) or, in an installation with Incidencias, the ones of that module.
 import { band, data, drafts, LAST, read, returned, said, send, session, startFrame, PAGES, T as W } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
+import { readDepartureSummary } from "./departure-programs.js";
 import { createHelp } from "./help-state.js";
 import { addressOf, guidesFor, hasOf, MAP, meantBy, placeOfPage, saidBy, VIEWS } from "./help-model.js";
 import { mountHelp } from "./help-view.js";
@@ -30,7 +31,7 @@ const clients = items.find((item) => item.id === "clients")?.label ?? "";
 const own = data.can?.includes("own_permissions") === true, administers = items.some((item) => item.id === "administration");
 // The way to search depends on the width of the frame.
 const wide = matchMedia("(min-width: 60rem)");
-const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: W.frame.applications, me: T.me, mine: W.home.views.mine, arrived: W.home.views.arrived });
+const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: W.frame.applications, me: T.me(data.person), mine: W.home.views.mine, arrived: W.home.views.arrived });
 about.wide = wide.matches;
 let who = own ? null : administers ? W.clients.another : T.problems.anyone, guides = named(who), reach = null;
 
@@ -68,6 +69,19 @@ const view = mountHelp(place, { help, problems, portraits, about, news, data, gu
 portraits.subscribe(view.draw);
 const learn = (what) => { Object.assign(about, what); guides = named(who); view.draw(); };
 wide.addEventListener("change", () => learn({ wide: wide.matches }));
+if (administers) {
+  let reading;
+  const departure = () => {
+    const { view, open } = help.state();
+    if (view !== "guides" || open !== "baja") { reading = null; return; }
+    if (reading) return;
+    const task = reading = readDepartureSummary(read);
+    task.then(summary => { if (reading === task) learn({ departure: summary }); });
+  };
+  help.subscribe(departure);
+  returned(() => { reading = null; departure(); });
+  departure();
+}
 // Only the session says whether they may put their menu in order (oiksys-views.v1), create a token for their tools, where
 // Mi perfil has a place for it, invite somebody, and connect an agent. Until then, or if it cannot be read, nobody is sent to do it.
 // `asked`: whether it has said; `null`, that it could not be read.

@@ -226,7 +226,7 @@ test("a company without the module of the problems is offered none: no answer se
 test("the answers use the words of each company, and nobody reads about what they do not have", () => {
   const names = { who: "Ana", clients: "Pacientes", all: "Menú", me: "tu nombre", mine: "Te toca", arrived: "Avisos" };
   const said = (has) => guidesFor({ guides: [], tools: {} }, new Set(has), names).flatMap((group) => group.items.flatMap((one) => [one.title, one.about, ...one.steps, one.open?.[0]])).join(" ");
-  const clinic = said(["problems", "search", "clients", "administration", "tools", "tool"]);
+  const clinic = said(["problems", "search", "clients", "can:clients", "blocks", "administration", "tools", "tool"]);
   assert.match(clinic, /Pacientes/);
   assert.doesNotMatch(clinic, /\{[a-z]+\}|\b(?:clientes?|piezas?|proyectos?|plane|leads?|gasto|concesionarios?)\b/i);
   assert.match(said(["keys", "connect_plane"]), /Plane/);
@@ -265,6 +265,19 @@ test("the first day is told with the menu of today, in every company", () => {
   const whole = { "primer-dia": "/next/guias/primer-dia/" }, given = guidesFor({ guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }], tools: {}, whole }, new Set(["guides"]), names)[0].items;
   assert.deepEqual(given.filter((one) => one.href).map((one) => [one.id, one.href]), [["primer-dia", whole["primer-dia"]]]);
   assert.doesNotMatch(T.answers["primer-dia"].flat(2).join(" "), /Bandeja|Estudio|Paid Media|Incidencias|\brol\b/);
+});
+
+test("the first guides name only the tools and controls the person can see", () => {
+  for (const wide of [true, false]) for (const tool of [true, false]) {
+    const about = { guides: [], tools: {}, wide }, data = { catalogue: [{ items: [{ id: tool ? "tool:x" : "home" }] }] };
+    const first = guidesFor(about, hasOf(data, about), { arrived: "Avisos" })[0].items;
+    const steps = id => first.find(one => one.id === id).steps.join(" ");
+    for (const id of ["primer-dia", "sitios", "falta"]) assert.equal(steps(id).includes("herramienta"), tool, id);
+    assert.equal(steps("sitios").includes("campana"), wide);
+    assert.equal(steps("sitios").includes("«Avisos», en Inicio"), !wide);
+    assert.match(steps("buscar"), wide ? /Pulsa «Buscar», arriba/ : /Pulsa «Buscar», abajo/);
+    assert.deepEqual(first.slice(-3).map(one => one.id), ["iphone", "android", "ordenador"]);
+  }
 });
 
 test("the addresses of before open what they opened, and #pedir asks for a tool", () => {

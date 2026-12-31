@@ -7229,6 +7229,13 @@
         ],
         "parameters": [
           {
+            "name": "catalogue",
+            "in": "query",
+            "required": false,
+            "description": "Only the shared program names and possible personal reminders. Cannot be combined with leaving.",
+            "schema": { "type": "string", "const": "1" }
+          },
+          {
             "name": "leaving",
             "in": "query",
             "required": false,
@@ -7249,6 +7256,35 @@
                   "properties": {
                     "schema_version": {
                       "const": "oiksys.departures.v1"
+                    },
+                    "catalogue": {
+                      "type": "array",
+                      "description": "Shared programs without assignments or addresses. Only with catalogue=1.",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "kind"],
+                        "properties": {
+                          "id": { "type": "string" },
+                          "kind": { "enum": ["integrated", "connected", "link"] },
+                          "name": { "type": "string" }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "cards": {
+                      "type": "array",
+                      "description": "Possible reminders for installed outside programs, without any person's permissions or account data.",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "kind", "name", "personalKey"],
+                        "properties": {
+                          "id": { "type": "string" },
+                          "kind": { "const": "link" },
+                          "name": { "type": "string" },
+                          "personalKey": { "const": true }
+                        },
+                        "additionalProperties": false
+                      }
                     },
                     "leaving": {
                       "type": "array",
@@ -7366,7 +7402,10 @@
                   },
                   "oneOf": [
                     {
-                      "required": ["schema_version", "version", "programs", "departures", "projects", "confirmedProjects"]
+                      "required": ["schema_version", "version", "programs", "cards", "departures", "projects", "confirmedProjects"]
+                    },
+                    {
+                      "required": ["schema_version", "catalogue", "cards"]
                     },
                     {
                       "required": ["schema_version", "leaving"]

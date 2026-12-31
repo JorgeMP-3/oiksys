@@ -19,10 +19,13 @@ export const programs = [
   ...["correo", "vault"].filter(id => INSTALLATION[id]).map(id => ({ id, kind: "link", url: INSTALLATION[id], manage: INSTALLATION[id] })),
 ];
 
+const installedCards = () => [...INSTALLED.values()].filter(app => app.mcp);
+const reminder = app => ({ id: "mcp:" + app.id, name: app.program || app.label || app.id, kind: "link", personalKey: true });
+
 // Only the way out knows who connected an account. Keep the permission to do so before
 // disabling the person makes person() return null. An uncertain line only asks for review.
 export async function personalPrograms(tx, permissions, id) {
-  const cards = [...INSTALLED.values()].filter(app => app?.mcp);
+  const cards = installedCards();
   if (!cards.length) return [];
   let review = cards;
   try {
@@ -41,7 +44,7 @@ export async function personalPrograms(tx, permissions, id) {
   } catch {
     // A broken directory or permission must not prevent the departure.
   }
-  return review.map(app => ({ id: "mcp:" + app.id, name: app.program || app.label || app.id, kind: "link", personalKey: true }));
+  return review.map(reminder);
 }
 
 const invalid = { status: 400, body: { error: "invalid_request" } };
@@ -128,14 +131,15 @@ async function departures(tx, event = null) {
   });
 }
 
-/** What would stay open of somebody who has not left yet, that the list of links does not name. `null`: not a good request. */
+/** The catalogue alone, one person's reminders or the full administration read. */
 export function leavingQuery(search) {
   if (!search) return {};
   const [[key, id] = [], ...more] = new URLSearchParams(search);
+  if (key === "catalogue" && id === "1" && !more.length) return { catalogue: true };
   return key === "leaving" && UUID.test(id) && !more.length ? { leaving: id.toLowerCase() } : null;
 }
 
-export async function handleDepartures({ db, permissions, actor, authorized, input, leaving, issue, fetchImpl, now }) {
+export async function handleDepartures({ db, permissions, actor, authorized, input, leaving, catalogue, issue, fetchImpl, now }) {
   const transact = work => db.tx(async tx => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
     if (!await authorized(tx)) return { status: 403, body: { error: "forbidden" } };
@@ -144,12 +148,15 @@ export async function handleDepartures({ db, permissions, actor, authorized, inp
   if (leaving) return transact(async tx => ok({ schema_version: "oiksys.departures.v1", leaving: await personalPrograms(tx, permissions, leaving) }));
   if (input === undefined) return transact(async tx => {
     const { entries, version } = await readList(tx);
+    const shared = combined(programs, entries), cards = installedCards().map(reminder);
+    // The footer and the guide need no names of people, addresses, past events or checks.
+    if (catalogue) return ok({ schema_version: "oiksys.departures.v1", catalogue: shared.map(({ id, name, kind }) => ({ id, name, kind })), cards });
     const at = now(), projects = (await projectDepartures(tx, permissions, actor)).map(row => publicProject(row, at)), exits = [];
     for (const { generation, ...exit } of await departures(tx)) {
       const mine = await permissions.roles.mayManage(tx, actor, { people: [exit.user_id] });
       exits.push({ ...exit, programs: exit.programs.map(app => (app.kind !== "connected" || app.finished ? app : { ...app, due: mine && isDue(at, app) })) });
     }
-    return ok({ schema_version: "oiksys.departures.v1", version, programs: combined(programs, entries),
+    return ok({ schema_version: "oiksys.departures.v1", version, programs: shared, cards,
       projects: projects.filter(row => !row.finished), confirmedProjects: projects.filter(row => row.finished),
       departures: exits });
   });

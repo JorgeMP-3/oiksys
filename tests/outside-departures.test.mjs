@@ -46,10 +46,12 @@ test("a personal outside program survives removal from the installation and only
   await order(other);
   assert.deepEqual((await exit(other)).programs, []);
   assert.deepEqual((await read()).programs, []);
+  assert.deepEqual((await read()).cards, [card]);
   assert.deepEqual((await read()).projects, []);
   const installed = INSTALLED.get("slack");
   INSTALLED.delete("slack");
   try {
+    assert.deepEqual((await read()).cards, []);
     const { event, programs } = await exit();
     assert.deepEqual(programs, [card]);
     const done = { event, action: "done", program: card.id };
@@ -67,6 +69,26 @@ test("a personal outside program survives removal from the installation and only
     assert.deepEqual((await exit()).programs, []);
     assert.equal(went.length, calls, "the administrator never contacts the program");
   } finally { INSTALLED.set("slack", installed); }
+});
+
+test("the administrator's guide and footer get the current programs without people, addresses or departures", async t => {
+  const { owner, member, order, permit, read } = await open(t);
+  const query = path + "?catalogue=1";
+  await permit([member.id, "slack", "leer"]);
+  const saved = await owner.api(path, "POST", { action: "save", version: (await read()).version,
+    name: "Biblioteca", url: "https://library.example.test/", manage: "https://library.example.test/admin", responsible: "Equipo" });
+  assert.equal(saved.status, 200);
+  await order(member.id);
+  const { programs, cards, departures } = await read();
+  assert.equal(departures.length, 1);
+  assert.equal(programs.length, 1);
+  assert.deepEqual(cards, [card]);
+  assert.deepEqual((await owner.api(query)).body, { schema_version: "oiksys.departures.v1",
+    catalogue: [{ id: programs[0].id, kind: "link", name: "Biblioteca" }], cards: [card] });
+  assert.equal((await owner.api(query, "POST", { action: "remove", version: 1, id: programs[0].id })).status, 400);
+  for (const bad of ["?catalogue=", "?catalogue=0", "?catalogue=1&catalogue=1", "?catalogue=1&leaving=" + member.id]) {
+    assert.equal((await owner.api(path + bad)).status, 400);
+  }
 });
 
 test("role grants, an exception and an unreadable permission are decided before disabling", async t => {
@@ -91,6 +113,7 @@ test("before anybody is taken out it is known which programs would be left with 
   assert.deepEqual((await leaving("?leaving=" + other)).body.leaving, []);
   for (const bad of ["?leaving=", "?leaving=nora", "?who=" + other, `?leaving=${other}&leaving=${other}`]) assert.equal((await leaving(bad)).status, 400, bad);
   assert.equal((await leaving("?leaving=" + other, member)).status, 403);
+  assert.equal((await leaving("?catalogue=1", member)).status, 403);
   assert.deepEqual((await read()).departures, []);
 });
 
@@ -102,6 +125,17 @@ for (const { name, launch, context } of browsers().filter(one => one.name.starts
     try {
       await openOn(t, { browser, context, origin: address, path: "/equipo/", ready: ".adm-row" }, async ({ page }) => {
         const title = page.locator("#ok-admin-title"), slack = page.locator(".adp-door").filter({ hasText: "Slack" });
+        await page.goto(address + "/equipo/?ver=aplicaciones");
+        await page.locator(".adm-links .adm-who", { hasText: "Administración" }).getByText("Slack").waitFor();
+        const card = page.locator('[data-program="mcp:slack"]');
+        await card.getByText("Slack", { exact: true }).waitFor();
+        assert.equal(await card.locator("h4 a, button").count(), 0, "a personal reminder cannot be assigned or edited");
+        await page.goto(address + "/next/todo/");
+        const words = "Si tiene cuenta en Slack, hay que cerrarla allí.";
+        await page.locator(".ok-app-left", { hasText: words }).waitFor();
+        await page.goto(address + "/next/guias/?abrir=baja");
+        await page.locator(".ok-steps li").last().filter({ hasText: words }).waitFor();
+        await page.goto(address + "/equipo/");
         async function remove(who) {
           await page.locator(".adp-row .ok-row-main").filter({ hasText: who }).click();
           await page.getByRole("button", { name: "Se va de la empresa" }).click();
