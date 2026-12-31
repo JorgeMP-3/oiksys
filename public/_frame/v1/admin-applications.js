@@ -31,7 +31,8 @@ export function applicationsView({ admin, looks, exits, send, redraw, leads, mar
     document.querySelector(".adm-main .adm-program input")?.focus();
   };
   async function save(app, person, remove = false) {
-    if (writing || app.version !== exits.current()?.version) { if (!writing) { problem = P.stale; redraw(); } return; }
+    if (writing) return;
+    if (app.version !== exits.current()?.version) { problem = P.stale; redraw(); return; }
     writing = true;
     problem = done = "";
     redraw();
@@ -50,12 +51,13 @@ export function applicationsView({ admin, looks, exits, send, redraw, leads, mar
     writing = false;
     redraw();
   }
-  function editor() {
+  const distinct = (one, team) => team.some(other => other.name === one.name && other.id !== one.id) ? html`<small>${one.id}</small>` : nothing;
+  function editor(team) {
     const app = draft;
     const field = (key, text, type = "text") => html`<label>${text}<input name=${key} type=${type} maxlength=${type === "url" ? 512 : 60}
       ?disabled=${writing} required autocomplete="off" .value=${app[key] ?? ""} @input=${event => {
         app[key] = event.target.value;
-        if (key === "responsible") delete app.responsible_id;
+        if (key === "responsible" && app.responsible_id) { delete app.responsible_id; redraw(); }
       }}></label>`;
     return keyed(app, html`<form class="adm-program" @submit=${event => {
       event.preventDefault();
@@ -65,6 +67,10 @@ export function applicationsView({ admin, looks, exits, send, redraw, leads, mar
     }}>
       ${!app.id || app.custom ? html`${field("name", D.name)}${field("url", D.url, "url")}` : html`<b>${label(app)}</b>`}
       ${app.kind === "connected" ? nothing : field("manage", D.manage, "url")}
+      <div class="adm-choice"><strong>${P.choose}</strong>
+        <div>${team.map(one => html`<button type="button" aria-pressed=${String(one.id === app.responsible_id)} ?disabled=${writing}
+          @click=${() => { app.responsible = one.name; app.responsible_id = one.id; redraw(); }}>
+          ${portrait(one)}<span>${title(one)}</span>${distinct(one, team)}</button>`)}</div></div>
       ${field("responsible", D.responsible)}
       <small>${P.later}</small>
       <div>${button({ label: D.save, type: "submit", variant: "primary", disabled: writing || problem === P.stale })}
@@ -82,7 +88,7 @@ export function applicationsView({ admin, looks, exits, send, redraw, leads, mar
       ${open ? html`<div class="adm-choice"><strong>${P.choose}</strong><small>${P.later}</small>
         <div>${team.map(one => html`<button type="button" ?disabled=${writing || one.id === app.responsible_id || picked.version !== exits.current().version}
           @click=${() => save(picked, one)}>${portrait(one)}<span>${title(one)}</span>
-          ${team.some(other => other.name === one.name && other.id !== one.id) ? html`<small>${one.id}</small>` : nothing}</button>`)}</div>
+          ${distinct(one, team)}</button>`)}</div>
         ${action(app.kind === "connected" ? P.text : P.edit, () => edit(picked))}
         ${problem ? problemLine(problem) : nothing}</div>` : nothing}`;
   }
@@ -90,7 +96,7 @@ export function applicationsView({ admin, looks, exits, send, redraw, leads, mar
     const id = app.application?.id ?? app.id, setting = switches.find(one => one.key === "agent_program." + id);
     const inside = app.kind === "connected" ? team.filter(one => one.plane?.active) : team.filter(one => members.get(one.id).has(id));
     const known = app.kind === "connected" ? state().has.plane === "ready" : app.kind === "integrated" && state().has.clients === "ready" && state().has.accounts === "ready";
-    return html`<li class="adm-app" data-program=${app.id}>${mark(id)}
+    return html`<li class="adm-app" data-program=${app.id}>${mark(id, label(app))}
       <div><h4>${app.manage ? html`<a href=${app.manage} target="_blank" rel="noopener noreferrer">${label(app)} ↗</a>` : label(app)}</h4>
         ${!known ? html`<small>${P.unknown}</small>` : inside.length ? html`<div class="adm-faces" aria-label=${P.permitted}>
           ${inside.map(one => leads(one, "people", html`<span title=${one.name}>${portrait(one)}<span class="ok-sr">${one.name}</span></span>`))}</div>` : html`<small>${P.nobody}</small>`}
@@ -131,7 +137,7 @@ export function applicationsView({ admin, looks, exits, send, redraw, leads, mar
         ${button({ label: P.add, type: "submit", variant: "primary", disabled: writing || !!draft })}</form>
     </aside>
     <div class="adm-main">${lacks()}<h2>${auto.length ? P.headline(auto.length, other) : other ? P.onlyManual(other) : P.empty}</h2>
-      ${draft ? editor() : nothing}
+      ${draft ? editor(team) : nothing}
       ${problem && !picked ? problemLine(problem) : done ? html`<p role="status">${done}</p>` : nothing}
       ${!shown.length && data.programs.length ? html`<p role="status">${P.noMatch}</p>` : nothing}
       <div class="adm-kinds">${["integrated", "connected", "link"].map(kind => {

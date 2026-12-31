@@ -117,6 +117,8 @@ export function departurePanel({ admin, read, send, redraw, leads, leaving }) {
     const save = event => {
       event.preventDefault();
       const values = Object.fromEntries([...new FormData(event.currentTarget)].map(([key, text]) => [key, text.trim()]));
+      const original = data?.programs.find(one => one.id === app.id);
+      if (original?.responsible_id && values.responsible === original.responsible) values.responsible_id = original.responsible_id;
       write({ ...values, action: "save", id: app.id, version: app.version });
     };
     return keyed(app, html`<form class="adm-program" @submit=${save}>

@@ -3,12 +3,10 @@ import { READS } from "./admin-model.js";
 import { button, loading, problemLine } from "./work-controls.js";
 import { longMoment } from "./work-dates.js";
 import P from "./es-admin-tabs.js";
-
 import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import A from "./es-admin.js";
 import T from "./es-work.js";
-
 
 export function agentsPanel({ admin, leads, moment }) {
   const state = admin.state;
@@ -42,7 +40,7 @@ export function agentPrograms({ admin, looks, leads, mark, settings, more, row, 
     };
     return html`<aside class="adm-rail"><header><h2>${A.views.agents}</h2></header>
       <div class="adm-links">
-        ${!admin.agentsDoor ? nothing : !connected ? loading() : connected.kind !== "ready" ? problemLine(k.down, button({ label: T.retry, click: admin.readConnected })) : html`
+        ${!admin.agentsDoor ? html`<p>${P.noDoor}</p>` : !connected ? loading() : connected.kind !== "ready" ? problemLine(k.down, button({ label: T.retry, click: admin.readConnected })) : html`
           <p>${people.length ? k.count(people.length, new Set(people.map(one => one.person.id)).size) : k.none}</p>
           ${people.length ? html`<h3>${P.connected}</h3>${people.map(entry)}` : nothing}
           ${past.length ? html`<h3>${P.ended}</h3>${past.map(entry)}` : nothing}`}
@@ -56,8 +54,8 @@ export function agentPrograms({ admin, looks, leads, mark, settings, more, row, 
     const person = stopped && state().people.find(one => one.id === stopped.by);
     const team = state().people.filter(one => one.status === "in" && !one.unknown && !one.guest && !one.unsure);
     return html`<section class="adm-program-card" data-switch=${id} ?data-off=${!on}>
-      <header>${mark(id)}<div><h3>${label}</h3><p>${on ? P.grants : html`<strong>${P.off}</strong>
-        ${!stopped ? nothing : person?.name ? P.stoppedBy(person.name, longMoment(stopped.at)) : P.stoppedAt(longMoment(stopped.at))}`}</p></div></header>
+      <header>${mark(id, label)}<div><h3>${label}</h3><p>${on ? P.grants : html`<strong>${P.programOff}</strong>
+        ${!stopped ? nothing : html` · ${person?.mine ? P.mineStop(longMoment(stopped.at)) : person?.name ? P.stoppedBy(person.name, longMoment(stopped.at)) : P.stoppedAt(longMoment(stopped.at))}`}`}</p></div></header>
       ${controls.change("programs", setting, !on, on ? P.stop(label) : P.resume(label))}
       <ul class="adm-effects">
         <li><div class="adm-faces">${live().slice(0, 3).map(portrait)}</div><span><b>${on ? P.agentsLose(label) : P.stopped(label)}</b><small>${P.unfinished}</small></span></li>
