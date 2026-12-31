@@ -582,7 +582,7 @@ An installation that already has Tareas gets the one of a new release in this or
 
 The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me ha escrito Luis?», «Dile que sí» and «Escribe a Inés que las fotos son el viernes».
 IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Buzón needs [the door for agents](#the-door-for-agents) open.
-**It has been tested with invented mail servers and never with a real account.** With Google and no password, see [below](#the-mail-of-google-without-a-password).
+**It has been tested with invented mail servers and never with a real account.** Without a password, see [Google](#the-mail-of-google-without-a-password) and [Microsoft 365](#the-mail-of-microsoft-365).
 
 It reads through IMAP and sends through SMTP on port 465, both with TLS from the first byte, with the address and one password of each person. This is separate from the invitation relay.
 
@@ -619,7 +619,7 @@ What nobody can promise from here: a key of IMAP opens the whole mailbox. OikSys
 The keys are in `/var/lib/oiksys-keys/mail`, outside the installation, and **no copy has them**: after restoring on another server everybody connects again.
 A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail --keep-data` comes first.
 **An update leaves the mailboxes as they are:** they go on with the server of `--outside`, and nobody connects again.
-The accounts of Microsoft that only sign in with their own page cannot be connected yet. [The contract](contracts/oiksys-mail-v1.md) says the rest.
+[The contract](contracts/oiksys-mail-v1.md) says the rest.
 
 #### The mail of Google, without a password
 
@@ -636,6 +636,22 @@ For a company with Google Workspace, and for any account that signs in only with
 5. **Google may ask before an agent sends too.** By default it asks about letters to people outside the company. The question comes in Inicio, after the yes to the letter, and that person answers it there. Whoever administers Google can stop these questions in the same place, with **Allow**. That is a decision of the company: then the yes in Inicio is enough.
 
 A new secret for the same client ID changes nothing for the people. **Another client ID disconnects everybody who uses Google.** No copy has the secret: after restoring on another server, it is pasted again before the people connect.
+
+#### The mail of Microsoft 365
+
+For a company with Microsoft 365. **It has been tested with an invented Microsoft and never with the true one.** The release brings it, turned off. It is free. In this order:
+
+1. **In Microsoft, once for the company,** with an account that administers it, at <https://entra.microsoft.com>, in **App registrations → New registration**. The pages change their names: [its guide](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) has the ones of today. It is done twice, because a key of Microsoft is good for everything that its registration was allowed, and reading must not allow sending.
+   1. «OikSys lee», for a **single tenant**, the one of the company. In **API permissions**, the **delegated** permission `Mail.Read` of Microsoft Graph, and no other but `User.Read`, which is there from the start. Then **Grant admin consent**. Never one of the type **Application**: it would open the mailboxes of everybody, and OikSys would not use it.
+   2. In **Certificates & secrets**, a new client secret. Copy its **Value**, not its **Secret ID**, and the day when it ends, 24 months at most.
+   3. In **Authentication**, a platform of the type **Web** with `https://PORTAL/buzon/_key/return`. Buzón shows that address ready to copy.
+   4. «OikSys envía», the same with `Mail.Send` as its only permission and a secret of its own. Without this one, the people only read.
+2. **In Buzón,** whoever administers ticks **Microsoft 365** in **Qué correos se pueden conectar**, and pastes the directory (tenant) ID, the application (client) ID, the value of the secret and its last day. Then the other one. OikSys keeps the secrets encrypted, with the keys of the people, and never shows them again.
+3. **Each person** opens Buzón, chooses Microsoft 365, writes their address and signs in on the page of Microsoft. They come back connected, only to read. To send, **Conectar el envío** takes them there once more.
+4. **Before a secret ends,** Inicio tells whoever administers, from a month before. A new secret is made in the same registration and pasted in Buzón: nobody signs in again. If nobody does it, the mail of Microsoft stops for everybody that day, and comes back when it is done.
+
+To choose who may connect their mailbox, in **Enterprise applications** each registration can ask for an **assignment**, with the people one by one.
+**Another application ID disconnects everybody who uses it.** No copy has the secrets: after restoring on another server, they are pasted again before the people connect. A shared mailbox can be connected only if somebody can sign in with its own account.
 
 ### A program with an MCP of its own
 

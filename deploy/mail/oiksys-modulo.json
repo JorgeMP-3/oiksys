@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "mail",
   "tipo": "aplicacion",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "titulo": "Buzón",
   "descripcion": "Lee tu correo con tu agente, revisa lo que te prepara y envíalo desde tu buzón.",
   "ruta": "/buzon/",
@@ -66,5 +66,5 @@
     ]
   } },
   "acceso": { "por_cliente": false, "acciones": { "leer": "Conectar mi correo y leerlo con mi agente", "responder": "Responder desde mi buzón tras revisar cada respuesta", "escribir": "Escribir desde mi buzón tras revisar cada correo" } },
-  "interfaz": { "menu": true }
+  "interfaz": { "menu": true, "inicio": "/api/buzon/v1/inicio" }
 }

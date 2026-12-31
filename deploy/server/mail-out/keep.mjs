@@ -71,8 +71,8 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     return Buffer.concat([decipher.update(bytes.subarray(NONCE + TAG)), decipher.final()]).toString("utf8");
   }
   const write = (one, key) => seal(one.id, tied(one), key);
-  // How the company is registered in a provider: one file, with the identifier and the secret, so that there is never one without the other.
-  const REGISTERED = "registration-", registeredIn = ({ id, tie }) => [REGISTERED + id, Buffer.from(JSON.stringify([REGISTERED, id, tie]))];
+  // How the company is registered in a provider: one file, with the identifier and the secret, so that there is never one without the other. If it is there once for each thing, the one to send is another file.
+  const REGISTERED = "registration-", registeredIn = ({ id, tie }, what) => [REGISTERED + id + (what === "send" ? "-send" : ""), Buffer.from(JSON.stringify([REGISTERED, id, tie, ...what === "send" ? [what] : []]))];
 
   return {
     now, db,
@@ -105,9 +105,14 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     keyOf(one) {
       try { return unseal(one.id, tied(one)); } catch { return null; }
     },
-    /** `{ client, secret, since }`, how OikSys says who it is in a provider with a page of its own, or null: it is not registered, or it does not open. */
-    registration(provider) { try { return JSON.parse(unseal(...registeredIn(provider))); } catch { return null; } },
-    register(provider, { client, secret: own }) { const [name, tie] = registeredIn(provider); seal(name, tie, JSON.stringify({ client, secret: own, since: now() })); },
+    /** The key that a provider gave in the place of the one before, for the same thing: nothing else of the connection changes. */
+    renewed: write,
+    /** `{ client, secret, since }`, and what else that provider wants, how OikSys says who it is in a provider with a page of its own, or null: it is not registered, or it does not open. */
+    registration(provider, what = "read") { try { return JSON.parse(unseal(...registeredIn(provider, what))); } catch { return null; } },
+    register(provider, registration, what = "read") { const [name, tie] = registeredIn(provider, what); seal(name, tie, JSON.stringify({ ...registration, since: now() })); },
+    /** The secrets of the company in every provider, to be looked for in what comes from outside: somebody may have sent one by mail. */
+    secrets() { return providers.filter(({ page }) => page).flatMap((one) => ["read", "send"].map((what) => this.registration(one, what)?.secret)).filter(Boolean); },
+    unregister(provider, what) { rmSync(join(folder, registeredIn(provider, what)[0]), { force: true }); settle(); },
     /** Connects a mailbox to be read. The file goes first: a cut before the row leaves one of nobody, which the round takes away. */
     connect({ address: box, provider, shared, person = null, generation = null, key, kind, signed = null }) {
       const found = this.named(box), mailbox = found?.id ?? randomUUID(), one = { id: randomUUID(), mailbox, address: box, provider, does: "read", person };
