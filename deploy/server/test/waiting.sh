@@ -72,8 +72,14 @@ expect "but not what a program asks them" "$(ask $login /api/v3/flows/executor/c
 behind 200
 expect "whoever is already open is let through" "$(ask $portal /)" "behind the door"
 expect "and the accounts too" "$(ask $login $flow)" "behind the door"
+answer=$(ask $portal /api/admin/permisos PUT application/json)
+expect "but no permission is saved until the release is confirmed" "$answer" "HTTP/1.1 503"
+expect "and whoever gives it is told why" "$answer" '{"error":"updating"}'
+refuse "without the portal seeing it" "$answer" "behind the door"
+expect "though everybody reads them" "$(ask $portal /api/admin/permisos GET application/json)" "behind the door"
 
 rm "$folder/data/updating"
+expect "without an update, a permission is saved" "$(ask $portal /api/admin/permisos PUT application/json)" "behind the door"
 behind 503
 answer=$(ask $login $flow)
 expect "without an update, the accounts speak for themselves" "$answer" "behind the door"

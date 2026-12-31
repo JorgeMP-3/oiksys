@@ -198,6 +198,22 @@
 	handle @planeCallback {
 		respond 404
 	}
+	# The portal is open before the release is confirmed. If that one goes back, a permission given meanwhile for an action that
+	# only its applications have would stay saved, and nobody could take it away or update that application again.
+	@tooSoon {
+		method PUT
+		path /api/admin/permisos
+		file {
+			root /data
+			try_files /updating
+		}
+	}
+	handle @tooSoon {
+		header Cache-Control no-store
+		header Content-Type application/json
+		header Retry-After 30
+		respond `{"error":"updating"}` 503
+	}
 	handle /source/oiksys-{$REVISION}.tar.gz {
 		forward_auth portal:8080 {
 			uri /auth/session

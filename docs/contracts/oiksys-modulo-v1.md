@@ -234,7 +234,7 @@ The standalone server reserves the page path `/source/` for the release archive.
   shares disk space with PostgreSQL without a per-application quota.
 - **Told to end, it finishes what it has in hand and ends** ([`ending.mjs`](../../deploy/server/ending.mjs), which the installer loads
   before it, so a package needs nothing for it). It gets no more requests, the ones under way are answered, and the process ends when
-  nothing holds it. A timer that repeats does: write `setInterval(…).unref()`, or every closing waits for it. After ten seconds it is
+  nothing holds it and whoever asked has the whole answer, also somebody slow. A timer that repeats does: write `setInterval(…).unref()`, or every closing waits for it. After ten seconds it is
   stopped wherever it is, so save in one transaction and answer after it. Its way out ends after it.
 - `TZ` is the time zone of the company (`installation.timeZone`): today, on the server, is its day.
 - `OIKSYS_APPLICATION` is the audience and `OIKSYS_ORIGIN` the issuer. Verify the
