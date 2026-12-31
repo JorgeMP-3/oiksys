@@ -4,7 +4,7 @@ import { clientCalled, exact } from "./app-read-schema.mjs";
 import { version } from "./app-reads.mjs";
 import { legible } from "./characters.mjs";
 import { fail, written } from "./context.mjs";
-import { mailAddress, replyText } from "./mail-reply.mjs";
+import { apart, mailAddress, replyText } from "./mail-reply.mjs";
 import { UUID } from "./roles.mjs";
 import { sameLook } from "./same-look.mjs";
 
@@ -57,8 +57,9 @@ export async function contactCalled(tx, permissions, person, { to, client }) {
 
 /** What the way out says that it would send, and from which mailbox. The address of a contact is the one that it was given. */
 export function letterOf(body, input, op, { contact }) {
+  const { rest, asks } = apart(body);
   const day = value => typeof value === "string" && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
-  if (!exact(body, ["from", "to", "name", "check", "received_at", "stamp", "send"]) || !mailAddress(body.from) || !mailAddress(body.to)
+  if (!exact(rest, ["from", "to", "name", "check", "received_at", "stamp", "send"]) || !mailAddress(body.from) || !mailAddress(body.to)
     || !(contact ? body.to === contact.email && [body.name, body.check, body.received_at].every(one => one === null)
       : (body.name === null || typeof body.name === "string" && body.name.length <= 200) && ["passed", "failed", "unknown"].includes(body.check) && day(body.received_at))
     || typeof body.stamp !== "string" || !/^[a-f0-9]{64}$/.test(body.stamp)
@@ -66,7 +67,7 @@ export function letterOf(body, input, op, { contact }) {
   const { from, to, check, received_at } = body, { subject, text, ref = null } = input;
   const letter = { from, to, contact: contact ? { id: contact.id, name: contact.name, role: contact.role, client: contact.client } : null,
     // A name that cannot be read as it is, is none. The address is what counts.
-    wrote: contact ? null : { name: body.name && legible(body.name) ? body.name : null, check, received_at }, ready: body.send !== null };
+    wrote: contact ? null : { name: body.name && legible(body.name) ? body.name : null, check, received_at }, ...asks, ready: body.send !== null };
   return { subject, parts: [{ client: { id: null }, do: {}, text, without: [], letter, items: [{ title: to, who: [], due: null, labels: [], seal: { ...body, ref } }] }] };
 }
 

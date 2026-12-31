@@ -185,6 +185,8 @@ export default catalogue({
   },
   // The company can turn a program off for every agent. What was prepared is seen, and nobody can say yes to it.
   off: { label: (program) => `${program ?? "Programa"} desactivado para agentes`, note: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes. Queda pendiente hasta que caduque.` },
+  // The mail of a provider that may ask again before an agent sends.
+  asks: (name) => `Si ${name} pregunta si un agente puede enviarlo, este sí le contesta, solo para este correo.`,
   // The yes is already kept. For a few seconds nothing begins, and it can be taken back.
   held: "Has dicho que sí", soon: "Empieza dentro de un momento.", heldNote: "Aún no se ha tocado nada.", undo: "Deshacer",
   alone: "Puedes cerrar OikSys: sigue sin ti, y aquí verás cómo ha acabado.",

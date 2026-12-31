@@ -73,7 +73,7 @@ async function comingBack() {
   if (wrong) return load(failed(wrong, name));
   tried.delete(id);
   // If the provider wants to ask something before an agent reads, now is when its person is here.
-  const first = use === "me" ? await read(API + "question").then(({ question }) => question, () => null) : null, done = use === "send" ? t.sending.ready : t.there.done(address);
+  const first = use === "me" ? await read(API + "question").then(({ question }) => question, () => null) : null, done = use === "send" ? t.sending.ready : t.there.done;
   return load(alert(said.still_works ? `${done} ${t.still}` : done, said.still_works ? "is-warn" : "is-good"), null, first);
 }
 /** What a provider wants to ask its person before an agent reads this mailbox. `at`, where it is asked for; `first`, the one that has already been. */
@@ -91,7 +91,7 @@ function asking(at, name, first = null) {
   const paint = (one) => box.replaceChildren(...one === null ? [el("h2", { class: "ok-h2" }, t.there.asks(name)), el("p", {}, t.there.waits), el("div", { class: "mail-do" }, button(t.there.see, () => answer("GET"), "is-primary"))]
     : !one.choices.length ? [el("h2", { class: "ok-h2" }, t.there.asks(name)), el("p", {}, t.there.each(name)), el("div", { class: "mail-do" }, later())]
       // Its words are of the provider, as they came.
-      : [el("h2", { class: "ok-h2" }, one.title || t.there.asks(name)), ...one.text.split("\n").filter(Boolean).map((line) => el("p", {}, line)), el("div", { class: "mail-do" }, one.choices.map((each) => button(each.label, () => answer("PUT", { question: one.id, choice: each.id }))), later())]);
+      : [el("h2", { class: "ok-h2" }, one.title || t.there.asks(name)), ...one.text.split("\n").filter(Boolean).map((line) => el("p", {}, line)), el("div", { class: "mail-do" }, one.choices.map((each, n) => button(each.label, () => answer("PUT", { question: one.id, choice: each.id }), n ? "" : "is-primary")), later())]);
   paint(first);
   return box;
 }
@@ -109,7 +109,7 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
     // What was pasted for one provider is not for another.
     key.value = "";
     // One with a page of its own takes no key here.
-    if (one.page) return rest.replaceChildren(el("p", { class: "mail-goes" }, t.there.goes(one.name)), el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("p", { class: "ok-meta" }, t.there.only), el("div", { class: "mail-do" }, button(t.there.enter(one.name), null, "is-primary"), more));
+    if (one.page) return rest.replaceChildren(el("p", { class: "mail-goes" }, t.there.goes(one.name)), el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("div", { class: "mail-do" }, button(t.there.enter(one.name), null, "is-primary"), more));
     // Where it goes, before how it is made and before there is a place for it.
     rest.replaceChildren(el("p", { class: "mail-goes", id: id + "-goes" }, t.goes(one.servers)), el("h2", { class: "ok-h2" }, t.steps), el("ol", {}, (t.how[one.id] ?? steps).map((step) => el("li", {}, step))),
       el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("div", { class: "ok-field" }, el("label", { for: key.id }, t.key), key, one.limit === "oiksys" && el("p", { class: "ok-meta" }, t.limit)),
@@ -144,10 +144,10 @@ function mine(me, first) {
   if (me.state !== "connected") return el("section", {}, me.state === "reconnect" ? alert(t.lost) : el("p", { class: "mail-state" }, el("b", {}, t.none)), el("p", {}, t.why), form(me.state === "reconnect" && cut()));
   const other = button((page ? t.there : t).change(me.providers.length > 1), () => { part.replaceChildren(form(button(t.cancel, () => { tried.delete("mine"); load(); }, "is-quiet"))); (part.querySelector("input:checked") ?? part.querySelector("input, button"))?.focus(); });
   const part = el("section", {}, el("p", { class: "mail-state" }, el("b", {}, t.connected(me.address))), el("p", { class: "ok-meta" }, `${t.at(name)} ${(page ? t.there : t).until(me.until)}`),
-    stopped && alert(t.there.stopped(name)), asks ? asking("question", name, first) : el("p", { class: "mail-ask" }, t.ask, el("b", {}, t.example)), el("p", {}, t.allow), el("div", { class: "mail-do" }, el("a", { class: "ok-btn is-primary", href: AGENT }, t.agent), other, cut()), sending(me.send, me.provider, me.address));
+    stopped && alert(t.there.stopped(name)), asks ? asking("question", name, first) : el("p", { class: "mail-ask" }, t.ask, el("b", {}, t.example)), el("p", {}, t.allow), el("div", { class: "mail-do" }, el("a", { class: asks ? "ok-btn" : "ok-btn is-primary", href: AGENT }, t.agent), other, cut()), sending(me.send, me.provider, me.address));
   return part;
 }
-const side = (me) => el("aside", { class: "mail-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, [...t.reads.lines(me.days).slice(0, -1), me.provider?.page ? t.there.sees(me.provider.name) : t.reads.lines(me.days).at(-1)].map((line) => el("li", {}, line))),
+const side = (me) => el("aside", { class: "mail-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, t.reads.lines(me.days).map((line) => el("li", {}, line))),
   me.shared.length > 0 && [el("h2", { class: "ok-h2" }, t.shared.title), el("ul", {}, me.shared.map((one) => el("li", {}, one.address + t.shared.state[one.state])))]);
 
 /** How the company is registered in a provider with a page of its own. The secret leaves the field before it is sent, and nobody sees it again. */
@@ -161,8 +161,8 @@ function registering({ id, name, registration: known, connected }, back) {
     secret.value = "";
     if (body.client && body.secret) press(`providers/${id}/registration`, "PUT", body, c.done(name), name, id);
   } }, el("ol", {}, (c.steps[id] ?? []).map((step, n, all) => el("li", {}, step, n === all.length - 1 && el("code", { class: "mail-back" }, back))), el("li", {}, c.last)),
-  el("div", { class: "ok-field" }, el("label", { for: client.id }, c.client), client), el("div", { class: "ok-field" }, el("label", { for: secret.id }, c.secret), secret),
-  known && connected > 0 && el("p", { class: "ok-meta" }, c.ends(connected)), el("div", { class: "mail-do" }, button(c.save, null, "is-primary")));
+  el("div", { class: "mail-fields" }, el("div", { class: "ok-field" }, el("label", { for: client.id }, c.client), client), el("div", { class: "ok-field" }, el("label", { for: secret.id }, c.secret), secret),
+  known && connected > 0 && el("p", { class: "ok-meta" }, c.ends(connected)), el("div", { class: "mail-do" }, button(c.save, null, "is-primary"))));
   return el("div", { class: "mail-registration" }, known?.stopped ? alert(c.stopped(name), "is-bad") : el("p", {}, known ? c.registered(known.since) : c.missing(name)), el("details", { open: !known || known.stopped }, el("summary", {}, known ? c.change : c.how), form));
 }
 /** Which providers the people can choose. Whoever administers reads their servers, and what ends with each one before taking it off. */
@@ -174,7 +174,7 @@ function allowing({ providers, return_address: back }, note, pressed) {
     const row = el("div", { class: "mail-provider" }, el("label", {}, box, el("span", {}, el("b", { id }, one.name), where !== one.name && el("small", { id: id + "-at" }, where))), one.connected > 0 && el("span", { class: "ok-meta" }, c.connected(one.connected)));
     if (note && pressed === one.id) row.append(note);
     if (one.page && one.allowed) row.append(registering(one, back));
-    const send = (yes) => press("providers/" + one.id, yes ? "PUT" : "DELETE", null, yes ? c.on(one.name) : c.off(one.name), t.mail, one.id);
+    const send = (yes) => press("providers/" + one.id, yes ? "PUT" : "DELETE", null, yes ? one.page && !one.registration ? null : c.on(one.name) : c.off(one.name), t.mail, one.id);
     box.addEventListener("change", () => {
       if (box.checked || !one.connected) return send(box.checked);
       const back = () => { box.checked = true; asks.remove(); box.focus(); }, asks = el("div", { class: "mail-asks", role: "group", "aria-label": c.title }, el("p", {}, c.ends(one.name, one.connected)), el("div", { class: "mail-do" }, button(c.cut(one.name, one.connected), () => send(false)), button(t.cancel, back, "is-quiet")));

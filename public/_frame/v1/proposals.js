@@ -129,7 +129,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
   }
   /** The reply to a letter, a new one and the message for a program of outside are written here, so they stay on paper. */
   function letter(row, { waits, held, doing, off, wrong, does, closes, where }) {
-    const { list } = row, { state, all, leaves, parts: [part] } = list, { message } = part, first_ = part.letter, kind = message ? messageKind(message) : first_ ? letterKind(first_) : kindOf(list.operation), gone = waits && first_?.why, blocked = gone || (part.reply ?? first_)?.ready === false, calls = waits && !off && message ? callsIn(message, changes.draft(list)) : [], quiet = (label, decision) => button({ label, variant: "quiet", disabled: doing, click: press(does(decision)) }), first = (label, decision, disabled = doing) => button({ label: doing ? T.busy : label, variant: "primary", disabled, click: press(does(decision)) });
+    const { list } = row, { state, all, leaves, parts: [part] } = list, { message } = part, first_ = part.letter, kind = message ? messageKind(message) : first_ ? letterKind(first_) : kindOf(list.operation), gone = waits && first_?.why, mail = part.reply ?? first_, blocked = gone || mail?.ready === false, calls = waits && !off && message ? callsIn(message, changes.draft(list)) : [], quiet = (label, decision) => button({ label, variant: "quiet", disabled: doing, click: press(does(decision)) }), first = (label, decision, disabled = doing) => button({ label: doing ? T.busy : label, variant: "primary", disabled, click: press(does(decision)) });
     return html`<article class="ok-panel is-changes" data-state=${state} aria-labelledby="ok-panel-title" @keydown=${closes}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
@@ -137,7 +137,8 @@ export function changesView({ changes, me = null, timeZone, close }) {
       <div role="status">${gone ? html`<p class="ok-alert is-warn"><span>${kind.why[gone]}</span></p>` : waits ? nothing : state === "ended" && !list.good ? html`<p class="ok-alert is-warn"><span>${replyResult(part, kind)}</span></p>` : html`<p class="ok-panel-text">${held ? `${T.held}. ${T.soon}` : state === "approved" ? `${kind.doing()} ${T.alone}` : replyResult(part, kind)}</p>`}</div>
       ${(message ? outsideMessage : first_ ? firstLetter : mailReply)(list, kind, changes, doing || off)}
       ${state === "approved" && !held ? wrong : html`<footer class="ok-change-foot">
-        ${waits && !gone ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : blocked ? kind.offline(part.reply ?? first_) : kind.will(all, where)}</p>` : nothing}
+        ${waits && !gone ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : blocked ? kind.offline(mail) : kind.will(all, where)}</p>` : nothing}
+        ${waits && !off && !blocked && mail?.asks ? html`<p class="ok-panel-text">${T.asks(mail.asks)}</p>` : nothing}
         <div class="ok-known-do">${wrong}${calls.length ? html`<p class="ok-alert is-warn" role="alert"><span>${kind.calls(calls)}</span></p>` : nothing}${held ? quiet(T.undo, "undo") : waits ? html`${blocked ? nothing : first(kind.yes(all, calls.length > 0), "approve", doing || off)}${quiet(T.discard, "discard")}` : first(T.understood, "read")}</div>
       </footer>`}
     </article>`;

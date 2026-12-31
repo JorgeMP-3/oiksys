@@ -15,15 +15,19 @@
 .mail-choice legend { padding: 0; margin-bottom: var(--ok-sp-3); font-size: var(--ok-t-lead); font-weight: 600; }
 .mail-choice label { display: flex; align-items: center; gap: var(--ok-sp-3); min-height: 3rem; padding: var(--ok-sp-2) var(--ok-sp-4); background: var(--ok-surface-2); font-weight: 500; overflow-wrap: anywhere; cursor: pointer; }
 .mail-choice label:has(:checked) { box-shadow: inset 0 0 0 2px var(--ok-action); }
-.mail :is(.mail-choice, .mail-provider) input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; }
+.mail :is(.mail-choice, .mail-provider > label) input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; }
 .mail-provider { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ok-sp-5); border-top: 1px solid var(--ok-line); }
 .mail-provider > label { display: flex; flex: 1; align-items: center; gap: var(--ok-sp-3); min-width: 14rem; min-height: 3.5rem; cursor: pointer; }
 .mail-provider small { display: block; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 .mail-asks { flex-basis: 100%; padding: var(--ok-sp-4); background: var(--ok-surface-2); }
 .mail-asks > p { margin: 0 0 var(--ok-sp-3); }
 .mail-provider > .ok-alert { flex-basis: 100%; max-width: none; margin: 0 0 var(--ok-sp-3); }
-.mail-registration { flex-basis: 100%; max-width: 44rem; padding: 0 0 var(--ok-sp-5) calc(1.125rem + var(--ok-sp-3)); }
+.mail-registration { flex-basis: 100%; padding: 0 0 var(--ok-sp-5) calc(1.125rem + var(--ok-sp-3)); }
 .mail-registration > p { margin: 0 0 var(--ok-sp-2); }
+/* The fields are beside the steps that say what to copy in them. */
+.mail-registration form { grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); gap: var(--ok-sp-4) 4rem; align-items: start; }
+.mail-registration ol { margin: 0; }
+.mail-fields { display: grid; gap: var(--ok-sp-4); }
 .mail-registration summary { min-height: 2.75rem; align-content: center; cursor: pointer; }
 .mail-back { display: block; width: fit-content; max-width: 100%; margin-top: var(--ok-sp-2); padding: var(--ok-sp-2) var(--ok-sp-3); background: var(--ok-surface-2); font-family: var(--ok-font-num); overflow-wrap: anywhere; user-select: all; }
 .mail :is(.mail-two, .mail-box) .mail-asks { margin: var(--ok-sp-5) 0; padding: var(--ok-sp-5); }
@@ -51,5 +55,5 @@
   .mail:has(.mail-admin) > .mail-admin { grid-column: 2; }
   .mail-admin > .mail-company:first-child { margin-top: 0; }
 }
-@media (max-width: 60rem) { .mail-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 60rem) { .mail-two, .mail-registration form { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 37.5rem) { .mail-do .ok-btn { width: 100%; } }

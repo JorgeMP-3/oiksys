@@ -32,17 +32,17 @@ export default {
   allow: "La primera vez, dale permiso en Mi perfil → Tu agente.", agent: "Ir a Tu agente",
   steps: "Consigue una clave para OikSys", address: "Tu dirección de correo", key: "Pega aquí la clave", connect: "Conectar", change: (several) => (several ? "Cambiar la clave o el correo" : "Cambiar la clave"), disconnect: "Desconectar", cancel: "Cancelar",
   done: "Clave guardada.", gone: "Desconectado. OikSys ya no tiene tu clave.", still: "La clave de antes sigue valiendo en tu correo. Bórrala también allí.",
-  reads: { title: "Qué puede ver tu agente", lines: (days) => [`Lo que ha llegado a tu bandeja de entrada en los últimos ${days} días.`, "De los adjuntos, solo el nombre.", "Nadie más puede leer tu correo con su agente.", "Tu clave se guarda cifrada. Tu agente nunca la ve."] },
+  reads: { title: "Qué puede ver tu agente", lines: (days) => [`Lo que ha llegado a tu bandeja de entrada en los últimos ${days} días.`, "De los adjuntos, solo el nombre.", "Nadie más puede leer tu correo con su agente.", "Lo que abre tu correo se guarda cifrado. Tu agente nunca lo ve."] },
   limit: "La clave que pegas abre todo tu correo. OikSys limita lo que se hace con ella. Si puedes, crea una clave aparte, no uses tu contraseña.",
   // The providers where each person signs in with a page that is not ours, and says yes there.
   there: {
-    goes: (name) => `Entras en la página de ${name} y dices que sí allí. OikSys no ve tu contraseña.`, only: "Pide permiso solo para leer. Para enviar lo pedirá aparte, si quieres.", enter: (name) => `Entrar con ${name}`,
-    done: (address) => `${address} está conectado con OikSys.`, denied: (name) => `No has dado permiso en ${name}. No se ha guardado nada.`, finishing: (name) => `Terminando de conectar con ${name}…`,
+    goes: (name) => `Entras en la página de ${name} y le dices que OikSys puede leer tu correo. OikSys no ve tu contraseña.`, enter: (name) => `Entrar con ${name}`,
+    done: "Permiso guardado.", denied: (name) => `No has dado permiso en ${name}. No se ha guardado nada.`, finishing: (name) => `Terminando de conectar con ${name}…`,
     until: (at, now = Date.now()) => (new Date(at) - now < MONTH ? `La conexión se acaba el ${day(at)}. Vuelve a entrar antes.` : `La conexión dura hasta el ${day(at)}.`),
     change: (several) => (several ? "Volver a entrar o cambiar de correo" : "Volver a entrar"),
     send: (name) => `${name} te pedirá otro permiso, solo para enviar. Después, permite a tu agente preparar respuestas o correos nuevos en Mi perfil. Cada envío lo decides tú en Inicio.`,
     gone: (name) => `Desconectado. OikSys ya no puede abrir tu correo de ${name}.`, still: (name) => `Desconectado aquí, pero ${name} no ha contestado. Quita también OikSys en tu cuenta de ${name}, en «Conexiones».`,
-    sees: (name) => `El permiso que das en ${name} se guarda cifrado. Tu agente nunca lo ve.`, stopped: (name) => `El correo de ${name} está parado para todos. Quien administra tiene que revisar su registro.`,
+    stopped: (name) => `El correo de ${name} está parado para todos. Quien administra tiene que revisar su registro.`,
     asks: (name) => `${name} quiere preguntarte algo`, waits: "Hasta que respondas, tu agente no puede leer este correo.", see: "Ver la pregunta", later: "Ahora no", answered: "Respondido. Tu agente ya puede leer este correo.",
     each: (name) => `Tu empresa ha pedido en ${name} un permiso para cada correo, y así tu agente no puede leer. Lo cambia quien administra ${name}, en su consola de administración, en los permisos de los agentes de IA.`,
     company: {

@@ -315,8 +315,10 @@ test("what Google wants to ask is asked to its person in the page, and the agent
   const last = (await world.key(q, owner)).body.question;
   assert.notEqual(last.id, newer.id);
   const second = (await answer({ question: last.id, choice: "ALLOW_TOOL_ALWAYS" })).body.question;
-  assert.match(second.title, /get_message/);
-  assert.deepEqual([(await answer({ question: second.id, choice: "ALLOW_TOOL_ALWAYS" })).body, await world.read(owner), (await world.me(owner)).provider.asks], [{ question: null }, ["complete", LETTERS], false]);
+  assert.match(second.title, /get_thread/);
+  const third = (await answer({ question: second.id, choice: "ALLOW_TOOL_ALWAYS" })).body.question;
+  assert.match(third.title, /get_message/);
+  assert.deepEqual([(await answer({ question: third.id, choice: "ALLOW_TOOL_ALWAYS" })).body, await world.read(owner), (await world.me(owner)).provider.asks], [{ question: null }, ["complete", LETTERS], false]);
   there.saved.clear();
   there.policy.read = "each";
   assert.deepEqual((await world.key(q, owner)).body.question.choices, [], "the company wants one for each letter");

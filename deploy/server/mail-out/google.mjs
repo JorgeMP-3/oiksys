@@ -61,7 +61,7 @@ export function google({ id = "google", name = "Google", sends, accepted = false
   }
 
   return {
-    id, name, accepted, page, key: "renewable", limit: "provider", tie: [...new Set([places.token, places.door].map((one) => new URL(one).origin))].join(" "),
+    id, name, accepted, page, key: "renewable", limit: "provider", asks: true, tie: [...new Set([places.token, places.door].map((one) => new URL(one).origin))].join(" "),
     servers: [...new Set([places.authorize, places.token, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
     /** Whether a key that has just come opens the mailbox by the door, before it is kept. Whose it is was said by the page. */
     async connect({ account, key, time, registration, may }) {
@@ -129,7 +129,7 @@ export function google({ id = "google", name = "Google", sends, accepted = false
       });
     },
     /**
-     * What Google wants to ask its person before an agent can read, or null: it tries the same two things as an agent, in Spanish. `answer`, `{ again, choice }`, what they chose of the question before.
+     * What Google wants to ask its person before an agent can read, or null: it tries the same three things as an agent, in Spanish. `answer`, `{ again, choice }`, what they chose of the question before.
      * Only the answers that last are of use here, because an agent asks again. Without any, the company wants one for each letter.
      */
     async question({ account, key, time, days, registration, may, answer = null }) {
@@ -141,10 +141,15 @@ export function google({ id = "google", name = "Google", sends, accepted = false
       }
       const values = { query: `in:inbox newer_than:${days}d`, pageSize: 20, view: "THREAD_VIEW_METADATA_ONLY" }, { said, asks } = await say("search_threads", values);
       if (asks) return shown(asks, "search_threads", values);
-      const letters = listOf(said.threads).flatMap(({ messages }) => listOf(messages)).filter((one) => has(one, "INBOX")), own = "@" + account.split("@")[1];
+      const letters = listOf(said.threads).flatMap(({ id: thread, messages }) => listOf(messages).map((one) => ({ ...one, thread }))).filter((one) => has(one, "INBOX")), own = "@" + account.split("@")[1];
       // The ones that come from another company are the ones that Google asks about.
-      const one = letters.find(({ sender }) => !String(sender).toLowerCase().endsWith(own)) ?? letters[0], read = one && { messageId: one.id, messageFormat: "FULL_CONTENT" }, opened = read ? await say("get_message", read) : {};
-      return opened.asks ? shown(opened.asks, "get_message", read) : null;
+      const one = letters.find(({ sender }) => !String(sender).toLowerCase().endsWith(own)) ?? letters[0];
+      // Each action can have its own question. The whole conversation is for a long one, and to prepare a reply.
+      for (const [action, read] of one ? [["get_thread", { threadId: one.thread, messageFormat: "METADATA_ONLY" }], ["get_message", { messageId: one.id, messageFormat: "FULL_CONTENT" }]] : []) {
+        const opened = await say(action, read);
+        if (opened.asks) return shown(opened.asks, action, read);
+      }
+      return null;
     },
     /** Without a letter it only signs in. Google writes who sends it and its identifier: it takes neither from us. */
     send: sends ? async ({ key, time, signal, registration, may, message, beforeData }) => {
@@ -156,7 +161,7 @@ export function google({ id = "google", name = "Google", sends, accepted = false
       await beforeData();
       let { said, asks } = await go(null);
       if (asks) {
-        // Its person has just read this address, this subject and this text and has said yes to them. That is what is answered: for this letter, and never «always».
+        // Its person has just read this address, this subject and this text, and that their yes answers Google too (`asks`). That is what is answered: for this letter, and never «always».
         if (!asks.choices.some(({ id: one }) => one === "ALLOW_ONCE")) throw new Failure("needs_confirmation", { undone: true });
         ({ said, asks } = await go({ state: asks.state, choice: "ALLOW_ONCE" }));
         if (asks) throw new Failure("needs_confirmation", { undone: true });

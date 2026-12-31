@@ -222,10 +222,12 @@ test("a Google that asks its person before an agent reads: the agent does not wa
   const first = await ask();
   assert.deepEqual([first.text, first.title, first.choices], ["Correos de personas de fuera de tu organización", "¿Permitir que OikSys use search_threads?", [{ id: "ALLOW_TOOL_ALWAYS", label: "Permitir siempre esta herramienta" }]], "in her language, and only what lasts");
   const second = await ask({ again: first.again, choice: "ALLOW_TOOL_ALWAYS" });
-  assert.match(second.title, /get_message/);
+  assert.match(second.title, /get_thread/, "with which a reply is prepared, and a long conversation is read");
   // It is good for that question and no other, and once.
   await failsWith(ask({ again: { ...first.again, state: "{}" }, choice: "ALLOW_TOOL_ALWAYS" }), "unreachable").catch(() => {});
-  assert.equal(await ask({ again: second.again, choice: "ALLOW_TOOL_ALWAYS" }), null);
+  const third = await ask({ again: second.again, choice: "ALLOW_TOOL_ALWAYS" });
+  assert.match(third.title, /get_message/);
+  assert.equal(await ask({ again: third.again, choice: "ALLOW_TOOL_ALWAYS" }), null);
   assert.equal((await one.letters(key, { who: "Luis" })).all.length, 2);
   // A company that wants one for each letter leaves nothing to choose, and that is what is said. One that does not want agents, says no.
   there.saved.clear();

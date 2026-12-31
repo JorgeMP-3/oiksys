@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { allowMail, companyWithMail } from "../test-support/company-with-mail.mjs";
 import { REGISTRATION } from "../test-support/invented-google.mjs";
-import { opened } from "../test-support/mail-agency.mjs";
+import { ANSWER, opened, REPLY } from "../test-support/mail-agency.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS, SIZES = [[3440, 1409], [1440, 900], [1280, 720], [390, 844]];
@@ -13,7 +13,7 @@ test("a person goes to the page of Google and comes back connected, and what the
   const { address, owner, member, keep, mail, google: there, ask, agentOf } = await opened(t, (options) => start({ ...options, google: true })), HIS = mail.mail.marta, SECRET = "secret of the company";
   await allowMail(owner.api, owner.id, member.id);
   const { version } = (await owner.api("/api/admin/permisos")).body;
-  assert.equal((await owner.api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: member.id, app: "mail", action: "responder", clients: "*" }] })).status, 200);
+  assert.equal((await owner.api("/api/admin/permisos", "PUT", { version, changes: [["mail", "responder"], ["mcp", "editar"]].map(([app, action]) => ({ kind: "persona", user_id: member.id, app, action, clients: "*" })) })).status, 200);
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const on = (who, work) => openOn(t, { browser, context: chromium.context, origin: address, path: "/__entrar?quien=" + who, ready: "[data-ok-home]" }, async ({ page }) => {
@@ -37,6 +37,8 @@ test("a person goes to the page of Google and comes back connected, and what the
     await page.getByText("Falta registrar tu empresa en Google.", { exact: false }).waitFor();
     await page.getByText("/buzon/_key/return", { exact: false }).waitFor();
     assert.equal(await page.getByRole("radio").count(), 0, "nobody can choose it yet");
+    assert.equal(await page.getByText("Ya se puede conectar", { exact: false }).count(), 0, "and nobody says that they can");
+    assert.ok((await page.getByLabel("Secreto del cliente").boundingBox()).width > 250, "there is room for what is pasted");
     await picture("registration");
     const [client, secret] = ["Identificador del cliente", "Secreto del cliente"].map((name) => page.getByLabel(name));
     // One in the place of the other: the identifier is shown, and the secret never.
@@ -57,7 +59,7 @@ test("a person goes to the page of Google and comes back connected, and what the
   await on("empleado", async (page, picture) => {
     const enter = page.getByRole("button", { name: "Entrar con Google" }), box = page.getByLabel("Tu dirección de correo"), yes = page.getByRole("button", { name: "Permitir", exact: true }), alert = (text) => page.getByRole("status").filter({ hasText: text }).waitFor();
     await page.getByRole("radio", { name: "Google", exact: true }).check();
-    await page.getByText("Entras en la página de Google y dices que sí allí. OikSys no ve tu contraseña.").waitFor();
+    await page.getByText("Entras en la página de Google y le dices que OikSys puede leer tu correo. OikSys no ve tu contraseña.").waitFor();
     assert.equal(await page.getByLabel("Pega aquí la clave").count(), 0, "there is no place for a key");
     await picture("enter");
     const go = async () => { await box.fill(HIS); await enter.click(); await page.waitForURL(there.places.authorize + "?*"); };
@@ -81,15 +83,18 @@ test("a person goes to the page of Google and comes back connected, and what the
     await go();
     await yes.click();
     await page.getByRole("heading", { name: "¿Permitir que OikSys use search_threads?" }).waitFor();
-    await page.getByText(`${HIS} está conectado con OikSys.`).waitFor();
-    assert.deepEqual([page.url().includes("code"), await page.evaluate(() => [sessionStorage.length, history.length > 0])], [false, [0, true]]);
+    await alert("Permiso guardado.");
+    await page.getByText(`${HIS} está conectado.`, { exact: true }).waitFor();
+    assert.deepEqual([page.url().includes("code"), await page.evaluate(() => [Object.keys(sessionStorage).filter((one) => one.startsWith("oiksys.sign-in")).length, history.length > 0])], [false, [0, true]]);
     await picture("question");
     await page.getByRole("button", { name: "Permitir siempre esta herramienta" }).click();
-    await page.getByRole("heading", { name: "¿Permitir que OikSys use get_message?" }).waitFor();
-    await page.getByRole("button", { name: "Permitir siempre esta herramienta" }).press("Enter");
+    for (const action of ["get_thread", "get_message"]) {
+      await page.getByRole("heading", { name: `¿Permitir que OikSys use ${action}?` }).waitFor();
+      await page.getByRole("button", { name: "Permitir siempre esta herramienta" }).press("Enter");
+    }
     await alert("Respondido. Tu agente ya puede leer este correo.");
     await picture("connected");
-    const agent = await agentOf(member), { body } = await ask(agent, { operation: "mail.written-by@1", who: "Luis" });
+    const agent = await agentOf(member, true), { body } = await ask(agent, { operation: "mail.written-by@1", who: "Luis" });
     assert.deepEqual(body.items.map(({ written_outside: { subject } }) => subject), ["Reunión del martes", "El cartel de Reyes"]);
     // The sending is another yes, with its own permission.
     await page.getByText("Google te pedirá otro permiso, solo para enviar.", { exact: false }).waitFor();
@@ -99,6 +104,24 @@ test("a person goes to the page of Google and comes back connected, and what the
     await yes.click();
     await alert("Envío conectado.");
     await page.getByRole("heading", { name: "Puedes enviar desde este buzón" }).waitFor();
+    // Before her yes, Inicio says that it answers Google too, and does not promise a name that only Google knows.
+    assert.equal((await ask(agent, { operation: REPLY, input: { ref: body.items[1].id, text: ANSWER } })).status, 200);
+    await page.goto(address + "/next/");
+    await page.locator('[data-key^="changes:"] .ok-row-main').press("Enter");
+    const panel = page.locator(".ok-panel.is-changes"), line = panel.getByText("Si Google pregunta si un agente puede enviarlo, este sí le contesta, solo para este correo.", { exact: true });
+    await line.waitFor();
+    assert.deepEqual(await panel.locator(".ok-mail-reply bdi").allTextContents(), ["luis@panaderia-sol.example", HIS]);
+    await picture("review");
+    // On a phone too, nothing is over the button that sends.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const send = panel.getByRole("button", { name: "Enviar respuesta" });
+    await send.scrollIntoViewIfNeeded();
+    if (shots) await page.screenshot({ path: `${shots}/button-390-light.png` });
+    assert.ok(await send.evaluate((one) => { const { left, top, width, height } = one.getBoundingClientRect(); return [0.1, 0.9].every((at) => one.contains(document.elementFromPoint(left + width / 2, top + height * at))); }), "the whole button can be pressed");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await panel.getByRole("button", { name: "Enviar respuesta" }).press("Enter");
+    await panel.getByText("Tu servidor de correo ha aceptado la respuesta.").waitFor({ timeout: 30_000 });
+    assert.deepEqual(there.sent.map(({ to, body: text }) => [to, text]), [[["luis@panaderia-sol.example"], ANSWER]]);
     // Coming back again with the same address does nothing.
     await page.goto(address + "/buzon/_key/return?code=x&state=y");
     await alert("ya no vale");

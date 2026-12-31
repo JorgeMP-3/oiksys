@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { after, test } from "node:test";
 import { companyWithMail, registerGoogle } from "../test-support/company-with-mail.mjs";
-import { ANSWER, mailAgency } from "../test-support/mail-agency.mjs";
+import { ANSWER, mailAgency, PHOTOS, writingAgency } from "../test-support/mail-agency.mjs";
 
 const start = await companyWithMail({ after }), KEY = "/api/buzon/_key/";
 
-const withGoogle = async (t) => {
+const withGoogle = async (t, agencyOf = mailAgency) => {
   let there;
-  const agency = await mailAgency(t, async (options) => { const company = await start({ ...options, google: true }); there = company.google; return company; }), { owner, member, mail } = agency;
+  const agency = await agencyOf(t, async (options) => { const company = await start({ ...options, google: true }); there = company.google; return company; }), { owner, member, mail } = agency;
   await registerGoogle(owner.api);
   const sign = async (use, who = member) => {
     const { stamp } = (await who.api(KEY + "me")).body.providers.find(({ id }) => id === "google");
@@ -34,6 +34,7 @@ test("Marta reads by Google, allows the sending apart, and one yes sends one ans
   assert.deepEqual(there.calls.filter(({ name }) => name === "send_message"), []);
   let one = await waiting();
   assert.deepEqual([one.subject, one.parts[0].reply.to, one.parts[0].reply.from, one.parts[0].reply.check, one.parts[0].reply.ready], ["Re: El cartel de Reyes", "luis@panaderia-sol.example", mail.mail.marta, "unknown", false], "she sees it, and it cannot leave yet");
+  assert.deepEqual([one.parts[0].reply.asks, one.parts[0].reply.name], ["Google", null], "it says that Google may ask, and promises no name: Google writes its own");
   assert.equal((await approve(one)).status, 409);
   assert.equal((await member.api(KEY + "send", "PUT")).status, 409);
   assert.equal((await sign("send")).send, "connected");
@@ -51,6 +52,26 @@ test("Marta reads by Google, allows the sending apart, and one yes sends one ans
   assert.equal((await read("Luis", other)).every(({ written_outside: { text: words } }) => !/cartel/i.test(words)), true);
   assert.deepEqual([keep.own(owner.id).provider, keep.own(member.id).provider], ["own", "google"]);
   assert.equal(there.wrong, undefined);
+});
+
+test("a new letter goes by Google too, with what its person read, and only for a yes to a screen that said that Google may ask", async (t) => {
+  const { there, sign, write, list, yes, result, db, smtp } = await withGoogle(t, writingAgency), last = async () => (await list()).filter(({ state }) => state === "prepared").at(-1);
+  await sign("send");
+  assert.equal((await write()).status, 200);
+  const one = await last(), { letter } = one.parts[0];
+  assert.deepEqual([letter.to, letter.asks, letter.name, letter.ready], ["ines@obrador-lumbre.example", "Google", null, true]);
+  // What was prepared without that line on the screen is not answered to Google in her name.
+  const [{ id, seals }] = await db.query("SELECT id, seals FROM oiksys_proposal_parts WHERE proposal_id=$1", [one.id]), [{ asks, ...before }] = JSON.parse(seals);
+  assert.equal(asks, "Google");
+  await db.run("UPDATE oiksys_proposal_parts SET seals=$2 WHERE id=$1", [id, JSON.stringify([before])]);
+  assert.equal((await yes(one)).status, 200);
+  assert.deepEqual([(await result(one.id)).outcome, there.calls.filter(({ name }) => name === "send_message").length], [["none"], 0]);
+  assert.equal((await write({ subject: "Las fotos" })).status, 200);
+  const again = await last();
+  assert.equal((await yes(again)).status, 200);
+  assert.deepEqual((await result(again.id)).outcome, ["done"]);
+  assert.deepEqual(there.sent.map(({ to, subject, body }) => [to, subject, body]), [[["ines@obrador-lumbre.example"], "Las fotos", PHOTOS.text]]);
+  assert.deepEqual([smtp.received, there.wrong], [[], undefined]);
 });
 
 test("what Google did not do ends as not sent, and what nobody knows is never sent again", async (t) => {
