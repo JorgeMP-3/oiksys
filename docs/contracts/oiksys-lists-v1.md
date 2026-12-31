@@ -65,5 +65,5 @@ names do not count. A cell that is empty is «nothing», never a zero.
 there is something to ask, what counts as a yes and what has to come back in `yes`. The lock of the installation is let go
 while somebody reads, so a nightly copy does not wait. If another operation has begun when they answer, nothing is done.
 
-Whoever goes back to a release before migration 67 keeps everything that was loaded. That release shows whoever is only
-prepared as invited, and cannot write to them until the next update.
+Whoever goes back to a release before migration 67 keeps everything that was loaded. That release says that whoever is only
+prepared has no account to come in, and cannot write to them. They can be invited again after the next update.
