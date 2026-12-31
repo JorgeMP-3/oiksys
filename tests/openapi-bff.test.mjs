@@ -96,7 +96,7 @@ const ROUTER_LINES = {
     'const OWN = "/api/bff/v1/agent-reads", EVERYBODY = "/api/admin/agent-reads";': "What the agents have read: extracted by bffRoutes."
   },
   "requests": {
-    'const ROUTE = /^\\/api\\/bff\\/v1\\/(?:clients\\/([^/]+)\\/request-areas|requests(?:\\/([^/]+)(?:\\/(draft|approve|seen)|\\/(messages)\\/([^/]+))?)?)$/;': "One request: extracted by bffRoutes."
+    'const ROUTE = /^\\/api\\/bff\\/v1\\/(?:clients\\/([^/]+)\\/(request-areas|colleagues)|requests(?:\\/([^/]+)(?:\\/(draft|approve|seen)|\\/(messages)\\/([^/]+))?)?)$/;': "One request: extracted by bffRoutes."
   },
   "handedIn": {
     'const ROUTE = /^\\/api\\/admin\\/handed-in(?:\\/(look|publish|return|withdraw|[0-9a-f]{64}))?$/, METHODS = { list: "GET", look: "POST", publish: "POST", return: "POST", withdraw: "POST", trial: "GET" };': "The tools handed in: checked by bffRoutes.",
@@ -151,7 +151,7 @@ function bffRoutes(routers) {
     if (line.startsWith('//') || !['/api', '/internal', '\\/api', '\\/internal'].some(prefix => line.includes(prefix))) continue;
     if (Object.hasOwn(ROUTER_LINES[file] ?? {}, line)) continue;
     if (file === 'permisos' && line.includes('\\/agentes\\/')) continue;
-    if (file === 'server' && ['if (path === "/api/bff/v1/buscar") {', 'if (path === "/api/bff/v1/clientes") {', 'if (path === "/api/bff/v1/administrators") {', 'if (path === "/api/bff/v1/people") {', 'if (path === "/api/bff/v1/my-tools") {', 'if (path === "/api/bff/v1/my-name") {', 'if (path === "/api/bff/v1/my-team") {', 'if (path === "/api/bff/v1/my-pieces") {', 'if (path === "/api/bff/v1/my-permissions") {', 'if (path === "/api/bff/v1/my-clients") {', 'if (path === "/api/bff/v1/my-arrival") {', 'if (path === "/api/bff/v1/my-contacts") {', 'if (path === "/api/bff/v1/archived-clients") {', 'if (path === "/api/bff/v1/csp-informes") {'].includes(line)) continue;
+    if (file === 'server' && ['if (path === "/api/bff/v1/buscar") {', 'if (path === "/api/bff/v1/clientes") {', 'if (path === "/api/bff/v1/administrators") {', 'if (path === "/api/bff/v1/people") {', 'if (path === "/api/bff/v1/my-tools") {', 'if (path === "/api/bff/v1/my-name") {', 'if (path === "/api/bff/v1/my-team") {', 'if (path === "/api/bff/v1/my-pieces") {', 'if (path === "/api/bff/v1/my-permissions") {', 'if (path === "/api/bff/v1/profile-permissions") {', 'if (path === "/api/bff/v1/my-clients") {', 'if (path === "/api/bff/v1/my-arrival") {', 'if (path === "/api/bff/v1/my-contacts") {', 'if (path === "/api/bff/v1/archived-clients") {', 'if (path === "/api/bff/v1/csp-informes") {'].includes(line)) continue;
     if (file === 'server' && /^const (registryPath|invitationPath|adoptedResendPath) = path\.match\(\/.*\/\);$/.test(line)) continue;
     if (file === 'server') {
       const remainder = line.replace(/\bpath\s*===\s*(["'])\/api\/admin\/[^"']+\1/g, '');
@@ -229,7 +229,7 @@ function bffRoutes(routers) {
   // One request: the areas and the lists are read, and the rest is of one of them.
   const does = routers.requests.match(/const DOES = \{ draft: \{([^}]+)\}, messages: \{([^}]+)\}, seen: \{([^}]+)\}, approve: \{([^}]+)\}, request: \{([^}]+)\}, list: \{([^}]+)\} \};/); assert.ok(does);
   ['requests/{id}/draft', 'requests/{id}/messages/{message}', 'requests/{id}/seen', 'requests/{id}/approve', 'requests/{id}', 'requests'].forEach((route, i) => { for (const m of does[i + 1].matchAll(/([A-Z]+):/g)) add(m[1], '/api/bff/v1/' + route); });
-  add('GET', '/api/bff/v1/clients/{client}/request-areas');
+  for (const what of ['request-areas', 'colleagues']) add('GET', '/api/bff/v1/clients/{client}/' + what);
   // Written in Inicio and not sent.
   for (const m of capture(routers.unsent, /if \(!\[([^\]]+)\]\.includes\(method\)\) fail\(405/, 'methods of what was not sent').matchAll(/"([A-Z]+)"/g)) add(m[1], capture(routers.unsent, /const OWN = "([^"]+)"/, 'what was not sent'));
   // The same, for an agent: one address for each action, all of them with the method of the read of the context.
@@ -279,7 +279,7 @@ function bffRoutes(routers) {
   const bffStart = code.indexOf(`if (path === "${bffClients}") {`), bffEnd = code.indexOf('\n        }', bffStart);
   add(capture(code.slice(bffStart, bffEnd), /req\.method !== "([A-Z]+)"/, 'method of the clients'), bffClients);
   // Self-reads.
-  for (const own of ['my-tools', 'my-name', 'my-team', 'my-permissions', 'my-clients', 'my-contacts', 'archived-clients', 'my-pieces', 'my-arrival', 'administrators', 'people']) {
+  for (const own of ['my-tools', 'my-name', 'my-team', 'my-permissions', 'profile-permissions', 'my-clients', 'my-contacts', 'archived-clients', 'my-pieces', 'my-arrival', 'administrators', 'people']) {
     const ownPath = capture(code, new RegExp(`if \\(path === "(\\/api\\/bff\\/v1\\/${own})"\\) \\{`), own);
     const ownStart = code.indexOf(`if (path === "${ownPath}") {`), ownEnd = code.indexOf('\n        }', ownStart);
     add(capture(code.slice(ownStart, ownEnd), /req\.method !== "([A-Z]+)"/, `${own} method`), ownPath);
@@ -532,7 +532,7 @@ test('OpenAPI shows the example catalogue without restricting installations to i
 
 test('the contracts include the errors and the bodies of the existing writes', async () => {
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
-  const excluded = new Set(['bff.people', 'company.read', 'company.save', 'company.restore', 'context.read', 'context.changes', 'context.unconfirmed', 'handed-in.turn', 'handed-in.invented', 'agent.mailGone', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.discard', 'request.approve', 'request.say', 'request.unsay', 'request.seen', 'request.delete', 'requestAgent.areas', 'requestAgent.ask', 'requestAgent.list', 'requestAgent.read', 'requestAgent.draft', 'requestAgent.message', 'requestAgent.waiting', 'agent.allowRead', 'agent.stopRead', 'agent.allowProposal', 'agent.stopProposal', 'agent.myProposals', 'agent.decideProposal', 'agent.prepareFinish', 'agent.prepareHandover', 'agent.myLists', 'agent.decideList', 'agent.prepareList', 'agent.listReads', 'agent.readApp', 'agent.search', 'agent.home', 'agent.listOwn', 'agent.ownReads', 'agent.allReads', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
+  const excluded = new Set(['profile.permissions', 'bff.people', 'company.read', 'company.save', 'company.restore', 'context.read', 'context.changes', 'context.unconfirmed', 'handed-in.turn', 'handed-in.invented', 'agent.mailGone', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.discard', 'request.approve', 'request.say', 'request.unsay', 'request.seen', 'request.delete', 'requestAgent.areas', 'requestAgent.ask', 'requestAgent.list', 'requestAgent.read', 'requestAgent.draft', 'requestAgent.message', 'requestAgent.waiting', 'agent.allowRead', 'agent.stopRead', 'agent.allowProposal', 'agent.stopProposal', 'agent.myProposals', 'agent.decideProposal', 'agent.prepareFinish', 'agent.prepareHandover', 'agent.myLists', 'agent.decideList', 'agent.prepareList', 'agent.listReads', 'agent.readApp', 'agent.search', 'agent.home', 'agent.listOwn', 'agent.ownReads', 'agent.allReads', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
   const requiredBodies = {
     'problems.create': ['request_id', 'kind', 'title'], 'problems.reply': ['request_id', 'revision'],
     'problems.seen': ['last'], 'problems.delete': ['revision'],
@@ -542,6 +542,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
     'clientes.crear': ['name'], 'clientes.editar': ['version'],
     'jev.estado': ['schema_version', 'generado_en', 'pasada', 'ajustes', 'presupuestos', 'experimentos', 'resultado'],
   };
+  excluded.add('context.colleagues');
   excluded.add('handed-in.edit');
   excluded.add('unsent.list'); excluded.add('unsent.keep');
   excluded.add('agent.downloadClaude');

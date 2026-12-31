@@ -73,7 +73,7 @@ test("one press gives what is not allowed yet in its group, and reading one's ma
   assert.deepEqual(of(line("mail.reply@1", { proposal: true }), line("mail.write@1", { proposal: true })), ["mail.reply@1", "mail.write@1"]);
   // With one thing in the group, its own button is already one press.
   assert.deepEqual([of(tasks), of(tasks, mail), of(mail), of()], [[], [], [], []]);
-  assert.deepEqual([1, 5].map(T.agent.door.allowAll), ["Permitir el que falta", "Permitir los 5 que faltan"]);
+  assert.deepEqual([1, 5].map(T.agent.door.allowAll), ["Permitir el que falta", "Permitir los cinco que faltan"]);
 });
 
 test("an answer to a letter is of no use until its person lets the agent read the mail, and its line says so", () => {
@@ -104,6 +104,6 @@ test("the page writes nothing of the agents, which the session says, and names n
   const about = JSON.parse(html.match(/data-ok-profile="([^"]*)"/)[1].replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&"));
   assert.deepEqual([about.company, about.guides, about.roles[0].menu], ["Taller Veta", null, ["Inicio", "clients", "CRM"]]);
   // What the page says of the agents names nothing that a company without applications does not have.
-  const words = JSON.stringify(T.agent.door, (_, value) => (typeof value === "function" ? value("Codex", "ayer") : value));
+  const words = JSON.stringify(T.agent.door, (_, value) => (typeof value === "function" ? value(value === T.agent.door.stopped ? ["Codex"] : "Codex", "ayer") : value));
   assert.doesNotMatch(words, /Plane|WhatsApp|Anuncios|CRM|Tableros|MCP|undefined/);
 });
