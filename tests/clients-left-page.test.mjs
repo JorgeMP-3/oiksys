@@ -15,7 +15,7 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
   await openOn(t, { browser, context, origin: company.address, path: "/equipo/", ready: ".adp-row" }, async ({ page, api, writes, origin }) => {
     const read = async () => (await api("/api/admin/permisos")).body, listOf = async (id) => (await read()).exceptions[id]?.clientes?.leer ?? null;
     const clients = (await api("/api/admin/client-registry")).body.clients, id = (label) => clients.find((one) => one.name === label).id;
-    const people = (await company.db.query("SELECT id, name FROM users")), who = (label) => people.find((one) => one.name === label).id, NORA = who(sample.people.nora), BEA = who(sample.people.bea);
+    const people = (await company.db.query("SELECT user_id AS id, name FROM identities")), who = (label) => people.find((one) => one.name === label).id, NORA = who(sample.people.nora), BEA = who(sample.people.bea);
     // Nobody of the team sees any client, except Hugo, one, and Bea, another.
     const now = await read(), own = (user_id, list) => ({ kind: "persona", user_id, app: "clientes", action: "leer", clients: list }), others = Object.keys(now.exceptions).filter((one) => now.exceptions[one].clientes && ![HUGO, BEA, NORA].includes(one));
     const wrote = await api("/api/admin/permisos", "PUT", { version: now.version, changes: [{ kind: "rol", role: "member", app: "clientes", action: "leer", clients: [] }, own(HUGO, [id(CAFE)]), own(BEA, [id(BOOKS)]), own(NORA, []), ...others.map((one) => own(one, []))] });
