@@ -917,7 +917,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     res.end(req.method === "HEAD" ? undefined : page);
   }
   const drafts = config.pageDrafts && preview({ db, now, origin: PUBLIC_ORIGIN, catalogue: currentBoxCatalogue,
-    pages: config.draftClients && ["context:read", "identidad:person"].every(scope => config.permissions?.services?.get("mcp")?.scopes.includes(scope)) ? appReads?.pages : null,
+    pages: config.draftClients && config.mcpPerson && ["context:read", "identidad:person"].every(scope => config.permissions?.services?.get("mcp")?.scopes.includes(scope)) ? appReads?.pages : null,
     sessionOf: pageSession, sheet: sheetOfPaper, render: async (session, fill) => {
       const page = await pageOf(session), built = page && await readFile(join(company.live().dist, "_frame/v1/tool.html"), "utf8").catch(() => null);
       return built && renderFrame(fill(built), page);
