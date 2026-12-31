@@ -1,5 +1,6 @@
 // The last hour of work is the queue, also when the portal has just started. There are no addresses,
 // words or copies of a permission in it. The same link in every letter resolves only after sign-in.
+// Whoever chose it has them in Telegram: the same work, and only the last step is another one.
 import { areaTurn, ASKED_BACK, KIND, LAST } from "./requests.mjs";
 import { waitingPosters } from "./poster-notices.mjs";
 
@@ -8,8 +9,8 @@ const RECENT = `SELECT DISTINCT request_id FROM oiksys_request_log WHERE at >= $
   AND action IN ('asked', 'sent_message', 'drafted', 'seen')`;
 const PEOPLE = `FROM oiksys_identities i JOIN oiksys_users u ON u.id=i.user_id
   LEFT JOIN oiksys_notice_preferences p ON p.person=i.user_id
-  WHERE i.issuer=$2 AND u.status='active' AND i.last_seen IS NOT NULL
-    AND i.email IS NOT NULL AND i.email_verified_at IS NOT NULL AND p.enabled IS NOT FALSE`;
+  WHERE i.issuer=$2 AND u.status='active' AND i.last_seen IS NOT NULL AND p.enabled IS NOT FALSE`;
+const MAIL = "(i.email IS NOT NULL AND i.email_verified_at IS NOT NULL)";
 
 // One key for exactly what the person opened. A draft can be for the area while the conversation
 // is waiting for its asker. Never let a change to that draft wake the asker again.
@@ -18,23 +19,31 @@ function question(id, asked, draft, last, at) {
 }
 
 export class WorkNotices {
-  constructor({ requests, sectionAccess, gateway, issuer, posters }) {
-    Object.assign(this, { requests, sectionAccess, gateway, issuer, posters });
+  /** `telegram`: the one of telegram-notices.mjs, or null without that application. */
+  constructor({ requests, sectionAccess, gateway, issuer, posters, telegram = null }) {
+    Object.assign(this, { requests, sectionAccess, gateway, issuer, posters, telegram });
+    // Without Telegram, whoever had chosen it is as everybody else.
+    this.people = PEOPLE + (telegram ? ` AND (${MAIL} OR p.way='telegram')` : " AND " + MAIL);
     const { db, now, permissions } = requests;
     Object.assign(this, { db, now, permissions });
   }
 
-  async preference(person) {
-    const [row] = await this.db.query("SELECT enabled FROM oiksys_notice_preferences WHERE person=$1", [person]);
-    return row ?? { enabled: true };
+  async preference(person, tx) {
+    if (!tx) return this.permissions.snapshot(tx => this.preference(person, tx));
+    const [row] = await tx.query("SELECT enabled, way FROM oiksys_notice_preferences WHERE person=$1", [person]);
+    const { enabled, way } = row ?? { enabled: true, way: "mail" }, telegram = await this.telegram?.state(tx, person);
+    return { enabled, ...(telegram ? { way, telegram } : {}) };
   }
-  async choose(person, enabled, authorized) {
+  /** `way`: where, or nothing if they have not said. Null: they may not choose that. */
+  async choose(person, enabled, way, authorized) {
     return this.db.tx(async tx => {
-      if (!await authorized(tx)) return null;
-      await tx.run(`INSERT INTO oiksys_notice_preferences VALUES ($1,$2,CASE WHEN $2 THEN 0 ELSE $3::bigint END)
-        ON CONFLICT (person) DO UPDATE SET enabled=excluded.enabled, changed_at=$3
-        WHERE oiksys_notice_preferences.enabled <> excluded.enabled`, [person, enabled, this.now()]);
-      return { enabled };
+      if (!await authorized(tx) || way && !await this.telegram?.state(tx, person)) return null;
+      // Only turning them on again leaves out what was there before: another way does not lose what is waiting.
+      await tx.run(`INSERT INTO oiksys_notice_preferences (person,enabled,changed_at,way) VALUES ($1,$2,CASE WHEN $2 THEN 0 ELSE $3::bigint END,coalesce($4,'mail'))
+        ON CONFLICT (person) DO UPDATE SET enabled=excluded.enabled, way=coalesce($4,oiksys_notice_preferences.way),
+          changed_at=CASE WHEN oiksys_notice_preferences.enabled <> excluded.enabled THEN $3 ELSE oiksys_notice_preferences.changed_at END`,
+      [person, enabled, this.now(), way ?? null]);
+      return this.preference(person, tx);
     });
   }
 
@@ -49,7 +58,7 @@ export class WorkNotices {
   async candidates(since, hasPosters) {
     return this.db.query(`WITH active AS (SELECT r.area, r.asked_by FROM oiksys_requests r
       JOIN (${RECENT}) a ON a.request_id=r.id WHERE r.kind=$3 AND r.deleted_at IS NULL AND r.answered_by IS NULL)
-      SELECT i.user_id ${PEOPLE} AND ($5 OR i.user_id IN (SELECT asked_by FROM active)
+      SELECT i.user_id ${this.people} AND ($5 OR i.user_id IN (SELECT asked_by FROM active)
         OR i.user_id IN (SELECT user_id FROM role_assignments WHERE role IN (SELECT area FROM active))
         OR (i.user_id = ANY($4) AND EXISTS (SELECT 1 FROM active WHERE area='admin')))`,
     [since, this.issuer, KIND, [...this.permissions.roles.owners], hasPosters]);
@@ -76,8 +85,8 @@ export class WorkNotices {
   }
 
   async waiting(tx, person, now, posters = [], age = HOUR) {
-    const [who] = await tx.query(`SELECT i.subject, i.email, greatest(i.email_verified_at, p.changed_at, $3::bigint) AS since
-      ${PEOPLE} AND i.user_id=$1`, [person, this.issuer, now - age]);
+    const [who] = await tx.query(`SELECT i.subject, i.email, ${MAIL} AS verified, p.way, greatest(i.email_verified_at, p.changed_at, $3::bigint) AS since
+      ${this.people} AND i.user_id=$1`, [person, this.issuer, now - age]);
     if (!who) return null;
     const role = await this.requests.role(tx, person), levels = (await this.sectionAccess.matrix(tx))[role];
     if (!this.permissions.roles.canSee({ role, is_guest: false }, "home", levels)) return null;
@@ -112,17 +121,25 @@ export class WorkNotices {
           ON CONFLICT (person,item,turn) DO UPDATE SET attempts=oiksys_work_notices.attempts+1, retry_at=NULL`,
         [person, item, turn, now]);
       }
-      return { batch, subject: work.who.subject, email: work.who.email };
+      const { subject, email, verified, way } = work.who;
+      // While it is turned off, or they have lost it, their notices go by mail. Their choice stays.
+      return { batch, mail: verified ? { subject, email } : null, telegram: way === "telegram" && await this.telegram?.state(tx, person) === "on" };
     });
+  }
+
+  /** Whether it surely did not leave and is worth trying again. */
+  async leave(person, { mail, telegram }) {
+    const said = telegram ? await this.telegram.send(person) : "mail";
+    if (said !== "mail") return said === "retry";
+    return mail ? (await this.gateway.send("notice", mail))?.retry === true : false;
   }
 
   async deliver(person, posters) {
     const taken = await this.take(person, posters);
     if (!taken) return;
-    const { batch, subject, email } = taken;
-    const result = await this.gateway.send("notice", { subject, email });
-    if (result?.retry !== true) return true;
-    // Only the relay can tell us that a message definitely did not go out.
+    const { batch } = taken;
+    if (!await this.leave(person, taken)) return true;
+    // Only the relay, or the way out of the bot, can tell us that a message definitely did not go out.
     await this.db.tx(async tx => {
       for (const { item, turn, mark } of batch) {
         const minutes = AGAIN[mark?.attempts ?? 0];
