@@ -268,6 +268,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.goto(demo.address + "/next/conexiones/");
       const retry = page.getByRole("alert").getByRole("link", { name: "Reintentar" });
       await retry.waitFor();
+      assert.doesNotMatch(await page.getByRole("alert").innerText(), /Sigues dentro/);
       const session = page.waitForResponse("**/auth/session");
       await retry.click();
       assert.equal((await session).status(), 200);

@@ -137,7 +137,7 @@ function clearModule() {
   own.replaceChildren();
   if (own.classList.contains("ok-bridge-notice")) for (const node of [...own.parentElement.children]) if (node !== own && !node.classList.contains("ok-bridge")) node.remove();
 }
-const unavailable = () => stop(t.down[0], t.down[1], el("a", { class: "ok-btn", href: location.href, text: t.retry }));
+const unavailable = (text) => stop(t.down[0], text, el("a", { class: "ok-btn", href: location.href, text: t.retry }));
 
 // The role matrix of the installation, read once per page; a failure is not remembered, so a retry asks again.
 let matrixRead;
@@ -207,14 +207,14 @@ async function loadMenu(session) {
  */
 export async function startFrame({ session: known, signal } = {}) {
   if (written) {
-    // A reload can interrupt the import. If the page stays, offer the same retry as for a failed session read.
+    // A reload can interrupt the import. If the page stays, offer a retry without saying the session is open.
     const frame = await import("./work-frame.js").catch(() => null);
     if (!frame) { unavailable(); return null; }
     // It knows who the person is and how this page is emptied when their session ends: session.js tells it.
     frame.startFrame();
   } else wire(signal);
   let session;
-  try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(); return null; }
+  try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(t.down[1]); return null; }
   const user = session.user;
   if (!written) openSession(sessionEnded);
   working = true;
