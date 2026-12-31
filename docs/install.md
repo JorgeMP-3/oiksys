@@ -352,7 +352,7 @@ applications. Portal updates and rollbacks change the portal release
 and Node runtime, retaining application code and data. Before closing the portal, both commands ask the destination
 release to read the installed applications. If it cannot read one, the installer names it and leaves the current
 release running. Use a compatible release. For example, a release without agent reads cannot load Citas 1.2.0
-or Tareas 1.4.2 with their read declarations, nor one without the search of the agents Citas 1.6.0 or Campañas 1.6.0. Keep backups private, including those from before a removal.
+or Tareas 1.4.2 with their read declarations, nor one without the search of the agents Citas 1.6.0, Campañas 1.6.0 or Tareas 1.14.0. Keep backups private, including those from before a removal.
 
 **Disk space is shared with PostgreSQL.** There is no automatic quota on `/data`. An application can fill the
 filesystem and interrupt the whole installation. Monitor free space and retention before enabling writes.
@@ -893,7 +893,7 @@ contains the date and time in the company zone. The reason remains private.
 **Finding what the person finds.** In **Mi perfil → Tu agente** choose «Permitir» beside «Buscar en OikSys lo mismo que encuentro yo», on each
 connection. Ask «¿Está aprobado ya el cartel de Reyes?» or «¿Qué cliente pide el número de pedido en la factura?». It answers with where it opens, and
 [only finds what that person may see](contracts/oiksys-agent-search-v1.md) at that moment. It works without any application. What is in Citas and in Campañas is found
-from 1.6.0 of each on, and Citas needs one of its own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
+from 1.6.0 of each on, and the open tasks of the person from Tareas 1.14.0. Citas and Tareas need one of their own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
 
 **Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.2 or later. Give the person **Agentes → Editar**
 and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora
