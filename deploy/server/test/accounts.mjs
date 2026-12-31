@@ -502,7 +502,7 @@ async function recover(admin, guest, id) {
 
 async function inviteFrom(admin, name, email, role) {
   step = "invite " + name;
-  await admin.locator('[data-ok-action="invite"]').click();
+  await admin.locator(".adp-put").getByRole("button", { name: "Invitar" }).click();
   const form = admin.getByRole("dialog").locator("form");
   await form.getByLabel("Nombre", { exact: true }).fill(name);
   await form.getByLabel("Correo", { exact: true }).fill(email);
@@ -603,10 +603,9 @@ async function check() {
   step = "revoke employee";
   await admin.reload();
   await row(admin, "Sol Taller").locator("a").click();
-  await admin.getByRole("button", { name: "Más acciones" }).last().click();
-  await admin.getByRole("menuitem", { name: "Quitar el acceso" }).click();
+  await admin.getByRole("button", { name: "Se va de la empresa" }).click();
   const removed = admin.waitForResponse(r => r.url() === origin + "/api/admin/identities" && r.request().method() === "POST");
-  await admin.getByRole("dialog").getByRole("button", { name: "Quitar el acceso" }).click();
+  await admin.getByRole("button", { name: "Quitarle el acceso" }).click();
   assert.equal((await removed).status(), 200);
   // Do not touch the old browser while disabled. A rejected request alone could clear its cookie.
   assert.equal(await order(admin, { orden: "activar", user_id: sol.user_id }), 200);

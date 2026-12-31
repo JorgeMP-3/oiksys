@@ -100,7 +100,7 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
     if (one.guest) return P.line.guest;
     if (one.unknown) return A.kinds.unknown;
     if (one.waiting) return A.status[one.status];
-    return [roleName(one.role), ...apart(one), planeApart(one)].filter(Boolean).join(", ").replace(/, y /, " y ");
+    return [roleName(one.role), ...apart(one), P.small(planeApart(one)), one.unsure && P.line.unsure].filter(Boolean).join(", ").replace(/, y /, " y ");
   }
   const isOpen = (one) => one.id === (state().open ?? chosen);
   function row(one) {

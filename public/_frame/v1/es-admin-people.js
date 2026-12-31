@@ -18,7 +18,7 @@ export default catalogue({
   groups: { asks: (n) => (n > 1 ? "Te esperan" : "Te espera"), team: "Equipo", invited: "Aún no han entrado", guests: "De fuera del equipo", agents: "Agentes de la empresa", out: "Ya no están" },
   waits: { out: (names) => `Falta quitarle ${list(names)}`, unknown: "¿Es del equipo o de fuera?", role: "Falta darle un puesto", failed: "Su invitación no ha salido", departure: "Falta cerrar su acceso en Plane", invalid: "Tiene un permiso que no se entiende",
     plane: (name) => `Sigue en ${name}, en Plane`, maybe: (name) => `Puede que siga en ${name}, en Plane`, hidden: "Puede que siga en un proyecto de Plane" },
-  line: { out: "No puede entrar", guest: "Solo ve lo suyo", sent: (when) => `Invitación enviada ${when}`, can: (what) => `y puede ${what}`, canMany: (n) => `y ${n} permisos más`, without: (what) => `sin ${what}`, withoutMany: (n) => `sin ${n}${clientText(" clientes")}`, less: (n) => `menos en ${n} aplicaciones`, in: (what, app) => `${small(what)} en ${app}` },
+  line: { out: "No puede entrar", unsure: "no se sabe si ha entrado", guest: "Solo ve lo suyo", sent: (when) => `Invitación enviada ${when}`, can: (what) => `y puede ${what}`, canMany: (n) => `y ${n} permisos más`, without: (what) => `sin ${what}`, withoutMany: (n) => `sin ${n}${clientText(" clientes")}`, less: (n) => `menos en ${n} aplicaciones`, in: (what, app) => `${small(what)} en ${app}` },
   cancel: "Anular", ofInvite: (name) => `la invitación de ${name}`,
 
   // ── Somebody who does not come in any more ──

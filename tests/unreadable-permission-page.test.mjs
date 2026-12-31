@@ -26,14 +26,14 @@ for (const { name, context, launch } of browsers()) test(`${name}: with one perm
     const left = async () => (await db.query("SELECT app FROM permisos_persona WHERE clients LIKE '%bad id!%' UNION SELECT app FROM permisos_rol WHERE clients LIKE '%bad id!%' ORDER BY app")).map(({ app }) => app);
     for (const [what, list, key, label, rest] of [["person", "/equipo/", ANA, "Campañas", ["appointments"]], ["role", "/equipo/?ver=puestos", "member", "Citas", []]]) {
       await page.goto(origin + list);
-      const row = page.locator(`.adm-row[data-key="${key}"]`), line = page.locator(".ok-panel li").filter({ hasText: SAID });
+      const row = page.locator(`.adm-row[data-key="${key}"]`), line = page.locator(".ok-panel li, .adp-side li").filter({ hasText: SAID });
       await row.getByText("Tiene un permiso que no se entiende").waitFor();
       await shot(page, what + "-list");
       await row.locator(".ok-row-main").click();
       await line.waitFor();
-      assert.deepEqual([await line.count(), await line.locator("b").innerText()], [1, label]);
+      assert.deepEqual([await line.count(), await line.locator("b").first().innerText()], [1, label]);
       await shot(page, what);
-      await line.getByRole("button", { name: "Quitar" }).click();
+      await line.getByRole("button", { name: /^Quitar/ }).click();
       await page.locator(".ok-ask").getByRole("button", { name: "Quitar", exact: true }).click();
       await line.waitFor({ state: "detached" });
       assert.deepEqual(await left(), rest);

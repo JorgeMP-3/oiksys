@@ -92,7 +92,7 @@ browser profile for another Authentik installation on this name. For [private pr
 - After **Continuar** there are 15 minutes to finish, in that same browser. Then the link no longer works. A stop and
   start empties the temporary inbox. Before the owner's first sign-in, the operator can send a new invitation with
   `sudo deploy/server/oiksys resend`. For an unfinished team or guest account, resend from **Administración**, in
-  **Más acciones** of that person. Use only the newest email.
+  the page of that person, with **Enviarla otra vez**. Use only the newest email.
 - Each address of a device can submit ten passwords in a 60-second window, across users and including successful
   attempts: twenty for a device with IPv4 and IPv6. All of them together can submit sixty. Further attempts must wait until the window ends.
   If a code is refused repeatedly, wait before trying a fresh one.
