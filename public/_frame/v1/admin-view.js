@@ -257,7 +257,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     const { kind, view, open, focus, done } = state();
     const selected = open ?? (kind === "ready" && view === "people" ? people.defaultOpen?.() : null);
     const one = kind === "ready" && selected ? admin.one(selected) : null, side = Boolean(selected) && kind !== "loading" && view !== "record", now = side ? `${view} ${selected}` : null, opened = now !== seenBefore.open;
-    const words = done && doneWords(done), content = () => (!one ? (kind === "ready" ? html`<article class="ok-panel">${empty(A.choose[view] ?? A.choose.settings, button({ label: T.close, click: close }))}</article>` : nothing) : view === "people" ? people.detail(one) : view === "roles" ? roles.detail(one) : more.topic(one, { panel }));
+    const words = done && doneWords(done), content = () => (!one ? (kind === "ready" ? html`<article class="ok-panel">${empty(A.choose[view] ?? A.choose.settings, button({ label: T.close, click: close }))}</article>` : nothing) : view === "people" ? people.detail(one) : view === "roles" ? roles.detail(one) : more.topic(one, { panel, mark }));
     render(html`<div class="ok-split is-admin" data-view=${view} ?data-side=${side}>${list()}${keyed(now, side ? content() : nothing)}
       ${exits.marking() ?? doneLine({ done: done && { ...done, title: words.title, problem: done.problem && { ...done.problem, text: problemWords(done.problem) } }, name: words?.name, undo: done?.undo && admin.undo, dismiss: admin.dismiss })}</div>`, place);
     if (opened && open && now && one) place.querySelector("#ok-admin-title")?.focus({ preventScroll: true });

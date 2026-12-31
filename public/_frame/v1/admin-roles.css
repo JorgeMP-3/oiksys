@@ -25,13 +25,13 @@
 .adm-role-apps .adm-mark { width: 4rem; }
 .adm-role-apps small { margin-top: 0.375rem; }
 .adm-role-decisions { margin-top: 1.625rem; }
-.adm-board.adm-roles .adm-role-toggle { background: transparent; cursor: pointer; color: inherit; font: inherit; border: 0; display: flex; align-items: center; justify-content: space-between; gap: 1.125rem; text-align: left; width: 100%; min-height: 4.375rem; padding: 0.625rem 0; border-top: 1px solid var(--ok-line); }
+:is(.adm-board.adm-roles, .adm-program-settings) .adm-role-toggle { background: transparent; cursor: pointer; color: inherit; font: inherit; border: 0; display: flex; align-items: center; justify-content: space-between; gap: 1.125rem; text-align: left; width: 100%; min-height: 4.375rem; padding: 0.625rem 0; border-top: 1px solid var(--ok-line); }
 .adm-roles .adm-role-toggle:disabled { opacity: 1; }
 .adm-roles .adm-role-toggle:disabled i { opacity: 0.45; }
 .adm-role-toggle i { background: var(--ok-fg-3); width: 3.5rem; height: 2rem; padding: 0.25rem; border-radius: 2rem; flex: none; }
 .adm-role-toggle i::before { content: ""; display: block; width: 1.5rem; height: 1.5rem; background: var(--adm-ground); border-radius: 50%; }
-.adm-role-toggle[aria-checked="true"] i { background: var(--ok-accent); }
-.adm-role-toggle[aria-checked="true"] i::before { margin-left: auto; background: var(--ok-on-accent); }
+.adm-role-toggle:is([aria-checked="true"], :has(input:checked)) i { background: var(--ok-accent); }
+.adm-role-toggle:is([aria-checked="true"], :has(input:checked)) i::before { margin-left: auto; background: var(--ok-on-accent); }
 .adm-base { margin-block: 0.75rem; }
 .adm-base summary { color: var(--ok-link); cursor: pointer; min-height: 2.75rem; padding-block: 0.5rem; }
 .adm-base .ok-about { display: block; }
@@ -60,7 +60,7 @@
   .adm-role-apps > span, .adm-role-apps .adm-mark { width: 7.5rem; }
   .adm-role-decisions { margin-top: 3.25rem; }
   .adm-role-toggle b { font-size: 1.375rem; }
-  .adm-board.adm-roles .adm-role-toggle { min-height: 6rem; }
+  :is(.adm-board.adm-roles, .adm-program-settings) .adm-role-toggle { min-height: 6rem; }
   .adm-role-card .adm-history a { min-height: 3.75rem; padding-inline: 1.75rem; font-size: 1.25rem; }
 }
 .adm-roles .adm-settings .adm-row .ok-row-main { grid-template-columns: minmax(0, 1fr); }

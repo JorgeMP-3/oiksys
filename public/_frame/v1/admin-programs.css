@@ -176,3 +176,20 @@
   .ok-work .ok-app-root .adm-program-card > .ok-btn { font-size: 1.5rem; min-height: 4.5rem; }
   .adm-board .adm-responsible .adm-text, .adm-board .adm-choice .adm-text { font-size: 1.1875rem; }
 }
+
+/* The bulk form keeps its changes together until the administrator presses Save. */
+.adm-program-settings { min-width: 0; }
+.adm-program-settings .adm-program-card { align-self: stretch; padding-block: 1.25rem 0.5rem; }
+.adm-program-settings .adm-program-card > header { margin-bottom: 1rem; }
+.adm-program-settings .adm-program-card > header h3 { margin: 0; line-height: 1.14; }
+.adm-program-settings .adm-program-card > header p { margin-bottom: 0; }
+.adm-program-settings .adm-role-toggle { margin-top: auto; position: relative; }
+.adm-program-settings .adm-role-toggle:has(input:focus-visible) { outline: 2px solid var(--ok-link); }
+.adm-program-settings .adm-save { align-items: center; gap: 1.25rem; padding-block: 1rem; background: var(--adm-ground); }
+.adm-program-settings .adm-save:has([role="status"]) { position: sticky; bottom: 0; z-index: 1; }
+[data-ok-mode="dark"] .adm-program-settings .adm-save .ok-btn { color: var(--ok-bg); background: var(--ok-fg); }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .adm-program-settings .adm-program-card .adm-mark { width: 6rem; }
+  .adm-program-settings .adm-program-card > header h3 { font-size: 2.5rem; }
+  .adm-program-settings .adm-program-card > header p { font-size: 1.375rem; }
+}

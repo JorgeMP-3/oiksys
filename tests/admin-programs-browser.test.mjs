@@ -54,6 +54,20 @@ for (const { name, launch, context } of browsers().filter((one) => one.name.star
       await button("Activar").waitFor();
       assert.deepEqual([(await actions())[2].state, await why()], ["off", "action_closed"]);
       assert.equal((await read(mine, "Obrador Lumbre")).body.status, "complete", "the others go on");
+      // The settings address still saves a group together. Before saving, the card says what remains live.
+      const card = panel.locator('[data-switch="canales"]'), save = panel.getByRole("button", { name: "Guardar", exact: true });
+      const requests = [];
+      page.on("request", r => { if (r.method() === "PUT" && r.url().endsWith("/api/admin/config")) requests.push(r.postDataJSON().values); });
+      await card.locator("label").click();
+      await panel.getByText("Sin guardar", { exact: true }).waitFor();
+      assert.equal(await card.getAttribute("data-off"), null);
+      assert.deepEqual(requests, []);
+      await save.click();
+      await card.getByText("Parada para los agentes").waitFor();
+      assert.deepEqual(requests, [{ "agent_program.canales": false }]);
+      await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
+      await page.locator('[data-switch="canales"]:not([data-off])').waitFor();
+      assert.deepEqual(requests.at(-1), { "agent_program.canales": true });
       // Whoever administers and may not use that program is told so, and not that it does not answer.
       await permit([owner.id, "canales", "leer", []]);
       await page.reload();
