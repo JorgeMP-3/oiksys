@@ -33,7 +33,7 @@ export async function changeRows(tx, { since, person }) {
   const tasks = await tx.query(`SELECT proposal_id, person_id AS person, connection_id AS agent, program, action, client_id, item, receiver_id, event, at
     FROM oiksys_task_proposal_log WHERE ${of("oiksys_task_proposal_log")} ORDER BY id`, [since, person]);
   const lists = await tx.query(`SELECT proposal_id, person_id AS person, connection_id AS agent, program, operation AS action, event, at
-    FROM oiksys_proposal_log WHERE part_id IS NULL AND event <> 'ended' AND ${of("oiksys_proposal_log")} ORDER BY id`, [since, person]);
+    FROM oiksys_proposal_log WHERE part_id IS NULL AND event NOT IN ('ended', 'not_prepared') AND ${of("oiksys_proposal_log")} ORDER BY id`, [since, person]);
   const parts = Map.groupBy(await tx.query(`SELECT p.proposal_id, p.client_id, p.things, p.state IN ('done', 'stopped') AS over, p.outcome, (SELECT max(g.at) FROM oiksys_proposal_log g WHERE g.part_id = p.id) AS at, l.project_id::text AS project,
       COALESCE((SELECT max(g.receiver_id::text) FROM oiksys_proposal_log g WHERE g.part_id = p.id), p.people::jsonb->0->>'id') AS receiver_id
     FROM oiksys_proposal_parts p LEFT JOIN oiksys_client_plane_links l ON l.client_id = p.client_id AND l.valid_to IS NULL WHERE p.proposal_id = ANY($1) ORDER BY p.proposal_id, p.n`, [[...new Set(lists.map(row => row.proposal_id))]]), row => row.proposal_id);

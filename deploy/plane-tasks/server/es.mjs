@@ -6,12 +6,15 @@ const day = (value, today, month = "long") => new Date(value + "T12:00:00Z").toL
   timeZone: "UTC", day: "numeric", month, year: sameYear(value, today) ? undefined : "numeric",
 });
 const brief = (value, today) => day(value, today, "short");
+/** The day of a moment where this runs, as Plane writes one. */
+export const onDay = (at) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+const hours = (at) => `${at.getHours() === 1 ? "la" : "las"} ${at.toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit" })}`;
 /** Since when, as it is said: the hour if it was today or yesterday, and the day if it was before. `said`, how a day is written. */
 function sinceWhen(moment, today, said = day) {
-  const at = new Date(moment), on = (one) => [one.getFullYear(), one.getMonth() + 1, one.getDate()].map((n) => String(n).padStart(2, "0")).join("-"), hour = at.toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit" }), hours = `${at.getHours() === 1 ? "la" : "las"} ${hour}`;
+  const at = new Date(moment);
   const before = new Date(today + "T12:00:00");
   before.setDate(before.getDate() - 1);
-  return on(at) === today ? "desde " + hours : sameYear(on(at), today) && on(at) === on(before) ? "desde ayer a " + hours : "desde el " + said(on(at), today);
+  return onDay(at) === today ? "desde " + hours(at) : sameYear(onDay(at), today) && onDay(at) === onDay(before) ? "desde ayer a " + hours(at) : "desde el " + said(onDay(at), today);
 }
 const dated = (due, today) => (!due ? "sin fecha" : due === today ? "vence hoy" : `${due < today ? "venció" : "vence"} el ${brief(due, today)}`);
 const and = (names) => new Intl.ListFormat("es").format(names);
@@ -25,6 +28,8 @@ export default {
   },
   readyShort: ({ since, where }, today) => ["Te espera " + sinceWhen(since, today), and(where)].filter(Boolean).join(" · "),
   waits: (steps) => `Espera a ${and(steps)}`, left: (steps) => `Pasos sin terminar: ${and(steps)}`, more: (n) => `${n} más`, several: "Es de varias personas",
+  // Before the yes to a copy. With its day and never «hoy»: a list may be read the day after it was prepared.
+  copied: ({ at, made, total }, today) => `Ya se copió aquí el ${day(onDay(new Date(at)), today)} a ${hours(new Date(at))}${made < total ? `, con ${made} de sus ${total} tareas` : ""}. Si dices que sí, habrá otra copia.`,
   untitled: "Tarea sin nombre", nameless: "Persona sin nombre en Plane",
   // The rows of Inicio that are not a task.
   home: {

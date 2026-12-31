@@ -1,80 +1,185 @@
-/* Campañas: the pieces of each client and one of them. Colours, type and controls are those of the frame. */
-.cam h2, .cam h3, .cam p, .cam ul, .cam ol, .cam dl, .cam dd, .cam figure, .cam blockquote { margin: 0; padding: 0; }
-.cam :is(ul, ol) { list-style: none; }
-.cam-file, .cam-words, .cam-said p, .cam-row b, #cam-title { overflow-wrap: anywhere; }
+/* Campañas, up to the edges of the window and under the bar of the frame: first, large and on the ground of the brand, what waits for
+   whoever is looking (gallery.js), and after it the rest, in rows of pictures. A piece opens over the page (large.js). Only tokens. */
+@media (min-width: 60rem) { .ok-work[data-ok-current="campaigns"] { --ok-topbar-cols: minmax(0, 1fr) auto; } }
+.cam { --pad: var(--ok-topbar-pad, 1.25rem); --tall: calc(100dvh - var(--ok-topbar-h, 7rem) - 14.5rem); font-size: var(--ok-t-lead); line-height: 1.42; }
+.cam :is(h1, h2, p, ul):not(:where(.ok-layer-said > p)), .cam-layer :is(h2, p, ol, ul, figure):not(:where(.ok-layer-said > p)) { margin: 0; padding: 0; }
+.cam :is(ul, ol), .cam-layer :is(ul, ol) { list-style: none; }
+.cam small, .cam-layer small { font-size: inherit; }
 
-/* The list, alone; or beside the piece that is open. */
-.cam-split { display: grid; gap: var(--ok-sp-6); align-items: start; }
-.cam-list { display: grid; gap: var(--ok-sp-5); max-width: 48rem; }
-.cam-list > .ok-btn { justify-self: start; }
-.cam-list h2 { padding-bottom: var(--ok-sp-2); border-bottom: 1px solid var(--ok-line); color: var(--ok-fg-2); font: 600 var(--ok-t-small) / 1.4 var(--ok-font); }
-.cam-list h2 span { color: var(--ok-fg-3); font-weight: 500; }
-.cam-list li { border-bottom: 1px solid var(--ok-line); }
-.cam-filter select { max-width: 100%; }
-.cam-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: var(--ok-sp-3); align-items: center; padding: var(--ok-sp-3) 0; color: var(--ok-fg); text-decoration: none; }
-.cam-row[aria-current] { box-shadow: inset 3px 0 var(--ok-accent); padding-left: var(--ok-sp-3); }
-@media (hover: hover) { .cam-row:hover { background: var(--ok-surface-2); } }
-.cam-row-text { display: grid; gap: 0.125rem; min-width: 0; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
-.cam-row-text b { color: var(--ok-fg); font: 600 var(--ok-t-body) / 1.35 var(--ok-font); }
-.cam-row-line { display: flex; gap: 0 var(--ok-sp-3); min-width: 0; color: var(--ok-fg-3); }
-.cam-row-line > span:first-child:not(:empty) { flex: none; }
-.cam-row-line > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cam .is-late { color: var(--ok-warn); font-weight: 600; }
-.cam-thumb { display: block; width: 4rem; height: 4rem; border: 1px solid var(--ok-line); background: var(--ok-surface-2); object-fit: contain; }
-.cam-thumb:not([src]) { visibility: hidden; }
+/* ── What waits, or what there is if nothing does ───────────────────────── */
+.cam-lead { container: cam-lead / inline-size; display: flex; flex-direction: column; min-width: 0; min-height: 60vh; padding: 0.75rem var(--pad) 2.5rem; background: var(--ok-hero); color: var(--ok-on-hero); }
+[data-ok-mode="dark"] .cam-lead { background: radial-gradient(60% 70% at 50% 60%, color-mix(in srgb, var(--ok-accent) 11%, transparent), transparent 76%), var(--ok-hero); }
+.cam-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; margin-bottom: 1.5rem; }
+.cam .cam-say { margin-right: auto; font: var(--ok-head-weight) clamp(1.875rem, 4.2cqi, 5rem) / 1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
+.cam-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-left: auto; }
+.cam-lead a { color: inherit; }
+.cam-lead :focus-visible { outline-color: var(--ok-on-hero); }
+.cam-lead .ok-btn { min-height: 2.875rem; padding: 0.5rem 1.125rem; border: 1.5px solid color-mix(in srgb, var(--ok-on-hero) 80%, transparent); background: transparent; color: var(--ok-on-hero); font-size: 1rem; font-weight: 650; }
+.cam-lead .ok-btn:hover { background: color-mix(in srgb, var(--ok-on-hero) 13%, transparent); }
+.cam-lead .ok-btn.is-primary { border-color: transparent; background: var(--ok-on-hero); color: var(--ok-hero); }
+.cam-lead .ok-btn.is-primary:hover { background: color-mix(in srgb, var(--ok-on-hero) 88%, var(--ok-hero)); }
+.ok .cam-filter .ok-select { display: flex; color: var(--ok-on-hero); }
+.ok .cam-filter .ok-select::after { border-color: currentColor; }
+.ok .cam-filter .ok-select > select { max-width: 16rem; min-height: 2.875rem; border-color: transparent; background-color: color-mix(in srgb, var(--ok-on-hero) 14%, var(--ok-hero)); color: inherit; font-size: 1rem; }
+.cam-filter option { background: var(--ok-raised); color: var(--ok-fg); }
+.cam-lead .ok-face, .cam-lead .ok-logo.is-none:not([style*="--c"]) { background: color-mix(in srgb, var(--ok-on-hero) 18%, transparent); color: inherit; }
 
-/* One piece: what it is, how it is, what can be done, the picture and what came before. */
-.cam-piece { display: flex; flex-direction: column; gap: var(--ok-sp-4); min-width: 0; max-width: 48rem; }
-.cam-piece[hidden] { display: none; }
-.cam-top { display: flex; justify-content: flex-end; }
-.cam-back { display: none; align-items: center; min-height: var(--ok-h); color: var(--ok-link); font-weight: 600; text-decoration: none; }
-.cam-back::before { content: ""; width: 0.5rem; height: 0.5rem; margin: 0 0.5rem 0 0.25rem; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
-#cam-title { font: 600 var(--ok-t-h2) / 1.2 var(--ok-font-head); scroll-margin-top: var(--ok-sp-5); }
-#cam-title:focus { outline: none; }
-.cam-about { display: flex; flex-wrap: wrap; gap: 0 var(--ok-sp-4); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
-.cam-piece #cam-title + .cam-about { margin-top: calc(-1 * var(--ok-sp-3)); }
-.cam-says { margin-bottom: var(--ok-sp-4); }
-.cam-says[hidden] { display: none; }
-.cam-piece > .ok-alert { scroll-margin-top: var(--ok-sp-5); }
-.cam-piece .ok-alert .cam-file { display: block; font-family: var(--ok-font-num); font-weight: 500; }
-.cam-said { display: grid; gap: var(--ok-sp-1); }
-.cam-piece .cam-said { padding: var(--ok-sp-3) var(--ok-sp-4); border-left: 3px solid var(--ok-warn); background: var(--ok-surface-2); }
-.cam-said p { white-space: pre-wrap; font-size: var(--ok-t-lead); }
-.cam-said footer { color: var(--ok-fg-2); font-size: var(--ok-t-small); }
-.cam-quiet { color: var(--ok-fg-2); }
-.cam-do { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ok-sp-2); }
-.cam-form { display: grid; gap: var(--ok-sp-2); }
-.cam-shot { display: grid; justify-items: center; gap: var(--ok-sp-2); }
-.cam-shot > img, .cam-wait { box-sizing: border-box; max-height: 80vh; border: 1px solid var(--ok-line); background: var(--ok-surface-2); }
-.cam-shot > img { display: block; width: auto; max-width: 100%; height: auto; }
-.cam-shot > .ok-alert { justify-self: stretch; }
-.cam-shot > .cam-wait { display: grid; place-items: center; width: 100%; color: var(--ok-fg-3); }
-.cam-versions h3 { padding-bottom: var(--ok-sp-2); border-bottom: 1px solid var(--ok-line); color: var(--ok-fg-2); font: 600 var(--ok-t-small) / 1.4 var(--ok-font); }
-.cam-versions li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: var(--ok-sp-3); align-items: start; padding: var(--ok-sp-3) 0; border-bottom: 1px solid var(--ok-line); }
-.cam-versions li > div { display: grid; justify-items: start; gap: var(--ok-sp-1); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
-.cam-versions b { color: var(--ok-fg); font-size: var(--ok-t-body); }
-.cam-versions .cam-file { color: var(--ok-fg); font-family: var(--ok-font-num); }
-.cam-words { white-space: pre-wrap; color: var(--ok-fg); }
-.cam-more { display: flex; justify-content: flex-end; }
+/* Up to four, in one line and all of one height: as high as the window allows, and as wide as the page. */
+.cam-few { --gap: clamp(1.25rem, 2.4cqi, 3.5rem); --h: min(var(--tall), calc((100cqi - var(--gaps) * var(--gap)) / var(--sum))); display: flex; align-items: flex-start; gap: var(--gap); }
+.cam-few > li { flex: 0 0 auto; width: max(calc(var(--r) * var(--h)), 12rem); min-width: 0; }
+.cam-few a, .cam .ok-wall a { display: block; color: inherit; text-decoration: none; }
+.cam-see { display: block; }
+.cam-few .ok-shot { width: calc(var(--r) * var(--h)); max-width: 100%; height: auto; aspect-ratio: var(--r); background: color-mix(in srgb, var(--ok-on-hero) 8%, transparent); object-fit: contain; box-shadow: 0 22px 60px rgb(0 0 0 / 0.34); }
+.cam-few a:hover .ok-shot, .cam-lead .ok-wall a:hover .ok-shot { outline: 3px solid var(--ok-hero-piece-apps); outline-offset: 4px; }
+.cam-few b { display: block; margin-top: 0.25rem; font-size: 1.375rem; font-weight: 720; line-height: 1.16; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.cam-few .cam-tell { display: block; margin-top: 1rem; }
+.cam-few small, .cam .ok-wall small { display: flex; align-items: center; gap: 0.625rem; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+.cam-few .cam-line { margin-top: 0.625rem; font-size: 1.0625rem; }
+.cam-line q { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; quotes: "«" "»"; font-weight: 620; }
+.cam-of .ok-logo { --s: 1.375rem; }
+/* Only one: its picture at one side, and at the other what it is, as Inicio says it. */
+.cam-few[data-one] { flex: 1; }
+.cam-few[data-one] > li { --h: min(var(--tall) + 5rem, calc(52cqi / var(--r))); flex: 1; width: auto; }
+.cam-few[data-one] a { display: flex; align-items: center; justify-content: space-between; flex-direction: row-reverse; gap: clamp(1.5rem, 5cqi, 6rem); }
+.cam-few[data-one] .cam-see { flex: none; }
+.cam-few[data-one] .cam-tell { flex: 1; min-width: 0; margin: 0; }
+.cam-few[data-one] b { margin: 0.75rem 0 1.25rem; font: var(--ok-head-weight) clamp(2rem, 5.2cqi, 6.5rem) / 0.99 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; overflow-wrap: break-word; }
+.cam-few[data-one] small { font-size: 1.25rem; }
 
-@container ok-sheet (min-width: 56rem) {
-  [data-open] > .cam-split { grid-template-columns: 19rem minmax(0, 1fr); }
-  .cam-piece { position: relative; }
-  .cam-top { position: absolute; top: 0; right: 0; }
-  #cam-title { padding-right: 6rem; }
-  /* It moves by itself, so that whoever goes from one to the next finds the beginning of each. */
-  [data-open] .cam-list { position: sticky; top: var(--ok-sp-4); max-height: calc(100dvh - 2 * var(--ok-sp-4)); overflow-y: auto; }
+/* ── The rest, and more than four ───────────────────────────────────────── */
+.cam-rest { min-width: 0; padding: 2.25rem var(--pad) 4rem; background: var(--ok-bg); }
+.cam-rest > section + section { margin-top: 3rem; }
+.cam-rest h2 { margin-bottom: 1.25rem; font: 780 1.625rem / 1.1 var(--ok-font-head); font-stretch: 108%; letter-spacing: -0.025em; }
+.cam-rest h2 > span { margin-left: 0.25rem; color: var(--ok-fg-2); font: 500 1rem / 1 var(--ok-font-num); letter-spacing: 0; }
+.cam .ok-wall .cam-tell { display: block; margin-top: 0.625rem; }
+.cam .ok-wall b { margin-top: 0.125rem; }
+/* A row that is not full keeps the height of the others. */
+.cam-rest .ok-wall > li { max-width: calc(var(--r) * var(--rh) * 1.4); }
+/* What somebody has asked to change is a sentence, beside its picture. */
+.cam-asked { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 2rem 2.5rem; }
+.cam-asked a { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 1.25rem; align-items: center; color: inherit; text-decoration: none; }
+.cam-asked .ok-shot { max-width: 100%; width: auto; height: auto; max-height: 12rem; margin-left: auto; aspect-ratio: var(--r); }
+.cam-asked a:hover .ok-shot { outline: 2px solid var(--ok-accent); outline-offset: 2px; }
+.cam-asked b { display: block; margin: 0.25rem 0 0.625rem; font-size: 1.125rem; font-weight: 680; line-height: 1.25; }
+.cam-asked small { display: flex; align-items: center; gap: 0.625rem; line-height: 1.35; }
+.cam-asked q { -webkit-line-clamp: 3; }
+.cam-asked .cam-line { align-items: flex-start; }
+.cam .ok-wall small { margin-top: 0.25rem; color: var(--ok-fg-2); }
+.cam-lead .ok-wall small { color: inherit; opacity: 0.88; }
+.cam-lead .ok-wall { --rh: 17rem; }
+.cam .ok-wall .cam-of { font-size: 0.9375rem; }
+.cam-rest .is-late { color: var(--ok-bad); font-weight: 620; }
+.cam-more { margin-top: 2rem !important; }
+.cam-says { margin-bottom: 1.25rem !important; padding: 0.75rem 1rem !important; background: var(--ok-surface); color: var(--ok-fg); font-weight: 600; box-shadow: inset 4px 0 0 var(--ok-warn); }
+.cam .ok-state { display: block; max-width: 46rem; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.cam .ok-state .cam-say { margin-bottom: 1rem; }
+.cam .ok-state p { max-width: 38rem; color: inherit; font-size: 1.1875rem; }
+.cam-acts { margin-top: 1.5rem !important; }
+.cam-lead.is-plain { justify-content: center; }
+.cam-lead[data-group="none"] .cam-tools { margin-left: 0; }
+
+/* ── One piece, over the page: the classes are those of the frame (layer.css) ───────── */
+.cam-saying:not(:has(p)) { display: none; }
+.cam > div > .cam-saying { position: fixed; z-index: 20; top: calc(var(--ok-topbar-h, 3.5rem) + 0.75rem); }
+.cam-layer .cam-ic, .cam-layer .ok-layer-top button .cam-ic { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cam-layer .ok-layer-app .cam-ic { color: #19e3f0; }
+.cam-layer .is-next .cam-ic { transform: scaleX(-1); }
+.cam-layer .cam-shot > img { cursor: default; }
+.cam-coming { position: relative; display: block; height: 100%; max-width: 100%; aspect-ratio: var(--r); min-height: 0; }
+.cam-coming > img { width: 100%; height: 100%; opacity: 0.5; }
+.cam-coming > img:not([src]) { visibility: hidden; }
+.cam-coming > span { position: absolute; inset: auto 0 1rem; margin: auto; width: fit-content; max-width: 92%; padding: 0.5rem 0.875rem; background: #0b0b0f; }
+.cam-lost { display: grid; place-content: center; justify-items: center; gap: 1.25rem; height: 100%; padding: 1.75rem; font-size: 1.1875rem; text-align: center; }
+.cam-lost > p { max-width: 30rem; }
+.cam-layer .cam-lost .ok-btn { border-color: #ffffff; background: none; color: #ffffff; }
+.cam-layer .ok-layer-vs { flex-wrap: wrap; align-items: center; min-height: 3.625rem; padding: 0 1.75rem 1.125rem; }
+.cam-layer .ok-layer-vs > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; }
+.cam-layer .cam-real { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.3em; }
+.cam-layer .is-late { color: var(--ok-bad); font-weight: 620; }
+.cam-good { display: grid; gap: 0.25rem; margin-top: 1.25rem; padding: 0.875rem 1rem; background: var(--ok-surface-2); box-shadow: inset 4px 0 0 var(--ok-good); }
+.cam-good.is-still { box-shadow: inset 4px 0 0 var(--ok-line-strong); }
+.cam-good small { color: var(--ok-fg-2); font-size: 0.9375rem; }
+.cam-file { font-family: var(--ok-font-num); font-size: 0.9375em; font-weight: 500; overflow-wrap: anywhere; }
+.cam-layer .ok-layer-act > p { color: var(--ok-fg-2); }
+.cam-layer .ok-layer-act a { color: inherit; }
+.cam-layer .cam-hint { font-size: 0.9375rem; }
+.cam-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem 1rem; padding: 0.75rem 1rem; background: var(--ok-surface-2); font-weight: 600; box-shadow: inset 4px 0 0 var(--ok-line-strong); }
+.cam-note.is-good { box-shadow: inset 4px 0 0 var(--ok-good); }
+.cam-note.is-warn { box-shadow: inset 4px 0 0 var(--ok-warn); }
+.cam-note > span { flex: 1 1 12rem; }
+.cam-layer .ok-layer-act .cam-note .ok-btn { min-height: 2.75rem; padding: 0.375rem 0.875rem; font-size: 1rem; }
+
+@media (min-width: 60rem) and (max-height: 51.875rem) { .cam { --tall: calc(100dvh - var(--ok-topbar-h) - 13rem); } .cam-head { margin-bottom: 1rem; } .cam-lead { padding-block: 0 1.5rem; } }
+@media (min-width: 105rem) { .cam-lead .ok-wall { --rh: 20rem; } .cam-few b { font-size: 1.625rem; } .cam-few .cam-line { font-size: 1.1875rem; } .cam-rest h2 { font-size: 1.875rem; } }
+/* A very wide window, as the owner's (3440 × 1409): what was below goes beside, and the page does not scroll. */
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-work[data-ok-current="campaigns"]:has(.cam-rest) { --beside: 36vw; --ok-topbar-cols: minmax(0, 1fr) var(--beside); --ok-topbar-me-ground: var(--ok-bg); }
+  .cam { --tall: calc(100dvh - var(--ok-topbar-h) - 20rem); }
+  .cam-page { display: grid; grid-template-columns: minmax(0, 1fr) var(--beside, auto); height: calc(100dvh - var(--ok-strip, 0px)); margin-top: calc(-1 * var(--ok-topbar-h)); }
+  .cam-page[data-alone] { grid-template-columns: minmax(0, 1fr); }
+  .cam-lead { padding-top: calc(var(--ok-topbar-h) + 2.25rem); overflow: auto; scrollbar-width: thin; }
+  .cam-rest { padding-top: calc(var(--ok-topbar-h) + 2.5rem); overflow: auto; scrollbar-width: thin; }
+  .cam-head { margin-bottom: 2.25rem; }
+  .cam-lead .ok-btn { min-height: 3.375rem; padding-inline: 1.5rem; font-size: 1.1875rem; }
+  .ok .cam-filter .ok-select > select { max-width: 20rem; min-height: 3.375rem; font-size: 1.1875rem; }
+  .cam-few b { font-size: 2rem; }
+  .cam-few .cam-of { font-size: 1.1875rem; }
+  .cam-few .cam-line { font-size: 1.375rem; }
+  .cam-few[data-one] small { font-size: 1.5rem; }
+  .cam .ok-wall { --rh: 14rem; }
+  .cam-lead .ok-wall { --rh: 24rem; }
+  .cam .ok-wall .cam-of, .cam .ok-wall small { font-size: 1.0625rem; }
+  .cam-rest h2 { font-size: 2rem; }
+  .cam-asked a { grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1.75rem; }
+  .cam-asked .ok-shot { max-height: 14rem; }
+  .cam-asked b { font-size: 1.5rem; }
+  .cam-asked .cam-of { font-size: 1.0625rem; }
+  .cam-asked .cam-line { font-size: 1.1875rem; }
+  .cam .ok-state p { font-size: 1.375rem; }
+  .cam-layer .cam-good, .cam-layer .cam-note { font-size: 1.125rem; }
 }
-/* No room for both: the piece takes the place of the list, and the way back is the first thing. */
-@container ok-sheet (max-width: 55.99rem) {
-  [data-open] > .ok-ph, [data-open] .cam-list, .cam-top > .cam-close { display: none; }
-  .cam-top { justify-content: flex-start; margin-block: calc(-1 * var(--ok-sp-2)); }
-  .cam-back { display: inline-flex; }
+/* A phone, and whatever is as narrow. */
+@media (max-width: 59.99rem) {
+  .cam-lead { min-height: 0; padding: 1.25rem var(--pad) 2rem; }
+  .cam-lead:not(:has(ul)) { min-height: 55vh; justify-content: center; }
+  .cam .cam-say { flex: 1 0 100%; }
+  .cam-tools { flex: 1; margin-left: 0; }
+  .cam-tools > * { flex: 1 1 auto; min-width: 0; }
+  .ok .cam-filter .ok-select > select { width: 100%; max-width: none; padding-right: 1.875rem; text-overflow: ellipsis; }
+  .cam-lead .ok-btn { padding-inline: 0.875rem; }
+  .cam-lead .ok-btn { justify-content: center; }
+}
+@media (max-width: 51.24rem) {
+  /* The first one with the whole width, and the rest two by two. */
+  .cam-few:not([data-one]) { --gap: 1.25rem; flex-wrap: wrap; }
+  .cam-few:not([data-one]) > li { flex: var(--r) 1 9rem; width: auto; }
+  .cam-few:not([data-one]) .ok-shot { width: 100%; }
+  .cam-few b { font-size: 1.125rem; }
+  .cam-few .cam-line { font-size: 1rem; }
+  .cam-few[data-one] a { display: block; }
+  .cam-few[data-one] > li { --h: min(26rem, calc(100cqi / var(--r))); }
+  .cam-few[data-one] .cam-tell { margin-top: 1.25rem; }
+  .cam-few[data-one] small { font-size: 1.0625rem; }
+  .cam-rest { padding: 2rem var(--pad) 2.5rem; }
+  /* The piece ends where the keyboard begins, and so what sends it is always over it. */
+  .cam-layer[data-keyboard][open] { height: var(--seen); margin-top: 0; grid-template-rows: calc(3.375rem + env(safe-area-inset-top)) 0 minmax(0, 1fr); }
+  .cam-layer[data-keyboard] .ok-layer-see, .cam-layer[data-keyboard] .cam-hint { display: none; }
+  .cam-layer[data-keyboard] .ok-layer-act { padding-bottom: 0.75rem; }
+  .cam-layer .ok-layer-vs { min-height: 0; padding: 0 0.875rem 0.5rem; }
+  .cam-layer .ok-layer-act > .cam-note { grid-column: 1 / -1; }
 }
 
+/* ── The forms ──────────────────────────────────────────────────────────── */
 .cam-dialog .ok-dialog-h > .ok-h2:last-child { margin-left: 0; overflow-wrap: anywhere; }
-.cam-dialog .ok-field + .ok-field { margin-top: var(--ok-sp-4); }
+.cam-field + .cam-field { margin-top: var(--ok-sp-4); }
+.ok .cam-dialog .cam-wrong { margin: var(--ok-sp-1) 0 0; font-size: 1rem; }
+.ok .cam-dialog .cam-wrong[hidden] { display: none; }
+.ok .cam-dialog :is(input, select)[aria-invalid], .cam-pick:has(> [aria-invalid]) { border-color: var(--ok-bad); }
+/* What was asked for: a long one is read in its place, and the picture stays in sight. */
+.ok .cam-request { max-height: 14rem; margin: 0 0 var(--ok-sp-4) !important; padding: 0; overflow-y: auto; list-style: none; }
 .cam-dialog :is(input, select) { width: 100%; }
+.ok .cam-dialog :is(.ok-field-label, .ok-input, .ok-select select, .ok-btn) { font-size: 1rem; }
+.ok .cam-dialog :is(.ok-hint, .cam-pick > small) { color: var(--ok-fg-2); font-size: 0.875rem; }
 .cam-dialog .ok-dialog-b { overflow-wrap: anywhere; }
 /* What it sends stays in sight however long the form is. */
 .cam-dialog.is-form[open] { display: flex; flex-direction: column; }
@@ -103,16 +208,6 @@
 .cam-larger-b > img { display: block; max-width: none; margin: auto; }
 
 @media (max-width: 37.5rem) {
-  /* What decides is at hand at the bottom while the picture goes by. With the keyboard open it would be under it: it goes over
-     the field, which stays in sight. */
-  .cam-do { position: sticky; z-index: 2; bottom: 0; order: 1; flex-wrap: nowrap; margin-inline: calc(-1 * clamp(var(--ok-sp-4), 3vw, 2.25rem)); padding: 0.625rem var(--ok-sp-4) calc(0.625rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
-  .cam-do > .ok-btn { flex: 1 1 auto; min-height: 2.75rem; }
-  [data-keyboard] .cam-do { position: static; order: 0; margin: 0; padding: 0; border: 0; }
-  [data-keyboard] .cam-form, [data-keyboard] .cam-form ~ :not(.cam-do) { order: 1; }
-  .cam-shot > img { max-height: none; }
-  .cam-shot > .cam-wait { max-height: none; }
-  .cam-list > section > ul > li:last-child { border-bottom: 0; }
-
   /* A form takes the whole screen, with what sends it at the top, where no keyboard reaches. */
   .ok .cam-dialog.is-form { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
   .cam-dialog.is-form > .ok-dialog-h { order: 1; padding-block: var(--ok-sp-4) 0; border: 0; }

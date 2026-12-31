@@ -299,7 +299,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (copies.some(({ client }) => !may.has(client))) throw new Refused(404, "not_found");
     const people = new Map(known.map((one) => [one.account, one.user_id])), first = await making.original(from, account.account).catch(theirs).catch(later);
     const all = await Promise.all(copies.map((copy) => making.planned(copy, first, { from, item, account: account.account, place: { client: copy.client, project: may.get(copy.client), ask: from.ask, end: from.end } }))).catch(later);
-    return { operation: COPY, subject: all[0].subject, parts: all.map(({ parts: items, text, without }, n) => ({ client: { id: copies[n].client }, do: { item, ...copies[n] }, text, without,
+    return { operation: COPY, subject: all[0].subject, parts: all.map(({ parts: items, text, without, last }, n) => ({ client: { id: copies[n].client }, do: { ...copies[n], item, last }, text, without,
       items: items.map(({ who: those, ...one }) => ({ ...one, who: those.map(({ name, account: id }) => ({ name, person: people.get(id) ?? null })) })) })) };
   }
   // The person has that client, so it is the task: it is of somebody else or it is not there, and which of them is not said.

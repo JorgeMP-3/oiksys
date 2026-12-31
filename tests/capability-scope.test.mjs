@@ -124,7 +124,7 @@ before(async () => {
       return Response.json({ schema_version: 'nexo-estudio.v2', pending: id === ANA ? [piece] : [], to_review: [],
         next_cursor: { pending: null, to_review: null } });
     }
-    return Response.json({ schema_version: 'nexo-me.v1', user: { id, display_name: 'Person' },
+    return Response.json({ schema_version: 'nexo-me.v1', user: { id, display_name: id === ANA ? 'Ana' : id === BEA ? 'Bea' : 'Person' },
       workspace: { slug: 'demo', role: id === GUEST ? 5 : 15 }, projects: [] });
   } });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
@@ -132,6 +132,7 @@ before(async () => {
   for (const [id, name] of [[OWNER, 'Owner'], [ANA, 'Ana'], [BEA, 'Bea'], [CAROL, 'Carol'], [DORA, 'Dora']])
     await server.roleStore.seen({ id, display_name: name, is_guest: false });
   await server.roleStore.seen({ id: GUEST, display_name: 'Guest', is_guest: true });
+  for (const id of [ANA, BEA]) await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',0) ON CONFLICT DO NOTHING", [id]);
   for (const id of [ANA, BEA, CAROL, DORA]) await db.run("INSERT INTO role_assignments VALUES ($1,'paid',$2,0)", [id, OWNER]);
   const registry = new ClientRegistry(db, () => NOW), ok = async () => true, c = {};
   for (const [key, name, project] of [['A', 'Alpha', P1], ['B', 'Beta', P2], ['C', 'Gamma', undefined], ['D', 'Delta', undefined]])
@@ -268,6 +269,9 @@ const PERSON = {
 const SELF = {
   'bff.my-tools': { own: async (id, body) => assert.deepEqual(body.tools.map(tool => tool.name), id === ANA ? ['summary'] : [],
     'only the tools granted to the caller') },
+  'bff.my-name': { own: async (id, body) => assert.deepEqual([body.id, body.name], [id, id === ANA ? 'Ana' : 'Bea']) },
+  // Nobody here writes what is known of a client: each one only knows of themselves. Whom else, in my-team.test.mjs.
+  'bff.my-team': { own: async (id, body) => assert.deepEqual(body.people, [{ id, name: id === ANA ? 'Ana' : 'Bea' }]) },
   'bff.my-permissions': { own: async (id, body) => {
     const ads = body.apps.find(app => app.id === 'anuncios').actions, crm = body.apps.find(app => app.id === 'crm').actions;
     assert.deepEqual([ads.leer, crm.leer], id === ANA ? [{ all: false, clients: [f.c.A] }, { all: false, clients: [f.c.B] }]
@@ -437,7 +441,7 @@ for (const { id, path, method, cap, kind } of DECLARED) {
       const body = await f.json(response);
       await SELF[id].own(who, body);
       assert.ok(f.asked.every(q => q.person === who), 'the panel store is only asked about the caller');
-      assert.doesNotMatch(JSON.stringify(body), /0000-4000-8000/, 'no person identifier in the answer');
+      assert.doesNotMatch(JSON.stringify(body).replaceAll(cap.datos_personales ? who : 'none', ''), /0000-4000-8000/, 'no identifier of another person in the answer');
     }
     // There is no way to name another person: any parameter is refused.
     assert.equal((await f.as(BEA, method, path + query({ persona: ANA }))).status, 400, 'no parameter selects another person');

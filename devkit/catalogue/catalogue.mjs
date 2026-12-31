@@ -1,6 +1,7 @@
 // Reads the catalogue of capabilities (capabilities.openapi.json) and leaves it as an easy list. The simulator, `devkit
 // comprobar` and `devkit preparar` (which writes each tool's types) use it.
 import { installedModules } from "../installation.mjs";
+import { namesAllowed } from "../modules/box.mjs";
 import { BUILT_INS, ACTIONS, ACTION_OWNERS } from "../modules/catalogue.mjs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -66,8 +67,8 @@ export function validateCatalogue({ document, capabilities }) {
     // A self-read (acceso: propio, oiksys-capacidades.v1 §3) has no permission and no client scope: it only returns
     // the caller's own data. Every other capability needs at least one app:action.
     if (c.acceso === "propio") {
-      if (!Array.isArray(c.permisos) || c.permisos.length || c.por_cliente !== false || c.datos_personales !== false)
-        errors.push(`${where}: an own read has no permissions, no client and no personal data`);
+      if (!Array.isArray(c.permisos) || c.permisos.length || c.por_cliente !== false || !namesAllowed(c))
+        errors.push(`${where}: an own read has no permissions, no client and, unless it is one of the two of names, no personal data`);
     } else if (!Array.isArray(c.permisos) || c.permisos.length === 0 || !c.permisos.every((p) => permissions.has(p)))
       errors.push(`${where}: permisos have to be app:action`);
     if (!["estable", "prueba"].includes(c.estabilidad)) errors.push(`${where}: estabilidad "${c.estabilidad}"`);
