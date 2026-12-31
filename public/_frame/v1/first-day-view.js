@@ -62,7 +62,7 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
   }
   /** What is in front is read once, and again when their clients are others or somebody comes back. */
   function follow() {
-    const ids = front().map(({ id }) => id), now = ids.join();
+    const ids = front().map(({ id }) => id).sort(), now = ids.join();
     if (!arrival || !ids.length || now === of) return;
     of = now;
     const mark = going = load(ids);
