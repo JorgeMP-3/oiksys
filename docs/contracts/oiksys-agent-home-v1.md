@@ -89,7 +89,7 @@ Three answers to three letters are told apart in the page at a glance, and an ag
 
 - **What its person corrected is only theirs.** The yes keeps whether the words are still the ones that the agent prepared, `own`, beside them. If one has changed, how it begins and the subject of a new letter are not told any more, not even if the yes is taken back, and `says` is how it ended and by which program. Who it is for, and the subject of the letter that is answered, stay.
   An agent can notice that they are missing, and not what they are. Of a yes from before this was kept, they are not told either.
-- One that is discarded or expires keeps no words, and the page has no row of it: only what it was, and that its person said no.
+- One that is discarded or expires keeps no words, and the page has no row of it: only what kind of change it was, and that its person said no or that its time was over.
 
 ## What nobody may notice
 
@@ -130,4 +130,4 @@ An application that [sends rows to Inicio](oiksys-work-v1.md) and wants them to 
 One row in [`oiksys_app_reads`](oiksys-app-reads-v1.md) for each reading, in the transaction that ends it: the person, the connection, the program, `oiksys-home.read@1` and the clients of which something came out. **Never what came out.** What was given of what is known of a client is also in
 [`oiksys_context_reads`](oiksys-context-v1.md#for-the-agent-of-a-person), with the version of each text. Without its row, nothing is given. Its person and whoever administers see it under «Inicio» in [what each agent has done](oiksys-agent-reads-v1.md#what-it-asked-an-application-for).
 
-Proved in `tests/agent-home.test.mjs`, `tests/first-letter.test.mjs` (a new letter), `tests/agent-home-page.test.mjs`, `tests/home-words.test.mjs` and `mcp/tests/test_home_tool.py`.
+Proved in `tests/agent-home.test.mjs`, `tests/first-letter.test.mjs`, `tests/mail-replies.test.mjs`, `tests/telegram-message.test.mjs` and `tests/outside-mcp.test.mjs` (what goes to one person or place), `tests/agent-home-page.test.mjs`, `tests/home-words.test.mjs` and `mcp/tests/test_home_tool.py`.

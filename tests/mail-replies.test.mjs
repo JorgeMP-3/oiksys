@@ -334,5 +334,5 @@ test("the agent of whoever reads their mail is told which letter each answer is 
   assert.deepEqual((await result(whole.id)).outcome, ["done"]);
   const last = await look();
   assert.deepEqual([by(last, low.id).says, by(last, low.id).wrote], [undefined, wrote(low.id)]);
-  assert.deepEqual(sorted(last.prepared.map(({ waiting, says, wrote: [{ text }], result }) => [waiting, says, text, result])), sorted([[undefined, "«Sí, el martes a las doce.»", "Re: Reunión del martes", "Tu servidor de correo ha aceptado la respuesta."], [undefined, undefined, "Re: Presupuesto", "Tu servidor de correo ha aceptado la respuesta."], [true, undefined, "Re: Presupuesto", undefined]]));
+  assert.deepEqual(sorted(last.prepared.map(({ waiting, says, wrote: [{ text }], result }) => [waiting, says, text, result])), sorted([[undefined, "«Sí, el martes a las doce.»", "Re: Reunión del martes", "Tu servidor de correo ha aceptado la respuesta."], [undefined, undefined, "Re: Presupuesto", "Tu servidor de correo ha aceptado la respuesta."], [true, undefined, "Re: Presupuesto", "Aún no ha salido"]]));
 });
