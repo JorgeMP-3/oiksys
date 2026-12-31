@@ -163,10 +163,15 @@ the account. The card supplies no membership management address, so the reminder
   the page credits Plane. The list shows open work first and keeps closed rows in the person's detail.
   An open Plane line has `due`: whether the page may look at it by itself now. It is true for whoever may take that person
   out, when nobody has looked in the last five minutes, or in the last one if that look could not tell.
-* POST `{action:"save",version,name,url,manage,responsible,id?}` adds or edits one link. HTTPS only, no credentials,
+* POST `{action:"save",version,name,url,manage,responsible,responsible_id?,id?}` adds or edits one link. HTTPS only, no credentials,
   query or fragment. The installation's own links only allow changing the responsible person and the manual management
   address. `{action:"remove",version,id}` drops a custom link for future departures. Limits are 50 entries, 60 characters
   per label and 512 per address. A stale version gets 409.
+  Optional `responsible_id` is the UUID of an active team member. On save, `responsible` must match that
+  member's current display name (409 if the person left or the name changed). Without the ID the label
+  is free text and replaces any previous assignment. Never resolve a label to a person. Only the
+  administration reading includes the ID, both on the current program and in the snapshot of each
+  departure. The assignment grants no access, sends no notice and never changes earlier departures.
 * POST `{action:"done",event,program}` for a manual reminder, or `"check"` for Plane. Only a
   [conclusive negative](oiksys-way-out-v1.md#membership-checks) closes Plane automatically. The person who submitted it and the time remain recorded. A repeated close leaves the first untouched.
   Unknown or superseded work gets 409. Successful writes return `{saved:true}`, including a recorded inability to check.

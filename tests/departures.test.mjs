@@ -97,3 +97,37 @@ test("an exit survives a lost answer, a changed list and an unavailable Plane, n
   assert.ok((await read()).failed, "a different generation cannot use the old account mapping");
   assert.equal((await read()).finished, null);
 });
+
+test("the person responsible is chosen by active team ID, for future departures only", async t => {
+  const company = await (await companyWithApplications(t))();
+  t.after(company.close);
+  const { db } = company, { ANA, OWNER } = await import("../test-support/tools.mjs");
+  const { teamLinks } = await import("../src/departures.mjs");
+  await firstWeek(company);
+  const owner = await as(company, "dueno"), member = await as(company, "empleado");
+  const { version, programs } = await owner(), slack = programs.find(one => one.name === "Slack");
+  assert.equal(slack.responsible_id, undefined, "a name never becomes an ID by itself");
+  const [person] = await db.query("SELECT name FROM identities WHERE user_id=$1", [ANA]);
+  const change = { ...slack, action: "save", version, responsible: person.name, responsible_id: ANA };
+  assert.equal((await member(path, change)).status, 403);
+  assert.equal((await owner(path, { ...change, responsible_id: 7 })).status, 400);
+  assert.equal((await owner(path, { ...change, responsible_id: OWNER })).status, 409);
+  await db.run("UPDATE identities SET name=$1 WHERE user_id=$2", [person.name, HUGO]);
+  assert.equal((await owner(path, change)).status, 200);
+  assert.equal((await owner(path, change)).status, 409, "a lost answer and a repeated save");
+  const listed = (await teamLinks(db)).find(one => one.id === slack.id);
+  assert.deepEqual(Object.keys(listed).sort(), ["id", "name", "url"]);
+  const cut = id => owner(identities, { orden: "desactivar", user_id: id });
+  await cut(HUGO);
+  const of = rows => rows.find(one => one.id === slack.id);
+  assert.equal(of((await owner()).departures[0].programs).responsible_id, ANA);
+  const next = { ...change, version: version + 1 };
+  assert.equal((await owner(path, { ...next, responsible_id: HUGO })).status, 409, "disabled namesake");
+  await db.run("UPDATE local_membership SET member_type='client' WHERE user_id=$1", [ANA]);
+  assert.equal((await owner(path, next)).status, 409, "classification changed before the click");
+  const { responsible_id, ...text } = next;
+  assert.equal((await owner(path, text)).status, 200);
+  const result = await owner();
+  assert.equal(of(result.programs).responsible_id, undefined);
+  assert.equal(of(result.departures[0].programs).responsible_id, ANA);
+});
