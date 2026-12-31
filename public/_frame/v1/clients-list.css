@@ -192,6 +192,9 @@
   .ok-work:has(.ok-directory) .ok-band .ok-search-box { flex-basis: 18.75rem; }
   .ok-work:has(.ok-directory) .ok-band .ok-search-open { background: var(--ok-surface-2); color: var(--ok-fg); }
 }
+@media (min-width: 60rem) and (max-width: 64rem) {
+  .ok-work:has(.is-directory) .ok-topbar-main:has(.ok-topnav li:nth-child(4)) { padding-right: 0; }
+}
 @media (min-width: 137.5rem) {
   .ok-work[data-ok-current="clients"] { --directory-width: 43.5vw; }
   .ok-directory { height: var(--height); align-items: stretch; }

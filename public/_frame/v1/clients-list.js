@@ -308,7 +308,10 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
       if (visit && !rows.some((row) => row.key === visit.key)) rows.push(visit);
       return rows;
     };
-    const groups = directoryOf(all, query, rowsOf, contacts.of, clients.recent());
+    // On a phone the pictures would push every name off the screen. Keep search available while the
+    // first batch of work comes in, up to the same limit as Inicio. Searches never wait for the batch.
+    const grouping = all.length > 0 && !query && ui.group === "all" && !ui.selected && !state.together && clients.workReading() && matchMedia(phone).matches;
+    const groups = directoryOf(grouping ? [] : all, query, rowsOf, contacts.of, clients.recent());
     const { waiting, active, others } = groups, showAll = ui.group === "all";
     const rows = query ? groups.results.filter((one) => showAll || one.group === ui.group) : showAll ? [...waiting, ...active, ...others] : groups[ui.group] ?? [];
     // Most rows only have a name, line and logo. The replies about work must not repaint hundreds of them.
@@ -339,8 +342,8 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
           <div class="ok-directory-search"><label>${icon("search")}<input type="search" aria-label=${t.filter} placeholder=${L.search} maxlength=${FILTER_MAX} .value=${state.filter} autocomplete="off" spellcheck="false" @input=${(e) => filter(e.target.value)}></label>
           ${manages ? button({ label: t.new, icon: "plus", variant: "primary", click: () => start() }) : nothing}</div>
           ${strip}
-          <div class="ok-directory-first">
-            ${past ? past.result : query ? rows.length ? entries(rows, match ? "match" : "active") : missing()
+          <div class="ok-directory-first" aria-busy=${String(grouping)}>
+            ${grouping ? loading() : past ? past.result : query ? rows.length ? entries(rows, match ? "match" : "active") : missing()
               : !all.length ? noClients : ui.group === "active" ? entries(active, "active") : waiting.length ? entries(waiting, "waiting") : nothing}
           </div>
           ${!query && showAll && active.length ? html`<h3>${L.active}</h3>${entries(active, "active")}` : nothing}
