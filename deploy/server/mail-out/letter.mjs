@@ -83,6 +83,11 @@ export function holds(key, more = []) {
   return (one) => same(one) || typeof one === "string" && (copied(one) || /[&<]/.test(one) && copied(textOf(one)));
 }
 
+/** What is given of who wrote a letter and of its subject, to look for a key in it: each thing, and each one followed by the next, because a key can be cut between two. */
+export const headed = ({ name, address }, subject) => [subject, name, address, [name, address, subject].join(" "), [name, subject].join(" ")];
+/** How far ahead of this clock the one of a provider can be. A letter with a later date did not come these days, whatever it says, and is left out of what has. */
+export const AHEAD = 5 * 60_000;
+
 /**
  * The text of a letter: where it comes from (`plain`, or `html` when it was a page), and whether there is more in the mailbox.
  * Null when `has` finds the key in it, looking before it is cut to what is given.
