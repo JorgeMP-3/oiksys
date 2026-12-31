@@ -38,10 +38,10 @@ const monthOf = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UT
 /**
  * @param {Element} place
  * @param {{ home: object, data: object, read: (url: string) => Promise<any>, notes?: { id: string, href?: string, what?: string, close?: () => void }[], panels?: Record<string, { panel: (row: object) => unknown, follow: () => void, whole?: boolean }>,
- *   decisions: ReturnType<typeof import("./decisions.js").createDecisions>, later: ReturnType<typeof import("./later.js").createLater>, told: ReturnType<typeof import("./withdrawn.js").createTold>, open: (series: object[], key: string) => unknown }} o
+ *   markHere?: (row: object) => (() => void) | undefined, decisions: ReturnType<typeof import("./decisions.js").createDecisions>, later: ReturnType<typeof import("./later.js").createLater>, told: ReturnType<typeof import("./withdrawn.js").createTold>, open: (series: object[], key: string) => unknown }} o
  *   panels: the sources whose rows have a panel of their own, on a sheet beside the name or, with `whole`, in all the place of the lead; `open`: a piece in large
  */
-export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, told, open, people = null }) {
+export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, told, open, people = null, markHere }) {
   const left = settling(place), at = heights(isStacked);
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
   const ofPlane = ({ id }) => ["connect_plane", "connect_ask"].includes(id), unlinked = notes.some(ofPlane);
@@ -108,7 +108,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   /** The one that already leads does what its large button does. With the mouse only when that opens something: the second press of a double click ends no work, and keeps it in front. */
   function choose(row, view, mouse = false) {
     const main = place.querySelector("[data-ok-main]");
-    if (home.front() === row.key && !isStacked()) return mouse && main?.dataset.okMain === "does" ? keep(row) : main?.click();
+    if (home.front() === row.key && !isStacked()) return view === "arrived" || (mouse && main?.dataset.okMain === "does") ? keep(row) : main?.click();
     home.go({ view, open: row.key }, { replace: !isStacked() });
   }
   function rowOf(row, view, front, isLater = false) {
@@ -269,6 +269,12 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     else if (row.answering) out.push(mainButton(I.answer, () => openPieces([row], row.key)));
     if (has("finish")) out.push(out.length ? button({ label: row.finish.label, disabled: wait, click: (event) => { if (!resting(event)) finish(row); } }) : mainButton(row.finish.label, () => finish(row), true, wait, row.finish.about));
     if (has("seen")) out.push(mainButton(a.seen, () => home.act("seen", row.key), true, busy));
+    const mark = row.kind === "notice" && row.unread && markHere?.(row);
+    if (mark) out.push(mainButton(a.seen, () => {
+      if (home.front() !== row.key || !home.find(row.key)?.unread) return;
+      mark();
+      home.finished(row.key, "seen");
+    }, true, busy));
     if (!panels[row.source]) {
       if (has("see") && page) out.push(mainLink(a.openClient, page));
       // What opens in another program says so.
@@ -305,11 +311,13 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (!state.together) return html`<div class="ok-lead is-quiet is-coming"><p class="ok-lead-text">${I.reading}</p></div>`;
     if (view === "mine" && next) return lead(home.row(next.key));
     // The list says the rest: here is only the first line of it.
-    const lists = home.lists(), quiet = doubt(), { unsure } = quiet, reading = quiet.reading || first.waits();
+    const quiet = doubt(), { unsure } = quiet, reading = quiet.reading || first.waits();
     // On a phone it holds the page until there is something, however long it takes.
     const coming = view === "mine" && reading && !home.later().length;
-    const [title, text] = view === "mine" ? [reading ? I.reading : unsure ? I.unsure : home.later().length ? I.apart : (home.lacking().length ? t.unseen("") : t.empty.mine)[0], ""] : [I.arrived(lists.arrived.length + home.beyond().arrived), lists.arrived.length ? I.choose : ""];
-    return html`<div class=${coming ? "ok-lead is-quiet is-coming" : "ok-lead is-quiet"}><div class="ok-lead-say"><h2 class="ok-lead-title" id="ok-lead-title" tabindex="-1">${title}</h2>${text ? html`<p class="ok-lead-text">${text}</p>` : nothing}</div></div>`;
+    const title = reading ? I.reading : unsure ? I.unsure
+      : view === "mine" ? home.later().length ? I.apart : (home.lacking().length ? t.unseen("") : t.empty.mine)[0]
+      : home.beyond().arrived ? I.choose : t.empty.arrived[1];
+    return html`<div class=${coming ? "ok-lead is-quiet is-coming" : "ok-lead is-quiet"}><div class="ok-lead-say"><h2 class="ok-lead-title" id="ok-lead-title" tabindex="-1">${title}</h2></div></div>`;
   }
 
   // ── The page ──────────────────────────────────────────────────────────────
