@@ -142,7 +142,7 @@ export function mountHelp(place, { help, problems, portraits, about, news, data,
     const marks = T.answers[id]?.[4]?.marks ?? [];
     const list = guide.steps.map((step, index) => {
       const mark = marks[index - (guide.steps.length - marks.length)];
-      return html`<li>${mark ? html`<span class="ok-step-mark">${mark === "agent" ? agentFace(data.person) : mark === "person" ? face(data.person) : icon(mark)}</span>` : nothing}<span>${step}</span></li>`;
+      return html`<li>${mark ? html`<span class="ok-step-mark">${mark === "agent" ? agentFace(data.person) : mark === "person" ? face(data.person) : icon(mark)}</span>` : nothing}<span>${id === "baja" && index === guide.steps.length - 1 && about.departure ? about.departure + " " : nothing}${step}</span></li>`;
     });
     const barred = TOLD.includes(id) && able() === false;
     return panel({ kind: own.name, sign: "guides", title: guide.title, does: guide.open || guide.href || TOLD.includes(id) ? does : nothing }, html`
