@@ -12,6 +12,8 @@ export async function inventedTelegram({ now = Date.now } = {}) {
   it.newBot = (id = 8100000001, username = "AlamedaAvisosBot", first_name = "Avisos de Alameda") => { const key = `${id}:${randomBytes(26).toString("base64url")}`; for (const [one, { id: whose }] of bots) if (whose === id) bots.delete(one); bots.set(key, { id, is_bot: true, first_name, username }); return key; };
   it.revoke = () => { bots.clear(); open?.(); };
   const arrive = (message) => { updates.push({ update_id: ++last, message }); open?.(); };
+  /** A week goes by without a message: Telegram chooses the number of the next one at random, and here it is a lower one. */
+  it.week = () => { updates = []; last = 1 + Math.floor(Math.random() * (last - 2)); };
   /** What a person writes to the bot from their phone. `more`: what this message has different. */
   it.write = (chat, text, name = "Alguien", more = {}) => arrive({ message_id: last, date: Math.floor(now() / 1000), chat: { id: chat, type: "private", first_name: name }, from: { id: chat, is_bot: false, first_name: name }, text, ...more });
   it.to = (chat) => sent.filter((one) => one.chat_id === chat).map(({ text }) => text);
@@ -32,12 +34,15 @@ export async function inventedTelegram({ now = Date.now } = {}) {
       it.polls++;
       if (it.other) return no(409);
       open?.(true);
-      updates = updates.filter(({ update_id }) => update_id >= (given.offset ?? 0));
+      // What is below the number that is asked from counts as read, also what comes while it waits.
+      const read = () => { updates = updates.filter(({ update_id }) => update_id >= (given.offset ?? 0)); };
+      read();
       const end = Date.now() + (given.timeout ?? 0) * 1000;
       while (!updates.length && Date.now() < end && !res.destroyed) {
         const taken = await new Promise((resolve) => { open = resolve; const at = setTimeout(resolve, end - Date.now()); at.unref(); });
         if (taken === true) return no(409);
         if (!bots.has(key)) return no(401);
+        read();
       }
       return json(200, { ok: true, result: updates.slice(0, given.limit ?? 100) });
     }

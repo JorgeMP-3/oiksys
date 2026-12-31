@@ -20187,7 +20187,8 @@
         "type": "object", "additionalProperties": false, "required": ["enabled"],
         "properties": { "enabled": { "type": "boolean", "default": true },
           "way": { "type": "string", "enum": ["mail", "telegram"], "description": "Only with Telegram installed, and for whoever may use it" },
-          "telegram": { "type": "string", "enum": ["on", "off"], "description": "Whether whoever administers has it turned on. While it is off the notices go by mail" } }
+          "telegram": { "type": "string", "enum": ["on", "off"], "description": "Whether whoever administers has it turned on. While it is off the notices go by mail" },
+          "mail": { "type": "boolean", "description": "Together with the two before: whether this person has a verified address. Without one, what does not reach their Telegram goes nowhere" } }
       },
       "WorkNoticesChoice": {
         "type": "object", "additionalProperties": false, "required": ["enabled"],
@@ -20365,7 +20366,7 @@
           "text": {"type": "string", "maxLength": 5000},
           "did": {"enum": ["open", "solved", null]},
           "picture": {
-            "oneOf": [{"type": "object", "required": ["src", "width", "height"], "properties": {"src": {"type": "string"}, "width": {"type": "integer", "minimum": 1, "maximum": 1600}, "height": {"type": "integer", "minimum": 1, "maximum": 1600}}, "additionalProperties": false}, {"type": "object", "required": ["removed"], "properties": {"removed": {"const": true}}, "additionalProperties": false}, {"type": "null"}]
+            "oneOf": [{"type": "object", "required": ["src", "width", "height"], "properties": {"src": {"type": "string"}, "width": {"type": "integer", "minimum": 1, "maximum": 4096}, "height": {"type": "integer", "minimum": 1, "maximum": 4096}}, "additionalProperties": false}, {"type": "object", "required": ["removed"], "properties": {"removed": {"const": true}}, "additionalProperties": false}, {"type": "null"}]
           }
         },
         "additionalProperties": false
@@ -20461,7 +20462,7 @@
         "additionalProperties": false
       },
       "ProblemUpload": {
-        "oneOf": [{"type": "object", "required": ["png"], "properties": {"png": {"type": "string", "contentEncoding": "base64", "contentMediaType": "image/png", "description": "8-bit non-interlaced PNG, up to 1600 × 1600 pixels and 1000000 bytes."}}, "additionalProperties": false}, {"type": "null"}]
+        "oneOf": [{"type": "object", "required": ["png"], "properties": {"png": {"type": "string", "contentEncoding": "base64", "contentMediaType": "image/png", "description": "8-bit non-interlaced PNG, up to 2560000 pixels, 4096 on a side, and 1000000 bytes."}}, "additionalProperties": false}, {"type": "null"}]
       },
       "ProblemError": {
         "type": "object",

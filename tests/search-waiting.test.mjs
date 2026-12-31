@@ -13,7 +13,8 @@ const app = (id, label) => ({ id, label, icon: id, href: `/${id}/`, home: `/api/
 const data = { person: { id: "00000000-0000-4000-8000-000000000001" }, time_zone: "Europe/Madrid", sources: ["requests", "app:tasks", "app:visits"], catalogue: [{ id: "applications", items: [app("tasks", "Tareas"), app("visits", "Citas")] }] };
 const work = (items, more = {}) => ({ schema_version: "oiksys-work.v1", items, ...more });
 const invoice = { id: "1", title: "Factura de noviembre", due: "2026-12-15", client: { id: "cl_a" }, context: "En curso" };
-const clients = { clients: [{ id: "cl_a", name: "Cocinas Brizal" }, { id: "cl_b", name: "Obrador Lumbre" }] };
+const looks = { logo: { src: "/api/bff/v1/client-logo?v=1", width: 64, height: 64, on: "any" }, colour: { value: "#b3400f", ink: "#ffffff" } };
+const clients = { clients: [{ id: "cl_a", name: "Cocinas Brizal" }, { id: "cl_b", name: "Obrador Lumbre", ...looks }] };
 const requests = { schema_version: "oiksys.requests.v1", mine: [], to_answer: [], to_send: [] };
 const settled = async () => { for (let i = 0; i < 12; i++) await new Promise((done) => setImmediate(done)); };
 
@@ -223,9 +224,9 @@ test("an application that looks by itself is told each word with the clients cal
   own.waiting.ask("Lumbre");
   await settled();
   const { groups: whole, ...rest } = own.find("Lumbre", "m1"), groups = whole.map(({ id, items }) => ({ id, items: items.map(({ row, ...item }) => item) }));
-  // One with its picture opens in large, with what the layer draws of it.
+  // One with its picture opens in large, with what the layer draws of it, the logo of its client too.
   const [[{ row }, bare]] = whole.map(({ items }) => items);
-  assert.deepEqual([bare.row, row.key, row.client, row.today, row.shows.picture.src, row.answering], [undefined, "app:tasks:7", { id: "cl_b", name: "Obrador Lumbre" }, TODAY, "/api/tasks/v1/imagen?v=1", undefined]);
+  assert.deepEqual([bare.row, row.key, row.client, row.today, row.shows.picture.src, row.answering], [undefined, "app:tasks:7", { id: "cl_b", name: "Obrador Lumbre", ...looks }, TODAY, "/api/tasks/v1/imagen?v=1", undefined]);
   assert.deepEqual(groups, [
     { id: "app:tasks", items: [{ title: "Cartel de otoño", context: "Campañas. Obrador Lumbre. Aprobada", url: "/tasks/?item=7", look: { picture: "/api/tasks/v1/miniatura?v=1" } }, { title: "Vídeo", context: "Campañas. Obrador Lumbre. Por aprobar. Vence mañana", url: "/tasks/?item=8", look: { icon: "tasks" } },
       { title: "Vídeo", context: "Campañas. Obrador Lumbre. Nora espera tu visto bueno. Vence mañana", url: "/tasks/?item=9", look: { icon: "tasks" } }] },

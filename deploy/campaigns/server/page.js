@@ -281,13 +281,14 @@ function undo() {
 }
 /** Sends it, and says what came of it. When nobody knows, or it was too late, what is said is how the piece is now. */
 async function sent({ key: id, n, decision, text, body }) {
-  const takes = decision === "withdraw", { status, code } = await sendTwice(takes ? "retirada" : "decision", takes ? { id, n } : body, { keepalive: true });
-  if (status === 200) return { ok: true };
-  if (code === "withdrawn") return { ok: false, problem: { text: t.late.withdrawn, gone: true } };
+  const takes = decision === "withdraw", press = (how) => how(takes ? "retirada" : "decision", takes ? { id, n } : body, { keepalive: true });
+  const known = ({ status, code }) => (status === 200 ? { ok: true } : code === "withdrawn" ? { ok: false, problem: { text: t.late.withdrawn, gone: true } } : null);
+  const answer = await press(sendTwice), { status, code } = answer;
+  if (known(answer)) return known(answer);
   let there = null, unread = false;
   try { there = await withNames(await read(API + "pieza?item=" + encodeURIComponent(id))); } catch (error) { unread = error.status !== 404; }
-  // No answer came, and what they had in front is no longer there: it has been withdrawn.
-  if (status === null && !there && !unread) return takes ? { ok: true } : { ok: false, problem: { text: t.late.withdrawn, gone: true } };
+  // No answer came, and they can no longer open it: it has been withdrawn, or they do not see its client any more. The same press once more says which. If it does not, nobody knows.
+  if (status === null && !there && !unread) return known(await press(send)) ?? { ok: false, problem: { text: t.late.unknown, gone: true } };
   const mine = there?.versions.find((one) => one.n === n)?.decision;
   if (mine?.own && mine.what === decision && mine.text === text) return { ok: true };
   if (unread && ![403, 404].includes(status)) return { ok: false, problem: { text: t.unsure, again: true } };

@@ -1,5 +1,7 @@
 // The Spanish text of what the bot of the company says (oiksys.telegram.v1, sections 3 to 5), and of the page where whoever administers puts its key.
 const day = (value) => new Date(value).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+/** «las 12:40», or «mañana a las 12:40»: Telegram never asks for more than a day, or that is what is waited. */
+const hour = (value) => (new Date(value).toDateString() === new Date().toDateString() ? "" : "mañana a ") + "las " + new Date(value).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 
 export default {
   bot: {
@@ -15,6 +17,8 @@ export default {
   why: "La empresa escribe a su gente con un bot suyo. Nadie pone su cuenta personal.",
   none: "Todavía no hay bot.", on: "El bot funciona.", since: (at) => `Puesto el ${day(at)}.`, open: "Abrir el bot en Telegram",
   refused: "Telegram ya no acepta esta clave. No sale nada hasta que pongas otra.", taken: "Otro programa está usando el mismo bot, así que nadie puede enlazar su Telegram. Quítalo de allí o pon aquí otro bot.",
+  wait_messages: (at) => `Telegram ha pedido esperar hasta ${hour(at)}. Hasta entonces no sale ningún mensaje. Los avisos que no puedan esperar van por correo.`,
+  wait_links: (at) => `Telegram ha pedido esperar hasta ${hour(at)}. Hasta entonces nadie puede enlazar el suyo.`,
   how: "Cómo se hace", key: "Clave del bot", help: "La que te da @BotFather. Se guarda cifrada y no se vuelve a enseñar.", keep: "Guardar", kept: "Guardada. Cada persona enlaza su Telegram en Mi perfil.",
   other: "Cambiar la clave", warn: "Con otra clave del mismo bot todo sigue igual. Con otro bot, cada persona tiene que enlazar otra vez.",
   out: "Quitar la clave", sure: "¿Quitar la clave? No saldrá ningún mensaje, y los avisos irán por correo.", yes: "Sí, quitarla", no: "Dejarla", gone: "Quitada. El bot sigue en Telegram: si no lo vas a usar, bórralo en @BotFather.",

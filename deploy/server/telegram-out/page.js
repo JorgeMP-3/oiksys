@@ -53,9 +53,9 @@ function takeOut() {
 }
 function company(one) {
   if (one.state === "none") return el("div", { class: "bot-two" }, steps(one), el("section", {}, el("p", { class: "bot-state" }, el("b", {}, t.none)), el("p", {}, t.why), keyForm("is-primary")));
-  const well = one.state === "on";
+  const well = one.state === "on", { messages, links } = one.wait, wait = well && (messages ? t.wait_messages(messages) : links && t.wait_links(links));
   return el("div", { class: "bot-two" },
-    el("section", {}, !well && alert(t[one.state], "is-bad"), el("p", { class: "bot-state" }, el("b", {}, well ? t.on : one.bot), well && el("bdi", {}, one.bot)), el("p", { class: "ok-meta" }, t.since(one.since)),
+    el("section", {}, !well && alert(t[one.state], "is-bad"), wait && alert(wait), el("p", { class: "bot-state" }, el("b", {}, well && !wait ? t.on : one.bot), well && !wait && el("bdi", {}, one.bot)), el("p", { class: "ok-meta" }, t.since(one.since)),
       well && el("div", { class: "bot-do" }, link(PROFILE, t.mine, "is-primary"), link(one.open, t.open), link(PROGRAMS, t.programs, "is-quiet")),
       well ? el("details", {}, el("summary", {}, t.other), el("p", {}, t.warn), keyForm(""), takeOut()) : [el("p", {}, t.warn), keyForm("is-primary"), takeOut()]),
     !well && steps(one));

@@ -64,11 +64,11 @@ export function noticePreference(draw) {
   function told() {
     if (unread) return html`<span role="alert">${N.unread}</span>${press(N.retry, () => { telegram(); draw(); })}`;
     if (!mine) return html`<span role="status">${N.loading}</span>`;
-    const link = (label) => press(label, () => telegram("POST", {})), mail = current.enabled && current.way === "telegram" ? " " + N.meanwhile : "";
+    const link = (label) => press(label, () => telegram("POST", {})), mail = current.enabled && current.way === "telegram" ? " " + (current.mail === false ? N.nowhere : N.meanwhile) : "";
     if (current.telegram === "off") return html`<span>${N.closed}${mail}</span>`;
     if (mine.state === "not_ready") return html`<span>${N.not_ready}${mail}</span>${mine.administers ? html`<a class="ok-btn" href=${BOT}>${N.put}</a>` : nothing}`;
     if (given) { const at = new URL(given.open);
-      return html`<div class="ok-telegram-code"><strong>${given.code}</strong><a class="ok-btn is-primary" href=${given.open} target="_blank" rel="noopener noreferrer">${N.open}</a>
+      return html`<div class="ok-telegram-code">${current.enabled ? html`<span class="ok-telegram-first" role="status">${N.first}</span>` : nothing}<strong>${given.code}</strong><a class="ok-btn is-primary" href=${given.open} target="_blank" rel="noopener noreferrer">${N.open}</a>
         <span role="status">${N.how(at.pathname.slice(1))} ${N.until(hour(given.until))}</span></div>`; }
     const note = { failed: N.failed, over: N.over, taken: N.taken }[over];
     if (mine.state === "linked") return html`<span role="status">${note ?? html`<bdi>${mine.account ?? N.done}</bdi>`}</span>${press(N.unlink, () => { over = null; telegram("DELETE"); }, "is-quiet")}`;

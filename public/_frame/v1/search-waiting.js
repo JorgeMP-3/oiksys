@@ -62,7 +62,7 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
   /** The clients of this person, by their identifier. What was not read is asked again. */
   function clients() {
     if (names && now() - names.at < FRESH) return names.read;
-    const mine = names = { at: now(), read: read("/api/bff/v1/my-clients").then((body) => new Map(body.clients.map(({ id, name }) => [id, name]))) };
+    const mine = names = { at: now(), read: read("/api/bff/v1/my-clients").then((body) => new Map(body.clients.map((one) => [one.id, one]))) };
     mine.read.catch(() => { if (names === mine) names = null; });
     return mine.read;
   }
@@ -70,10 +70,11 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
   function ask(text) {
     if (looked?.text === text || !lookers.length) return;
     const mine = looked = { text, answers: new Map(), asked: new Set(byThemselves) };
-    for (const app of lookers) clients().then(async (called) => {
-      const { url, cut } = askedOf(app.search, text, called), { found, more, incomplete } = foundOf(await read(url, { timeout: ANSWERS }), app);
+    for (const app of lookers) clients().then(async (theirs) => {
+      const { url, cut } = askedOf(app.search, text, new Map([...theirs].map(([id, { name }]) => [id, name]))), { found, more, incomplete } = foundOf(await read(url, { timeout: ANSWERS }), app);
       await namePeople(read, found.map(({ shows }) => shows));
-      for (const { client } of found) client.name = called.get(client.id) ?? "";
+      // Its logo and its colour go with the name: the piece that opens in large shows whose it is, as the list does.
+      for (const { client } of found) { const { name = "", logo, colour } = theirs.get(client.id) ?? {}; Object.assign(client, { name, ...(logo && { logo }), ...(colour && { colour }) }); }
       return { cut: cut || incomplete, more, found };
     }).catch((error) => (isAbsent(error) ? { found: [] } : null)).then((answer) => {
       if (looked !== mine) return;
