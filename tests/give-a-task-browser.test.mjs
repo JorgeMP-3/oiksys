@@ -55,9 +55,11 @@ test("a task for somebody is read whole, its words are corrected in their place,
     await page.setViewportSize({ width: 1440, height: 900 });
     assert.deepEqual([await text.inputValue(), sent()], ["Con el IVA aparte.\nY <b>a su correo</b>.", []]);
     await shot("3-refused");
+    const kept = page.waitForResponse((answer) => answer.url().endsWith("/api/bff/v1/unsent") && answer.request().method() === "PUT" && answer.request().postData().includes("Enviar el presupuesto de la cubierta"));
     await title.fill("Enviar el presupuesto de la cubierta");
     for (const one of [yes, panel.getByRole("button", { name: "Descartar", exact: true })]) assert.equal(await one.evaluate((button) => { const { top, bottom } = button.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), true, "both answers are in sight");
-    // Another page of his says yes with other words and takes it back. Nothing is made, and the last ones that he wrote are what is in front here too.
+    // Another page of his, once these are kept, says yes with other words and takes it back. Nothing is made, and the last ones that he wrote are what is in front here too.
+    await kept;
     const [it] = await lists();
     for (const what of [{ decision: "approve", seen: it.seen, subject: "Desde el teléfono", text: "" }, { decision: "undo" }]) assert.equal((await member.api("/api/bff/v1/proposals", "POST", { id: it.id, ...what })).status, 200);
     await yes.click();
