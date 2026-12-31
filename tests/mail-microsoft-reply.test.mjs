@@ -56,6 +56,18 @@ test("Marta reads by Microsoft, allows the sending apart, and one yes sends one 
   assert.equal(there.wrong, undefined);
 });
 
+test("whoever comes back from Microsoft without a session here is not left with the code in the address", async (t) => {
+  const { stranger, member, mail, there, keep } = await withMicrosoft(t), { stamp } = (await member.api(KEY + "me")).body.providers.find(({ id }) => id === "microsoft"), before = keep.connections().length;
+  for (const [use, no] of [["me", false], ["send", false], ["me", true]]) {
+    const { body } = await member.api(KEY + "sign-in", "POST", { use, provider: "microsoft", stamp, address: mail.mail.marta, mark: createHash("sha256").update(randomBytes(32)).digest("base64url") }), { pathname, search } = new URL(there.agree(body.go, { no }));
+    assert.match(search, no ? /error=access_denied/ : /code=.*state=.*session_state=/);
+    const [said, clean] = await Promise.all([pathname + search, pathname].map((uri) => stranger(uri, "clave:mail")));
+    assert.deepEqual([said.status, said.headers.get("location"), await said.text()], [302, "/buzon/_key/return", ""], "the same address, and nothing of what it brought");
+    assert.deepEqual([clean.status, clean.headers.get("location")], [302, "/?next=%2Fbuzon%2F_key%2F"], "and from there to the sign-in, that comes back to the page");
+  }
+  assert.equal(keep.connections().length, before);
+});
+
 test("a new letter goes by Microsoft too, and answers none", async (t) => {
   const { there, sign, write, list, yes, result, smtp } = await withMicrosoft(t, writingAgency);
   await sign("send");

@@ -1,7 +1,7 @@
 // What a letter says, for whoever has to read it (docs/contracts/oiksys-mail-v1.md, section 4). A stranger wrote all of it: here it only becomes
 // text, without what is not seen, and nothing of it is a reason to do anything.
 import { parse } from "parse5";
-import { repeated } from "../way-out/way-out.mjs";
+import { lookFor } from "../way-out/way-out.mjs";
 
 /** What is given of the text of a letter, in characters as the portal counts them (UTF-16, where an emoji is two). */
 export const TEXT = 4000;
@@ -73,12 +73,13 @@ export function textOf(html) {
 /** A text as whoever reads it would copy it: without accents, spaces, capitals or what is not seen in the middle. */
 export const bare = (text) => text.normalize("NFKD").replace(/[\p{M}\p{C}\p{Z}\s\p{Default_Ignorable_Code_Point}]+/gu, "").toLowerCase();
 /**
- * Looks for the key of a mailbox in a letter, in bytes as they came or in a text that is going to be given. In a text it is found as whoever reads it
+ * Looks for the key of a mailbox in a letter, and for whatever else opens something, `more`: in bytes as they came or in a text that is going to be given. In a text it is found as whoever reads it
  * would copy it: without accents, spaces, capitals or what is not seen in the middle, and also when the text still has something of a page in it.
  */
-export function holds(key) {
-  // `repeated` remembers the end of what it was given before. Here each thing is looked at alone: a letter does not hold back the next one.
-  const same = (one) => repeated(key)(one), copied = (text) => repeated(bare(key))(bare(text));
+export function holds(key, more = []) {
+  // Each thing is looked at alone: a letter does not hold back the next one. What to look for is made once, because some keys have more than a thousand characters.
+  const all = [key, ...more].map((one) => [lookFor(one).found, lookFor(bare(one)).found]), latin = (one) => Buffer.from(one).toString("latin1").toLowerCase();
+  const same = (one) => { const text = latin(one); return all.some(([found]) => found(text)); }, copied = (one) => { const text = latin(bare(one)); return all.some(([, found]) => found(text)); };
   return (one) => same(one) || typeof one === "string" && (copied(one) || /[&<]/.test(one) && copied(textOf(one)));
 }
 

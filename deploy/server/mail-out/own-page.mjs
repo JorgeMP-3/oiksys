@@ -1,7 +1,7 @@
 // The way out with the providers that have a page of their own (docs/contracts/oiksys-mail-v1.md, «With the page of the provider»): who leaves for it and for what, what is looked at when they
 // come back, how the company is registered there, and what the provider wants to ask its person before an agent reads. It is the same for any of them: what each one does is in its file (google.mjs).
 import { randomUUID } from "node:crypto";
-import { lineOf } from "./letter.mjs";
+import { holds, lineOf } from "./letter.mjs";
 import { stampOf } from "./providers.mjs";
 import { signIns } from "./sign-in.mjs";
 
@@ -118,6 +118,7 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
       if (answer && (!before || answer.question !== before.id || !before.choices.includes(answer.choice))) no(409, "question_over");
       const registration = keep.registration(provider) ?? no(409, "registration_expired");
       const may = () => { const current = keep.connection(one.id); return pageOf(one.provider) === provider && current?.since === one.since && stateOf(current) === "connected"; };
+      const has = holds(key, keep.secrets());
       let said;
       try { said = await room(() => provider.question({ account: one.address, key, time: wait.read, days, registration, may, answer: answer && { again: before.again, choice: answer.choice } })); }
       catch ({ code }) {
@@ -127,6 +128,8 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
         no(...WHY[code] ?? [503, "outside_unavailable"]);
       }
       if (!said) { asking.delete(one.id); return { question: null }; }
+      // As in a letter: what opens something is not given to anybody.
+      if ([said.title, said.text, ...said.choices.map(({ label }) => label)].some((text) => typeof text === "string" && has(text))) no(503, "outside_unavailable");
       const id = randomUUID();
       asking.add(one.id);
       asked.set(one.id, { id, again: said.again, choices: said.choices.map((each) => each.id) });

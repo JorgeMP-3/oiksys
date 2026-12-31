@@ -185,7 +185,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (key === null) throw new Failure("reconnect");
     const same = () => { const current = keep.connection(one.id); return open(one.provider) === provider && current?.state === "connected" && current.since === one.since && current.mailbox === one.mailbox; };
     try {
-      const said = await provider.open({ account: one.address, key, time, signal, has: holds(key), may: same, renewing: renewing(one, same), registration: registrationOf(provider, "read") }, work);
+      const said = await provider.open({ account: one.address, key, time, signal, has: holds(key, keep.secrets()), may: same, renewing: renewing(one, same), registration: registrationOf(provider, "read") }, work);
       if (!same()) throw new Failure("reconnect");
       pages.heard(one, null);
       return said;
@@ -298,7 +298,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       return outgoing;
     };
     const outgoing = same(), key = keep.keyOf(outgoing), messageId = "<" + part + "@" + one.address.split("@")[1] + ">";
-    if (!key || holds(key)(seal.text) || subject && holds(key)(subject)) no(409, answers ? "cannot_reply" : "has_key");
+    const has = key && holds(key, keep.secrets());
+    if (!key || has(seal.text) || subject && has(subject)) no(409, answers ? "cannot_reply" : "has_key");
     try {
       const may = () => { try { return Boolean(same()); } catch { return false; } };
       await room(() => provider.send({ account: one.address, key, time: wait.read, signal: closed, may, renewing: renewing(outgoing, may), registration: registrationOf(provider, "send"), message: { from: preview.from, name: typeof approval.name === "string" ? approval.name : null, to: preview.to, subject: subject ?? preview.subject, thread, messageId, text: seal.text },
@@ -351,10 +352,10 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
 
   // ---- The page of the key
 
-  async function bodyOf(req) {
+  async function bodyOf(req, most = 4096) {
     const chunks = [];
     let size = 0;
-    for await (const chunk of req) { if ((size += chunk.length) > 4096) no(413, "too_large"); chunks.push(chunk); }
+    for await (const chunk of req) { if ((size += chunk.length) > most) no(413, "too_large"); chunks.push(chunk); }
     try { const body = JSON.parse(Buffer.concat(chunks)); if (body && typeof body === "object" && !Array.isArray(body)) return body; } catch { /* the same as a body of another shape */ }
     return no(422, "invalid_request");
   }
@@ -529,9 +530,10 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       return json(200, about(pass, who, administers));
     }
     if (what === "sign-in" && !rest.length) {
+      // What comes back with somebody is as long as their provider wants.
       if (req.method === "POST") return json(200, pages.begin(by, who.generation, { administers, sends: who.sends }, await bodyOf(req)));
       if (req.method !== "PUT") no(405, "method_not_allowed");
-      const { use, works } = await pages.finish(by, who.generation, { administers, sends: who.sends }, await bodyOf(req)), still_works = await works;
+      const { use, works } = await pages.finish(by, who.generation, { administers, sends: who.sends }, await bodyOf(req, 20_000)), still_works = await works;
       return json(200, { ...about(pass, who, administers), use, still_works });
     }
     if (what === "question" && !rest.length) return json(200, await pages.question(alive(by, who.generation) ?? no(409, "not_connected"), await answered(req)));

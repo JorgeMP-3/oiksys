@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { textOf } from "../mcp-out/client.mjs";
 import { Failure } from "./failure.mjs";
 
-const OVER = 10 * 60_000, BEGUN = 5, MOST = 64 * 1024, MARK = /^[A-Za-z0-9_-]{43}$/, KEY = /^[\x21-\x7e]{1,4096}$/;
+const OVER = 10 * 60_000, BEGUN = 5, MOST = 64 * 1024, MARK = /^[A-Za-z0-9_-]{43}$/, KEY = /^[\x21-\x7e]{1,16384}$/;
 const sha = (text) => createHash("sha256").update(text).digest("base64url"), made = () => randomBytes(32).toString("base64url");
 const words = (text) => String(text ?? "").split(" ").filter(Boolean);
 // Who somebody is, and that a key lasts. They open nothing.

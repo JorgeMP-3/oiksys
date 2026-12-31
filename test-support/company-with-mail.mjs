@@ -74,7 +74,10 @@ export async function companyWithMail(t, options = {}) {
     const onward = (address) => address.replace(PUBLIC_ORIGIN, company.address), back = PUBLIC_ORIGIN + "/buzon/_key/return";
     if (there) Object.assign(there, { onward }).registration.back = back;
     if (office) for (const one of Object.values(Object.assign(office, { onward }).apps)) one.back = back;
-    return { ...company, mail, google: there, microsoft: office, smtp, keep, ask, home, keys: () => readdirSync(folder), round: () => way?.round(),
+    return { ...company, mail, google: there, microsoft: office, smtp, keep, ask, home,
+      /** What the portal answers the gateway of somebody without a session who opens this address: the front of this company would let them in as its owner. */
+      stranger: (uri, module) => fetch(portal + "/internal/auth/v1/verify", { redirect: "manual", headers: { accept: "text/html", "sec-fetch-mode": "navigate", "sec-fetch-site": "cross-site", "x-oiksys-module": module, "x-forwarded-method": "GET", "x-forwarded-uri": uri } }),
+      keys: () => readdirSync(folder), round: () => way?.round(),
       close: async () => { await company.close(); for (const { server } of [app, out]) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } await there?.stop(); await office?.stop(); await smtp.stop(); await mail.stop(); rmSync(folder, { recursive: true, force: true }); } };
   };
 }

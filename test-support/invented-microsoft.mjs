@@ -10,7 +10,8 @@ const HOUR = 3600_000, DAY = 24 * HOUR, MONTH = 30 * DAY, GRAPH = "https://graph
 /** The company there, and how OikSys is registered in it: once to read and once to send. */
 export const TENANT = "3f1c2d4e-0000-4000-8000-00000000c0de";
 export const REGISTRATIONS = { read: { tenant: TENANT, client: "11111111-aaaa-4aaa-8aaa-111111111111", secret: "rEa~8Q~invented-of-the-test-0123456789ab" }, send: { tenant: TENANT, client: "22222222-bbbb-4bbb-8bbb-222222222222", secret: "sEn~8Q~invented-of-the-test-0123456789ab" } };
-const token = () => randomBytes(24).toString("base64url"), sha = (text) => createHash("sha256").update(text).digest("base64url"), escaped = (text) => String(text).replace(/[&<>"]/g, (one) => `&#${one.charCodeAt(0)};`);
+// The ones of Microsoft are long, and it does not say how much. A limit of ours or a slow search is only seen with some of about their size.
+const token = (size = 1500) => randomBytes(size * 3 / 4).toString("base64url"), sha = (text) => createHash("sha256").update(text).digest("base64url"), escaped = (text) => String(text).replace(/[&<>"]/g, (one) => `&#${one.charCodeAt(0)};`);
 const last = (scope) => scope.toLowerCase().replace(GRAPH, ""), BASIC = new Set(["openid", "profile", "email", "offline_access"]);
 const NEEDS = { read: ["mail.read", "mail.readwrite"], send: ["mail.send"] };
 
@@ -59,7 +60,7 @@ export async function inventedMicrosoft({ now = Date.now, domain = "tejado.test"
     if (one.only && !one.only.includes(account)) throw Error("AADSTS50105");
     if (!one.consented) throw Error("AADSTS90094");
     there.pages.push({ tenant: pathname.split("/")[1], ...Object.fromEntries(params) });
-    const code = "1.AX" + token(), values = no ? { error: "access_denied", error_subcode: "cancel", state: params.get("state") } : { code, state: params.get("state"), session_state: randomUUID() };
+    const code = "1.AX" + token(5000), values = no ? { error: "access_denied", error_subcode: "cancel", state: params.get("state") } : { code, state: params.get("state"), session_state: randomUUID() };
     if (!no) codes.set(code, { app: one, account, scopes, challenge: params.get("code_challenge"), back: params.get("redirect_uri"), nonce: params.get("nonce"), lasting: scopes.includes("offline_access"), until: now() + 10 * 60_000 });
     for (const [name, value] of Object.entries(values)) back.searchParams.set(name, value);
     return back.href;
@@ -88,7 +89,7 @@ export async function inventedMicrosoft({ now = Date.now, domain = "tejado.test"
     const enter = (grant, fresh) => {
       if (one.only && !one.only.includes(grant.account)) return refuse("invalid_grant", 50105);
       if (!one.consented) return refuse("invalid_grant", 65001);
-      const key = "eyJ0" + token(), scopes = one.allowed.map(last), refresh = grant.lasting ? "1.AX" + token() + token() : null;
+      const key = "eyJ0" + token(3000), scopes = one.allowed.map(last), refresh = grant.lasting ? "1.AX" + token() : null;
       access.set(key, { account: grant.account, scopes, until: now() + HOUR });
       if (refresh) grants.set(refresh, { app: one, account: grant.account, lasting: true, until: now() + 90 * DAY });
       // Whatever the company allowed to this registration, and not only what was asked for. In one way or in the other.
