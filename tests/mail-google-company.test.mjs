@@ -263,6 +263,26 @@ test("disconnecting ends it in Google too, and without its answer nobody says th
   said = await world.key("me", owner, "DELETE");
   assert.deepEqual([said.body.still_works, there.grants.size, world.keep.left().map(({ email, reason }) => [email, reason])], [true, 1, [[HERS, "disconnected"]]]);
   there.faults = {};
+  // It says of which mail it is, and only whoever administers takes it off.
+  const [line] = (await world.key("shared", ada)).body.left, at = "shared/left/" + line.id;
+  assert.deepEqual([line.address, line.provider, line.reason], [HERS, "Google", "disconnected"]);
+  assert.deepEqual([(await world.key(at, owner, "DELETE")).status, (await world.key("shared/left/999", ada, "DELETE")).status, (await world.key(at, ada, "PUT", {})).status, world.keep.left().length], [403, 404, 405, 1]);
+  assert.deepEqual([(await world.key(at, ada, "DELETE")).body.left, world.keep.record().at(-1).what], [[], "settled"]);
+  // When Google ends an account, it ends too what was left of it before, and nothing of the others or of another registration.
+  for (const [address, signed, client] of [[HERS, "a", "one"], [HERS, "a", "one"], [HERS, "a", "two"], [HERS, null, "one"], [HIS, "b", "one"]]) world.keep.leave({ person: owner, address, provider: "google", signed }, "disconnected", client);
+  const ids = world.keep.left().map(({ n }) => n);
+  world.keep.unleave(ids[1]);
+  assert.deepEqual(world.keep.left().map(({ n }) => ids.indexOf(n)), [2, 3, 4]);
+  // Taken off by hand, the one that came after it was read stays.
+  world.keep.settled(ids[2]);
+  assert.deepEqual(world.keep.left().map(({ n }) => ids.indexOf(n)), [3, 4]);
+  // One that the version before wrote does not say of which mail, and it is another line.
+  world.keep.leave({ person: owner, address: HERS }, "disconnected");
+  const [, , old] = (await world.key("shared", ada)).body.left;
+  assert.equal(old.provider, null);
+  assert.deepEqual((await world.key("shared/left/" + old.id, ada, "DELETE")).body.left.map(({ id }) => ids.indexOf(id)), [3, 4]);
+  world.keep.settled(ids[4]);
+  world.keep.settled(ids[3]);
   // From one to the other with the same address: what she had ends, and only that.
   await world.sign(owner);
   said = await world.key("me", owner, "PUT", { provider: "own", stamp: world.stamp("own"), address: HERS, key: mail.keys[mail.mail.marta] });

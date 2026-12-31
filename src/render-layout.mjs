@@ -35,14 +35,14 @@ ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 <script type="module" src="${script}"></script>
 </head>`;
 
-// The person: their name, light or dark, their profile and the way out. A <details>, so it opens without a script. In the bar at the
-// top it also has «Menú completo», «Ayuda» and, for who administers, «Administración».
-const person = (place, current) => `<details class="ok-who is-${place}" data-ok-who>
-<summary><span class="ok-avatar" aria-hidden="true"><!--ok:initials--></span><span class="ok-who-name"><b><!--ok:name--></b><small><!--ok:role--></small></span><span class="ok-sr">${esc(t.person)}</span></summary>
+// Both sizes use the same links, even before scripts arrive.
+const person = (place, current) => `<!--ok:agent--><details class="ok-who is-${place}" data-ok-who>
+<summary aria-label="${esc(t.person)}"><span class="ok-avatar" aria-hidden="true"><!--ok:initials--></span><span data-ok-arrived></span></summary>
 <div class="ok-who-menu">
-<div class="ok-modes" role="group" aria-label="${esc(t.mode)}"><button type="button" data-ok-mode-set="light" aria-pressed="false">${glyph("sun")}${esc(t.light)}</button><button type="button" data-ok-mode-set="dark" aria-pressed="false">${glyph("moon")}${esc(t.dark)}</button></div>
-<a href="${PAGES.perfil}"${current === "perfil" ? ' aria-current="page"' : ""}>${esc(t.profile)}</a>
-${place === "bar" ? "<!--ok:foot-->\n" : ""}<button type="button" data-ok-logout>${esc(t.logout)}</button>
+<a class="ok-who-name" href="${PAGES.perfil}"${current === "perfil" ? ' aria-current="page"' : ""}><span class="ok-avatar" aria-hidden="true"><!--ok:initials--></span><span><b><!--ok:name--></b><small>${esc(t.profile)}</small></span></a>
+<!--ok:foot-->
+<div class="ok-modes" role="group" aria-label="${esc(t.mode)}"><button type="button" data-ok-mode-set="light" aria-pressed="false">${esc(t.light)}</button><button type="button" data-ok-mode-set="dark" aria-pressed="false">${esc(t.dark)}</button></div>
+<button type="button" class="ok-btn" data-ok-logout>${esc(t.logout)}</button>
 </div>
 </details>`;
 

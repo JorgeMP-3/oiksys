@@ -20,14 +20,17 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.10",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "an-array-of-english-words": "2.0.0",
     "an-array-of-spanish-words": "2.0.0",
+    "esbuild": "0.28.2",
     "imapkit": "6.5.0",
     "playwright-core": "1.62.1",
     "typescript": "5.9.3"
   },
   "dependencies": {
     "basecoat-css": "1.4.5",
+    "fflate": "0.8.4",
     "imapflow": "2.15.0",
     "lit-html": "3.3.1",
     "parse5": "8.1.1",

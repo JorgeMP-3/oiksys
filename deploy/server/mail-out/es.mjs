@@ -104,7 +104,7 @@ export default {
     title: "Buzones de la empresa", text: "Un buzón que leen varias personas, como info. Tú lo conectas y dices quién lo lee.", unread: "No se han podido leer los buzones de la empresa.",
     state: { connected: (until) => `Conectado hasta el ${day(until)}.`, reconnect: () => "Se ha desconectado. Pega otra clave.", not_connected: () => "Sin conectar." },
     readers: "Quién lo lee", remove: "Quitar este buzón", add: "Añadir un buzón", address: "Dirección del buzón", someone: "Alguien que ya no está",
-    left: "Claves que pueden seguir valiendo en el correo", leftText: "OikSys ya las ha borrado. Dejan de valer cuando su dueño las borra allí.", line: (address, at) => `${address}, borrada de aquí el ${day(at)}`,
+    left: "Claves que pueden seguir valiendo en el correo", leftText: "OikSys ya las ha borrado. Dejan de valer cuando su dueño las borra allí. Cuando te diga que lo ha hecho, quita la suya de esta lista.", line: (address, at, name) => `${address}${name ? `, de ${name}` : ""}, borrada de aquí el ${day(at)}`, settle: "Quitar de la lista", settled: "Quitada de la lista.",
   },
   errors: {
     send_refused: (whom) => `${whom} no acepta tu clave para enviar. Puedes seguir leyendo.`,

@@ -110,6 +110,14 @@ test("each person chooses their provider by its name, and reads where the key go
     await page.getByRole("button", { name: `Quitar ${MILL} y desconectarlo` }).press("Enter");
     await page.getByText(`${MILL} ya no se puede conectar.`).waitFor();
     assert.deepEqual([await box.isChecked(), keep.connections()], [false, []]);
+    // His key may still work in his mail. Once he says that he has ended it there, whoever administers takes it off the list.
+    await page.getByText(new RegExp(`^${mill.mail.luis.replaceAll(".", "\\.")}, de ${MILL}, borrada de aquí el`)).waitFor();
+    await picture("left");
+    const settle = page.getByRole("button", { name: `Quitar de la lista: ${mill.mail.luis}` });
+    assert.ok((await settle.boundingBox()).height >= 32);
+    await settle.press("Enter");
+    await page.getByText("Quitada de la lista.").waitFor();
+    assert.deepEqual([keep.left(), await page.getByText("Claves que pueden seguir valiendo en el correo").count()], [[], 0]);
   });
   await on("empleado", async page => {
     await page.getByText(`${mill.mail.luis} se desconectó el`, { exact: false }).waitFor();

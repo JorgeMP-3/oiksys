@@ -116,6 +116,37 @@ test("with two called the same it is asked which, and an address is never taken 
   assert.equal((await list()).length, 2);
 });
 
+test("who it could be is asked with their client, also of a name that is only almost theirs, and nothing is said of a client that is not theirs", async t => {
+  const { write, contact, sees, db, mine, member } = await writingAgency(t, start), said = ({ status, body: { reason, contacts, more } }) => [status, reason, contacts?.map(({ name, client }) => `${name}, de ${client}`) ?? null, ...(more ? [more] : [])];
+  mine.areas.context = "read";
+  await contact(OTHER, "Julia Ribera", "julia@ribera.example");
+  await contact(HIDDEN, "Julia Escondida", "julia@bodega.example");
+  await contact(OTHER, "Julián Sin Correo", null);
+  // With half of the name there is one, and it is not taken for that one.
+  assert.deepEqual(said(await write({ to: "Juli" })), [409, "perhaps", ["Julia Ribera, de Hotel Ribera"]]);
+  assert.deepEqual(said(await write({ to: "juli", client: "Hotel Ribera" })), [409, "perhaps", ["Julia Ribera, de Hotel Ribera"]]);
+  await contact(OTHER, "Inés Ribera", "ines@ribera.example");
+  assert.deepEqual(said(await write()), [409, "several", ["Inés Lumbre, de Obrador Lumbre", "Inés Ribera, de Hotel Ribera"]]);
+  // What it is told of a client is written down as whatever it reads of it.
+  const read = await db.query("SELECT client_id, versions FROM oiksys_context_reads WHERE person_id=$1 AND connection_id=$2", [member.id, mine.id]);
+  assert.deepEqual(read.map(({ client_id }) => client_id).sort(), [BAKERY, OTHER, OTHER, OTHER]);
+  assert.ok(read.every(({ versions }) => JSON.parse(versions).length === 1));
+  // Of one that this person does not see, of one without an address, and with two letters, it is as nobody: the same words.
+  const nobody = [await write({ to: "Escon" }), await write({ to: "Sin Corr" }), await write({ to: "Ju" })];
+  assert.deepEqual(nobody.map(({ body }) => body), Array(3).fill({ error: { code: "refused" }, reason: "no_contact" }));
+  // An agent without «Lo que sabemos» is not told who they are, nor that a name is almost the one of somebody.
+  await db.run("DELETE FROM oiksys_handover_attempts");
+  mine.areas.context = "none";
+  assert.deepEqual([said(await write({ to: "Juli" })), said(await write())], [[409, "no_contact", null], [409, "several", null]]);
+  // Many are counted, and five are said.
+  mine.areas.context = "read";
+  for (let n = 1; n < 7; n++) await contact(OTHER, `Inés Número ${n}`, `n${n}@ribera.example`);
+  const [status, reason, some, more] = said(await write());
+  assert.deepEqual([status, reason, some.length, more], [409, "several", 5, 3]);
+  await sees([HIDDEN]);
+  assert.deepEqual(said(await write({ to: "Inés" })), [409, "no_contact", null]);
+});
+
 test("half of the name of two clients is not nobody: it is asked which, or it is the only one called like that in them", async t => {
   const { write, contact, waiting, sees, send, db } = await writingAgency(t, start), [SOL, GONE] = ["4", "5"].map(n => "cl_" + n.padStart(26, "0")), to = async () => (await waiting()).parts[0].letter.to;
   await send();
