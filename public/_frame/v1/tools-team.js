@@ -12,7 +12,7 @@ import T from "./es-work.js";
 
 const t = T.all, API = "/api/admin/handed-in";
 export function teamTools({ tools, gallery, draw }) {
-  let records = [], down = false, turn = 0;
+  let records = [], down = false, warning, turn = 0;
   async function refresh() {
     if (!gallery) return;
     const mine = ++turn;
@@ -20,6 +20,7 @@ export function teamTools({ tools, gallery, draw }) {
     if (mine !== turn) return;
     down = answer?.schema_version !== "oiksys-handed-in.v1" || !Array.isArray(answer.tools);
     records = down ? [] : answer.tools;
+    warning = !down && (H.silence[answer.state] || (answer.more && H.more));
     draw();
   }
   // The exact delivery and readers seen before the press are checked again by the server.
@@ -78,6 +79,7 @@ export function teamTools({ tools, gallery, draw }) {
         ${queue.held() ? button({ label: T.undo, click: queue.undo }) : nothing}</p>` : nothing}
       ${failed ? html`<p>${t.toolsDown} <a href="">${T.retry}</a></p>` : nothing}
       ${down ? html`<p>${H.down} ${button({ label: T.retry, click: refresh })}</p>` : nothing}
+      ${warning ? html`<p>${warning} ${button({ label: T.retry, click: refresh })}</p>` : nothing}
       ${repeat(records.filter((one) => one.state === "new" && !one.returned && rowOf(one).open), (one) => one.repository, (one) => arrival(one, mark))}
       ${tools.map((tool) => published(tool, mark))}
       ${gallery ? html`<a class="ok-team-gallery" href=${gallery.href}>${gallery.label} · ${gallery.about}</a>` : nothing}

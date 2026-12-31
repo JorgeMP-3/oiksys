@@ -1,0 +1,98 @@
+// The old address, with the applications that the example company actually installed.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
+import { browsers, openOn, patient } from "../test-support/work-browser.mjs";
+
+const start = await companyWithApplications({ after }), ALL = "/next/todo/", TODAY = "**/api/citas/v1/inicio";
+const computer = browsers(["computer"])[0], phone = browsers(["phone"])[0];
+describe("Aplicaciones", { skip: computer.launch ? false : "the engine is not installed" }, () => {
+  let company, browser;
+  before(async () => { [company, browser] = await Promise.all([start(), computer.launch()]); await firstWeek(company); });
+  after(async () => { await browser?.close(); await company?.close(); });
+  const open = (title, who, size, use) => test(title, { timeout: 120_000 }, (t) => openOn(t, {
+    browser, context: size.context, origin: company.address, path: "/__entrar?quien=" + who, ready: "[data-ok-home]",
+  }, async (tools) => {
+    const { page, origin } = tools;
+    await patient(page);
+    const go = async () => { await page.goto(origin + ALL); await page.locator(".ok-applications").waitFor(); };
+    await use({ ...tools, go });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }));
+
+  open("a late calendar leaves the pieces and the connection in place, and can be retried on its own", "bea", phone, async ({ page, go }) => {
+    const seen = [], { promise, resolve } = Promise.withResolvers();
+    page.on("request", (one) => { if (new URL(one.url()).pathname.endsWith("/inicio")) seen.push(new URL(one.url()).pathname); });
+    await page.route(TODAY, async (route) => { await promise; await route.fulfill({ status: 503, json: {} }); }, { times: 1 });
+    await go();
+    try {
+      await page.getByText("Tres piezas te esperan").waitFor();
+      await page.getByText("Tus tareas aún no salen aquí").waitFor();
+      await page.getByText(/Pídele a Marta/).waitFor();
+      assert.equal(await page.locator(".ok-previews a").count(), 3);
+      assert.equal(await page.locator(".ok-visits").count(), 0);
+      assert.equal(await page.getByRole("link", { name: "Ver la conexión" }).getAttribute("href"), "/tareas/_key/");
+    } finally { resolve(); }
+    await page.locator(".ok-appointments").getByRole("button", { name: "Reintentar" }).tap();
+    await page.getByText("Dos citas hoy").waitFor();
+    assert.equal(await page.locator(".ok-visits a").count(), 2);
+    assert.deepEqual(seen.sort(), ["/api/campanas/v1/inicio", "/api/citas/v1/inicio", "/api/citas/v1/inicio", "/api/tareas/v1/inicio"]);
+    await page.getByRole("link", { name: "Ver la conexión" }).tap();
+    await page.waitForURL("**/tareas/_key/");
+  });
+
+  for (const [who, size] of [["dueno", computer], ["empleado", phone]]) {
+    open("the whole catalogue remains reachable for " + who, who, size, async ({ page, go }) => {
+      await go();
+      await page.locator(".ok-app-task").first().waitFor();
+      const names = await page.evaluate(() => JSON.parse(document.querySelector("#ok-data").textContent).catalogue.flatMap(({ items }) => items));
+      assert.equal(names.some((one) => one.id === "administration"), who === "dueno");
+      assert.equal(await page.locator('a[href="/equipo/"]').count() > 0, who === "dueno");
+      assert.equal(await page.locator(".ok-plan a[target=_blank]").getAttribute("href"), "https://plane.example.test/demo/");
+      assert.doesNotMatch(await page.locator("main").innerText(), /Conectada|Integrada|Menú completo/);
+      const account = page.locator("[data-ok-who]:visible summary");
+      for (const { id, href, out } of names) {
+        const link = page.locator(`a[href="${href}"]:visible`).first();
+        if (!await link.count()) await account.click();
+        assert.ok(await link.count(), id);
+        if (out) assert.equal(await link.getAttribute("target"), "_blank");
+        if (await page.locator("[data-ok-who][open]").count()) await page.keyboard.press("Escape");
+      }
+      if (who === "empleado") {
+        assert.equal(await page.locator(".ok-app-task").count(), 2);
+        assert.equal(await page.locator(".ok-previews").count(), 0);
+        await page.locator(".ok-app-task").first().tap();
+        await page.waitForURL(/\/tareas\//);
+      }
+    });
+  }
+
+  open("a draft survives closing, the keyboard opens the series and a double press decides once", "dueno", computer, async ({ page, writes, go }) => {
+    const layer = page.locator(".ok-layer[open]"), press = (name) => layer.getByRole("button", { name }).first();
+    const large = async () => {
+      await go();
+      await page.locator(".ok-previews a").first().waitFor();
+      await page.keyboard.press("Enter");
+      await layer.locator(".ok-layer-pics img").last().waitFor();
+    };
+    await large();
+    await press("Pedir un cambio").click();
+    await layer.locator("textarea").fill("El precio, más grande");
+    await press(/^Volver/).click();
+    await press("Seguir con tu cambio").waitFor();
+    await page.keyboard.press("Escape");
+    await layer.waitFor({ state: "detached" });
+    await large();
+    await press("Seguir con tu cambio").click();
+    assert.equal(await layer.locator("textarea").inputValue(), "El precio, más grande");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ArrowRight");
+    await layer.locator(".ok-layer-pics img").last().waitFor();
+    await press("Aprobar").dblclick();
+    await layer.locator(".ok-layer-said b", { hasText: "Aprobada" }).waitFor();
+    assert.equal(writes.filter((path) => path.startsWith("/api/campanas/")).length, 1);
+    await page.keyboard.press("Escape");
+    await layer.waitFor({ state: "detached" });
+    await page.getByText("Dos piezas te esperan").waitFor();
+  });
+});

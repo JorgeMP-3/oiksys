@@ -62,7 +62,7 @@ function task(row) {
 function plan(app, plane, answer, status, whom) {
   const notices = answer?.rows?.filter(asksToRepair) ?? [], link = notices.find((row) => ["aviso.nombrar", "aviso.conectar"].includes(row.id));
   const disconnected = link || answer?.connect !== undefined;
-  const rows = answer?.rows?.filter((row) => !asksToRepair(row)) ?? [], late = rows.filter((one) => one.urgency === "late");
+  const rows = answer?.rows?.filter((row) => !asksToRepair(row) && !row.from) ?? [], late = rows.filter((one) => one.urgency === "late");
   const heading = late.length === 1 ? I.has.late(dayOf(late[0])) : late.length ? t.late(late.length) : t.tasks(rows.length);
   const which = plane ?? app, can = link ? link.id === "aviso.conectar" : answer?.connect;
   const connect = link ? app.href + "_key/" : can ? connectHref("/auth/plane/connect") : null;
@@ -91,7 +91,7 @@ export function applicationsView({ data, campaign, calendar, tasks, plane, other
     undo: decisions.held() ? undo : null, dismiss: decisions.held() ? decisions.flush : decisions.dismiss } : {};
   const waiting = state.get(campaign), rows = waiting?.rows?.filter(visible) ?? [], visits = state.get(calendar);
   const apart = [...new Set([...(tasks ? [t.plane] : []), ...outside.map((app) => app.label)])];
-  return html`<div class="ok-applications" data-ok-all-group ?data-admin=${Boolean(admin)}>
+  return html`<div class="ok-applications ok-all-group" data-ok-all-group ?data-admin=${Boolean(admin)}>
     ${campaign ? html`<section class="ok-campaign">
       <div class="ok-campaign-words">${title(campaign, campaign.responsible && H.responsible(campaign.responsible))}${status(campaign)}
         ${waiting?.rows ? pieces(rows, open, waiting.partial) : nothing}</div>

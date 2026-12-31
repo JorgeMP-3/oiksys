@@ -28,11 +28,16 @@ for (const { name, launch, context } of browsers(["computer"])) {
             const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = document.querySelector("[data-ok-search-open]");
             const bar = Boolean(document.querySelector(".ok-topbar")) && innerWidth >= 960;
             // The bar at the top does not write the title: its pages say which one it is.
-            return { bar, title: box(document.querySelector(bar ? ".ok-topnav a" : ".ok-band-title")), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
+            // Aplicaciones uses the full width of the phone below the brand. Its name is already in the tabs.
+            const shared = bar || !document.querySelector("[data-ok-applications]");
+            return { bar, shared, title: box(document.querySelector(bar ? ".ok-topnav a" : shared ? ".ok-band-title" : ".ok-bar [aria-current]")), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
           }));
         }
         // The pages with the bar at the top are the same among them, and so are the ones with the menu at the side.
-        for (const [i, one] of seen.entries()) assert.deepEqual(one, { ...seen.find(({ bar }) => bar === one.bar), wide: 0 }, `${PAGES[i]} at ${width}`);
+        for (const [i, one] of seen.entries()) {
+          const first = seen.find(({ bar }) => bar === one.bar);
+          assert.deepEqual(one, { ...first, ...(!one.shared && { shared: false, title: one.title }), wide: 0 }, `${PAGES[i]} at ${width}`);
+        }
       }
     });
 

@@ -75,11 +75,11 @@
 .ok-app-task small[data-late] { color: var(--ok-bad); font-weight: 650; }
 .ok-app-task .ok-for-client { display: none; }
 .ok-app-more, .ok-team-gallery, .ok-app-item { display: inline-flex; align-items: center; min-height: 2.75rem; }
-.ok-team { display: grid; gap: 1.625rem; align-content: start; --around: var(--paper); }
+.ok-team { display: grid; gap: 1.625rem; align-content: start; --ok-around: var(--paper); }
 .ok-team article { display: flex; align-items: start; gap: 1.25rem; }
 .ok-team article > .ok-programs-sign { --sign: 4.75rem; }
-.ok-team article > .ok-agent { --s: 3.75rem; margin-right: 1rem; }
-.ok-team .ok-agent > .ok-face { --s: 2rem; }
+.ok-work .ok-team article > .ok-agent { --s: 3.75rem; margin-right: 1rem; }
+.ok-work .ok-team .ok-agent > .ok-face { --s: 2rem; }
 .ok-team article p { color: var(--ok-fg-2); margin-top: .375rem; line-height: 1.35; }
 .ok-team .ok-app-name + h3 { margin-top: .5rem; }
 .ok-team-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .875rem; }
@@ -101,7 +101,7 @@
   .ok-appointments { grid-area: 1/2/3/3; position: sticky; top: var(--ok-topbar-h); height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); overflow: auto; scrollbar-width: thin; }
   .ok-applications[data-admin] .ok-team { order: -1; grid-row: span 2; }
   .ok-applications[data-admin] .ok-plan { grid-row: auto; }
-  .ok-applications[data-admin] .ok-plan h2 { font-size: 1.25rem; letter-spacing: -.018em; font-weight: 740; font-stretch: normal; }
+  .ok-applications[data-admin]:has(.ok-team) .ok-plan h2 { font-size: 1.25rem; letter-spacing: -.018em; font-weight: 740; font-stretch: normal; }
 }
 @media (max-width: 85rem) {
   .ok-work[data-ok-current="all"] { --beside: 21rem; }
@@ -117,7 +117,8 @@
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
   .ok-work[data-ok-current="all"]:has(.ok-campaign, .ok-appointments) { --beside: clamp(28.75rem, 15.2vw, 33.75rem); --third: 34.5vw; --ok-topbar-me-ground: var(--paper); }
   .ok-work[data-ok-current="all"]:has(.ok-campaign):has(.ok-appointments) { --ok-topbar-cols: minmax(0, 1fr) var(--beside) var(--third); }
-  .ok-applications:has(.ok-campaign):has(.ok-appointments) { grid-template-columns: var(--ok-topbar-cols); align-items: stretch; height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); }
+  .ok-work[data-ok-current="all"]:has(.ok-campaign):has(.ok-appointments) .ok-topbar { background: var(--ok-surface); }
+  .ok-applications:has(.ok-campaign):has(.ok-appointments) { grid-template-rows: minmax(0, 1fr); grid-template-columns: var(--ok-topbar-cols); align-items: stretch; height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); }
   .ok-applications:has(.ok-campaign) .ok-appointments { grid-area: 1/2; position: static; height: auto; }
   .ok-applications:has(.ok-appointments) .ok-campaign { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 3.5rem; padding-block: 2.125rem 3.125rem; overflow: auto; scrollbar-width: thin; }
   .ok-applications:has(.ok-campaign):has(.ok-appointments) .ok-app-more-work { grid-area: 1/3; overflow: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 2.75rem; padding-block: 2.125rem 3.5rem; }
@@ -125,12 +126,12 @@
   .ok-app-name a { font-size: 1.5rem; gap: 1rem; }
   .ok-applications small { font-size: 1.125rem; }
   .ok-applications h2:not(.ok-sr) { font-size: 2.75rem; margin-top: 1.125rem; }
-  .ok-applications h3, .ok-applications[data-admin] .ok-plan h2 { font-size: 1.6875rem; }
+  .ok-applications h3, .ok-applications[data-admin]:has(.ok-team) .ok-plan h2 { font-size: 1.6875rem; }
   .ok-applications:has(.ok-appointments) .ok-campaign-words { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 0 3.5rem; }
   .ok-campaign-words > :is(.ok-app-name, h2, .ok-app-failed) { grid-column: 1/-1; }
   .ok-applications:has(.ok-appointments) .ok-campaign h2 { font-size: clamp(5rem, 3.35vw, 7.5rem); margin-top: 1.625rem; }
   .ok-campaign .ok-needed { font-size: 1.5rem; margin-top: 1.875rem; gap: 1.125rem; }
-  .ok-needed .ok-face { --s: 3.75rem; }
+  .ok-work .ok-needed .ok-face { --s: 3.75rem; }
   .ok-campaign .ok-lead-do { margin-top: 1.875rem; }
   .ok-previews { gap: 1.75rem; }
   .ok-previews a { max-width: calc(var(--r) * 51dvh); }
@@ -156,8 +157,8 @@
   .ok-applications[data-admin] .ok-team { margin: 0 0 auto; grid-template-columns: minmax(0, 1fr); }
   .ok-team article { gap: 1.75rem; font-size: 1.3125rem; }
   .ok-team article > .ok-programs-sign { --sign: 8.25rem; }
-  .ok-team article > .ok-agent { --s: 6.5rem; margin-right: 1.75rem; }
-  .ok-team .ok-agent > .ok-face { --s: 3.375rem; }
+  .ok-work .ok-team article > .ok-agent { --s: 6.5rem; margin-right: 1.75rem; }
+  .ok-work .ok-team .ok-agent > .ok-face { --s: 3.375rem; }
   .ok-other-apps { grid-template-columns: repeat(auto-fill, minmax(min(26.25rem, 100%), 1fr)); gap: 1.75rem 3rem; }
   .ok-other-apps b { font-size: 1.5rem; }
   .ok-other-apps a:not(.ok-app-item) { gap: 1.125rem; }
