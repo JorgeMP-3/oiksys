@@ -27,12 +27,12 @@ export default {
     problems: { type: "No se ha podido abrir como imagen. Prueba con un PNG o un JPG.", empty: "La imagen está vacía o es de un solo color.", heavy: "La imagen es demasiado complicada. Prueba con otra más sencilla." },
     on: { light: "En oscuro lleva un fondo blanco, porque si no sus colores no se verían.", dark: "Lleva un fondo oscuro, porque si no sus colores no se verían." } },
   words: { label: "¿Cómo llamáis a los clientes?", common: ["cliente", "paciente", "alumno", "socio", "obra", "expediente"], other: "Otra palabra", one: "Uno", many: "Varios", gender: "Se dice", m: (many) => `los ${many}`, f: (many) => `las ${many}`,
-    examples: ["Nuevo cliente", "Todos los clientes", "¿De qué cliente es?", "Ningún cliente se llama así."], missing: "Escribe la palabra, para uno y para varios.", invalid: "En minúsculas y solo con letras: paciente, obra nueva." },
+    examples: [["Nuevo cliente", "singular"], ["Todos los clientes", "plural"], ["¿De qué cliente", "singular", " es?"], ["Ningún cliente", "singular", " se llama así."]], missing: "Escribe la palabra, para uno y para varios.", invalid: "En minúsculas y solo con letras: paciente, obra nueva." },
   look: {
     title: name => `Así se ve ${name}`, entry: "Al entrar", heading: "Entra a tu espacio de trabajo", login: "Entrar",
     invitation: "Cuando entra alguien nuevo", place: name => `Ya tienes sitio en ${name}`,
     who: name => `Te ha invitado ${name}`, today: hour => `Hoy a las ${hour}`,
     start: "Entra sin contraseña", unlock: "Tu ordenador te pedirá lo mismo que cuando lo enciendes.", open: "Abrir mi cuenta",
-    bar: "Arriba, en todas las páginas", reads: "Donde sale la palabra", mail: "En el correo de una invitación", subject: name => `Ya puedes entrar en ${name}`,
+    bar: "Arriba, en todas las páginas", reads: "Donde sale la palabra", mail: "En el correo de una invitación", sender: (who, company) => `${who}, de ${company}`, subject: name => `Ya puedes entrar en ${name}`,
   },
 };
