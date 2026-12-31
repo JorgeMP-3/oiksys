@@ -28,7 +28,7 @@ export function sendingView({ sending, timeZone, close }) {
   function panel(row) {
     const state = sending.open(row.id), { kind, request } = state, href = clientPageOf(row.client?.id, PAGES.clients), about = request?.to_send.about_title;
     // The words are the ones that were read to be sent, and never those of the list.
-    return html`<article class="ok-panel is-request" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
+    return html`<article class="ok-panel is-request" data-of=${request ? row.id : nothing} aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${request ? lineOf(request.question) : row.title}</h2>
       ${request && lineOf(request.question) !== request.question.trim() ? html`<p class="ok-panel-text">${request.question}</p>` : nothing}

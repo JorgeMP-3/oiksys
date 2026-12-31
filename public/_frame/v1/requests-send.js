@@ -3,7 +3,7 @@
 //
 // While it waits it never changes, so what they have in front is what there is. Sending it is asking it by hand with its
 // identifier: the words that go are the ones that this page sends, and the same thing sent twice is sent once.
-import { SCHEMA, addressOf, halfOf, heard, lacksOf, lineOf, problemOf, readAreasOf, unread, yes } from "./requests.js";
+import { SCHEMA, addressOf, areaOf, halfOf, heard, lacksOf, lineOf, problemOf, readAreasOf, unread, yes } from "./requests.js";
 import { clean, visible } from "./typed.js";
 
 /**
@@ -100,7 +100,7 @@ export function createSending({ read, send, drafts, finished, left }) {
     inForm({ areas: { kind: "loading", list: [] } });
     try {
       const list = await readAreasOf(read, request.client.id);
-      if (mine()) inForm({ areas: { kind: "ready", list }, area: list.length === 1 ? list[0].id : list.some((one) => one.id === now.form.area) ? now.form.area : null });
+      if (mine()) inForm({ areas: { kind: "ready", list }, area: areaOf(list, now.form.area) });
     } catch (error) { if (mine()) inForm({ areas: { kind: "down", list: [] }, ...([403, 404].includes(error?.status) ? { problem: { kind: error.status === 404 ? "gone" : "denied" } } : {}) }); }
   }
   function type(changed) {
@@ -127,7 +127,7 @@ export function createSending({ read, send, drafts, finished, left }) {
     inForm({ busy: false, problem: { kind: kind === "different" ? "gone" : kind } });
     // Whether it is that they do not see that client any more, only the question says.
     if (["gone", "denied"].includes(kind)) return look();
-    if (kind === "area") { inForm({ area: null }); return areas(); }
+    if (kind === "area") { await areas(); if (isOpen(id) && now.form?.area === form.area) inForm({ area: null }); }
   }
 
   return { open, leave, look, send: submitAsIs, discard, change, areas, type, close, submit, subscribe,
