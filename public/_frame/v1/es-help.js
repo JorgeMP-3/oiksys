@@ -6,11 +6,13 @@
 // [need, step], with one need or several; with «!» before, it is for whoever does not. Nobody reads about something they, or their company, do not
 // have, and every place an answer names is there: tests/help-answers follows them one by one. `also`: other words people
 // look for it with, which it does not say.
+import { catalogue } from "./client-words.js";
+
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 // The permissions of an agent, in the guide that connects one: the button of each list gives what is missing in it, and reading the mail goes apart.
 const ALLOW = "Pulsa «Permitir» en cada cosa que quieras que lea o prepare. Hasta entonces no lee nada de tus aplicaciones. Para dar de una vez lo que falta, usa el botón que está junto a «Leer» o a «Preparar cambios».";
 
-export default {
+export default catalogue({
   title: "Ayuda", about: "Cómo se hace cada cosa, en pocos pasos.", least: (n) => `al menos ${n}`, tell: "Contar un problema",
   views: { guides: "Guías", problems: "Problemas", news: "Novedades" },
   filter: "Buscar en la ayuda", examples: "iPhone, permisos, tu agente…", only: (name) => `Solo ${name}.`, all: "Ver todo",
@@ -113,4 +115,4 @@ export default {
     grant: "Dar a leer otro", grantProject: "Dónde", grantNumber: "Número", grantCheck: "Comprobar", grantSave: "Dar a leer", grantMissing: "Escribe el número del problema.",
   },
   news: { house: "Aviso", filter: "Buscar en las novedades", noMatch: ["Ninguna novedad con esas palabras", "Prueba con otra, o con el nombre de la aplicación."], none: "Todavía no hay novedades publicadas. Saldrán aquí en cuanto las haya.", months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], unknown: ["Esa novedad ya no está", "Mira las últimas en la lista."] },
-};
+});
