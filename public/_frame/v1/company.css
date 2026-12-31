@@ -65,7 +65,7 @@
 .co-account { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0.75rem; padding: 3cqi 3.4cqi; background: var(--adm-ground); line-height: 1.35; }
 [data-ok-mode="dark"] .co-account { background: var(--ok-surface); }
 .co-account > b { max-width: 9em; font-size: 3cqi; }
-.co-logo { --co-height: clamp(2.75rem, 5cqi, 6rem); max-width: 30cqi; margin-bottom: 0.25rem; }
+.co-logo { --co-height: clamp(2.75rem, 5cqi, 6rem); width: 30cqi; margin-bottom: 0.25rem; }
 .co-logo[data-seen="light"] { margin-bottom: 0.75rem; }
 .co-enter { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: 0.375rem; padding: 0.5rem 1rem; background: var(--ok-action); color: var(--ok-on-action); font-weight: 620; }
 .co-top { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem; border: 1px solid var(--ok-line); }
