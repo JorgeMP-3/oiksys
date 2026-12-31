@@ -830,7 +830,7 @@ warns that nobody has verified the name. Then ask the agent who it is in the com
 **What the company knows of a client** is the first thing worth asking: «¿cómo paga la panadería?». The agent answers with
 [the text of the portal](contracts/oiksys-context-v1.md), who confirmed it and when, or says that nobody has. The person needs that
 client in **Clientes → Ver** and in **Lo que sabemos → Leer**. Afterwards the person sees in **Mi perfil → Tu agente** what it
-read, what it asked the applications for and what became of each change that it proposed, of which client and when, and whoever administers, in **Administración → Registro**, [everybody's](contracts/oiksys-agent-reads-v1.md). Which text it was, only
+read, what it asked the applications for and what became of each change that it proposed, of which client and when, and whoever administers, in **Administración → Registro**, [everybody's](contracts/oiksys-agent-reads-v1.md). What is of no client, as their mail, only the person sees. Which text it was, only
 the portal's database keeps:
 
 ```sh

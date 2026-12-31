@@ -3,7 +3,7 @@
 import { programName } from "./agents-model.js";
 import { row } from "./home-model.js";
 import W from "./es-work.js";
-import { JOINED } from "./typed.js";
+import { clean as typed, visible } from "./typed.js";
 import T, { kindOf, messageKind } from "./es-proposals.js";
 
 export const PROPOSALS = "/api/bff/v1/proposals";
@@ -11,7 +11,7 @@ const STATES = ["prepared", "approved", "ended"], PARTS = ["waiting", "stopping"
 const whole = (value) => Number.isSafeInteger(value) && value >= 0, moment = (value) => typeof value === "string" && !Number.isNaN(Date.parse(value));
 const words = (value) => typeof value === "string" && value.trim() !== "";
 // A character that is not seen, or that turns the line round, could make a text say something else.
-const clean = (value) => value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim(), HIDES = new RegExp(`(${JOINED.source})|[^\\P{Cc}\\n]|\\p{Cf}`, "gu"), lines = (value) => value.replace(HIDES, (_, joined) => joined ?? " ");
+const clean = (value) => value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim(), lines = (value) => visible(value.replace(/[^\P{Cc}\n]/gu, " "));
 /** A name of the program, and who it is here, for their face: `{ name, id, photo }`. */
 const whoOf = (one) => ({ name: clean(one.name), id: words(one.id) ? one.id : null, photo: words(one.photo?.src) ? one.photo : null });
 const invalid = () => { throw Object.assign(new Error("proposals_invalid"), { status: 502 }); };
@@ -119,7 +119,7 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
     if (busy.has(key)) return;
     busy.add(key); problems.delete(key); tell();
     try {
-      const { reply, message } = decision === "approve" ? list.parts[0] : {}, own = message ? "message" : reply ? "reply" : null, text = own && draft(list);
+      const { reply, message } = decision === "approve" ? list.parts[0] : {}, own = message ? "message" : reply ? "reply" : null, text = own && typed(draft(list));
       const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" ? { seen: list.seen } : {}), ...(own ? { text } : {}), ...(message && callsIn(message, text).length ? { everybody: true } : {}) }).catch(() => null), good = answer?.status === 200;
       if (good) drafts.delete(list.seen);
       if (decision === "approve") {

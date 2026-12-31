@@ -10,6 +10,7 @@ import tarfile
 import agents
 import applications
 import tools
+import way_out
 from addresses import tailnet_files, tailnet_ports
 
 INVENTORY = ".backup-v1.json"
@@ -119,7 +120,8 @@ def check_applications(root):
     for name in names:
         package = root / "applications" / name
         manifest = applications.read(root / "site/modules" / name / applications.MANIFEST)
-        require(manifest["nombre"] == name and (package / "server/index.mjs").is_file())
+        # A program with an MCP of its own is only its card: what runs is of the release.
+        require(manifest["nombre"] == name and (package / "server/index.mjs").is_file() != way_out.is_mcp(manifest))
         if manifest["datos_propios"] is not None:
             require((package / "data").is_dir())
         with (package / "credential").open("rb") as stream:

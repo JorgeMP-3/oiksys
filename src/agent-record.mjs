@@ -87,9 +87,11 @@ export function changeLines(changes, sees, client = null) {
     }
     // Of a list, only when everything in sight is for the same person.
     const to = new Set(one.parts ? parts.map(part => part.receiver_id ?? null) : [one.receiver_id]), projects = [...new Set(parts.filter(part => part.unknown).map(part => part.project ?? null))];
-    return [{ ...one, app, clients: [...clients.values()], projects, receiver_id: to.size === 1 ? [...to][0] : null, ...(one.parts && one.state === "doing" ? { state: endOf(parts), at: Math.max(one.at, ...parts.map(part => part.at ?? 0)) } : {}) }];
+    return [{ ...one, app, clients: [...clients.values()], projects, receiver_id: to.size === 1 ? [...to][0] : null, ...over(one, parts) }];
   }).sort((a, b) => b.at - a.at);
 }
+/** What became of a list that is being done, from the parts that whoever looks may know. */
+const over = (one, parts) => one.parts && one.state === "doing" ? { state: endOf(parts), at: Math.max(one.at, ...parts.map(part => part.at ?? 0)) } : {};
 function endOf(parts) {
   const sum = key => parts.reduce((all, part) => all + part[key], 0), made = sum("made");
   return parts.some(part => !part.over) ? "doing" : made === sum("things") ? "done" : made ? "partly" : sum("unknown") ? "unknown" : "refused";
@@ -101,10 +103,23 @@ function outsideOf({ app, item, projects = [] }) {
   const { outside } = INSTALLED.get(app) ?? {}, [project, id] = item?.split(".") ?? (projects.length === 1 ? projects : []);
   return outside && project ? `${outside}/projects/${project}/issues${id ? "/" + id : ""}` : null;
 }
+const cardOf = operation => INSTALLED.get(appOf(operation))?.manifest.agent_operations?.find(op => op.id + "@" + op.version === operation);
 /** What the card of the program calls it, for a page that has no words of its own for that change. */
-const purposeOf = ({ app, action }) => INSTALLED.get(app)?.manifest.agent_operations?.find(op => op.id + "@" + op.version === action)?.purpose ?? null;
-const head = row => ({ agent: { id: row.agent, program: row.program ?? "" }, app: { id: row.app, name: NAMES.get(row.app) }, clients: row.clients });
-export const askedLine = row => ({ day: row.day, ...head(row), times: row.times, last_at: iso(row.at) });
-export const changeLine = (row, day, who) => ({ id: row.id, day: day(row.at), ...head(row), change: row.action, purpose: purposeOf(row), href: outsideOf(row), ...(row.receiver_id ? { to: who(row.receiver_id) } : {}),
-  prepared_at: iso(row.prepared), yes_at: row.yes === null ? null : iso(row.yes), state: row.state, at: iso(row.at) });
+const purposeOf = operation => cardOf(operation)?.purpose ?? null;
+const head = row => ({ agent: { id: row.agent, program: row.program ?? "" }, app: { id: row.app, name: NAMES.get(row.app) } });
+export const askedLine = row => ({ day: row.day, ...head(row), clients: row.clients, times: row.times, last_at: iso(row.at) });
+export const changeLine = (row, day, who) => ({ id: row.id, day: day(row.at), ...head(row), clients: row.clients, change: row.action, purpose: purposeOf(row.action), href: outsideOf(row), ...(row.receiver_id ? { to: who(row.receiver_id) } : {}),
+  ...moments(row) });
+const moments = row => ({ prepared_at: iso(row.prepared), yes_at: row.yes === null ? null : iso(row.yes), state: row.state, at: iso(row.at) });
 export const appsIn = (asked, changes) => [...new Set([...asked.map(row => appOf(row.operation)), ...changes.map(row => appOf(row.action))])];
+
+// What is of a person and of no client: their mail, and what is theirs in a program of outside. `own` of agent-reads.mjs gives it to that person, and nobody
+// else is told that there is any. What was read, where, to whom and with which words is not kept anywhere, so it is not here either.
+/** Whether an operation is of a person, as its card says. Of a version that is not in it any more, what the application says of itself. */
+const personal = operation => { const app = INSTALLED.get(appOf(operation)); return Boolean(app) && (cardOf(operation) ? cardOf(operation).por_cliente === false : !app.perClient); };
+const last = rows => rows.sort((a, b) => b.at - a.at);
+export const personalAsked = rows => last(rows.filter(row => personal(row.operation) && row.clients === "[]").map(row => ({ ...row, app: appOf(row.operation) })));
+export const personalChanges = changes => last(changes.filter(one => personal(one.action) && one.parts?.length && one.parts.every(part => part.client_id === null))
+  .map(one => ({ ...one, app: appOf(one.action), ...over(one, one.parts) })));
+export const personalAskedLine = row => ({ day: row.day, ...head(row), read: row.operation, purpose: purposeOf(row.operation), times: row.times, last_at: iso(row.at) });
+export const personalChangeLine = (row, day) => ({ id: row.id, day: day(row.at), ...head(row), change: row.action, purpose: purposeOf(row.action), ...moments(row) });

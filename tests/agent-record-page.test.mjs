@@ -26,9 +26,11 @@ async function day(t) {
   await old(randomUUID(), [["prepared", 29], ["approved", 28.9], ["unknown", 28.8]], { client: f.cafe });
   await old(randomUUID(), [["prepared", 53], ["discarded", 52]], { action: HANDED, receiver: f.adminId, client: f.cafe });
   await f.list(randomUUID(), [["prepared", now - 54 * HOUR], ["approved", now - 53.5 * HOUR]], [[f.books, "done", Array(4).fill("done")], [f.cafe, "stopped", ["done", "done", "unknown", "none"]]]);
-  await f.read(now - 28 * HOUR, [f.books, f.cafe]); await f.read(now - 27.5 * HOUR, [f.books, f.cafe]);
-  await f.db.run("INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, 'Claude Code', $3, '[]', $4)", [f.memberId, f.mine.id, f.cafe, now - 27 * HOUR]);
-  await f.read(now - 30 * HOUR, [f.cafe], { person: f.adminId, connection: codex, program: "Codex" });
+  // At noon of yesterday, so that they are of one day at whatever hour this runs.
+  const noon = new Date(now); noon.setDate(noon.getDate() - 1); noon.setHours(12, 0, 0, 0);
+  await f.read(+noon - HOUR, [f.books, f.cafe]); await f.read(+noon - HOUR / 2, [f.books, f.cafe]);
+  await f.db.run("INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, 'Claude Code', $3, '[]', $4)", [f.memberId, f.mine.id, f.cafe, +noon]);
+  await f.read(+noon - 3 * HOUR, [f.cafe], { person: f.adminId, connection: codex, program: "Codex" });
   await f.set([grant(f.adminId, "*", "leer", "context"), grant(f.memberId, "*", "leer", "context")]);
   return { ...f, codex };
 }
@@ -150,6 +152,21 @@ test("an answer that is not understood is not that nobody has done anything, and
   for (const own of [{ times: 0 }, { clients: [] }, { last_at: "" }]) assert.equal(answer({ asked: { total: 1, lines: [asked(own)] } }).kind, "down", JSON.stringify(own));
   assert.equal(answer({ asked: null }).kind, "down");
   assert.equal(answer({ changes: { total: 1, lines: [proposed({ href: "javascript:alert(1)" })] } }).changes.lines[0].href, null);
+});
+
+test("what is only of the person goes with the rest by its day, and one that is not understood is not that there is nothing", () => {
+  const app = { id: "canales", name: "Canales" }, read = (own = {}) => ({ day: "2026-12-30", agent: { id: "a", program: "Codex" }, app, read: "canales.channel@1", purpose: "Leer un canal", times: 2, last_at: "2026-12-30T09:00:00.000Z", ...own });
+  const sent = (own = {}) => ({ id: "m", day: "2026-12-30", agent: { id: "a", program: "Codex" }, app, change: "canales.say@1", purpose: null, prepared_at: AT, yes_at: AT, state: "unknown", at: "2026-12-30T09:00:00.000Z", ...own });
+  const own = (asks = [read()], sends = [sent()], more = {}) => answer({ personal: { asked: { total: asks.length, lines: asks, ...more }, changes: { total: sends.length, lines: sends } } }), all = own();
+  assert.deepEqual([all.asked.total, all.changes.total, all.changes.lines.map((one) => [one.id, one.personal])], [2, 2, [["m", true], ["c", undefined]]]);
+  assert.deepEqual(all.changes.lines[0].clients, [{ id: "app canales", name: "Canales", program: "canales", things: 1, made: 0, unknown: 1 }]);
+  assert.equal(doubtOf(all.changes.lines, Date.parse(AT)).one.id, "m");
+  const [cell, other] = consulted(own([read(), read({ read: "canales.people@1", times: 1 })])).rows[0].days.get("2026-12-30");
+  assert.deepEqual([cell.client.name, cell.parts.map((one) => [one.purpose, one.times]), other.client.name], ["Canales", [["Leer un canal", 2], ["Leer un canal", 1]], "La oficina"]);
+  for (const wrong of [own([read({ read: 1 })]), own([read({ times: 0 })]), own([], [sent({ state: "partly" })]), own([], [sent({ app: {} })]), answer({ personal: null }), answer({ personal: { asked: null } })]) assert.equal(wrong.kind, "down");
+  // Where one list is cut the other one ends too.
+  const cut = own([read({ last_at: "2026-12-30T07:00:00.000Z" }), read({ day: "2026-12-29", last_at: "2026-12-29T07:00:00.000Z" })], [], { total: 300 });
+  assert.deepEqual([cut.asked.total, cut.asked.lines.length, own([read({ last_at: "2026-12-30T09:00:00.000Z" })], [], { total: 300 }).asked.lines.length], [301, 3, 1]);
 });
 
 test("who answered and what became of it are said apart, and what is not known is said", () => {

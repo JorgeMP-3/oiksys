@@ -324,7 +324,7 @@ It is read once from beginning to end, and **only what is known is written again
 | Paragraphs, headings, lists, boxes, quotations, code, bold and the like, tables, without their attributes | Colours, sizes and every other attribute |
 | A link with `http` or `https` to another machine | Any other link: its text stays |
 | A mention of somebody who is in the other project | Any other mention, images, files and embedded tasks or pages |
-| Each character that is seen, in the text, the title and the steps | The ones that are not seen, or that turn the line round: U+200B, U+202E |
+| Each character that is seen, in the text, the title and the steps | The ones that are not seen, or that turn the line round: U+200B, U+202E, a variation selector that is of no emoji. Several spaces are one, as they are drawn, but not inside `pre` |
 | A word of the text | A word that has the name of the machine of this Plane, with or without `https`, coded or with other capitals, `<workspace>/projects` and the like, or an identifier like the ones of its projects and tasks: «…» |
 
 

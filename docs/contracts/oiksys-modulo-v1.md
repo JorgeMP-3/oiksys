@@ -160,7 +160,7 @@ and `dueno` as above, and:
 | `interfaz` | yes | `{"menu"}`: whether it has a page. With `false` it is only an API. The drawing of its entry [is not of this file](installation-vocabulary.md#directory-and-application-icons) |
 
 - **No text of a package has characters that are not seen or that change what is read,** because whoever installs reads them in a terminal
-  before saying yes: control and format characters, separators of lines and paragraphs, and U+E0000 to U+E0FFF. `review-app`, `add-app`
+  before saying yes: control and format characters, separators of lines and paragraphs, U+E0000 to U+E0FFF, and the others that no screen draws, as U+034F, U+115F or a variation selector (U+FE00 to U+FE0F) that is not one alone after its emoji. `review-app`, `add-app`
   and `update-app` refuse them. An application that was installed before with some of them is still read and goes on
   working, but it cannot be updated with a package that has them.
 - `capacidades`, `permisos` and `publicacion` only inform: they register nothing and give nothing.
@@ -218,6 +218,10 @@ The standalone server reserves the page path `/source/` for the release archive.
   `/data` directory. Put the application's own database there. Each application implements its declared retention.
   The container has 256 MiB of memory, half a CPU and at most 64 processes or threads. The default installation
   shares disk space with PostgreSQL without a per-application quota.
+- **Told to end, it finishes what it has in hand and ends** ([`ending.mjs`](../../deploy/server/ending.mjs), which the installer loads
+  before it, so a package needs nothing for it). It gets no more requests, the ones under way are answered, and the process ends when
+  nothing holds it. A timer that repeats does: write `setInterval(…).unref()`, or every closing waits for it. After ten seconds it is
+  stopped wherever it is, so save in one transaction and answer after it. Its way out ends after it.
 - `TZ` is the time zone of the company (`installation.timeZone`): today, on the server, is its day.
 - `OIKSYS_APPLICATION` is the audience and `OIKSYS_ORIGIN` the issuer. Verify the
   [signed pass](oiksys-identity-v1.md#the-pass) with the public JWK in `/run/identity.jwk`.

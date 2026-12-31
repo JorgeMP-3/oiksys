@@ -57,6 +57,9 @@
 .ok-rec td > button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ok-accent); }
 .ok-rec td time { color: var(--ok-fg-2); font: 600 0.8125rem / 1.2 var(--ok-font-num); letter-spacing: -0.03em; }
 .ok-work .ok-rec td .ok-logo { --s: 2.125rem; }
+/* What is only of the person who looks: the drawing of its program, and never the ground of a client. */
+.ok-work .ok-rec .ok-rec-app { display: grid; place-items: center; border: 2px solid var(--ok-line); background: var(--ok-surface); color: var(--ok-accent); }
+.ok-work .ok-rec-app .ok-ic { width: 62%; height: 62%; }
 .ok-rec-said { min-height: 2.8em; margin-top: 0.875rem; }
 
 /* ── What they asked to change: who said yes apart from whether it was done ─ */

@@ -104,7 +104,7 @@ with `singular`, `plural` and `gender` from the live portal settings. Use it for
 ### Of a person and of no client
 
 A mailbox is of its person. Its read needs the application's `leer` and not `clientes · leer`, its items have no `client`, `/me` gives an empty
-`clientes` and also `input: {who}`, what the person asked, and `oiksys_app_reads` records an empty list of clients. Everything else is the same: the
+`clientes` and also `input: {who}`, what the person asked, and `oiksys_app_reads` records an empty list of clients: [only its person](oiksys-agent-reads-v1.md#what-is-only-of-its-person) finds that line. Everything else is the same: the
 grant, the pass of the live call, the checks before delivery and the company switch. Only an application with [`servidor.correo`](oiksys-mail-v1.md#1-what-is-declared-and-accepted)
 may also answer `not_connected`, `reconnect`, `not_allowed`, `registration_expired`, `try_later`, `needs_confirmation` or `unreachable`, always without items.
 A program with an MCP has [a list of its own](oiksys-outside-mcp-v1.md#5-what-an-agent-gets), and `/me` gives it `input: {where}`.

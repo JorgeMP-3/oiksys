@@ -172,6 +172,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.deepEqual([await where.count(), await panel(olga.page).getByRole("radio", { checked: true }).count()], [3, 0]);
     await button(panel(olga.page), "Aprobar").click();
     await panel(olga.page).getByText("Elige dónde va.").waitFor();
+    // What there is to choose comes to sight, and nothing of it is chosen.
+    assert.deepEqual([await where.first().evaluate((it) => { const { left, top, width, height } = it.getBoundingClientRect(); return it.closest("fieldset").contains(document.elementFromPoint(left + width / 2, top + height / 2)); }), await panel(olga.page).getByRole("radio", { checked: true }).count()], [true, 0]);
     await panel(olga.page).getByRole("radio", { name: /En lugar de «Cómo paga»\s*Ahora dice: A 30 días\./ }).check();
     // Somebody else writes meanwhile: it is read again before anything is approved.
     assert.equal((await olga.api(`${at}/${crypto.randomUUID()}`, "PUT", { version: 0, title: "Horario", text: "Cierra en agosto." })).status, 200);
@@ -326,7 +328,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const approve = button(panel(desk), "Aprobar"), where = panel(desk).getByRole("radio", { name: "Como un texto más" });
     await approve.waitFor();
     await calm(desk);
-    if (touch) await desk.evaluate((by) => scrollBy(0, by), (await middle(approve))[1] - (context.viewport.height - 36)); else await approve.scrollIntoViewIfNeeded();
+    if (touch) await desk.evaluate((by) => scrollBy(0, by), (await middle(approve))[1] - (context.viewport.height - 36)); else await where.evaluate((it) => it.scrollIntoView({ block: "center" }));
     const last = await middle(approve);
     if (touch) assert.ok(Math.abs(last[1] - (context.viewport.height - 36)) < 8, `«Aprobar» is at ${last[1]}`);
     await desk.evaluate(() => { globalThis.samePage = true; });
@@ -436,6 +438,11 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     for (const [from, to] of [[20, 12], [12, 9]]) {
       await put(lines(from, "Antes"));
       await opens(desk, QUESTION);
+      // On a computer the yes is in sight before anything is moved, however long the answer is.
+      if (wide && from === 20) for (const [width, height] of [[1440, 900], [1280, 720], [context.viewport.width, context.viewport.height]]) {
+        await desk.setViewportSize({ width, height });
+        assert.equal(await approve.evaluate((it) => { const { left, right, top, bottom } = it.getBoundingClientRect(); return scrollY === 0 && top > 0 && bottom <= innerHeight && [top + 2, bottom - 2].every((y) => it.contains(document.elementFromPoint((left + right) / 2, y))); }), true, `${width} × ${height}`);
+      }
       await panel(desk).getByRole("radio", { name: "Como un texto más" }).check();
       await approve.evaluate((it) => it.scrollIntoView({ block: "end" }));
       await calm(desk);

@@ -96,7 +96,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `GET /api/bff/v1/people/{person}/photo/{id}.png` | **Team**, and only while the person of the photo is of the team too | `photos` |
 | `GET /api/bff/v1/context-changes` | **Own data**, for the team: the texts that this person wrote and somebody else changed, only of the clients where they have the two permissions of the row above now | `context` |
 | `GET /api/bff/v1/context-unconfirmed` | **Team**: the texts that nobody has confirmed as they are now, only of the clients where they have the two permissions to read and `context · confirmar` now | `context` |
-| `GET /api/bff/v1/agent-reads` | **Own data**: what one's own agents have read, asked for and proposed, only of the clients that the person may read now, in the context or in each application | `agent-reads` |
+| `GET /api/bff/v1/agent-reads` | **Own data**: what one's own agents have read, asked for and proposed, only of the clients that the person may read now, in the context or in each application, and what is of the person and of no client | `agent-reads` |
 | `GET /api/admin/agent-reads` | **Whoever administers**: what everybody's agents have read, asked for and proposed, only of the clients that they may read now, in the context or in each application | `agent-reads` |
 | `GET /api/bff/v1/handed-in` | **Team**: what was returned to them; what has arrived, only for whoever administers | `handed-in` |
 | `GET /api/bff/v1/handed-in/{digest}/{person}/{capability}` | **Only whoever administers**, and it answers nothing real: the invented reads of a trial as an invented person | `handed-in` |

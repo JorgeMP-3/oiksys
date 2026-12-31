@@ -38,7 +38,7 @@
 .ok-changes-tick .ok-ic { width: 1.375rem; height: 1.375rem; }
 
 /* The text of the piece, whole, and what is not the same for another client as what is seen first in it. */
-.ok-changes-text { margin: 0; padding-top: 0.875rem; border-top: 1px solid var(--ok-line); font-size: 1rem; line-height: 1.42; white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty; }
+.ok-changes-text { margin: 0; padding-top: 0.875rem; border-top: 1px solid var(--ok-line); font-size: 1rem; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
 .ok-changes-text .ok-apart { font-size: 1.25em; font-weight: 800; letter-spacing: -0.02em; text-underline-offset: 0.16em; }
 .ok-changes-left { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.875rem; padding-top: 0.75rem; color: var(--ok-fg-2); font-size: 1rem; line-height: 1.35; }
 .ok-changes-left h4 { margin: 0; color: var(--ok-fg); font: 700 1rem / 1.35 var(--ok-font); }
