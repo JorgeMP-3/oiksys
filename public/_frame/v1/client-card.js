@@ -13,7 +13,7 @@ const yes = (answer) => answer?.status >= 200 && answer.status < 300;
 /** The card as its block has it. An answer of another shape could not be read: it is not an empty card. */
 export function cardOf(body, client) {
   if (body?.schema_version !== SCHEMA || body.client?.id !== client || !body.card || !Array.isArray(body.contacts)) throw Object.assign(new Error("card_invalid"), { status: 502, code: "card_invalid" });
-  return { kind: "ready", card: body.card, contacts: body.contacts, writes: body.may_write === true };
+  return { kind: "ready", card: body.card, contacts: body.contacts, writes: body.may_write === true, ...(body.blocks ? { blocks: body.blocks } : {}) };
 }
 export const readCard = async (read, client) => cardOf(await read(`${base(client)}/card`), client);
 

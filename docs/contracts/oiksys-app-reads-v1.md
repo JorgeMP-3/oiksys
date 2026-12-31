@@ -45,7 +45,8 @@ An installation application's optional `agent_operations` contains at most 16 cl
 
 - `id` starts with the application's name and a dot. Together with a positive string `version` it is unique.
   `dueno` is the same application. `tipo` is `lectura` (with `accion` it is [a change that an agent prepares](oiksys-proposals-v1.md#1-the-card), with `busqueda`, [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares), and with `inicio`, [what an agent reads in Inicio](oiksys-agent-home-v1.md#what-an-application-declares)), `purpose` is a short plain description for the person.
-  `por_cliente` is the one of the application's permissions and `datos_personales` is boolean. With `false` it is a read [of a person and of no client](#of-a-person-and-of-no-client). `permisos` names exactly the owner's declared `leer` action.
+  `por_cliente` follows the application's permissions and `datos_personales` is boolean. The exception is [`mail.recent@1`](oiksys-mail-v1.md#the-last-messages-with-a-client), a personal read restricted to one client with its own grant.
+  With `por_cliente: false` it is a read [of a person and of no client](#of-a-person-and-of-no-client). `permisos` names exactly the owner's declared `leer` action.
 - `method` is GET. The fixed `path` belongs to the application's API. The portal selects its installed gateway.
   `input` is empty or requires one string of at most 200 characters: `client`, or `who` in a read of no client. The one of the mail may have `who` and `since`, a `choice` of `today`, `yesterday` and `week`, each with `optional` and its `help`: [one of them at least](oiksys-mail-v1.md#4-reading-by-imap) is asked for. In a [program with an MCP](oiksys-outside-mcp-v1.md#1-the-card) it is always `where`, with its `help`. No other input is accepted.
 - `output` bounds `maxItems` to 1–200 and lists admitted `statuses` including `complete`.

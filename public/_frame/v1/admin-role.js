@@ -2,7 +2,7 @@
 import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { face } from "./faces.js";
-import { LIST, limitOf, ownsList, permissionLines, reasons, same, levelOf } from "./admin-model.js";
+import { LIST, clientCount, limitOf, ownsList, permissionLines, reasons, same, levelOf } from "./admin-model.js";
 import { button, problemLine } from "./work-controls.js";
 import { problemWords } from "./admin-more.js";
 import { permitSwitches } from "./admin-permit-switches.js";
@@ -93,7 +93,7 @@ export function roleDetail({ admin, main, leads, looks, lacks, onlyOwner, sectio
       return html`${text}${["empty", "outside"].includes(limit.kind) ? html`<small>${limited(limit)}</small>` : nothing}`;
     };
     const list = thing.id === LIST && active.length && has.clients === "ready", all = active[0]?.value;
-    const count = list ? clients.filter(item => all === "*" || all.includes(item.id)).length : null;
+    const count = list ? clientCount(clients, all) : null;
     const summary = !active.length ? R.closed : list ? R.seeClients(count, all === "*")
       : groups.length === 1 ? verbs(active) : groups.map(group => html`<span>${verbs(group)} · ${scope(group)}</span>`);
     const toggle = () => { editing = open ? null : thing.id; retained.add(thing.id); redraw(); };

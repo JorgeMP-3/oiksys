@@ -257,7 +257,10 @@ function operation(m, op, keys) {
   check(!keys.has(key), at + ".id");
   keys.add(key);
   // A personal change is a reply to one letter or a new letter in a personal mailbox, what a person writes in a program with an MCP, or to somebody of the company by its bot.
-  check(plain(op.purpose, 160) && op.por_cliente === m.acceso.por_cliente && (op.por_cliente || ["lectura", "inicio"].includes(op.tipo) || m.servidor.mcp || m.servidor.bot || ["mail.reply@1", "mail.write@1"].includes(key) && m.servidor.correo) && typeof op.datos_personales === "boolean", at);
+  // The mailbox is personal. Its recent exchange with one client additionally needs access to that client.
+  const recent = key === "mail.recent@1";
+  if (recent) check(m.servidor.correo && op.tipo === "lectura" && op.datos_personales && op.path === m.interfaz.cliente && op.input?.client, at);
+  check(plain(op.purpose, 160) && op.por_cliente === (recent || m.acceso.por_cliente) && (op.por_cliente || ["lectura", "inicio"].includes(op.tipo) || m.servidor.mcp || m.servidor.bot || ["mail.reply@1", "mail.write@1"].includes(key) && m.servidor.correo) && typeof op.datos_personales === "boolean", at);
   check(Object.hasOwn(m.acceso.acciones, "leer") && Array.isArray(op.permisos) && op.permisos.length === 1, at + ".permisos");
   return key;
 }
@@ -480,7 +483,7 @@ export function application(m) {
   fields(ui, "interfaz", ["menu"], ["inicio", "cliente", "busqueda"]);
   check(typeof ui.menu === "boolean", "interfaz.menu");
   if ("inicio" in ui) check(endpoint(ui.inicio), "interfaz.inicio");
-  if ("cliente" in ui) check(m.acceso.por_cliente && endpoint(ui.cliente), "interfaz.cliente");
+  if ("cliente" in ui) check((m.acceso.por_cliente || m.nombre === "mail" && server.correo && m.agent_operations?.some(op => op.id === "mail.recent" && op.version === "1")) && endpoint(ui.cliente), "interfaz.cliente");
   if ("busqueda" in ui) check(unique(ui.busqueda, a => actions.includes(a)), "interfaz.busqueda");
   return { id: m.nombre, label: m.titulo, path, page: ui.menu, perClient: m.acceso.por_cliente,
     actions, labels, health: server.salud, protected: server.protegida, timeout: server.timeout_s, wayOut: server.salida ?? null, mail: server.correo ?? null, mcp: server.mcp ?? null, bot: server.bot ?? null,

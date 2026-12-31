@@ -194,8 +194,8 @@
 .ok-work .ok-programs-sign.is-all { background: var(--ok-surface-2); color: var(--ok-fg); }
 .ok-programs b { display: block; font-size: 1rem; font-weight: 660; }
 .ok-programs small { display: -webkit-box; overflow-wrap: anywhere; margin-top: 0.125rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-/* An address is not cut in the middle of a word. */
-.ok-programs small[data-address] { display: block; text-overflow: ellipsis; white-space: nowrap; }
+/* The first letter of what has no mark. */
+.ok-programs .ok-programs-sign { font: 760 1.375rem / 1 var(--ok-font-head); }
 
 /* ── A computer ─────────────────────────────────────────────────────────── */
 @media (min-width: 60rem) {

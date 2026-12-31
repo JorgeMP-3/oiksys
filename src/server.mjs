@@ -1,4 +1,4 @@
-import { programs, personalPrograms, teamLinks, handleDepartures } from "./departures.mjs";
+import { programs, personalPrograms, teamLinks, handleDepartures, leavingQuery } from "./departures.mjs";
 import { personCache } from "./person-cache.mjs";
 import { homeTiming, homeTimingRoute } from "./home-timing.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -35,6 +35,7 @@ import { Membership } from "./membership.mjs";
 import { sectionParams } from "./sections.mjs";
 import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.mjs";
 import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
+import { mailContacts } from './mail-reply.mjs';
 import { CONFIGURED, publicRoles } from "./installation-roles.mjs";
 import { IDENTITY_MODULES, CLIENT_MODULES, INSTALLED } from './modules.mjs';
 import { connect, ready } from "./db.mjs";
@@ -52,6 +53,7 @@ import { availableCapabilities, packagedCatalogue, readCatalogue } from "./capab
 import { myPermissions } from "./my-permissions.mjs";
 import { myName, myTeam } from "./my-team.mjs";
 import { myPieces } from "./my-pieces.mjs";
+import { myArrival } from "./my-arrival.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
 import { AgentHome } from "./agent-home.mjs";
@@ -64,6 +66,7 @@ import { Proposals, createListService, createMailGoneService, handleList, listRo
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { CARD_BODY, ClientCards, cardRoute, handleCard } from "./client-card.mjs";
+import { messageBlocks } from "./client-messages.mjs";
 import { PHOTO_BODY, handlePhoto, photoRoute, photosOf } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { Unsent, handleUnsent, unsentRoute } from "./unsent.mjs";
@@ -264,7 +267,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // A list of changes of any program that declares them (oiksys.proposals.v1).
   const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold, requests }) : null;
   // What each person has written in Inicio and not sent (oiksys.unsent.v1). No service of an agent has it.
-  const unsent = new Unsent({ requests, changes });
+  const unsentWords = new Unsent({ requests, changes });
   const listService = createListService({ store: changes, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const mailGoneService = createMailGoneService({ store: changes, services: config.permissions?.services ?? null,
@@ -750,6 +753,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     applicationAllowed: (app, userId) => permissions.snapshot(async tx => {
       const person = await permissions.person(userId, tx);
       return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
+    }),
+    clientMail: (person, client) => permissions.snapshot(async tx => {
+      if (!(await permissions.check(person, "mail", "leer", null, tx)).permitido
+          || !(await permissions.check(person, "clientes", "leer", client, tx)).permitido) return null;
+      const [user] = await tx.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [person]);
+      return { agents_generation: user.agents_generation, contacts: await mailContacts(tx, client) };
     }),
     clientsPanel: config.clientsPanel ?? '0', panelClients: (...args) => permissions.identityClients(...args),
     personalTokenActive: activeToken, appReads, changes,
@@ -1507,7 +1516,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : unsentRoute(path) ? [handleUnsent, unsent] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : [handleContext, context];
+            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : unsentRoute(path) ? [handleUnsent, unsentWords] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : [handleContext, context];
             const result = await handle(store, { path, search: url.search, method: req.method, identity, personId: () => ownId(session), body: () => requestBody(req),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) });
             if (store === requests && result.request && req.method === "GET") await notices?.opened(identity.id, result.request);
@@ -1525,6 +1534,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             const [handle, store, most] = cardRoute(path) ? [handleCard, cards, CARD_BODY] : [handlePhoto, { db, permissions, now }, PHOTO_BODY];
             const result = await handle(store, { path, search: url.search, method: req.method, identity, planeKnown: session.planeIdentity === true, body: () => requestBody(req, most),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) });
+            if (result.contacts && identityHandler) {
+              const blocks = await messageBlocks(result, identity.id, permissions, app => identityHandler.issueForConnection(req, res, session, app), fetchImpl);
+              if (blocks.length) result.blocks = blocks;
+            }
             if (!result.image) return json(res, 200, result);
             return res.writeHead(200, { "content-type": "image/png", "content-security-policy": "default-src 'none'; sandbox", "cross-origin-resource-policy": "same-origin" }).end(result.image);
           } catch (error) {
@@ -1600,6 +1613,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           let result;
           try { result = await myClients(permissions, identity, session.planeIdentity === true); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
+        // Who invited this person and who gave them their clients, only to themselves (docs/contracts/oiksys-bff-my-arrival-v1.md).
+        if (path === "/api/bff/v1/my-arrival") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          let result;
+          try { result = await myArrival({ permissions, membership, roles, now }, identity, session.planeIdentity === true); } catch { throw new OAuthError(503, "unavailable"); }
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }
@@ -1705,8 +1728,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (path === "/api/admin/departures") {
           if (identity.is_guest !== false || !identity.can_manage_roles) throw new OAuthError(403, "forbidden");
           if (!["GET", "POST"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
-          if (url.search) throw new OAuthError(400, "invalid_request");
-          const result = await handleDepartures({ db, permissions, actor: identity.id, now, fetchImpl,
+          const asked = req.method === "GET" ? leavingQuery(url.search) : url.search ? null : {};
+          if (!asked) throw new OAuthError(400, "invalid_request");
+          const result = await handleDepartures({ db, permissions, actor: identity.id, now, fetchImpl, ...asked,
             input: req.method === "GET" ? undefined : await requestBody(req, 4096),
             authorized: tx => currentActor(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))),
             issue: target => identityHandler.issueForMembership(req, res, session, target) });
