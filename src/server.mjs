@@ -310,14 +310,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const toolConnection = handedIn && collector.connection ? new ToolConnection({ db, collector, index: () => handedIn.index(), flows: store, origin: PUBLIC_ORIGIN, now }) : null;
   // The published tools this person can use now (level and panel permission); a tool probe session sees only its tool.
   // The internal view order needs stable IDs. Public tools omit them. Shared by the shell menu and bff.my-tools@1.
-  const usableTools = async (identity, session, includeId = false, tx) => {
+  const usableTools = async (identity, session, { includeId = false, catalogue = false, tx } = {}) => {
     const tools = (await publishedTools.published(tx)).filter(m => session.tokens.provider !== "sonda" || m.id === session.tokens.toolId);
     if (!tools.length) return [];
     const grants = toolPermissionOverride ? null : await permissions.allowedTools(identity.id, tx);
     const permission = (id, tool) => grants ? grants.has(tool) : toolPermissionOverride(id, tool, tx);
     const allowed = await Promise.all(tools.map(m => mayUse(identity, m, permission)));
     return tools.filter((_, i) => allowed[i]).map(m => ({
-      ...(includeId ? { id: m.id } : {}), nombre: m.nombre, titulo: m.titulo, descripcion: m.descripcion, ruta: m.ruta,
+      ...(includeId || catalogue ? { id: m.id } : {}), ...(catalogue && { responsible: m.responsible }),
+      nombre: m.nombre, titulo: m.titulo, descripcion: m.descripcion, ruta: m.ruta,
     }));
   };
   // The capabilities that the box attends come from the same snapshot of the catalogue as /api/capacidades/v1.
@@ -822,17 +823,18 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const panel = config.clientsPanel === "1", granted = panel || INSTALLED.size ? await permissions.readableModules(user.id).catch(() => new Set()) : new Set();
     const readable = panel ? granted : new Set([...user.projects?.length ? CLIENT_MODULES.filter(id => !INSTALLED.has(id)) : [], ...[...granted].filter(id => INSTALLED.has(id))]);
     // An application of a manifest is seen with its own grant, as its pages ask (applicationAllowed). It never uses Plane.
-    const applications = !INSTALLED.size ? new Set() : await permissions.snapshot(async tx => {
+    const grants = !INSTALLED.size ? {} : await permissions.snapshot(async tx => {
       const person = await permissions.person(user.id, tx);
-      return new Set(person?.member_type === "team" ? Object.keys(person.permisos) : []);
-    }).catch(() => new Set());
+      return person?.member_type === "team" ? person.permisos : {};
+    }).catch(() => ({}));
+    const applications = new Set(Object.keys(grants));
     const own = await preferences(
-      () => publishedTools ? usableTools(user, { tokens: {} }, true) : [],
+      () => publishedTools ? usableTools(user, { tokens: {} }, { catalogue: true }) : [],
       () => useViews ? views.menuOrder(user) : undefined,
       () => teamLinks(db), undefined,
       async () => (await photosOf(db, [user.id])).get(user.id) ?? null);
     return personMenu({ matrix, user, see: id => roles.canSee(user, id, levels), readable, applications,
-      connected: plane_connected, workspace: config.workspace, search,
+      connected: plane_connected, workspace: config.workspace, search, teamTasks: grants["plane-tasks"]?.leer === "*",
       events: config.events, gallery: Boolean(publishedTools), changes: Boolean(changes), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
   }
   const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
@@ -2101,7 +2103,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           const toolsFor = async (person, tx) => {
             if (!publishedTools) return [];
             if (tx) await publishedTools.registry.lock(tx);
-            return (await usableTools(person, session, true, tx)).map(m => ({ id: m.id, title: m.titulo, path: m.ruta }));
+            return (await usableTools(person, session, { includeId: true, tx })).map(m => ({ id: m.id, title: m.titulo, path: m.ruta }));
           };
           const tools = req.method === "GET" ? await toolsFor(identity) : toolsFor;
           const authorized = tx => currentPerson(tx, roles, identity, session.id, now(),
@@ -2138,7 +2140,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (!publishedTools) throw new OAuthError(404, "not_found");
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
-          const allowed = await usableTools(identity, session, true);
+          const allowed = await usableTools(identity, session, { includeId: true });
           const editable = new Set(handedIn && identity.is_guest === false && session.tokens.provider !== "sonda" && allowed.length
             ? (await db.query("SELECT DISTINCT tool_id FROM tool_bundles WHERE tool_id = ANY($1) AND source_commit IS NOT NULL", [allowed.map(tool => tool.id)])).map(row => row.tool_id) : []);
           const body = JSON.stringify({ schema_version: "oiksys-herramientas.menu.v1", herramientas: allowed.map(({ id, ...tool }) =>

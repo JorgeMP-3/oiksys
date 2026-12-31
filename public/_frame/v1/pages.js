@@ -11,7 +11,7 @@ export default { home: "/next/", noticias: "/next/noticias/", guias: "/next/guia
   incidencias: "/next/incidencias/",
   // Client list or individual client page with ?cliente=<id>.
   clients: "/next/clientes/",
-  // Everything the person may open, by groups.
+  // Aplicaciones keeps the address of the full menu.
   all: "/next/todo/",
   // The viewer's available tools and instructions for making a tool.
   tools: "/next/herramientas/",
