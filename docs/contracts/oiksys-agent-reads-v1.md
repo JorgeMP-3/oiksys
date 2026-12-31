@@ -5,6 +5,8 @@ Three lists, of which client, which agent and when: what it **read** of a client
 own agents did, in Mi perfil, and whoever administers has everybody's, in the record of Administración. Both are only for a person with a session of
 the portal: no agent and no service gets them.
 
+[What is only of its person](#what-is-only-of-its-person) (`personal`), their mail and their conversations in a program of outside, goes apart, and only that person has it.
+
 Nothing is written for this. Each answer to an agent already leaves its line in the same transaction, or is not given.
 
 ## What it read of a client
@@ -58,11 +60,30 @@ One line for each change, that is [a list with one yes](oiksys-proposals-v1.md).
 - `to`: to whom a task was going to be handed over. Only that change has it and, of a list, when everything in sight is for the same person.
 - The reason of a refusal is in the logs, and not here.
 
+## What is only of its person
+
+An operation whose card says `por_cliente: false` is of a person and of no client: [the mail](oiksys-mail-v1.md), and any
+[program of outside](oiksys-outside-mcp-v1.md). `personal` has it, in two lists, for the person whose agent it was:
+
+- **`asked`:** one line for each day, agent and read. `read` is the identifier with its version, and `purpose`, what the card calls it. It says that the
+  agent asked for it, and not that it was given something: when the account was not connected, or there was no such channel, the line is the same.
+- **`changes`:** one line for each reply or message that the agent prepared, with [the same states](#the-changes-that-it-proposed) but `partly`, because it is one
+  thing. `done` is that it left, `refused` that it did not, and `unknown` that **nobody knows whether it left.**
+
+**Whoever administers has none of it:** neither a line, nor a number, nor that there is more. In their answer `personal` is not there, not even empty,
+the hour of an agent is the one of what is of a client, and an agent that only did personal things is not among `agents`.
+
+- **Never what was read, nor the words, nor where or for whom.** That is not in the logs, so nobody can be told either.
+- **It asks for no permission of today:** it already happened, and it is theirs. It stays when the agent is disconnected and when the program is taken away from the person.
+  An application that is not installed gives nothing, as in the rest.
+- **With `?client=` both lists are empty.** With `?agent=` they have only that agent.
+- **A new program needs no code here:** its name and its `purpose` are the ones of its card.
+
 ## Who has what
 
 | Route | Who | What it gives |
 |---|---|---|
-| `GET /api/bff/v1/agent-reads` | The team | What their own agents did |
+| `GET /api/bff/v1/agent-reads` | The team | What their own agents did, and `personal` |
 | `GET /api/admin/agent-reads` | Whoever administers | What everybody's did, their own too, with the name of each person |
 
 - **Only of a client whose texts that person may read now,** by [the same function](oiksys-context-v1.md#who-may) as the page and the
@@ -74,8 +95,7 @@ One line for each change, that is [a list with one yes](oiksys-proposals-v1.md).
 - **Whether somebody administers is asked again in that same transaction.** Whoever stops while the answer is prepared gets 403.
 - **What is left out is not counted or named.** Whoever administers reads on the page that only the clients they can see are there.
   An owner has no permission to read until somebody gives it, and until then has no lines.
-- **What has no client is not here:** the letters that an agent read in the mailbox of its person, and [the reply](oiksys-proposals-v1.md#a-personal-reply)
-  that it prepared. They belong to that person alone, who has the reply in Inicio.
+- **What has no client is not in `lines`, `asked` or `changes`,** for anybody. It is in [`personal`](#what-is-only-of-its-person), for its person alone.
 - **An agent that was disconnected, or whose person left, stays,** with its name.
 
 ## The answer
@@ -98,6 +118,14 @@ One line for each change, that is [a list with one yes](oiksys-proposals-v1.md).
    "change": "plane-tasks.finish@1", "purpose": "Preparar el cierre de una tarea para que yo lo apruebe", "href": "https://plane.example.test/…",
    "prepared_at": "2026-12-30T08:21:00.000Z", "yes_at": "2026-12-30T08:22:00.000Z", "state": "done", "at": "2026-12-30T08:22:01.000Z",
    "person": {"id": "<uuid>", "display_name": "Bea Ejemplo"}}]},
+ "personal": {
+  "asked": {"total": 1, "lines": [
+   {"day": "2026-12-30", "agent": {"id": "<uuid>", "program": "Claude Code"}, "app": {"id": "mail", "name": "Buzón"},
+    "read": "mail.written-by@1", "purpose": "Leer en tu correo lo que te ha escrito alguien en los últimos 90 días", "times": 2, "last_at": "2026-12-30T08:23:00.000Z"}]},
+  "changes": {"total": 1, "lines": [
+   {"id": "<uuid>", "day": "2026-12-30", "agent": {"id": "<uuid>", "program": "Claude Code"}, "app": {"id": "mail", "name": "Buzón"},
+    "change": "mail.reply@1", "purpose": "Preparar una respuesta para que la revises antes de enviarla al remitente",
+    "prepared_at": "2026-12-30T08:24:00.000Z", "yes_at": "2026-12-30T08:25:00.000Z", "state": "done", "at": "2026-12-30T08:25:07.000Z"}]}},
  "agents": [{"id": "<uuid>", "program": "Claude Code", "person": {"id": "<uuid>", "display_name": "Bea Ejemplo"}, "last_at": "…"}],
  "clients": [{"id": "cl_…", "name": "Panadería Calamiga"}]}
 ```
@@ -109,8 +137,8 @@ One line for each change, that is [a list with one yes](oiksys-proposals-v1.md).
   the name that it gave itself, and nobody has checked it.
 - **The day of a change is the one of `at`,** and it is there while that day is one of the thirty.
 - **At most 100 lines in each list.** `total` says how many there are. With an agent and a client there are never more than thirty in `lines`.
-- `person`, `agents` and `clients` go only to whoever administers. The last two are what there is to choose from in the three lists, whatever was chosen.
-- A portal of before 30 December 2026 gives neither `asked` nor `changes`, and a page takes that as nothing in them.
+- `personal` goes only to the person, and `person`, `agents` and `clients`, only to whoever administers. The last two are what there is to choose from in the three lists, whatever was chosen.
+- A portal of before 30 December 2026 gives neither `asked` nor `changes`, and one of before 31 December, no `personal`. A page takes that as nothing in them.
 - A name of a person that holds an address comes out empty, also with another character that is read as `@` («＠», «﹫»).
 
 | Answer | When |
@@ -129,12 +157,14 @@ One line for each change, that is [a list with one yes](oiksys-proposals-v1.md).
   `lines` has one hour for the texts and the requests together, so the page says one.
 - **Of a change, who said yes goes apart from whether it was done.** A list has a mark for each thing: full, done; empty, not done; «?», nobody knows. Nobody answering is said
   as an answer. There are three filters and a search, in the lines that came.
+- **What is only of its person goes with the rest,** by its day: the drawing of its program where the others have the logo of a client. A reply or a message says
+  «Solo lo ves tú», and is called as in Inicio: «Enviar un mensaje», «Enviado», «Sin enviar», «No se sabe si salió». One of which nobody knows leads too, and it says where to look.
 - **Where a list has more than 100, the days before its last line are left out of all three,** so that no day looks empty when it is not. The page says so.
 - **An agent is called by its person,** «El agente de Bea». Its own name is there only when that person has more than one, under it, and between quotes that it cannot
   close, because a program can give itself a whole sentence as its name.
 - **Two agents of one person with the same name** say since when each one is connected, as the connector knows it. When that is not known, or is
   the same minute, they have a number too.
-- **Mi perfil → «Lo que ha hecho tu agente»:** a place of its own, with the same that whoever administers reads of it, and it says so. It does not need the
+- **Mi perfil → «Lo que ha hecho tu agente»:** a place of its own. It says what whoever administers sees too, the clients, and what they do not, what is only of this person. It does not need the
   connector to answer, and with the door for the agents closed it is there while there is something to show.
 - **The page of a client, under «Lo que sabemos»:** the last time that an agent of whoever looks read it, with the first route and `?client=`,
   and a link to all of it. It says «lo que había aquí», because the text may have changed since, and «miró aquí» when there is none now.
