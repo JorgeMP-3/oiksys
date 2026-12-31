@@ -76,6 +76,12 @@ export function openRecord(db, { retention, now = Date.now }) {
     creation,
     /** `steps`, the name of each one; `kind`, if it is known; `origin`, the task it is a copy of; `list`, the one that its person approved in Inicio, and then the portal is who goes on with it. */
     begin: ({ person, id, client, project, source, asked, digest, steps, kind = null, origin = null, list = null }) => together(() => { begin.run(person, id, now(), client, project, source, digest, JSON.stringify(asked), kind, origin, list); for (const [n, step] of [null, ...steps].entries()) part.run(person, id, n, step); }),
+    /** What is in Plane of a piece that an older copy of this record knows nothing of. `tasks`, each part, or null; `people`, as in `creation`. Nothing else is going to be created of it. */
+    recovered: ({ person, id, client, project, source, kind, origin, list, tasks, people }) => together(() => {
+      begin.run(person, id, now(), client, project, source, "", null, kind, origin, list);
+      for (const [n, task] of tasks.entries()) { part.run(person, id, n, null); if (task) { made.run(task, person, id, n); named.run(people[n], person, id, n); keep.run(person, id, n); } }
+      over.run(now(), person, id);
+    }),
     /** As `sent`, for one part of a piece. `people`: `due`, when its people go afterwards. */
     sending({ person, id, part: n, people = null }) { leaves.run(now(), people, person, id, n); return (result) => { try { came.run(result, result, person, id, n); } catch { /* it stays as sent */ } }; },
     made({ person, id, part: n, task }) { together(() => { made.run(task, person, id, n); keep.run(person, id, n); }); },
