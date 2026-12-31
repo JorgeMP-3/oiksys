@@ -65,13 +65,41 @@ function eventOf(row, week, range) {
   return { ...when(start), endDate: when(end).date, endTime: when(end).time };
 }
 
+function columnsOf(row, columns, fields) {
+  requireShape(row && typeof row === "object" && !Array.isArray(row));
+  const item = { note: null };
+  for (const [name, { from, type, equals }] of Object.entries(columns)) {
+    const value = pick(row, from), spec = fields[name];
+    if (value === null && spec.nullable) { item[name] = null; continue; }
+    requireShape(typeof value === "string" && (equals === undefined || value === equals));
+    if (type === "text") {
+      const text = cleaned(value, spec.maxLength, true);
+      requireShape(text);
+      item[name] = text.text;
+      if (text.cut) item.note = t.cut;
+    } else {
+      // Never round, localize, convert through a floating-point number or truncate an amount.
+      requireShape(value.length <= spec.maxLength && (type === "date" ? day(value) : /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value)));
+      item[name] = value;
+    }
+  }
+  return item;
+}
+
 /** Validate every row before applying a limit. Nobody receives a plausible partial answer to a malformed list. */
 export function structured(said, { mcp: { read }, output: { fields, maxItems } }, name, range) {
   if (read.document) return documentOf(said, read, fields, name);
   const rows = pick(said, read.list), more = read.more && pick(said, read.more);
   requireShape(Array.isArray(rows) && (more === undefined || typeof more === "boolean" || typeof more === "string"));
   const items = [];
+  let partial = false;
   for (const row of rows) {
+    if (read.columns) {
+      const item = columnsOf(row, read.columns, fields);
+      if (item.note) partial = true;
+      items.push(item);
+      continue;
+    }
     const event = eventOf(row, read.week, range), outside = {};
     let cut = false;
     for (const [key, path] of Object.entries(read.fields)) {
@@ -83,8 +111,9 @@ export function structured(said, { mcp: { read }, output: { fields, maxItems } }
       cut ||= text?.cut;
     }
     if (!event) continue;
+    if (cut) partial = true;
     const note = [!event.time && t.allDay, cut && t.cut].filter(Boolean).join(" ") || null;
     items.push({ ...event, where: name, note, ...outside });
   }
-  return { status: more || items.length > maxItems ? "incomplete" : "complete", items: items.slice(0, maxItems) };
+  return { status: more || items.length > maxItems || partial ? "incomplete" : "complete", items: items.slice(0, maxItems) };
 }

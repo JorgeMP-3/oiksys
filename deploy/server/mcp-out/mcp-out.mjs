@@ -296,7 +296,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (fit.length !== 1) throw new Failure(fit.length || asked && more ? "several" : "no_match");
     return fit[0];
   }
-  const actionsOf = (op) => [op.mcp.find, op.mcp.read ?? op.mcp.send].map(({ action }) => action);
+  const actionsOf = (op) => Object.values(op.mcp).map(({ action }) => action);
   const within = (closed, most) => AbortSignal.any([closed, AbortSignal.timeout(most)]);
   const failureOf = (error) => { if (error instanceof Refused) throw error; return error instanceof Failure ? error : new Failure("unreachable"); };
   /** Whether it is still the same connection at the end. */
@@ -357,17 +357,17 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (pass.canal !== "agent") no(403, "forbidden");
     once(pass);
     const me = await live(pass), where = me.input?.where, one = alive(pass.sub, me.agents_generation);
-    if (typeof where !== "string" || !where.trim()) no(403, "forbidden");
-    if (stateOf(one) !== "connected") return none(stateOf(one));
     const { read: how, find } = op.mcp, { fields, maxItems } = op.output;
+    if (how.columns ? me.input !== undefined : typeof where !== "string" || !where.trim()) no(403, "forbidden");
+    if (stateOf(one) !== "connected") return none(stateOf(one));
     const exact = Boolean(how.document || how.week), range = how.week ? weekOf(now()) : {};
     let place, rows, more, result;
     try {
       charge(pass.sub);
       ({ place, rows, more, result } = await inside(one, actionsOf(op), within(closed, wait.work), async (call) => {
-        const place = await placeOf(call, find, where, exact), said = await call(how.action, filled(how.say, { where, id: place.id, ...range }));
-        if (exact) {
-          try { return { result: structured(said, op, place.name, range) }; }
+        const place = find && await placeOf(call, find, where, exact), said = await call(how.action, filled(how.say, { where, id: place?.id, ...range }));
+        if (exact || how.columns) {
+          try { return { result: structured(said, op, place?.name, range) }; }
           catch (error) { tellOnce({ not_understood: how.action }, { fields: fieldsOf(said, "", 1) }); throw error; }
         }
         return { place, ...rowsOf(said, how) };

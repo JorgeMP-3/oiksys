@@ -164,7 +164,23 @@ function prose(how, at) {
   check(how.row.every(one => names(one).join() === names(how.row[0]).join()) && new Set(all).size === all.length && !all.includes("text") && !all.includes("added"), at);
   return "quoted" in how ? [...all, "text"] : all;
 }
-/** How one operation is done: `find` turns the words of a person into a place, and then it is read or written there. */
+/** A list without a place. Nobody may supply an argument. Dates and amounts are checked before being returned as outside text. */
+function columnsOf(op, step, at) {
+  const { read } = op.mcp, row = op.output.fields;
+  fields(op.mcp, at, ["read"]);
+  const args = step(read, "read", ["list", "columns"], ["more"]);
+  check(args.every(value => !/[{}]/.test(value)) && inside(read.list) && (!("more" in read) || inside(read.more)), at + ".read");
+  check(object(read.columns) && Object.keys(read.columns).length > 0 && row.note?.type === "string"
+    && row.note.nullable && !row.note.outside && row.note.maxLength >= 200, at + ".read.columns");
+  fields(row, at + ".read.fields", ["note", ...Object.keys(read.columns)]);
+  for (const [name, column] of Object.entries(read.columns)) {
+    fields(column, at + ".read.columns", ["from", "type"], ["equals"]);
+    check(row[name].type === "string" && row[name].outside && inside(column.from) && ["text", "date", "decimal"].includes(column.type)
+      && (!("equals" in column) || column.type === "text" && plain(column.equals, row[name].maxLength) && !row[name].nullable), at + ".read.columns");
+  }
+}
+
+/** Unless the operation lists rows directly, `find` turns the words of a person into a place. */
 function recipe(m, op, fillers) {
   const at = "agent_operations.mcp", reads = op.tipo === "lectura", step = (one, name, required, optional) => {
     fields(one, at + "." + name, ["action", "say", ...required], optional);
@@ -175,6 +191,7 @@ function recipe(m, op, fillers) {
         || name === "read" && week && ["{weekStart}", "{weekEnd}", "{timeZone}"].includes(value)))), at + "." + name + ".say");
     return Object.values(one.say);
   };
+  const week = reads && object(op.mcp?.read) && "week" in op.mcp.read;
   if (op.id === "slack.recent") {
     fields(op.mcp, at, ["channel", "members"]);
     const channel = m.agent_operations.find(one => one.id === "slack.channel" && one.version === "1");
@@ -184,11 +201,12 @@ function recipe(m, op, fillers) {
       && op.mcp.members?.action === "slack_list_channel_members" && step(op.mcp.members, "members", []).includes("{id}"), at);
     return;
   }
+  if (reads && object(op.mcp?.read) && "columns" in op.mcp.read) return columnsOf(op, step, at);
   fields(op.mcp, at, ["find", reads ? "read" : "send"]);
   // In an answer in prose, each thing is one of its blanks.
   const known = (one, name, paths) => { const blanks = "prose" in one ? prose(one.prose, at + "." + name + ".prose") : null; return paths.every(path => inside(path) && (!blanks || blanks.includes(path))); };
   const { find, read } = op.mcp;
-  const document = reads && object(read) && "document" in read, week = reads && object(read) && "week" in read;
+  const document = reads && object(read) && "document" in read;
   step(find, "find", ["list", "id", "name"], document || week ? ["more", "next", "equals"] : ["prose", "next"]);
   if ("equals" in find) {
     fields(find.equals, at + ".find.equals", ["argument", "field"]);
@@ -329,7 +347,8 @@ function agentRead(m, op, keys, endpoint) {
   check(op.permisos[0] === m.nombre + ":leer", at + ".permisos");
   check(op.method === "GET" && endpoint(op.path) && op.path !== m.servidor.salud, at + ".path");
   const says = op.por_cliente ? "client" : m.servidor.mcp ? "where" : "who";
-  if ("correo" in m.servidor && object(op.input) && "since" in op.input) mailInput(op.input, at + ".input");
+  if (m.servidor.mcp && object(op.mcp?.read) && "columns" in op.mcp.read) fields(op.input, at + ".input", []);
+  else if ("correo" in m.servidor && object(op.input) && "since" in op.input) mailInput(op.input, at + ".input");
   else {
     fields(op.input, at + ".input", m.servidor.mcp ? [says] : [], [says]);
     if (says in op.input) {

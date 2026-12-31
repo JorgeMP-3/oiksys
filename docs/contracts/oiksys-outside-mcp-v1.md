@@ -148,6 +148,31 @@ The examples use the [Workspace endpoints for clients without form elicitation](
 No real sign-in, scope grant, account identity or policy-dependent result was tested. When the token
 response has no stable account identifier, the way out cannot detect two people connecting the same outside account.
 
+### A list without a place
+
+The [invented invoices card](../../test-support/agency/invoice-card/oiksys-modulo.json) has one operation,
+`read_app("bills.unpaid@1")`. It has `input: {}`, no `find` and only one action. Its `say` contains
+literal values only. Neither an agent nor an answer can choose a filter, a customer or another list.
+
+```json
+{ "action": "list_invoices", "say": { "status": "unpaid" }, "list": "invoices", "more": "nextPageToken",
+  "columns": {
+    "due": { "from": "dueDate", "type": "date" },
+    "outstanding": { "from": "balance.amount", "type": "decimal" },
+    "state": { "from": "status", "type": "text", "equals": "unpaid" }
+  } }
+```
+
+Each column names a path within each row. Every column is an outside string in `output.fields` and
+goes inside `written_outside`. The only other field is `note`, from the way out. A `date` must be a
+calendar date in YYYY-MM-DD. A `decimal` is a string with an optional minus sign, digits and an
+optional decimal point followed by digits. It keeps every supplied decimal place. Neither type
+can be cut. A `text` column may require an exact value with `equals`. Only explicitly nullable
+columns accept null. A missing column, invalid value or wrong list shape rejects the entire answer,
+even if the bad row is beyond the limit. The way out keeps the provider order and reports
+`incomplete` for another page (nonempty string or true at `more`), excess rows or a clipped text.
+These are invented fields. No invoice service or self-registration protocol is implied.
+
 ### An answer in prose
 
 Some programs answer with a text that is written for an agent. Slack does. Then `list` is where that text is, and `prose`, in `find` or in `read`, says how its lines are. Each one is written as the program writes it, with a blank where each thing is: `{name}` is given with that name, `{who:U}` too and only if it begins with `U`, and `{}` is passed over. `id`, `name`, `at`, `by.id` and `fields` are then names of blanks.
