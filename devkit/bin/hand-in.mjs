@@ -3,7 +3,7 @@
 // without one, nothing here runs.
 // What goes up is kept first, on this computer, and is told by a code: what the person saw is what is uploaded.
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { run } from "./environment.mjs";
@@ -55,11 +55,17 @@ function personLogin(address) {
   return asked.status === 0 && asked.stdout.trim() ? asked.stdout.trim() : fail("noSession", new URL(address).hostname);
 }
 
-function readRecord(dir) {
-  try { return JSON.parse(readFileSync(path.join(dir, RECORD), "utf8")); } catch { return null; }
+/** Where the work of this folder started. One that is there and cannot be read is said: a new one in its place would forget it. */
+export function readRecord(dir) {
+  let text;
+  try { text = readFileSync(path.join(dir, RECORD), "utf8"); } catch (error) { if (error.code === "ENOENT") return null; throw error; }
+  try { return JSON.parse(text); } catch { return fail("recordBroken"); }
 }
-function writeRecord(dir, record) {
-  writeFileSync(path.join(dir, RECORD), JSON.stringify(record, null, 2) + "\n");
+// Beside it and then in its place, so that a cut leaves the one of before.
+export function writeRecord(dir, record) {
+  const file = path.join(dir, RECORD);
+  writeFileSync(file + ".next", JSON.stringify(record, null, 2) + "\n");
+  renameSync(file + ".next", file);
 }
 
 // Consent belongs to this tool at this organisation, and only covers paths that actually went up.
@@ -92,13 +98,16 @@ export function toolReference(dir, name, address) {
   return id;
 }
 
-function fetchHistory(own, remote, login) {
+function access(remote, login) {
   const { origin } = new URL(remote);
-  const secret = login ? { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `http.${origin}/.extraHeader`, GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${login}`).toString("base64")}` } : {};
+  return { secret: login ? { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `http.${origin}/.extraHeader`, GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${login}`).toString("base64")}` } : {} };
+}
+function fetchHistory(own, remote, login) {
+  const { secret } = access(remote, login);
   git(own, ["fetch", "--quiet", "--no-tags", "--prune", remote, "+refs/heads/*:refs/there/*", "+refs/tags/*:refs/tags/*"], { env: secret });
   const refs = new Map(git(own, ["for-each-ref", "--format=%(refname) %(objectname) %(*objectname)"]).split("\n").filter(Boolean)
     .map((line) => { const [ref, id, peeled] = line.split(" "); return [ref, peeled || id]; }));
-  return { secret, refs, main: refs.get("refs/there/main") };
+  return { refs, main: refs.get("refs/there/main") };
 }
 
 // A direct delivery remembers its commit. If a colleague forwarded a file, the maker can only know its
@@ -224,6 +233,22 @@ export async function readHistory(own, plan, address) {
     } };
 }
 
+// Git says in its own words why it did not push. What the person needs is whether somebody else was first, and that is in the repository.
+async function push(own, remote, login, args, { branch, before, commit, taken }) {
+  const { secret } = access(remote, login);
+  try { git(own, ["push", "--quiet", ...args], { env: secret }); }
+  catch (error) {
+    for (let turn = 0; turn < 3; turn++) {
+      let now;
+      try { now = fetchHistory(own, remote, login).refs.get("refs/there/" + branch); } catch { break; }
+      if (now === commit) return; // It arrived, and only the answer was lost.
+      if (now !== before) fail(taken);
+      await new Promise((done) => setTimeout(done, 400)); // The other one may be about to finish.
+    }
+    throw error;
+  }
+}
+
 /**
  * Uploads what was kept as a version of its repository, which is created the first time.
  * @returns {Promise<{ url: string, again: boolean }>} `again`: that same version was already there
@@ -263,7 +288,7 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
     writeFileSync(pending, "", { flag: "wx", mode: 0o600 });
   }
 
-  const { secret, refs, main } = fetchHistory(own, remote, login);
+  const { refs, main } = fetchHistory(own, remote, login);
   // The maker may have had no account when a colleague first handed it in. Never trust a repository number
   // from an archive or use an unrelated folder of the colleague. Compare with the last actual upload.
   if (forwarded && refs.size === 0) {
@@ -298,7 +323,7 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
     // The owner may not even be filled in yet.
     const commit = git(own, ["-c", "user.name=OikSys", "-c", "user.email=kit@oiksys.invalid", "commit-tree", tree,
       ...(before ? ["-p", before] : []), "-m", "Save work in progress", "-m", `Tool: ${tool}`, ...(point.base ? ["-m", `Base: ${point.base}`] : [])]).trim();
-    git(own, ["push", "--quiet", `--force-with-lease=refs/heads/draft:${before ?? ""}`, remote, `${commit}:refs/heads/draft`], { env: secret });
+    await push(own, remote, login, [`--force-with-lease=refs/heads/draft:${before ?? ""}`, remote, `${commit}:refs/heads/draft`], { branch: "draft", before, commit, taken: "anotherDraft" });
     return done(false, commit);
   }
   const versions = versionsOnMain(own, main, refs), tag = `v${manifest.version}`, mine = tag.match(VERSION);
@@ -319,6 +344,6 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
     { env: { GIT_AUTHOR_NAME: point.requested ?? "OikSys", GIT_AUTHOR_EMAIL: "kit@oiksys.invalid",
       GIT_COMMITTER_NAME: by ?? "OikSys", GIT_COMMITTER_EMAIL: "kit@oiksys.invalid" } }).trim();
   // Both or neither: a version is never half there.
-  git(own, ["push", "--quiet", "--atomic", remote, `${commit}:refs/heads/main`, `${commit}:refs/tags/${tag}`], { env: secret });
+  await push(own, remote, login, ["--atomic", remote, `${commit}:refs/heads/main`, `${commit}:refs/tags/${tag}`], { branch: "main", before: main, commit, taken: "anotherDelivery" });
   return done(false, commit);
 }

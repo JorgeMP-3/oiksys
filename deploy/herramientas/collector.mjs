@@ -6,6 +6,7 @@
 //
 //   <tools>/.handed-in/index.json     what there is, and why something cannot be published
 //   <tools>/.handed-in/<digest>/      the built page and the manifest of a version: what is opened and what is published
+import { createHash } from "node:crypto";
 import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -13,6 +14,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadCatalogue } from "../../devkit/catalogue/catalogue.mjs";
 import { checkSecrets } from "../../devkit/check/check.mjs";
+import { claimed } from "../../src/characters.mjs";
 import { connections } from "./connection.mjs";
 import { gitApi } from "./git-api.mjs";
 import { fault } from "./git-app.mjs";
@@ -37,11 +39,20 @@ function delivery(message) {
   if (!match) return {};
   let data;
   try { data = JSON.parse(match[1]); } catch { return {}; }
-  const name = value => typeof value === "string" && value.trim() && value.length <= 100
-    && !/[<>@\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value) ? value.trim() : null;
-  return { requested: name(data?.requested), submitted: name(data?.by),
+  return { requested: claimed(data?.requested), submitted: claimed(data?.by),
     base: typeof data?.base === "string" && /^[a-f0-9]{40}$/.test(data.base) ? data.base : null,
     restore: typeof data?.restore === "string" && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(data.restore) ? data.restore : null };
+}
+
+// What a version is made of, to tell later whether one that says that it brings another back really does: what its maker
+// wrote, without the number, and apart what the kit writes, which is its folder and the page.
+function sourceOf(files) {
+  const parts = { own: [], kit: [] }, sha256 = (value) => createHash("sha256").update(value).digest("hex");
+  for (const path of [...files.keys()].sort()) {
+    const bytes = path === "oiksys-modulo.json" ? JSON.stringify({ ...JSON.parse(files.get(path)), version: undefined }) : files.get(path);
+    parts[/^(?:oiksys|dist)\//.test(path) ? "kit" : "own"].push([path, sha256(bytes)]);
+  }
+  return { own: sha256(JSON.stringify(parts.own)), kit: sha256(JSON.stringify(parts.kit)) };
 }
 
 // One version, once: its files are looked at in a folder that is thrown away, and only the page and the manifest stay.
@@ -69,7 +80,7 @@ async function bring(dir, source, repository, { version, commit }, store, previo
     if (verify) await verify(work, files);
     if (!await lstat(join(dir, digest)).catch(() => null)) await rename(staged.dist, join(dir, digest));
     const owner = JSON.parse(files.get("oiksys-modulo.json")).dueno.nombre;
-    return { digest, bytes, owner, ...details, ...(verify ? { rebuilt: true } : {}) };
+    return { digest, bytes, owner, source: sourceOf(files), ...details, ...(verify ? { rebuilt: true } : {}) };
   } finally { await staged?.cleanup(); await rm(work, { recursive: true, force: true }); }
 }
 
