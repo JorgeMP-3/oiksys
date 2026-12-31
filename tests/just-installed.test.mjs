@@ -345,8 +345,11 @@ for (const { name, launch, context } of browsers()) {
       await may(api, { kind: "rol", role: "admin", clients: [] });
       await page.route("**/api/admin/client-registry", (route) => route.fulfill({ status: 503, json: {} }));
       await back();
-      // With it open, a phone has the page of the client in front of the list: it says that it is not there.
-      await page.locator(".ok-list-area").getByText("No se han podido cargar los clientes").waitFor({ state: "attached" });
+      // The client takes the whole page. Its name must be gone even before the list is opened.
+      await page.getByText("No encontramos ese cliente").waitFor();
+      assert.doesNotMatch(await page.evaluate(() => document.title + document.body.innerText), /Trigal|Espiga|Deshacer/);
+      await page.getByRole("button", { name: "Todos los clientes", exact: true }).click();
+      await page.getByText("No se han podido cargar los clientes").waitFor();
       assert.doesNotMatch(await page.evaluate(() => document.title + document.body.innerText), /Trigal|Espiga|Deshacer/);
     });
 
@@ -384,7 +387,10 @@ for (const { name, launch, context } of browsers()) {
       await page.waitForLoadState("networkidle");
       assert.equal(await page.locator("#ok-g-start").count(), 0);
       await page.goto(origin + "/next/clientes/");
-      assert.match((await page.locator(".ok-none").innerText()).replace(/\s+/g, " "), /^Todavía no ves ningún cliente/);
+      const empty = page.locator(".ok-directory-empty");
+      await empty.getByRole("heading", { name: "Todavía no te han dado ningún cliente" }).waitFor();
+      await empty.getByText("Te los da Lucía Roble", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Nuevo cliente" }).count(), 0);
     });
   });
 }
