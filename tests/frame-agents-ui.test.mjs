@@ -181,14 +181,16 @@ for (const { name, launch, context } of browsers()) {
 
     open("whoever gives many at once stays where they were, and reads how many and which: by their names up to three", async ({ page, go, look, part, done, button }) => {
       await wire.connect(db, OWNER, { created_at: now - 60 });
-      const given = new Set(READS.slice(0, 2)), group = part.getByRole("group", { name: "Preparar cambios", exact: true }), top = () => group.evaluate((one) => Math.round(one.getBoundingClientRect().top));
+      const given = new Set(READS.slice(0, 2)), group = part.getByRole("group", { name: "Preparar cambios", exact: true }), top = () => group.evaluate((one) => one.getBoundingClientRect().top);
+      // In Safari the line of one that is given is a pixel lower than the one of one that is not.
+      const stays = async (was) => { const moved = Math.abs(await top() - was); assert.ok(moved < 8, `it moved ${Math.round(moved)} px`); };
       await offer(page, given);
       await go();
       await group.evaluate((one) => one.scrollIntoView({ block: "start" }));
       const before = await top();
       await button(`Permitir los ${PROPOSALS.length} que faltan`).click();
       await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `Los ${PROPOSALS.length} que faltaban en «Preparar cambios»` }).waitFor();
-      assert.equal(await top(), before);
+      await stays(before);
       // Three that were taken away and are given back: each one by its name, also the longest ones.
       const back = PROPOSALS.slice(4);
       for (const purpose of back) {
@@ -200,7 +202,7 @@ for (const { name, launch, context } of browsers()) {
       const again = await top();
       await button(`Permitir los ${back.length} que faltan`).click();
       await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `«${back[0]}», «${back[1]}» y «${back[2]}»` }).waitFor();
-      assert.equal(await top(), again);
+      await stays(again);
       await look("three-given");
     });
 
