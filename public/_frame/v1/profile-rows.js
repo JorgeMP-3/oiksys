@@ -3,6 +3,7 @@
 // The rules of the views are in views-model.js, and those of the permissions, in profile-model.js.
 import { roleState } from "./profile-model.js";
 import { shortDay } from "./work-dates.js";
+import { isCompany } from "./known-topics.js";
 import T from "./es-profile.js";
 
 /** The parts that open, in the address as `?ver=`. */
@@ -30,12 +31,17 @@ export function grantText(row, of = 0) {
   const text = groups.map(({ where, names }) => T.list(names) + (where ? ` · ${where}` : "")).join("; ");
   return text ? text[0].toLocaleUpperCase("es") + text.slice(1) : null;
 }
+/** Keep the office reachable without counting it as a client. Grants still refer to the full registry. */
+export function directoryOf({ items = [] }) {
+  return { list: items.filter(one => !isCompany(one.name)), offices: items.filter(one => isCompany(one.name)) };
+}
+
 /** The short sentence beside a program. Only combine actions covering the same clients. */
 export function canDo({ id, cells = [], about, out }, total) {
   const c = T.can, groups = new Map(), phrases = c.does[id];
   for (const cell of cells) {
     if (["none", "no"].includes(cell.scope)) continue;
-    const key = cell.scope === "some" && cell.count < total ?
+    const key = cell.scope === "some" && (cell.count < total || cell.names?.some(isCompany)) ?
       JSON.stringify([cell.count, cell.unnamed ? cell.action : cell.names]) : "";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(cell);
@@ -50,7 +56,11 @@ export function canDo({ id, cells = [], about, out }, total) {
       line = T.list(lines);
       line = line[0].toLocaleUpperCase("es") + line.slice(1);
     } else line = c.use(group.map(cell => (cell.label ?? c.actions[cell.action] ?? cell.action).toLocaleLowerCase("es")));
-    return key ? line + " " + c.fewer(group[0].count, total) : line;
+    if (!key) return line;
+    const offices = group[0].names?.filter(isCompany) ?? [], count = group[0].count - offices.length;
+    if (!count) return line + " " + c.inOffice;
+    if (count < total) return line + " " + c.fewer(count, total) + (offices.length ? c.alsoOffice : "");
+    return line;
   }).join(". ");
 }
 
