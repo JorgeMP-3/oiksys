@@ -8,6 +8,8 @@ const FIELDS = "id,name,target_date,priority,state,assignees,updated_at", QUERY 
 const AROUND = QUERY + ",parent,completed_at";
 const CLOSED = new Set(["completed", "cancelled"]), DAY = /^\d{4}-\d\d-\d\d$/;
 const PAGE = 250, AT_ONCE = 6, MOST = 40, TIME = 8000, KEEP = 30_000;
+/** How long what was read is of use to whoever looks for a task: when they open it, it is read from Plane at that moment. */
+export const LOOK = 5 * 60_000;
 // After a change that nobody knows whether it was saved, how long nothing of that project is kept: Plane may still save it.
 const LATE = 30_000;
 /** With what it creates, so that Plane says which one it was if the same is asked twice. */
@@ -70,15 +72,15 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   async function settled(project, work) { for (;;) { const turn = turnOf(project), read = await work(); if (turnOf(project) === turn) return read; } }
 
   /**
-   * @param {{ person: string, account: string, fresh?: boolean, projects: Map<string, string>, ask: (path: string, signal: AbortSignal) => Promise<{ status: number, code?: string, body?: any }> }} o
-   *   `projects`, the project of each client; `ask`, a GET inside the projects of the workspace, with the key of this person
+   * @param {{ person: string, account: string, fresh?: boolean, keep?: number, projects: Map<string, string>, ask: (path: string, signal: AbortSignal) => Promise<{ status: number, code?: string, body?: any }> }} o
+   *   `keep`, how old what is kept may be; `projects`, the project of each client; `ask`, a GET inside the projects of the workspace, with the key of this person
    * @returns {Promise<{ client: string, tasks: object[], why: null | "unread" | "outside", some: boolean }[]>}  `some`: something of it was read.
    *   Each task has `around`, if it is not `fresh`: of what was read, the other steps of its piece or, of a piece, its own ones, whoever has them
    */
-  async function list({ person, account, projects, ask, fresh = false }) {
+  async function list({ person, account, projects, ask, fresh = false, keep = KEEP }) {
     const limit = gate(AT_ONCE), end = AbortSignal.timeout(time), began = now();
     let asked = 0, stopped = false;
-    for (const [key, { at }] of kept) if (began - at >= KEEP) kept.delete(key);
+    for (const [key, { at }] of kept) if (began - at >= LOOK) kept.delete(key);
     const page = (project, cursor) => limit(async () => {
       if (stopped || end.aborted || asked >= MOST) missing("unread");
       asked++;
@@ -118,7 +120,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
     }
     async function read([client, project]) {
       const key = keyOf({ person, account }, project), before = !fresh && kept.get(key), last = forgotten.get(key);
-      if (before) return { client, tasks: before.tasks, why: null, some: true };
+      if (before && began - before.at < keep) return { client, tasks: before.tasks, why: null, some: true };
       try {
         const one = await settled(project, async () => {
           const first = await pass(project);
