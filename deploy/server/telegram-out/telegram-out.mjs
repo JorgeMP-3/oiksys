@@ -11,9 +11,9 @@ class Refused extends Error { constructor(status, code) { super(code); Object.as
 const no = (status, code) => { throw new Refused(status, code); };
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, USERNAME = /^[A-Za-z0-9_]{3,64}$/, NOBODY = "00000000-0000-4000-8000-000000000000";
-const SECOND = 1000, MINUTE = 60 * SECOND, CODE = 10 * MINUTE, WRONG = 5, PER_MINUTE = 20, STRANGERS = 30;
-/** `listen`: the seconds that Telegram may keep a question open. `in_use`: the ones that show whether somebody else is asking. `rest`: between two that failed. */
-const TIMES = { portal: 3000, work: 8000, sign: 8000, listen: 50, in_use: 3, rest: 5 * SECOND };
+const SECOND = 1000, MINUTE = 60 * SECOND, DAY = 86400, CODE = 10 * MINUTE, WRONG = 5, PER_MINUTE = 20, STRANGERS = 30;
+/** `listen`: the seconds that Telegram may keep a question open. `told`: the same for the one that only tells it what has been read. `in_use`: the ones that show whether somebody else is asking. `rest`: between two that failed. */
+const TIMES = { portal: 3000, work: 8000, sign: 8000, listen: 50, told: 1, in_use: 3, rest: 5 * SECOND };
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
 const FILES = ["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name, TYPES[name.split(".").at(-1)], readFileSync(new URL(name, import.meta.url), "utf8")]);
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -40,15 +40,27 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
   const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), authorization = "Bearer " + credential, wait = { ...TIMES, ...times };
   const files = new Map(FILES.map(([name, type, body]) => [name === "page.html" ? "" : name, { type, body: body.replaceAll("{{application}}", application).replaceAll("{{path}}", path) }]));
   // The installer knows by this table that it is a bot (deploy/server/way_out.py).
-  keep.db.exec("CREATE TABLE IF NOT EXISTS bot (one INTEGER PRIMARY KEY CHECK (one = 1), state TEXT)");
-  const used = new Map(), spent = new Map(), last = new Map(), codes = new Map(), wrong = new Map(), told = new Map();
-  /** `trouble`: what Telegram says of our bot. `quiet`: until when it asked us to be. `asking`: the question that is open there. */
-  let trouble = keep.db.prepare("SELECT state FROM bot").get()?.state ?? null, quiet = 0, stopped = false, busy = false, asking = new AbortController(), wake = () => {};
+  keep.db.exec("CREATE TABLE IF NOT EXISTS bot (one INTEGER PRIMARY KEY CHECK (one = 1), state TEXT); CREATE TABLE IF NOT EXISTS waits (what TEXT PRIMARY KEY, until INTEGER NOT NULL)");
+  /** `joining`: the code of each person that is being used at this moment. Whoever undoes theirs, or asks for another one, takes it out of here. */
+  const used = new Map(), spent = new Map(), last = new Map(), codes = new Map(), joining = new Map(), wrong = new Map(), told = new Map();
+  /** Until when Telegram asked us not to ask it for this: `getUpdates` or `sendMessage`. One does not stop the other. */
+  const waits = new Map(keep.db.prepare("SELECT what, until FROM waits").all().map(({ what, until }) => [what, until])), quiet = (what) => (waits.get(what) ?? 0) > now();
+  /** `trouble`: what Telegram says of our bot. `asking`: the question that is open there. */
+  let trouble = keep.db.prepare("SELECT state FROM bot").get()?.state ?? null, stopped = false, busy = false, asking = new AbortController(), wake = () => {};
   function troubled(state) {
     if (state === trouble) return;
     trouble = state;
-    keep.db.prepare("INSERT INTO bot VALUES (1, ?) ON CONFLICT (one) DO UPDATE SET state = excluded.state").run(state);
-    if (state) keep.note(null, "bot_" + state);
+    written(() => {
+      keep.db.prepare("INSERT INTO bot VALUES (1, ?) ON CONFLICT (one) DO UPDATE SET state = excluded.state").run(state);
+      if (state) keep.note(null, "bot_" + state);
+    });
+  }
+  /** With the disk full, or the file busy, it goes on with what it has in memory: ending would lose the codes that wait, and would not write it either. */
+  function written(work) { try { work(); } catch { /* said again the next time that it changes */ } }
+  function waitFor(what, seconds) {
+    const until = Math.max(waits.get(what) ?? 0, now() + Math.min(seconds, DAY) * SECOND);
+    waits.set(what, until);
+    written(() => keep.db.prepare("INSERT INTO waits VALUES (?, ?) ON CONFLICT (what) DO UPDATE SET until = excluded.until").run(what, until));
   }
   /** What is done with one thing goes one after another. */
   function inTurn(what, work) {
@@ -116,10 +128,13 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
     return key ? { ...JSON.parse(one.client), key, since: one.since } : null;
   }
   const ready = () => { const one = own(); return one && trouble !== "refused" ? one : null; };
-  /** The Telegram of a person, to know it again without having its number in the database, that a copy takes. */
-  const account = (chat) => createHmac("sha256", credential).update("oiksys.telegram.v1 " + chat).digest("base64url");
-  const linked = (one) => one?.state === "connected" && Number.isSafeInteger(keep.keysOf(one)?.chat);
-  const stateOf = (one) => (!one || !keep.keysOf(one) ? "not_linked" : one.state === "refused" ? "blocked" : "linked");
+  /** The Telegram of a person, to know it again without having its number in the database, that a copy takes. The secret is where no copy looks: there are few numbers, and with it they could all be tried. */
+  let mark = null;
+  const account = (chat) => createHmac("sha256", mark ??= keep.ownSecret()).update("oiksys.telegram.v1 " + chat).digest("base64url");
+  /** The chat of a link, if it opens and is with the bot that there is now: with another one nobody has spoken. */
+  function chatOf(one) { const keys = one && keep.keysOf(one), bot_ = own()?.id; return Number.isSafeInteger(keys?.chat) && (!keys.bot || !bot_ || keys.bot === bot_) ? keys.chat : null; }
+  const linked = (one) => one?.state === "connected" && chatOf(one) !== null;
+  const stateOf = (one) => (chatOf(one) === null ? "not_linked" : one.state === "refused" ? "blocked" : "linked");
   function end(one, reason, by = null) { keep.remove(one); keep.note(by, "unlinked", reason); }
   /** What the portal says of a person now, and their link if it is still theirs. If it does not answer whole, nothing ends and nothing goes on. */
   const theirs = (id) => inTurn(id, async () => {
@@ -128,21 +143,28 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
     return { ...said, link: one };
   });
   async function round() {
-    for (const { person: who } of keep.connections()) await theirs(who).catch(() => {});
+    for (const one of keep.connections()) {
+      await theirs(one.person).catch(() => {});
+      const keys = keep.own(one.person)?.id === one.id && keep.keysOf(one), chat = keys && chatOf(one);
+      // It was cut while another bot was being put.
+      if (keys && chat === null) end(one, "another_bot");
+      // A link from before the mark had a secret of its own.
+      if (chat && one.account !== account(chat) && !keep.holder(account(chat))) keep.marked(one, account(chat));
+    }
     keep.tidy();
     keep.rounded();
   }
   /** Sends a text to a chat. `left`: true, Telegram has it; false, it surely did not leave; null, nobody knows. */
   async function say({ key }, chat, text, closed) {
-    if (quiet > now()) return { left: false, why: "try_later" };
+    if (quiet("sendMessage")) return { left: false, why: "try_later" };
     const said = await bot({ outside, key, fetchImpl })("sendMessage", { chat_id: chat, text, link_preview_options: { is_disabled: true } }, AbortSignal.any([...(closed ? [closed] : []), AbortSignal.timeout(wait.work)]));
     if (!said) return { left: null };
     if (!said.refused) return { left: true };
-    return { left: false, why: heed(key, said) ?? (said.refused === 403 ? "blocked" : "unavailable") };
+    return { left: false, why: heed(key, said, "sendMessage") ?? (said.refused === 403 ? "blocked" : "unavailable") };
   }
   /** What Telegram says of our bot, or of all that we ask. Null: it was of this one thing. */
-  function heed(key, { refused, after }) {
-    if (refused === 429) { quiet = Math.max(quiet, now() + (after ?? 60) * SECOND); return "try_later"; }
+  function heed(key, { refused, after }, what) {
+    if (refused === 429) { waitFor(what, after ?? 60); return "try_later"; }
     if (![401, 404].includes(refused)) return null;
     // Of a key that is not the one there is now, nothing is said.
     if (own()?.key === key) troubled("refused");
@@ -161,24 +183,30 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
   /** Leaves the question that is open there, and looks again at what there is. */
   const again = () => { asking.abort(); asking = new AbortController(); wake(); };
   async function listen() {
-    for (let next = 0, whose = null; !stopped;) {
+    // `next`: from which one to ask, only until Telegram knows what has been read. Then nothing is asked by number: after a week without messages it chooses
+    // the next one at random, also a lower one, and whatever is below the number that is asked for counts as read.
+    for (let next = null, confirmed = null, whose = null; !stopped;) {
       const one = own(), { signal } = asking;
       if (!one || trouble === "refused" || busy || idle()) { await rest(MINUTE); continue; }
-      if (whose !== one.id) { whose = one.id; next = 0; }
+      if (quiet("getUpdates")) { await rest(Math.min(waits.get("getUpdates") - now(), MINUTE)); continue; }
+      if (whose !== one.id) { whose = one.id; next = null; }
       const began = Date.now();
       // Few at a time: whoever writes a lot to the bot cannot make an answer too large to read.
-      const said = await bot({ outside, key: one.key, fetchImpl })("getUpdates", { offset: next, limit: 10, timeout: wait.listen, allowed_updates: ["message"] }, AbortSignal.any([signal, AbortSignal.timeout(wait.listen * SECOND + wait.work)]));
+      const said = await bot({ outside, key: one.key, fetchImpl })("getUpdates", { ...(next === null ? { timeout: wait.listen } : { offset: next, timeout: wait.told }), limit: 10, allowed_updates: ["message"] }, AbortSignal.any([signal, AbortSignal.timeout(wait.listen * SECOND + wait.work)]));
       if (signal.aborted || stopped) continue;
       if (Array.isArray(said?.result)) {
         troubled(null);
-        const before = next;
-        for (const { update_id: id, message } of said.result.filter((one_) => Number.isSafeInteger(one_?.update_id) && one_.update_id >= next)) { next = id + 1; heard(one, message).catch(() => {}); }
-        if (next === before && Date.now() - began < SECOND) await rest(SECOND);
+        const before = next, given = said.result.filter((one_) => Number.isSafeInteger(one_?.update_id));
+        for (const { message } of given) heard(one, message).catch(() => {});
+        next = given.length ? Math.max(...given.map(({ update_id: id }) => id)) + 1 : null;
+        // It answered at once and there was nothing new, or the same again.
+        if ((next === before || next !== null && next === confirmed) && Date.now() - began < SECOND) await rest(SECOND);
+        confirmed = next ?? confirmed;
         continue;
       }
       // Two that read the same bot take each other's messages, and no code can be trusted to arrive.
-      if (said?.refused === 409) troubled("taken"); else if (said) heed(one.key, said);
-      await rest(quiet > now() ? Math.min(quiet - now(), MINUTE) : wait.rest);
+      if (said?.refused === 409) troubled("taken"); else if (said) heed(one.key, said, "getUpdates");
+      await rest(wait.rest);
     }
   }
   async function heard(one, message) {
@@ -205,29 +233,33 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
     const [who, one] = [...codes].find(([, given]) => given.code === code && given.until > now()) ?? [];
     if (!who) { wrong.set(chat, [...missed, now()]); return null; }
     codes.delete(who);
-    return { who, ...one };
+    joining.set(who, one);
+    return { who, given: one };
   }
   /** Links a Telegram with the person who asked for the code, and gives what the bot says. */
-  const join = ({ who, generation, until }, { id: bot_ }, chat, name) => inTurn("join", async () => {
-    const said = await person(who).catch(() => null), mark = account(chat);
+  const join = ({ who, given }, { id: bot_ }, chat, name) => inTurn("join", async () => {
+    const { generation, until } = given, over = () => joining.get(who) !== given;
+    const said = await person(who).catch(() => null), mark_ = account(chat);
     if (!said?.may || said.generation !== generation) return t.bot.ask;
-    const holder = keep.holder(mark);
+    const holder = keep.holder(mark_);
+    // One that does not open holds nothing: its key stayed out of the copy that brought it.
+    if (holder && chatOf(holder) === null) end(holder, "does_not_open");
     // It may be of somebody who has left since the last round.
-    if (holder && holder.person !== who && (await theirs(holder.person).catch(() => ({ link: holder }))).link) {
-      codes.set(who, { code: null, generation, until });
+    else if (holder && holder.person !== who && (await theirs(holder.person).catch(() => ({ link: holder }))).link) {
+      if (!over()) codes.set(who, { code: null, generation, until });
       keep.note(who, "account_taken");
       return t.bot.taken;
     }
     return inTurn(who, async () => {
       // Another bot was put meanwhile: they have not spoken to that one, and it cannot write to them.
       const one = own(), key = one?.key;
-      if (one?.id !== bot_) return t.bot.ask;
+      if (one?.id !== bot_ || over()) return t.bot.ask;
       // Its name there is of whoever wrote it, and nobody sees our key in it.
-      keep.connect({ person: who, generation, account: mark, name: name && !says(key, bare(name)) && !says(key, name) ? name : null, keys: { chat } });
+      keep.connect({ person: who, generation, account: mark_, name: name && !says(key, bare(name)) && !says(key, name) ? name : null, keys: { chat, bot: bot_ } });
       keep.note(who, "linked");
       return t.bot.linked(named(said.name, 100) ?? "una persona");
     });
-  }).catch(() => t.bot.ask);
+  }).catch(() => t.bot.ask).finally(() => { if (joining.get(who) === given) joining.delete(who); });
 
   // ---- A notice
 
@@ -250,8 +282,8 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
     const me = await live(pass), to = me.input?.to;
     if (!(to === null || UUID.test(to))) no(403, "forbidden");
     if (!ready()) no(409, "not_ready");
-    // The one of nobody is asked for too: whoever waits for the answer does not learn which it was.
-    const { link } = await theirs(to ?? NOBODY);
+    // For nobody, whoever asks is looked at: whoever waits for the answer does not learn which it was, nor by the time.
+    const { link } = await theirs(to ?? pass.sub);
     if (!to || !linked(link)) no(409, "not_linked");
     return { linked: true };
   }
@@ -268,7 +300,7 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
     if (from.name !== seal.from) no(409, "sender_name");
     if (!to.may || to.name !== seal.name) no(409, "cannot_receive");
     if (!linked(to.link)) no(409, "not_linked");
-    if (!room(pass.sub, PER_MINUTE) || quiet > now()) no(409, "try_later");
+    if (!room(pass.sub, PER_MINUTE) || quiet("sendMessage")) no(409, "try_later");
     const fresh = await live(pass), link = keep.own(seal.to), one = ready();
     if (fresh.agents_generation !== generation || JSON.stringify(fresh.approval) !== JSON.stringify(approval) || closed.aborted) no(403, "forbidden");
     if (!one) no(409, "not_ready");
@@ -315,11 +347,13 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
     let code;
     do code = newCode(); while ([...codes.values()].some((given) => given.code === code));
     const until = now() + CODE;
+    joining.delete(who);
     codes.set(who, { code, generation, until });
     return { code: `${code.slice(0, 4)}-${code.slice(4)}`, open: address(one.username, code), until: day(until) };
   }
   /** Keeps a key once Telegram has said whose it is and that nobody else reads that bot. */
-  async function put(key, by) {
+  async function put(key, pass) {
+    const by = pass.sub;
     const ask = bot({ outside, key, fetchImpl }), within = (most) => AbortSignal.timeout(most), [, id] = KEY.exec(key) ?? no(422, "key_refused");
     const me = await ask("getMe", {}, within(wait.sign));
     if (me?.refused && me.refused !== 429) no(422, "key_refused");
@@ -333,16 +367,23 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
       const alone = await ask("getUpdates", { limit: 1, timeout: wait.in_use, allowed_updates: ["message"] }, within(wait.in_use * SECOND + wait.sign));
       if (alone?.refused === 409) no(409, "bot_in_use");
       if (!Array.isArray(alone?.result)) no(503, "outside_unavailable");
-      // It has taken a while outside: whoever left meanwhile puts nothing.
-      if (!(await person(by)).may) no(403, "forbidden");
-      const before = keep.registration();
-      // Nobody has spoken to another bot yet, so it cannot write to them.
-      if (before && JSON.parse(before.client).id !== id) { codes.clear(); for (const one of keep.connections()) end(one, "another_bot", by); }
-      const name = named(result.first_name, 64);
+      // It has taken a while outside: whoever left, or does not administer any more, puts nothing. Without an answer in the time of their pass, neither.
+      if (pass.exp * 1000 <= now()) no(503, "outside_unavailable");
+      const [{ administers }, { may }] = await Promise.all([asker(pass), person(by)]);
+      if (!administers || !may) no(403, "forbidden");
+      const before = keep.registration(), another = before && JSON.parse(before.client).id !== id, name = named(result.first_name, 64);
       keep.register(JSON.stringify({ id, username, name: name && !says(key, bare(name)) ? name : username }), key);
+      // Nobody has spoken to another bot yet, so it cannot write to them. After the key: if it cannot be kept, everything stays as it was.
+      if (another) { for (const those of [codes, joining, waits]) those.clear(); written(() => keep.db.exec("DELETE FROM waits")); for (const one of keep.connections()) end(one, "another_bot", by); }
       keep.note(by, "bot", id);
       troubled(null);
     } finally { busy = false; again(); }
+  }
+  /** Whoever opened the page, if they are still who the pass says. */
+  async function asker(pass) {
+    const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
+    if (me?.user?.id !== pass.sub || me.user.member_type !== "team") no(403, "forbidden");
+    return { administers: me.capabilities?.manage_people === true };
   }
   async function keyPage(req, route) {
     const pass = ofTeam(passOf(req, "clave:" + application)), by = pass.sub, api = `/api/${path}/_key/`, base_ = `/${path}/_key/`, { method } = req;
@@ -352,12 +393,11 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
       if (!["GET", "HEAD"].includes(method)) no(405, "method_not_allowed");
       return { status: 200, type: file.type, body: file.body, headers: { "content-security-policy": CSP, "x-content-type-options": "nosniff" } };
     }
-    const [me, { may, generation, link }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), theirs(by)]);
-    if (me?.user?.id !== by || me.user.member_type !== "team" || !may) no(403, "forbidden");
-    const administers = me.capabilities?.manage_people === true, what = route.slice(api.length);
+    const [{ administers }, { may, generation, link }] = await Promise.all([asker(pass), theirs(by)]), what = route.slice(api.length);
+    if (!may) no(403, "forbidden");
     if (what === "me") {
       if (method === "POST") { await bodyOf(req); return json(200, begin(by, generation)); }
-      if (method === "DELETE") { codes.delete(by); await inTurn(by, async () => { const one = keep.own(by); if (one) end(one, "unlinked", by); }); } else if (method !== "GET") no(405, "method_not_allowed");
+      if (method === "DELETE") { codes.delete(by); joining.delete(by); await inTurn(by, async () => { const one = keep.own(by); if (one) end(one, "unlinked", by); }); } else if (method !== "GET") no(405, "method_not_allowed");
       return json(200, about(by, method === "DELETE" ? null : link, administers));
     }
     if (what !== "registration") no(404, "not_found");
@@ -365,11 +405,11 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
     if (method === "PUT") {
       const { key } = await bodyOf(req, "key");
       if (typeof key !== "string") no(422, "invalid_request");
-      await inTurn("bot", () => put(key.trim(), by));
-    } else if (method === "DELETE") await inTurn("bot", async () => { if (own()) { keep.forget(); keep.note(by, "bot_out"); codes.clear(); again(); } });
+      await inTurn("bot", () => put(key.trim(), pass));
+    } else if (method === "DELETE") await inTurn("bot", async () => { if (own()) { keep.forget(); keep.note(by, "bot_out"); codes.clear(); joining.clear(); again(); } });
     else if (method !== "GET") no(405, "method_not_allowed");
-    const one = own();
-    return json(200, { schema_version: "oiksys.telegram.v1", program: card.programa, state: one ? trouble ?? "on" : "none", bot: one?.name ?? null, open: one ? address(one.username) : null, since: day(one?.since), steps: card.steps });
+    const one = own(), until = (what) => day(one && quiet(what) ? waits.get(what) : null);
+    return json(200, { schema_version: "oiksys.telegram.v1", program: card.programa, state: one ? trouble ?? "on" : "none", bot: one?.name ?? null, open: one ? address(one.username) : null, since: day(one?.since), wait: { messages: until("sendMessage"), links: until("getUpdates") }, steps: card.steps });
   }
   const json = (status, body) => ({ status, type: "application/json", body: JSON.stringify(body) });
 

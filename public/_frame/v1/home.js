@@ -49,8 +49,9 @@ const decisions = createDecisions({ ready: session, run: async ({ key, action, p
   // It may have gone from the list in those six seconds, handed over or of a client that they no longer see: nothing is sent, and it is said.
   if (!home.find(key)) home.lost({ key, title });
   else if (await home.act(action, key, press)) return { ok: true };
-  const { problems, done } = home.state();
-  return { ok: false, problem: problems.get(key) ?? { kind: "gone", text: T.actions.did[done?.key === key ? done.action : "left"] } };
+  // Its row is no longer there to say why: that it was withdrawn is told apart, because then nothing of it stays in front.
+  const { problems, done } = home.state(), why = done?.key === key ? done.action : "left";
+  return { ok: false, problem: problems.get(key) ?? { kind: why === "withdrawn" ? why : "gone", text: T.actions.did[why] } };
 } });
 decisions.subscribe(() => {
   const last = decisions.last(), aside = home.state().aside;

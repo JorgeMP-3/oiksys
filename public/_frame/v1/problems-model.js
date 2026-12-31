@@ -5,7 +5,7 @@
 export const SCHEMA = "oiksys-problems.v1", API = "/api/problems/v1", KINDS = ["problem", "tool"];
 export const LIMITS = {
   title: 200, text: 5000, page: 60, device: 120, body: 1_500_000, // characters, and the bytes of a request
-  picture: { width: 1600, height: 1600, bytes: 1_000_000 },
+  picture: { width: 4096, height: 4096, dots: 2_560_000, bytes: 1_000_000 },
   hourly: 20, list: 50, home: 100, pictureDays: 90,
 };
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

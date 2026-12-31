@@ -192,6 +192,17 @@ export const CASES = [
     assert.deepEqual(await count(noa), { open: 0, solved: 0 });
   }],
 
+  ["what changes while a picture is being drawn counts, and nothing is kept by half", async ({ as }) => {
+    const [noa, olga] = await Promise.all(["noa", "olga"].map(as)), large = base64(png({ width: 1600, height: 1600 }));
+    for (let round = 0; round < 3; round++) {
+      const { id } = await told(noa), [mine, theirs] = await Promise.all([noa.post(`/${id}/messages`, said(1, "Va la captura", { picture: large })), olga.post(`/${id}/messages`, said(1, "Lo miro."))]);
+      assert.deepEqual([mine.status, theirs.status].toSorted(), [201, 409]);
+      const { messages } = (await noa.get(`/${id}`)).body.item, won = mine.status === 201;
+      assert.deepEqual(messages.slice(1).map(({ text, picture }) => [text, picture?.width ?? null]), [won ? ["Va la captura", 1600] : ["Lo miro.", null]]);
+      if (!won) assert.deepEqual([code(mine), (await ok(noa.post(`/${id}/messages`, said(2, "Va la captura", { picture: large })))).messages[2].picture.height], ["changed", 1600], "and it is sent again with what the other one said");
+    }
+  }],
+
   ["whoever told it deletes it while they are alone in it, and who administers, any", async ({ as, ids, audit }) => {
     const [noa, olga, luis] = await Promise.all(["noa", "olga", "luis"].map(as)), one = await told(noa, { picture: base64(png()) }), path = one.messages[0].picture.src.split("/v1")[1];
     await ok(noa.post(`/${one.id}/messages`, said(1, "Y otra cosa.")));

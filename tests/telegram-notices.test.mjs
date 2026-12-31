@@ -44,12 +44,12 @@ test("Only whoever may have Telegram is offered it, and a choice keeps what the 
   assert.deepEqual(await get(), { enabled: true });
   assert.equal((await put({ enabled: true, way: "telegram" })).status, 403);
   await f.permit(READER);
-  assert.deepEqual(await get(), { enabled: true, way: "mail", telegram: "on" });
-  assert.deepEqual((await put({ enabled: true, way: "telegram" })).body, { enabled: true, way: "telegram", telegram: "on" });
+  assert.deepEqual(await get(), { enabled: true, way: "mail", telegram: "on", mail: true });
+  assert.deepEqual((await put({ enabled: true, way: "telegram" })).body, { enabled: true, way: "telegram", telegram: "on", mail: true });
   for (const wrong of [{ enabled: false, way: "telegram" }, { enabled: true, way: "whatsapp" }, { way: "telegram" }, { enabled: true, way: "mail", person: OTHER }]) assert.equal((await put(wrong)).status, 400);
   // As the version before writes it: it turns them off and on, and where is still what they said.
   await put({ enabled: false });
-  assert.deepEqual((await put({ enabled: true })).body, { enabled: true, way: "telegram", telegram: "on" });
+  assert.deepEqual((await put({ enabled: true })).body, { enabled: true, way: "telegram", telegram: "on", mail: true });
   await f.program(false);
   assert.equal((await get()).telegram, "off");
   await f.permit(READER, false);
@@ -87,7 +87,9 @@ test("What surely did not leave goes by mail in the same attempt or waits, and w
   await one({ retry: true });
   assert.deepEqual([f.notices.length, f.letters], [1, []]);
   for (const minutes of [2, 5, 15, 15]) await f.drain(minutes);
-  assert.deepEqual([f.notices.length, f.letters], [4, []], "after 2, 5 and 15 minutes, and no more");
+  assert.deepEqual([f.notices.length, f.letters], [4, [f.address]], "after 2, 5 and 15 minutes, and then by mail, once");
+  await f.drain(30);
+  assert.deepEqual([f.notices.length, f.letters.length], [4, 1]);
   for (const [say, status] of [[Error("cut"), 200], [{ error: { code: "unknown" } }, 503], [{ sent: true }, 500], [{ sent: "yes" }, 200], [{ sent: true, mail: true }, 200], [null, 200]]) {
     await one(say, status);
     await f.drain(20);
@@ -118,6 +120,7 @@ test("Turned off for everybody, or without the permission, the notice goes by ma
   await f.ask();
   await f.drain();
   assert.deepEqual(f.notices, [["POST", OTHER]]);
+  assert.deepEqual((await f.as(OTHER, "GET", MINE)).body, { enabled: true, way: "telegram", telegram: "on", mail: false }, "what does not reach their Telegram goes nowhere, and the page says it");
   f.way.say = { mail: true };
   const before = f.letters.length;
   await f.as(READER, "PUT", MINE, { enabled: false });

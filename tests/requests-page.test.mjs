@@ -71,6 +71,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
   }
   async function opens(page, question) {
     await page.goto(demo.address + HOME);
+    // The rows of each application come at their own time, and on a busy machine the list still grows under the press.
+    await page.locator('.ok-turns[aria-busy="false"]').waitFor();
     await row(page, question).locator(".ok-row-main").click();
     await panel(page).getByRole("heading", { level: 2, name: question }).waitFor();
     // Until it has been read there is nothing to do with it.
@@ -381,9 +383,10 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await writes(desk, "La encargada.");
     const one = "/api/bff/v1/requests/" + new URL(desk.url()).searchParams.get("abre").split(":")[1], kept = panel(desk).locator(".ok-kept-text p"), read = button(panel(desk), "He leído el cambio"), approve = button(panel(desk), "Aprobar");
     desk.on("request", (own) => own.method() !== "GET" && sent.push(own.method()));
-    // From another place, while this page looks at it; and the page reads again by itself, as on coming back to its tab.
+    // From another place, while this page looks at it; and the page reads again by itself, as on coming back to its tab. It ends when the page has
+    // what came: a finger that is lifted before that approves what was in front, and it is the server that refuses it.
     const change = async (text) => { const { draft } = (await other.api(one)).body.request; assert.equal((await other.api(one + "/draft", "PUT", { draft_id: draft.id, title: "Pedidos", text })).status, 200); };
-    const back = async () => { const again = desk.waitForResponse((answer) => answer.url().endsWith(one)); await desk.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await again; };
+    const back = async () => { const again = desk.waitForResponse((answer) => answer.url().endsWith(one)); await desk.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await (await again).finished(); await desk.evaluate(() => new Promise((done) => setTimeout(done, 100))); };
     // Who wrote it: another device of hers, somebody else, or her agent.
     let by = {};
     await desk.route("**" + one, async (route) => { const response = await route.fetch(), body = await response.json(); await route.fulfill({ response, json: { ...body, request: { ...body.request, ...by } } }); });

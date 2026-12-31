@@ -9,7 +9,8 @@ import { startExample } from "../deploy/example/server.mjs";
 import { stageBundle } from "../deploy/herramientas/bundle.mjs";
 import { publish } from "../deploy/herramientas/publish.mjs";
 import { PublishedTools } from "../src/tools.mjs";
-import { OWNER } from "../test-support/tools.mjs";
+import { ToolRegistry, bundleDigest } from "../src/tool-registry.mjs";
+import { OWNER, publishTool, toolManifest } from "../test-support/tools.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
@@ -170,6 +171,45 @@ test("a published tool with rows of clients keeps the list of clients that decid
   assert.deepEqual([(await live()).version, (await live()).datos_propios.clientes_de], ["1.0.0", "anuncios"], "it goes on as it was");
   await update("1.1.0", "anuncios");
   assert.equal((await live()).version, "1.1.0");
+  // Without a list in between, the rows of before are still there.
+  await update("1.2.0");
+  await assert.rejects(update("1.3.0", "clientes"), /client_list_changed/);
+  assert.deepEqual([(await live()).version, (await live()).datos_propios.alcance], ["1.2.0", "persona"]);
+  // Back to the first one, and on from there.
+  await update("1.0.0", "anuncios");
+  await assert.rejects(update("1.3.0", "clientes"), /client_list_changed/);
+  await update("1.2.0");
+  await update("1.4.0", "anuncios");
+  // An earlier version that cannot be read may have had another list. It is only asked when the one in use has none.
+  const earlier = join(root, "libreta", "1.1.0");
+  await writeFile(join(earlier, "index.html"), "Another");
+  await update("1.5.0", "anuncios");
+  await update("1.6.0");
+  await assert.rejects(update("1.7.0", "anuncios"), /^Error: earlier_version_unreadable: 1\.1\.0$/);
+  await assert.rejects(update("1.7.0", "clientes"), /client_list_changed/);
+  await rename(earlier, join(root, "elsewhere"));
+  await assert.rejects(update("1.7.0", "anuncios"), /earlier_version_unreadable/);
+  // The same build brings it back.
+  await update("1.1.0", "anuncios");
+  await update("1.6.0");
+  await update("1.7.0", "anuncios");
+  assert.equal((await live()).version, "1.7.0");
+  // Withdrawn and published again it is another tool: a new UUID, and the rows belong to the one of before.
+  await publish({ db, root, b2: true }, { command: "withdraw", id });
+  assert.notEqual((await publish({ db, root, b2: true }, { command: "publish", ...await version("1.8.0", "clientes") })).id, id);
+});
+
+test("a tool keeps its list of clients under another name too", async t => {
+  const root = await tempDir(t, "renamed-"), db = await testDb(t), registry = new ToolRegistry(db);
+  const add = async (name, version, list, id = null) => {
+    const manifest = toolManifest(name, { version, tipo: "modulo-completo", datos_propios: { alcance: "cliente", clientes_de: list } });
+    if (id) await registry.checkClientList(db, root, id, manifest);
+    return registry.register({ id, name, title: manifest.titulo, version, digest: await bundleDigest(await publishTool(root, manifest)) });
+  };
+  const id = await add("libreta", "1.0.0", "anuncios");
+  await registry.rename(id, "libreta", "cuaderno");
+  await assert.rejects(add("cuaderno", "1.0.0", "clientes", id), /client_list_changed/);
+  assert.equal(await add("cuaderno", "1.0.0", "anuncios", id), id);
 });
 
 test("withdrawal can be repeated after a lost reply and an unavailable database", async t => {

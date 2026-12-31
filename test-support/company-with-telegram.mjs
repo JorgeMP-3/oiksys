@@ -35,7 +35,7 @@ export async function companyWithTelegram(t, options = {}) {
     const own = "http://127.0.0.1:" + out.address().port;
     async function serve(req, res, { url, base, cookie }) {
       portal = base;
-      if (!way) { way = telegramOut({ manifest, issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential, outside: API, page: PAGE, keep, base: base + "/internal/", times: { listen: 20, in_use: 0, rest: 30, ...times }, fetchImpl }); way.listen(); }
+      if (!way) { way = telegramOut({ manifest, issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential, outside: API, page: PAGE, keep, base: base + "/internal/", times: { listen: 20, told: 0, in_use: 0, rest: 30, ...times }, fetchImpl }); way.listen(); }
       if (!/^\/(?:api\/)?telegram(?:\/|$)/.test(url.pathname)) return false;
       const kept = (names) => Object.fromEntries(names.flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : []))), writes = !["GET", "HEAD"].includes(req.method);
       const pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": (KEY.test(url.pathname) ? "clave:" : "") + APP, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,
@@ -89,7 +89,7 @@ export async function companyWithTelegram(t, options = {}) {
       return one;
     };
     const list = async (who = owner) => (await who.api(LIST)).body.proposals;
-    return { ...company, phone, wire, keep, went, between, owner, member, permit, register, link, agentOf, list, signer, keys: () => readdirSync(folder), folder, round: () => way.round(), restart: () => { way.stop(); way = null; }, own, post,
+    return { ...company, phone, wire, keep, went, between, owner, member, permit, register, link, agentOf, list, signer, keys: () => readdirSync(folder).filter((name) => name !== "own"), folder, round: () => way.round(), restart: () => { way.stop(); way = null; }, credential, own, post,
       prepare: (one, to, text) => post("/internal/proposals/v1/prepare", one, { operation: SAY, input: { to, text } }),
       approve: (one, given = {}, who = owner) => who.api(LIST, "POST", { id: one.id, decision: "approve", seen: one.seen, text: one.parts[0].text, ...given }),
       ended: async (id, who = owner) => { for (let n = 0; n < 160; n++) { const row = (await list(who)).find((one) => one.id === id); if (row?.state === "ended") return row.parts[0]; await new Promise((resolve) => setTimeout(resolve, 100)); } throw Error("It did not end"); },

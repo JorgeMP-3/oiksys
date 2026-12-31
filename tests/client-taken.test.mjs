@@ -58,7 +58,8 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
   }));
 
   open("a piece in large closes, wherever it was opened, on coming back at once or after a while", async ({ page, layer, back, late, left, take, home, there, find }) => {
-    const search = async () => { await (await find()).click(); await layer.waitFor(); }, application = () => permit(others, "campaigns");
+    // Whose it is is seen as in the list: with its logo.
+    const search = async () => { await (await find()).click(); await layer.waitFor(); assert.ok(await layer.locator(".ok-layer-client .ok-logo img").evaluate((img) => img.decode().then(() => img.naturalWidth > 0))); }, application = () => permit(others, "campaigns");
     for (const [where, begin, comes, leave = take] of [["Inicio", home, back], ["the page of the client", there, back], ["the search", search, back], ["the search, and only the application", search, back, application], ["Inicio, after a while", home, late]]) {
       await permit("*");
       await begin();
@@ -103,6 +104,25 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
       await page.locator("body:not([data-ok-covered])").waitFor();
       assert.equal(await layer.count(), after, piece);
     }
+  });
+
+  open("of one that was withdrawn nothing stays in front once its application has said so, and the others of its client do", async ({ page, layer, home, back }) => {
+    const db = company.pieces, { id: poster } = company.gallery.prepare("SELECT id FROM pieces WHERE name = ?").get(POSTER), { made_by: uploader, picture } = db.find(poster), [{ width, height }] = db.detail(poster, uploader, { edit: new Set(), approve: new Set() }).versions;
+    const upload = (name, due) => { const one = { id: randomUUID(), picture: randomUUID() }; db.keep({ id: one.picture, client, small: { bytes: db.small(picture) }, picture: { bytes: db.picture(picture), width, height } }, uploader); db.make({ ...one, client, name, due, file: name + ".psd" }, uploader); return one.id; };
+    const today = company.visits.today(), sign = upload("Rótulo", today), last = upload("Tarjeta", "2027-03-01"), title = layer.getByRole("heading", { name: "Rótulo" }), pictures = layer.locator(".ok-layer-pics img");
+    await home("Rótulo");
+    db.withdraw({ id: last, n: 1 }, uploader);
+    await back();
+    await page.waitForTimeout(1_200);
+    assert.deepEqual([await title.count(), await pictures.count()], [1, 1]);
+    await layer.getByRole("button", { name: "Aprobar" }).first().click();
+    db.withdraw({ id: sign, n: 1 }, uploader);
+    await layer.getByText("Quien subió la pieza la ha retirado. No se ha enviado nada.").first().waitFor();
+    assert.deepEqual([await title.count(), await pictures.count(), await layer.getByRole("button", { name: "Aprobar" }).count(), await layer.getByRole("link", { name: "Abrir en Campañas" }).count()], [1, 0, 0, 0]);
+    // The next one is a press away.
+    await layer.locator(".ok-layer-next").click();
+    await title.waitFor({ state: "detached" });
+    await pictures.last().evaluate((img) => img.decode());
   });
 
   open("a form closes with the client, and only what they were writing stays in the tab", async ({ page, form, go, back, left, named, take }) => {
