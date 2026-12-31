@@ -3,6 +3,7 @@
 // program, and only the actions that whoever administers accepted go through. Nothing of a message, a key or an error of the outside goes to the output.
 import { createCipheriv, createDecipheriv, createHash, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { bare } from "../mail-out/letter.mjs";
 import { repeated } from "../way-out/way-out.mjs";
 import { conversation, textOf } from "./client.mjs";
 import { Failure } from "./failure.mjs";
@@ -29,6 +30,8 @@ function cleaned(value, most, lines = false) {
   const clean = (lines ? text : text.replace(/\s+/gu, " ")).trim();
   return clean ? { text: clean.length > most ? start(clean, most - 1) + "…" : clean, cut: clean.length > most } : null;
 }
+/** Whether a text has one of these keys, looking at it as whoever reads it would copy it. A key has no accents or spaces, so one look finds it as it is too. */
+const anyOf = (...keys) => (text) => { const copied = bare(text); return keys.some((key) => key && repeated(key)(copied)); };
 /** The field of an answer that the card names, with dots if it is inside another one. */
 const pick = (from, path) => path.split(".").reduce((at, name) => (at !== null && typeof at === "object" && Object.hasOwn(at, name) ? at[name] : undefined), from);
 /** The words of a name, without accents, capitals or the signs that a place has in its name. */
@@ -152,8 +155,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     } catch { throw new Failure("unreachable"); }
     const { access, refresh, expires, account, name } = card.sign_in.answer, key = pick(said, access), again = refresh && pick(said, refresh), seconds = Number(expires && pick(said, expires));
     if (typeof key !== "string" || !KEY.test(key)) return { refused: true };
-    return { keys: { access: key, refresh: typeof again === "string" && KEY.test(again) ? again : null, ends: seconds > 0 ? now() + seconds * 1000 : null },
-      account: cleaned(account && pick(said, account), 200)?.text ?? null, name: cleaned(name && pick(said, name), 200)?.text ?? null };
+    const fresh = typeof again === "string" && KEY.test(again) ? again : null, has = anyOf(key, fresh, secret), called = (path) => { const one = cleaned(path && pick(said, path), 200)?.text; return one && !has(one) ? one : null; };
+    return { keys: { access: key, refresh: fresh, ends: seconds > 0 ? now() + seconds * 1000 : null }, account: called(account), name: called(name) };
   }
   /** The key of a person, renewed if it has ended or if the program has just refused `old`. One request at a time: the one before is good once. */
   const accessOf = (one, signal, old = null) => inTurn(one.person, async () => {
@@ -176,8 +179,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (stateOf(one) !== "connected") throw new Failure(stateOf(one));
     const secret = keep.secretOf(keep.registration());
     const enter = async (keys) => {
-      const ours = [keys.access, keys.refresh, secret].filter(Boolean).map((key) => (text) => repeated(key)(text));
-      const talk = conversation({ address: outside, access: keys.access, signal, fetchImpl, has: (text) => ours.some((has) => has(text)) });
+      const talk = conversation({ address: outside, access: keys.access, signal, fetchImpl, has: anyOf(keys.access, keys.refresh, secret) });
       await talk.open();
       return talk;
     };
@@ -295,12 +297,13 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
         if (!same(one)) no(409, "changed");
         // From here on nobody knows, until the program says that it is there.
         if (!keep.claim(id, pass.sub)) no(409, "already_asked");
-        await talk.call(op.mcp.send.action, filled(op.mcp.send.say, { where: place.name, id: place.id, text: seal.text }));
-        keep.settled(id, "sent");
+        const said = await talk.call(op.mcp.send.action, filled(op.mcp.send.say, { where: place.name, id: place.id, text: seal.text })), proof = op.mcp.send.sent && pick(said, op.mcp.send.sent);
+        // An answer without an error may say inside that it was not done. It is there only if it has what the card says that a good one has.
+        if (typeof proof === "number" || typeof proof === "string" && proof.trim()) keep.settled(id, "sent");
       });
     } catch (error) {
       const known = keep.outcome(id, pass.sub);
-      // The program refused the request itself, so it did nothing with it.
+      // The program did not let the request in (HTTP 401, 403 or 429), so it did nothing with it.
       if (known === "unknown" && error instanceof Failure && error.undone) keep.settled(id, "none");
       else if (known) return receipt(pass);
       if (error instanceof Refused) throw error;

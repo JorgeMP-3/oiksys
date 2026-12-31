@@ -129,7 +129,8 @@ function recipe(m, op, fillers) {
   fields(op.mcp, at, ["find", reads ? "read" : "send"]);
   step(op.mcp.find, "find", ["list", "id", "name"], []);
   check([op.mcp.find.list, op.mcp.find.id, op.mcp.find.name].every(inside), at + ".find");
-  if (!reads) return check(["{id}", "{text}"].every(one => step(op.mcp.send, "send", [], []).includes(one)), at + ".send.say");
+  // Without `sent` nobody knows that a message is there: the card is good, and each one ends as unknown.
+  if (!reads) return check(["{id}", "{text}"].every(one => step(op.mcp.send, "send", [], ["sent"]).includes(one)) && (!("sent" in op.mcp.send) || inside(op.mcp.send.sent)), at + ".send");
   const { read } = op.mcp, row = op.output.fields;
   check(step(read, "read", ["days", "list", "at", "fields"], ["more"]).includes("{id}"), at + ".read.say");
   check(Number.isInteger(read.days) && read.days >= 1 && read.days <= 90 && [read.list, read.at].every(inside) && (!("more" in read) || inside(read.more)), at + ".read");

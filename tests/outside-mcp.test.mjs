@@ -102,16 +102,17 @@ test("an action that changes closes for everybody until whoever administers acce
   for (const name of ["slack_delete_message", "constructor"]) assert.equal((await owner.api("/api/canales/_key/actions/" + name, "PUT", { on: true, print: "x" })).status, 404);
 });
 
+/** Prepares a message, says yes, and gives how it ended and how many there are in the channel. `fault`: what the program does when it is asked to send it. */
+const sender = ({ chat, mine, prepare, list, approve, ended }) => async (text, fault, given) => {
+  chat.faults = fault === undefined ? {} : { slack_send_message: fault };
+  assert.equal((await prepare(mine, "Obrador Lumbre", text)).status, 200);
+  const one = (await list()).find(({ state }) => state === "prepared"), answer = await approve(one, text, given);
+  if (answer.status !== 200) return answer.body.error?.code ?? answer.status;
+  const { outcome, reason } = await ended(one.id);
+  return [outcome[0], reason, chat.messages.filter((each) => each.text === text).length];
+};
 test("what nobody knows whether it left is said so, and is never sent again", async (t) => {
-  const { chat, mine, prepare, list, approve, ended } = await talking(t, start);
-  const send = async (text, fault, given) => {
-    chat.faults = fault === undefined ? {} : { slack_send_message: fault };
-    assert.equal((await prepare(mine, "Obrador Lumbre", text)).status, 200);
-    const one = (await list()).find(({ state }) => state === "prepared"), answer = await approve(one, text, given);
-    if (answer.status !== 200) return answer.body.error?.code ?? answer.status;
-    const { outcome, reason } = await ended(one.id);
-    return [outcome[0], reason, chat.messages.filter((each) => each.text === text).length];
-  };
+  const company = await talking(t, start), { chat } = company, send = sender(company);
   assert.deepEqual(await send("Se corta después", "cut"), ["unknown", "interrupted", 1]);
   assert.deepEqual(await send("Falla sin decir qué", 500), ["unknown", "interrupted", 0]);
   assert.deepEqual(await send("Va a otra dirección", "redirect"), ["unknown", "interrupted", 0]);
@@ -120,6 +121,15 @@ test("what nobody knows whether it left is said so, and is never sent again", as
   await new Promise((resolve) => setTimeout(resolve, 1500));
   assert.equal(chat.messages.filter(({ text }) => text === "Se corta después").length, 1);
   assert.deepEqual(chat.asked.filter((url) => !["/mcp", "/api/oauth.v2.user.access"].includes(url)), [], "it follows no redirection");
+});
+
+test("only an answer that says what a good one says is that the message is there", async (t) => {
+  const send = sender(await talking(t, start)), inside = (said) => ({ result: { content: [{ type: "text", text: typeof said === "string" ? said : JSON.stringify(said) }] } });
+  assert.deepEqual(await send("Bien dicho"), ["done", null, 1]);
+  // An error after the call is not that nothing was done: here it is there.
+  for (const code of [-32602, -32601]) assert.deepEqual(await send("Sale y dice " + code, { error: { code, message: "Output validation error" } }), ["unknown", "interrupted", 1]);
+  for (const [n, result] of [inside({ ok: false, error: "not_in_channel" }), inside({ success: false, message: null }), inside({ status: "failed", message: { ts: true } }), inside("I could not post the message."), { result: {} }].entries())
+    assert.deepEqual(await send("Dice que no " + n, result), ["unknown", "interrupted", 0]);
 });
 
 test("the yes is only for the channel that was read, and with the same account", async (t) => {
@@ -138,7 +148,7 @@ test("the yes is only for the channel that was read, and with the same account",
 });
 
 test("the keys stay in the way out, are renewed there, and end with their person", async (t) => {
-  const { chat, member, owner, mine, read, keys, keep, folder, db, went, permit, round } = await talking(t, start);
+  const { chat, member, owner, mine, read, prepare, keys, keep, folder, db, went, permit, round } = await talking(t, start);
   chat.write("C01", "nora", "Hola");
   const [{ access, refresh }] = [...chat.grants.values()];
   // A key that ends is renewed, and one that the program refuses is renewed once.
@@ -148,8 +158,19 @@ test("the keys stay in the way out, are renewed there, and end with their person
   const now = [...chat.grants.values()][0];
   assert.notEqual(now.refresh, refresh);
   // An answer with a key inside is not given.
-  chat.faults = { slack_read_channel: "key" };
-  assert.deepEqual((await read(mine, "Obrador Lumbre")).body, { operation: READ, status: "unreachable", items: [] });
+  const escaped = (text) => [...text].map((one) => "\\u" + one.charCodeAt(0).toString(16).padStart(4, "0")).join(""), within = (said, text) => JSON.stringify({ ...said, messages: said.messages.map((one) => ({ ...one, text })) });
+  for (const [how, text] of Object.entries({
+    "as it is": (key, said, whole) => whole(JSON.stringify({ ...said, note: key })), "in a message": (key, said, whole) => whole(within(said, "Es " + key)),
+    "escaped in its JSON": (key, said, whole) => whole(within(said, "KEY").replace("KEY", escaped(key))), "escaped in the answer": (key, said, whole) => whole(within(said, "KEY")).replace("KEY", escaped(key)),
+    ...Object.fromEntries(["\u200b", "\u2060", "\ufe0f", "\u0301", " ", "\n"].map((one) => ["with " + JSON.stringify(one) + " in the middle", (key, said, whole) => whole(within(said, key.match(/.{1,7}/g).join(one)))])),
+    "between two messages": (key, said, whole) => whole(JSON.stringify({ ...said, messages: [key.slice(0, 10), key.slice(10)].map((text) => ({ text, ts: said.messages[0].ts })) })),
+  })) {
+    chat.faults = { slack_read_channel: { text } };
+    assert.deepEqual((await read(mine, "Obrador Lumbre")).body, { operation: READ, status: "unreachable", items: [] }, how);
+  }
+  // Also in the names of the places, that are given with a message that waits.
+  chat.faults = { slack_search_channels: { text: (key, said, whole) => whole(JSON.stringify({ channels: [...said.channels, { id: "C09", name: "Obrador " + key.match(/.{1,7}/g).join("\u200b") }] })) } };
+  assert.equal((await prepare(mine, "Obrador Lumbre", "Hola")).body.reason, "unreachable");
   chat.faults = {};
   const all = JSON.stringify([keep.record(), keep.connections(), keep.registration(), await db.query("SELECT * FROM oiksys_app_reads"), (await member.api("/api/canales/_key/me")).body, (await owner.api("/api/canales/_key/registration")).body, went, keys().map((name) => readFileSync(join(folder, name), "latin1"))]);
   for (const key of [now.access, now.refresh, access, refresh, "a-secret-of-the-test"]) assert.ok(!all.includes(key));
@@ -195,9 +216,11 @@ test("a strange answer is that it does not answer, and the program for everybody
 
 test("a card says all of it, and nothing that is not a card is taken", () => {
   application(manifest);
+  // A card of before, without what a good answer says, is still a card: a company that has it can go on.
+  { const before = structuredClone(manifest); delete before.agent_operations[1].mcp.send.sent; application(before); }
   const [read, say] = [0, 1].map((n) => (m) => m.agent_operations[n]);
   for (const change of [(m) => m.acceso.por_cliente = true, (m) => m.servidor.mcp.sign_in.token = "https://other.example/token", (m) => m.servidor.mcp.sign_in.authorize = "//other.example/", (m) => m.servidor.mcp.actions = {}, (m) => m.servidor.salida = {},
-    (m) => m.servidor.mcp.actions.slack_send_message.writes = false, (m) => read(m).mcp.read.action = "slack_send_message", (m) => read(m).mcp.read.action = "slack_delete_message", (m) => read(m).mcp.read.say = {}, (m) => read(m).mcp.find.say = { query: "{text}" },
+    (m) => m.servidor.mcp.actions.slack_send_message.writes = false, (m) => read(m).mcp.read.action = "slack_send_message", (m) => read(m).mcp.read.action = "slack_delete_message", (m) => read(m).mcp.read.say = {}, (m) => say(m).mcp.send.sent = "message ts", (m) => read(m).mcp.read.sent = "ts", (m) => read(m).mcp.find.say = { query: "{text}" },
     (m) => read(m).mcp.find.say = { query: "x{where}" }, (m) => say(m).mcp.send.say.message = "{where}", (m) => read(m).output.fields.text.outside = undefined, (m) => delete read(m).output.fields.name.outside, (m) => read(m).mcp.read.days = 0, (m) => read(m).mcp.read.at = "__proto__.x.",
     (m) => delete read(m).mcp, (m) => delete say(m).mcp, (m) => say(m).maxItems = 2, (m) => say(m).input.to = { type: "string", maxLength: 20 }, (m) => read(m).input = {}, (m) => m.interfaz.menu = false]) {
     const other = structuredClone(manifest);
