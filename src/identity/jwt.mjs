@@ -41,7 +41,7 @@ function claimsValid(claims, now, audiences) {
     const target = claims.membership_check;
     check(claims.aud === 'clave:plane-tasks' && claims.member_type === 'team' && claims.canal === undefined
       && UUID.test(target?.person) && target.person !== claims.sub && UUID.test(target.generation)
-      && (target.project === undefined || UUID.test(target.project)));
+      && (target.project === undefined || UUID.test(target.project)) && (target.recent === undefined || target.recent === true));
   }
   if (claims.canal !== 'approved') check(claims.approval === undefined && claims.approved_part === undefined);
   // One piece of a list that its person approved (oiksys.proposals.v1). The portal asks for it by itself, without a session.
