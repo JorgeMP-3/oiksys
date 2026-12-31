@@ -1,0 +1,40 @@
+#!/usr/bin/python3 -Es
+"""Host-only rehearsal controls. No HTTP administration routes."""
+import os
+import sys
+from urllib.parse import urlsplit
+
+from chat import ACTIONS, PEOPLE, initialize, put, reset, setting, transaction
+
+os.umask(0o077)
+with transaction() as db:
+    match sys.argv[1:]:
+        case ["init", origin]:
+            initialize(db)
+            put(db, "origin", origin)
+        case ["register", url] if url.startswith("https://") and urlsplit(url).hostname and "#" not in url:
+            if url != setting(db, "callback"):
+                for table in ("tokens", "codes", "consent"):
+                    db.execute(f"DELETE FROM {table}")
+                put(db, "callback", url)
+        case ["reset"]:
+            reset(db)
+        case ["normal"]:
+            db.execute("DELETE FROM settings WHERE key NOT IN ('origin','day','callback')")
+        case ["description", action, words] if action in ACTIONS:
+            put(db, "description:" + action, words)
+        case ["schema", action] if action in ACTIONS:
+            put(db, "schema:" + action, "1")
+        case ["drop" | "rate" as fault]:
+            put(db, fault, "1")
+        case ["slow", seconds] if seconds.isdecimal() and 0 <= int(seconds) <= 120:
+            put(db, "slow", seconds)
+        case ["expire", person] if person in PEOPLE:
+            db.execute("UPDATE tokens SET expires=0 WHERE person=?", (person,))
+        case ["revoke", person] if person in PEOPLE:
+            db.execute("DELETE FROM tokens WHERE person=?", (person,))
+            db.execute("DELETE FROM codes WHERE person=?", (person,))
+        case ["remove", person, key] if person in PEOPLE:
+            db.execute("DELETE FROM members WHERE person=? AND channel=?", (person, key))
+        case _:
+            sys.exit("See agency/chat/README.md for commands, people and tools.")
