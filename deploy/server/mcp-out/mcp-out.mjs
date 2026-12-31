@@ -81,7 +81,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
   }
   const failed = (what, { seen }) => { if (seen && seen.status !== 401) tellOnce({ failed: what, status: seen.status, code: Number.isInteger(seen.code) ? seen.code : undefined, codes: codesIn(seen.text) }, { layout: typeof seen.text === "string" ? layoutOf(seen.text) : null }); };
   /** The names of the fields of an answer, also inside others, and nothing of what is in them. The ones that neither the card nor the list has are covered. */
-  const words = new Set([...FIELDS, ...JSON.stringify([card.sign_in.answer, ...manifest.agent_operations.flatMap(({ mcp }) => Object.values(mcp).map(({ prose, ...one }) => one))]).match(/[A-Za-z]+/g)]), nameOf = (name) => covered(name.slice(0, 40), words);
+  const words = new Set([...FIELDS, ...JSON.stringify([card.sign_in.answer, ...manifest.agent_operations.flatMap(({ mcp }) => Object.values(mcp).map(({ prose, ...one }) => one))]).match(/[A-Za-z]+/g)]), nameOf = (name) => covered(name.slice(0, 40), (word) => words.has(word));
   const fieldsOf = (said, before = "", deep = 3) => (said && typeof said === "object" && !Array.isArray(said) && deep ? Object.entries(said).flatMap(([name, value]) => [before + nameOf(name), ...fieldsOf(value, before + nameOf(name) + ".", deep - 1)]) : []).slice(0, 40);
   const telling = (what, work) => work.catch((error) => { if (error instanceof Failure) failed(what, error); throw error; });
   /** What is done with one thing goes one after another. */

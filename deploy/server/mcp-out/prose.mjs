@@ -26,11 +26,14 @@ function filledIn({ fixed, blanks }, line) {
 }
 
 /** A text without anything that somebody wrote: only the words that are known are left, and the rest are x and 0. */
-export const covered = (text, known = new Set()) => String(text).replace(/[^\x20-\x7e]/gu, "x").replace(/[A-Za-z]+/g, (word) => (known.has(word) ? word : "x".repeat(word.length))).replace(/\d/g, "0");
-/** How an answer is laid out, for whoever has to correct its card. The words that are known are the ones of the card. */
-export function layoutOf(text, { row = [], then = [], before = [], count = [], more = "", end = [], none = "", also = [] } = {}) {
-  const known = new Set([...row, ...then, ...before, ...count, ...also, ...[end].flat(), more, none].join(" ").replace(/\{[^}]*\}/g, " ").match(/[A-Za-z]+/g));
-  return String(text).slice(0, 4000).split("\n").slice(0, 12).map((line) => covered(line.slice(0, 120), known));
+export const covered = (text, known = () => false) => String(text).replace(/[^\x20-\x7e]/gu, "x").replace(/[A-Za-z]+/g, (word) => (known(word) ? word : "x".repeat(word.length))).replace(/\d/g, "0");
+/** The words with which programs lay out an answer. Without them a covered line does not say what has to be written in the card. A person may use one too, and alone it says nothing of what they wrote. */
+const LAID = new Set(("archived attachment attachments author bot channel channels created cursor deleted display edited file files id latest message messages name permalink posted posts private public reaction reactions replied replies reply "
+  + "retrieved returned sender sent showing thread time timestamp topic ts type updated user username written wrote at by from in of on to").split(" "));
+/** How an answer is laid out, for whoever has to correct its card. The words that are known are the ones of the card and those. What has the mark of what somebody typed is covered whole. */
+export function layoutOf(text, { row = [], then = [], before = [], count = [], more = "", end = [], none = "", also = [], quoted = null } = {}) {
+  const own = new Set([...row, ...then, ...before, ...count, ...also, ...[end].flat(), more, none].join(" ").replace(/\{[^}]*\}/g, " ").match(/[A-Za-z]+/g)), known = (word) => own.has(word) || LAID.has(word.toLowerCase());
+  return String(text).slice(0, 4000).split("\n").slice(0, 12).map((line) => covered(line.slice(0, 120), quoted && line.startsWith(quoted.trimEnd()) ? undefined : known));
 }
 
 /**

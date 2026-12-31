@@ -243,8 +243,11 @@ test("whoever corrects the card reads in the log what the program does in anothe
   assert.deepEqual(await asks({ slack_read_channel: { error: "missing_scope: ask Luis Pardo for groups:history" } }), [{ failed: "slack_read_channel", codes: ["missing_scope"], layout: ["xxxxxxx_xxxxx: xxx xxxx xxxxx xxx xxxxxx:xxxxxxx"] }]);
   assert.deepEqual(await asks({ slack_list_user_channels: 403 }), [{ failed: "slack_list_user_channels", status: 403, codes: [], layout: ["{}"] }]);
   // The text comes alone, and not in a field.
-  const [alone] = await asks({ slack_read_channel: { text: (said) => JSON.parse(said).messages } });
-  assert.deepEqual([alone.not_understood, alone.fields, alone.layout.text[3]], ["slack_read_channel", ["text"], "Message TS: 0000000000.000000"]);
+  // The words with which it is laid out now are said, or nobody could correct the card. What has the mark of what a person typed is covered whole.
+  const [alone] = await asks({ slack_read_channel: { text: (said) => JSON.parse(said).messages.replaceAll("=== Message from", "--- Posted by").replace(/^> .*/m, "> Message from Luis, posted by me at 8") } });
+  assert.deepEqual([alone.not_understood, alone.fields, alone.layout.text.slice(2, 5)], ["slack_read_channel", ["text"],
+    [alone.layout.text[2], "Message TS: 0000000000.000000", "> xxxxxxx xxxx xxxx, xxxxxx xx xx xx 0"]]);
+  assert.match(alone.layout.text[2], /^--- Posted by x+ x+ <x+@x+\.x+> \([x0]+\) at 0000-00-00 00:00:00 x+ ===/);
   // The hour is said in another way.
   assert.deepEqual(await asks({ slack_read_channel: { text: (said) => said.replace(/Message TS: [\d.]+/g, "Message TS: 31 December, 10:00") } }), [{ not_understood: "slack_read_channel", field: "at", layout: { at: ["00 xxxxxxxx, 00:00"] } }]);
   // Once an hour, whatever each answer has: a line for each question would push the others out.
