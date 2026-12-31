@@ -42,9 +42,9 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
     /** What of the client is on the screen, in its fields and in the tab. */
     const left = () => page.evaluate((all) => { const has = (text) => all.filter((one) => text.includes(one)); return [has(document.body.innerText), has([...document.querySelectorAll("input, textarea")].map(({ value }) => value).join("\n")), has(Object.values(sessionStorage).join("\n"))]; }, [CLIENT, POSTER, MARA, PHONE, NOTE, OWN]);
     const large = async (lead) => { await named("Verlo en grande", lead).first().click(); await layer.locator(".ok-layer-pics img").last().evaluate((img) => img.decode()); };
-    /** The poster, in the list of the search, over a page that has nothing of the client. */
+    /** The poster, in the list of the search, over the page of another client. */
     const find = async () => {
-      await go("/next/ayuda/");
+      await go(`/next/clientes/?cliente=${others[0]}`);
       await page.keyboard.press("/");
       await page.locator("[data-ok-search-input]").fill("cartel reyes");
       const option = page.locator(".ok-search-option", { hasText: POSTER });
@@ -69,7 +69,7 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
       await comes();
       await layer.waitFor({ state: "detached" });
       // The page behind reads its own list at the same time.
-      await page.waitForFunction((name) => !document.body.innerText.includes(name), POSTER);
+      await page.waitForFunction((names) => !names.some((name) => document.body.innerText.includes(name)), [CLIENT, POSTER]);
       assert.deepEqual(await left(), [[], [], []], where);
       if (leave === application) await permit("*", "campaigns");
     }
@@ -82,6 +82,9 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
       await take();
       await act(option);
       await option.waitFor({ state: "detached" });
+      // The page behind has the client in its list until somebody comes back to it.
+      if (act !== back) await back();
+      await page.waitForFunction((names) => !names.some((name) => document.body.innerText.includes(name)), [CLIENT, POSTER]);
       assert.deepEqual([await layer.count(), await page.locator("[data-ok-search-layer]").evaluate((one) => one.open), await left()], [0, true, [[], [], []]]);
     }
   });
