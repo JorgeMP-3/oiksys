@@ -4,16 +4,27 @@ import assert from "node:assert/strict";
 
 const CLIENTS = "/next/clientes/", said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 
-/** Gives a permission to whoever is open in Administración, for all the clients or for the ones that are named. `actions`: besides the first one, which is already chosen. */
+/** Gives a permission to whoever is open in Administración, for all the clients or for the ones that are named. `actions`: besides the first one, which goes always. */
 export async function givePermission(page, thing, clients = null, actions = []) {
-  const asked = page.locator("dialog[open]");
-  await page.locator(".ok-panel").getByRole("button", { name: "Dar un permiso" }).click();
-  await asked.getByRole("combobox", { name: "Qué" }).selectOption({ label: thing });
-  for (const name of actions) await asked.getByRole("checkbox", { name, exact: true }).check();
-  await asked.getByRole("radio", { name: clients ? /^Solo est/ : /^Tod[oa]s/ }).check();
-  for (const name of clients ?? []) await asked.getByRole("checkbox", { name }).check();
-  await asked.getByRole("button", { name: "Dar un permiso" }).click();
-  await page.locator(".ok-done").waitFor();
+  const asked = page.locator("dialog[open]"), done = page.locator(".ok-done"), said = async () => { await done.waitFor(); await page.locator(".adp-switch[aria-busy=true]").first().waitFor({ state: "detached" }); };
+  const some = async () => {
+    await asked.getByRole("radio", { name: clients ? /^Solo est/ : /^Tod[oa]s/ }).check();
+    for (const ticked = asked.locator(".adm-clients input:checked"); await ticked.count();) await ticked.first().uncheck();
+    for (const name of clients ?? []) await asked.getByRole("checkbox", { name }).check();
+    await asked.getByRole("button", { name: "Guardar" }).click();
+    await asked.waitFor({ state: "detached" });
+    await done.waitFor();
+  };
+  if (thing === "Clientes") { await page.getByRole("button", { name: "Cambiar la lista" }).click(); return some(); }
+  const line = page.locator(".adp-opens > li").filter({ hasText: thing }), rest = page.locator(".adp-rest > summary").first();
+  if (!await line.getByRole("button", { name: /^Cambiar/ }).isVisible()) await rest.click();
+  if (await line.getAttribute("data-open") === null) await line.getByRole("button", { name: /^Cambiar/ }).click();
+  // No action brings another with it: to see it goes first, and then each one that was asked for.
+  for (const name of [await line.getByRole("switch").first().innerText(), ...actions]) {
+    const own = line.getByRole("switch", { name, exact: true });
+    if (await own.getAttribute("aria-checked") === "false") { await own.click(); await said(); await line.locator(`.adp-switch[aria-checked=true]`, { hasText: name }).waitFor(); }
+    if (clients) { await line.locator(".adp-switches > div", { has: page.locator(".adp-switch", { hasText: name }) }).getByRole("button", { name: "Elegir clientes" }).click(); await some(); }
+  }
 }
 
 /**

@@ -7078,6 +7078,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "about",
+            "in": "query",
+            "required": false,
+            "description": "Only the entries whose target is that person",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ]
       }
@@ -7217,6 +7227,18 @@
             "sesion": []
           }
         ],
+        "parameters": [
+          {
+            "name": "leaving",
+            "in": "query",
+            "required": false,
+            "description": "Instead of the list: only what taking that person out would leave of the outside programs they use with a key of their own",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -7227,6 +7249,14 @@
                   "properties": {
                     "schema_version": {
                       "const": "oiksys.departures.v1"
+                    },
+                    "leaving": {
+                      "type": "array",
+                      "description": "Only with `leaving`",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "kind", "name", "personalKey"]
+                      }
                     },
                     "version": {
                       "type": "integer"
@@ -7334,13 +7364,13 @@
                       }
                     }
                   },
-                  "required": [
-                    "schema_version",
-                    "version",
-                    "programs",
-                    "departures",
-                    "projects",
-                    "confirmedProjects"
+                  "oneOf": [
+                    {
+                      "required": ["schema_version", "version", "programs", "departures", "projects", "confirmedProjects"]
+                    },
+                    {
+                      "required": ["schema_version", "leaving"]
+                    }
                   ]
                 }
               }
