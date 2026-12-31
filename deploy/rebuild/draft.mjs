@@ -9,7 +9,7 @@ const why = message => { throw new Error(message); };
 
 function inspect(file, text) {
   if (typeof text !== "string" || Buffer.byteLength(text) > 32768 || text.includes("\0")) why("Send source text up to 32768 bytes per file.");
-  if (/(@jsx|@ts-|<reference\s|url\s*\(|sourceMappingURL|@plugin|@config|@import)/i.test(text))
+  if (/(@jsx|@ts-|<reference\s|(?:url|image-set)\s*\(|sourceMappingURL|@plugin|@config|@import)/i.test(text))
     why(file + ": no compiler directives, external assets or CSS imports.");
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   function visit(node) {

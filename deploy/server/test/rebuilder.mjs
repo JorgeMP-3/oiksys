@@ -57,6 +57,10 @@ try {
     [app, { "../x": "text" }, /App.tsx/],
     [app, { "logic.ts": "x".repeat(32769) }, /32768/],
     ['import x from "not-installed";' + app, {}, /Import only/],
+    [app.replace("grid gap-6", "bg-[image-set('logo.png?inline'_1x)]"), {}, /external assets/],
+    [app.replace("grid gap-6", "bg-[URL('logo.png')]"), {}, /external assets/],
+    // A data URL in a CSS literal exercises the supervisor separately from the source check.
+    [app.replace("grid gap-6", "before:content-['data:image/png;base64,QQ==']"), {}, /CSS assets/],
     ["while (true) {}" + app, {}, /loops/],
     ["const x: number = false;" + app, {}, /not assignable/],
   ]) {
