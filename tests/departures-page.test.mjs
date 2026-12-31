@@ -87,12 +87,15 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
         // What only whoever administers knows of a program does not reach the rest.
         await page.goto(company.address + "/__entrar?quien=empleado");
         await page.goto(company.address + "/next/todo/");
-        const apps = page.locator("#ok-all-applications + ul");
-        for (const [label, kind] of [["Citas", "Integrada"], ["Tareas", "Conectada"], ["Slack", "Enlace"]]) {
-          const badge = apps.locator("a").filter({ hasText: label }).locator(".ok-app-kind");
-          assert.ok(await badge.isVisible());
-          assert.equal(await badge.innerText(), kind);
+        const apps = page.locator(".ok-applications");
+        await apps.waitFor();
+        for (const href of ["/citas/", "/tareas/", "https://chat.example.test/"]) {
+          assert.ok(await apps.locator(`a[href="${href}"]`).first().isVisible(), href);
         }
+        assert.doesNotMatch(await apps.innerText(), /Integrada|Conectada|Enlace/);
+        const link = apps.locator("a").filter({ hasText: "Slack" });
+        assert.equal(await link.getAttribute("href"), "https://chat.example.test/");
+        assert.equal(await link.getAttribute("target"), "_blank");
         assert.doesNotMatch(await page.content(), /settings\/members|Hugo Olmo/);
         await fits(page);
       });

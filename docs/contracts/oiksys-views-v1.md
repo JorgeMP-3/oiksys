@@ -63,7 +63,7 @@ To follow a view is to point at it: its changes arrive. To copy it is to have a 
 What a view does not list stays where the frame has it. A view never takes away a place the person has.
 
 In the [interface of `oiksys-work.v1`](oiksys-work-v1.md) the server writes the menu of the person in this order on each
-page, and what a view does not list is in «Menú completo». Its Inicio is one list: it draws none of the blocks of a view, which
+page, and what a view does not list is in «Aplicaciones» or under the face. Its Inicio is one list: it draws none of the blocks of a view, which
 are kept and still accepted.
 
 ## The API

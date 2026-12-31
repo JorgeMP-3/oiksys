@@ -48,6 +48,17 @@ NO_PERSON = ('No change prepared. The client, the rest of it and what the person
              'Say that in one sentence, and what they can do next: that whoever administers looks in the portal whether that colleague has that client, and gives them the client if not, or that they tell you somebody else. '
              'Never say that the colleague does not exist or does not have it, and do not ask for the whole name: only if they answer that the colleague does have it, because two may be called the same. '
              'Do not try other names. If it is the name of the person themselves, say that nothing is prepared for oneself from here.')
+# The same, when the portal says whom they can name instead: then there is somebody to say, and nobody to send them to.
+NO_PERSON_BUT = ('No change prepared. The client, the rest of it and what the person may do there are right: never give them as a possible cause. '
+                 'Among those who have that client, no one person is found by the name of whoever would receive it, and nobody can tell you why. '
+                 'Never say that the colleague does not exist or does not have it. If it is the name of the person themselves, say that nothing is prepared for oneself from here.')
+CANNOT_RECEIVE = ('No change prepared. That colleague cannot be given a task there: they are not in the project of that client in Plane, have not connected their account in «Tareas» or do not see those tasks, '
+                  'and nobody can tell you which. The client and the rest are right.')
+# Somebody who can, or that nobody can. A name that is not here would be refused too.
+CAN = (' Say it in one sentence and, in the same answer, who can be given it now, of the colleagues who see that client: {who}. They are the only ones: name them all, whoever administers apart, and ask which one. '
+       'Do not choose for the person nor say that one is in charge of the client. When they have said which, call prepare_change again with that whole name and the rest as it was.')
+NOBODY_CAN = (' None of the other colleagues who see {where} can be given one there now: say so, and do not try or suggest other names. '
+              'Somebody can once they see that client and its tasks, are in its project in Plane and have connected their account in «Tareas»: whoever administers arranges it.')
 LATER = ' Before you speak of it again, call my_home: it says whether it still waits.'
 # The read of Citas gives one appointment. The search gives them all, of any day, and only the ones that this agent may read.
 NEXT, NEXT_ONLY = 'appointments.next@1', ' This is only the next one of that client, so another one not being here means nothing. To see one of another day, search_oiksys with the client and the time.'
@@ -85,7 +96,7 @@ CHANGE_REFUSALS = {
     'is_over': 'That task is already finished or cancelled. Read the tasks again.',
     'only_inside': 'Plane has several ways to finish that task and only the person can choose. They finish it in Plane.',
     'shared': 'More people have that task, so whoever has it is changed in Plane.',
-    'cannot_receive': 'That person cannot be given a task there: they are not in its project in Plane, or have not connected their account in «Tareas». The person can look in «Tareas».',
+    'cannot_receive': 'That person cannot be given a task there: they are not in its project in Plane, or have not connected their account in «Tareas». You do not know who can: say so, and ask for somebody else.',
     'too_many': 'That is too much for one approval. Prepare fewer clients or tasks at a time.',
     'cannot_reply': 'This letter cannot be answered safely in Buzón. Ask the person to check it in their mailbox.',
     'no_key': 'The person needs to connect their Plane account in «Tareas».',
@@ -162,6 +173,33 @@ LISTED = (' These are the letters of the inbox and not their text, which was not
           'Tell the person who wrote, the subject, the hour, and whether it is answered: `note` says it, and without it nothing shows that it is. '
           'If they want to know what one says, read_app with `who`, the name or the address of whoever wrote it.')
 MORE = ' There may be more than these: say so, and that the rest is in their mail.'
+
+
+def instead(body):
+    """Who can be given it, in words, or nothing when the portal does not say it: it is not that nobody can. The names are data, so what is not a name is not said."""
+    def name(value):
+        if not isinstance(value, str) or not 0 < len(value) <= 200 or not value.isprintable():
+            raise ValueError
+        return f'«{value}»'
+
+    def named(some):
+        if not isinstance(some, list):
+            raise ValueError
+        return [name(one) for one in some]
+    try:
+        able, unable = [], []
+        for one in body['instead']:
+            client, more = name(one['client']), one['more']
+            names, administrators = named(one['names']), named(one['administer'])
+            if type(more) is not int or not 0 <= more < 10_000 or len(names) + len(administrators) > 20:
+                raise ValueError
+            who = ', '.join(names)
+            if administrators:
+                who = (f'{who}; and, because they administer, ' if who else 'only who administers, ') + ', '.join(administrators)
+            able.append(f'for {client}, {who}' + (f', and {more} more' if more else '')) if who else unable.append(client)
+    except (KeyError, TypeError, ValueError):
+        return ''
+    return (CAN.format(who='; '.join(able)) if able else '') + (NOBODY_CAN.format(where=', '.join(unable)) if unable else '')
 
 
 def register(server, bridge):
@@ -273,7 +311,10 @@ def register(server, bridge):
             where = f' Look at `{field}`.' if re.fullmatch(r'[a-z0-9_.]{1,80}', field) else ''
             return f'No change prepared. The input is not the one that `list_app_reads` gives for this change.{where} Correct it once.'
         if status == 404 and reason == 'no_person':
-            return NO_PERSON
+            whom = instead(body)
+            return NO_PERSON_BUT + whom if whom else NO_PERSON
+        if status == 409 and reason == 'cannot_receive' and (whom := instead(body)):
+            return CANNOT_RECEIVE + whom
         app, purpose = (value if isinstance(value, str) and 0 < len(value) <= 300 else '' for value in (body.get('app'), body.get('purpose')))
         if status == 404 and reason == 'not_allowed' and app and purpose:
             return line_off(app, purpose)

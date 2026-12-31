@@ -12,7 +12,7 @@ import { goneView } from "./admin-gone.js";
 import { personView } from "./admin-person.js";
 import { problemWords } from "./admin-more.js";
 import { wayOut } from "./work-actions.js";
-import { button, empty, icon, isNarrow, problemLine } from "./work-controls.js";
+import { button, empty, icon, isNarrow, problemLine, programIcon } from "./work-controls.js";
 import { agoMoment } from "./work-dates.js";
 
 const SIGNS = { plane: "plane", "plane-tasks": "plane", correo: "mail", mail: "mail", vault: "vault", context: "guides" };
@@ -31,7 +31,7 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
   /** The drawing of an application, or the initial of one that has none. */
   function mark(id, label) {
     const sign = state().sections?.find((one) => one.id === id)?.icon ?? items.find((one) => one.id === id)?.icon ?? SIGNS[id] ?? (state().permits?.tools.some((tool) => tool.id === id) ? "tool" : null);
-    return sign && sign !== "apps" ? html`<span class="adp-mark" aria-hidden="true">${icon(sign)}</span>` : logo({ name: label }, "m");
+    return html`<span class="adp-mark" aria-hidden="true">${programIcon(sign, label)}</span>`;
   }
   const brand = document.querySelector(".ok-brand-mark")?.outerHTML ?? "", oiksys = () => html`<span class="adp-oiksys" aria-hidden="true">${unsafeHTML(brand)}</span>`;
   const when = (ms) => agoMoment(new Date(ms).toISOString()), day = (ms) => when(ms).replace(/ a las .*$/, "");

@@ -3,7 +3,7 @@
 // throws a draft away or deletes, nor is there a way to say it. So two agents that answer each other for ever send nothing.
 import { randomUUID } from "node:crypto";
 import { LINES, agentDoor, connected, fail, invalid, iso, written } from "./context.mjs";
-import { ASKED_BACK, KIND, LAST, MAX_MESSAGE, MESSAGES, PREPARED, READS, REQUESTS_SCHEMA, orNull, sameWords, uuid } from "./requests.mjs";
+import { ASKED_BACK, KIND, LAST, MAX_MESSAGE, MESSAGES, PREPARED, READS, REQUESTS_SCHEMA, byName, orNull, sameWords, uuid } from "./requests.mjs";
 
 const SHOWN_WAITING = 20;
 const LINE = ["id", "kind", "state", "client", "area", "asked_by", "asked_at", "drafted_by", "drafted_at", "turn", "prepared_message"];
@@ -25,6 +25,8 @@ export class AgentRequests {
    * person does not wait for it. */
   turn(given, work) { return this.requests.turns.own("agent " + given.person_id.toLowerCase(), work); }
   few(work) { return this.requests.turns.few(work); }
+  /** Who else sees a client, for whoever already reads it here (context.mjs), or null. */
+  seenBy = async (tx, person, clientId) => { const others = await this.requests.colleagues(tx, person, clientId); return others && byName(others); };
   /** A write, under the lock. `ahead`: who is in the area, read before it. `work` gives what it answers, or the refusal that it recorded. */
   write(given, ahead, work) {
     return this.turn(given, async () => {

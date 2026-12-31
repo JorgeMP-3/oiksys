@@ -132,12 +132,28 @@ the same whoever is named, and nothing is counted. Only when all of that is righ
 never does, whatever its answer is. After five in ten minutes that connection gets 429 `too_many_names`, also for a right one. Only an identifier, the person, the connection and the time are kept.
 If somebody is called another way, or another person comes to look the same, a list that waits is not shown any more (T, `tests/proposals-tasks.test.mjs`).
 
+#### Whom they can name instead
+
+A no to a person is not the end of it: with `no_person` and with `cannot_receive` the answer has `instead`, one for each client where somebody cannot be given it.
+
+`"instead": [{"client": "Cocinas Brizal", "names": ["Nora Campos"], "administer": ["Marta Roble"], "more": 0}]`
+
+- **Only [colleagues who see that client](oiksys-context-v1.md#who-else-sees-a-client), told to somebody who sees the same,** in the same form. Whoever asks and does not read what is known of the client gets no `instead`,
+  and neither does an agent that its person has not allowed to read it (the [area `context`](oiksys-mcp-connect-v1.md#areas)). The refusal is written down as always, without the names that were told.
+- **And only who can be given it now:** the program says that they can (`able`), they reach that client in it, and their name is of them alone, so that this same change finds them. A name that leads to another no is not said.
+- It is the same whatever name was refused, so it does not say which of the reasons of `no_person` it was. What is asked for, the limits and the names that count are as before.
+- **Empty is that nobody else can.** Without `instead` it is not known: a program from before does not say it.
+- The permissions are read again after the program has answered. Whoever has lost the client meanwhile gets the 404 of a client that is not theirs, without names.
+
+The program says it beside its refusal, only when a list is prepared: `{"error": {"code": "cannot_receive"}, "able": [{"client": {"id": "cl_…"}, "people": ["<uuid>"]}]}`, with a client only if
+it was named, and up to 500 people in each. Those identifiers do not go out of the portal. What is not like that counts as not said. (T, `tests/give-a-task.test.mjs`, `tests/proposals-tasks.test.mjs`.)
+
 | It answers | When |
 |---|---|
 | 400 `invalid_request`, with `field` | The input is not the one of the card. `field` says where: `copies.0.due` |
-| 404 `not_found` | The consent is not there, or a client or a person that was named is of nobody, of two or out of the reach of this person. It never says which. A person, only once the limits and the rest of the change have been looked at: with `reason: "no_person"` the client and everything else are right, and whether that name is of nobody, of two, of whoever asks or of somebody who does not reach that client is not said (T, `tests/give-a-task.test.mjs`) |
+| 404 `not_found` | The consent is not there, or a client or a person that was named is of nobody, of two or out of the reach of this person. It never says which. A person, only once the limits and the rest of the change have been looked at: with `reason: "no_person"` the client and everything else are right, and whether that name is of nobody, of two, of whoever asks or of somebody who does not reach that client is not said (T, `tests/give-a-task.test.mjs`). With [`instead`](#whom-they-can-name-instead) |
 | 404 `not_found`, with `reason: "not_allowed"`, `app` and `purpose` | «Permitir» is all that is missing: the line of this change, or the one to read letters for the change that needs it. They are the names that [the list of this agent](oiksys-app-reads-v1.md) already gives in `not_allowed`, by the same rule. It is looked at before any name of the input, so it says nothing of them. With the permission missing too, or the program turned off, it is the 404 without a reason |
-| 409 `refused`, with `reason` | It cannot be done like that, and the clients were right. `no_project` and `no_permission`, with the `client`, that this person sees, and `too_many` are of the portal. Tareas has `no_kinds` and `kinds_unreadable`, when the company [has not said its kinds of piece](oiksys-plane-tasks-v1.md#the-kinds-of-piece) or the file cannot be read, `not_theirs`, of a task of somebody else or that is not there, `same_title`, when [another open one is called the same](#giving-somebody-a-task), `same_client`, `repeated`, `is_over`, `only_inside`, `shared`, `cannot_receive`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it). The mail has [its own](oiksys-mail-v1.md#writing-first), and `sending_off`, when only the reading is connected |
+| 409 `refused`, with `reason` | It cannot be done like that, and the clients were right. `no_project` and `no_permission`, with the `client`, that this person sees, and `too_many` are of the portal. Tareas has `no_kinds` and `kinds_unreadable`, when the company [has not said its kinds of piece](oiksys-plane-tasks-v1.md#the-kinds-of-piece) or the file cannot be read, `not_theirs`, of a task of somebody else or that is not there, `same_title`, when [another open one is called the same](#giving-somebody-a-task), `same_client`, `repeated`, `is_over`, `only_inside`, `shared`, `cannot_receive`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it). The mail has [its own](oiksys-mail-v1.md#writing-first), and `sending_off`, when only the reading is connected. `cannot_receive` comes with [`instead`](#whom-they-can-name-instead) |
 | 409 `already_proposed` | The same change waits for a yes, or is being done, also with its clients or tasks in another order |
 | 409 `program_off` | The company has the program [turned off for agents](oiksys-app-reads-v1.md#company-switches). Only for whoever could do it: the permission, the client and the consent are looked at first (T) |
 | 429 `proposal_limit`, with `reason` | A list waits for 24 hours, and there is an end to how many. `waiting_agent`: ten of this connection wait for a yes. `waiting`: fifteen of this person, of all their agents. Both with the number in `waiting`, and deciding one makes room. `day`: this connection has prepared forty today, or all of the person eighty, or it is the limit of the ones that a program refuses. `one_at_a_time`: another one of this person is being prepared at this moment. It is of the person themselves, so their agent tells them which one it is |
@@ -282,7 +298,7 @@ and what was waiting there when the portal is updated ends as expired.
 | `is_over` | It is already finished or cancelled |
 | `only_inside` | The project has several states that finish a task, so only a person can choose, in Plane |
 | `shared` | Somebody else has it too: handing it over would take it from them |
-| `cannot_receive` | The person who was named has not connected their account, is not in that project of Plane, or does not reach it in Tareas. It is looked at when every task of the list is right (T) |
+| `cannot_receive` | The person who was named has not connected their account, is not in that project of Plane, or does not reach it in Tareas. It is looked at when every task of the list is right (T). [Who can](#whom-they-can-name-instead) is said, for each client |
 | `repeated` | The same task twice |
 
 Before the yes, and only for its person, Inicio also says what the page of Tareas says of a task that is going to be finished: «Es de varias personas», and of a piece,
@@ -369,7 +385,7 @@ It says what is wrong in this order, so that nothing that it says of a task depe
 | 404 `not_found` | The client is not there, is not theirs, or they may not create tasks in it: the three are the same. And, last of all, a name of nobody, [as in any list](#2-consent-and-preparation) |
 | `outside` | Whoever asks is not in that project of Plane, or only looks at it |
 | `same_title` | That project has an open task with that name already, that whoever asks sees there. Accents, capitals, spaces, a character that is not seen and the punctuation signs at the end, however many there are, do not count: «Migrar a C#» is «Migrar a C», and «Subir el 5%» is «Subir el 5». The agent says so and asks. Only if its person wants both it calls again with `same_title`, **that same title**: with another one in it, or without it, the answer is the same |
-| `cannot_receive` | The person has not connected their account, is not in that project of Plane or only looks at it, or does not reach the client in Tareas. It is looked at when everything else is right |
+| `cannot_receive` | The person has not connected their account, is not in that project of Plane or only looks at it, or does not reach the client in Tareas. It is looked at when everything else is right. [Who can](#whom-they-can-name-instead) is said |
 
 Each refusal counts among the ones of the day, so an agent does not go through the names of the tasks or the people by asking.
 If there was another one with that name, its person reads it in `notes`, that the agent never gets: «Ya hay otra tarea abierta con ese nombre. Si dices que sí, habrá dos.»

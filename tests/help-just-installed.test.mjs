@@ -74,8 +74,9 @@ for (const { name, launch, context } of browsers()) {
       await page.getByText("Nadie ha contado ningún problema").waitFor();
       assert.deepEqual([new URL(page.url()).pathname, new URL(page.url()).searchParams.get("ver")], [HELP, "problemas"]);
       await page.goto(new URL("/next/todo/", page.url()).href);
-      assert.match(await page.locator("main").getByRole("link", { name: /^Ayuda/ }).innerText(), /^Ayuda\s+Guías\.?$/, "Menú completo does not say that there are news");
-      const menu = await page.locator(".ok-topbar a, .ok-bar a").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
+      const catalogue = await page.locator("#ok-data").evaluate((node) => JSON.parse(node.textContent).catalogue);
+      assert.match(catalogue.flatMap(({ items }) => items).find(({ href }) => href === HELP).about, /^Guías\.?$/, "the entry for Ayuda does not promise news");
+      const menu = await page.locator("[data-ok-who] a, .ok-bar a").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
       assert.deepEqual([menu.includes(HELP), menu.filter((href) => /noticias|incidencias/.test(href))], [true, []]);
     });
   });

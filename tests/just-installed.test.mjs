@@ -29,7 +29,7 @@ for (const { name, launch, context } of browsers()) {
       for (const what of ["context", "request-areas"]) assert.equal((await api(`/api/bff/v1/clients/${id}/${what}`)).status, 404);
       assert.doesNotMatch(await page.locator("main").innerText(), /Panadería Trigal|A 30 días/);
       await page.goto(origin + "/next/clientes/");
-      await page.locator(".ok-none").getByText("Todavía no ves ningún cliente").waitFor();
+      await page.locator(".ok-directory-empty").getByText("Todavía no te han dado ningún cliente").waitFor();
       assert.doesNotMatch(await page.locator("main").innerText(), /Panadería Trigal|A 30 días/);
       await capture(page, "member-clients");
     });
@@ -333,7 +333,7 @@ for (const { name, launch, context } of browsers()) {
       await done.getByText(/No tienes permiso para verlo/).waitFor();
       await may(api, { kind: "rol", role: "admin", clients: "*" });
       await back();
-      await page.locator(".ok-client").getByText("Panadería Trigal", { exact: true }).click();
+      await page.locator(".ok-client", { hasText: "Panadería Trigal" }).getByRole("link").press("Enter");
       // The warning about the missing permission has gone.
       assert.equal(await page.getByText(/No tienes permiso para verlo/).count(), 0);
       await page.getByRole("button", { name: "Más de este cliente" }).click();

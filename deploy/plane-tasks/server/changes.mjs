@@ -1,6 +1,7 @@
 // Finishing tasks and handing them over, when an agent leaves them prepared and its person says yes once to the list
 // (docs/contracts/oiksys-proposals-v1.md). Each task is a part of its own: one that has changed since then stops alone.
 import t from "./es.mjs";
+import { cannotReceive } from "./giving.mjs";
 import { stepName } from "./pieces.mjs";
 import { Refused } from "./plane.mjs";
 
@@ -45,12 +46,14 @@ export function changes({ reader, record, may, endOf, times, now = Date.now }) {
     // What the page of Tareas also says of one: that it is of more people, and which steps of a piece are open.
     const pieces = operation === FINISH ? [...new Set(all.filter(({ task }) => !task.step).map(({ project }) => project))] : [], open = new Map(await Promise.all(pieces.map(async (project) => [project, await reader.unfinished({ project, ask, end })])));
     const notes = ({ project, id, task }) => [task.people.length > 1 && t.several, !task.step && open.get(project).has(id) && t.left(few(open.get(project).get(id).map((name) => stepName(name, task.title, []) || t.untitled)))].filter(Boolean);
+    const lacks = new Map();
     const done = await Promise.all(all.map(async (one) => {
       if (operation === FINISH) return part(one, [], { state: one.last }, {}, notes(one));
       const { client, project, to } = one, receiver = to && accounts.find(({ user_id }) => user_id === to), members = about.get(project);
-      if (!receiver || !members.has(receiver.account) || receiver.account === account || !await may(to, "leer", { client, project }, end)) no(409, "cannot_receive");
+      if (!receiver || !members.has(receiver.account) || receiver.account === account || !await may(to, "leer", { client, project }, end)) return void lacks.set(client, { client, account, accounts, members });
       return { ...part(one, [{ name: receiver.name || members.get(receiver.account).name || t.nameless, person: to }], { assignees: [receiver.account] }, { to }), people: [to] };
     }));
+    if (lacks.size) throw cannotReceive([...lacks.values()]);
     // The ones of a client go together, in the order in which they were asked for.
     const order = [...new Set(done.map(({ client }) => client.id))], parts = order.flatMap((id) => done.filter(({ client }) => client.id === id));
     return { operation, subject: parts[0].items[0].title, parts };

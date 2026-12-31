@@ -21,7 +21,8 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await as(t, "empleado", async ({ page: mate, api }) => {
         await mate.goto(company.address + "/next/clientes/");
         await mate.goto(company.address + "/next/todo/");
-        await mate.getByRole("link", { name: "Contar un problema" }).click();
+        await mate.locator("[data-ok-who]:visible summary").click();
+        await mate.getByRole("link", { name: /^Contar un problema/ }).click();
         await box(mate).getByLabel("Qué ha pasado").fill(TITLE);
         assert.match(await box(mate).locator(".ok-also small").innerText(), /^Clientes · (Chrome|Safari) \d+/, "what is sent besides, as it is sent");
         await box(mate).locator('input[type="file"]').setInputFiles({ name: "capture.png", mimeType: "image/png", buffer: png({ width: 5000, height: 1000 }) });

@@ -11,12 +11,13 @@ from pydantic import Field
 from plane_mcp import installation
 from plane_mcp.mcp_server import READ
 from plane_mcp.oiksys_context import who
-from plane_mcp.tools.client_context import PROFILE, connection_of
+from plane_mcp.tools.client_context import PROFILE, connection_of, office_is
 
 SCHEMA, PATH = 'oiksys.agent-search.v1', '/internal/app-reads/v1/search'
 LINE = '«Buscar en OikSys lo mismo que encuentro yo»'
 REFUSED = (f'This agent may not search for this person: they have not allowed it, or its access has ended. Say so, never that there is nothing. '
-           f'They allow it themselves in «Mi perfil», «Tu agente», at {PROFILE}: {LINE}. For a client that they name, get_client_context may still answer.')
+           f'They allow it themselves in «Mi perfil», «Tu agente», at {PROFILE}: {LINE}. For a client that they name, get_client_context may still answer. '
+           'If they asked you to write to somebody, this is not needed, so do not speak of it nor ask by which way: call prepare_change now with the name as they said it, and its answer says who it could be.')
 UNAVAILABLE = 'The search could not be done now. This is not the same as finding nothing: say that you could not look, and that they can ask again in a moment.'
 BUSY = 'Too many searches in a row. Answer with what you already have, or tell the person that you can look again in a few seconds.'
 OFF = 'The company has turned off the search for agents. Tell the person so, in their language. Do not say that there is nothing, and do not retry.'
@@ -57,7 +58,12 @@ def row(one):
 def told(body):
     """What the agent has to know of this answer, besides what was found."""
     kinds = {one['kind'] for one in body['found']}
-    message = DATA + ''.join(text for kind, text in (('known', KNOWN), ('contact', CONTACT), ('work', WORK)) if kind in kinds) if kinds else NOTHING
+    # Nothing found is where an agent stops, so how the company itself works goes first there.
+    office = office_is({key: str(body['office'][key]) for key in ('id', 'name')} if 'office' in body else None)
+    if kinds:
+        message = DATA + ''.join(text for kind, text in (('known', KNOWN), ('contact', CONTACT), ('work', WORK)) if kind in kinds) + office
+    else:
+        message = f'{office.strip()} For anything else: {NOTHING}' if office else NOTHING
     for key, text in (('more', MORE), ('failed', FAILED), ('partial', PARTIAL), ('disabled', OFF_THERE), ('not_allowed', CLOSED), ('not_offered', NOT_YET)):
         if names := [SOURCES.get(str(name), f'«{name}»') for name in body[key]]:
             message += text.format(names=', '.join(names))
@@ -67,7 +73,7 @@ def told(body):
 def register(server, bridge):
     @server.tool(structured_output=True, annotations=READ)
     async def search_oiksys(words: Annotated[str, Field(max_length=200)]) -> dict[str, Any]:
-        """Search OikSys as the person does: pieces of work and their state (is that poster approved?), appointments, their open tasks, what is known of every client, who to call there, and people. Use it when they name a thing without saying its client, or ask which client. `words`: two or three key words, not the whole question. All of them have to be in the same thing, whole or in part. For everything known of one client, get_client_context."""
+        """Search OikSys as the person does: pieces of work and their state (is that poster approved?), appointments, their open tasks, what is known of every client, who to call there, and people. Use it when they name a thing without saying its client, or ask which client, and also for how something is done in the company itself, such as its holidays. `words`: two or three key words, not the whole question. All of them have to be in the same thing, whole or in part. For everything known of one client, get_client_context."""
         connection, reads, _ = connection_of(bridge, ('mcp', 'read'))
         if not reads:
             raise ToolError(REFUSED)
