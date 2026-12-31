@@ -92,7 +92,9 @@ const HELD = ":is(a, button, input, select, textarea, summary, .ok-known):hover"
  */
 export function inHand(place, parts) {
   const { activeElement: focus } = document, topOf = (one) => one.getBoundingClientRect().top, sees = (one) => { const { top, bottom } = one.getBoundingClientRect(); return bottom > 0 && top < innerHeight; };
-  const one = [inField(focus) && focus, [...place.querySelectorAll(HELD)].at(-1), focus].find((each) => each && place.contains(each) && sees(each)) ?? [...place.querySelectorAll(parts)].find((each) => { const top = topOf(each); return top >= 0 && top < innerHeight; });
+  // A phone can keep :hover at the last tap, even after its button is gone.
+  const hovered = matchMedia("(hover: hover)").matches && [...place.querySelectorAll(HELD)].at(-1);
+  const one = [inField(focus) && focus, hovered, focus].find((each) => each && place.contains(each) && sees(each)) ?? [...place.querySelectorAll(parts)].find((each) => { const top = topOf(each); return top >= 0 && top < innerHeight; });
   const was = one && topOf(one);
   return () => {
     const pushed = one?.isConnected ? topOf(one) - was : 0;

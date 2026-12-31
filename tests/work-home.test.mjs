@@ -423,6 +423,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route("**/api/agentes/v2/notices*", async (route) => { await slow; await route.continue(); });
       await page.goto(new URL("/next/?ver=llegado", page.url()).href);
       await page.waitForSelector(".ok-row");
+      // The newest notice opens above the list on a phone. Read the first row before the late answer arrives.
+      if (!wide) await page.locator(".ok-row b").first().evaluate(title => title.scrollIntoView({ block: "center", behavior: "instant" }));
       const places = () => page.locator(".ok-row").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top)), before = await places();
       arrive();
       const line = page.locator(".is-late");
