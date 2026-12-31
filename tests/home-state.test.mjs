@@ -25,6 +25,19 @@ async function setup({ answers = [], sources = {}, search = "", later } = {}) {
   return { home, sent, rows: () => flat(home.lists(), "mine").map((row) => row.id), arrived: () => home.lists().arrived.map((row) => row.id), query: () => query };
 }
 
+test("the newest notice leads without a write, and only Visto takes it out of the unread list", async () => {
+  const { home, sent, arrived, query } = await setup({ search: "?ver=llegado", answers: [{ status: 200, body: { id: "n1", read: true } }] });
+  assert.deepEqual([home.front(), home.state().open, query(), arrived(), sent], ["agents:n1", null, "?ver=llegado", ["n1", "n2"], []]);
+  home.go({ open: "agents:n2" });
+  assert.equal(home.front(), "agents:n2");
+  home.go({ open: null });
+  assert.deepEqual([home.front(), sent], ["agents:n1", []]);
+  await home.act("seen", home.front());
+  assert.deepEqual([home.front(), arrived(), sent.length], ["agents:n2", ["n2"], 1]);
+  home.go({ view: "mine" });
+  assert.equal(home.front(), "cards:e1");
+});
+
 test("a notice that has been seen is among the ones already read", async () => {
   const { home, sent, arrived } = await setup({ answers: [{ status: 200, body: { id: "n1", read: true } }] });
   await home.act("seen", "agents:n1");

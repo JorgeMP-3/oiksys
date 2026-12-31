@@ -108,10 +108,16 @@ if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close 
 const me = data.person?.id ?? "", people = createPeople({ read });
 const kept = { read, send, drafts: unsent, finished: (id, what, title) => home.finished(OWN + id, what, title), left: (id) => { home.bare(OWN + id); return home.load("requests"); } };
 sending = createSending(kept);
-answers = createAnswers({ ...kept, stays: (id) => { home.go({ open: OWN + id }, { replace: true }); return home.load("requests"); }, told: (id) => answersRead(me).add(id) && home.load("requests") });
-// What somebody else changed of what they wrote opens in its own panel too, and having it in front is having seen it.
-const changed = createChanged({ read, seen: (one) => changesSeen(me).add(one) && home.load("context"), left: () => home.load("context") });
-// So does what nobody has confirmed. Confirming it ends the notice of that change too.
+// A preview in Avisos must not mark a reply or a change as read, even when its panel loads on its own.
+answers = createAnswers({ ...kept, stays: (id) => { home.go({ open: OWN + id }, { replace: true }); return home.load("requests"); } });
+const changed = createChanged({ read, seen: () => {}, left: () => home.load("context") });
+// Only the answer or the version actually on screen. Both receipts belong to this browser.
+function markHere(row) {
+  const text = changed.state()?.text, answer = answers.state()?.request;
+  if (row.source === "context" && text?.id === row.id) return () => changesSeen(me).add({ id: row.id, version: text.version });
+  if (row.source === "requests" && answer?.id === row.id && answer.state === "answered") return () => answersRead(me).add(row.id);
+}
+// Confirming a text ends the notice of that change too.
 const pending = createUnconfirmed({ read, send, me, left: () => home.load("unconfirmed"), finished: (id) => Promise.all([home.finished("unconfirmed:" + id, "confirmed"), home.load("context")]) });
 const handed = createHanded({ send, finished: (id, what) => home.finished("handed:" + id, what), again: () => home.load("handed") });
 // A list of changes with one yes: it is followed until it is done, whatever is open.
@@ -126,7 +132,7 @@ home.subscribe(() => {
   for (const [own, one] of [["context:", changed], ["unconfirmed:", pending]]) if (one.state()?.kind === "ready" && open === own + one.state().id) one.look();
 });
 const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, name: data.person?.name, people, ...o }), toSend = sendingView({ sending, ...o });
-const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, decisions, later, told, open, people, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
+const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, decisions, later, told, open, people, markHere, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
   handed: handedView({ handed, ...o }),
   changes: { ...changesView({ changes, me: data.person, ...o }), whole: true },
   requests: { panel: (row) => (row.prepared ? toSend : toAnswer).panel(row), turn: (row) => (row.prepared ? null : toAnswer.turn(row)), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
