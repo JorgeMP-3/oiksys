@@ -3,7 +3,7 @@
 import { createPublicKey, verify } from "node:crypto";
 import t from "./es.mjs";
 
-const PAGE = "/buzon/", LETTERS = "/api/buzon/v1/cartas", HOME = "/api/buzon/v1/inicio", OPERATION = "mail.written-by@1";
+const PAGE = "/buzon/", LETTERS = "/api/buzon/v1/cartas", HOME = "/api/buzon/v1/inicio", OPERATION = "mail.written-by@1", HOMES = "mail.home@1";
 // What an agent prepares and its person sends: the answer to a letter, and a new one. Each has the three addresses of its card (oiksys-modulo.json).
 const SENDS = { "mail.reply@1": ["propuesta", "aprobada", "hecha"], "mail.write@1": ["carta", "carta-aprobada", "carta-hecha"] };
 // The gateway and the portal wait twelve seconds.
@@ -42,10 +42,10 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
     const { status, letters } = await response.json();
     return { operation: OPERATION, status, items: letters.map(itemOf) };
   }
-  /** Nobody else has anything here, and with nothing to say Inicio is as if Buzón gave it no rows. */
-  async function home(req) {
+  /** Nobody else has anything here, and with nothing to say Inicio is as if Buzón gave it no rows. To an agent, that has no page, it says that there are none. */
+  async function home(req, agent) {
     const response = await fetch(new URL("/home", mail), { headers: { "X-Oiksys-Identity": req.headers["x-oiksys-identity"] }, redirect: "error", signal: AbortSignal.timeout(READ) });
-    if (response.status === 404) refuse(404, "not_found");
+    if (response.status === 404) return agent ? { schema_version: "oiksys-work.v1", items: [] } : refuse(404, "not_found");
     if (!response.ok) throw Error();
     return { schema_version: "oiksys-work.v1", items: (await response.json()).registrations.map(rowOf) };
   }
@@ -72,8 +72,9 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
       if (Object.hasOwn(SENDS, pass.operation ?? "")) return json(...await send(req, pass, path));
       if (!["GET", "HEAD"].includes(req.method)) refuse(405, "method_not_allowed");
       if (path === LETTERS && req.method === "GET") return json(200, await letters(req, pass));
-      if (pass.canal !== undefined || pass.herramienta !== undefined) refuse(403, "forbidden");
-      if (path === HOME && req.method === "GET") return json(200, await home(req));
+      const agent = pass.canal === "agent" && pass.operation === HOMES && path === HOME;
+      if (pass.canal !== undefined && !agent || pass.herramienta !== undefined) refuse(403, "forbidden");
+      if (path === HOME && req.method === "GET") return json(200, await home(req, agent));
       if (path === PAGE) return res.writeHead(302, { location: PAGE + "_key/", "cache-control": "private, no-store" }).end();
       if (path === "/api/buzon/v1/buzon") return json(200, { page: PAGE + "_key/" });
       refuse(404, "not_found");
