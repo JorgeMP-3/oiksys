@@ -33,6 +33,12 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       await page.keyboard.type("hola. ");
       assert.equal(await field.inputValue(), "@Canal hola. El cartel está mañana");
       assert.ok(await warned.evaluate((node) => { const { top, bottom } = node.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), "the warning is in sight, next to the yes");
+      if (wide) {
+        await page.setViewportSize({ width: 1280, height: 720 });
+        const under = async () => (await field.boundingBox()).y + (await field.boundingBox()).height - (await panel.locator("footer").boundingBox()).y;
+        assert.ok(await under() <= 0, "in a low window the words are in sight with their yes, and not under it");
+        await page.setViewportSize(context.viewport);
+      }
       await field.fill("El cartel está mañana a las 10");
       await warned.waitFor({ state: "detached" });
       const send = button("Enviar mensaje");

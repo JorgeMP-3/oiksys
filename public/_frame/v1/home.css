@@ -73,6 +73,12 @@
 .ok-lead.is-whole .ok-panel-top > button { display: none; }
 .ok-work .ok-lead.is-whole > .ok-panel:has(> .ok-mail-reply) .ok-panel-title { font-size: clamp(1.375rem, 2.6cqi, 2.25rem); }
 .ok-work .ok-lead.is-whole > .ok-panel:has(> .ok-mail-reply) .ok-panel-text { font-size: 1rem; }
+/* In a low window it takes all the height, as a list of changes does (proposals.css): the words are in sight with their yes, and not under it. */
+@media (min-width: 60rem) and (max-height: 51.875rem) {
+  .ok-home-lead > .ok-lead.is-whole:has(> .ok-panel > .ok-mail-reply) { height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); }
+  .ok-lead.is-whole > .ok-panel:has(> .ok-mail-reply) { gap: 0.75rem; padding-top: 1.125rem; }
+  .ok-lead.is-whole > .ok-panel:has(> .ok-mail-reply) > .ok-change-foot { padding-block: 0.625rem 0.75rem; }
+}
 @media (min-width: 137.5rem) { .ok-lead.is-whole > .ok-panel:has(> .ok-mail-reply) { max-width: 76rem; --ok-t-small: 1rem; } .ok-work .ok-lead.is-whole > .ok-panel:has(> .ok-mail-reply) :is(.ok-mail-reply, .ok-mail-reply textarea, .ok-panel-text, .ok-alert, .ok-btn) { font-size: 1.25rem; } }
 /* Its yes and its no stay in sight (work.css): under them there is nothing else of it. */
 .ok-lead.is-whole > .ok-panel:has(> .ok-change-foot) { padding-bottom: 0; }
