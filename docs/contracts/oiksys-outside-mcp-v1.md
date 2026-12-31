@@ -103,7 +103,7 @@ Whoever installs accepts the names, and reads all of them before saying yes:
 - `--outside https://mcp.example/mcp`, the MCP, whole.
 - `--sign-in https://example`, where people sign in, without anything behind. If the keys are asked for in another name, both: `--sign-in https://accounts.example https://keys.example`. The first one is only opened by a browser.
 
-They cannot be changed later. `http://` only in a rehearsal (`LAB`). `--private-outside` works as [for the others](oiksys-way-out-v1.md#private-https-destinations), with one line in `host` for each name that the way out calls.
+Each one is a name and never a number, because no certificate says whose a number is. They cannot be changed later. `http://` only in a rehearsal (`LAB`). `--private-outside` works as [for the others](oiksys-way-out-v1.md#private-https-destinations), with one line in `host` for each name that the way out calls.
 
 **Nothing else is ever called.** The way out does not follow a redirection, and does not use any address that the program gives: neither the one of another sign-in in `WWW-Authenticate` or in a metadata document, nor one in an answer. What it asks for is told apart by the card and not by the program.
 
