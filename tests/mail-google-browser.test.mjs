@@ -96,7 +96,7 @@ test("a person goes to the page of Google and comes back connected, and what the
     await picture("connected");
     const agent = await agentOf(member, true), { body } = await ask(agent, { operation: "mail.written-by@1", who: "Luis" });
     assert.deepEqual(body.items.map(({ written_outside: { subject } }) => subject), ["Reunión del martes", "El cartel de Reyes"]);
-    await page.getByText("Con Google tu agente ya puede leer. Enviar desde OikSys todavía no se puede.").waitFor();
+    await page.getByText("Con Google todavía no se puede enviar desde OikSys.").waitFor();
     assert.equal(await page.getByRole("button", { name: "Conectar el envío" }).count(), 0);
     // Coming back again with the same address does nothing.
     await page.goto(address + "/buzon/_key/return?code=x&state=y");
