@@ -6,6 +6,7 @@ import { after, test } from "node:test";
 import { companyWithApplications } from "../test-support/company-with-applications.mjs";
 import { bookshop, cafe } from "../test-support/company-with-tasks.mjs";
 import { connector } from "../test-support/connected-agents.mjs";
+import { ended, heldOpen } from "../test-support/held-open.mjs";
 
 const start = await companyWithApplications({ after });
 const { ANA: MEMBER, OWNER } = await import("../test-support/tools.mjs"), { INSTALLED } = await import("../src/modules.mjs");
@@ -212,6 +213,31 @@ test("what is taken away while it searches is not given: a permission, a client,
   await f.consent(MEMBER, his, LINE);
   assert.deepEqual(await during(() => { Object.assign(his, { ended_at: 1, ended_by: "person" }); }), HIDDEN);
   assert.equal((await f.asked()).length, kept, "what was not given is in no record");
+});
+
+test("an application that asks who it is for waits for a permission that is being taken away, and not for the others that ask", {
+  skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent PostgreSQL connections", timeout: 60_000,
+}, async t => {
+  const f = await agency(t), his = await f.connect(MEMBER), hers = await f.connect(OWNER);
+  f.piece(f.bakery, "Cartel de Reyes");
+  // The application asks with his search, and what it is told is still being told when hers is asked and ends.
+  const telling = heldOpen(f.db, { shared: true, turn: 2 }), first = f.find(his, "reyes");
+  await telling.reached;
+  assert.deepEqual(titles(await f.find(hers, "reyes")), ["work: Cartel de Reyes"]);
+  telling.go();
+  assert.deepEqual(titles(await first), ["work: Cartel de Reyes"]);
+  const answered = [];
+  f.wire.gateway = async (url, options) => {
+    const change = heldOpen(f.db), taking = f.give(MEMBER, [], "campaigns.leer");
+    await change.reached;
+    const answer = fetch(url, options);
+    answered.push(await ended(answer));
+    change.go(); await taking;
+    answered.push((await answer).ok);
+    return answer;
+  };
+  assert.equal((await f.find(his, "reyes")).status, 503);
+  assert.deepEqual(answered, [false, false], "it was told who it is for with a permission on its way out");
 });
 
 test("an application that does not answer, or says what it was not asked, is a source that failed, and the rest is found", async t => {

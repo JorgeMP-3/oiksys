@@ -14,6 +14,9 @@ import { searchRateLimit } from "./search-rate-limit.mjs";
 export const AGENT_SEARCH_SCHEMA = "oiksys.agent-search.v1", SEARCH = PORTAL + ".search@1";
 // How long an application has to answer, as the page gives it. How many more searches each person has each second, for all their agents, after ten.
 const ANSWERS = 5_000, PER_SECOND = 0.5;
+// How many searches of agents look in the portal at the same time. Each one takes several of the few connections that every page shares, so the rest wait
+// their turn: no source runs out of time for the others, and nobody's page waits behind ten of them.
+const TOGETHER = 2;
 const hidden = () => fail(404, "not_found");
 // What of a client goes with «Lo que sabemos»: its texts, who to call there, and its line.
 const KNOWN = new Set(["contactos", "respuestas"]);
@@ -36,6 +39,7 @@ function foundIn(body, { app }, clients, words) {
 }
 
 export class AgentSearch {
+  #looking = 0; #next = [];
   /** `reads`: the AppReads, that knows the connection and the applications. `adapters()`: the sources of the search of the portal. */
   constructor(reads, { adapters, now }) {
     Object.assign(this, { reads, adapters, may: searchRateLimit(now, PER_SECOND) });
@@ -86,10 +90,21 @@ export class AgentSearch {
     return { identity: { id: person, is_guest: false, ...effective }, clients, texts, tools: new Set(tools), known, apps, disabled, closed, absent,
       mark: version([who.role, who.permisos, effective, grants, portal, known, clients, tools, disabled, closed, absent, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
   }
-  /** `run(tx, scope)`, with the connection asked again to whoever keeps it and nothing of the permissions moving meanwhile. */
+  /** `run(tx, scope)`, with the connection asked again to whoever keeps it and nothing of the permissions moving meanwhile. Other searches go on beside it. */
   async #held(given, run) {
-    const one = await this.reads.active({ given }), { db, permissions } = this.reads.context;
-    return db.tx(async tx => { await permissions.lock(tx); return run(tx, await this.#scope(tx, given, one)); });
+    const { db, permissions } = this.reads.context;
+    return this.#turn(async () => {
+      const one = await this.reads.active({ given });
+      return db.tx(async tx => { await permissions.share(tx); return run(tx, await this.#scope(tx, given, one)); });
+    });
+  }
+
+  /** `run()`, in its turn: each look at the permissions, and the sources of the portal. An application that takes long holds nobody's turn. */
+  async #turn(run) {
+    if (this.#looking < TOGETHER) this.#looking++;
+    else await new Promise(go => { this.#next.push(go); });
+    try { return await run(); }
+    finally { const go = this.#next.shift(); if (go) go(); else this.#looking--; }
   }
 
   /** What one application finds. That it does not answer, or refuses, is said, and does not touch the rest. */
@@ -115,7 +130,7 @@ export class AgentSearch {
     if (!this.may(given.person_id)) fail(429, "try_later");
     const before = await this.#held(given, (_, scope) => scope), sources = this.adapters().filter(({ fuente }) => before.known || !KNOWN.has(fuente));
     const asking = { identity: before.identity, session: { tokens: { provider: "agent" }, planeIdentity: false }, query: words, only: new Set(before.clients.map(({ id }) => id)), texts: before.texts, usable: before.tools, named: !before.known };
-    const [{ fuentes }, apps] = await Promise.all([search(sources, asking), Promise.all(before.apps.map(app => this.#ask(given, words, app)))]);
+    const [{ fuentes }, apps] = await Promise.all([this.#turn(() => search(sources, asking)), Promise.all(before.apps.map(app => this.#ask(given, words, app)))]);
     const rows = first => fuentes.filter(({ fuente }) => FIRST.has(fuente) === first).flatMap(({ resultados }) => resultados);
     const found = [...rows(true).map(said), ...apps.flatMap(one => one.found), ...rows(false).map(said)];
     await this.#held(given, async (tx, after) => {

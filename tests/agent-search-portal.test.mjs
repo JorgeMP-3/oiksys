@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { connector } from "../test-support/connected-agents.mjs";
+import { ended, heldOpen } from "../test-support/held-open.mjs";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
 const { company } = await import("../test-support/context-company.mjs"), { attachToolFixtures, publishTool, toolManifest } = await import("../test-support/tools.mjs"), { tempDir } = await import("../test-support/tmp.mjs");
@@ -69,14 +70,14 @@ test("an agent without «Lo que sabemos» finds only the name of a client, and i
 
 /** What the agent is answered with something given once it has been seen what its person may do, and taken away before that is looked at again. */
 async function amid({ db, wire, server: { permisosStore: store }, find }, agent, words, give, take) {
-  const { tx } = db, { lock } = store;
+  const { tx } = db, { share } = store;
   let step = "before", seen = false;
-  store.lock = handle => { seen = step === "before"; return lock.call(store, handle); };
+  store.share = handle => { seen = step === "before"; return share.call(store, handle); };
   db.tx = async run => { const answer = await tx.call(db, run); if (seen && step === "before") { step = "giving"; await give(); step = "given"; } return answer; };
   // The connector is asked again just before the second look.
   wire.meanwhile = async () => { if (step === "given") { step = "taking"; await take(); step = "taken"; } };
   const answer = await find(agent, words);
-  Object.assign(store, { lock }); Object.assign(db, { tx }); wire.meanwhile = null;
+  Object.assign(store, { share }); Object.assign(db, { tx }); wire.meanwhile = null;
   assert.equal(step, "taken");
   return answer;
 }
@@ -125,6 +126,40 @@ test("a telephone and a text that are corrected while it searches come as they w
   assert.deepEqual(page.map(({ telefono, version }) => [telefono, version]), [["600 999 999", undefined]]);
 });
 
+test("searches go on beside each other, and a permission that is taken away waits for the one that had begun, and the search for it", {
+  skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent PostgreSQL connections", timeout: 60_000,
+}, async t => {
+  const f = await office(t), his = await f.connect(READER), hers = await f.connect(OWNER), there = ["client: Óptica del Río"], take = () => f.give(READER, [], ...ALL);
+  // His search has looked for the second time and is not over: hers ends, and nobody takes anything away from him until it is.
+  const reading = heldOpen(f.db, { shared: true, turn: 2 }), first = f.find(his, "optica");
+  await reading.reached;
+  assert.deepEqual(names(await f.find(hers, "optica")), there);
+  const taking = take();
+  assert.equal(await ended(taking), false, "it was taken away with a search that still counted on it");
+  reading.go();
+  assert.deepEqual(names(await first), there);
+  await taking;
+  assert.deepEqual(names(await f.find(his, "optica")), []);
+  // It is being taken away when his search begins: it waits, and finds nothing.
+  await f.give(READER, f.here, ...ALL);
+  const before = heldOpen(f.db), gone = take();
+  await before.reached;
+  const late = f.find(his, "optica");
+  assert.equal(await ended(late), false, "it looked without waiting for the change");
+  before.go();
+  await gone;
+  assert.deepEqual(names(await late), []);
+  // And in the middle, just before it looks again.
+  await f.give(READER, f.here, ...ALL);
+  let asked = 0, middle, changing;
+  f.wire.meanwhile = async () => { if (++asked === 2) { middle = heldOpen(f.db); changing = take(); await middle.reached; } };
+  const cut = f.find(his, "optica");
+  assert.equal(await ended(cut, 1_500), false, "it ended without waiting for the change");
+  f.wire.meanwhile = null; middle.go();
+  await changing;
+  assert.deepEqual(await cut, { status: 503, body: { error: { code: "unavailable" } } });
+});
+
 test("a guest, somebody without a role in it, another person's agent and another service get nothing, and one that asks badly is told only that", async t => {
   const f = await office(t), agent = await f.connect(READER);
   for (const [own, status] of [[{ person_id: OWNER }, 404], [{ agents_generation: randomUUID() }, 404], [{ connection: randomUUID() }, 404], [{ client: f.here }, 400], [{ words: "a" }, 400], [{ words: "a".repeat(101) }, 400], [{ words: "pe\u202edido" }, 400],
@@ -148,8 +183,12 @@ test("ten at once and then one every two seconds, for all the agents of a person
   const f = await office(t), [one, two] = [await f.connect(READER), await f.connect(READER, { program: "Codex" })], other = await f.connect(OWNER);
   const ask = agent => f.agent(agent.person_id, undefined, { path: FIND, connection: agent.id, program: agent.program, words: "optica" });
   f.clock.now += 60_000;
+  // Two of them look at the same time, whoever they are of, and the rest wait their turn: the connections to the database are of everybody.
+  let looking = 0, most = 0;
+  f.wire.meanwhile = async () => { most = Math.max(most, ++looking); await new Promise(done => setTimeout(done, 20)); looking--; };
   const answers = await Promise.all(Array.from({ length: 14 }, (_, n) => ask(n % 2 ? one : two)));
-  assert.deepEqual([200, 429].map(status => answers.filter(answer => answer.status === status).length), [10, 4]);
+  f.wire.meanwhile = null;
+  assert.deepEqual([[200, 429].map(status => answers.filter(answer => answer.status === status).length), most], [[10, 4], 2]);
   assert.deepEqual(answers.find(({ status }) => status === 429).body, { error: { code: "try_later" } });
   assert.equal((await ask(other)).status, 200);
   f.clock.now += 2_000;

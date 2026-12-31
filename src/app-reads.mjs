@@ -219,7 +219,7 @@ export class AppReads {
         || claims.connection_id !== call.given.connection_id || claims.authorization_version !== call.claims.authorization_version) hidden();
     await this.active(call);
     const clients = await this.context.db.tx(async tx => {
-      await this.context.permissions.lock(tx);
+      await this.context.permissions.share(tx);
       return this.current(tx, call);
     });
     if (this.#calls.get(claims.jti) !== call) hidden();

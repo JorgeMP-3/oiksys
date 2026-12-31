@@ -57,6 +57,9 @@ which clients, sources or person. Each word has to be in the same thing, whole o
 - An application is asked with [a pass of the agent](oiksys-identity-v1.md#the-pass) for its operation `busqueda` and nothing else. Its `/me` looks again at the connection, the line, the two switches and the clients.
   An answer that is not right, or with a client that was not asked for, is a source that failed. Each one has five seconds, and does not hold the others back.
 
+- **A permission that is being taken away waits for the look that had begun, and a look for it.** Searches do not wait for one another there, and each `/me` neither: they share the lock of the permissions.
+- **Two searches look in the portal at the same time,** and the others wait their turn, so that ten at once neither leave a source without time nor hold back the pages of the team. The applications answer beside that.
+
 | Answer | When |
 |---|---|
 | 404 `not_found` | The line is not allowed, or the connection, the person or their `mcp · leer` is over. It does not say which |
