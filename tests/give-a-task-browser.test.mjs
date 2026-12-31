@@ -55,13 +55,15 @@ test("a task for somebody is read whole, its words are corrected in their place,
     await shot("3-refused");
     await title.fill("Enviar el presupuesto de la cubierta");
     for (const one of [yes, panel.getByRole("button", { name: "Descartar", exact: true })]) assert.equal(await one.evaluate((button) => { const { top, bottom } = button.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), true, "both answers are in sight");
-    // Another page of his says yes with other words and takes it back. Nothing is made, and what is said is over what he wrote here.
+    // Another page of his says yes with other words and takes it back. Nothing is made, and the last ones that he wrote are what is in front here too.
     const [it] = await lists();
     for (const what of [{ decision: "approve", seen: it.seen, subject: "Desde el teléfono", text: "" }, { decision: "undo" }]) assert.equal((await member.api("/api/bff/v1/proposals", "POST", { id: it.id, ...what })).status, 200);
     await yes.click();
-    await panel.getByText("Algo ha cambiado desde que lo abriste, y no se ha hecho nada. Tu texto sigue como lo dejaste: mira a quién va antes de decir que sí.").waitFor();
-    assert.deepEqual([await title.inputValue(), await text.inputValue(), sent()], ["Enviar el presupuesto de la cubierta", "Con el IVA aparte.\nY <b>a su correo</b>.", []]);
+    await panel.getByText("Algo ha cambiado desde que lo abriste, y no se ha hecho nada. Esto es lo que hay ahora: míralo antes de decidir.").waitFor();
+    assert.deepEqual([await title.inputValue(), await text.inputValue(), await panel.getByText("Son tus palabras, no las de tu agente.").count(), sent()], ["Desde el teléfono", "", 1, []]);
     await shot("5-kept");
+    await title.fill("Enviar el presupuesto de la cubierta");
+    await text.fill("Con el IVA aparte.\nY <b>a su correo</b>.");
     await yes.dblclick();
     await panel.getByText("La tarea está en Plane").waitFor({ timeout: 30_000 });
     assert.deepEqual(sent().map(({ method, key, text: body }) => { const { name, description_html, target_date, assignees } = JSON.parse(body); return [method, key, name, description_html, target_date, assignees]; }),
@@ -104,10 +106,13 @@ for (const [name, old] of [["the browser measures them", false], ["the browser d
     }
     // While it is written, longer and shorter, and nothing jumps: on a phone it is the page that scrolls.
     await words.evaluate((box) => { box.focus(); box.setSelectionRange(box.value.length, box.value.length); scrollTo(0, document.documentElement.scrollHeight); });
-    const at = await page.evaluate(() => scrollY);
-    assert.ok(at > 100, "the page goes down");
+    assert.ok(await page.evaluate(() => scrollY) > 100, "the page goes down");
+    // Over the title comes in that these are the words of whoever writes. Some browsers hold the page by themselves, and Safari does not (`overflow-anchor`).
+    if (old) await page.evaluate(() => { document.body.style.overflowAnchor = "none"; });
+    const top = () => words.evaluate((box) => box.getBoundingClientRect().top), at = await top();
     await page.keyboard.type("!");
-    assert.ok(Math.abs(await page.evaluate(() => scrollY) - at) < 5, "it stays where they were writing");
+    await panel.getByText("Son tus palabras, no las de tu agente.").waitFor();
+    assert.ok(Math.abs(await top() - at) < 5, "it stays where they were writing");
     await title.fill("Enviar el presupuesto");
     await words.fill("");
     await both("shorter");

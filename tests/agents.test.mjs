@@ -181,10 +181,19 @@ test("the Claude bundle has the company address and no access, even when the age
     assert.match(response.headers.get("cache-control"), /no-store/);
     return response.bytes();
   }));
-  for (const file of files) assert.deepEqual(file, files[0]);
   const zip = unzipSync(files[0]), manifest = JSON.parse(strFromU8(zip["manifest.json"]));
   assert.deepEqual(Object.keys(zip).sort(), ["LICENSE", "company.json", "manifest.json", "sdk-LICENSE", "server.cjs", "zod-LICENSE"]);
-  assert.deepEqual(JSON.parse(strFromU8(zip["company.json"])), { address: ADDRESS });
+  const marks = new Set();
+  for (const file of files) {
+    const contents = unzipSync(file), config = JSON.parse(strFromU8(contents["company.json"]));
+    assert.deepEqual(Object.keys(config), ["address", "installation"]);
+    assert.equal(config.address, ADDRESS);
+    assert.match(config.installation, /^[0-9a-f-]{36}$/);
+    marks.add(config.installation);
+    assert.deepEqual(contents["manifest.json"], zip["manifest.json"]);
+    assert.deepEqual(contents["server.cjs"], zip["server.cjs"]);
+  }
+  assert.equal(marks.size, files.length);
   assert.equal(manifest.display_name, "Empresa Ejemplo");
   assert.deepEqual(manifest.compatibility.platforms, ["darwin", "win32"]);
   assert.equal(manifest.server.entry_point, "server.cjs");
@@ -193,7 +202,7 @@ test("the Claude bundle has the company address and no access, even when the age
   assert.notEqual(second.name, manifest.name);
   assert.equal(second.display_name, "Otra Agencia");
   assert.deepEqual(other["server.cjs"], zip["server.cjs"]);
-  assert.deepEqual(JSON.parse(strFromU8(other["company.json"])), { address });
+  assert.equal(JSON.parse(strFromU8(other["company.json"])).address, address);
 });
 
 test("taking the permission away from a person, or from their role, is what stops them from connecting", async t => {

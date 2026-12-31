@@ -669,6 +669,12 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-message-to { display: flex; align-items: center; gap: 0.625rem; }
 .ok-work .ok-message-to .ok-face { background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); }
 .ok-message-from { margin-block: 1rem 0; font-weight: 700; }
+/* Whose the words are, with the way back (yours.js): in the line of the name of its box, that does not grow for it. On a phone it has its own. */
+.ok-field-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
+.ok-yours { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.4; }
+.ok-yours > button { padding: 0; border: 0; background: none; color: var(--ok-link); font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.ok-yours > button:disabled { opacity: 0.45; cursor: default; }
+@media (pointer: coarse) { .ok-yours > button { min-height: 2.75rem; } }
 .ok-message-from + .ok-field, .ok-message-from + .ok-panel-text { margin-block-start: 0; }
 .ok-mail-reply textarea.ok-input { field-sizing: content; min-height: 7rem; width: 100%; max-height: none; }
 .ok-mail-reply textarea.ok-input.is-line { min-height: 0; resize: none; }

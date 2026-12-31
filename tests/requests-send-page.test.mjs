@@ -53,7 +53,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await page.locator(".ok-done", { hasText: "Pregunta enviada" }).waitFor();
     assert.deepEqual([await row(page, "45 días").count(), await panel(page).filter({ hasText: "45 días" }).count(), await hers()], [0, 0, [[[LONG, "Claude Code"]], []]]);
 
-    // Half corrected and closed, it goes on in this tab. In the panel is still the one of the agent.
+    // Half corrected and closed, in the panel is hers, and it says so: also after loading the page again, and in her other browser (oiksys.unsent.v1).
     await opens("deside");
     await button(panel(page), "Cambiar").click();
     await form(page).getByRole("radio", { name: /Olga Ejemplo/ }).waitFor();
@@ -64,11 +64,27 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await form(page).locator("textarea").fill(FIXED);
     await button(page.locator(".ok-ask-end"), "Cerrar").click();
     await form(page).waitFor({ state: "detached" });
-    await panel(page).getByRole("heading", { name: FIXED.replace("decide", "deside") }).waitFor(); await calm(page);
-    await button(panel(page), "Seguir escribiendo").click();
-    assert.equal(await form(page).locator("textarea").inputValue(), FIXED);
+    const MINE = "Son tus palabras, no las de tu agente.", wrong = FIXED.replace("decide", "deside"), inFront = async (at, question, note) => { await panel(at).getByRole("heading", { name: question, exact: true }).waitFor(); await panel(at).getByText(note).waitFor(); await row(at, question).waitFor({ state: "attached" }); await calm(at); };
+    await inFront(page, FIXED, MINE);
+    await page.reload();
+    await inFront(page, FIXED, MINE);
+    if (process.env.OIKSYS_SHOTS) await page.screenshot({ path: join(process.env.OIKSYS_SHOTS, `question-mine-${name.replace(", ", "-")}.png`), animations: "allow" });
+    const elsewhere = await browser.newContext(context), far = await elsewhere.newPage(); t.after(() => elsewhere.close());
+    far.setDefaultTimeout(20_000);
+    await far.goto(`${demo.address}${HOME}?rol=accounts&abre=requests%3A${id(1)}`);
+    await inFront(far, FIXED, MINE);
+    // The one of her agent, and hers again. The form begins with the one that is in front.
+    await button(panel(page), "Volver a las de tu agente").click();
+    await inFront(page, wrong, "Son las palabras de tu agente.");
+    await button(panel(page), "Volver a las mías").click();
+    await inFront(page, FIXED, MINE);
+    await button(panel(page), "Cambiar").click();
     await form(page).getByRole("radio", { checked: true }).waitFor(); await calm(page);
-    await button(form(page), "Enviar").click();
+    assert.equal(await form(page).locator("textarea").inputValue(), FIXED);
+    await button(page.locator(".ok-ask-end"), "Cerrar").click();
+    await form(page).waitFor({ state: "detached" });
+    await inFront(page, FIXED, MINE);
+    await button(panel(page), "Enviar").click();
     await page.locator(".ok-done", { hasText: `Pregunta enviada${FIXED}` }).waitFor();
     assert.deepEqual(await hers(), [[[LONG, "Claude Code"], [FIXED, null]], []], "the words are hers, and no longer of her agent");
 
