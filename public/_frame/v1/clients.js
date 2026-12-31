@@ -62,8 +62,8 @@ decisions.subscribe(() => {
   const last = decisions.last(), one = clients.client();
   if (last?.action === "answer") {
     if (last.kind === "held") card.flush();
-    if (last.kind === "done") { if (last.words) drafts.set(`layer:${last.key}:${last.answer}`, ""); clients.tell("answered", last.title, one?.id, last.past); readAgain(last); }
-    if (last.kind === "refused") { clients.tell("answered", last.title, one?.id, problemText(last.problem)); if (!wayOut(last.problem)) readAgain(last); }
+    if (last.kind === "done") { if (last.words) drafts.set(`layer:${last.key}:${last.answer}`, ""); clients.tell("answered", last.title, last.client ?? one?.id, last.past); readAgain(last); }
+    if (last.kind === "refused") { clients.tell("answered", last.title, last.client ?? one?.id, problemText(last.problem)); if (!wayOut(last.problem)) readAgain(last); }
     return;
   }
   if (last?.kind === "done") { decisions.dismiss(); if (one) clients.retry("context"); clients.tell("noteSent", last.title); clients.ended("requests", "context", "unconfirmed"); }
