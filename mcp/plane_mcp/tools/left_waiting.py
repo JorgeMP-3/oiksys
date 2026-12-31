@@ -25,7 +25,9 @@ STATES = {'left': 'It is in their «Inicio» now.', 'waiting': 'It was there alr
           'unknown': 'Not left: you have not read it in the last hour, or you may not read it now. Read it again with read_app, once, and give its new `item`.'}
 TOLD = ('What you left is in «Inicio», at {home}, until they say «Hecho» or seven days go by. Only they see it. Nothing was sent, and whoever wrote still waits. '
         'Tell the person what each one is about too, and in one sentence that it is there. ')
-FULL = 'Only {limit} fit, and these are there: {there}. Tell the person here the ones that did not fit, and that «Hecho» makes room. If one of those is answered already, give its `item` in `answered` and leave the other once more; otherwise do not try again. '
+FULL = 'Only {limit} fit, and there is no room. Tell the person here the ones that did not fit, and that «Hecho» makes room. '
+THERE = 'These are there: {there}. If one of those is answered already, give its `item` in `answered` and leave the other once more; otherwise do not try again. '
+OTHERS = 'Another agent left {others} of them, from where the person has not let you read: you are not told what they are, and the person sees them in «Inicio». '
 REFUSED = (f'Nothing was left. The person has not allowed this agent to leave anything in their «Inicio», or its access has ended. Tell them here what waits for them, and that they allow it in «Mi perfil», «Tu agente», at {PROFILE}: {LINE}.')
 WRONG = 'Nothing was left. `about`{place} is one line of up to 80 characters, in your own words and without any address, and `until` is a real day (2027-01-04) that is not before what was written, or nothing. Correct it once and send all of them again.'
 OFF = 'Nothing was left: the company has turned off «Inicio» for agents. Tell the person here what waits for them, and do not retry.'
@@ -63,10 +65,12 @@ def register(server, bridge):
                 return {'result': 'program_off', 'message': OFF}
             if response.status_code != 200 or body['schema_version'] != SCHEMA:
                 raise ToolError(UNAVAILABLE)
-            there = [{'item': str(one['item']), 'about': str(one['about'])} for one in body['waiting']]
+            there, others = [{'item': str(one['item']), 'about': str(one['about'])} for one in body['waiting']], int(body.get('others', 0))
             items = [{'item': str(one['item']), 'state': str(one['state']), 'message': STATES[one['state']]} for one in body['items']]
             states = {one['state'] for one in items}
-            message = (TOLD.format(home=installation.PORTAL_ORIGIN + '/next/') if states & {'left', 'waiting'} else '') + (FULL.format(limit=int(body['limit']), there='; '.join(f'«{one["about"]}»' for one in there)) if 'full' in states else '')
-            return {'result': 'left' if 'left' in states else 'nothing_new', 'message': message.strip() or 'Nothing new was left.', 'items': items, 'waiting': there}
+            message = TOLD.format(home=installation.PORTAL_ORIGIN + '/next/') if states & {'left', 'waiting'} else ''
+            if 'full' in states:
+                message += FULL.format(limit=int(body['limit'])) + (OTHERS.format(others=others) if others else '') + (THERE.format(there='; '.join(f'«{one["about"]}»' for one in there)) if there else 'Do not try again. ')
+            return {'result': 'left' if 'left' in states else 'nothing_new', 'message': message.strip() or 'Nothing new was left.', 'items': items, 'waiting': there, **({'others': others} if others else {})}
         except (httpx.HTTPError, AttributeError, KeyError, TypeError, ValueError, RecursionError):
             raise ToolError(UNAVAILABLE) from None

@@ -97,10 +97,12 @@ export class LeftWaiting extends AgentLook {
       const { who, has } = await this.allowed(tx, given);
       await requireProgram(tx, HOME);
       await this.forget(tx, person);
-      const rows = await tx.query("SELECT id, mark, about, done_at, answered_at FROM oiksys_left_waiting WHERE person=$1 ORDER BY at, id", [person]), found = async item => {
-        const one = this.#given.get(given.connection_id + " " + item), op = this.reads.reads.get(one?.operation);
+      // Whether this connection may do that read now.
+      const reads = async operation => { const op = this.reads.reads.get(operation); return Boolean(op && permitted(who, op) && has(op) && (await programState(tx, op.dueno)).enabled); };
+      const rows = await tx.query("SELECT id, mark, operation, about, done_at, answered_at FROM oiksys_left_waiting WHERE person=$1 ORDER BY at, id", [person]), found = async item => {
+        const one = this.#given.get(given.connection_id + " " + item);
         // What it may not read now, it may not leave either.
-        return one && one.until > now && one.person === person && one.generation === given.agents_generation && op && permitted(who, op) && has(op) && (await programState(tx, op.dueno)).enabled ? one : null;
+        return one && one.until > now && one.person === person && one.generation === given.agents_generation && await reads(one.operation) ? one : null;
       };
       const said = [];
       for (const item of answered) {
@@ -117,14 +119,17 @@ export class LeftWaiting extends AgentLook {
           const id = randomUUID();
           await tx.run(`INSERT INTO oiksys_left_waiting (id, person, connection, generation, program, operation, account, mark, at, who, address, checked, subject, place, words, written_at, about, due)
             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`, [id, person, given.connection_id, given.agents_generation, given.program, one.operation, one.account, one.mark, now, one.who, one.address, one.checked, one.subject, one.place, one.words, one.written_at, about, due]);
-          rows.push({ id, mark: one.mark, about, done_at: null, answered_at: null });
+          rows.push({ id, mark: one.mark, operation: one.operation, about, done_at: null, answered_at: null });
         }
         said.push({ item, state });
       }
       this.reads.check({ given });
       await this.record(tx, given, [], []);
-      // Which ones there are, so that it chooses when there is no room for one more.
-      return { schema_version: LEFT_SCHEMA, items: said, waiting: rows.filter(({ done_at: done, answered_at: over }) => done === null && over === null).map(({ mark, about }) => ({ item: mark.slice(0, 12), about })), limit: MOST };
+      // Which ones there are, so that it chooses when there is no room for one more. What another agent found where this one may not read is only a number: `about` is what somebody wrote there.
+      const there = [];
+      let others = 0;
+      for (const { mark, operation, about, done_at: done, answered_at: over } of rows) if (done === null && over === null) { if (await reads(operation)) there.push({ item: mark.slice(0, 12), about }); else others++; }
+      return { schema_version: LEFT_SCHEMA, items: said, waiting: there, others, limit: MOST };
     });
   }
 

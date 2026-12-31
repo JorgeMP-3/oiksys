@@ -37,8 +37,8 @@ def door(client, ask, monkeypatch):  # noqa: F811
     return door
 
 
-def said(*items, waiting=(WAITS,)):
-    return {'schema_version': 'oiksys.left-waiting.v1', 'items': [{'item': item, 'state': state} for item, state in items], 'waiting': list(waiting), 'limit': 5}
+def said(*items, waiting=(WAITS,), others=0):
+    return {'schema_version': 'oiksys.left-waiting.v1', 'items': [{'item': item, 'state': state} for item, state in items], 'waiting': list(waiting), 'others': others, 'limit': 5}
 
 
 def test_what_waits_is_left_with_its_mark_what_it_is_about_and_its_day(door):
@@ -55,6 +55,12 @@ def test_without_room_the_agent_is_told_which_ones_there_are_and_a_done_one_is_n
     five = [{'item': f'{n:012x}', 'about': f'Cosa {n}'} for n in range(5)]
     answer = door('leave_in_home', said((ONE, 'full'), waiting=five), waiting=[WAITS])
     assert answer['result'] == 'nothing_new' and '«Cosa 0»; «Cosa 1»' in answer['message'] and '«Cosa 4»' in answer['message'] and '`answered`' in answer['message']
+    assert 'others' not in answer and 'Another agent' not in answer['message']
+    # What another agent found where this one may not read is a number, and there is nothing to choose from.
+    answer = door('leave_in_home', said((ONE, 'full'), waiting=five[:2], others=3), waiting=[WAITS])
+    assert answer['others'] == 3 and 'Another agent left 3 of them' in answer['message'] and '«Cosa 1»' in answer['message']
+    answer = door('leave_in_home', said((ONE, 'full'), waiting=(), others=5), waiting=[WAITS])
+    assert (answer['waiting'], answer['others']) == ([], 5) and 'Do not try again' in answer['message'] and 'These are there' not in answer['message']
     answer = door('leave_in_home', said((ONE, 'done'), (TWO, 'unknown'), waiting=()), waiting=[WAITS, {'item': TWO, 'about': 'Otra'}])
     assert 'Do not tell it as pending' in answer['items'][0]['message'] and 'Read it again with read_app, once' in answer['items'][1]['message'] and answer['message'] == 'Nothing new was left.'
 
