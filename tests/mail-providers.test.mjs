@@ -173,7 +173,7 @@ test("the authority of the private servers never says who a provider of the list
   assert.deepEqual(code(await world.connect(owner, "listed", HOUSE, keyOf(house, "marta"))), [503, "outside_unavailable"]);
   assert.equal(came, 0, "the key did not leave");
   // The same servers, with an authority that is trusted: what they write of the sender counts for nothing while nobody has seen how they sign.
-  const trusted = providersOf({ more: [], outside: null, list: [], sends: true }).length, [seen] = providersOf({ more: [{ name: MILL, read: house.address, send: look.send }], list: [], sends: true, tls: { ca: house.ca } });
+  const trusted = providersOf({ more: [], outside: null, list: [], pages: [], sends: true }).length, [seen] = providersOf({ more: [{ name: MILL, read: house.address, send: look.send }], list: [], sends: true, tls: { ca: house.ca } });
   assert.equal(trusted, 0);
   const checks = (one) => one.open({ account: HOUSE, key: keyOf(house, "marta"), time: 5000 }, async ({ search, read }) => (await read((await search({ who: "Luis", days: 90, most: 10 })).refs[1])).sender_check);
   assert.deepEqual([await checks(world.providers[0]), await checks(seen)], ["passed", "unknown"]);

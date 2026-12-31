@@ -48,13 +48,13 @@ function finderOf(query, now, folds) {
 /**
  * @param {{ now?: () => number, domain?: string, host?: string, port?: number, origin?: string }} o `origin`, how it is reached, if it is not as it listens
  * @returns `places`, for the provider (google.mjs); `agree(go, …)`, what a person does in the page; `accounts`, what each one has; `policy`, what the company lets agents do; `calls`, `sent`
- *   and `spent`, what was asked of it; `faults`, by the name of an action, what goes wrong; `events`, whether it answers with events
+ *   and `spent`, what was asked of it; `faults`, by the name of an action, what goes wrong; `events`, whether it answers with events; `onward`, where a browser is really sent back, if the company is not reached by its name
  */
 export async function inventedGoogle({ now = Date.now, domain = "tejado.test", host = "127.0.0.1", port = 0, origin } = {}) {
   const mail = Object.fromEntries(["marta", "luis", "info"].map((who) => [who, `${who}@${domain}`])), grants = new Map(), codes = new Map(), access = new Map(), saved = new Set(), asks = new Map();
   const google = { mail, registration: { ...REGISTRATION, back: null, agent: true, wrong: null }, grants, calls: [], sent: [], spent: 0, faults: {}, events: false, folds: true, tells: true,
     // `allow`, `ask`, `each` (with no answer that lasts) or `block`.
-    policy: { read: "allow", send: "ask" }, pages: [], extra: [], omits: false,
+    policy: { read: "allow", send: "ask" }, pages: [], extra: [], omits: false, onward: (address) => address,
     accounts: { [mail.marta]: lettersOf(now(), mail.marta), [mail.luis]: [{ id: "m-l1", thread: "t-l1", at: now() - 5 * HOUR, from: { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, to: [mail.luis], subject: t.letters.other, plain: t.letters.otherText, labels: ["INBOX"], files: [] }],
       [mail.info]: [{ id: "m-i1", thread: "t-i1", at: now() - 7 * HOUR, from: { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, to: [mail.info], subject: t.letters.web, plain: t.letters.webText, labels: ["INBOX"], files: [] }] } };
   /** Everything that this account allowed to the registration ends: a change of password, or taking it away there. */
@@ -85,7 +85,7 @@ export async function inventedGoogle({ now = Date.now, domain = "tejado.test", h
   function page(req, res, params, form) {
     const { wrong, scopes } = asked(params), html = (status, body) => res.writeHead(status, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>body{font:16px system-ui;max-width:28rem;margin:3rem auto;padding:0 1rem}label{display:block;margin:.75rem 0}button{font:inherit;padding:.6rem 1rem;margin:.5rem .5rem 0 0}</style>${body}</html>`);
     if (wrong) return html(400, `<h1>${t.wrong}</h1><p>${wrong}</p>`);
-    if (form) return res.writeHead(302, { location: google.agree("http://x/?" + params, { as: form.get("account"), no: form.has("no"), without: scopes.filter((one) => one.startsWith(SCOPE) && !form.getAll("give").includes(one)) }) }).end();
+    if (form) return res.writeHead(302, { location: google.onward(google.agree("http://x/?" + params, { as: form.get("account"), no: form.has("no"), without: scopes.filter((one) => one.startsWith(SCOPE) && !form.getAll("give").includes(one)) })) }).end();
     const hint = params.get("login_hint"), all = Object.keys(google.accounts);
     return html(200, `<h1>${t.title}</h1><form method="post"><label>${t.account} <select name="account">${all.map((one) => `<option${one === hint ? " selected" : ""}>${escaped(one)}</option>`).join("")}</select></label><p>${t.wants}</p>${
       scopes.filter((one) => one.startsWith(SCOPE)).map((one) => `<label><input type="checkbox" name="give" value="${escaped(one)}" checked> ${escaped(t.scopes[one.slice(SCOPE.length)] ?? one)}</label>`).join("")}<button>${t.yes}</button><button name="no" value="1">${t.no}</button></form>`);

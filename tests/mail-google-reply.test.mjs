@@ -3,20 +3,15 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { after, test } from "node:test";
-import { google } from "../deploy/server/mail-out/google.mjs";
-import { companyWithMail } from "../test-support/company-with-mail.mjs";
-import { inventedGoogle, REGISTRATION } from "../test-support/invented-google.mjs";
+import { companyWithMail, registerGoogle } from "../test-support/company-with-mail.mjs";
 import { ANSWER, mailAgency } from "../test-support/mail-agency.mjs";
 
 const start = await companyWithMail({ after }), KEY = "/api/buzon/_key/";
-const { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
 
-async function withGoogle(t) {
-  const there = await inventedGoogle();
-  t.after(there.stop);
-  there.registration.back = PUBLIC_ORIGIN + "/buzon/_key/return";
-  const agency = await mailAgency(t, (options) => start({ ...options, others: { pages: [({ sends }) => google({ sends, places: there.places })] } })), { owner, member, mail } = agency;
-  for (const [path, body] of [["providers/google"], ["providers/google/registration", { client: REGISTRATION.client, secret: REGISTRATION.secret }]]) { const { status, text } = await owner.api(KEY + path, "PUT", body); assert.equal(status, 200, text); }
+const withGoogle = async (t) => {
+  let there;
+  const agency = await mailAgency(t, async (options) => { const company = await start({ ...options, google: true }); there = company.google; return company; }), { owner, member, mail } = agency;
+  await registerGoogle(owner.api);
   const sign = async (use, who = member) => {
     const secret = randomBytes(32).toString("base64url"), { body } = await who.api(KEY + "sign-in", "POST", { use, provider: "google", address: mail.mail.marta, mark: createHash("sha256").update(secret).digest("base64url") });
     const back = new URL(there.agree(body.go)).searchParams, said = await who.api(KEY + "sign-in", "PUT", { code: back.get("code"), state: back.get("state"), secret });
@@ -28,7 +23,7 @@ async function withGoogle(t) {
   /** Prepares an answer to Luis and gives how it waits in Inicio. */
   const waiting = async (text = ANSWER) => { const { status, body } = await agency.prepare({ ref: (await poster()).id, text }); assert.equal(status, 200, JSON.stringify(body)); return (await agency.list()).find((one) => one.state === "prepared"); };
   return { ...agency, there, sign, poster, waiting };
-}
+};
 
 test("Marta reads by Google, allows the sending apart, and one yes sends one answer, while somebody else goes on with a password", async (t) => {
   const { there, owner, member, mail, smtp, connect, agentOf, read, approve, result, list, sign, poster, waiting, keep } = await withGoogle(t);

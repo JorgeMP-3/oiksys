@@ -1,9 +1,10 @@
 // The page where a person connects their mailbox, and whoever administers the ones of the company.
-// What is pasted leaves the field before it is sent, and nothing of it stays in the browser.
+// What is pasted leaves the field before it is sent, and nothing of it stays in the browser. Of a provider with a page of its own, what is kept is a
+// secret of this tab while its person is there, so that only it can end what it began.
 import { ask } from "/_frame/v1/session.js";
 import t from "./es.mjs";
 
-const host = document.querySelector(".mail"), [, path] = location.pathname.split("/"), API = `/api/${path}/_key/`, AGENT = "/next/perfil/?ver=agente";
+const host = document.querySelector(".mail"), [, path] = location.pathname.split("/"), PAGE = `/${path}/_key/`, API = "/api" + PAGE, KEPT = `oiksys.sign-in.${path}`, AGENT = "/next/perfil/?ver=agente";
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -19,27 +20,77 @@ async function read(url) {
   if (!response.ok) throw Object.assign(Error(), { status: response.status });
   return response.json();
 }
-/** Asks for a change and gives what there is after it, or the code of why not. */
+/** Asks for a change and gives what there is after it, or why not: `{ code, … }`. */
 async function change(url, method, body) {
   try {
     const { csrf_token: token } = await read("/auth/session");
     const response = await ask(url, { method, headers: { "Content-Type": "application/json", "X-CSRF-Token": token }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const said = await response.json();
-    return response.ok ? { said } : { code: said.error?.code };
-  } catch { return { code: "other" }; }
+    return response.ok ? { said } : { wrong: said.error ?? {} };
+  } catch { return { wrong: {} }; }
 }
 const alert = (text, look = "is-warn") => el("p", { class: `ok-alert ${look}`, role: "status" }, el("span", {}, text));
+const failed = (wrong, whom) => { const said = Object.hasOwn(t.errors, wrong.code ?? "") ? t.errors[wrong.code] : t.errors.other; return alert(typeof said === "string" ? said : said(whom, wrong), "is-bad"); };
 const button = (label, press, look = "") => el("button", { type: press ? "button" : "submit", class: "ok-btn " + look, onclick: press }, label);
 
-/** Does something once, with every button waiting, and paints how it is left. `whom`: the provider that answers, by its name. `row`: the provider beside which it is said, and not above. */
-async function press(url, method, body, done, whom = t.mail, row = null) {
-  for (const control of host.querySelectorAll("button, input")) control.disabled = true;
-  const { said, code } = await change(API + url, method, body), wrong = Object.hasOwn(t.errors, code ?? "") ? t.errors[code] : t.errors.other;
-  await load(code ? alert(typeof wrong === "string" ? wrong : wrong(whom), "is-bad") : said.still_works ? alert(`${done} ${t.still}`) : done && alert(done, "is-good"), row);
-  return !code;
+const hold = () => { for (const control of host.querySelectorAll("button, input")) control.disabled = true; };
+/** Does something once, with every button waiting, and paints how it is left. `whom`: the provider that answers, by its name. `row`: the provider beside which it is said, and not above. `still`: what is said if what there was may still work outside. */
+async function press(url, method, body, done, whom = t.mail, row = null, still = `${done} ${t.still}`) {
+  hold();
+  const { said, wrong } = await change(API + url, method, body);
+  await load(wrong ? failed(wrong, whom) : said.still_works ? alert(still) : done && alert(done, "is-good"), row);
+  return !wrong;
 }
 // What was being connected when it did not work: which provider and which address. Never the key.
 const tried = new Map();
+
+/** Leaves for the page of a provider: `use`, for what (`me`, `send` or `shared`); `id`, in which form of this page. */
+async function leave(use, id, { provider, address, name }) {
+  hold();
+  const B64 = (bytes) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+  const secret = B64(crypto.getRandomValues(new Uint8Array(32))), mark = B64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))));
+  const { said, wrong } = await change(API + "sign-in", "POST", { use, provider, address, mark });
+  if (wrong) return load(failed(wrong, name));
+  sessionStorage.setItem(KEPT, JSON.stringify({ secret, use, id, provider, address, name }));
+  location.assign(said.go);
+}
+/** What the provider sent back with the person. It leaves the address, and the history, before anything else. */
+async function comingBack() {
+  const given = new URLSearchParams(location.search);
+  let kept = {};
+  try { kept = JSON.parse(sessionStorage.getItem(KEPT)) ?? {}; } catch { /* the same as nothing */ }
+  sessionStorage.removeItem(KEPT);
+  history.replaceState(null, "", PAGE);
+  const { secret, use, id, provider, address, name = t.mail } = kept;
+  if (id && use !== "send") tried.set(id, { provider, address });
+  if (given.has("error") || !given.get("code")) return load(alert(t.there.denied(name)));
+  host.querySelector(".ok-loading").textContent = t.there.finishing(name);
+  const { said, wrong } = secret ? await change(API + "sign-in", "PUT", { code: given.get("code"), state: given.get("state") ?? "", secret }) : { wrong: { code: "sign_in_over" } };
+  if (wrong) return load(failed(wrong, name));
+  tried.delete(id);
+  // If the provider wants to ask something before an agent reads, now is when its person is here.
+  const first = use === "me" ? await read(API + "question").then(({ question }) => question, () => null) : null, done = use === "send" ? t.sending.ready : t.there.done(address);
+  return load(alert(said.still_works ? `${done} ${t.still}` : done, said.still_works ? "is-warn" : "is-good"), null, first);
+}
+/** What a provider wants to ask its person before an agent reads this mailbox. `at`, where it is asked for; `first`, the one that has already been. */
+function asking(at, name, first = null) {
+  const box = el("div", { class: "mail-asks", role: "group", "aria-label": t.there.asks(name) }), later = () => button(t.there.later, () => paint(null), "is-quiet");
+  const answer = async (method, body) => {
+    hold();
+    const { said, wrong } = method === "GET" ? await read(API + at).then((all) => ({ said: all }), () => ({ wrong: {} })) : await change(API + at, method, body);
+    if (wrong) return load(failed(wrong, name));
+    if (!said.question) return load(alert(t.there.answered, "is-good"));
+    for (const control of host.querySelectorAll("button, input")) control.disabled = false;
+    paint(said.question);
+    box.querySelector("button").focus();
+  };
+  const paint = (one) => box.replaceChildren(...one === null ? [el("h2", { class: "ok-h2" }, t.there.asks(name)), el("p", {}, t.there.waits), el("div", { class: "mail-do" }, button(t.there.see, () => answer("GET"), "is-primary"))]
+    : !one.choices.length ? [el("h2", { class: "ok-h2" }, t.there.asks(name)), el("p", {}, t.there.each(name)), el("div", { class: "mail-do" }, later())]
+      // Its words are of the provider, as they came.
+      : [el("h2", { class: "ok-h2" }, one.title || t.there.asks(name)), ...one.text.split("\n").filter(Boolean).map((line) => el("p", {}, line)), el("div", { class: "mail-do" }, one.choices.map((each) => button(each.label, () => answer("PUT", { question: one.id, choice: each.id }))), later())]);
+  paint(first);
+  return box;
+}
 /**
  * Where the mail is, its address and its key. **Its person says where before there is a place for a key,** and reads to which servers it goes.
  * `providers`, the ones allowed; `chosen`, the one of now; `fixed`: which mailbox it is, when only its key changes; `steps`, how a key is made where this page does not know it.
@@ -53,6 +104,8 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
     to = one;
     // What was pasted for one provider is not for another.
     key.value = "";
+    // One with a page of its own takes no key here.
+    if (one.page) return rest.replaceChildren(el("p", { class: "mail-goes" }, t.there.goes(one.name)), el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("p", { class: "ok-meta" }, t.there.only), el("div", { class: "mail-do" }, button(t.there.enter(one.name), null, "is-primary"), more));
     // Where it goes, before how it is made and before there is a place for it.
     rest.replaceChildren(el("p", { class: "mail-goes", id: id + "-goes" }, t.goes(one.servers)), el("h2", { class: "ok-h2" }, t.steps), el("ol", {}, (t.how[one.id] ?? steps).map((step) => el("li", {}, step))),
       el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("div", { class: "ok-field" }, el("label", { for: key.id }, t.key), key, one.limit === "oiksys" && el("p", { class: "ok-meta" }, t.limit)),
@@ -64,6 +117,7 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
     event.preventDefault();
     const body = { provider: to?.id, address: box.value.trim(), key: key.value.trim() };
     key.value = "";
+    if (to?.page) return leave(url === "me" ? "me" : "shared", id, { ...body, name: to.name });
     if (!to || !body.key) return;
     tried.set(id, { provider: body.provider, address: body.address });
     if (await press(url, "PUT", body, t.done, to.name)) tried.delete(id);
@@ -71,34 +125,51 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
     : el("p", { class: "mail-one" }, t.only, el("b", {}, providers[0].name)), rest);
 }
 
-function sending(state, whom) {
+function sending(state, { name: whom, page }, address) {
   const s = t.sending, active = state === "connected", available = ["not_connected", "reconnect"].includes(state);
   return el("div", { class: "mail-send" }, el("h2", { class: "ok-h2" }, active ? s.connected : s.waiting),
-    el("p", {}, active ? s.connectedNote : s[state] ?? s.unavailable),
+    el("p", {}, active ? s.connectedNote : page && available ? t.there.send(whom) : s[state] ?? s.unavailable),
     active ? button(s.disconnect, () => press("send", "DELETE", null, s.gone), "is-quiet")
-      : available && button(s.connect, () => press("send", "PUT", null, s.ready, whom)));
+      : available && button(s.connect, () => (page ? leave("send", "send", { address, name: whom }) : press("send", "PUT", null, s.ready, whom))));
 }
 
-function mine(me) {
+function mine(me, first) {
+  const { name, page, asks, stopped } = me.provider ?? {};
   const form = (more) => (me.providers.length ? connecting({ url: "me", id: "mine", address: me.address ?? me.suggested ?? "", providers: me.providers, chosen: me.provider?.id, label: t.address, steps: me.steps, more }) : el("div", {}, el("p", {}, me.administers ? t.noProviderYet : t.noProvider), more));
-  const cut = () => button(t.disconnect, () => press("me", "DELETE", null, t.gone));
+  const cut = () => button(t.disconnect, () => press("me", "DELETE", null, page ? t.there.gone(name) : t.gone, name, null, page ? t.there.still(name) : undefined));
   if (me.state !== "connected") return el("section", {}, me.state === "reconnect" ? alert(t.lost) : el("p", { class: "mail-state" }, el("b", {}, t.none)), el("p", {}, t.why), form(me.state === "reconnect" && cut()));
-  const other = button(t.change(me.providers.length > 1), () => { part.replaceChildren(form(button(t.cancel, () => { tried.delete("mine"); load(); }, "is-quiet"))); (part.querySelector("input:checked") ?? part.querySelector("input, button"))?.focus(); });
-  const part = el("section", {}, el("p", { class: "mail-state" }, el("b", {}, t.connected(me.address))), el("p", { class: "ok-meta" }, `${t.at(me.provider.name)} ${t.until(me.until)}`),
-    el("p", { class: "mail-ask" }, t.ask, el("b", {}, t.example)), el("p", {}, t.allow), el("div", { class: "mail-do" }, el("a", { class: "ok-btn is-primary", href: AGENT }, t.agent), other, cut()), sending(me.send, me.provider.name));
+  const other = button((page ? t.there : t).change(me.providers.length > 1), () => { part.replaceChildren(form(button(t.cancel, () => { tried.delete("mine"); load(); }, "is-quiet"))); (part.querySelector("input:checked") ?? part.querySelector("input, button"))?.focus(); });
+  const part = el("section", {}, el("p", { class: "mail-state" }, el("b", {}, t.connected(me.address))), el("p", { class: "ok-meta" }, `${t.at(name)} ${(page ? t.there : t).until(me.until)}`),
+    stopped && alert(t.there.stopped(name)), asks ? asking("question", name, first) : el("p", { class: "mail-ask" }, t.ask, el("b", {}, t.example)), el("p", {}, t.allow), el("div", { class: "mail-do" }, el("a", { class: "ok-btn is-primary", href: AGENT }, t.agent), other, cut()), sending(me.send, me.provider, me.address));
   return part;
 }
-const side = (me) => el("aside", { class: "mail-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, t.reads.lines(me.days).map((line) => el("li", {}, line))),
+const side = (me) => el("aside", { class: "mail-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, [...t.reads.lines(me.days).slice(0, -1), me.provider?.page ? t.there.sees(me.provider.name) : t.reads.lines(me.days).at(-1)].map((line) => el("li", {}, line))),
   me.shared.length > 0 && [el("h2", { class: "ok-h2" }, t.shared.title), el("ul", {}, me.shared.map((one) => el("li", {}, one.address + t.shared.state[one.state])))]);
 
+/** How the company is registered in a provider with a page of its own. The secret leaves the field before it is sent, and nobody sees it again. */
+function registering({ id, name, registration: known, connected }, back) {
+  const c = t.there.company, client = el("input", { class: "ok-input", id: id + "-client", type: "text", autocomplete: "off", autocapitalize: "none", spellcheck: "false", required: true, maxlength: 512, value: known?.client });
+  const secret = el("input", { class: "ok-input mail-key", id: id + "-secret", type: "text", autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false", required: true, maxlength: 512 });
+  document.addEventListener("oiksys:session-ended", () => { secret.value = ""; }, { once: true });
+  const form = el("form", { onsubmit(event) {
+    event.preventDefault();
+    const body = { client: client.value.trim(), secret: secret.value.trim() };
+    secret.value = "";
+    if (body.client && body.secret) press(`providers/${id}/registration`, "PUT", body, c.done(name), name, id);
+  } }, el("ol", {}, (c.steps[id] ?? []).map((step, n, all) => el("li", {}, step, n === all.length - 1 && el("code", { class: "mail-back" }, back))), el("li", {}, c.last)),
+  el("div", { class: "ok-field" }, el("label", { for: client.id }, c.client), client), el("div", { class: "ok-field" }, el("label", { for: secret.id }, c.secret), secret),
+  known && connected > 0 && el("p", { class: "ok-meta" }, c.ends(connected)), el("div", { class: "mail-do" }, button(c.save, null, "is-primary")));
+  return el("div", { class: "mail-registration" }, known?.stopped ? alert(c.stopped(name), "is-bad") : el("p", {}, known ? c.registered(known.since) : c.missing(name)), el("details", { open: !known || known.stopped }, el("summary", {}, known ? c.change : c.how), form));
+}
 /** Which providers the people can choose. Whoever administers reads their servers, and what ends with each one before taking it off. */
-function allowing({ providers }, note, pressed) {
+function allowing({ providers, return_address: back }, note, pressed) {
   const c = t.allowing;
   return el("section", { class: "mail-company" }, el("h2", { class: "ok-h2" }, c.title), el("p", {}, c.text), providers.map((one) => {
     // Its servers under its name, unless they are its name.
     const id = "provider-" + one.id, where = one.servers.join(" · "), box = el("input", { type: "checkbox", checked: one.allowed, "aria-labelledby": id, "aria-describedby": id + "-at" });
     const row = el("div", { class: "mail-provider" }, el("label", {}, box, el("span", {}, el("b", { id }, one.name), where !== one.name && el("small", { id: id + "-at" }, where))), one.connected > 0 && el("span", { class: "ok-meta" }, c.connected(one.connected)));
     if (note && pressed === one.id) row.append(note);
+    if (one.page && one.allowed) row.append(registering(one, back));
     const send = (yes) => press("providers/" + one.id, yes ? "PUT" : "DELETE", null, yes ? c.on(one.name) : c.off(one.name), t.mail, one.id);
     box.addEventListener("change", () => {
       if (box.checked || !one.connected) return send(box.checked);
@@ -115,7 +186,7 @@ function allowing({ providers }, note, pressed) {
 /** The mailboxes of the company. Whoever reads one and is no longer in the team stays in the list, so that it can be taken from them. */
 function company({ mailboxes, left }, users, { providers, steps }) {
   const c = t.company, team = users.filter((one) => !one.is_guest).map((one) => [one.id, one.display_name]), known = new Set(team.map(([id]) => id));
-  const box = (one) => el("article", { class: "mail-box" }, el("h3", { class: "ok-h3" }, one.address), el("p", {}, c.state[one.state](one.until)),
+  const box = (one) => el("article", { class: "mail-box" }, el("h3", { class: "ok-h3" }, one.address), el("p", {}, c.state[one.state](one.until)), one.asks && asking(`shared/${one.id}/question`, providers.find(({ id }) => id === one.provider)?.name ?? t.mail),
     el("fieldset", { class: "mail-readers" }, el("legend", {}, c.readers), [...team, ...one.readers.filter((id) => !known.has(id)).map((id) => [id, c.someone])].map(([id, name]) =>
       el("label", {}, el("input", { type: "checkbox", checked: one.readers.includes(id), onchange: (event) => press(`shared/${one.id}/readers/${id}`, event.target.checked ? "PUT" : "DELETE") }), name))),
     one.state === "connected" ? null : providers.length > 0 && connecting({ url: "shared", id: "box-" + one.id, address: one.address, providers, chosen: one.provider, fixed: true, label: c.address, steps }),
@@ -125,13 +196,13 @@ function company({ mailboxes, left }, users, { providers, steps }) {
     left.length > 0 && [el("h3", { class: "ok-h3" }, c.left), el("p", {}, c.leftText), el("ul", {}, left.map((one) => el("li", {}, c.line(one.address, one.at))))]);
 }
 
-/** Reads and paints everything. `note`: what has just happened, said above or, with `row`, beside that provider. */
-async function load(note, row = null) {
+/** Reads and paints everything. `note`: what has just happened, said above or, with `row`, beside that provider. `first`: what the provider of their mailbox has just asked. */
+async function load(note, row = null, first = null) {
   host.setAttribute("aria-busy", "true");
   try {
     const me = await read(API + "me");
     const others = me.administers && await Promise.all([read(API + "shared"), read("/api/admin/people"), read(API + "providers")]).then(([list, { users }, all]) => [allowing(all, note, row), company(list, users, me)], () => [row && note, alert(t.company.unread)].filter(Boolean));
-    host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...[row === null && note, me.taken && alert(t.taken(me.taken)), el("div", { class: "mail-two" }, mine(me), side(me)), others && el("div", { class: "mail-admin" }, others)].filter(Boolean));
+    host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...[row === null && note, me.taken && alert(t.taken(me.taken)), el("div", { class: "mail-two" }, mine(me, first), side(me)), others && el("div", { class: "mail-admin" }, others)].filter(Boolean));
     // Whoever goes on with the keyboard is where they were.
     if (row !== null) host.querySelector(`[aria-labelledby="provider-${CSS.escape(row)}"]`)?.focus();
   } catch (error) {
@@ -140,4 +211,4 @@ async function load(note, row = null) {
 }
 
 host.append(el("p", { class: "ok-loading", role: "status" }, t.loading));
-load();
+if (location.pathname === PAGE + "return") comingBack(); else load();

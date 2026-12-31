@@ -17,7 +17,7 @@ import { providersFor } from "../test-support/invented-providers.mjs";
 import { submission } from "../test-support/invented-submission.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
-const [marta, luis, ada] = [1, 2, 3].map((n) => uuid(1, n)), ORIGIN = "https://portal.example.test", CREDENTIAL = "5".repeat(80), API = "/api/buzon/_key/", BACK = ORIGIN + "/buzon/_key/return";
+const [owner, luis, ada] = [1, 2, 3].map((n) => uuid(1, n)), ORIGIN = "https://portal.example.test", CREDENTIAL = "5".repeat(80), API = "/api/buzon/_key/", BACK = ORIGIN + "/buzon/_key/return";
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" };
 const sha = (text) => createHash("sha256").update(text).digest("base64url"), HERS = "marta@tejado.test", HIS = "luis@tejado.test", INFO = "info@tejado.test";
 
@@ -33,7 +33,7 @@ async function installed(t, { bare = false } = {}) {
   there.registration.back = BACK;
   const world = { there, mail, out, clock: Date.now(), db: new DatabaseSync(":memory:"), folder: await tempDir(t, "mail-"), said: [], who: "Luis" };
   const may = { leer: "*", responder: "*" };
-  world.team = new Map([marta, luis, ada].map((id, n) => [id, { member_type: "team", permisos: { mail: may }, agents_generation: uuid(8, n + 1) }]));
+  world.team = new Map([owner, luis, ada].map((id, n) => [id, { member_type: "team", permisos: { mail: may }, agents_generation: uuid(8, n + 1) }]));
   const portal = await listening(t, createServer(async (req, res) => {
     const say = (body) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
     if (req.url !== "/identity/v1/me") { await world.between?.(); return say({ user_id: req.url.split("/").at(-1), ...world.team.get(req.url.split("/").at(-1)) }); }
@@ -73,16 +73,16 @@ const LETTERS = ["Reunión del martes", "El cartel de Reyes"].map((subject) => H
 test("Marta chooses Google by its name and her agent reads, while Luis goes on with his password", async (t) => {
   const world = await installed(t, { bare: true }), { there, mail } = world, names = async (person) => (await world.me(person)).providers.map(({ name, page }) => [name, page]);
   assert.equal((await world.key("me", luis, "PUT", { provider: "own", address: HIS, key: mail.keys[mail.mail.luis] })).status, 200);
-  assert.deepEqual(await names(marta), [["localhost", undefined]]);
+  assert.deepEqual(await names(owner), [["localhost", undefined]]);
   await world.key("providers/google", ada, "PUT");
-  assert.deepEqual([await names(marta), code(await world.sign(marta))], [[["localhost", undefined]], [409, "registration_expired"]], "nobody can choose it before the company is registered");
-  for (const person of [marta, luis]) assert.deepEqual([(await world.register({}, person)).status, (await world.key("providers", person)).status], [403, 403]);
+  assert.deepEqual([await names(owner), code(await world.sign(owner))], [[["localhost", undefined]], [409, "registration_expired"]], "nobody can choose it before the company is registered");
+  for (const person of [owner, luis]) assert.deepEqual([(await world.register({}, person)).status, (await world.key("providers", person)).status], [403, 403]);
   const { body } = await world.register(), shown = body.providers.find(({ id }) => id === "google");
   assert.deepEqual([body.return_address, shown.registration.client, shown.registration.stopped, shown.page, shown.connected], [BACK, REGISTRATION.client, false, true, 0]);
-  assert.deepEqual(await names(marta), [["localhost", undefined], ["Google", true]]);
-  const back = await world.sign(marta);
+  assert.deepEqual(await names(owner), [["localhost", undefined], ["Google", true]]);
+  const back = await world.sign(owner);
   assert.deepEqual([back.status, back.body.address, back.body.state, back.body.provider, back.body.send, back.body.use], [200, HERS, "connected", { id: "google", name: "Google", page: true, asks: false, stopped: false }, "not_connected", "me"]);
-  assert.deepEqual([await world.read(marta), (await world.read(luis))[0]], [["complete", LETTERS], "complete"]);
+  assert.deepEqual([await world.read(owner), (await world.read(luis))[0]], [["complete", LETTERS], "complete"]);
   assert.deepEqual((await world.read(luis))[1].filter((one) => !one.startsWith(HIS)), [], "each one reads their own");
   // The secret of the company and the key of Marta: nowhere but in their files, and there not to be read.
   const files = readdirSync(world.folder).map((name) => readFileSync(join(world.folder, name), "latin1")), [key] = there.grants.keys();
@@ -96,13 +96,13 @@ test("Marta chooses Google by its name and her agent reads, while Luis goes on w
 });
 
 test("what comes back is only for whoever left, in their tab, once, and nothing of it is kept before it is looked at", async (t) => {
-  const world = await installed(t), { there } = world, back = await world.go(marta), put = (person, body) => world.key("sign-in", person, "PUT", body), over = [409, "sign_in_over"];
+  const world = await installed(t), { there } = world, back = await world.go(owner), put = (person, body) => world.key("sign-in", person, "PUT", body), over = [409, "sign_in_over"];
   assert.deepEqual(code(await put(luis, back)), over);
-  assert.deepEqual(code(await put(marta, { ...back, secret: "x".repeat(43) })), over);
-  assert.deepEqual(code(await put(marta, { ...back, state: (await world.go(luis, { address: HIS })).state })), over);
+  assert.deepEqual(code(await put(owner, { ...back, secret: "x".repeat(43) })), over);
+  assert.deepEqual(code(await put(owner, { ...back, state: (await world.go(luis, { address: HIS })).state })), over);
   assert.deepEqual([world.keep.connections(), there.grants.size], [[], 0], "and Google was not asked for any key");
-  assert.equal((await put(marta, back)).status, 200, "nobody spent it for her");
-  assert.deepEqual(code(await put(marta, back)), over);
+  assert.equal((await put(owner, back)).status, 200, "nobody spent it for her");
+  assert.deepEqual(code(await put(owner, back)), over);
   // Another mailbox than the one that she said.
   const wrong = await world.sign(luis, { address: HIS, as: INFO });
   assert.deepEqual([wrong.status, wrong.body.error], [409, { code: "another_account", account: INFO }]);
@@ -110,7 +110,7 @@ test("what comes back is only for whoever left, in their tab, once, and nothing 
   // The one of Marta, opened by Luis: it is not kept, and what she has goes on.
   assert.deepEqual((await world.sign(luis, { address: HIS, as: HERS })).body.error, { code: "another_account", account: HERS });
   assert.deepEqual(code(await world.sign(luis, { address: HERS })), [409, "account_taken"]);
-  assert.deepEqual(await world.read(marta), ["complete", LETTERS]);
+  assert.deepEqual(await world.read(owner), ["complete", LETTERS]);
   // Less than what was asked for, and more.
   assert.deepEqual((await world.sign(luis, { address: HIS, without: ["gmail.readonly"] })).body.error, { code: "less_given", missing: ["read"] });
   assert.deepEqual((await world.sign(luis, { address: HIS, without: ["openid"] })).body.error, { code: "less_given", missing: ["account"] });
@@ -122,7 +122,7 @@ test("what comes back is only for whoever left, in their tab, once, and nothing 
   // The program starts again while somebody is there.
   const half = await world.go(luis, { address: HIS });
   await world.start();
-  assert.deepEqual([code(await put(luis, half)), (await world.read(marta))[0]], [over, "complete"]);
+  assert.deepEqual([code(await put(luis, half)), (await world.read(owner))[0]], [over, "complete"]);
 });
 
 test("what changes while somebody is in the page of Google counts when they come back", async (t) => {
@@ -158,51 +158,51 @@ test("what changes while somebody is in the page of Google counts when they come
 
 test("a yes to reading does not send: the sending is another yes, and taking it off leaves the reading", async (t) => {
   const world = await installed(t), { there } = world;
-  await world.sign(marta);
-  assert.deepEqual([(await world.me(marta)).send, code(await world.key("send", marta, "PUT")), world.keep.sending(marta)], ["not_connected", [409, "choose_provider"], null], "the key to read is not the one to send");
+  await world.sign(owner);
+  assert.deepEqual([(await world.me(owner)).send, code(await world.key("send", owner, "PUT")), world.keep.sending(owner)], ["not_connected", [409, "choose_provider"], null], "the key to read is not the one to send");
   assert.deepEqual(code(await world.go(luis, { use: "send" })), [409, "not_connected"]);
-  assert.deepEqual((await world.sign(marta, { use: "send", without: ["gmail.send"] })).body.error, { code: "less_given", missing: ["send"] });
-  assert.deepEqual((await world.sign(marta, { use: "send", as: INFO })).body.error, { code: "another_account", account: INFO });
-  assert.equal(world.keep.sending(marta), null);
-  assert.deepEqual(await world.read(marta), ["complete", LETTERS], "what she did not give there left the reading as it was");
-  const on = await world.sign(marta, { use: "send", address: INFO });
+  assert.deepEqual((await world.sign(owner, { use: "send", without: ["gmail.send"] })).body.error, { code: "less_given", missing: ["send"] });
+  assert.deepEqual((await world.sign(owner, { use: "send", as: INFO })).body.error, { code: "another_account", account: INFO });
+  assert.equal(world.keep.sending(owner), null);
+  assert.deepEqual(await world.read(owner), ["complete", LETTERS], "what she did not give there left the reading as it was");
+  const on = await world.sign(owner, { use: "send", address: INFO });
   assert.deepEqual([on.status, on.body.send, on.body.use, there.pages.at(-1).scope, there.pages.at(-1).login_hint], [200, "connected", "send", "openid email https://www.googleapis.com/auth/gmail.send", HERS], "the mailbox is the one that she has, whatever comes in the request");
-  const [read, send] = [world.keep.own(marta), world.keep.sending(marta)].map(world.keep.keyOf);
+  const [read, send] = [world.keep.own(owner), world.keep.sending(owner)].map(world.keep.keyOf);
   assert.notEqual(read, send);
   assert.deepEqual([there.grants.get(read).scopes.at(-1).split("/").at(-1), there.grants.get(send).scopes.at(-1).split("/").at(-1)], ["gmail.readonly", "gmail.send"]);
-  world.team.get(marta).permisos = { mail: { leer: "*" } };
-  assert.deepEqual([code(await world.go(marta, { use: "send" })), (await world.me(marta)).send], [[403, "forbidden"], "not_allowed"]);
-  world.team.get(marta).permisos = { mail: { leer: "*", responder: "*" } };
-  assert.equal((await world.key("send", marta, "DELETE")).body.send, "not_connected");
-  assert.deepEqual([world.keep.sending(marta), await world.read(marta)], [null, ["complete", LETTERS]]);
+  world.team.get(owner).permisos = { mail: { leer: "*" } };
+  assert.deepEqual([code(await world.go(owner, { use: "send" })), (await world.me(owner)).send], [[403, "forbidden"], "not_allowed"]);
+  world.team.get(owner).permisos = { mail: { leer: "*", responder: "*" } };
+  assert.equal((await world.key("send", owner, "DELETE")).body.send, "not_connected");
+  assert.deepEqual([world.keep.sending(owner), await world.read(owner)], [null, ["complete", LETTERS]]);
   // While she was there, she disconnected the mailbox that it was for.
-  const back = await world.go(marta, { use: "send" });
-  await world.key("me", marta, "DELETE");
-  await world.sign(marta);
-  assert.deepEqual([code(await world.key("sign-in", marta, "PUT", back)), world.keep.sending(marta)], [[409, "not_connected"], null]);
+  const back = await world.go(owner, { use: "send" });
+  await world.key("me", owner, "DELETE");
+  await world.sign(owner);
+  assert.deepEqual([code(await world.key("sign-in", owner, "PUT", back)), world.keep.sending(owner)], [[409, "not_connected"], null]);
 });
 
 test("disconnecting ends it in Google too, and without its answer nobody says that it ended", async (t) => {
   const world = await installed(t), { there, mail } = world;
-  await world.sign(marta);
-  await world.sign(marta, { use: "send" });
-  let said = await world.key("me", marta, "DELETE");
+  await world.sign(owner);
+  await world.sign(owner, { use: "send" });
+  let said = await world.key("me", owner, "DELETE");
   assert.deepEqual([said.status, said.body.state, said.body.still_works, there.grants.size, world.keep.left(), readdirSync(world.folder).length], [200, "not_connected", false, 0, [], 1]);
-  await world.sign(marta);
+  await world.sign(owner);
   there.faults.revoke = 503;
-  said = await world.key("me", marta, "DELETE");
+  said = await world.key("me", owner, "DELETE");
   assert.deepEqual([said.body.still_works, there.grants.size, world.keep.left().map(({ email, reason }) => [email, reason])], [true, 1, [[HERS, "disconnected"]]]);
   there.faults = {};
   // From one to the other with the same address: what she had ends, and only that.
-  await world.sign(marta);
-  said = await world.key("me", marta, "PUT", { provider: "own", address: HERS, key: mail.keys[mail.mail.marta] });
+  await world.sign(owner);
+  said = await world.key("me", owner, "PUT", { provider: "own", address: HERS, key: mail.keys[mail.mail.marta] });
   assert.deepEqual([said.status, said.body.provider.id, said.body.still_works, there.grants.size], [200, "own", false, 0]);
-  said = await world.sign(marta);
+  said = await world.sign(owner);
   assert.deepEqual([said.status, said.body.provider.id, said.body.still_works, world.keep.connections().length], [200, "google", true, 1], "the password that she had still works there");
   // The same one again is the same connection, and the one before is of no use to anybody.
-  const { id } = world.keep.own(marta);
-  said = await world.sign(marta);
-  assert.deepEqual([said.status, said.body.still_works, world.keep.own(marta).id, await world.read(marta)], [200, false, id, ["complete", LETTERS]]);
+  const { id } = world.keep.own(owner);
+  said = await world.sign(owner);
+  assert.deepEqual([said.status, said.body.still_works, world.keep.own(owner).id, await world.read(owner)], [200, false, id, ["complete", LETTERS]]);
   // Whoever administers takes Google off, and somebody who leaves the team.
   await world.sign(luis, { address: HIS });
   world.team.get(luis).agents_generation = uuid(8, 9);
@@ -215,19 +215,19 @@ test("disconnecting ends it in Google too, and without its answer nobody says th
 
 test("the registration of the company: another secret changes nothing, another identifier ends what there was, and a bad one takes nobody's key for dead", async (t) => {
   const world = await installed(t), { there } = world;
-  await world.sign(marta);
+  await world.sign(owner);
   for (const bad of [{ client: REGISTRATION.secret }, { client: "" }, { secret: "" }, { secret: "a b" }, { client: ["x"] }, { secret: undefined }]) assert.deepEqual(code(await world.register(bad)), [422, "invalid_registration"], JSON.stringify(bad));
   assert.equal((await world.key("providers/own/registration", ada, "PUT", REGISTRATION)).status, 404, "one of a password has none");
   // One that Google does not take: everybody waits, and nobody's key is given up.
   await world.register({ secret: "GOCSPX-another-one-of-the-test" });
-  assert.deepEqual([await world.read(marta), (await world.me(marta)).state, (await world.me(marta)).provider.stopped], [["registration_expired", []], "connected", true]);
+  assert.deepEqual([await world.read(owner), (await world.me(owner)).state, (await world.me(owner)).provider.stopped], [["registration_expired", []], "connected", true]);
   assert.equal((await world.key("providers", ada)).body.providers.find(({ id }) => id === "google").registration.stopped, true);
   assert.deepEqual(code(await world.sign(luis, { address: HIS })), [409, "registration_expired"]);
   await world.register();
-  assert.deepEqual([await world.read(marta), (await world.me(marta)).provider.stopped], [["complete", LETTERS], false]);
+  assert.deepEqual([await world.read(owner), (await world.me(owner)).provider.stopped], [["complete", LETTERS], false]);
   const other = REGISTRATION.client.replace("oiksys", "another");
   assert.equal((await world.register({ client: other })).body.providers.find(({ id }) => id === "google").connected, 0);
-  assert.deepEqual([world.keep.connections(), (await world.me(marta)).state, await world.read(marta)], [[], "not_connected", ["not_connected", []]]);
+  assert.deepEqual([world.keep.connections(), (await world.me(owner)).state, await world.read(owner)], [[], "not_connected", ["not_connected", []]]);
   assert.deepEqual(world.keep.record().filter(({ what }) => what === "registered").map(({ actor, detail }) => [actor, detail]), Array(4).fill([ada, null]).slice(0, 4), "who did it, and nothing of what it was");
   // It is a file with the keys, and a round leaves it there.
   await world.way.round();
@@ -237,54 +237,54 @@ test("the registration of the company: another secret changes nothing, another i
 
 test("what Google wants to ask is asked to its person in the page, and the agent does not wait", async (t) => {
   const world = await installed(t), { there } = world, q = "question";
-  await world.sign(marta);
-  assert.deepEqual([(await world.key(q, marta)).body, (await world.me(marta)).provider.asks], [{ question: null }, false]);
+  await world.sign(owner);
+  assert.deepEqual([(await world.key(q, owner)).body, (await world.me(owner)).provider.asks], [{ question: null }, false]);
   there.policy.read = "ask";
-  assert.deepEqual([await world.read(marta), (await world.me(marta)).provider.asks], [["needs_confirmation", []], true]);
-  const { body: { question } } = await world.key(q, marta), answer = (body, person = marta) => world.key(q, person, "PUT", body);
+  assert.deepEqual([await world.read(owner), (await world.me(owner)).provider.asks], [["needs_confirmation", []], true]);
+  const { body: { question } } = await world.key(q, owner), answer = (body, person = owner) => world.key(q, person, "PUT", body);
   assert.deepEqual([question.title, question.choices], ["¿Permitir que OikSys use search_threads?", [{ id: "ALLOW_TOOL_ALWAYS", label: "Permitir siempre esta herramienta" }]]);
   assert.equal(code(await answer({ question: question.id, choice: "ALLOW_TOOL_ALWAYS" }, luis))[0], 409);
   assert.deepEqual(code(await answer({ question: question.id, choice: "ALLOW_ONCE" })), [409, "question_over"], "one that was not in the page");
-  const again = (await world.key(q, marta)).body.question, newer = (await world.key(q, marta)).body.question;
+  const again = (await world.key(q, owner)).body.question, newer = (await world.key(q, owner)).body.question;
   assert.deepEqual(code(await answer({ question: again.id, choice: "ALLOW_TOOL_ALWAYS" })), [409, "question_over"], "the yes is for the one that is read");
-  const last = (await world.key(q, marta)).body.question;
+  const last = (await world.key(q, owner)).body.question;
   assert.notEqual(last.id, newer.id);
   const second = (await answer({ question: last.id, choice: "ALLOW_TOOL_ALWAYS" })).body.question;
   assert.match(second.title, /get_message/);
-  assert.deepEqual([(await answer({ question: second.id, choice: "ALLOW_TOOL_ALWAYS" })).body, await world.read(marta), (await world.me(marta)).provider.asks], [{ question: null }, ["complete", LETTERS], false]);
+  assert.deepEqual([(await answer({ question: second.id, choice: "ALLOW_TOOL_ALWAYS" })).body, await world.read(owner), (await world.me(owner)).provider.asks], [{ question: null }, ["complete", LETTERS], false]);
   there.saved.clear();
   there.policy.read = "each";
-  assert.deepEqual((await world.key(q, marta)).body.question.choices, [], "the company wants one for each letter");
+  assert.deepEqual((await world.key(q, owner)).body.question.choices, [], "the company wants one for each letter");
   assert.deepEqual(code(await world.key(q, luis)), [409, "not_connected"]);
 });
 
 test("a mailbox of the company in Google: whoever administers signs in with its account and answers for it", async (t) => {
   const world = await installed(t), { there } = world;
-  assert.deepEqual(code(await world.go(marta, { use: "shared", address: INFO })), [403, "forbidden"]);
+  assert.deepEqual(code(await world.go(owner, { use: "shared", address: INFO })), [403, "forbidden"]);
   const back = await world.sign(ada, { use: "shared", address: INFO });
   assert.deepEqual([back.status, back.body.use], [200, "shared"]);
   const [box] = (await world.key("shared", ada)).body.mailboxes;
   assert.deepEqual([box.address, box.state, box.provider], [INFO, "connected", "google"]);
-  await world.key(`shared/${box.id}/readers/${marta}`, ada, "PUT");
-  assert.deepEqual(await world.read(marta), ["complete", [INFO + " Pregunta desde la web"]]);
+  await world.key(`shared/${box.id}/readers/${owner}`, ada, "PUT");
+  assert.deepEqual(await world.read(owner), ["complete", [INFO + " Pregunta desde la web"]]);
   there.policy.read = "ask";
-  assert.equal((await world.read(marta))[0], "needs_confirmation");
+  assert.equal((await world.read(owner))[0], "needs_confirmation");
   assert.equal((await world.key("shared", ada)).body.mailboxes[0].asks, true);
-  assert.equal((await world.key(`shared/${box.id}/question`, marta)).status, 403);
+  assert.equal((await world.key(`shared/${box.id}/question`, owner)).status, 403);
   let { question } = (await world.key(`shared/${box.id}/question`, ada)).body;
   while (question) ({ question } = (await world.key(`shared/${box.id}/question`, ada, "PUT", { question: question.id, choice: "ALLOW_TOOL_ALWAYS" })).body);
-  assert.equal((await world.read(marta))[0], "complete");
-  assert.deepEqual(code(await world.sign(marta, { address: INFO })), [409, "account_taken"]);
-  assert.equal((await world.read(marta))[0], "complete", "and what she opened did not end the one of the company");
+  assert.equal((await world.read(owner))[0], "complete");
+  assert.deepEqual(code(await world.sign(owner, { address: INFO })), [409, "account_taken"]);
+  assert.equal((await world.read(owner))[0], "complete", "and what she opened did not end the one of the company");
   assert.deepEqual([(await world.key("shared/" + box.id, ada, "DELETE")).body.still_works, there.grants.size], [false, 0]);
 });
 
 test("the version before does not open what is of Google, leaves it there, and going forward it goes on", async (t) => {
   const world = await installed(t);
-  await world.sign(marta);
+  await world.sign(owner);
   await world.start(false);
-  assert.deepEqual([(await world.me(marta)).state, await world.read(marta)], ["reconnect", ["reconnect", []]]);
+  assert.deepEqual([(await world.me(owner)).state, await world.read(owner)], ["reconnect", ["reconnect", []]]);
   await world.way.round();
   await world.start();
-  assert.deepEqual(await world.read(marta), ["complete", LETTERS]);
+  assert.deepEqual(await world.read(owner), ["complete", LETTERS]);
 });

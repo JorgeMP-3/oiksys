@@ -22,6 +22,11 @@
 .mail-asks { flex-basis: 100%; padding: var(--ok-sp-4); background: var(--ok-surface-2); }
 .mail-asks > p { margin: 0 0 var(--ok-sp-3); }
 .mail-provider > .ok-alert { flex-basis: 100%; max-width: none; margin: 0 0 var(--ok-sp-3); }
+.mail-registration { flex-basis: 100%; max-width: 44rem; padding: 0 0 var(--ok-sp-5) calc(1.125rem + var(--ok-sp-3)); }
+.mail-registration > p { margin: 0 0 var(--ok-sp-2); }
+.mail-registration summary { min-height: 2.75rem; align-content: center; cursor: pointer; }
+.mail-back { display: block; width: fit-content; max-width: 100%; margin-top: var(--ok-sp-2); padding: var(--ok-sp-2) var(--ok-sp-3); background: var(--ok-surface-2); font-family: var(--ok-font-num); overflow-wrap: anywhere; user-select: all; }
+.mail :is(.mail-two, .mail-box) .mail-asks { margin: var(--ok-sp-5) 0; padding: var(--ok-sp-5); }
 .mail-state { margin: 0 0 var(--ok-sp-2); font-size: var(--ok-t-lead); }
 .mail-ask { margin: var(--ok-sp-5) 0; padding: var(--ok-sp-5); background: var(--ok-surface-2); font-size: var(--ok-t-lead); }
 .mail-ask b { display: block; }
