@@ -195,6 +195,7 @@ Está guardada en ${url}`,
     git: () => "Se ha interrumpido la entrega. Vuelve a intentarlo en este ordenador con el mismo archivo.",
   },
   handInFailed: {
+    anotherDraft: () => "Hay otro borrador en la empresa. Tu trabajo sigue en esta carpeta. Abre el otro en una carpeta nueva y compara los dos antes de guardar.",
     badPerson: () => "Indica solo el nombre de quien la pide o la entrega, sin correo ni saltos de línea.",
     anotherDelivery: () => "Hay otra entrega. Conserva tu copia. Cuando la publiquen o la devuelvan, descarga una ficha nueva en Herramientas, reúne los cambios y enseña el resultado antes de pedir otro sí.",
     unreachable: (address) => `No responde ${address}.`,

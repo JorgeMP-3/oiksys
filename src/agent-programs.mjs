@@ -1,19 +1,21 @@
 // The company can stop an installed program without changing a single personal grant.
 // A call holds the version for its whole lifetime, including the program's identity checks.
+import T from "./es.mjs";
 import { INSTALLED } from "./modules.mjs";
 import { fail } from "./context.mjs";
 
-export const programs = new Map([...INSTALLED.values()]
+// The portal itself, for the search of the agent of a person (oiksys.agent-search.v1). No application can take that name.
+export const PORTAL = "oiksys";
+export const programs = new Map([[PORTAL, { key: "agent_program." + PORTAL, label: T.agentSearch.program }], ...[...INSTALLED.values()]
   .filter(app => app.manifest.agent_operations?.some(op => app.readInstances[op.id + "@" + op.version]))
   .map(app => [app.id, { key: "agent_program." + app.id, label: app.program ?? app.label,
     // The actions of a program with an MCP of its own are chosen in its way out (oiksys.outside-mcp.v1, section 8).
     ...(app.mcp ? { actions: `/api/${app.path}/_key/actions` } : {}),
     // And the key of a bot of the company is put in a page of its own (oiksys.telegram.v1, section 2).
-    ...(app.bot ? { bot: `/${app.path}/_key/` } : {}) }]));
+    ...(app.bot ? { bot: `/${app.path}/_key/` } : {}) }])]);
 
 // Keep existing installations working on their first start. Never silently recreate a lost decision.
 export async function preparePrograms(db, now) {
-  if (!programs.size) return;
   await db.tx(async tx => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
     for (const { key } of programs.values()) {

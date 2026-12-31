@@ -35,11 +35,14 @@ export default {
   larger: "Ver a tamaño real", newer: (n) => `Ha llegado la versión ${n}. Lo que ves es la anterior.`,
   approve: (n) => `Aprobar la versión ${n}`, changes: "Pedir un cambio", resume: "Seguir con tu cambio", send: (name) => (name ? `Enviar a ${first(name)}` : "Enviar"), leave: "Volver", upload: "Subir una pieza", another: (n) => `Subir la versión ${n}`,
   what: "Qué hay que cambiar", draft: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", empty: "Escribe qué hay que cambiar.",
+  // Withdrawing one that was uploaded by mistake. `n`: how many versions it has.
+  withdraw: "Retirar la pieza", take: (name, client) => `¿Retirar «${name}»${client ? `, de ${client}` : ""}?`, taken: (n) => `Deja de verla todo el mundo y ${n === 1 ? "se borra su imagen" : "se borran las imágenes de sus versiones"}. Queda anotado que la has retirado tú.`,
   // Six seconds to take it back, and only then it is sent.
   of: (n, all) => `${n} de ${all}`, before: "La anterior", next: "La siguiente", upNext: "Siguiente", ready: "Listo", enter: "Intro", esc: "Esc",
-  onItsWay: "Enviando…", sendingIt: "Enviando tu respuesta…", undo: "Deshacer", undone: (name) => `«${name}» te sigue esperando.`, past: { approve: "Aprobada", changes: "Cambio pedido" }, approved: (n) => `Aprobada. La buena es la versión ${n}.`, asked: "Cambio pedido. Quien subió esta versión lo ve en su Inicio.",
+  onItsWay: "Enviando…", sendingIt: "Enviando tu respuesta…", withdrawing: "Retirando la pieza…", undo: "Deshacer", undone: (name) => `«${name}» te sigue esperando.`, stays: (name) => `«${name}» sigue en Campañas.`, past: { approve: "Aprobada", changes: "Cambio pedido", withdraw: "Retirada" }, approved: (n) => `Aprobada. La buena es la versión ${n}.`, asked: "Cambio pedido. Quien subió esta versión lo ve en su Inicio.",
   // What happened to somebody who pressed when it was no longer the same.
-  late: { version: (n) => `No se ha guardado: ha llegado la versión ${n}. Mírala antes de decidir.`, approved: (name) => `${name || "Otra persona"} la ha aprobado antes.`, changes: (name) => `${name || "Otra persona"} ha pedido cambios antes.`, draft: "Lo que habías escrito sigue aquí." },
+  late: { version: (n) => `No se ha guardado: ha llegado la versión ${n}. Mírala antes de decidir.`, approved: (name) => `${name || "Otra persona"} la ha aprobado antes.`, changes: (name) => `${name || "Otra persona"} ha pedido cambios antes.`, draft: "Lo que habías escrito sigue aquí.",
+    withdrawn: "la ha retirado quien la subió. No se ha enviado nada.", stays: (name) => `No se ha retirado: ${name || "otra persona"} la ha aprobado antes. Si está mal, sube otra versión.`, more: (n) => `No se ha retirado: ha llegado la versión ${n}.` },
   denied: "Ya no tienes permiso para eso. Lo da quien administra, en Administración.", failed: "No se ha podido guardar. Prueba otra vez.", unsure: "No ha llegado la respuesta y no se sabe si se ha guardado. Reintenta: no se hace dos veces.",
   unread: "No se han podido leer las piezas.", old: "No se ha podido poner al día lo que ves. Puede haber cambiado algo.", nameless: clientText("No se han podido leer los nombres de los clientes."), unreadOne: "No se ha podido leer esta pieza.", unknown: clientText("Esa pieza no está, o es de un cliente que no ves."),
 

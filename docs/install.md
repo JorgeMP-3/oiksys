@@ -352,7 +352,7 @@ applications. Portal updates and rollbacks change the portal release
 and Node runtime, retaining application code and data. Before closing the portal, both commands ask the destination
 release to read the installed applications. If it cannot read one, the installer names it and leaves the current
 release running. Use a compatible release. For example, a release without agent reads cannot load Citas 1.2.0
-or Tareas 1.4.2 with their read declarations. Keep backups private, including those from before a removal.
+or Tareas 1.4.2 with their read declarations, nor one without the search of the agents Citas 1.6.0 or Campañas 1.6.0. Keep backups private, including those from before a removal.
 
 **Disk space is shared with PostgreSQL.** There is no automatic quota on `/data`. An application can fill the
 filesystem and interrupt the whole installation. Monitor free space and retention before enabling writes.
@@ -691,6 +691,15 @@ Starting with Campañas 1.3, the portal includes unopened versions awaiting appr
 [work email](contracts/oiksys-work-notices-v1.md) as questions. Each person can turn it off in «Mi perfil».
 Opening it in Campañas stops the notice for that version. Its picture in a list or in Inicio leaves it waiting.
 
+**A piece uploaded by mistake can be withdrawn** by whoever uploaded it, in Campañas, while nobody has approved it and every version of it is theirs. Nobody else can, not even an
+administrator. It leaves Campañas, Inicio, the page of the client, the search and the work email for everybody at once, and **its pictures are deleted, with no way back** once the six seconds of
+«Deshacer» have gone by. What it was stays for 730 days, without its pictures: its client, its name, its day, the names of its files, what was said of it, who withdrew it and when. No page shows
+it, and root reads it on the server. The backups that were already made still have the pictures:
+
+```sh
+sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs --withdrawn
+```
+
 **What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
 taken. The server takes it apart and writes it again with only what draws it. The browser also draws the small one of the list. Somebody who may upload and does it by hand
 can send two that are not the same: what is approved is the one that the piece shows when it is opened. Beside each version is the name of the original file, which whoever made it keeps where they always do.
@@ -700,9 +709,9 @@ installation shares.** Campañas takes no more when what is free is less than tw
 with 40 GB for the installation, it keeps up to 12. A piece is deleted, with all its versions, 730 days after the last thing that happened to it, or after the day it was for if that is later.
 An upload that was left half way is deleted after a day.
 
-**To take a piece away before that,** when the disk has no more room or something was uploaded that should not be there, root does it on the server. The first line says what each piece takes, the
+**To take a piece away before that,** when the disk has no more room, or something that should not be there can no longer be withdrawn, root does it on the server. The first line says what each piece takes, the
 heaviest first, with its identifier, which is also in its address after `item=`. The second says which one it would be, and with `--yes` at the end takes it away **for good**, with every
-version, picture and decision. Everybody goes on working meanwhile. The backups that were already made still have it:
+version, picture and decision. With the identifier of one that was withdrawn, what goes is its record. Everybody goes on working meanwhile. The backups that were already made still have it:
 
 ```sh
 sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs
@@ -711,7 +720,7 @@ sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs IDENTIFIER
 
 **What Campañas does not do**, to know it before a company counts on it:
 
-- **An approval is not taken back**, and nobody deletes a piece from the page nor gives it another name. If something is wrong, another version is uploaded.
+- **An approval is not taken back**: what has been approved once is not withdrawn, and another version is uploaded. Nobody gives a piece another name.
 - **It takes pictures only.** Of a PDF or a video, a picture of it is uploaded.
 - **It is for the team.** A client who signs in as a guest does not open it.
 
@@ -879,6 +888,11 @@ The agent may remember earlier answers.
 **Reading the next appointment.** Update Citas to 1.2.0 or later. Give the same connection its separate permission
 for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
 contains the date and time in the company zone. The reason remains private.
+
+**Finding what the person finds.** In **Mi perfil → Tu agente** choose «Permitir» beside «Buscar en OikSys lo mismo que encuentro yo», on each
+connection. Ask «¿Está aprobado ya el cartel de Reyes?» or «¿Qué cliente pide el número de pedido en la factura?». It answers with where it opens, and
+[only finds what that person may see](contracts/oiksys-agent-search-v1.md) at that moment. It works without any application. What is in Citas and in Campañas is found
+from 1.6.0 of each on, and Citas needs one of its own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
 
 **Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.2 or later. Give the person **Agentes → Editar**
 and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora
