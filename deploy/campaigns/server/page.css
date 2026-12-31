@@ -13,7 +13,7 @@
 .cam .cam-say { margin-right: auto; font: var(--ok-head-weight) clamp(1.875rem, 4.2cqi, 5rem) / 1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
 .cam-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-left: auto; }
 .cam-lead a { color: inherit; }
-.cam-lead :focus-visible { outline-color: currentColor; }
+.cam-lead :focus-visible { outline-color: var(--ok-on-hero); }
 .cam-lead .ok-btn { min-height: 2.875rem; padding: 0.5rem 1.125rem; border: 1.5px solid color-mix(in srgb, var(--ok-on-hero) 80%, transparent); background: transparent; color: var(--ok-on-hero); font-size: 1rem; font-weight: 650; }
 .cam-lead .ok-btn:hover { background: color-mix(in srgb, var(--ok-on-hero) 13%, transparent); }
 .cam-lead .ok-btn.is-primary { border-color: transparent; background: var(--ok-on-hero); color: var(--ok-hero); }

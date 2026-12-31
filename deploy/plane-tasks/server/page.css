@@ -19,7 +19,7 @@
 .tar-top .is-primary { margin-left: auto; }
 .tar .tar-say { font: var(--ok-head-weight) clamp(1.875rem, 6.2cqi, 5.5rem) / 1.02 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; overflow-wrap: anywhere; }
 .tar-lead :is(a, .tar-client) { color: inherit; }
-.tar-lead :focus-visible { outline-color: currentColor; }
+.tar-lead :focus-visible { outline-color: var(--ok-on-hero); }
 .tar :is(.tar-lead, .tar-rest) .ok-btn { min-height: 2.75rem; padding-inline: 1.125rem; font-size: 1rem; }
 .tar-lead .ok-btn { border: 1.5px solid color-mix(in srgb, var(--ok-on-hero) 70%, transparent); background: transparent; color: var(--ok-on-hero); }
 .tar-lead .ok-btn:hover { background: color-mix(in srgb, var(--ok-on-hero) 13%, transparent); }
