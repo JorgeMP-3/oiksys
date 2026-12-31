@@ -167,23 +167,32 @@ export class LeftWaiting extends AgentLook {
   prune() { return this.db.tx(tx => this.forget(tx)); }
   /** Somebody may have lost a program: in the transaction of a permission or a role. What was left from it goes in that step, so that giving it back brings no words back. */
   async lost(tx) {
-    const people = new Map();
-    for (const { person, operation } of await tx.query("SELECT DISTINCT person, operation FROM oiksys_left_waiting WHERE done_at IS NULL ORDER BY person, operation")) {
+    const people = new Map(), left = await tx.query("SELECT DISTINCT person, operation FROM oiksys_left_waiting WHERE done_at IS NULL ORDER BY person, operation");
+    // Also what their agents have read and could still leave. Each person and read, once.
+    for (const { person, operation } of new Map([...left, ...this.#given.values()].map(one => [one.person + " " + one.operation, one])).values()) {
       const op = this.reads.reads.get(operation);
       if (!people.has(person)) people.set(person, await this.reads.context.permissions.person(person, tx));
-      if (op && !permitted(people.get(person), op)) await tx.run("DELETE FROM oiksys_left_waiting WHERE person=$1 AND operation=$2 AND done_at IS NULL", [person, operation]);
+      if (!op || permitted(people.get(person), op)) continue;
+      this.#drop(one => one.person === person && one.operation === operation);
+      await tx.run("DELETE FROM oiksys_left_waiting WHERE person=$1 AND operation=$2 AND done_at IS NULL", [person, operation]);
     }
+  }
+  #drop(which) { for (const [id, one] of this.#given) if (which(one)) this.#given.delete(id); }
+  /** In the transaction that takes a line away from a connection: what it left with it goes, and also what it has read and could still leave. */
+  async taken(tx, person, connection) {
+    this.#drop(one => one.connection === connection);
+    await this.forget(tx, person);
   }
   /** That connection is over: what waits of it goes at once. */
   async over(connection) {
-    for (const [id, one] of this.#given) if (one.connection === connection) this.#given.delete(id);
+    this.#drop(one => one.connection === connection);
     await this.db.run("DELETE FROM oiksys_left_waiting WHERE connection=$1 AND done_at IS NULL", [connection]);
   }
   /** The mailbox `address` is not connected any more for this person: nothing of it stays, not even that something of it was done. `by`: the application that keeps it. */
   async mailGone({ person_id: person, address, at }, by) {
     const account = this.#accountOf(person, by, address);
     this.#ended.set(account, this.now());
-    for (const [id, one] of this.#given) if (one.account === account) this.#given.delete(id);
+    this.#drop(one => one.account === account);
     await this.db.run("DELETE FROM oiksys_left_waiting WHERE person=$1 AND account=$2 AND at<=$3", [person, account, at]);
   }
 }

@@ -147,22 +147,22 @@ test("it goes with its mailbox, with its line, with the line that reads the mail
   const { letters, states, member, mine, db, connect, mail, agentOf, wire, permissions, owner } = await waiting(t), kept = async () => (await db.query("SELECT 1 FROM oiksys_left_waiting")).length;
   const put = async (agent = mine) => { const [letter] = await letters(undefined, agent); assert.deepEqual(await states([{ item: letter.item, about: ABOUT }], [], agent), ["left"]); return letter; };
   for (const id of [LEAVE, READ]) {
-    await put();
+    const { item } = await put();
     await line(member, mine, id, "DELETE");
     // In that step, and not a moment later: allowed again, no words come back.
     assert.deepEqual([await inHome(member), await kept()], [[], 0], id);
     await line(member, mine, id);
-    assert.deepEqual(await inHome(member), [], id);
+    assert.deepEqual([await inHome(member), await states([{ item, about: ABOUT }])], [[], ["unknown"]], id + ": nor what it had read before");
   }
   // The same with the permission of the mail. Another one that they do not lose takes nothing away.
   const may = (clients, whose = { kind: "persona", user_id: member.id }, action = "leer") => permissions([{ ...whose, app: "mail", action, clients }]);
-  await put();
+  const { item } = await put();
   await may(null, undefined, "responder");
   assert.equal(await kept(), 1);
   await may(null);
   assert.equal(await kept(), 0);
   await may("*");
-  assert.deepEqual(await inHome(member), []);
+  assert.deepEqual([await inHome(member), await states([{ item, about: ABOUT }])], [[], ["unknown"]]);
   // And with a role: the one that gave them the mail is taken away, and given back.
   const is = async (role) => assert.equal((await owner.api("/api/admin/roles", "PUT", { user_id: member.id, role })).status, 200);
   await may("*", { kind: "rol", role: "admin" });
