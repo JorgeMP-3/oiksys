@@ -10,8 +10,9 @@ export default {
   pending: (ids) => `Sin guardar: ${named(ids)}.`,
   denied: ["Esto lo cambia quien administra", "Tu cuenta no puede cambiar los datos de la empresa."], down: ["No se han podido cargar los datos de la empresa", "Prueba otra vez en unos minutos."],
   did: { save: ["Guardado", "Ya lo ve todo el equipo en la próxima página que abra."], back: ["Hecho", "La empresa vuelve a estar como entonces."] },
+  ownLast: (day, ids) => `${day}, cambiaste ${named(ids)}.`,
   last: (day, who, ids) => `${day}, ${who} cambió ${named(ids)}.`, someone: "alguien", server: "quien lleva el servidor",
-  older: { one: "Volver a como estaba", many: "Volver atrás", title: "¿A qué momento quieres volver?", before: (ids) => `Antes de cambiar ${named(ids)}`, called: (name) => `Cuando se llamaba ${name}`, first: "Como al principio" },
+  older: { order: " También se recupera el orden de Aplicaciones.", one: "Volver a como estaba", many: "Volver atrás", title: "¿A qué momento quieres volver?", before: (ids) => `Antes de cambiar ${named(ids)}`, called: (name) => `Cuando se llamaba ${name}`, first: "Como al principio" },
   problems: {
     changed: (who, theirs) => `${who || "Alguien"} ha cambiado ${named(theirs)} mientras tanto.`, both: (ids) => `Los dos habéis cambiado ${named(ids)}: aquí sigue lo tuyo. Míralo antes de guardar.`, apart: "Lo tuyo sigue aquí, sin guardar.",
     logo: "Ese logotipo no se ha podido guardar. Prueba con otra imagen.", pages: "No se han podido preparar las páginas, así que no se ha cambiado nada.", check: "Comprobar",

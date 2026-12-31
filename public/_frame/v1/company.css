@@ -13,10 +13,10 @@
 
 /* Light and dark stay side by side, whatever mode the editor uses. The image keeps its aspect ratio. */
 .co-grounds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0.5rem 0 0.625rem; }
-.co-grounds > span { display: grid; place-items: center; min-width: 0; height: 5.75rem; padding: 0 1.125rem; box-shadow: inset 0 0 0 1px var(--ok-line); }
+.co-grounds > span { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-width: 0; height: 5.75rem; padding: 0 1.125rem; box-shadow: inset 0 0 0 1px var(--ok-line); }
 .is-company [data-ground="light"] { background: #ffffff; }
 .is-company [data-ground="dark"] { background: #0b0b0f; }
-.is-company :is(.co-grounds, .co-logo) img { display: block; width: auto; height: var(--co-height, 3rem); max-width: 100%; object-fit: contain; }
+.is-company :is(.co-grounds, .co-logo) img { display: block; width: auto; height: auto; max-height: var(--co-height, 3rem); max-width: 100%; object-fit: contain; }
 .is-company [data-ground="dark"][data-seen="light"] img, [data-ok-mode="dark"] .is-company .co-logo[data-seen="light"] img { background: #fff; outline: 0.5625rem solid #fff; }
 .is-company img[data-on="dark"] { background: #141519; outline: 0.5rem solid #141519; }
 .ok-work .is-company .co-file { position: relative; display: flex; width: 100%; cursor: pointer; }
@@ -42,6 +42,7 @@
 
 /* What somebody invited to the company sees. */
 .is-company .co-look { scroll-margin-block-start: calc(var(--ok-head) + var(--ok-views-h)); }
+.is-company .co-look > :is(.ok-note, .ok-problem) { padding: 0.5rem 0.75rem; font-size: 1rem; }
 .ok-work .is-company .co-look > h2 { font-size: clamp(2.125rem, 5.9cqi, 7.25rem); }
 .ok-work .is-company .co-look[data-length="medium"] > h2 { font-size: clamp(2rem, 4.6cqi, 5.75rem); }
 .ok-work .is-company .co-look[data-length="long"] > h2 { font-size: clamp(1.75rem, 3.3cqi, 4.375rem); }
@@ -63,7 +64,7 @@
 .co-welcome .ok-face.is-l { --s: 2.75rem; background: var(--ok-on-hero); color: var(--ok-hero); }
 .co-account { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0.75rem; padding: 3cqi 3.4cqi; background: var(--adm-ground); line-height: 1.35; }
 [data-ok-mode="dark"] .co-account { background: var(--ok-surface); }
-.co-account > b { font-size: 3cqi; }
+.co-account > b { max-width: 9em; font-size: 3cqi; }
 .co-logo { --co-height: clamp(2.75rem, 5cqi, 6rem); max-width: 30cqi; margin-bottom: 0.25rem; }
 .co-logo[data-seen="light"] { margin-bottom: 0.75rem; }
 .co-enter { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: 0.375rem; padding: 0.5rem 1rem; background: var(--ok-action); color: var(--ok-on-action); font-weight: 620; }
@@ -136,6 +137,6 @@
   [data-length="long"] .co-welcome > p { font-size: 6cqi; }
   .co-welcome > div { margin-top: 1rem; }
   .co-account { padding: 1.375rem 1.125rem 1.5rem; }
-  .co-account > b { font-size: 7cqi; }
+  .co-account > b { max-width: none; font-size: 7cqi; }
   .is-company .co-history .ok-btn.is-icon { width: 2.75rem; min-height: 2.75rem; }
 }

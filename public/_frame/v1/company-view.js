@@ -25,7 +25,7 @@ export function companyOf({ company, redraw }) {
   const state = company.state, draft = () => state().draft;
   const mark = document.querySelector(".ok-topbar .ok-brandset");
   const fresh = () => ({ byHand: false, other: false, reading: false, logo: null });
-  let ui = fresh(), inviter = "", checking = false;
+  let ui = fresh(), inviter = "", checking = false, mine = null;
   // The session has already been read by the frame. The invitation has no named recipient.
   session().then(({ user }) => { inviter = user?.display_name || ""; if (state().kind === "ready") redraw(); });
   const noun = () => {
@@ -162,12 +162,19 @@ export function companyOf({ company, redraw }) {
   function history() {
     const { server } = state(), O = C.older;
     if (!server.last) return nothing;
-    const { at, by, parts } = server.last;
-    const items = server.versions.filter(version => version.parts.length).map(version => ({
-      id: version.id, label: version.id === 1 ? O.first : version.changed.join() === "name" ? O.called(version.name) : O.before(version.changed),
-      hint: longMoment(version.until), run: () => company.back(version.id),
+    const visible = ids => ids.filter(part => part !== "menus");
+    const versions = server.versions.filter(version => visible(version.changed).length);
+    const last = visible(server.last.parts).length ? server.last : versions[0];
+    if (!last) return nothing;
+    const when = longMoment(last.at ?? last.until), changed = visible(last.changed ?? last.parts);
+    // Only the confirmed save in this tab identifies the author. Two people may have the same name.
+    const note = last === server.last && mine === server.revision ? C.ownLast(when, changed)
+      : C.last(when, (last.by ?? C.server) || C.someone, changed);
+    const items = versions.filter(version => visible(version.parts).length).map(version => ({
+      id: version.id, label: version.id === 1 ? O.first : version.changed.join() === "name" ? O.called(version.name) : O.before(visible(version.changed)),
+      order: version.parts.includes("menus"), hint: longMoment(version.until) + (version.parts.includes("menus") ? O.order : ""), run: () => company.back(version.id),
     }));
-    return html`<p>${upper(C.last(longMoment(at), (by ?? C.server) || C.someone, parts))}</p>
+    return html`<p>${upper(note)}${items[0]?.order ? O.order : ""}</p>
       ${items.length ? html`<div class="co-history">
         <button type="button" class="adm-text" ?disabled=${busy() || ui.reading} @click=${event => { if (event.detail < 2) items[0].run(); }}>${O.one}</button>
         ${items.length > 1 ? menu({ title: O.title, items, trigger: { label: O.many, only: true, icon: "dots", disabled: busy() || ui.reading } }) : nothing}
@@ -197,6 +204,7 @@ export function companyOf({ company, redraw }) {
   return {
     draw(looking) {
       const { kind, done } = state();
+      if (done) mine = done.revision;
       if (kind !== "ready") return html`<section class="ok-list-area" aria-busy=${kind === "loading" ? "true" : nothing}>${kind === "loading" ? loading() : empty(C[kind], kind === "denied" ? nothing : button({ label: T.retry, click: company.start }))}</section>`;
       const problem = wrong("name") ?? (!tidy(draft().name) ? "missing" : null), [title, text] = done ? C.did[done.action] : [];
       return html`<div class="is-company adm-board" ?data-looking=${looking}>
