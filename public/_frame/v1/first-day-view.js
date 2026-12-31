@@ -25,9 +25,9 @@ function settled(person, storage = () => localStorage) {
 }
 
 /**
- * @param {{ data: object, read: (url: string, o?: object) => Promise<any>, home: object, people: object, clients: () => object[] | null, clientMark: (client: object) => unknown, draw: () => void }} o
+ * @param {{ data: object, read: (url: string, o?: object) => Promise<any>, home: object, people: object, clients: () => object[] | null, tried: () => boolean, clientMark: (client: object) => unknown, draw: () => void }} o
  */
-export function firstDay({ data, read, home, people, clients, clientMark, draw }) {
+export function firstDay({ data, read, home, people, clients, tried, clientMark, draw }) {
   const me = data.person?.id ?? "", timeZone = data.time_zone, known = settled(me);
   const blocks = (data.blocks ?? []).filter((one) => one.id.startsWith("app:") && one.endpoint);
   // `arrival`: undefined while it is not known, and null when they are not new, or nobody can say it.
@@ -78,7 +78,7 @@ export function firstDay({ data, read, home, people, clients, clientMark, draw }
   /** Nothing waits for them, by what is known now: what is theirs, what they noted, what was withdrawn or left for later. */
   function calm() {
     const lists = home.lists();
-    return !flat(lists, "mine").length && !lists.past.length && !lists.withdrawn.length && !home.later().length && !home.beyond().mine && lists.coming.every((row) => notedBy(row, data.person));
+    return !flat(lists, "mine").length && !lists.withdrawn.length && !home.later().length && !home.beyond().mine && [...lists.coming, ...lists.past].every((row) => notedBy(row, data.person));
   }
 
   /** The clients that lead. */
@@ -130,7 +130,7 @@ export function firstDay({ data, read, home, people, clients, clientMark, draw }
   return {
     start, follow, lead, column, facts,
     /** Whether they may be new and something that says it is still being read: until then nobody is told that nothing waits. */
-    waits: () => arrival === undefined || Boolean(arrival && calm() && (clients() === null || (mine().length && !seen.ready))),
+    waits: () => arrival === undefined || Boolean(arrival && calm() && (!tried() || (mine().length && !seen.ready))),
     on: () => Boolean(arrival && seen.ready && mine().length && calm()),
     /** Somebody comes back: what was read is of before. With `sure`, nothing stays that could not be read again. */
     again(sure) { of = ""; if (sure) { going = null; works.clear(); texts.clear(); Object.assign(seen, { askable: [], agent: false, ready: false }); } },

@@ -3,6 +3,7 @@
 import { html, nothing } from "./lib/lit-html.js";
 import T from "./es-work.js";
 import I from "./es-home.js";
+import F from "./es-first-day.js";
 import PAGES from "./pages.js";
 import { worksOf } from "./application-work.js";
 import { clientPageOf, refsOf } from "./client-id.js";
@@ -49,16 +50,17 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
   }
   const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: data.time_zone }).format(new Date()), clock = () => new Intl.DateTimeFormat("sv-SE", { timeZone: data.time_zone, hour: "2-digit", minute: "2-digit" }).format(new Date());
 
-  function day() {
+  /** `begins`: in their first days the appointments are of their clients, and none of theirs to be answered here. */
+  function day(begins) {
     const dates = ofDay(home.lists(), today(), home.later());
     if (!dates.length) return nothing;
     const now = clock(), ruler = rulerOf(dates, hoursOf(now));
-    return html`<section class="ok-day" aria-labelledby="ok-day"><h2 id="ok-day">${I.day}<small>${I.dates(dates.length)}</small></h2>
+    return html`<section class="ok-day" aria-labelledby="ok-day"><h2 id="ok-day">${I.day}<small>${(begins ? F : I).dates(dates.length)}</small></h2>
       <div class="ok-ruler" ${vars({ "--lanes": ruler.lanes })}>
         <span class="ok-ruler-line" aria-hidden="true"></span><span class="ok-ruler-past" aria-hidden="true" ${vars({ "--at": `${ruler.past}%` })}></span>
         ${ruler.hours.map(({ hour, at }) => html`<span class="ok-ruler-hour" aria-hidden="true" ${vars({ "--at": `${at}%` })}>${hour}</span>`)}
         ${ruler.now === null ? nothing : html`<time class="ok-ruler-now" datetime=${now} ?data-says=${ruler.says} ${vars({ "--at": `${ruler.now}%` })}><span>${now}</span></time>`}
-        <ul>${ruler.events.map(({ row, at, left, lane }) => html`<li ${vars({ "--at": `${at}%`, "--left": `${left}%`, "--lane": lane })}><a href=${row.href} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view: "mine", open: row.key }); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }}>${row.client?.name ? clientMark({ ...row.client, logo: clients()?.find(({ id }) => id === row.client.id)?.logo }) : nothing}<b>${row.shows.hour}</b><span>${row.shows.name}</span>${notedBy(row, data.person)?.name ? html`<small>${I.noted(I.given(notedBy(row, data.person).name))}</small>` : nothing}</a></li>`)}</ul>
+        <ul>${ruler.events.map(({ row, at, left, lane }) => html`<li ${vars({ "--at": `${at}%`, "--left": `${left}%`, "--lane": lane })}><a href=${row.href} @click=${(event) => { if (!begins && plain(event)) { event.preventDefault(); home.go({ view: "mine", open: row.key }); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }}>${row.client?.name ? clientMark({ ...row.client, logo: clients()?.find(({ id }) => id === row.client.id)?.logo }) : nothing}<b>${row.shows.hour}</b><span>${row.shows.name}</span>${notedBy(row, data.person)?.name ? html`<small>${I.noted(I.given(notedBy(row, data.person).name))}</small>` : nothing}</a></li>`)}</ul>
       </div></section>`;
   }
   function their(rows) {
@@ -84,7 +86,8 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
       <li><a href=${PAGES.all}><span class="ok-programs-sign is-all">${icon("apps")}</span><span><b>${I.all}</b><small>${I.allAbout}</small></span></a></li></ul></section>`;
   }
   return {
-    draw() { if (!home.state().together) return nothing; const rows = everyRow(); return html`${day()}${their(rows)}${recent()}${programs()}`; },
+    /** `first`: what somebody's first days have in the place of their clients, that lead (first-day-view.js). */
+    draw(first = null) { if (!home.state().together) return nothing; return html`${day(Boolean(first))}${first ? nothing : their(everyRow())}${recent()}${first ? first.facts() : nothing}${programs()}`; },
     /** After the rows are in sight, and only for the clients that are: the latest work of whoever has none here. */
     follow() {
       const all = clients();
