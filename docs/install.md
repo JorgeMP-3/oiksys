@@ -665,7 +665,7 @@ both are others, with `--private-outside` and one line in `private-outside/teleg
 
 **Turning it off** in «Programas para agentes» stops the messages, and the notices go by mail meanwhile. The links stay.
 The key and the links are in `/var/lib/oiksys-keys/telegram`, outside the installation, and **no copy has them**: after restoring on another server the key is pasted again, everybody links theirs again, and until then their notices go by mail.
-A release from before this does not open with it installed: `remove-app telegram` comes first. The bot goes on in Telegram until it is deleted in @BotFather. **It has been tested with an invented Telegram, and never with the real one.** [The contract](contracts/oiksys-telegram-v1.md) says the rest.
+A release from before this does not open with it installed: `sudo deploy/server/oiksys remove-app telegram --keep-data` comes first. It erases the key of the bot and every link here, and the notices go by mail. The bot goes on in Telegram until it is deleted in @BotFather. **It has been tested with an invented Telegram, and never with the real one.** [The contract](contracts/oiksys-telegram-v1.md) says the rest.
 
 ### Campañas, what somebody has to approve
 
