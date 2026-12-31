@@ -61,8 +61,10 @@ function choices(work, words, places, writes) {
 /** Nothing that was on its way for a previous search goes under the new one. */
 export function noMatch(work, list, words, known) {
   const admin = el("div", { class: "ok-search-admin" });
-  const box = el("div", { class: "ok-search-empty" }, el("b", { text: t.title(words) }), admin);
+  const title = el("b", { role: "status" });
+  const box = el("div", { class: "ok-search-empty" }, title, admin);
   list.before(box);
+  title.textContent = t.title(words);
   const { read, data } = work;
   async function directory() {
     const body = await read("/api/bff/v1/my-clients");

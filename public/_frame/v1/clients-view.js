@@ -172,8 +172,7 @@ export function mountClients(place, { clients, read, first, context, proposed, c
       ${unlinked ? note(t.missing.link(all.missing === "link"), ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
       ${known.kind === "denied" && all.clients.length ? note(named(t.adsDenied)) : nothing}
       ${others.length ? note(t.otherGroups(new Intl.ListFormat("es").format(others.map((one) => one.name)), others.length)) : nothing}
-      ${clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}
-      ${state.together && state.chosen.kind === "list" && clients.workReading() && clients.hasWork() ? html`<p class="ok-own-note is-late" data-foot role="status"><span>${t.workReading}</span></p>` : nothing}`;
+      ${clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}`;
     const figures = (shown) => html`<div class="ok-directory-figures" data-figures @keydown=${walk}>
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
       ${columns ? totals(known, state) : nothing}

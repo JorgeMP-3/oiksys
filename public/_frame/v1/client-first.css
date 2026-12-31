@@ -62,7 +62,8 @@
 .ok-first-quick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; padding: 0.625rem 0.875rem 0.625rem 1.75rem; border-top: 1px solid var(--ok-line); background: var(--first-field); }
 .ok-work .ok-first-quick :is(textarea, input) { min-width: 0; width: 100%; min-height: 2.875rem; border: 0; padding: 0.625rem 0; resize: none; field-sizing: content; max-height: 12rem; background: none; color: inherit; font: inherit; }
 .ok-first-quick > :is(input, .ok-problem, .ok-known-before, .is-quiet) { grid-column: 1 / -1; }
-.ok-first .ok-cl-main > :is(.ok-quiet, .ok-now) { margin: 1rem var(--pad) !important; }
+.ok-first .ok-cl-main > .ok-quiet { margin: 1rem var(--pad) !important; }
+.ok-first-start .ok-now { margin: 0 0 1rem !important; }
 @media (max-height: 51.875rem) and (min-width: 62.5rem) {
   .ok-first-start { padding-block: 1.625rem; }
   .ok-first .ok-cl-who { padding-top: 0; }

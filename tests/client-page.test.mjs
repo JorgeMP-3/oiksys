@@ -375,8 +375,19 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
   open("the new client keeps both drafts and all first steps in place until the next visit after a note", "dueno", async ({ page, api, named, origin, writes, calm }) => {
     const { id } = (await api("/api/admin/client-registry", "POST", { name: "Café de la Plazuela" })).body;
     const at = "/api/bff/v1/clients/" + id;
+    // The menu is available before we know whether this client has any notes.
+    const notes = Promise.withResolvers();
+    await page.route("**" + at + "/context", async route => { await notes.promise; await route.continue(); }, { times: 1 });
     await page.goto(origin + "/next/clientes/?cliente=" + id + "#sin-agente");
+    const rename = page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre", exact: true });
+    await named("Más de este cliente").click();
+    await rename.waitFor();
+    notes.resolve();
     const start = page.locator(".ok-first"), call = start.locator(".ok-first-call"), write = start.locator(".ok-first-write"), quick = start.locator(".ok-first-quick");
+    await write.waitFor({ state: "attached" });
+    assert.ok(await rename.isVisible(), "the menu stays open when the first steps appear");
+    await page.keyboard.press("Escape");
+    await rename.waitFor({ state: "hidden" });
     await write.waitFor();
     assert.equal(await start.getByText("Copiar el encargo").count(), 0);
     const marks = await start.locator(".ok-first-icon").evaluateAll(all => all.map(mark => getComputedStyle(mark).backgroundColor));
