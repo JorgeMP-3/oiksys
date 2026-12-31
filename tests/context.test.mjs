@@ -23,7 +23,9 @@ const without = ({ may, ...text }) => text;
 test("the story: Luis writes and confirms, Marta and her agent read the same, and both stop on the very next request", async t => {
   const f = await company(t), bakery = await f.client("Panadería Calamiga"), id = randomUUID(), when = new Date(f.clock.now).toISOString();
   await f.give(OWNER, bakery, ...ALL); await f.give(READER, bakery, ...READS);
-  assert.deepEqual((await f.page(READER, bakery)).body, { schema_version: "oiksys.context.v1", client: { id: bakery, name: "Panadería Calamiga" }, may_write: false, texts: [], deleted: [] });
+  assert.deepEqual((await f.page(READER, bakery)).body, { schema_version: "oiksys.context.v1", client: { id: bakery, name: "Panadería Calamiga" }, may_write: false, may_confirm: false, texts: [], deleted: [] });
+  const { may_write: writes, may_confirm: confirms, texts: none } = (await f.page(OWNER, bakery)).body;
+  assert.deepEqual([writes, confirms, none], [true, true, []], "before there is anything");
 
   assert.equal((await f.write(OWNER, bakery, id, 0)).status, 200);
   const confirmed = await f.confirm(OWNER, bakery, id, 1), luis = { id: OWNER, display_name: "Luis Pardo" };
@@ -73,7 +75,7 @@ test("who may: each permission alone, an owner without them, a guest, and a clie
     assert.deepEqual(await four(OTHER), expected, allowed.join(" ") || "nothing");
     assert.equal((await f.agent(OTHER, bakery)).status, expected[0], "her agent, with " + (allowed.join(" ") || "nothing"));
     const { body } = await f.page(OTHER, bakery);
-    if (may) assert.deepEqual([body.may_write, body.texts[0].may], [may.edit, may]);
+    if (may) assert.deepEqual([body.may_write, body.may_confirm, body.texts[0].may], [may.edit, may.confirm, may]);
   }
   // The text of another is not hers to delete, although she changed it. What she wrote first is, and an owner deletes any.
   f.clock.now += 1000;

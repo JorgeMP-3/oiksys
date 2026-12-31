@@ -83,7 +83,7 @@ the page and for the agent.
 ```json
 {"schema_version": "oiksys.context.v1",
  "client": {"id": "cl_…", "name": "Panadería Calamiga"},
- "may_write": true,
+ "may_write": true, "may_confirm": false,
  "texts": [
   {"id": "<uuid>", "version": 3, "title": "Cómo paga", "text": "A 45 días, por transferencia.",
    "written_by": {"id": "<uuid>", "display_name": "Marta Gil"}, "written_at": "2026-12-28T17:40:00.000Z",
@@ -101,7 +101,7 @@ the page and for the agent.
 | `confirmed` | Who confirmed the version shown and when, or `null` |
 | `holds_today` | `true` if that version was confirmed today, in the time zone of the company. Otherwise `null`: nobody knows |
 | `last_confirmed` | The last confirmed version, only when the one shown is not. Otherwise `null` |
-| `may_write`, `may` | What this person may do now, to show a button or not. The server checks it again on each write |
+| `may_write`, `may_confirm`, `may` | What this person may do now, to show a button or not. The server checks it again on each write. `may_confirm` is of what they write themselves, also when there is no text yet: with it the page saves and confirms with one press, in two requests. If the second one fails, the text is kept without confirming |
 | `deleted` | The last 20 deletions of this client, newest first: who and when. Neither the title nor the text is kept |
 | `display_name` | The last name known, or empty. Never an address |
 | `said` | `{"by", "on"}`, only when it is known: who said it and which day, of a version that [an agent proposed](oiksys-proposed-texts-v1.md) and a person kept. One of the two may be `null`. A change by hand makes a version without it, because nobody said those words |

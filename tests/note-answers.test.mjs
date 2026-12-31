@@ -27,8 +27,9 @@ test("each question is read once, again when it is another one, and only the one
   const read = [], notes = createNoteAnswers({ tell() {}, read: async (url) => { read.push(url); return { schema_version: "oiksys.requests.v1", request: request() }; } }), settle = () => new Promise((done) => setTimeout(done));
   notes.seen([row(), row("1", { id: "mine", prepared: true }), row("1", { id: "told", kind: "notice" }), { ...row(), place: "arrived" }]);
   notes.seen([row()]);
+  assert.deepEqual([notes.reading([row()]), notes.reading([])], [true, false], "nobody knows yet under which note it goes");
   await settle();
-  assert.equal(read.length, 1);
+  assert.deepEqual([read.length, notes.reading([row()])], [1, false]);
   assert.equal(notes.of([row()], NOTE).length, 1);
   assert.deepEqual(notes.of([], NOTE), [], "once it does not wait, it is not there");
   notes.seen([row("2")]);

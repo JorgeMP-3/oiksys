@@ -21,7 +21,7 @@ const shown = ({ title, text }) => ({ title: visible(title), text: visible(text)
 /** What is known of a client, as its block has it. An answer of another shape could not be read: it is not «nothing». */
 export function contextOf(body, client) {
   if (body?.schema_version !== SCHEMA || body.client?.id !== client || !Array.isArray(body.texts)) throw Object.assign(new Error("context_invalid"), { status: 502, code: "context_invalid" });
-  return { kind: "ready", texts: body.texts, writes: body.may_write === true, deleted: Array.isArray(body.deleted) ? body.deleted : [] };
+  return { kind: "ready", texts: body.texts, writes: body.may_write === true, confirms: body.may_confirm === true, deleted: Array.isArray(body.deleted) ? body.deleted : [] };
 }
 export const readContext = async (read, client) => contextOf(await read(addressOf(client)), client);
 
@@ -70,6 +70,8 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
   }
   const amend = (client, id, change) => { const half = halves(client).get(id); if (!half) return; Object.assign(half, change); keep(client); set(); };
   const forget = (client, id) => { halves(client).delete(id); if (open?.client === client && open.id === id) open = null; keep(client); };
+  /** Whether something of somebody else is in it, or is beside it. */
+  const careful = ({ theirs, came }) => Boolean(theirs || came);
   const mine = (half, text) => text.written_by?.id === me && half.sent.some((one) => same(one, text));
 
   /** `text`: the one that is changed; without it, a new one, with nothing in it: only who writes knows what people ask. `title`: what they have just pressed that nobody has written. What was left half written goes before them. */
@@ -95,11 +97,11 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
     set();
   }
   /** Saves it as the one of a window is saved, with no window: what is wrong is said beside it. */
-  function noteSave(client) {
+  function noteSave(client, sure) {
     const half = newOf(client);
     if (!half || half.saving) return;
     open = { client, id: half.id, here: true };
-    return save();
+    return save(sure);
   }
   /** It goes on where it was: what was half written whose text is gone has only this way. */
   function resume(client, id) { if (!halves(client).has(id)) return; open = { client, id }; keep(client); compare(client, halves(client).get(id)); set(); }
@@ -155,8 +157,8 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
     if (!text || half.saving || text.version === half.version) return;
     const was = shown(text);
     if (same(asKept(half), text)) { const own = mine(half, text); forget(client, half.id); if (own) tell("written", text.title, client); return; }
-    // Nothing had been changed here yet: it goes on from what there is now.
-    if (same(half, half.was) && !half.sent.length) Object.assign(half, { ...was, version: text.version, was });
+    // Nothing had been changed here yet: it goes on from what there is now. Those words came by themselves (`came`): nobody may have read them.
+    if (same(half, half.was) && !half.sent.length) Object.assign(half, { ...was, version: text.version, was, came: text.written_by?.id !== me });
     else if (mine(half, text)) Object.assign(half, { version: text.version, was, sent: [], problem: null });
     // Nothing of theirs is written over before they have it in front.
     else Object.assign(half, { version: text.version, theirs: text, problem: { kind: "changed" } });
@@ -189,8 +191,9 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
     // The one in the way is this person's own, whose answer was lost: this one goes over it.
     return twice ? { problem: { kind: "unread" } } : put(client, half, what, last.version, true);
   }
-  async function save() {
-    const { client, id } = open ?? {}, half = open && halves(client).get(id);
+  /** `sure`: they may confirm it too, and have asked for both with one press. What somebody else wrote meanwhile stops it: it is saved, and waits. */
+  async function save(sure = false) {
+    const { client, id } = open ?? {}, half = open && halves(client).get(id), both = sure && Boolean(half) && !careful(half);
     if (!half || half.saving) return;
     const what = asKept(half), lacks = !what.title ? "noTitle" : what.title.length > MAX_TITLE ? "longTitle" : !what.text ? "noText" : what.text.length > MAX_TEXT ? "longText" : null;
     if (lacks) return amend(client, id, { problem: { kind: lacks, over: lacks === "longTitle" ? what.title.length - MAX_TITLE : what.text.length - MAX_TEXT } });
@@ -200,6 +203,8 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
       forget(client, id);
       const again = learn(client, id, text);
       eyes = "ok-k-" + id;
+      // The version that has just been kept, and no other: with one of somebody else over it, the server says no.
+      if (both && !text.confirmed && !busy.has(id)) return confirm(client, text, true);
       tell("written", text.title, client);
       set();
       return again;
@@ -222,8 +227,8 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
 
   /** Which text it is, as it is in front: the same words can be another version, or be confirmed since. */
   const state = (client, id) => { const text = block.get(client)?.texts?.find((one) => one.id === id); return text ? `${text.version} ${text.confirmed?.at ?? ""}` : null; };
-  /** Confirms or deletes a text over the version in front. `is`: whether what there is now is what was asked for. */
-  async function act(action, client, text, [address, method], is) {
+  /** Confirms or deletes a text over the version in front. `is`: whether what there is now is what was asked for. `kept`: it has just been saved with the same press. */
+  async function act(action, client, text, [address, method], is, kept = false) {
     const { id, version, title } = text;
     if (busy.has(id)) return;
     busy.set(id, action);
@@ -236,23 +241,25 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
       const { kind } = changeProblem(answer), last = now.texts?.find((one) => one.id === id), other = last && last.version !== version;
       // Somebody else has confirmed the same words meanwhile: the text says who, and there is nothing left to do.
       if (action !== "confirmed" || other || !last?.confirmed) problems.set(id, { client, state: state(client, id), said: { action, kind: kind === "unknown" && other ? "changed" : kind } });
+      // It is saved all the same, unless it is not there any more: what was not done is said in the text itself.
+      if (kept && (last || !now.texts)) tell("written", title, client);
       return set();
     }
     const again = now ? null : learn(client, id, answer.body?.text ?? null);
     eyes = action === "deleted" ? "ok-b-context" : "ok-k-" + id;
-    tell(action, title, client);
+    tell(kept ? "both" : action, title, client);
     set();
     return again;
   }
-  const confirm = (client, text) => act("confirmed", client, text, ["/confirm", "POST"], (now) => now?.version === text.version && now.confirmed?.by?.id === me);
+  const confirm = (client, text, kept) => act("confirmed", client, text, ["/confirm", "POST"], (now) => now?.version === text.version && now.confirmed?.by?.id === me, kept);
   function remove(client, text) {
     return act("deleted", client, text, ["", "DELETE"], (now) => !now).then(() => { if (!block.get(client)?.texts?.some(({ id }) => id === text.id) && open?.id !== text.id) { halves(client).delete(text.id); keep(client); set(); } });
   }
 
   return {
     write, resume, back, type, close, save, anew, confirm, remove, seen,
-    /** The form that is open: whose client, and what is in it. */
-    form: () => { const half = open && !open.here && halves(open.client).get(open.id); return half ? { ...half, client: open.client } : null; },
+    /** The form that is open: whose client, and what is in it. `careful`: with something of somebody else, it is saved without confirming it. */
+    form: () => { const half = open && !open.here && halves(open.client).get(open.id); return half ? { ...half, client: open.client, careful: careful(half) } : null; },
     note, noteSave,
     /** What is half written in the page of a client as something new. */
     noted: (client) => { const half = newOf(client); return half ? { ...half } : null; },

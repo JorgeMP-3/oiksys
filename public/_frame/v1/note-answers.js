@@ -27,16 +27,19 @@ export function createNoteAnswers({ read, tell }) {
   const all = new Map(), keyOf = (row) => `${row.id} ${row.at ?? ""}`;
   async function look(row) {
     const key = keyOf(row);
-    all.set(row.id, { key, request: all.get(row.id)?.request ?? null });
+    all.set(row.id, { key, request: all.get(row.id)?.request ?? null, read: false });
     const body = await read(addressOf(row.id)).catch(() => null), now = all.get(row.id);
     if (now?.key !== key) return;
     // What could not be read is in Inicio all the same: here it is only not beside its note.
+    now.read = true;
     now.request = body?.schema_version === SCHEMA && body.request?.id === row.id ? body.request : null;
     tell();
   }
   return {
     /** To be called when what waits may be another thing: only what is new is read. */
     seen(rows) { for (const row of askedOf(rows)) if (all.get(row.id)?.key !== keyOf(row)) look(row); },
+    /** Whether some of what waits now has not been read yet, so nobody knows under which note it goes. */
+    reading: (rows) => askedOf(rows).some(({ id }) => !all.get(id)?.read),
     /** The questions whose answer comes from this note, of the ones that wait now. */
     of: (rows, text) => askedOf(rows).map(({ id }) => underNote(all.get(id)?.request, text)).filter(Boolean),
     /** Something of it is not as it was: it is read again. */

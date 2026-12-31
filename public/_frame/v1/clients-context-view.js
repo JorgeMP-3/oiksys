@@ -20,12 +20,13 @@ const MANY = 4;
 const HEAD = 150;
 
 /**
- * @param {{ me: string, people: ReturnType<typeof import("./people.js").createPeople>, draw: () => void, context: ReturnType<typeof import("./clients-context.js").createContext>, asked: ReturnType<typeof import("./requests-view.js").askingView>, timeZone?: string, offered: ReturnType<typeof import("./proposed-texts-view.js").proposedView>, answersUnder?: (text: object, client: string) => unknown, textsOf: (client: string) => object[], nameOf: (client: string) => string, readsOf: (client: string) => object | undefined, again: (client: string) => unknown, reads: string, denied: () => string, permissions: string | null }} o
+ * @param {{ me: string, people: ReturnType<typeof import("./people.js").createPeople>, draw: () => void, context: ReturnType<typeof import("./clients-context.js").createContext>, asked: ReturnType<typeof import("./requests-view.js").askingView>, timeZone?: string, offered: ReturnType<typeof import("./proposed-texts-view.js").proposedView>, answersUnder?: (text: object, client: string) => unknown, textsOf: (client: string) => object[], confirms: (client: string) => boolean, settled?: (client: string) => boolean, nameOf: (client: string) => string, readsOf: (client: string) => object | undefined, again: (client: string) => unknown, reads: string, denied: () => string, permissions: string | null }} o
  *   offered: what the agent of this person proposes to be known, and what nobody has written. readsOf: what the agents of this person read of the client (agent-reads.js). again: reading it again. reads: where all of it is
+ *   confirms: whether they may confirm what they write. settled: whether what waits for them there has been read, which says what goes first
  *   denied: whom to ask for the permission, in words. permissions: where it is given
- * @returns {{ column: (answer: object, client: string) => unknown, follow: () => void }}  `follow`, after drawing the page: the form opens and closes as its state says
+ * @returns {{ column: (answer: object, client: string) => unknown, follow: () => void, opened: () => void }}  `opened`: a client opens. `follow`, after drawing the page: the form opens and closes as its state says
  */
-export function contextView({ me, people, draw, context, asked, timeZone, offered, answersUnder = () => nothing, textsOf, nameOf, readsOf, again, reads, denied, permissions }) {
+export function contextView({ me, people, draw, context, asked, timeZone, offered, answersUnder = () => nothing, textsOf, confirms, settled = () => true, nameOf, readsOf, again, reads, denied, permissions }) {
   const when = (iso) => momentOf(iso, Date.now(), timeZone);
   const saidOf = ({ said, written_by: author, written_at: at, confirmed }) => [said && K.said(said.by, dayOf(said.on)), K.wrote(whoOf(author), when(at)), confirmed && K.confirmed(whoOf(confirmed.by), when(confirmed.at))].filter(Boolean).join(" ");
 
@@ -73,27 +74,38 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     if (kind === "down") return problemLine(K.agent.down, html`<button type="button" @click=${() => again(client)}>${T.retry}</button>`);
     return last ? html`<p class="ok-quiet">${K.agent.read(quoted(last.agent.program), last, when(last.last), written)} <a href=${reads}>${K.agent.all}</a></p>` : nothing;
   }
+  /** What saves a text. Whoever may confirm does both with the first button, and the other one leaves it for later. */
+  const saves = (both, saving, one, later) => html`${button({ label: saving ? K.busy.saving : both ? K.form.both : one, type: "submit", variant: "primary", disabled: saving })}${both ? button({ label: K.form.later, disabled: saving, click: later }) : nothing}`;
   /** Something new, written where it is read: its name is asked for once there is something to give a name to. */
   function writing(client, first) {
-    const own = context.noted(client), { title = "", text = "", saving = false, problem = null } = own ?? {}, bad = (...kinds) => (kinds.includes(problem?.kind) ? "true" : nothing);
-    const send = (event) => { event.preventDefault(); if (own) context.noteSave(client)?.then?.(() => {}); else event.target.closest("form").querySelector("textarea").focus(); };
+    const both = confirms(client), own = context.noted(client), { title = "", text = "", saving = false, problem = null } = own ?? {}, bad = (...kinds) => (kinds.includes(problem?.kind) ? "true" : nothing);
+    const send = (event) => { event.preventDefault(); if (own) context.noteSave(client, both); else event.target.closest("form").querySelector("textarea").focus(); };
+    const save = saves(own && both, saving, C.known.save, () => context.noteSave(client)), away = own ? button({ label: K.acts.drop, variant: "quiet", disabled: saving, click: () => (text.trim().length > 40 ? drop(client, own) : context.drop(client, own.id)) }) : nothing;
     return html`<form class="ok-known-new" ?data-open=${own} novalidate @submit=${send} data-ok-kept>
       <textarea rows="1" aria-label=${C.known.new} placeholder=${first ? K.form.example : C.known.new} ?readonly=${saving} .value=${text} aria-invalid=${bad("noText", "longText")} @input=${(event) => context.note(client, { text: event.target.value })} @keydown=${(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) send(event); }}></textarea>
       ${own ? html`<input type="text" autocomplete="off" aria-label=${K.form.title} placeholder=${C.known.title} ?readonly=${saving} .value=${title} aria-invalid=${bad("noTitle", "longTitle")} @input=${(event) => context.note(client, { title: event.target.value })}>` : nothing}
       ${own && problem ? why(own) : nothing}
-      ${own ? button({ label: K.acts.drop, variant: "quiet", disabled: saving, click: () => (text.trim().length > 40 ? drop(client, own) : context.drop(client, own.id)) }) : nothing}${button({ label: saving ? K.busy.saving : C.known.save, type: "submit", variant: "primary", disabled: saving })}
+      ${own && both ? [save, away] : [away, save]}
     </form>`;
+  }
+  // The one that somebody waits for goes first, and the others in the order in which they were written. From then on each one keeps its
+  // place while the client is open: what somebody else writes or asks meanwhile goes after, and no button takes the place of another one.
+  let order = null;
+  function inOrder(client, texts, answers) {
+    const there = new Map(texts.map((one) => [one.id, one])), placed = new Set(order ?? []);
+    const ids = [...(order ?? []).filter((id) => there.has(id)), ...texts.map(({ id }) => id).filter((id) => !placed.has(id)).sort((a, b) => Boolean(answers.get(b).length) - Boolean(answers.get(a).length))];
+    if (order || settled(client)) order = ids;
+    return ids.map((id) => there.get(id));
   }
   function column(answer, client) {
     link = new URLSearchParams(location.search);
     const top = html`<h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>`;
     if (answer.kind === "denied") return html`<div class="ok-cl-scroll">${top}${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}</div>`;
     call = callsOf((answer.texts ?? []).flatMap((one) => [one.written_by, one.confirmed?.by]).map((one) => one?.display_name));
-    if (find.client !== client) find = { client, words: "" };
+    if (find.client !== client) { find = { client, words: "" }; order = null; }
     const { texts, writes, deleted: [gone] } = answer, noted = context.noted(client), halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id) && id !== noted?.id), first = !texts.length && !loose.length && !asked.waits(client) && !offered.waits(client);
     const words = texts.length < MANY ? [] : wordsOf(find.words), answers = new Map(texts.map((one) => [one.id, answersUnder(one, client)])),
-      // The one that somebody waits for goes first; the others stay in their order.
-      shown = [...(words.length ? texts.filter((one) => says(one, words)) : texts)].sort((a, b) => Boolean(answers.get(b.id).length) - Boolean(answers.get(a.id).length)), asks = asked.button(client, first && !writes);
+      all = inOrder(client, texts, answers), shown = words.length ? all.filter((one) => says(one, words)) : all, asks = asked.button(client, first && !writes);
     return html`<div class="ok-cl-scroll">${asked.talks(client)}${top}${offered.here(client)}
       ${texts.length < MANY ? nothing : html`<label class="ok-cl-find">${icon("search")}<input type="search" aria-label=${C.known.find} placeholder=${C.known.example} autocomplete="off" spellcheck="false" .value=${find.words} @input=${(event) => { find = { client, words: event.target.value }; draw(); }}></label>`}
       <ul class="ok-knowns">${repeat(shown, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id), words, answers.get(text.id)))}</ul>
@@ -126,15 +138,15 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
   // The keyboard says «siguiente» in the title: it goes on to the text, and does not save.
   const next = (event) => { if (event.key !== "Enter" || event.isComposing) return; event.preventDefault(); event.target.form.querySelector("textarea").focus(); };
   function fields(close) {
-    const { client, id, version, title, text, problem, theirs, saving } = shown, texts = textsOf(client), before = texts.find((one) => one.id === id), bad = (...kinds) => (kinds.includes(problem?.kind) ? "true" : nothing);
-    // Who may confirm comes with each text: of a client without any, it is not known yet.
-    const about = !texts.length ? K.form.about.first : before?.confirmed ? K.form.about.confirmed : (before ? before.may?.confirm : texts.some((one) => one.may?.confirm)) ? K.form.about.you : K.form.about.other;
-    return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); context.save(); }}>
+    const { client, id, version, title, text, problem, theirs, saving, careful } = shown, before = textsOf(client).find((one) => one.id === id), own = confirms(client), both = own && !careful, bad = (...kinds) => (kinds.includes(problem?.kind) ? "true" : nothing);
+    // With both buttons, they say it themselves.
+    const about = both ? nothing : before?.confirmed ? K.form.about.confirmed : own ? K.form.about.you : K.form.about.other;
+    return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); context.save(both); }}>
       <label><span>${K.form.title}</span><input type="text" autocomplete="off" enterkeyhint="next" ?autofocus=${!title} ?readonly=${saving} .value=${title} placeholder=${K.form.exampleTitle} aria-invalid=${bad("noTitle", "longTitle")} aria-describedby=${problem ? "ok-known-problem" : nothing} @keydown=${next} @input=${(event) => context.type({ title: event.target.value })}></label>
       <label><span>${K.form.text}</span><textarea rows="6" ?autofocus=${Boolean(title)} ?readonly=${saving} .value=${text} placeholder=${K.form.example} aria-invalid=${bad("noText", "longText")} aria-describedby=${problem ? "ok-known-problem" : nothing} @input=${(event) => context.type({ text: event.target.value })}></textarea></label>
       ${why(shown)}
       <p class="ok-quiet">${about} ${K.form.keeps}</p>
-      <div class="ok-ask-end">${button({ label: T.close, click: close })}${button({ label: saving ? K.busy.saving : theirs && version ? K.form.mine : K.form.save, type: "submit", variant: "primary", disabled: saving })}</div>
+      <div class="ok-ask-end">${button({ label: T.close, click: close })}${saves(both, saving, theirs && version ? K.form.mine : K.form.save, () => context.save())}</div>
     </form>`;
   }
   function follow() {
@@ -179,5 +191,5 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     const { top = 0, bottom = 0 } = seen?.getBoundingClientRect() ?? {};
     if (seen && (top < HEAD || bottom > innerHeight - HEAD)) seen.scrollIntoView({ block: long ? "end" : "center" });
   }
-  return { column, follow };
+  return { column, follow, opened: () => { order = null; } };
 }
