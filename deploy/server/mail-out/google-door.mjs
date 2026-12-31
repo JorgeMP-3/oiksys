@@ -37,9 +37,12 @@ export function doorOf({ address, fetchImpl = fetch }) {
   let last = 0;
   /**
    * `answer`, what the person chose of a question of before: `{ state, choice }`. The call has to be the same. `language`, in which Google asks, and says what is wrong.
+   * `may`, whether the key may still leave: it goes in each call.
    * @returns `{ said }`, what the action gives, or `{ asks }`, the question
    */
-  return async function call(name, values, { access, signal, answer = null, language = "en" }) {
+  return async function call(name, values, { access, signal, may = () => true, answer = null, language = "en" }) {
+    // There is no wait between this and the key that leaves.
+    if (!may()) no("unreachable", { undone: true });
     const id = ++last, body = { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: values, ...(answer ? { requestState: answer.state, inputResponses: { [FIELD]: { action: "accept", content: { [FIELD]: answer.choice } } } } : {}),
       _meta: { [ABOUT + "protocolVersion"]: VERSION, [ABOUT + "clientInfo"]: { name: "OikSys", version: "1" }, [ABOUT + "clientCapabilities"]: { elicitation: { form: {} } } } } };
     let response;

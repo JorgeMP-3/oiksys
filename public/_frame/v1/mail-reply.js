@@ -7,6 +7,9 @@ export function replyResult(part, words) {
   return [said, why].filter(Boolean).join(" ");
 }
 
+/** From whom it goes, as whoever receives it reads it: their name here and their address. Of one that has left only the address is kept. */
+export const sender = (words, { name, from }) => html`${words.from} ${name ? html`<bdi>${name}</bdi> · ` : nothing}<bdi dir="ltr">${from}</bdi>`;
+
 export function mailReply(list, words, changes, disabled) {
   const [{ reply, text }] = list.parts;
   const edit = list.state === "prepared" && reply.ready;
@@ -15,7 +18,7 @@ export function mailReply(list, words, changes, disabled) {
     ${reply.received ? html`<p>${words.received} <time datetime=${reply.received_at} title=${reply.received}>${reply.received}</time></p>` : nothing}
     <p>${words.to} <strong><bdi dir="ltr">${reply.to}</bdi></strong></p>
     <p class="ok-meta">${words.check[reply.check]}</p>
-    <p>${words.from} <bdi dir="ltr">${reply.from}</bdi></p>
+    <p>${sender(words, reply)}</p>
     ${edit ? html`<label class="ok-field">${words.words}
       <textarea class="ok-input" rows="4" maxlength="2048" required ?disabled=${disabled}
         .value=${changes.draft(list)} @input=${event => changes.edit(list, event.target.value)}></textarea></label>`

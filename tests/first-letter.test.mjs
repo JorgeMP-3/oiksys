@@ -4,11 +4,14 @@ import { after, test } from "node:test";
 import { companyWithMail } from "../test-support/company-with-mail.mjs";
 import { HIDDEN, LIST, BAKERY, OTHER, PHOTOS, REPLY, WRITE, writingAgency } from "../test-support/mail-agency.mjs";
 
-const start = await companyWithMail({ after });
+const start = await companyWithMail({ after }), NAME = "Mateo Lino";
 // The words of the page, that read the installation as the portal does.
 const { changeRows } = await import("../public/_frame/v1/proposals-model.js"), { homeWords } = await import("../public/_frame/v1/home-words.js");
 const refused = ({ status, body }) => [status, body.error?.code, body.reason ?? body.field];
-const subjectOf = headers => [...headers.matchAll(/=\?UTF-8\?B\?(.*?)\?=/g)].map(([, word]) => Buffer.from(word, "base64").toString()).join("");
+const plain = header => header.replace(/\r\n /g, "").replace(/=\?UTF-8\?B\?(.*?)\?=/g, (_, word) => Buffer.from(word, "base64").toString());
+/** One header of a letter, with what is folded and encoded in it as a mail program shows it. */
+const headerOf = (headers, name) => { const all = headers.split(/\r\n(?! )/).filter(one => one.startsWith(name + ": ")); assert.equal(all.length, 1, headers); return plain(all[0].slice(name.length + 2)); };
+const subjectOf = headers => headerOf(headers, "Subject");
 
 test("the agent writes to a contact by name, its person reads the address and who it is, corrects it, and it goes out once", async t => {
   const { write, waiting, yes, list, owner, member, ask, mine, smtp, send, result, mail, keep, db } = await writingAgency(t, start), before = mail.look();
@@ -20,7 +23,7 @@ test("the agent writes to a contact by name, its person reads the address and wh
   assert.doesNotMatch(JSON.stringify(body), /\.example|Lumbre|Encargada|Fotos/);
   const one = await waiting(), [part] = one.parts;
   assert.deepEqual([one.operation, one.subject, part.client, part.text], [WRITE, PHOTOS.subject, null, PHOTOS.text]);
-  assert.deepEqual(part.letter, { from: mail.mail.marta, to: "ines@obrador-lumbre.example", contact: { name: "Inés Lumbre", role: "Encargada", client: { id: BAKERY, name: "Obrador Lumbre" } }, wrote: null, ready: true, why: null });
+  assert.deepEqual(part.letter, { from: mail.mail.marta, name: NAME, to: "ines@obrador-lumbre.example", contact: { name: "Inés Lumbre", role: "Encargada", client: { id: BAKERY, name: "Obrador Lumbre" } }, wrote: null, ready: true, why: null });
   assert.deepEqual(mail.look(), before, "no mailbox is opened to write to a contact");
   // The same one is not prepared twice, and another one for the same person is.
   assert.deepEqual(refused(await write()), [409, "already_proposed", undefined]);
@@ -37,11 +40,43 @@ test("the agent writes to a contact by name, its person reads the address and wh
   const [letter, ...more] = smtp.received;
   assert.deepEqual(more, []);
   assert.deepEqual([letter.from, letter.to, letter.text, subjectOf(letter.headers)], [mail.mail.marta, "ines@obrador-lumbre.example", words.text, words.subject]);
+  assert.equal(headerOf(letter.headers, "From"), `${NAME}<${mail.mail.marta}>`);
   assert.doesNotMatch(letter.headers, /In-Reply-To|References|Cc:|Bcc:|Reply-To|undefined/i);
   const sent = (await list()).find(({ id }) => id === one.id);
   assert.deepEqual([sent.state, sent.subject, sent.parts[0].text, sent.parts[0].letter.to], ["ended", words.subject, words.text, "ines@obrador-lumbre.example"]);
   const [{ id }] = await db.query("SELECT id FROM oiksys_proposal_parts WHERE proposal_id=$1", [one.id]);
   assert.deepEqual([keep.outcome(id, member.id), keep.claim(id, member.id, "again", null)], ["accepted", false]);
+});
+
+test("a letter carries the name of its person in OikSys, the one that they read before their yes, and no name adds a header", async t => {
+  const { write, list, yes, member, smtp, send, result, mail, db } = await writingAgency(t, start), address = mail.mail.marta;
+  const called = name => db.run("UPDATE identities SET name=$2 WHERE user_id=$1", [member.id, name]), from = () => headerOf(smtp.received.at(-1).headers, "From");
+  await send();
+  const next = async subject => { assert.equal((await write({ subject })).status, 200); return (await list()).find(one => one.subject === subject); };
+  const one = await next("Uno");
+  await called("Marta Roble Ñíguez");
+  assert.equal((await yes(one)).status, 409, "the yes was for the other name");
+  const again = (await list()).find(({ id }) => id === one.id);
+  assert.equal(again.parts[0].letter.name, "Marta Roble Ñíguez");
+  assert.equal((await yes(again)).status, 200);
+  assert.deepEqual((await result(one.id)).outcome, ["done"]);
+  assert.equal(from(), `Marta Roble Ñíguez<${address}>`);
+  assert.equal("name" in (await list()).find(({ id }) => id === one.id).parts[0].letter, false, "of one that has left, only the address is kept");
+  // One that could pass for another address, or that a screen does not show whole, does not go out.
+  for (const [n, name] of ["direccion@otra.example", "Marta\u202eelboR", "Marta\r\nBcc: otra@otra.example", "Marta «Dirección»"].entries()) {
+    await called(name);
+    const odd = await next("Raro " + n);
+    assert.equal(odd.parts[0].letter.name, null, JSON.stringify(name));
+    if (n) continue;
+    assert.equal((await yes(odd)).status, 200);
+    await result(odd.id);
+    assert.equal(from(), `<${address}>`);
+  }
+  // And whatever reaches the last program is one header, also a long one: the mail server never reads a line of it.
+  const name = "Marta\r\nBcc: otra@otra.example\r\n\r\n.\r\n" + "Ñ".repeat(120);
+  await smtp.send({ account: address, key: mail.keys[address], time: 5000, message: { from: address, name, to: "ines@obrador-lumbre.example", subject: "Hola", messageId: "<x@tejado.test>", text: "Hola" }, beforeData: () => {} });
+  const { headers, text } = smtp.received.at(-1);
+  assert.deepEqual([from(), text, /^Bcc/im.test(headers), headers.split("\r\n").every(line => line.length <= 78)], [`${name}<${address}>`, "Hola", false, true]);
 });
 
 test("nobody learns who there is by asking: one that is not there, one of a client that is not seen and one without an address are the same", async t => {

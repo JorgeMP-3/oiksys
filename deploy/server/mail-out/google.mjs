@@ -55,24 +55,24 @@ export function google({ id = "google", name = "Google", sends, accepted = false
   }
   const until = (time, signal) => (signal ? AbortSignal.any([AbortSignal.timeout(time), signal]) : AbortSignal.timeout(time));
   /** Enters to read. Google may want to ask its person first: an agent does not wait for that. */
-  async function enter({ account, key, registration, signal }) {
-    const { access } = await page.renew({ registration, key, what: "read", signal });
-    return async (action, values) => { count(account, action); const { said, asks } = await call(action, values, { access, signal }); if (asks) throw new Failure("needs_confirmation"); return said; };
+  async function enter({ account, key, registration, signal, may }) {
+    const { access } = await page.renew({ registration, key, what: "read", signal, may });
+    return async (action, values) => { count(account, action); const { said, asks } = await call(action, values, { access, signal, may }); if (asks) throw new Failure("needs_confirmation"); return said; };
   }
 
   return {
     id, name, accepted, page, key: "renewable", limit: "provider", tie: [...new Set([places.token, places.door].map((one) => new URL(one).origin))].join(" "),
     servers: [...new Set([places.authorize, places.token, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
     /** Whether a key that has just come opens the mailbox by the door, before it is kept. Whose it is was said by the page. */
-    async connect({ account, key, time, registration }) {
-      const use = await enter({ account, key, registration, signal: until(time) });
+    async connect({ account, key, time, registration, may }) {
+      const use = await enter({ account, key, registration, signal: until(time), may });
       // If Google wants to ask something first, the key is good, and its person answers it afterwards (`question`).
       await use("search_threads", { query: "in:inbox", pageSize: 1, view: "THREAD_VIEW_IDS_ONLY" }).catch((error) => { if (error.code !== "needs_confirmation") throw error; });
       return { account };
     },
     /** Gives `work` what can be done inside. `has`, what looks for the key in what comes from outside. */
-    async open({ account, key, time, signal, has: found, registration }, work) {
-      const use = await enter({ account, key, registration, signal: until(time, signal) }), threads = new Map(), ahead = new Map();
+    async open({ account, key, time, signal, has: found, registration, may }, work) {
+      const use = await enter({ account, key, registration, signal: until(time, signal), may }), threads = new Map(), ahead = new Map();
       const whole = async (thread) => { const { messages } = await use("get_thread", { threadId: thread, messageFormat: "METADATA_ONLY" }); threads.set(thread, listOf(messages)); return threads.get(thread); };
       async function contentOf(messageId) {
         try { return await use("get_message", { messageId, messageFormat: "FULL_CONTENT" }); } catch (error) {
@@ -132,8 +132,8 @@ export function google({ id = "google", name = "Google", sends, accepted = false
      * What Google wants to ask its person before an agent can read, or null: it tries the same two things as an agent, in Spanish. `answer`, `{ again, choice }`, what they chose of the question before.
      * Only the answers that last are of use here, because an agent asks again. Without any, the company wants one for each letter.
      */
-    async question({ account, key, time, days, registration, answer = null }) {
-      const signal = until(time), { access } = await page.renew({ registration, key, what: "read", signal }), say = (action, values, more = null) => { count(account, action); return call(action, values, { access, signal, language: "es", answer: more }); };
+    async question({ account, key, time, days, registration, may, answer = null }) {
+      const signal = until(time), { access } = await page.renew({ registration, key, what: "read", signal, may }), say = (action, values, more = null) => { count(account, action); return call(action, values, { access, signal, may, language: "es", answer: more }); };
       const shown = ({ text, title, choices, state }, action, values) => ({ text, title, choices: choices.filter(({ id: one }) => one.endsWith("_ALWAYS")), again: { action, values, state } });
       if (answer) {
         const { action, values, state } = answer.again, { asks } = await say(action, values, { state, choice: answer.choice });
@@ -147,11 +147,11 @@ export function google({ id = "google", name = "Google", sends, accepted = false
       return opened.asks ? shown(opened.asks, "get_message", read) : null;
     },
     /** Without a letter it only signs in. Google writes who sends it and its identifier: it takes neither from us. */
-    send: sends ? async ({ key, time, signal, registration, message, beforeData }) => {
-      const stop = until(time, signal), { access } = await page.renew({ registration, key, what: "send", signal: stop });
+    send: sends ? async ({ key, time, signal, registration, may, message, beforeData }) => {
+      const stop = until(time, signal), { access } = await page.renew({ registration, key, what: "send", signal: stop, may });
       if (!message) return;
       const values = { to: [message.to], subject: message.subject, body: message.text, ...(message.thread ? { replyThreadId: message.thread.conversation } : {}) };
-      const go = (answer) => call("send_message", values, { access, signal: stop, answer });
+      const go = (answer) => call("send_message", values, { access, signal: stop, may, answer });
       // The first call may send it already: whether Google asks is of the company, and is not known before.
       await beforeData();
       let { said, asks } = await go(null);

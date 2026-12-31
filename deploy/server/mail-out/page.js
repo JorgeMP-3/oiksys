@@ -33,11 +33,14 @@ const alert = (text, look = "is-warn") => el("p", { class: `ok-alert ${look}`, r
 const failed = (wrong, whom) => { const said = Object.hasOwn(t.errors, wrong.code ?? "") ? t.errors[wrong.code] : t.errors.other; return alert(typeof said === "string" ? said : said(whom, wrong), "is-bad"); };
 const button = (label, press, look = "") => el("button", { type: press ? "button" : "submit", class: "ok-btn " + look, onclick: press }, label);
 
+/** What was chosen is not there any more, or not as it was read: nothing is chosen for them. */
+const again = (wrong) => { if (wrong?.code === "choose_provider") for (const one of tried.values()) one.provider = ""; };
 const hold = () => { for (const control of host.querySelectorAll("button, input")) control.disabled = true; };
 /** Does something once, with every button waiting, and paints how it is left. `whom`: the provider that answers, by its name. `row`: the provider beside which it is said, and not above. `still`: what is said if what there was may still work outside. */
 async function press(url, method, body, done, whom = t.mail, row = null, still = `${done} ${t.still}`) {
   hold();
   const { said, wrong } = await change(API + url, method, body);
+  again(wrong);
   await load(wrong ? failed(wrong, whom) : said.still_works ? alert(still) : done && alert(done, "is-good"), row);
   return !wrong;
 }
@@ -45,11 +48,12 @@ async function press(url, method, body, done, whom = t.mail, row = null, still =
 const tried = new Map();
 
 /** Leaves for the page of a provider: `use`, for what (`me`, `send` or `shared`); `id`, in which form of this page. */
-async function leave(use, id, { provider, address, name }) {
+async function leave(use, id, { provider, stamp, address, name }) {
   hold();
   const B64 = (bytes) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
   const secret = B64(crypto.getRandomValues(new Uint8Array(32))), mark = B64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))));
-  const { said, wrong } = await change(API + "sign-in", "POST", { use, provider, address, mark });
+  const { said, wrong } = await change(API + "sign-in", "POST", { use, provider, stamp, address, mark });
+  again(wrong);
   if (wrong) return load(failed(wrong, name));
   sessionStorage.setItem(KEPT, JSON.stringify({ secret, use, id, provider, address, name }));
   location.assign(said.go);
@@ -115,7 +119,7 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
   if (now) choose(now); else if (more) rest.replaceChildren(el("div", { class: "mail-do" }, more));
   return el("form", { async onsubmit(event) {
     event.preventDefault();
-    const body = { provider: to?.id, address: box.value.trim(), key: key.value.trim() };
+    const body = { provider: to?.id, stamp: to?.stamp, address: box.value.trim(), key: key.value.trim() };
     key.value = "";
     if (to?.page) return leave(url === "me" ? "me" : "shared", id, { ...body, name: to.name });
     if (!to || !body.key) return;

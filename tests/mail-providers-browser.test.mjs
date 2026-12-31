@@ -55,6 +55,20 @@ test("each person chooses their provider by its name, and reads where the key go
     await page.getByRole("group", { name: "¿Dónde tienes tu correo?" }).waitFor();
     assert.deepEqual([await page.getByRole("radio").count(), await page.locator(":checked").count(), await key.count(), await page.getByRole("checkbox").count()], [4, 0, 0, 0], "nothing is chosen for him, and there is no place for a key yet");
     await picture("choose");
+    // A page that was open since before its servers changed: he read others, so his key goes nowhere, and he chooses again with the ones of now.
+    await page.route("**/_key/me", async route => {
+      const response = await route.fetch(), me = await response.json();
+      await route.fulfill({ response, json: { ...me, providers: me.providers.map(one => ({ ...one, servers: ["before.example.test"], stamp: "0".repeat(32) })) } });
+    }, { times: 1 });
+    await page.reload();
+    await radio(MILL).check();
+    await page.getByText("Tu clave irá solo a before.example.test.").waitFor();
+    await page.getByLabel("Tu dirección de correo").fill(mill.mail.luis);
+    await key.fill(mill.keys[mill.mail.luis]);
+    await key.press("Enter");
+    await page.getByText("Elige otra vez dónde tienes tu correo", { exact: false }).waitFor();
+    assert.deepEqual([await page.locator(":checked").count(), await key.count(), keep.connections()], [0, 0, []]);
+    await picture("again");
     await radio("IONOS").check();
     await page.getByText("Tu clave irá solo a imap.ionos.es y smtp.ionos.es.").waitFor();
     assert.match(await page.locator(".mail-rest ol").innerText(), /Webmail de IONOS/);

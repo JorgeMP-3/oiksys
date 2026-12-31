@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { google } from "../deploy/server/mail-out/google.mjs";
 import { openKeep } from "../deploy/server/mail-out/keep.mjs";
 import { mailOut, READS } from "../deploy/server/mail-out/mail-out.mjs";
+import { stampOf } from "../deploy/server/mail-out/providers.mjs";
 import { inventedGoogle, REGISTRATION } from "../test-support/invented-google.mjs";
 import { inventedMail } from "../test-support/invented-mailbox.mjs";
 import { listening, uuid } from "../test-support/invented-plane.mjs";
@@ -42,6 +43,7 @@ async function installed(t, { bare = false } = {}) {
   }));
   world.start = async (own = true) => {
     const providers = [...providersFor(mail, { send: out.send }), ...own ? [google({ sends: true, places: there.places, now: () => world.clock })] : []];
+    world.stamp = (id) => { const one = providers.find((each) => each.id === id); return one && stampOf(one); };
     world.keep = openKeep({ folder: world.folder, db: world.db, credential: CREDENTIAL, providers, now: () => world.clock });
     world.way = mailOut({ application: "mail", path: "buzon", issuer: ORIGIN, jwk, credential: CREDENTIAL, program: "Correo", steps: ["Crea una clave."], providers, keep: world.keep, base: portal + "/", times: { connect: 3000 } });
     world.own = await listening(t, createServer(world.way));
@@ -55,8 +57,8 @@ async function installed(t, { bare = false } = {}) {
   };
   world.key = (path, person, method, body) => world.ask(API + path, person, method, body);
   world.register = (registration = {}, person = ada) => world.key("providers/google/registration", person, "PUT", { client: REGISTRATION.client, secret: REGISTRATION.secret, ...registration });
-  world.go = async (person, { use = "me", provider = "google", address = HERS, ...how } = {}) => {
-    const secret = randomBytes(32).toString("base64url"), left = await world.key("sign-in", person, "POST", { use, provider, address, mark: sha(secret) });
+  world.go = async (person, { use = "me", provider = "google", stamp = world.stamp(provider), address = HERS, ...how } = {}) => {
+    const secret = randomBytes(32).toString("base64url"), left = await world.key("sign-in", person, "POST", { use, provider, stamp, address, mark: sha(secret) });
     if (left.status !== 200) return left;
     const back = new URL(there.agree(left.body.go, how)).searchParams;
     return { code: back.get("code"), state: back.get("state"), secret };
@@ -72,7 +74,7 @@ const LETTERS = ["Reunión del martes", "El cartel de Reyes"].map((subject) => H
 
 test("Marta chooses Google by its name and her agent reads, while Luis goes on with his password", async (t) => {
   const world = await installed(t, { bare: true }), { there, mail } = world, names = async (person) => (await world.me(person)).providers.map(({ name, page }) => [name, page]);
-  assert.equal((await world.key("me", luis, "PUT", { provider: "own", address: HIS, key: mail.keys[mail.mail.luis] })).status, 200);
+  assert.equal((await world.key("me", luis, "PUT", { provider: "own", stamp: world.stamp("own"), address: HIS, key: mail.keys[mail.mail.luis] })).status, 200);
   assert.deepEqual(await names(owner), [["localhost", undefined]]);
   await world.key("providers/google", ada, "PUT");
   assert.deepEqual([await names(owner), code(await world.sign(owner))], [[["localhost", undefined]], [409, "registration_expired"]], "nobody can choose it before the company is registered");
@@ -90,7 +92,7 @@ test("Marta chooses Google by its name and her agent reads, while Luis goes on w
   assert.equal(files.length, 3, "hers, his, and the one of the company");
   for (const secret of [REGISTRATION.secret, key]) assert.ok(!all.includes(secret));
   // A password does not go in by here, nor anybody by there without the page.
-  assert.deepEqual(code(await world.key("me", ada, "PUT", { provider: "google", address: "ada@tejado.test", key: "something" })), [409, "choose_provider"]);
+  assert.deepEqual(code(await world.key("me", ada, "PUT", { provider: "google", stamp: world.stamp("google"), address: "ada@tejado.test", key: "something" })), [409, "choose_provider"]);
   assert.deepEqual(code(await world.go(ada, { provider: "own", address: "ada@tejado.test" })), [409, "choose_provider"]);
   assert.equal(there.wrong, undefined);
 });
@@ -118,7 +120,7 @@ test("what comes back is only for whoever left, in their tab, once, and nothing 
   assert.deepEqual(code(await world.sign(luis, { address: HIS })), [409, "more_given"]);
   there.extra = [];
   assert.deepEqual([world.keep.own(luis), readdirSync(world.folder).length], [null, 2], "nothing of Luis was kept");
-  assert.deepEqual([(await world.key("sign-in", luis, "POST", { use: "me", provider: "google", address: HIS, mark: "x" })).status, (await world.key("sign-in", luis, "POST", { use: "me", provider: "google", address: "x", mark: sha("x") })).status, (await world.key("sign-in", luis)).status], [422, 422, 405]);
+  assert.deepEqual([(await world.key("sign-in", luis, "POST", { use: "me", provider: "google", stamp: world.stamp("google"), address: HIS, mark: "x" })).status, (await world.key("sign-in", luis, "POST", { use: "me", provider: "google", stamp: world.stamp("google"), address: "x", mark: sha("x") })).status, (await world.key("sign-in", luis)).status], [422, 422, 405]);
   // The program starts again while somebody is there.
   const half = await world.go(luis, { address: HIS });
   await world.start();
@@ -154,6 +156,69 @@ test("what changes while somebody is in the page of Google counts when they come
   assert.equal((await world.register({ client: other })).status, 200);
   assert.deepEqual(code(await put(back)), [409, "sign_in_over"], "it was for the registration of before");
   assert.deepEqual([world.keep.connections(), there.grants.size], [[], 0]);
+});
+
+test("a provider that is taken off is off for whoever was half way, also if it is on again", async (t) => {
+  const world = await installed(t), { there } = world, over = [409, "sign_in_over"], put = (person, back) => world.key("sign-in", person, "PUT", back), turn = (method) => world.key("providers/google", ada, method), offOn = async () => { await turn("DELETE"); await turn("PUT"); };
+  let asked = 0;
+  const count = () => { asked++; };
+  // A page that was open when a release changed where it goes: they have not read this one.
+  assert.deepEqual([code(await world.go(owner, { stamp: "0".repeat(32) })), code(await world.go(owner, { stamp: null }))], [[409, "choose_provider"], [409, "choose_provider"]]);
+  // Off and on again while she is in the page of Google.
+  let back = await world.go(owner);
+  there.signed = count;
+  await offOn();
+  assert.deepEqual([code(await put(owner, back)), asked, there.calls.length], [over, 0, 0], "neither the secret of the company nor what she brought goes to Google");
+  // While Google gives the key: it opens nothing, and it is given back.
+  back = await world.go(owner);
+  there.signed = async () => { there.signed = null; await offOn(); };
+  assert.deepEqual([code(await put(owner, back)), there.calls.length, there.grants.size, world.keep.connections()], [over, 0, 0, []]);
+  // Whoever waits for a place, with the eight of them taken.
+  const backs = [];
+  for (const person of [owner, luis]) for (let n = 0; n < 4; n++) backs.push([person, await world.go(person, { address: person === owner ? HERS : HIS })]);
+  const last = await world.go(ada, { address: INFO, as: INFO });
+  let open;
+  const held = new Promise((go) => { open = go; });
+  asked = 0;
+  there.signed = async () => { asked++; await held; };
+  const those = backs.map(([person, one]) => put(person, one));
+  while (asked < 8) await new Promise((resolve) => setTimeout(resolve, 5));
+  const ninth = put(ada, last);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await turn("DELETE");
+  open();
+  assert.deepEqual([(await Promise.all([...those, ninth])).map((one) => code(one)[1]), asked, there.calls.length, world.keep.connections()], [Array(9).fill("sign_in_over"), 8, 0, []]);
+  await turn("PUT");
+  // An agent that reads: the key for now does not leave either.
+  there.signed = null;
+  assert.equal((await world.sign(owner)).status, 200);
+  there.calls.length = 0;
+  there.signed = async () => { there.signed = null; await offOn(); };
+  assert.deepEqual([(await world.read(owner))[1], there.calls.length, world.keep.connections()], [[], 0, []]);
+  // And what Google wants to ask, that is looked at with the same key.
+  assert.equal((await world.sign(owner)).status, 200);
+  there.calls.length = 0;
+  there.signed = async () => { there.signed = null; await offOn(); };
+  assert.deepEqual([code(await world.key("question", owner)), there.calls.length], [[409, "not_connected"], 0]);
+  // The sending, with the reading on again from before.
+  assert.equal((await world.sign(owner)).status, 200);
+  back = await world.go(owner, { use: "send" });
+  await offOn();
+  assert.deepEqual([code(await put(owner, back)), world.keep.sending(owner)], [over, null]);
+});
+
+test("whoever proved an address takes it back by saying yes in Google, and her key goes on", async (t) => {
+  const world = await installed(t), { there } = world;
+  // Somebody who could enter in her account of Google.
+  assert.equal((await world.sign(luis, { address: HERS, as: HERS })).status, 200);
+  assert.deepEqual(code(await world.sign(owner)), [409, "account_taken"]);
+  // Google ends all that was allowed of one account at once. What was refused was given back, so that would have ended the other: it is kept.
+  assert.deepEqual(await world.read(luis), ["complete", LETTERS]);
+  world.team.get(owner).email = HERS;
+  const { status, body } = await world.sign(owner);
+  assert.deepEqual([status, body.state, body.still_works, world.keep.own(luis), await world.read(owner)], [200, "connected", false, null, ["complete", LETTERS]]);
+  assert.equal(world.keep.left().length, 0, "nobody has the one of before");
+  assert.equal(there.wrong, undefined);
 });
 
 test("a yes to reading does not send: the sending is another yes, and taking it off leaves the reading", async (t) => {
@@ -195,7 +260,7 @@ test("disconnecting ends it in Google too, and without its answer nobody says th
   there.faults = {};
   // From one to the other with the same address: what she had ends, and only that.
   await world.sign(owner);
-  said = await world.key("me", owner, "PUT", { provider: "own", address: HERS, key: mail.keys[mail.mail.marta] });
+  said = await world.key("me", owner, "PUT", { provider: "own", stamp: world.stamp("own"), address: HERS, key: mail.keys[mail.mail.marta] });
   assert.deepEqual([said.status, said.body.provider.id, said.body.still_works, there.grants.size], [200, "own", false, 0]);
   said = await world.sign(owner);
   assert.deepEqual([said.status, said.body.provider.id, said.body.still_works, world.keep.connections().length], [200, "google", true, 1], "the password that she had still works there");

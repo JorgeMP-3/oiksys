@@ -13,7 +13,8 @@ const withGoogle = async (t) => {
   const agency = await mailAgency(t, async (options) => { const company = await start({ ...options, google: true }); there = company.google; return company; }), { owner, member, mail } = agency;
   await registerGoogle(owner.api);
   const sign = async (use, who = member) => {
-    const secret = randomBytes(32).toString("base64url"), { body } = await who.api(KEY + "sign-in", "POST", { use, provider: "google", address: mail.mail.marta, mark: createHash("sha256").update(secret).digest("base64url") });
+    const { stamp } = (await who.api(KEY + "me")).body.providers.find(({ id }) => id === "google");
+    const secret = randomBytes(32).toString("base64url"), { body } = await who.api(KEY + "sign-in", "POST", { use, provider: "google", stamp, address: mail.mail.marta, mark: createHash("sha256").update(secret).digest("base64url") });
     const back = new URL(there.agree(body.go)).searchParams, said = await who.api(KEY + "sign-in", "PUT", { code: back.get("code"), state: back.get("state"), secret });
     assert.equal(said.status, 200, said.text);
     return said.body;

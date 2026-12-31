@@ -195,7 +195,7 @@ def looks(name):
     return " ".join(unicodedata.normalize("NFKC", name).casefold().split())
 
 
-def more_mail(given, current, mail, release):
+def more_mail(given, current, mail, release, outside):
     """The servers of `--mail NAME IMAP [SMTP]`, after the ones that were accepted before. An accepted one stays as it is: keys are tied to it."""
     if not given:
         return current.get("mail", [])
@@ -206,15 +206,31 @@ def more_mail(given, current, mail, release):
     fresh = [dict(zip(("name", "read", "send"), one)) for one in given]
     if any(not one["read"].startswith("imaps://") or not one.get("send", "smtps://").startswith("smtps://") for one in fresh):
         raise ValueError(TEXT["mailShape"])
+    # A sign that is not drawn would make two names of one, or write in the terminal of whoever reads this.
+    if any(not looks(one["name"]) or any(unicodedata.category(sign)[0] == "C" for sign in one["name"]) for one in fresh):
+        raise ValueError(TEXT["mailName"])
     listed, saved = providers(release), current.get("mail", [])
     if not listed:
         raise ValueError(TEXT["updateFirst"])
-    more = [*saved, *(one for one in fresh if one not in saved)]
-    # The people choose by the name. The password of one must not end in the other because they are called the same.
     listed = [*listed, *pages(release)]
-    names = [looks(one["name"]) for one in [*listed, *more]]
-    if len(set(names)) != len(names):
-        raise ValueError(TEXT["mailTwice"].format(names=", ".join(one["name"] for one in [*listed, *saved])))
+
+    def server(one):
+        at = urlsplit(one["read"])
+        return at.hostname, at.port or 993
+
+    more, alone = list(saved), urlsplit(outside or "").hostname
+    for one in fresh:
+        if one in more:
+            continue
+        # The people choose by the name. The password of one must not end in the other because they are called the same. Only a new one is refused:
+        # a later release can bring a name that was already given here, and none can be taken out.
+        names = [*(other["name"] for other in [*listed, *more]), *([alone] if alone else [])]
+        if looks(one["name"]) in map(looks, names):
+            raise ValueError(TEXT["mailTwice"].format(names=", ".join(names)))
+        same = next((other["name"] for other in more if server(other) == server(one)), None)
+        if same:
+            raise ValueError(TEXT["mailSame"].format(name=same))
+        more.append(one)
     return more
 
 
@@ -241,7 +257,7 @@ def accept(manifest, address, lab, release, *, private_outside, current, sign_in
     address = saved or address
     declares, mail = declared(manifest) is not None, is_mail(manifest)
     scheme = "imap" if mail else "http"
-    more = more_mail(mail_servers, current, mail, release)
+    more = more_mail(mail_servers, current, mail, release, address)
     if more:
         chosen["mail"] = more
     if mail and not address and providers(release):

@@ -56,6 +56,8 @@ export const keyOwner = appId => {
   const installed = INSTALLED.get(appId);
   return installed?.outside && installed.keyOf;
 };
+/** Whether it keeps the mailboxes of the people: only that one is told which address is of whom. */
+const keepsMail = appId => keyOwner(appId) === "persona" && "correo" in INSTALLED.get(appId).manifest.servidor;
 // An application of the installation only counts for the roles it admits.
 const admits = (appId, role) => !INSTALLED.has(appId) || INSTALLED.get(appId).roles.includes(role);
 const projectOwners = async handle => new Map((await handle.query("SELECT project_id::text AS project, client_id FROM oiksys_plane_owners")).map(row => [row.project, row.client_id]));
@@ -768,7 +770,8 @@ function send(req, res, body) {
 }
 
 // services: the Map of parseServices, or null (API off: 404). isProxy(req): the connection comes from the peer «proxy».
-export function createPermissionsService({ store, services, isProxy }) {
+// issuer(): the issuer of the own login configured, or null (without the own login, nobody has an address).
+export function createPermissionsService({ store, services, isProxy, issuer = () => null }) {
   return async function handlePermissions(req, res) {
     const url = req.url ?? "", path = url.split("?")[0];
     if (path !== PREFIX.slice(0, -1) && !path.startsWith(PREFIX)) return false;
@@ -806,12 +809,16 @@ export function createPermissionsService({ store, services, isProxy }) {
         if (url !== path) fail(400, "invalid_request");
         if (!service.apps.length) fail(403, "app_forbidden");
         // The keys of an application with a way out end with the access of their person, and it tells apart two people by their name here (oiksys.way-out.v1, sections 3 and 6).
-        const keeps = keyOwner(service.name) === "persona";
-        const [found, one] = await store.snapshot(async tx => [await store.person(person, tx), keeps ? (await tx.query(`SELECT u.agents_generation, COALESCE(NULLIF(i.name, ''), p.name) AS name
-          FROM oiksys_users u LEFT JOIN identities i ON i.user_id=u.id LEFT JOIN identities p ON p.user_id=u.plane_user_id WHERE u.id=$1`, [person]))[0] : null]);
+        const keeps = keyOwner(service.name) === "persona", mail = keepsMail(service.name);
+        // Of a mailbox, also the address that this person proved (oiksys.directorio.v1). One that two people have proved is not known to be of either.
+        const [found, one, mine] = await store.snapshot(async tx => [await store.person(person, tx), keeps ? (await tx.query(`SELECT u.agents_generation, COALESCE(NULLIF(i.name, ''), p.name) AS name
+          FROM oiksys_users u LEFT JOIN identities i ON i.user_id=u.id LEFT JOIN identities p ON p.user_id=u.plane_user_id WHERE u.id=$1`, [person]))[0] : null,
+        mail ? await tx.query(`SELECT i.email FROM oiksys_identities i WHERE i.user_id = $1 AND i.issuer = $2 AND i.email_verified_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM oiksys_identities o
+          JOIN oiksys_users u ON u.id = o.user_id WHERE o.issuer = i.issuer AND o.email = i.email AND o.user_id <> i.user_id AND u.status = 'active')`, [person, issuer()]) : []]);
         const permissions = Object.fromEntries(Object.entries(found?.member_type === "team" ? found.permisos : {}).filter(([a]) => service.apps.includes(a)));
         return send(req, res, { schema_version: PERMISSIONS_SCHEMA, user_id: person.toLowerCase(), member_type: found?.member_type ?? null,
-          role: found?.member_type === "team" ? found.role : null, permisos: permissions, ...(keeps ? { agents_generation: one?.agents_generation ?? null, name: found?.member_type === "team" ? one?.name ?? null : null } : {}) }), true;
+          role: found?.member_type === "team" ? found.role : null, permisos: permissions, ...(keeps ? { agents_generation: one?.agents_generation ?? null, name: found?.member_type === "team" ? one?.name ?? null : null } : {}),
+          ...(mail ? { email: found?.member_type === "team" && mine.length === 1 ? mine[0].email : null } : {}) }), true;
       }
       const list = path === PREFIX + "clientes";
       if (!list && path !== PREFIX + "comprobar") fail(404, "not_found");
