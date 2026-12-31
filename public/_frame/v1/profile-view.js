@@ -34,7 +34,7 @@ const labelOf = (options, id) => options.find(([key]) => key === id)?.[1] ?? id;
 
 /** @param {Element} place  @param {{ profile: object, about: object, data: object, who: () => string, role: string, source: Element | null }} o */
 export function mountProfile(place, { profile, about, data, who, role, source, looksOf }) {
-  const seen = { open: null, focus: null }, ui = { post: null, role: null, copied: false }, { go } = profile;
+  const seen = { open: null, focus: null, agent: false }, ui = { post: null, role: null, copied: false }, { go } = profile;
   const at = (open) => addressOf(location.search, open) || location.pathname, asked = (text) => text.replace("{who}", who());
   const retry = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
   const user = () => profile.state().session?.user ?? null, roleName = (id) => about.roles.find((one) => one.id === id)?.label ?? labelOf(ROLE_OPTIONS, id);
@@ -115,10 +115,10 @@ export function mountProfile(place, { profile, about, data, who, role, source, l
     const { clients, can, keys, session } = state, { open, tools } = places(state);
     const refs = refsOf(clients.items ?? []), list = clients.items ?? [], apps = data.catalogue?.find(group => group.id === "applications")?.items ?? [];
     const line = item => {
-      const plane = item.id === "plane" && !about.local && session?.plane_connected === false;
+      const plane = ["plane", "plane-tasks"].includes(item.id) && data.notes?.includes("connect_plane") && session?.plane_connected === false;
       const line = html`${programSign(item.id, item.label, item.icon)}<span><b>${item.label}</b>
         <small>${plane ? T.plane.off : item.text || item.about || (item.out ? c.outside : "")}</small></span>`;
-      return html`<li><a href=${plane ? at("plane") : item.href} @click=${plane ? jump("plane") : nothing} target=${!plane && item.out ? "_blank" : nothing} rel="noopener">${line}</a>${why(item)}</li>`;
+      return html`<li><a href=${plane ? pages.all + "#sin-conectar" : item.href} target=${!plane && item.out ? "_blank" : nothing} rel="noopener">${line}</a>${why(item)}</li>`;
     };
     const available = [...open.filter(one => apps.some(app => app.id === one.id)), ...tools];
     return html`<aside class="ok-profile-access" aria-label=${c.open}>
@@ -322,7 +322,8 @@ export function mountProfile(place, { profile, about, data, who, role, source, l
 
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
-    const state = profile.state(), { open, done, focus } = state, opens = open !== seen.open;
+    const now = profile.state(), state = pending ? { ...now, busy: now.busy ?? "pending" } : now;
+    const { open, done, focus } = state, opens = open !== seen.open;
     const side = open === "agente" ? null : open, agent = canConnect(state) || hasRecord(state);
     const restore = !opens && inHand(place, ".ok-grant, .ok-let summary, .ok-profile-lead");
     if (opens) Object.assign(ui, { post: null, role: null, copied: false });

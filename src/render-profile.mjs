@@ -43,6 +43,6 @@ export function profilePage({ site, lockup, matrix = { roles: [], sections: [] }
     guides: guides ? P.agent.guides.map(([href, title, text]) => ({ href: framed(href), title, text })) : null,
     plugins: guides && plugins ? { href: installationUrl(plugins.source), roles: Object.fromEntries(Object.entries(plugins.manifest.roles).map(([id, { install = [], pending = [] }]) => [id, { install, pending }])) } : null,
   };
-  return workDocument({ site, lockup, current: "perfil", sheet: false, ground: "hero", title: P.title, script: "/_frame/v1/profile.js", styles: ["/_frame/v1/profile.css", "/_frame/v1/pieces.css", "/_frame/v1/agent-record.css"],
+  return workDocument({ site, lockup, current: "perfil", sheet: false, title: P.title, script: "/_frame/v1/profile.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/agent-record.css", "/_frame/v1/profile.css"],
     main: `<div class="ok-app-root" data-ok-profile="${esc(JSON.stringify(about))}"></div>\n<template data-ok-source>${sourceLink()}</template>` });
 }

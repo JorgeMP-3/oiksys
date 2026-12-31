@@ -26,6 +26,7 @@ export function agentOf(value) {
     && areas && typeof areas === "object" && Object.values(areas).every((level) => LEVELS.includes(level)) && typeof deletes === "boolean"
     && Number.isSafeInteger(since) && moment(used) && typeof connected === "boolean" && moment(ended) && (connected ? ended === null : by === null || typeof by === "string");
   const choices = (rows, proposal) => Array.isArray(rows) ? rows.filter(r => Boolean(r?.proposal) === proposal && typeof r?.purpose === "string"
+    && (r.id === undefined || typeof r.id === "string")
     && (r.app === undefined || typeof r.app === "string" && r.app.length > 0)
     && (r.disabled === undefined || typeof r.disabled === "string" && r.disabled.length > 0)
     && typeof r.allowed === "boolean" && typeof r.stamp === "string" && /^[a-f0-9]{64}$/.test(r.stamp)) : [];
@@ -54,7 +55,7 @@ export function missing(rows) {
 export function programsOf(rows) {
   const programs = new Map();
   for (const row of rows) {
-    const id = row.id?.split(".")[0] ?? row.stamp;
+    const id = row.id?.split(".")[0] || row.stamp;
     if (!programs.has(id)) programs.set(id, { id, name: row.app ?? row.disabled ?? id, rows: [] });
     programs.get(id).rows.push(row);
   }

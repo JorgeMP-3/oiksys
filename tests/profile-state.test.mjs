@@ -43,6 +43,29 @@ test("what cannot be read is never a no", async () => {
   assert.deepEqual([own.kind, can.kind, clients.kind, keys.kind], ["down", "down", "down", "down"]);
 });
 
+test("only an older portal without profile permissions falls back to the scopes alone", async () => {
+  const overview = "/api/bff/v1/profile-permissions", scopes = "/api/bff/v1/my-permissions";
+  for (const status of [404, 403, 503]) {
+    const { profile, reads } = page({ answers: { [overview]: status, [scopes]: { schema_version: "oiksys.bff-my-permissions.v1", apps: [] } } });
+    await profile.start();
+    assert.equal(reads.includes(scopes), status === 404);
+    assert.equal(profile.state().can.kind, status === 404 ? "ready" : "down");
+  }
+});
+
+test("one stopped proposal can be discarded once, never approved, and the decision is read back", async () => {
+  let complete;
+  const { profile, sent } = page({ write: () => new Promise(resolve => { complete = resolve; }) });
+  const row = { id: "p1", title: "Preparar la visita", list: { disabled: true } };
+  const action = profile.discard(row);
+  assert.equal(await profile.discard(row), false);
+  assert.deepEqual(sent, [["POST", "/api/bff/v1/proposals", { id: "p1", decision: "discard" }]]);
+  complete({ status: 409 });
+  assert.equal(await action, false);
+  assert.equal(profile.state().problem.action, "discard");
+  assert.equal(profile.state().done, null);
+});
+
 test("asking for a role writes the two keys and nothing else", async () => {
   const { profile, sent } = page({ write: () => ({ status: 200, body: { profile: { proposed_role: "studio" } } }) });
   assert.equal(await profile.askPost({ role: "studio", department: "" }, "Estudio"), true);

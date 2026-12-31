@@ -73,7 +73,7 @@ export function roleNotice(user, profile) {
   return roleState(user, profile).role ? "pending" : "propose";
 }
 
-// ── «Qué puedes ver»: the person's own grants (GET /api/bff/v1/my-permissions,
+// ── «Qué puedes ver»: the person's own grants (GET /api/bff/v1/profile-permissions, or /my-permissions on an earlier portal,
 // oiksys.bff-my-permissions.v1) and usable tools (GET /api/bff/v1/my-tools, oiksys.bff-my-tools.v1), with the client
 // names of GET /api/bff/v1/my-clients (oiksys.bff-my-clients.v1). Each read arrives as { status, body }; status 0 is
 // no answer. Nothing here guesses: what could not be read is "down", never «No».

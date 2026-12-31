@@ -25,7 +25,7 @@ export function grantView(profile, redraw) {
     if (!event.detail) return false;
     const { clientX: x, clientY: y, timeStamp: at } = event, last = lastPress;
     lastPress = { x, y, at };
-    return last && at - last.at < 450 && Math.hypot(x - last.x, y - last.y) < 12;
+    return last && (event.detail > 1 || event.pointerType === "touch") && at - last.at < 500 && Math.hypot(x - last.x, y - last.y) < 12;
   }
   async function press(event, one, choices) {
     if (twice(event) || profile.state().busy) return;
@@ -70,6 +70,7 @@ export function grantView(profile, redraw) {
     const asking = cutting === one.id, id = "cut-" + one.id;
     function ask(on) {
       cutting = on ? one.id : null;
+      if (!on) lastPress = null;
       redraw();
       document.getElementById(id)?.querySelector("button")?.focus({ preventScroll: true });
     }

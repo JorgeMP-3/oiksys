@@ -1,6 +1,5 @@
 import { APPS, ACTIONS } from './permissions.mjs';
 import { ACTION_LABELS, INSTALLED } from './modules.mjs';
-
 import { readable } from './people.mjs';
 import { holdsAddress } from './characters.mjs';
 

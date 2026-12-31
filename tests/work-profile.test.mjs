@@ -36,6 +36,28 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.equal(await page.locator(".ok-order, .ok-profile [data-ok-theme-set]").count(), 0);
   });
 
+  open("a person chooses the part of the photo the team sees and can keep it instead of initials", "/next/perfil/?rol=studio", LIST, async ({ page }) => {
+    const photo = page.locator(".ok-my-photo"), dialog = page.locator("dialog[open]");
+    await photo.getByRole("button", { name: /Poner una foto|Cambiar la foto/ }).click();
+    const png = await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 400, height: 200 });
+      const brush = canvas.getContext("2d");
+      brush.fillStyle = "red"; brush.fillRect(0, 0, 200, 200);
+      brush.fillStyle = "blue"; brush.fillRect(200, 0, 200, 200);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await dialog.locator("input[type=file]").setInputFiles({ name: "test.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    await dialog.getByLabel("Izquierda y derecha").press("End");
+    assert.deepEqual(await dialog.locator("canvas").evaluate(canvas => Array.from(canvas.getContext("2d").getImageData(20, 20, 1, 1).data)), [0, 0, 255, 255]);
+    const sent = page.waitForRequest(request => request.url().endsWith("/my-photo") && request.method() === "PUT");
+    await confirm(page, "Guardar la foto");
+    assert.ok((await sent).postDataJSON().png);
+    await dialog.waitFor({ state: "hidden" });
+    await press(photo, "Mejor, mis iniciales");
+    await press(page.locator(".ok-done"), "Deshacer");
+    await page.locator(".ok-profile-me > .ok-face img").waitFor();
+  });
+
   open("a key is made with one press, shown once, and withdrawn", "/next/perfil/?rol=studio", LIST, async ({ page }) => {
     const row = page.locator("[data-part=claves]");
     await row.click();

@@ -48,6 +48,7 @@
 .ok-telegram-now, .ok-telegram-code { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-width: 0; font-size: 0.9375rem; }
 .ok-telegram-code strong { font: 700 1.75rem/1.2 var(--ok-font-num); letter-spacing: 0.06em; }
 .ok-telegram-code > span { flex-basis: 100%; }
+.ok-my-account button { font: inherit; color: inherit; background: none; padding: 0; border: 0; cursor: pointer; }
 .ok-my-account { display: grid; justify-items: start; margin-top: auto; padding-top: 1.25rem; }
 .ok-my-account :is(a, button) { display: flex; align-items: center; min-height: 2.75rem; text-align: left; font-weight: 620; }
 .ok-my-account .ok-profile-code { font-size: 0.9375rem; font-weight: 400; }
@@ -62,16 +63,17 @@
 .ok-profile-lead > :nth-child(n+3) { grid-column: 1 / -1; }
 .ok-profile-lead b, .ok-profile-apps b { display: block; font-weight: 680; line-height: 1.25; }
 .ok-agent-now { display: grid; --icon: 3.25rem; }
-.ok-agent-now :is(li > a, li[data-off]) { display: grid; align-items: center; grid-template-columns: 3.75rem var(--icon) minmax(0, 1fr); gap: 0.5rem 1rem; border-top: 1px solid var(--ok-line-strong); padding-block: 0.625rem; }
+.ok-agent-now :is(li > a, li[data-off]) { display: grid; align-items: center; grid-template-columns: 3.75rem var(--icon) minmax(0, 1fr); gap: 0.5rem 1rem; border-top: 1px solid var(--ok-line); padding-block: 0.625rem; }
 .ok-agent-now time { font: 600 1rem / 1.4 var(--ok-font-num); letter-spacing: -0.03em; }
 .ok-agent-now .ok-btn { grid-column: 3; justify-self: start; }
 .ok-work .ok-agent-now :is(.ok-logo, .ok-face) { --s: var(--icon); }
-.ok-profile-lead > a[data-part] { border-top: 1px solid var(--ok-line-strong); padding-top: 0.875rem; }
+.ok-profile-lead > a[data-part] { border-top: 1px solid var(--ok-line); padding-top: 0.875rem; }
 .ok-profile-lead ul + a[data-part] { margin-top: -1.375rem; }
 .ok-profile-lead > a[data-part] b { text-decoration: underline 2px var(--ok-accent); text-underline-offset: 0.25rem; margin-bottom: 0.25rem; }
 .ok-profile-agent > :is(.ok-block-of, .ok-problem, .ok-more-of, .ok-quiet, .ok-note) { margin: 1rem var(--pad); }
 .ok-profile-agent > .ok-quiet { color: var(--ok-fg-2); font-size: 0.9375rem; }
 .ok-profile-sign { display: inline-grid; place-items: center; width: var(--icon); height: var(--icon); background: var(--ok-accent); color: var(--ok-on-accent); }
+[data-ok-mode="dark"] .ok-profile-sign { background: var(--ok-surface-2); color: var(--ok-accent); }
 .ok-work .ok-profile-sign .ok-ic { width: 70%; height: 70%; stroke-width: 1.8; }
 
 /* One pair of groups per connection. Keep room for the label and the group button when the last permission changes. */
@@ -97,7 +99,7 @@
 .ok-grant-app { --icon: 2.75rem; display: grid; grid-template-columns: var(--icon) minmax(0,1fr); gap: 1.125rem; break-inside: avoid; border-top: 1px solid var(--ok-line); padding-block: 0.5625rem; }
 .ok-grant-app > .ok-profile-sign { margin-top: 0.25rem; }
 .ok-grant-app p { padding-top: 0.875rem; line-height: 1.3; }
-.ok-grant { display: flex; width: 100%; min-height: 3.25rem; text-align: start; gap: 1.25rem; align-items: center; padding: 0.375rem 0; line-height: 1.3; color: var(--ok-fg-2); }
+.ok-grant { border: 0; background: none; font: inherit; cursor: pointer; display: flex; width: 100%; min-height: 3.25rem; text-align: start; gap: 1.25rem; align-items: center; padding: 0.375rem 0; line-height: 1.3; color: var(--ok-fg-2); }
 .ok-grant b { color: var(--ok-fg); font-weight: 600; }
 .ok-grant:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
 .ok-grant small { min-height: 1.32em; margin-top: 0.125rem; }
@@ -113,7 +115,7 @@
 .ok-cut { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: center; justify-content: space-between; margin-top: 1.375rem; }
 .ok-cut p { flex: 1 1 17.5rem; max-width: 30em; }
 .ok-cut > div { display: flex; gap: 0.625rem; flex-wrap: wrap; }
-.ok-cut[data-asking] { padding: 1.25rem 1.5rem; background: var(--ok-soft); box-shadow: inset 4px 0 var(--ok-accent); font-weight: 660; }
+.ok-cut[data-asking] { padding: 1.25rem 1.5rem; background: var(--ok-surface-2); box-shadow: inset 4px 0 var(--ok-accent); font-weight: 660; }
 .ok-profile[data-held] > :is(.ok-profile-agent, .ok-panel) { padding-bottom: 11rem; }
 
 /* Clients, programs and the origins of the permissions. */
@@ -155,6 +157,11 @@
 
 @media (min-width: 64rem) and (max-height: 51.875rem) {
   .ok-profile-me { --photo: 10.625rem; }
+}
+@media (min-width: 64rem) and (max-width: 85rem) {
+  .ok-work { --my-left: min(17.75rem, 28vw); --my-right: min(21rem, 33vw); }
+  .ok-profile { --pad: 1.75rem; }
+  .ok-profile-access { padding-inline: 1.375rem; }
 }
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
   .ok-work { --my-left: clamp(25rem, 13vw, 28.75rem); --my-right: min(29.4vw, 63.125rem); }
@@ -216,7 +223,7 @@
 }
 
 /* Which program they use, then the steps for that program alone. */
-.ok-profile-lead[data-new] { --mark: clamp(5.25rem, 14cqi, 8.25rem); align-content: start; gap: 1.5rem 2rem; }
+.ok-profile-lead[data-new] { min-height: var(--full); --mark: clamp(5.25rem, 14cqi, 8.25rem); align-content: start; gap: 1.5rem 2rem; }
 .ok-work .ok-profile-lead[data-new] h2 { --size: clamp(2rem, 5.6cqi, 5.25rem); }
 .ok-connect, .ok-connect-steps { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 1.25rem; width: 100%; }
 .ok-connect-there { display: none; font-weight: 680; }
@@ -235,12 +242,14 @@
 .ok-window u + u { margin: 0.4375rem 58% 0 0.75rem; }
 .ok-window b { position: absolute; inset: auto 0.625rem 0.5625rem; height: 1.25rem; border: 1.5px solid var(--ok-fg-3); }
 .ok-window b::before { content: ""; position: absolute; left: 0.375rem; top: 0.1875rem; bottom: 0.1875rem; width: 2px; background: var(--ok-accent); }
-[data-window=terminal] .ok-window { background: #0b0b0f; }
-.ok-window code { display: block; padding: 0.75rem; font: 600 0.9375rem / 1.3 var(--ok-font-num); color: #e9ebef; }
-.ok-window code::after { content: ""; display: inline-block; width: 0.5rem; height: 1rem; margin-left: 0.3125rem; vertical-align: -0.1875rem; background: #19e3f0; }
+[data-window=terminal] .ok-window { background: var(--ok-fg); }
+.ok-window code { display: block; padding: 0.75rem; font: 600 0.9375rem / 1.3 var(--ok-font-num); color: var(--ok-surface); }
+[data-ok-mode="dark"] [data-window=terminal] .ok-window { background: var(--ok-bg); }
+[data-ok-mode="dark"] .ok-window code { color: var(--ok-fg); }
+.ok-window code::after { content: ""; display: inline-block; width: 0.5rem; height: 1rem; margin-left: 0.3125rem; vertical-align: -0.1875rem; background: var(--ok-accent); }
 .ok-connect-steps { padding-top: 1.25rem; border-top: 1px solid var(--ok-line-strong); outline: none; scroll-margin-top: var(--top); }
 .ok-connect-steps .ok-secret { grid-template-columns: minmax(0,1fr) auto; align-items: center; width: 100%; }
-.ok-connect-steps ol { grid-template-columns: repeat(auto-fit,minmax(min(10.625rem,100%),1fr)); gap: 1rem; padding-left: 0; list-style: none; counter-reset: gesture; }
+.ok-connect-steps ol { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(10.625rem,100%),1fr)); gap: 1rem; padding-left: 0; list-style: none; counter-reset: gesture; }
 .ok-connect-steps li { display: grid; grid-template-columns: auto minmax(0,1fr); column-gap: 0.75rem; align-items: start; line-height: 1.3; counter-increment: gesture; }
 .ok-connect-steps li::before { content: counter(gesture); grid-row: 1 / 3; font: 800 2.75rem / 0.95 var(--ok-font); letter-spacing: -0.05em; }
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
@@ -259,7 +268,7 @@
   .ok-window code { font-size: 1.5rem; padding: 1.375rem 1.25rem; }
 }
 @media (max-width: 51.25rem) {
-  .ok-profile-lead[data-new] { --mark: 4.5rem; }
+  .ok-profile-lead[data-new] { min-height: 0; --mark: 4.5rem; }
   .ok-connect-there { display: block; }
   .ok-program-choice { display: grid; grid-template-columns: minmax(0,1fr); gap: 0.625rem; }
   .ok-program-choice > li { grid-template: auto 1fr / 7rem minmax(0,1fr); column-gap: 1rem; padding: 0.875rem; }
