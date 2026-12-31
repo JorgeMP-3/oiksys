@@ -7,6 +7,8 @@ import { OWN } from "./providers.mjs";
 
 export const DAY = 86400_000, YEAR = 365 * DAY, RECORD = 400 * DAY;
 const NONCE = 12, TAG = 16;
+/** The names of the files of keys: the id of a connection, and the same while it is being written. */
+const WRITTEN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(\.new)?$/;
 
 /**
  * @param {{ folder: string, db: import("node:sqlite").DatabaseSync, credential: string, providers: { id: string, tie: string, accepted?: boolean }[], now?: () => number }} o
@@ -136,10 +138,11 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     allowed: ({ id, accepted = false }) => { const [said] = all("SELECT yes FROM allowed WHERE provider = ?", id); return said ? said.yes === 1 : accepted; },
     decide: (provider, yes, person) => run("INSERT INTO allowed VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET yes = excluded.yes, person = excluded.person, at = excluded.at", provider, Number(yes), person, now()),
     mailboxes: () => all("SELECT * FROM mailboxes WHERE shared = 1 ORDER BY address"),
-    /** Files of no connection: a cut between a file and its row, before anybody was told that it was kept. */
+    /** Files of no connection: a cut between a file and its row, before anybody was told that it was kept. Only the ones that `write` makes: another
+     *  file here is of a later version, which keeps what a provider shows only once, and going back to this one must not lose it. */
     tidy() {
       const right = new Set(all("SELECT id FROM connections").map(({ id }) => id));
-      for (const name of readdirSync(folder)) if (!right.has(name)) rmSync(join(folder, name), { force: true });
+      for (const name of readdirSync(folder)) if (WRITTEN.test(name) && !right.has(name)) rmSync(join(folder, name), { force: true });
     },
 
     /** What may still work outside, until its owner changes it there. */
