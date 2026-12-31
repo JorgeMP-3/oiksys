@@ -2,7 +2,7 @@
 
 Marta asks her agent «¿Qué han dicho hoy en el canal de Obrador Lumbre?» and it answers, with her own account of the program where the company talks. She says «Contesta que el cartel está mañana», reads the channel and the words in Inicio, says yes, and the message is there once.
 
-**State** Being built since 31 December 2026. What is written here is what the three pieces agree on: the door, the screens and the invented program. It has not been used with a real program: [what nobody knows yet](#9-what-nobody-knows-yet).
+**State** Built on 31 December 2026, and used whole in an invented company with Canales, an invented program, a browser and a real Claude Code. It has not been used with a real program: [what nobody knows yet](#9-what-nobody-knows-yet).
 
 | Piece | What it does | Where |
 |---|---|---|
@@ -47,7 +47,7 @@ The agent never speaks with the MCP of the program, and never reads what that MC
 | `actions` | From 1 to 12, with the exact name that the program gives them. `words` is what whoever administers reads, and `writes` whether it changes something. **An action that is not here cannot be called,** whatever is accepted |
 | `steps` | From 1 to 6 sentences for whoever registers OikSys in the program |
 
-It needs `acceso.por_cliente: false`, the action `leer`, a menu entry, and one permission more for each kind of writing.
+It needs `acceso.por_cliente: false`, the action `leer`, a menu entry, and one permission more for each kind of writing. As with any change that an agent prepares, its person also needs the one of writing through the connector (`mcp · editar`).
 
 **The operations** are the ones of any application, in `agent_operations`, with one field more, `mcp`, that says how it is done.
 
@@ -246,7 +246,7 @@ The switch for everybody is the one that there is: `agent_program.<application>`
 |---|---|---|
 | `off` | Nobody has turned it on | `{on: true, print}` |
 | `on` | It goes through | `{on: false}` |
-| `changed` | It was on and it is not the same any more. **Closed for everybody.** `before` is what was accepted, and `now` what there is | `{on: true, print}`, or `{on: false}` to leave it off |
+| `changed` | It was on and it is not the same any more. **Closed for everybody.** `before` is what was accepted, and `now` what there is. With `back: true` the program changed it and has put it back as it was accepted, so both are the same. What it said meanwhile is not kept | `{on: true, print}`, or `{on: false}` to leave it off |
 | `missing` | It was seen, and the last list did not have it. `now` is null | `{on: false}` |
 | `unseen` | Nobody has connected an account yet, so nobody knows how it is. `now` is null | Nothing |
 
