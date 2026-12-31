@@ -120,9 +120,10 @@ Then each person opens `/<path>/_key/` and presses «Conectar»:
 
 So a return that somebody else began, that was begun in another browser, or that is opened twice, gives nothing. A return with an error, or without a `code`, says that nothing was connected.
 
-- **Each person connects their own.** An account that somebody else of OikSys has connected is `account_taken`. Nobody connects one for another person, and neither does whoever administers.
+- **Each person connects their own.** An account that somebody else of OikSys has connected is `account_taken`. Nobody connects one for another person, and neither does whoever administers. If the card says where the account comes (`account`) and the answer does not have it, it is `refused`: two people could have the same one.
+- **If OikSys is registered again meanwhile,** the return is `sign_in_over`, and a key that was being renewed is not kept. With another `client_id` nobody is connected any more.
 - **The keys are in the way out,** in `/var/lib/oiksys-keys/<application>`, that no copy takes, with AES-256-GCM. Each file is tied to the accepted addresses, the connection and the person. They are in no answer, log, database or page, and neither the portal nor an agent ever has them.
-- A key that ends is renewed when it is needed, one request at a time for each person, and the new one is on the disk before it is used. If the program refuses to renew it, it is `reconnect`, and it is not insisted on.
+- A key that ends is renewed when it is needed, one request at a time for each person, and the new one is on the disk before it is used. The renewal has 8 seconds of its own: if the question that needed it gives up before, the new key is kept all the same. If the program refuses to renew it, it is `reconnect`, and it is not insisted on.
 - A connection lasts one year. It ends before if its person disconnects it, loses the permission, leaves, or has all their agents ended.
 - Disconnecting erases the key here. The page says where it is taken away there too.
 
@@ -139,7 +140,7 @@ The way out asks the program for its list of actions in every operation, before 
 | Is not in the list of this person | It is not called now. It does not close for the others: their account may not have it |
 | Was never accepted | It is not called |
 
-All of an operation is looked at before its first call. If one of its actions is closed, the agent gets `action_closed`, and nothing is read or prepared.
+All of an operation is looked at before its first call, and what is accepted here **again before each one:** an action that is turned off, or that closes, while the one before is done is not called. If one of its actions is closed, the agent gets `action_closed`, and nothing is read or prepared.
 
 An action begins turned off. The first list is seen when somebody connects their account, so whoever administers connects theirs first.
 
@@ -192,7 +193,7 @@ It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part,
 | How it ends | `outcome` | `reason` |
 |---|---|---|
 | It is there | `done` | null |
-| It did not leave | `none` | `reconnect`, `not_connected`, `action_closed`, `changed` (the place is called another way or is not theirs any more), `program_off`, `access`, `try_later`, `unavailable` |
+| It did not leave | `none` | `reconnect`, `not_connected`, `action_closed`, `changed` (the place is called another way or is not theirs any more), `program_off`, `access`, `try_later`, `unavailable`, `refused` (the way out says that it is not good any more, and the portal does not find why) |
 | **Nobody knows** | `unknown` | `interrupted` |
 
 - It did not leave when it stopped before that line on the disk, or when the program did not let the request in: HTTP 401, 403 or 429. **Any other thing is that nobody knows:** a cut, a slow answer, a 500, an action that says that it failed, any JSON-RPC error, or an answer that does not say what a good one says. The official SDK answers -32602 also after running the action, when what it gives back is not as it had said.
@@ -212,6 +213,8 @@ An update that changes how an operation is done starts it again without anybody'
 ## 8. Addresses
 
 Those of `_key` have the pass `clave:<application>`, [as in the other ways out](oiksys-way-out-v1.md#8-addresses-of-the-key): no agent or tool has one. The portal has checked the session, and in a change the `Origin` and the `X-CSRF-Token`. Whoever has not `<application> · leer` gets 403, also if they administer.
+
+The return address has a code in it. The gateway of the application writes no log (`logging: none` in `application.yaml`), and the one of the door takes every address out of its own.
 
 | Address | Who | What |
 |---|---|---|
