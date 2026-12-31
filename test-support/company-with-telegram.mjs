@@ -1,6 +1,6 @@
 // A company just installed that also has Telegram (deploy/telegram): the real portal and the real way out of the bot, with an invented Telegram, and between
 // them what the gateway of the standalone server does.
-import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -50,7 +50,7 @@ export async function companyWithTelegram(t, options = {}) {
     const services = parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read", "apps:propose"] }, [APP]: { token_sha256: tokenHash(credential), apps: [APP] } }));
     // `between.do`: what happens just before the portal asks the way out for something.
     const inside = async (url, given) => { if (!url.startsWith("http://gateway-telegram:8080/")) return wire.fetch(url, given); await between.do?.(url, given); return fetch(own + url.slice("http://gateway-telegram:8080".length), given); };
-    const company = await start({ ...more, now, serve, fetchImpl: inside, config: { agents: AGENTS, proposalHold: hold, ...more.config, identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
+    const company = await start({ ...more, now, serve, fetchImpl: inside, config: { agents: AGENTS, proposalHold: hold, accountsGateway: { notices: true, send: async (order) => (order === "invitar" ? { subject: randomUUID() } : { ok: true }) }, ...more.config, identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
     /** What the connector asks for an agent. */
     const post = async (address, one, input) => {
       const response = await fetch(portal + address, { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" }, body: JSON.stringify({ person_id: one.person_id, agents_generation: one.agents_generation, connection_id: one.id, program: one.program, ...input }) });

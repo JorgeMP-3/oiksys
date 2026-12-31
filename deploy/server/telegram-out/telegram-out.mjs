@@ -26,7 +26,7 @@ const newCode = () => { let bits = BigInt("0x" + randomBytes(5).toString("hex"))
 const codeIn = (text) => { const found = typeof text === "string" && text.length <= 200 && /^\s*(?:\/start(?:@\w+)?\s+)?([a-z0-9]{4})[- ]?([a-z0-9]{4})\s*$/i.exec(text); return found ? (found[1] + found[2]).toUpperCase().replace(/[OIL]/g, (one) => MEANT[one]) : null; };
 /** A name from outside, in one line and only with what is seen. */
 function named(value, most) {
-  const clean = String(value ?? "").toWellFormed().replace(/[\p{C}\p{Z}\s]+/gu, " ").replace(/[\p{Default_Ignorable_Code_Point}\u2800]/gu, "").trim();
+  const clean = String(value ?? "").toWellFormed().replace(/[\p{Default_Ignorable_Code_Point}\u2800]/gu, "").replace(/[\p{C}\p{Z}\s]+/gu, " ").trim();
   return clean ? [...clean].slice(0, most).join("") : null;
 }
 

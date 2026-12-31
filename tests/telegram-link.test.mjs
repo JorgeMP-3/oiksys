@@ -96,9 +96,9 @@ test("A person links theirs with a code that is good once, and the bot says of w
 
 test("After five wrong codes from one conversation its codes are not looked at for ten minutes", { timeout: 60_000 }, async (t_) => {
   let at = Date.now();
-  const company = await start({ now: () => at }), { member, permit, phone, register } = company;
+  const company = await start({ now: () => at }), { owner, member, permit, phone, register } = company;
   t_.after(company.close);
-  await permit([member.id, "telegram", "leer"]);
+  await permit([owner.id, "telegram", "leer"], [member.id, "telegram", "leer"]);
   await register();
   for (let n = 0; n < 5; n++) phone.write(40, "/start AAAAAAA" + n);
   await soon();

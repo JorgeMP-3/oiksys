@@ -9,6 +9,8 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 const start = await companyWithTelegram({ after }), shots = process.env.OIKSYS_SHOTS, WINDOWS = [[3440, 1409], [1440, 900], [1280, 720]];
 if (shots) await mkdir(shots, { recursive: true });
 const NOTICES = "/api/bff/v1/work-notices";
+/** What was on the screen when it failed, with the other pictures. */
+const seen = (use) => async (tools) => { try { await use(tools); } catch (error) { if (shots) await tools.page.screenshot({ path: `${shots}/failed.png` }).catch(() => {}); throw error; } };
 
 for (const { name, launch, context, wide } of browsers().filter((one) => one.name.startsWith("chromium"))) {
   test("the bot is put, a Telegram is linked and a message is sent on " + name, { skip: !launch, timeout: 160_000 }, async (t) => {
@@ -29,16 +31,16 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
     };
     const key = phone.newBot();
 
-    await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page, api }) => {
+    await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, seen(async ({ page, api }) => {
       await page.goto(address + "/next/perfil/");
       const row = page.locator(".ok-telegram"), group = page.getByRole("group", { name: "Tus avisos" }), chosen = (label) => group.getByRole("button", { name: label, pressed: true }).waitFor();
       await row.getByText("La empresa aún no tiene su bot.").waitFor();
       await chosen("Por correo");
       assert.equal(await row.getByRole("link").count(), 0, "putting it is of whoever administers");
       await shoot(page, "profile-no-bot");
-    });
+    }));
 
-    await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=dueno", ready: "body" }, async ({ page }) => {
+    await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=dueno", ready: "body" }, seen(async ({ page }) => {
       await page.goto(address + "/equipo/?ver=ajustes&abre=programs");
       const see = page.getByRole("link", { name: "Ver el bot" });
       await see.waitFor();
@@ -57,9 +59,9 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       assert.equal(await page.locator("input").evaluateAll((all) => all.map((one) => one.value).join("")), "");
       assert.equal(await main.getByRole("link", { name: "Abrir el bot en Telegram" }).getAttribute("href"), "https://t.example.test/AlamedaAvisosBot");
       await shoot(page, "bot-on");
-    });
+    }));
 
-    await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page, api }) => {
+    await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, seen(async ({ page, api }) => {
       await page.goto(address + "/next/perfil/");
       const row = page.locator(".ok-telegram"), group = page.getByRole("group", { name: "Tus avisos" }), chosen = (label) => group.getByRole("button", { name: label, pressed: true }).waitFor(), press = (label) => row.getByRole("button", { name: label, exact: true }).press("Enter");
       await row.getByText("Sin enlazar.").waitFor();
@@ -96,13 +98,13 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       phone.write(2, (await code()).toLowerCase(), "Mateo");
       await row.getByText("Mateo", { exact: true }).waitFor();
       phone.blocked.add(1);
-    });
+    }));
     phone.blocked.clear();
 
     const mine = await agentOf(owner), before = phone.to(2).length;
     const { status, body } = await prepare(mine, "Mateo", "El cartel está listo");
     assert.equal(status, 200, JSON.stringify(body));
-    await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async ({ page }) => {
+    await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, seen(async ({ page }) => {
       const panel = page.locator(".ok-panel.is-changes"), field = panel.getByRole("textbox", { name: "Tu mensaje" }), button = (label) => panel.getByRole("button", { name: label, exact: true });
       const row = page.locator('[data-key^="changes:"] .ok-row-main').first();
       await row.waitFor();
@@ -123,6 +125,6 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       await panel.getByText(wide ? "Enviado a Mateo Lino por Telegram." : /^No sabemos si salió\. No se volverá a enviar\. Pregunta a Mateo Lino si lo tiene\./).waitFor({ timeout: 30_000 });
       assert.deepEqual(phone.to(2).slice(before), ["Lucía Roble te escribe:\n\nEl cartel está listo. Pasa a verlo"]);
       await shoot(page, wide ? "message-sent" : "message-unknown");
-    });
+    }));
   });
 }
