@@ -21,7 +21,7 @@ export function programOf(body) {
   return { program: body.program, seen: moment(body.seen_at), others: Number.isSafeInteger(body.others) && body.others >= 0 ? body.others : null, actions: body.actions.map((one) => {
     const { name, words: says, writes, state } = one ?? {}, there = ["off", "on", "changed"].includes(state);
     if (!words(name) || !words(says) || typeof writes !== "boolean" || !STATES.includes(state) || there && !words(one.print)) throw new Error("schema");
-    return { name, words: says, writes, state, print: there ? one.print : null, since: moment(one.accepted_at), now: there ? saidOf(one.now) : null, before: state === "changed" ? saidOf(one.before) : null };
+    return { name, words: says, writes, state, print: there ? one.print : null, since: moment(one.accepted_at), now: there ? saidOf(one.now) : null, before: state === "changed" ? saidOf(one.before) : null, back: state === "changed" && one.back === true };
   }) };
 }
 

@@ -20,6 +20,7 @@ export default {
   asks: "Pide", nothing: "No pide nada", none: "Sin explicación", needed: "obligatorio", free: "opcional", type: (type) => TYPES[type] ?? type,
   deep: "La explicación es la misma. Cambia el detalle de lo que pide:",
   hidden: "Lo que cambia no se puede enseñar aquí: es un carácter que no se ve o está más allá de lo que cabe. Si no sabes a qué se debe, déjala desactivada.",
+  back: (program) => `${program} la cambió y después la dejó como estaba cuando se aceptó. Sigue cerrada hasta que alguien la active.`,
   others: (n, program) => (n === 1 ? `${program} tiene otra acción más. OikSys no la usa, y ningún agente puede.` : `${program} tiene otras ${n} acciones. OikSys no las usa, y ningún agente puede.`),
   // In the list of settings, where only the programs that are off were said.
   changed: (names) => `Hay acciones que han cambiado en ${list(names)}`,

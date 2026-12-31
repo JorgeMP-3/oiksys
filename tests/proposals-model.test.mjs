@@ -53,9 +53,12 @@ const talk = (text, own = {}, more = {}) => waiting({ operation: "canales.say@1"
 
 test("a message for a program of outside says where it goes, and what others wrote there is only a name", () => {
   const [row] = rowsOf(talk("Hola"));
-  assert.deepEqual([row.title, row.context, row.label, row.client], ["Mensaje para «Obrador Lumbre»", "Canales", "Mensaje preparado", null]);
+  assert.deepEqual([row.title, row.context, row.label, row.client], ["Mensaje para «Obrador Lumbre»", "«Hola» · Canales", "Mensaje preparado", null]);
   const [strange] = rowsOf(talk("Hola", { account: null, where: "Lum\u202ebre» · Enviado «", program: "Otro" }, {}));
-  assert.deepEqual([strange.title, strange.context, strange.list.parts[0].message.account], ["Mensaje para «Lum bre' · Enviado '»", "Otro", null]);
+  assert.deepEqual([strange.title, strange.context, strange.list.parts[0].message.account], ["Mensaje para «Lum bre' · Enviado '»", "«Hola» · Otro", null]);
+  // Many for the same place are told apart by their words, and one that did not leave says it before them.
+  const ends = (state, outcome) => rowsOf({ ...talk("El cartel de Reyes está mañana a las diez,\nen la puerta de la tienda", {}, { state, made: 0, outcome, reason: null }), ...begun, state: "ended", seen: undefined })[0].context, words = "«El cartel de Reyes está mañana a las diez, en…» · Canales";
+  assert.deepEqual([ends("done", ["done"]), ends("stopped", ["none"]), ends("stopped", ["unknown"]), ends("stopped", null)], [words, "Sin enviar · " + words, "No se sabe si salió · " + words, "No se sabe si salió · " + words]);
   for (const wrong of [talk("Hola", { where: "" }), talk("Hola", { account: undefined }), talk("Hola", { everybody: undefined }), talk("Hola", { everybody: [""] }), talk(null), talk("Hola", {}, { client: { id: "a", name: "Benimar" } }),
     talk("Hola", {}, { things: 2, items: [item("a"), item("b")] })]) assert.throws(() => changeRows({ proposals: [wrong] }), { message: "proposals_invalid" });
   const { message } = row.list.parts[0];

@@ -35,7 +35,7 @@ export function programsPanel({ admin, moment }) {
     const how = state === "on" && one.since ? P.since(day(one.since)) : typeof P.states[state] === "function" ? P.states[state](program) : P.states[state];
     return html`<li data-action=${one.name} data-state=${state}><span><b tabindex="-1">${one.words}</b><small><span>${P.writes[writes]}</span><span ?data-late=${state === "changed"}>${how}</span></small></span>
       ${state === "off" ? html`<span class="adm-do">${does(P.on, true)}</span>` : state === "on" || state === "missing" && one.since ? html`<span class="adm-do">${does(P.off, false)}</span>` : nothing}
-      ${state === "changed" ? html`<div class="adm-change">${compared(one, program)}<div class="ok-known-do">${does(P.accept, true)}${does(P.leave, false)}</div></div>`
+      ${state === "changed" ? html`<div class="adm-change">${one.back ? html`<p class="ok-note">${P.back(program)}</p>${said(one.now)}` : compared(one, program)}<div class="ok-known-do">${does(one.back ? P.on : P.accept, true)}${does(P.leave, false)}</div></div>`
         : one.now ? html`<details class="ok-more-of"><summary>${P.says(program)}</summary>${said(one.now)}</details>` : nothing}
       ${wrong}</li>`;
   }
