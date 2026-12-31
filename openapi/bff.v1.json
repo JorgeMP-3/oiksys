@@ -5740,6 +5740,15 @@
                             "type": "string"
                           },
                           "group": { "type": "string", "description": "agent_programs for company switches" },
+                          "proposals": { "type": "boolean", "description": "Whether a configured action can prepare changes" },
+                          "stopped": {
+                            "type": "object",
+                            "required": ["by", "at"],
+                            "properties": {
+                              "by": { "type": "string" },
+                              "at": { "type": "integer", "description": "Unix milliseconds" }
+                            }
+                          },
                           "actions": { "type": "string", "description": "Only for a program with an MCP of its own: where its actions are read and accepted (oiksys.outside-mcp.v1)" },
                           "bot": { "type": "string", "description": "Only for a program with a bot of the company: the page where its key is put (oiksys.telegram.v1)" },
                           "value": {}
@@ -7224,7 +7233,11 @@
                     "programs": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "type": "object",
+                        "properties": {
+                          "responsible": { "type": "string" },
+                          "responsible_id": { "type": "string", "format": "uuid" }
+                        }
                       }
                     },
                     "departures": {
@@ -7464,6 +7477,11 @@
                   },
                   "responsible": {
                     "type": "string"
+                  },
+                  "responsible_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "On save, an active team member whose display name matches responsible. Omit for a free-text assignment."
                   },
                   "person": {
                     "type": "string"

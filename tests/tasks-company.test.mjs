@@ -662,6 +662,10 @@ test("company switches apply to every connection, spare the portal and never rev
   const choices = async () => (await member.api("/api/bff/v1/agents")).body.agents.find(one => one.id === mine.id).reads;
   const original = await choices();
   await switchProgram(owner, false);
+  const stopped = (await owner.api(settingsPath)).body.settings.find(one => one.key === "agent_program." + APP);
+  assert.equal(stopped.stopped.by, owner.id);
+  assert.ok(Number.isSafeInteger(stopped.stopped.at));
+  assert.equal(stopped.proposals, true);
   assert.deepEqual(await choices(), original.map(row => row.id === MINE ? { ...row, disabled: "Plane" } : row));
   assert.equal((await owner.api(settingsPath, "PUT", body)).status, 409);
   const before = (await db.query("SELECT count(*) AS n FROM oiksys_app_reads"))[0].n;
