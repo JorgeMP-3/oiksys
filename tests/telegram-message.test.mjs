@@ -55,7 +55,7 @@ test("A name of nobody, of two, of a guest and of who has not linked theirs get 
 
 test("What moves between the message and the yes, or in the six seconds, stops it, and it says why", { timeout: 120_000 }, async (t) => {
   const company = await writing(t, { hold: 700 }), { one, approve, ended, said, member, owner, link, permit, db, phone, register } = company;
-  const settings = "/api/admin/settings/agent_program.telegram", program = async (on) => { const { version } = (await owner.api("/api/admin/settings")).body.settings.find(({ key }) => key === "agent_program.telegram"); assert.equal((await owner.api(settings, "PUT", { value: on, version })).status, 200); };
+  const config = "/api/admin/config", program = async (on) => { const { version } = (await owner.api(config)).body; assert.equal((await owner.api(config, "PUT", { version, values: { "agent_program.telegram": on } })).status, 200); };
   /** Says yes, does something inside the seconds, and gives how it ended. */
   const during = async (work, text) => { const row = await one("Mateo", text); assert.equal((await approve(row)).status, 200); await work(); const { state, reason, outcome } = await ended(row.id); return [state, reason, outcome[0]]; };
   assert.deepEqual(await during(() => member.api(ME, "DELETE"), "uno"), ["stopped", "not_linked", "none"]);

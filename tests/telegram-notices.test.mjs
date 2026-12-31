@@ -1,5 +1,5 @@
-// A notice in Telegram (docs/contracts/oiksys-telegram-v1.md, section 4). First the portal, with a way out that answers what the test says, and then the way out
-// itself, with the pass that the portal signs and an invented Telegram.
+// A notice in Telegram (docs/contracts/oiksys-telegram-v1.md, section 4): the portal, with a way out that answers what the test says. The way out itself is in
+// tests/telegram-way-out.test.mjs.
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import test from "node:test";
@@ -12,7 +12,7 @@ process.env.OIKSYS_INSTALLATION_DIR = dir;
 const { company } = await import("../test-support/context-company.mjs"), { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs");
 
 const [ASKER, READER, OTHER] = Array.from({ length: 3 }, () => randomUUID()), names = { [ASKER]: "Lucía Roble", [READER]: "Mateo Lino", [OTHER]: "Pilar Costa" };
-const MINE = "/api/bff/v1/work-notices", ALL = "/api/bff/v1/requests", NOTICE = "http://gateway-telegram:8080/internal/notice", PROGRAM = "agent_program.telegram";
+const MINE = "/api/bff/v1/work-notices", ALL = "/api/bff/v1/requests", NOTICE = "http://gateway-telegram:8080/internal/notice", PROGRAM = "agent_program.telegram", CONFIG = "/api/admin/config";
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { telegram: ["team"] } });
 
@@ -35,7 +35,7 @@ async function agency(t) {
   const permit = (id, on = true) => db.run(`INSERT INTO permisos_persona VALUES ($1,'telegram','leer',$2,$3,0) ON CONFLICT (user_id, app, action) DO UPDATE SET clients=excluded.clients`, [id, on ? '"*"' : "[]", ASKER]);
   const ask = async () => { const id = randomUUID(), { status, body } = await as(ASKER, "PUT", ALL + "/" + id, { client_id: client, area: "member", question: "¿Sale el jueves?", about: null }); assert.equal(status, 200, JSON.stringify(body)); return id; };
   const drain = async (minutes = 10) => { clock.now += minutes * 60_000; await sender.drain(); };
-  const program = async (on) => { const { value, version } = (await as(ASKER, "GET", "/api/admin/settings")).body.settings.find((one) => one.key === PROGRAM), said = await as(ASKER, "PUT", "/api/admin/settings/" + PROGRAM, { value: on, version }); assert.equal(said.status, 200, JSON.stringify(said.body) + value); };
+  const program = async (on) => { const { version } = (await as(ASKER, "GET", CONFIG)).body, said = await as(ASKER, "PUT", CONFIG, { version, values: { [PROGRAM]: on } }); assert.equal(said.status, 200, JSON.stringify(said.body)); };
   return { ...f, letters, notices, way, verify, permit, ask, drain, program, sender, address: READER.slice(0, 8) + "@alameda.test" };
 }
 

@@ -3,7 +3,7 @@
 import { repeated } from "../way-out/way-out.mjs";
 
 export const KEY = /^(\d{5,20}):([A-Za-z0-9_-]{20,64})$/;
-// With one of these, and its own JSON saying that it is not done, Telegram did nothing. Its words and the number inside may change, and are not looked at.
+// With one of these, and its own JSON saying that it is not done, Telegram did nothing. A 409, only when it is asked for what has come: somebody else is asking. Its words and the number inside may change, and are not looked at.
 const REFUSED = [400, 401, 403, 404, 429], MOST = 4 * 1024 * 1024;
 
 async function textOf(response) {
@@ -29,7 +29,7 @@ export function bot({ outside, key, fetchImpl = fetch }) {
       // In what people write to the bot the key means nothing, and nothing of it is kept.
       if (method !== "getUpdates" && says(key, text)) return null;
       if (response.status === 200 && said?.ok === true && said.result !== undefined) return { result: said.result };
-      if (REFUSED.includes(response.status) && said?.ok === false) { const after = said.parameters?.retry_after; return { refused: response.status, after: Number.isSafeInteger(after) && after > 0 ? after : null }; }
+      if ((REFUSED.includes(response.status) || response.status === 409 && method === "getUpdates") && said?.ok === false) { const after = said.parameters?.retry_after; return { refused: response.status, after: Number.isSafeInteger(after) && after > 0 ? after : null }; }
     } catch { await response?.body?.cancel().catch(() => {}); }
     return null;
   };

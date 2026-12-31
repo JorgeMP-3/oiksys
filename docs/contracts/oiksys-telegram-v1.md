@@ -152,7 +152,7 @@ Those of `_key` have the pass `clave:telegram`, [as in the other ways out](oiksy
 | `DELETE …/registration` | The same | Takes it out |
 | `POST http://gateway-telegram:8080/internal/notice` | Only the portal | Section 4 |
 
-`GET /api/admin/settings` gives `bot: "/telegram/_key/"` with the switch of this program, so that «Programas para agentes» leads there.
+`GET /api/admin/config` gives `bot: "/telegram/_key/"` with the switch of this program, so that «Programas para agentes» leads there.
 
 ## 9. What it does not protect from
 
