@@ -95,7 +95,9 @@ export class RequestStore {
   }
   /** Everybody that there is, or whoever has the role of an area, with the owners. */
   async known(tx, area = null) {
-    const rows = await tx.query(area === null ? "SELECT user_id FROM identities UNION SELECT user_id FROM role_assignments" : "SELECT user_id FROM role_assignments WHERE role=$1", area === null ? [] : [area]);
+    // Whoever is only prepared does not know that they are here: nothing waits for them until they are invited.
+    const rows = await tx.query(`SELECT k.user_id FROM (${area === null ? "SELECT user_id FROM identities UNION SELECT user_id FROM role_assignments" : "SELECT user_id FROM role_assignments WHERE role=$1"}) k
+      WHERE NOT EXISTS (SELECT 1 FROM invitations v WHERE v.user_id=k.user_id AND v.state='prepared')`, area === null ? [] : [area]);
     return [...rows.map(row => row.user_id), ...this.permissions.roles.owners];
   }
   /** The mark of what `among` depends on: how many changes of permissions, roles and people there are, and the revision of the clients. How many, and not

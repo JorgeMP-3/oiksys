@@ -19,7 +19,8 @@ and never sends anything nor approves.
 ## What an area is
 
 An area is a role of the installation, except `client`. The people of an area are the active ones of the team whose role is
-that one now. Somebody without a role belongs to none: they may ask, and not answer.
+that one now. Somebody without a role belongs to none: they may ask, and not answer. Whoever is only
+[`prepared`](oiksys-invitaciones-v1.md#invitations) does not count: nobody has told them yet that they are here.
 
 **An area can answer** about a client if, without counting whoever asks, somebody in it may confirm for that client and
 somebody in it may write. It may be the same person, for as long as [the context](oiksys-context-v1.md#who-may) lets people

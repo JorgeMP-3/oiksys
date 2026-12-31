@@ -185,9 +185,10 @@ export class Proposals {
     return new Map(named.flatMap(({ id, project, does }) => (now.has(id) && now.get(id).project === project && (reading || now.get(id).does || !does) ? [[id, now.get(id)]] : [])));
   }
 
-  /** Everybody who can be named: who is of the company now, each with the name that is seen here. */
+  /** Everybody who can be named: who is of the company now, each with the name that is seen here. Whoever is only prepared is not yet, and does not make the name of another one doubtful. */
   #everybody = tx => tx.query(`SELECT u.id, COALESCE(NULLIF(i.name, ''), p.name) AS name FROM oiksys_users u
-    LEFT JOIN identities i ON i.user_id=u.id LEFT JOIN identities p ON p.user_id=u.plane_user_id WHERE u.status='active'`);
+    LEFT JOIN identities i ON i.user_id=u.id LEFT JOIN identities p ON p.user_id=u.plane_user_id
+    WHERE u.status='active' AND NOT EXISTS (SELECT 1 FROM invitations v WHERE v.user_id=u.id AND v.state='prepared')`);
   /** Whether somebody of the team reaches this client in the program now, with the same project. It looks at everything each time, so that how long it takes does not say where it ended. */
   async #reaches(tx, person, op, { id, project }) {
     const who = await this.permissions.person(person, tx), sees = await this.permissions.check(person, "clientes", "leer", id, tx);
