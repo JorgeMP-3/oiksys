@@ -21,7 +21,10 @@ names do not count. A cell that is empty is «nothing», never a zero.
 
 - **What a spreadsheet writes is accepted as it comes:** semicolons, commas or tabs, with or without quotes, and in UTF-8 or in
   the letters of Windows. Nobody has to know which. Up to 1 MB and 1,000 rows each.
-- `Clientes` names a client by its exact name, one that is already there or one of the list of clients that comes with it.
+- `Clientes` names a client by its exact name. **If that name is in the list of clients that comes with it, that line says which client
+  it is,** by its project of Plane if it has one, also when another client of OikSys has the same name. If that client is archived, or
+  is not linked with that project, the line of the person is refused. A name that is in no line is the client of OikSys with that
+  name, and the plan says so. If it looks like a line that is another client, it is refused.
 - **A role that administers does not come out of a list,** whatever it is called: `Equipo` is refused too if the company
   has made it one. Administración gives the rest.
 - `todos` is every client, also the ones that come later. Empty is what the role gives, which in a new company is none.
