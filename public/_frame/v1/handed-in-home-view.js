@@ -12,7 +12,7 @@ const t = T.turn, quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 export function handedView({ handed, timeZone, close }) {
   const when = (iso) => momentOf(iso, Date.now(), timeZone);
   let front = null, form = null;
-  const shell = (row, content) => html`<article class="ok-panel is-request" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
+  const shell = (row, content) => html`<article class="ok-panel is-request" data-of=${row.id} aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
     <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
     <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>${content}</article>`;
 
