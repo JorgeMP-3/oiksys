@@ -7245,152 +7245,131 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "schema_version": {
-                          "const": "oiksys.departures.v1"
-                        },
-                        "version": {
-                          "type": "integer"
-                        },
-                        "programs": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "responsible": { "type": "string" },
-                              "responsible_id": { "type": "string", "format": "uuid" }
-                            }
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.departures.v1"
+                    },
+                    "leaving": {
+                      "type": "array",
+                      "description": "Only with `leaving`",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "kind", "name", "personalKey"]
+                      }
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "programs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "responsible": { "type": "string" },
+                          "responsible_id": { "type": "string", "format": "uuid" }
+                        }
+                      }
+                    },
+                    "departures": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "person",
+                          "client",
+                          "name",
+                          "manage",
+                          "checked",
+                          "failed"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "person": {
+                            "type": "string"
+                          },
+                          "client": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "manage": {
+                            "type": ["string", "null"],
+                            "description": "Original project URL, null without Tareas access"
+                          },
+                          "previous": { "const": true, "description": "The original project is no longer linked" },
+                          "checked": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "failed": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
                           }
-                        },
-                        "departures": {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          }
-                        },
-                        "projects": {
-                          "type": "array",
-                          "items": {
+                        }
+                      }
+                    },
+                    "confirmedProjects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "person",
+                          "client",
+                          "name",
+                          "manage",
+                          "checked",
+                          "failed",
+                          "finished"
+                        ],
+                        "properties": {
+                          "finished": {
                             "type": "object",
                             "required": [
                               "id",
-                              "person",
-                              "client",
                               "name",
-                              "manage",
-                              "checked",
-                              "failed"
+                              "at"
                             ],
                             "properties": {
                               "id": {
                                 "type": "string"
                               },
-                              "person": {
-                                "type": "string"
-                              },
-                              "client": {
-                                "type": "string"
-                              },
                               "name": {
-                                "type": "string"
-                              },
-                              "manage": {
-                                "type": ["string", "null"],
-                                "description": "Original project URL, null without Tareas access"
-                              },
-                              "previous": { "const": true, "description": "The original project is no longer linked" },
-                              "checked": {
                                 "type": [
-                                  "integer",
+                                  "string",
                                   "null"
                                 ]
                               },
-                              "failed": {
-                                "type": [
-                                  "integer",
-                                  "null"
-                                ]
-                              }
-                            }
-                          }
-                        },
-                        "confirmedProjects": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "required": [
-                              "id",
-                              "person",
-                              "client",
-                              "name",
-                              "manage",
-                              "checked",
-                              "failed",
-                              "finished"
-                            ],
-                            "properties": {
-                              "finished": {
-                                "type": "object",
-                                "required": [
-                                  "id",
-                                  "name",
-                                  "at"
-                                ],
-                                "properties": {
-                                  "id": {
-                                    "type": "string"
-                                  },
-                                  "name": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "at": {
-                                    "type": "integer"
-                                  }
-                                }
+                              "at": {
+                                "type": "integer"
                               }
                             }
                           }
                         }
-                      },
-                      "required": [
-                        "schema_version",
-                        "version",
-                        "programs",
-                        "departures",
-                        "projects",
-                        "confirmedProjects"
-                      ]
+                      }
+                    }
+                  },
+                  "oneOf": [
+                    {
+                      "required": ["schema_version", "version", "programs", "departures", "projects", "confirmedProjects"]
                     },
                     {
-                      "type": "object",
-                      "description": "With `leaving`",
-                      "properties": {
-                        "schema_version": {
-                          "const": "oiksys.departures.v1"
-                        },
-                        "leaving": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "required": [
-                              "id",
-                              "kind",
-                              "name",
-                              "personalKey"
-                            ]
-                          }
-                        }
-                      },
-                      "required": [
-                        "schema_version",
-                        "leaving"
-                      ]
+                      "required": ["schema_version", "leaving"]
                     }
                   ]
                 }
