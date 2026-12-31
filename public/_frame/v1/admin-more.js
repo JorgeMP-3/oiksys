@@ -10,7 +10,7 @@ import { button, problemLine } from "./work-controls.js";
 import { githubPanel } from "./admin-github-view.js";
 import { programsPanel } from "./admin-programs-view.js";
 import P from "./es-admin-programs.js";
-import { agentsPanel } from "./admin-agents.js";
+import { agentsPanel, orderedPrograms, programCard } from "./admin-agents.js";
 
 const s = A.settings;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`, moment = (at) => longMoment(new Date(at).toISOString());
@@ -31,15 +31,23 @@ export function moreOf({ admin, name, roleName, leads }) {
   const summary = (topic) => topic.off ? A.teamTools.now[topic.off.state] : topic.id === "programs" ? [A.programsOff(topic.settings.filter(one => !one.value).map(one => one.label)), ...(changedIn(topic.settings).length ? [P.changed(changedIn(topic.settings))] : [])].join(". ") : (topic.settings.length && A.settingNow[topic.id] ? A.settingNow[topic.id][topic.id === "jev" ? topic.settings.filter((one) => one.value).length : Number(topic.settings[0].value)] : topic.settings.length ? value(topic.settings[0]) : s[topic.id][2] ?? s[topic.id][1].replace(/^([^.]*)\.$/, "$1"));
   const topics = (row, entries = admin.topics()) => html`<ul class="ok-rows">${repeat(entries, (one) => one.id, (one) => row(one, html`<b>${s[one.id][0]}</b><span class="ok-client-next">${summary(one)}</span>`))}</ul>`;
 
-  function settingForm(topic) {
+  function settingForm(topic, mark) {
     const key = `${topic.id} ${state().config.version}`, { form } = state(), set = (id, next) => { draft = { ...draft, [id]: next }; if (id === "jev.imagenes" && !next) draft["jev.fotogramas"] = false; form?.quiet ? admin.closeForm() : admin.filter(state().filter); };
     if (draftOf !== key) { draftOf = key; draft = {}; }
     const now = (one) => draft[one.key] ?? one.value, values = settingChanges(topic.settings, draft), ready = Object.keys(values).length > 0, fixed = topic.id === "admins" && !admin.me.owner;
-    const save = (event) => { event.preventDefault(); if (!ready) return; admin.ask("config", { values, topic: topic.id, quiet: true }); admin.save(); };
-    return html`<form class="ok-fill" @submit=${save}>${topic.settings.map((one) => (one.type === "roles" ? html`<fieldset><legend>${A.views.roles}</legend>${one.options.map((option) => html`<label class="ok-pick"><input type="checkbox" .checked=${now(one).includes(option.value)} ?disabled=${fixed} @change=${(event) => set(one.key, event.target.checked ? [...now(one), option.value] : now(one).filter((id) => id !== option.value))}><span>${option.label}</span></label>`)}</fieldset>`
-      : html`<label class="ok-pick"><input type="checkbox" .checked=${now(one)} ?disabled=${one.key === "jev.fotogramas" && !now(topic.settings.find((other) => other.key === "jev.imagenes"))} @change=${(event) => set(one.key, event.target.checked)}><span>${A.settingNames[one.key]?.[0] ?? one.label}${A.settingNames[one.key]?.[1] ? html`<small>${A.settingNames[one.key][1]}</small>` : nothing}</span></label>`))}
+    const save = (event) => { event.preventDefault(); if (!ready || form?.saving || event.submitter?.disabled) return; admin.ask("config", { values, topic: topic.id, quiet: true }); admin.save(); };
+    // A saved link to the bulk editor keeps its one Save for all changes. The card still says what is live.
+    const all = topic.id === "programs";
+    const choices = all ? html`<div class="adm-program-grid">${orderedPrograms(topic.settings).map(one => programCard(one, mark, state().people, html`
+      <label class="adm-role-toggle">
+        <input type="checkbox" class="ok-sr" aria-label=${P.allowIn(one.label)} .checked=${now(one)} ?disabled=${form?.saving || !state().config.can_edit} @change=${event => set(one.key, event.target.checked)}>
+        <b>${P.allow}</b><i aria-hidden="true"></i>
+      </label>`))}</div>` : topic.settings.map((one) => (one.type === "roles" ? html`<fieldset><legend>${A.views.roles}</legend>${one.options.map((option) => html`<label class="ok-pick"><input type="checkbox" .checked=${now(one).includes(option.value)} ?disabled=${fixed} @change=${(event) => set(one.key, event.target.checked ? [...now(one), option.value] : now(one).filter((id) => id !== option.value))}><span>${option.label}</span></label>`)}</fieldset>`
+      : html`<label class="ok-pick"><input type="checkbox" .checked=${now(one)} ?disabled=${one.key === "jev.fotogramas" && !now(topic.settings.find((other) => other.key === "jev.imagenes"))} @change=${(event) => set(one.key, event.target.checked)}><span>${A.settingNames[one.key]?.[0] ?? one.label}${A.settingNames[one.key]?.[1] ? html`<small>${A.settingNames[one.key][1]}</small>` : nothing}</span></label>`));
+    return html`<form class=${all ? "adm-program-settings" : "ok-fill"} @submit=${save}>
+      ${choices}
       ${form?.quiet && form.problem ? problemLine(problemWords(form.problem), form.problem.kind === "down" ? html`<button type="button" @click=${admin.save}>${T.retry}</button>` : form.problem.kind === "unknown" ? html`<button type="button" @click=${admin.check}>${A.check}</button>` : nothing) : nothing}
-      ${fixed ? html`<p class="ok-note">${A.only.setting(admin.owners())}</p>` : html`<div class="adm-save">${button({ label: A.save, type: "submit", variant: "primary", disabled: !ready || form?.saving })}</div>`}</form>`;
+      ${fixed ? html`<p class="ok-note">${A.only.setting(admin.owners())}</p>` : html`<div class="adm-save">${all && ready ? html`<span role="status">${P.pending}</span>` : nothing}${button({ label: A.save, type: "submit", variant: "primary", disabled: !ready || form?.saving })}</div>`}</form>`;
   }
   function jev() {
     const own = state().jev, j = A.jev;
@@ -79,6 +87,6 @@ export function moreOf({ admin, name, roleName, leads }) {
     const { people, has } = state(), all = people.filter((one) => one.guest);
     return html`<section class="ok-block-of"><header><h3>${A.guests.who}</h3></header>${all.length ? html`<ul class="ok-todos">${all.map((one) => html`<li><span><b>${name(one)}</b></span></li>`)}</ul>` : has.guests === "ready" ? quiet(A.guests.none) : problemLine(A.guests.down, html`<button type="button" @click=${admin.start}>${T.retry}</button>`)}</section>`;
   }
-  const topic = (one, { panel }) => panel({ title: s[one.id][0], body: html`<p class="ok-panel-text">${s[one.id][1]}${one.id === "guests" && !admin.local ? ` ${s.guestsPlane}` : ""}</p>${one.settings.length ? settingForm(one) : nothing}${{ jev, tokens, adoption, guests, github, connected, teamTools, programs }[one.id]?.(one) ?? nothing}` });
+  const topic = (one, { panel, mark }) => panel({ title: s[one.id][0], body: html`<p class="ok-panel-text">${s[one.id][1]}${one.id === "guests" && !admin.local ? ` ${s.guestsPlane}` : ""}</p>${one.settings.length ? settingForm(one, mark) : nothing}${{ jev, tokens, adoption, guests, github, connected, teamTools, programs }[one.id]?.(one) ?? nothing}` });
   return { topics, topic, programs };
 }

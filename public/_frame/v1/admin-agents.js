@@ -25,6 +25,25 @@ export function agentsPanel({ admin, leads, moment }) {
   };
 }
 
+// Keep the installed applications first, then the portal's own functions. A stop never moves the button.
+export function orderedPrograms(settings) {
+  const portal = one => ["agent_program.oiksys", "agent_program.oiksys-home"].includes(one.key);
+  return [...settings].sort((a, b) => Number(portal(a)) - Number(portal(b)));
+}
+
+export function programCard(setting, mark, people, control) {
+  const { label, key, stopped, value: on } = setting, id = key.slice("agent_program.".length);
+  const person = stopped && people.find(one => one.id === stopped.by);
+  const operation = Object.hasOwn(P.operations, id) ? P.operations[id] : P.grants;
+  return html`<section class="adm-program-card" data-switch=${id} ?data-off=${!on}>
+    <header>${mark(id, label)}<div><h3>${label}</h3><p>${operation}</p>
+      ${on ? nothing : html`<p><strong>${P.programOff}</strong>
+        ${!stopped ? nothing : html` · ${person?.mine ? P.mineStop(longMoment(stopped.at)) : person?.name ? P.stoppedBy(person.name, longMoment(stopped.at)) : P.stoppedAt(longMoment(stopped.at))}`}</p>`}
+    </div></header>
+    ${control}
+  </section>`;
+}
+
 export function agentPrograms({ admin, looks, leads, mark, settings, more, row, controls, lacks }) {
   const state = admin.state;
   const portrait = one => agentFace(looks.person(one.person), "l");
@@ -60,22 +79,13 @@ export function agentPrograms({ admin, looks, leads, mark, settings, more, row, 
     </ul>`;
   }
   function card(setting) {
-    const { label, key, stopped, value: on } = setting, id = key.slice("agent_program.".length);
-    const person = stopped && state().people.find(one => one.id === stopped.by);
-    const operation = Object.hasOwn(P.operations, id) ? P.operations[id] : P.grants;
-    return html`<section class="adm-program-card" data-switch=${id} ?data-off=${!on}>
-      <header>${mark(id, label)}<div><h3>${label}</h3><p>${operation}</p>
-        ${on ? nothing : html`<p><strong>${P.programOff}</strong>
-          ${!stopped ? nothing : html` · ${person?.mine ? P.mineStop(longMoment(stopped.at)) : person?.name ? P.stoppedBy(person.name, longMoment(stopped.at)) : P.stoppedAt(longMoment(stopped.at))}`}</p>`}
-      </div></header>
+    const { label, value: on } = setting;
+    return programCard(setting, mark, state().people, html`
       ${controls.change("programs", setting, !on, on ? P.stop(label) : P.resume(label))}
-      ${more.programs({ settings: [setting], compact: true })}
-    </section>`;
+      ${more.programs({ settings: [setting], compact: true })}`);
   }
   return () => {
-    // Keep the installed applications first, then the portal's own functions. A stop never moves the button.
-    const portal = one => ["agent_program.oiksys", "agent_program.oiksys-home"].includes(one.key);
-    const all = settings().sort((a, b) => Number(portal(a)) - Number(portal(b))), off = all.filter(one => !one.value).map(one => one.label);
+    const all = orderedPrograms(settings()), off = all.filter(one => !one.value).map(one => one.label);
     return html`${rail()}<div class="adm-main">${lacks()}
       <h2>${!state().config ? P.unknownConfig : off.length ? P.stopped(P.neither(off)) : all.length ? P.allowed(all.length, A.list(all.map(one => one.label))) : P.none}</h2>
       ${all.length ? effects(all.some(one => one.proposals === true)) : nothing}
