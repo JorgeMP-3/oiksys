@@ -1630,13 +1630,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           }
           if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
           const params = url.searchParams;
-          if ([...params.keys()].some(k => !["q", "fuentes"].includes(k)) || params.getAll("q").length !== 1 || params.getAll("fuentes").length > 1) throw new OAuthError(400, "invalid_request");
-          const query = params.get("q").trim();
+          if ([...params.keys()].some(k => !["q", "pregunta", "fuentes"].includes(k)) || params.getAll("q").length !== 1 || ["pregunta", "fuentes"].some(k => params.getAll(k).length > 1)) throw new OAuthError(400, "invalid_request");
+          const query = params.get("q").trim(), question = params.get("pregunta")?.trim();
           const selected = params.has("fuentes") ? params.get("fuentes").split(",") : SEARCH_SOURCES;
-          if (query.length < 2 || query.length > 100 || !selected.length || new Set(selected).size !== selected.length || selected.some(s => !SEARCH_SOURCES.includes(s))) throw new OAuthError(400, "invalid_request");
+          if ([query, question ?? query].some(text => text.length < 2 || text.length > 100) || !selected.length || new Set(selected).size !== selected.length || selected.some(s => !SEARCH_SOURCES.includes(s))) throw new OAuthError(400, "invalid_request");
           const adapters = searchAdapters({permissions, context, tools: publishedTools, toolPermission}).filter(a => selected.includes(a.fuente));
           res.setHeader("Cache-Control", "private, no-store");
-          return json(res, 200, await search(adapters, {identity, session, query}, config.searchWaits?.source, () => permissions.mark(identity.id)));
+          return json(res, 200, await search(adapters, {identity, session, query, question}, config.searchWaits?.source, () => permissions.mark(identity.id)));
         }
         if (path === "/api/capacidades/v1") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");

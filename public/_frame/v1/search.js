@@ -220,7 +220,7 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     if (word) { shown = null; eager = false; list.setAttribute("aria-busy", "true"); if (!options.length) say(t.searching); }
     own?.ask?.(text);
     try {
-      const response = await ask(searchUrl(text), { signal: mine.signal });
+      const response = await ask(searchUrl(text, word && query), { signal: mine.signal });
       // A newer key or a closed layer took this request back: its answer is not shown.
       if (flight !== mine) return;
       // Too many searches at once (429) is not a failure to show: the results on screen stay and the query is

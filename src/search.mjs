@@ -7,7 +7,7 @@ import { photosOf } from './photos.mjs';
 import { UNSEEN } from './characters.mjs';
 import { clientPageOf } from '../public/_frame/v1/client-id.js';
 import PAGES from '../public/_frame/v1/pages.js';
-import { fold, formsOf, has, orderOf, wordsOf, writtenOf } from '../public/_frame/v1/search-words.js';
+import { fold, formsOf, has, orderOf, shareOf, wordsOf, writtenOf } from '../public/_frame/v1/search-words.js';
 
 export const SEARCH_LIMIT = 10;
 export const SEARCH_TIMEOUT_MS = 1000;
@@ -20,8 +20,8 @@ const numberIn = query => /^[\d\s+().\/\p{Pd}\p{Cf}]+$/u.test(query) && digitsOf
 /** The same telephone, or a part of it, with the prefix of the country (three digits at most) in one of the two, in both or in none. */
 const sameNumber = (asked, kept) => kept.includes(asked) || (kept.length > 6 && asked.length - kept.length <= 3 && asked.endsWith(kept));
 const matches = (words, text) => words.length > 0 && words.every(word => has(text, word));
-// What is called so goes before what only says it: of many, those are the ones that are left. `said`: all that is looked at of each one.
-const inOrder = (query, all, said) => { const order = orderOf(read(query)); return all.map(one => ({one, by:order(fold(one.name), fold(said(one)))})).sort((a, b) => b.by - a.by).map(({one}) => one); };
+// What is called so goes before what only says it, and with the whole `question`, what has more of it: of many, those are the ones that are left. `said`: all that is looked at of each one.
+const inOrder = ({query, question}, all, said) => { const order = question ? shareOf(read(question)) : orderOf(read(query)); return all.map(one => ({one, by:order(fold(one.name), fold(said(one)))})).sort((a, b) => b.by - a.by).map(({one}) => one); };
 const sentences = new Intl.Segmenter('es', {granularity:'sentence'});
 const letters = new Intl.Segmenter('es', {granularity:'grapheme'});
 
@@ -31,9 +31,9 @@ const letters = new Intl.Segmenter('es', {granularity:'grapheme'});
 const variants = { a:'áÁ', e:'éÉ', i:'íÍ', o:'óÓ', u:'úÚüÜ', n:'ñÑ' };
 const other = String.raw`[^\u0001-\u007f\u00a0-\u00bf\u2002-\u206f\u20a0-\u20cf\U0001f000-\U0001faff${Object.values(variants).join('')}]`;
 const literal = c => variants[c] ? `[${c}${variants[c]}]` : '\\U' + c.codePointAt(0).toString(16).padStart(8, '0');
-function candidates(words) {
-  return words.toSorted((a, b) => b.length - a.length).slice(0, 2).map(word => [other, ...formsOf(word).map(form => Array.from(form, literal).join(''))].join('|'));
-}
+const patternOf = word => formsOf(word).map(form => Array.from(form, literal).join('')).join('|');
+const longest = words => words.toSorted((a, b) => b.length - a.length).slice(0, 2);
+const candidates = words => words.map(word => `${other}|${patternOf(word)}`);
 
 // Positions in the original text, including accents written as a separate character.
 function passage(text, offset, length) {
@@ -58,12 +58,17 @@ function placeOf(text, word) {
   return [at, form.length + (/^e?s(?![\p{L}\p{N}])/u.exec(text.slice(at + form.length, at + form.length + 3))?.[0].length ?? 0)];
 }
 
-function answer(row, words, previous) {
+/**
+ * All of `words` in one version of a text, or some of them in the name of its client and in the text one of `asked` that the name does not have: whoever only
+ * names a client does not get all that is known of it.
+ */
+function answer(row, words, asked, previous) {
   const {id, client_id: client, name} = row;
   const [version, title, text] = previous ? [row.k_version, row.k_title, row.k_body] : [row.version, row.title, row.body];
-  const body = fold(text), heading = fold(title);
-  if (!matches(words, heading + ' ' + body)) return null;
-  const word = words.find(one => !has(heading, one)) ?? words.find(one => has(body, one));
+  const body = fold(text), heading = fold(title), own = heading + ' ' + body, called = fold(name), says = asked.filter(one => !has(called, one) && has(own, one));
+  if (!matches(words, own) && !(says.length && matches(words, called + ' ' + own))) return null;
+  // What is marked says something of the client, and not its name, if there is anything else.
+  const word = [...says, ...asked].find(one => !has(heading, one) && has(body, one)) ?? asked.find(one => has(body, one));
   const {excerpt, start, end} = passage(text, ...(word ? placeOf(body, word) : [0, 0]));
   const url = clientPageOf(client, PAGES.clients, {id, version});
   if (!url) return null;
@@ -71,16 +76,16 @@ function answer(row, words, previous) {
     url:word ? `${url}&desde=${start}&hasta=${end}` : url};
 }
 
-async function answers(context, identity, query, deadline, texts) {
-  const words = wordsOf(read(query));
+async function answers(context, {identity, query, question, texts}, deadline) {
+  const words = wordsOf(read(query)), asked = question ? [...new Set([...words, ...wordsOf(read(question))])] : words;
   if (identity.is_guest !== false || !words.length) return [];
   const results = [];
-  await context.searchable(identity.id, candidates(words), deadline, row => {
+  await context.searchable(identity.id, {all:candidates(longest(words)), some:candidates(asked), first:(question ? asked : longest(writtenOf(read(query)))).map(patternOf)}, deadline, row => {
     // All the words in one version. Prefer today's words when both match, and count the text only once.
-    const found = answer(row, words, false) ?? (row.k_body && answer(row, words, true));
+    const found = answer(row, words, asked, false) ?? (row.k_body && answer(row, words, asked, true));
     if (found) results.push(found);
     return results.length > SEARCH_LIMIT;
-  }, texts, candidates(writtenOf(read(query))));
+  }, texts);
   return results;
 }
 
@@ -109,7 +114,7 @@ export async function visibleClients(permissions, personId) {
 }
 
 /**
- * What each source asks for: `{ identity, session, query }`. For the agent of a person, also what that person had when the search began, so that nothing given
+ * What each source asks for: `{ identity, session, query }`, and `question`, what was written whole when `query` is only a word of it. For the agent of a person, also what that person had when the search began, so that nothing given
  * and taken away meanwhile is found: `only`, the clients that it may find among theirs, `texts`, the ones whose texts it may read, and `usable`, the tools.
  * A contact comes then with its `version`, for the record of what was given.
  * And `named`: with it, of a client only its name is looked at and said.
@@ -123,7 +128,7 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
       const {identity, query, named} = asking, words = wordsOf(read(query)), clients = await theirs(asking, tx), cards = await cardsOf(tx, clients);
       const ads = SERVICES.plane ? await withAds(permissions, identity.id, tx) : new Set();
       const said = client => (named ? '' : cards.get(client.id)?.line ?? ''), whole = client => client.name + ' ' + said(client);
-      return inOrder(query, clients.filter(c => matches(words, fold(whole(c)))), whole).map(c =>
+      return inOrder(asking, clients.filter(c => matches(words, fold(whole(c)))), whole).map(c =>
         ({tipo:'cliente', id:c.id, titulo:c.name, ...(said(c) ? {contexto:said(c)} : {}), cliente:ofClient(c.id, c.name, cards.get(c.id)),
           url:`${ads.has(c.id) ? '/anuncios/' : '/next/clientes/'}?cliente=${encodeURIComponent(c.id)}`}));
     })},
@@ -133,7 +138,7 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
       const clients = new Map((await theirs(asking, tx)).map(client => [client.id, client]));
       const rows = await tx.query('SELECT id, version, client_id, name, role, phone, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY lower(name), id', [[...clients.keys()]]);
       const said = ({client_id, name, role, phone, email}) => [name, role, clients.get(client_id).name, ...(number ? [] : [phone, phone?.replace(/[^0-9]/g, '')]), email].filter(Boolean).join(' ');
-      const found = inOrder(query, rows.filter(row => (number && row.phone && sameNumber(number, digitsOf(row.phone))) || matches(words, fold(said(row)))), said).slice(0, SEARCH_LIMIT + 1);
+      const found = inOrder(asking, rows.filter(row => (number && row.phone && sameNumber(number, digitsOf(row.phone))) || matches(words, fold(said(row)))), said).slice(0, SEARCH_LIMIT + 1);
       const cards = await cardsOf(tx, found.map(({client_id}) => ({id:client_id})));
       return found.map(({id, version, client_id, name, role, phone}) => ({tipo:'contacto', id, ...(only ? {version} : {}), titulo:name, ...(role ? {contexto:role} : {}), ...(phone ? {telefono:phone} : {}),
         cliente:ofClient(client_id, clients.get(client_id).name, cards.get(client_id)), url:`${PAGES.clients}?cliente=${encodeURIComponent(client_id)}&contacto=${id}`}));
@@ -148,8 +153,7 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
       }
       return results;
     }},
-    { fuente: 'respuestas', capability: null, search: ({identity, query, texts}, deadline = performance.now() + SEARCH_TIMEOUT_MS) =>
-      answers(context, identity, query, deadline, texts) },
+    { fuente: 'respuestas', capability: null, search: (asking, deadline = performance.now() + SEARCH_TIMEOUT_MS) => answers(context, asking, deadline) },
     // Whoever administers has the whole team in Administración, also who has no access any more. The rest already read who administers, wherever they lack a permission, and nobody else.
     { fuente: 'personas', capability: null, search: async asking => ofSomebody(asking) ? permissions.snapshot(async tx => {
       const {roles} = permissions, words = wordsOf(read(asking.query)), all = asking.identity.can_manage_roles === true;
