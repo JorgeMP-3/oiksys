@@ -126,7 +126,26 @@ Some programs answer with a text that is written for an agent. Slack does. Then 
 - With `quoted`, a line without the mark that is not one of the known ones makes the whole answer `unreachable`. It is the same if the program stops putting the mark.
 - With `count`, one row more or less than the program says makes the whole answer `unreachable`.
 
-A line is looked at from its end, because a name is at its beginning and what the program adds comes after it. Nothing is a regular expression, so a card cannot make the way out slow. What is not laid out like this is not read, and nobody guesses. The log of the way out says then, once, how the first twelve lines are laid out, for whoever corrects the card: `{"not_understood": "slack_read_channel", "layout": ["=== Message by xxx xxxxx (x00xxx) ==="]}`. Only the words that the card already has are left in it.
+A line is looked at from its end, because a name is at its beginning and what the program adds comes after it. Nothing is a regular expression, so a card cannot make the way out slow. What is not laid out like this is not read, and nobody guesses.
+
+A text that comes alone, and is not JSON, is in the field `text`: `"list": "text"`.
+
+### What the log says to whoever corrects the card
+
+A program may do something in another way than its card says. The log of the way out, `docker logs oiksys-app-<name>-1`, then says it in a line, once:
+
+| Line | When |
+|---|---|
+| `{"offers": ["slack_read_channel", …], "missing": []}` | The first time that somebody enters, and when it changes. The names of all the actions that the program offers to that account, and the ones of the card that are not there |
+| `{"not_understood": "slack_read_channel", "fields": ["messages"], "layout": {"messages": ["=== Message by xxx xxxxx (x00xxx) ==="]}}` | The answer is not laid out as the card says. If its text is not in the field of the card, `layout` has the ones that there are |
+| `{"not_understood": "slack_read_channel", "time": "00 xxx, 00:00"}` | The time of a row is not understood |
+| `{"not_understood": "keys", "fields": ["ok", "authed_user", "authed_user.access_token"]}` | The answer of the sign-in has the key or the account in another place |
+| `{"failed": "slack_read_channel", "status": 403, "code": -32000, "codes": ["missing_scope"], "layout": ["xxxxxxx_xxxxx: xxxx"]}` | The program says no to an action, to `initialize`, to `tools/list` or to the sign-in, `keys`. Only what there is: `codes` are the words of a closed list that were in the answer |
+| `{"not_confirmed": "slack_send_message", "fields": ["ok", "message", "message.ts"]}` | A message left, and the answer does not have the proof of the card, `sent` |
+
+**Nothing that somebody wrote is in it, nor a name of a person or a place, a key or an account.** A layout has the first twelve lines, and in them only the words that the card already has: the rest are `x` and `0`. Of the fields there are only the names. The refusal of a key that is over, a 401, is not said: it is of every day.
+
+When somebody comes back from the sign-in without the yes, the page of the program also shows the code that it gave, like `invalid_scope`, if it looks like one.
 
 ## 2. Which names it goes to
 

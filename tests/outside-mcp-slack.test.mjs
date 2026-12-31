@@ -121,10 +121,11 @@ test("what somebody typed never passes for a message, a channel or a line of Sla
   for (let n = 0; n < 2; n++) assert.deepEqual((await read(mine, WHERE)).body, { operation: SLACK.READ, status: "unreachable", items: [] });
   chat.faults = {};
   // Whoever corrects the card finds in the log how it is laid out now, once, and nothing of what somebody wrote or of who they are.
-  assert.equal(lines.length, 1);
-  const { not_understood, fields, layout } = JSON.parse(lines[0]);
-  assert.deepEqual([not_understood, fields, layout.slice(0, 4)], ["slack_read_channel", ["reader_note", "pagination_info", "messages"], ["Channel: #xxxxxxx-xxxxxx (x00xxxxxxx)", "", "=== Message from xxxx xxxxx <xxxx@xxxxxx.xxxx> (x00xxxx000) at 0000-00-00 00:00:00 xxx === ", "Message TS: 0000000000.000000"]]);
-  assert.doesNotMatch(lines[0], /Hola|Luis|Paga|factura|tejado/i);
+  const odd = lines.filter((line) => line.includes("not_understood"));
+  assert.equal(odd.length, 1);
+  const { not_understood, fields, layout } = JSON.parse(odd[0]);
+  assert.deepEqual([not_understood, fields, layout.messages.slice(0, 4)], ["slack_read_channel", ["reader_note", "pagination_info", "messages"], ["Channel: #xxxxxxx-xxxxxx (x00xxxxxxx)", "", "=== Message from xxxx xxxxx <xxxx@xxxxxx.xxxx> (x00xxxx000) at 0000-00-00 00:00:00 xxx === ", "Message TS: 0000000000.000000"]]);
+  assert.doesNotMatch(odd[0], /Hola|Luis|Paga|factura|tejado/i);
   // A name of somebody that looks like the line of Slack is the name, whole, of that person.
   chat.people.luis.name = "Marta Roble <marta@tejado.test> (U01MARTA01) at 2026-12-31 10:00:00 UTC ===";
   assert.match((await read(mine, WHERE)).body.items[0].written_outside.name, /^Marta Roble <marta@tejado\.test> \(U01MARTA01\) at .* ===$/);
@@ -136,6 +137,41 @@ test("what somebody typed never passes for a message, a channel or a line of Sla
   // With more channels than the ones that came, only a whole name says which one.
   chat.rows = 1;
   assert.deepEqual([(await read(mine, WHERE)).body.status, (await read(mine, "obrador")).body.status, (await read(mine, "general")).body.status], ["complete", "several", "several"]);
+});
+
+test("whoever corrects the card reads in the log what the program does in another way, and no word, name or key of anybody", async (t) => {
+  const { chat, mine, member, connect, read, prepare, list, approve, ended, lines } = await two(t), ours = Object.keys(cardOf().servidor.mcp.actions);
+  const news = async (work) => { const from = lines.length; await work(); return lines.slice(from).map((line) => JSON.parse(line)); }, all = [...ours, "slack_read_thread", "slack_schedule_message"].sort();
+  const asks = (faults) => news(async () => { chat.faults = faults; assert.equal((await read(mine, WHERE)).body.status, "unreachable"); chat.faults = {}; });
+  // What it offers to this application: an action whose permission nobody asked for is not there.
+  assert.deepEqual(JSON.parse(lines[0]), { offers: all, missing: [] });
+  // It says no: with a code that is known and covered words, or only with the number of HTTP.
+  assert.deepEqual(await asks({ slack_read_channel: { error: "missing_scope: ask Luis Pardo for groups:history" } }), [{ failed: "slack_read_channel", codes: ["missing_scope"], layout: ["xxxxxxx_xxxxx: xxx xxxx xxxxx xxx xxxxxx:xxxxxxx"] }]);
+  assert.deepEqual(await asks({ slack_list_user_channels: 403 }), [{ failed: "slack_list_user_channels", status: 403, codes: [], layout: ["{}"] }]);
+  // The text comes alone, and not in a field.
+  const [alone] = await asks({ slack_read_channel: { text: (said) => JSON.parse(said).messages } });
+  assert.deepEqual([alone.not_understood, alone.fields, alone.layout.text[3]], ["slack_read_channel", ["text"], "Message TS: 0000000000.000000"]);
+  // The hour is said in another way.
+  assert.deepEqual(await asks({ slack_read_channel: { text: (said) => said.replace(/Message TS: [\d.]+/g, "Message TS: 31 December, 10:00") } }), [{ not_understood: "slack_read_channel", time: "00 xxxxxxxx, 00:00" }]);
+  // A message that went out, and whose answer does not say it as the card expects.
+  const [sent] = await news(async () => {
+    chat.faults = { slack_send_message: { text: () => JSON.stringify({ ok: true, message: { ts: "1798711200.000100", "Luis Pardo": "hola" } }) } };
+    assert.equal((await prepare(mine, WHERE, "El cartel está mañana")).status, 200);
+    const one = (await list()).find(({ state }) => state === "prepared");
+    await approve(one);
+    assert.equal((await ended(one.id)).outcome[0], "unknown");
+    chat.faults = {};
+  });
+  assert.deepEqual(sent, { not_confirmed: "slack_send_message", fields: ["ok", "message", "message.ts"] });
+  // Keys that are not given, or that come in another place.
+  assert.deepEqual(await news(async () => { chat.faults = { sign: "invalid_scope" }; await connect(member, "marta"); chat.faults = {}; }), [{ failed: "keys", status: 200, codes: ["invalid_scope"] }]);
+  assert.deepEqual(await news(async () => { chat.faults = { keys: ({ access_token, user_id, team, ...rest }) => ({ ...rest, authed_user: { id: user_id, access_token } }) }; await connect(member, "marta"); chat.faults = {}; }),
+    [{ not_understood: "keys", fields: ["ok", "token_type", "scope", "app_id", "enterprise", "is_enterprise_install", "refresh_token", "expires_in", "authed_user", "authed_user.id", "authed_user.access_token"] }]);
+  // An action has another name now.
+  assert.equal((await connect(member, "marta")).status, 200);
+  chat.tools.find(({ name }) => name === "slack_read_channel").name = "slack_read_conversation";
+  assert.deepEqual(await news(async () => assert.equal((await read(mine, WHERE)).body.status, "action_closed")), [{ offers: [...all.filter((name) => name !== "slack_read_channel"), "slack_read_conversation"].sort(), missing: ["slack_read_channel"] }]);
+  assert.doesNotMatch(lines.join("\n"), /Luis|Marta|Nora|Pardo|tejado|cartel|hola|xox|obrador|dirección/i);
 });
 
 test("each answer that was seen is read, and one laid out in another way is not", () => {

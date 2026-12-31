@@ -21,6 +21,13 @@ const FILES = ["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 /** What the place that gives the keys says when it has not looked at what was asked: asking again later is of use. Some say it inside a 200. */
 const LATER = ["temporarily_unavailable", "server_error", "ratelimited", "rate_limited", "internal_error", "fatal_error", "service_unavailable", "request_timeout"];
+/** The codes with which programs say no. They are of the program and of nobody, so the log may say them. */
+const CODES = new Set(("access_denied account_inactive app_not_approved bad_client_secret bad_redirect_uri channel_not_found code_already_used code_expired ekm_access_denied feature_not_enabled free_team_not_allowed internal_error "
+  + "invalid_arguments invalid_auth invalid_client invalid_client_id invalid_code invalid_grant invalid_refresh_token invalid_request invalid_scope invalid_token is_archived method_not_supported missing_scope msg_too_long no_permission no_text not_allowed "
+  + "not_allowed_token_type not_authed not_in_channel org_login_required paid_only rate_limited ratelimited restricted_action team_access_not_granted token_expired token_revoked unauthorized_client user_is_restricted").split(" "));
+const codesIn = (text) => [...new Set(String(text ?? "").match(/[a-z]+(?:_[a-z]+)*/g))].filter((one) => CODES.has(one));
+/** The names of the fields of an answer, also inside others, and nothing of what is in them. */
+const fieldsOf = (said, before = "", deep = 3) => (said && typeof said === "object" && !Array.isArray(said) && deep ? Object.entries(said).flatMap(([name, value]) => (/^[a-zA-Z_]{1,40}$/.test(name) ? [before + name, ...fieldsOf(value, before + name + ".", deep - 1)] : [])) : []).slice(0, 40);
 const part = (text) => JSON.parse(Buffer.from(text, "base64url")), sha = (text) => createHash("sha256").update(text).digest("base64url"), day = (at) => (at ? new Date(at).toISOString() : null);
 
 // ---- What the program wrote, for whoever reads it
@@ -58,7 +65,11 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
   const resource = card.sign_in.resource === "name" ? new URL(outside).origin : outside;
   const authorize = signIn[0] + card.sign_in.authorize, exchange = signIn.at(-1) + card.sign_in.token, back = `${issuer}/${path}/_key/return`;
   const files = new Map(FILES.map(([name, type, body]) => [name === "page.html" ? "" : name, { type, body: body.replaceAll("{{application}}", application).replaceAll("{{path}}", path) }]));
-  const used = new Map(), spent = new Map(), last = new Map(), signing = new Map(), told = new Map(), hide = Buffer.from(hkdfSync("sha256", credential, Buffer.alloc(0), "oiksys.outside-mcp.v1 target", 32));
+  const used = new Map(), spent = new Map(), last = new Map(), signing = new Map(), told = new Set(), hide = Buffer.from(hkdfSync("sha256", credential, Buffer.alloc(0), "oiksys.outside-mcp.v1 target", 32));
+  /** Says in the log, once, how something came that is not as the card says. Whoever corrects the card reads it, and no word that somebody wrote is in it. */
+  function tellOnce(about) { const line = JSON.stringify(about); if (told.size < 200 && !told.has(line)) { told.add(line); tell(line); } }
+  const failed = (what, { seen }) => { if (seen && seen.status !== 401) tellOnce({ failed: what, status: seen.status, code: Number.isInteger(seen.code) ? seen.code : undefined, codes: codesIn(seen.text), layout: typeof seen.text === "string" ? layoutOf(seen.text) : null }); };
+  const telling = (what, work) => work.catch((error) => { if (error instanceof Failure) failed(what, error); throw error; });
   /** What is done with one thing goes one after another. */
   function inTurn(what, work) {
     const mine = (last.get(what) ?? Promise.resolve()).then(work, work), done = mine.catch(() => {});
@@ -162,12 +173,15 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     try {
       const response = await fetchImpl(exchange, { method: "POST", redirect: "manual", signal, headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ ...form, client_id: known.client, client_secret: secret, resource }).toString() });
-      if (response.status === 429 || response.status >= 500 || response.status >= 300 && response.status < 400 || response.status < 200) { await response.body?.cancel(); throw Error(); }
+      if (response.status === 429 || response.status >= 500 || response.status >= 300 && response.status < 400 || response.status < 200) { tellOnce({ failed: "keys", status: response.status }); await response.body?.cancel(); throw Error(); }
       said = JSON.parse(await textOf(response));
       if (LATER.includes(said?.error)) throw Error();
+      if (!response.ok || said?.error) tellOnce({ failed: "keys", status: response.status, codes: codesIn(said?.error) });
       if (!response.ok) return { refused: true };
     } catch { throw new Failure("unreachable"); }
     const { access, refresh, expires, account, name } = card.sign_in.answer, key = pick(said, access), again = refresh && pick(said, refresh), seconds = Number(expires && pick(said, expires));
+    // An answer without the key, or without whose it is, may only have them in another place.
+    if (!said?.error && (typeof key !== "string" || account && !pick(said, account))) tellOnce({ not_understood: "keys", fields: fieldsOf(said) });
     if (typeof key !== "string" || !KEY.test(key)) return { refused: true };
     const fresh = typeof again === "string" && KEY.test(again) ? again : null, has = anyOf(key, fresh, secret), called = (path) => { const one = cleaned(path && pick(said, path), 200)?.text; return one && !has(one) ? one : null; };
     return { keys: { access: key, refresh: fresh, ends: seconds > 0 ? now() + seconds * 1000 : null }, account: called(account), name: called(name) };
@@ -197,7 +211,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     const secret = keep.secretOf(keep.registration());
     const enter = async (keys) => {
       const talk = conversation({ address: outside, access: keys.access, signal, fetchImpl, has: anyOf(keys.access, keys.refresh, secret) });
-      await talk.open();
+      await telling("initialize", talk.open());
       return talk;
     };
     let keys = await accessOf(one, signal), talk;
@@ -207,24 +221,28 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       keys = await accessOf(one, signal, keys.access);
       talk = await enter(keys).catch((again) => { if (again.code === "reconnect") { keep.refused(one); keep.note(null, "refused", one.id); } throw again; });
     }
-    const found = await talk.actions();
+    const found = await telling("tools/list", talk.actions());
     look(found);
     return work((name, say) => {
       const known = keep.actions();
       if (!actions.every((one_) => found.has(one_) && known.get(one_)?.state === "on" && known.get(one_).accepted.print === found.get(one_).print)) throw new Failure("action_closed", { undone: true });
-      return talk.call(name, say);
+      return telling(name, talk.call(name, say));
     }, found);
   }
   /** Keeps what the program says of its actions. What changed closes for everybody. */
-  function look(found) { for (const name of keep.saw(found, names)) keep.note(null, "action_changed", name); }
+  function look(found) {
+    for (const name of keep.saw(found, names)) keep.note(null, "action_changed", name);
+    tellOnce({ offers: [...found.keys()].filter((name) => /^[\w.-]{1,80}$/.test(name)).sort().slice(0, 60), missing: names.filter((name) => !found.has(name)) });
+  }
   /** The rows of an answer, and whether the program says that it has more. They are in a list, or in a text that the card says how to read. */
   function rowsOf(said, { action, list, prose, more }) {
     const found = pick(said, list), { rows, more: left } = prose ? readers.get(prose)(found) ?? {} : { rows: found, more: more ? Boolean(pick(said, more)) : false };
-    if (prose && !rows) {
-      const line = JSON.stringify({ not_understood: action, fields: Object.keys(said ?? {}).filter((name) => /^[a-z_]{1,40}$/.test(name)).slice(0, 12), layout: typeof found === "string" ? layoutOf(found, prose) : null });
-      if (told.get(action) !== line) { told.set(action, line); tell(line); }
+    if (!Array.isArray(rows) || !rows.every((row) => row && typeof row === "object")) {
+      // If the text is not where the card says, it may be in another field.
+      const texts = typeof found === "string" ? [[list, found]] : Object.entries(said ?? {}).filter(([name, value]) => /^[a-zA-Z_]{1,40}$/.test(name) && typeof value === "string" && value.includes("\n")).slice(0, 3);
+      tellOnce({ not_understood: action, fields: fieldsOf(said, "", 1), layout: Object.fromEntries(texts.map(([name, text]) => [name, layoutOf(text, prose)])) });
+      throw new Failure("unreachable");
     }
-    if (!Array.isArray(rows) || !rows.every((row) => row && typeof row === "object")) throw new Failure("unreachable");
     return { rows, more: left };
   }
   /** The places of this person, as the program calls them, among which `find` looks. */
@@ -266,7 +284,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
         const place = await placeOf(call, find, where), said = await call(how.action, filled(how.say, { where, id: place.id }));
         return { place, ...rowsOf(said, how) };
       }));
-      if (rows.some((row) => momentOf(pick(row, how.at)) === null)) throw new Failure("unreachable");
+      const strange = rows.find((row) => momentOf(pick(row, how.at)) === null);
+      if (strange) { tellOnce({ not_understood: how.action, time: layoutOf(pick(strange, how.at))[0] }); throw new Failure("unreachable"); }
     } catch (error) { return none(failureOf(error).code); }
     // Between what was read and whoever asked for it, everything is asked again.
     const after = await live(pass);
@@ -330,6 +349,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
         const said = await call(op.mcp.send.action, filled(op.mcp.send.say, { where: place.name, id: place.id, text: seal.text })), proof = op.mcp.send.sent && pick(said, op.mcp.send.sent);
         // An answer without an error may say inside that it was not done. It is there only if it has what the card says that a good one has.
         if (typeof proof === "number" || typeof proof === "string" && proof.trim()) keep.settled(id, "sent");
+        else tellOnce({ not_confirmed: op.mcp.send.action, fields: fieldsOf(said) });
       });
     } catch (error) {
       const known = keep.outcome(id, pass.sub);

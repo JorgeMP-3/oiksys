@@ -13,7 +13,7 @@ export default {
   until: (at, now = Date.now()) => (new Date(at) - now < MONTH ? `La conexión se acaba el ${day(at)}. Desconecta y vuelve a conectar antes.` : `La conexión dura hasta el ${day(at)}.`),
   lost: (program) => `${program} ya no deja entrar a OikSys con tu cuenta. Conéctala otra vez.`,
   allow: "La primera vez, dale permiso en Mi perfil → Tu agente.", agent: "Ir a Tu agente",
-  done: "Cuenta conectada.", not_connected: "No has terminado de entrar. No se ha conectado nada.", gone: (program) => `Desconectada. OikSys ya no tiene tu clave. Para quitarle también el permiso allí, mira los ajustes de tu cuenta de ${program}.`,
+  done: "Cuenta conectada.", not_connected: "No has terminado de entrar. No se ha conectado nada.", said: (code) => `El programa dice por qué: «${code}».`, gone: (program) => `Desconectada. OikSys ya no tiene tu clave. Para quitarle también el permiso allí, mira los ajustes de tu cuenta de ${program}.`,
   reads: { title: "Qué puede hacer tu agente", lines: (program) => [`Leer solo donde tú puedes leer en ${program}.`, "Preparar mensajes. Los lees en Inicio y solo salen si dices que sí.", "Nadie más usa tu cuenta. Tampoco quien administra.", "Tu clave se guarda cifrada. Tu agente nunca la ve."] },
   company: {
     title: (program) => `Registrar OikSys en ${program}`, back: "Cuando te pida la dirección de vuelta, copia esta:", client: "Identificador de la aplicación", secret: "Secreto de la aplicación",

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { Failure } from "./failure.mjs";
 
 export const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
-const MOST = 1024 * 1024, PAGES = 5, TOOLS = 500;
+const MOST = 1024 * 1024, PAGES = 5, TOOLS = 500, SAID = 4096;
 
 const ordered = (value) => (Array.isArray(value) ? value.map(ordered) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, ordered(value[key])])) : value);
 /** What an action is, as the program gives it: its name, its description and what it asks for. Whoever administers accepts exactly this. */
@@ -61,13 +61,18 @@ export function conversation({ address, access, signal, has = () => false, fetch
     const response = await fetchImpl(address, { method: "POST", redirect: "manual", signal, body: JSON.stringify({ jsonrpc: "2.0", ...message }), headers: {
       authorization: "Bearer " + access, "content-type": "application/json", accept: "application/json, text/event-stream",
       ...(session ? { "mcp-session-id": session } : {}), ...(version ? { "mcp-protocol-version": version } : {}) } }).catch(() => { throw new Failure("unreachable"); });
-    const stop = async (code, undone) => { await response.body?.cancel().catch(() => {}); throw new Failure(code, { undone }); };
+    // Only a refusal that nobody expects is read, for the log: the others are answered at once.
+    const stop = async (code, undone, read = false) => {
+      const text = read ? await textOf(response, SAID).catch(() => null) : null;
+      await response.body?.cancel().catch(() => {});
+      throw new Failure(code, { undone, seen: { status: response.status, text } });
+    };
     if (response.status === 401) return stop("reconnect", true);
-    if (response.status === 403) return stop("unreachable", true);
+    if (response.status === 403) return stop("unreachable", true, true);
     // Too many questions is not that nothing was done: somebody saw their message there after this answer (31 December 2026).
     if (response.status === 429) return stop("try_later", false);
     // A redirection is another address, and nobody accepted it.
-    if (!response.ok) return stop("unreachable", false);
+    if (!response.ok) return stop("unreachable", false, true);
     return response;
   }
   async function ask(method, params) {
@@ -80,7 +85,7 @@ export function conversation({ address, access, signal, has = () => false, fetch
       }
       const message = await messageOf(response, id);
       // An error is not that nothing was done: there are programs that do it, and then find that their own answer is not a good one (-32602).
-      if (message?.id !== id || message.error || !message.result || typeof message.result !== "object") throw new Failure("unreachable");
+      if (message?.id !== id || message.error || !message.result || typeof message.result !== "object") throw new Failure("unreachable", { seen: { code: message?.error?.code, text: message?.error?.message } });
       return message.result;
     } catch (error) { throw error instanceof Failure ? error : new Failure("unreachable"); } finally { await response.body?.cancel().catch(() => {}); }
   }
@@ -107,14 +112,14 @@ export function conversation({ address, access, signal, has = () => false, fetch
       }
       throw new Failure("unreachable");
     },
-    /** What an action answered: its fields, or the JSON of its only text. An action that says that it failed may have done something. */
+    /** What an action answered: its fields, or the JSON of its only text, or `text` if that is not JSON. An action that says that it failed may have done something. */
     async call(name, values) {
       const { content, structuredContent, isError } = await ask("tools/call", { name, arguments: values });
-      if (isError) throw new Failure("unreachable");
-      if (structuredContent && typeof structuredContent === "object") return given(structuredContent);
       const texts = Array.isArray(content) ? content.filter((one) => one?.type === "text") : [];
+      if (isError) throw new Failure("unreachable", { seen: { text: texts.map(({ text }) => text).join("\n") } });
+      if (structuredContent && typeof structuredContent === "object") return given(structuredContent);
       let said = null;
-      try { if (texts.length === 1) said = JSON.parse(texts[0].text); } catch { /* it is prose, that no card reads yet */ }
+      if (texts.length === 1) try { said = JSON.parse(texts[0].text); } catch { said = { text: texts[0].text }; }
       return given(said);
     },
   };

@@ -20,7 +20,7 @@ function filledIn({ fixed, blanks }, line) {
 }
 
 /** How an answer is laid out, for whoever has to correct its card, without anything that somebody wrote: only the words that the card already has are left, and the rest are x and 0. */
-export function layoutOf(text, { row, then = [], before = [], count = [], more = "", also = [] }) {
+export function layoutOf(text, { row = [], then = [], before = [], count = [], more = "", also = [] } = {}) {
   const known = new Set([...row, ...then, ...before, ...count, ...also, more].join(" ").replace(/\{[a-z]*\}/g, " ").match(/[A-Za-z]+/g));
   return String(text).slice(0, 4000).split("\n").slice(0, 12).map((line) => line.slice(0, 120).replace(/[^\x20-\x7e]/gu, "x").replace(/[A-Za-z]+/g, (word) => (known.has(word) ? word : "x".repeat(word.length))).replace(/\d/g, "0"));
 }
