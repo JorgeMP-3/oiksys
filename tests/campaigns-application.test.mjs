@@ -338,12 +338,12 @@ function passOf(person, claims = {}, key = privateKey) {
   const now = Math.floor(Date.now() / 1000), text = [{ alg: "RS256", kid: "test", typ: "oiksys.identity.v1+jwt" }, { sub: person, aud: "campaigns", iss: "test", iat: now, nbf: now, exp: now + 15, member_type: "team", authorization_version: 1, ...claims }].map(encoded).join(".");
   return text + "." + sign("RSA-SHA256", Buffer.from(text), key).toString("base64url");
 }
-/** `may`: what each one may do and with which clients. It is read on every question, and can change half way. */
+/** `may`: what each one may do and with which clients, and `agent`, in which ones the portal lets an agent look. It is read on every question, and can change half way. */
 async function serverWith(t, may, { times, free, size, late = 0 } = {}) {
   const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => { server.closeAllConnections(); server.close(); }); return "http://127.0.0.1:" + server.address().port; };
   const app = store(), portal = await listen((req, res) => {
     const { pathname, searchParams: ask } = new URL(req.url, "http://portal"), mine = may[ask.get("persona") ?? pathname.split("/").at(-1)] ?? {}, theirs = mine[ask.get("accion")] ?? [], archived = may.archived ?? [];
-    const answer = pathname === "/identity/v1/me" ? { user: { id: JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")).sub, member_type: "team" }, authorization_version: 1 }
+    const answer = pathname === "/identity/v1/me" ? { user: { id: JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")).sub, member_type: "team" }, authorization_version: 1, ...(may.agent && { clientes: may.agent.map((id) => ({ id, nivel: "read" })) }) }
       : pathname === "/permisos/v1/clientes" ? { clientes: theirs.filter((client) => !archived.includes(client)), ...(ask.has("con") && may.others) } : pathname === "/permisos/v1/comprobar" ? { permitido: theirs.includes(ask.get("cliente")) } : { permisos: { campaigns: { leer: mine.given } } };
     if (!mine.given && !theirs.length && pathname === "/permisos/v1/personas/" + outsider) answer.permisos = {};
     // One of before does not know the question, and one that is in trouble does not answer it.
@@ -526,6 +526,15 @@ test("by its addresses, only whoever uploaded a piece withdraws it, and whoever 
   // Whoever does not see that client, whoever only approves, whoever uploads for it too, and an agent of whoever uploaded it.
   assert.deepEqual([await withdraw(outsider), await withdraw(approver), await withdraw(id(7)), await withdraw(uploader, undefined, { claims: { canal: "mcp" } })], [[404, "not_found"], [403, "forbidden"], [403, "not_yours"], [403, "forbidden"]]);
   assert.equal((await call(uploader, "retirada")).status, 405);
+  // The agent of whoever uploaded it, with the pass that the portal gives it: it searches with it, and withdraws nothing, whatever it says that it is for.
+  may.agent = ["cl_bakery"];
+  const agent = (operation) => ({ claims: { canal: "agent", connection_id: id(40), operation } });
+  assert.equal((await call(uploader, "buscar?word=cartel", undefined, agent("campaigns.search@1"))).body.found.length, 1);
+  for (const operation of ["campaigns.search@1", "campaigns.withdraw@1", undefined]) {
+    assert.deepEqual(await withdraw(uploader, undefined, agent(operation)), [403, "forbidden"], operation);
+    assert.deepEqual(await withdraw(uploader, { id: id(1), n: 1 }, { ...agent(operation), at: "/api/campanas/v1/buscar?/../" }), [403, "forbidden"], operation);
+  }
+  assert.deepEqual([app.find(id(1)) !== null, app.withdrawals().length], [true, 0]);
   // Without the permission of now, neither whoever uploaded it.
   may[uploader].editar = []; assert.deepEqual(await withdraw(uploader), [403, "forbidden"]); may[uploader].editar = ["cl_bakery"];
   assert.ok(app.find(id(1)));
