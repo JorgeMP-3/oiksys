@@ -649,6 +649,9 @@ An installation that already has Tareas gets the one of a new release in this or
 
 The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me han escrito hoy?», «¿Qué me ha escrito Luis?», «Dile que sí» and «Escribe a Inés que las fotos son el viernes».
 IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Buzón needs [the door for agents](#the-door-for-agents) open.
+
+From 1.8 each person can see the [last five exchanges](contracts/oiksys-mail-v1.md#the-last-messages-with-a-client) with contacts on a client card.
+IMAP needs the special-use flag `\Sent` to find sent mail. Shared mailboxes are excluded. Grant `mail.recent@1` separately in **Mi perfil → Tu agente** to let that agent see both directions. Existing inbox grants keep their scope.
 **It has been tested with invented mail servers and never with a real account.** Without a password, see [Google](#the-mail-of-google-without-a-password) and [Microsoft 365](#the-mail-of-microsoft-365).
 
 It reads through IMAP and sends through SMTP on port 465, both with TLS from the first byte, with the address and one password of each person. This is separate from the invitation relay.

@@ -35,6 +35,7 @@ function finderOf(query, now, folds) {
   const from = String.raw`from:"([^"]*)"`, one = new RegExp(`^${from}$`), parts = left.match(/\{[^{}]*\}|from:"[^"]*"|\S+/g) ?? [];
   const checks = parts.map((part) => {
     if (part === "in:inbox") return ({ labels }) => labels.includes("INBOX");
+    if (part === "{in:inbox in:sent}") return ({ labels }) => labels.some(label => ["INBOX", "SENT"].includes(label));
     const days = /^newer_than:(\d+)d$/.exec(part);
     if (days) return ({ at }) => at >= now - days[1] * DAY;
     const all = part.startsWith("{") ? part.slice(1, -1).match(new RegExp(from, "g")) : [part];
