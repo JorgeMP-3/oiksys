@@ -24,7 +24,7 @@ test("draft warnings stay in the author's tab and use only portal words", {
     });
     return original.call(this, given);
   });
-  const draft = await ask("write", { title: "Etiquetas", purpose: "Imprimir etiquetas",
+  const draft = await ask("write", { title: "[[tool]]", purpose: "Imprimir etiquetas",
     files: { "App.tsx": "export function App(){return null}", "es.ts": "export default {}" } });
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch();
@@ -34,6 +34,7 @@ test("draft warnings stay in the author's tab and use only portal words", {
   const writes = [];
   page.on("request", r => { if (!["GET", "HEAD"].includes(r.method())) writes.push(r.method()); });
   await page.goto(f.address + new URL(draft.url).pathname);
+  assert.match(await page.title(), /\[\[tool\]\]/);
   const snapshot = async () => ({ read: await ask("read", { id: draft.id }), list: await ask("list") });
   const before = await snapshot();
   assert.equal(before.read.browser.status, "opened");

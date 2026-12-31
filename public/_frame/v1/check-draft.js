@@ -44,7 +44,9 @@
       visible = true;
       if (faint(element)) { unreadable = true; break; }
     }
-    const overflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+    // The portal clips overflow on html and body. Look inside that clip as well.
+    const viewport = document.documentElement.clientWidth;
+    const overflow = [document.documentElement, document.body, root].some(node => node && node.scrollWidth > viewport + 1);
     if (unreadable || overflow || error || !visible)
       parent.postMessage({ tipo: "oiksys.draft-warning.v1", unreadable, overflow, error: error || !visible }, origin);
   }
