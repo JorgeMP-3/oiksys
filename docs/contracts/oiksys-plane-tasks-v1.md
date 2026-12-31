@@ -159,6 +159,8 @@ title, in the state or in «tarea», or that are of a client called so. Also the
 
 - **Plane is not asked at every letter.** What was read is looked through for five minutes, by this person and with the clients that they have now, and several searches at once are one reading. So a task that was
   created or changed inside Plane can take five minutes to be found so. What is changed from OikSys is forgotten at once, as above, and opening one reads it from Plane at that moment. Inicio and the page still keep nothing for more than 30 seconds.
+- **Whoever leaves a project inside Plane, or whose key stops working there, can go on finding for those five minutes what was read before, and so can their agent:** its title, client, state and day.
+  Nothing new is read, asking does not make it longer, and opening it says no. It ends before that at the first time that Plane says so to either of them: in Inicio, in their tasks, in a search or on opening one.
 - With a project that could not be read, `incomplete: true`, and Plane rests for ten seconds before it is asked again. With none, 503.
 - Without the account or the key, or without clients, nothing is found: Inicio already says what is missing.
 - A title with nothing to see in it is «Tarea sin nombre», here and in the list.
