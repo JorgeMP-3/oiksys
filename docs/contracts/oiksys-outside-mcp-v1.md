@@ -296,6 +296,9 @@ The way out asks the program for its list of actions in every operation, before 
 
 All of an operation is looked at before its first call, and what is accepted here **again before each one:** an action that is turned off, or that closes, while the one before is done is not called. If one of its actions is closed, the agent gets `action_closed`, and nothing is read or prepared.
 
+The way out checks the accepted actions again after the last answer and portal permission check,
+before returning content or a prepared target. This cannot undo a message already sent.
+
 An action begins turned off. The first list is seen when somebody connects their account, so whoever administers connects theirs first.
 
 **Nothing that the program asks of us is done.** OikSys says that it can do nothing (`capabilities: {}`), and a request that arrives in the middle of an answer (`sampling`, `elicitation`, `roots`) gets no answer. The only things that the way out sends are `initialize`, `notifications/initialized`, `tools/list` and `tools/call`.

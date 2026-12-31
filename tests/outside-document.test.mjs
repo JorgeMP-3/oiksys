@@ -84,7 +84,7 @@ test("incomplete or ambiguous searches never reach the document", async t => {
 });
 
 test("shared documents carry a note, discarded ones stay out and identifiers must agree", async t => {
-  const { mine, read, chat } = await reading(t, start);
+  const { mine, read, chat, actions, owner } = await reading(t, start);
   const get = async () => (await read(mine, title)).body;
   const file = { id: "brief", title }, shared = { ...file, ownedByMe: false }, discarded = { ...file, trashed: true };
   const files = (...files) => { chat.faults.search_files = { result: { structuredContent: { files } } }; };
@@ -101,6 +101,12 @@ test("shared documents carry a note, discarded ones stay out and identifiers mus
   assert.equal((await get()).status, "unreachable");
   content.id = file.id;
   assert.equal((await get()).status, "complete");
+  const action = (await actions()).find(one => one.name === "read_file_content");
+  chat.before = async name => {
+    if (name === action.name) await owner.api("/api/filing/_key/actions/" + name, "PUT", { on: false, print: action.print });
+  };
+  const closed = await get();
+  assert.deepEqual([closed.status, closed.items], ["action_closed", []]);
 });
 
 test("an unidentified account is flagged until renewal and cannot take over another connection", async t => {
