@@ -672,9 +672,16 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual([await page.locator("#ok-turns").innerText(), await lead.count(), await page.getByText("Cita hoy").count()], ["No te espera nada", 0, 0]);
       await page.clock.setFixedTime(new Date("2026-12-27T23:30:00Z"));
       await enter("empleado", "/next/clientes/");
-      const beside = page.locator(".ok-client-next", { hasText: "Ensayo" });
+      const beside = page.locator(`[data-client-row="${id}"] .is-work`);
       await beside.waitFor();
-      assert.match((await beside.innerText()).replace(/\s+/g, " "), /^Cita: 0?9:10 · Ensayo hoy, la apuntó Lucía y /);
+      assert.match(await said(beside), /^Cita hoy, a las 0?9:10 · Ensayo · La apuntó Lucía$/);
+      if (wide) {
+        const visits = page.locator(".ok-directory-work a");
+        assert.match(await said(visits.first().locator("time")), /hoy\s*0?9:10/i);
+        assert.equal(await said(visits.first().locator("b")), "Ensayo");
+        assert.equal(await said(visits.first().locator("small")), "Dentro de 8 h 40 min · La apuntó Lucía");
+        assert.doesNotMatch(await said(visits.nth(1)), /La apuntó/);
+      }
     }, { timezoneId: "America/Los_Angeles" });
   });
 }
