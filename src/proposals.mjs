@@ -898,10 +898,12 @@ export async function handleList(store, { method, search, person, body }) {
 export const createListService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:propose", most: 32_768,
   routes: path => path === PREPARE && (body => (store ? store.prepare(connected(body, "operation", "input")) : hidden())) });
 /** Only the way out of the mail says that a mailbox was disconnected, with the credential of its application. */
-export const createMailGoneService = ({ store, ...door }) => agentDoor({ ...door, allows: ({ name, apps }) => keepsMail(name) && apps.includes(name), most: 4096,
-  routes: path => path === MAIL_GONE && ((body, { name }) => {
+export const createMailGoneService = ({ store, left = null, ...door }) => agentDoor({ ...door, allows: ({ name, apps }) => keepsMail(name) && apps.includes(name), most: 4096,
+  routes: path => path === MAIL_GONE && (async (body, { name }) => {
     exactly(body, ["person_id", "address", "at", ...Object.hasOwn(body, "told") ? ["told"] : []]);
     if (Object.hasOwn(body, "told") && typeof body.told !== "boolean") invalid();
     if (!text(body.person_id, 100) || !text(body.address, 254) || !Number.isSafeInteger(body.at)) invalid();
+    // What an agent left in Inicio from it goes too (left-waiting.mjs).
+    await left?.mailGone(body, name);
     return store ? store.mailGone(body, name) : { left: 0 };
   }) });

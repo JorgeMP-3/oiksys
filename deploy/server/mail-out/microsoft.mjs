@@ -104,7 +104,7 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
 
   return {
     // `names`: it writes the name of who sends by itself, and nobody here knows which one.
-    id, name, accepted, page, key: "replaced", limit: "provider", names: true, tie: [places.login, new URL(places.door).origin].join(" "), servers: [...new Set([places.login, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
+    id, name, web: "https://outlook.office.com/", accepted, page, key: "replaced", limit: "provider", names: true, tie: [places.login, new URL(places.door).origin].join(" "), servers: [...new Set([places.login, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
     /** Whether a key that has just come opens the mailbox, before it is kept. Whose it is was said by the page. `key`: the one to keep, that is already another. */
     async connect({ account, key, time, registration, may }) {
       const { key: next } = await enter({ account, key, registration, signal: until(time), may });

@@ -45,7 +45,8 @@ export default {
     waiting: "Tu página está en cola. Ya he guardado los cambios.",
     private: "Borrador privado.", invented: "Datos inventados.", as: "Probar como" },
   // Inicio, read by the agent of a person (agent-home.mjs). `became`: how it is called when it could not be read.
-  agentHome: { purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", program: "Inicio", became: "qué ha pasado con lo que prepararon tus agentes" },
+  // `leaves`: what it leaves there for its person alone (left-waiting.mjs).
+  agentHome: { purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", leaves: "Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta", program: "Inicio", became: "qué ha pasado con lo que prepararon tus agentes" },
   // What is left of a letter that had the key of the mailbox inside.
   erasedLetter: { subject: "Asunto borrado", text: "Texto borrado." },
   notFound: "No encontrado",

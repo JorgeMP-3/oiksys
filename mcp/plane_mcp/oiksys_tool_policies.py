@@ -10,14 +10,14 @@ POLICIES.update({name: ('crm', 'editar') for name in CRM_SERVICE_TOOLS})
 POLICIES.update({'list_my_changes': ('mcp', 'leer'), 'whoami': ('mcp', 'leer'),
                  'list_client_changes': ('mcp', 'leer'),
                  # The portal decides on the client, on every read. The tool looks at the area `context` of the connection.
-                 'get_client_context': ('mcp', 'leer'), 'prepare_change': ('mcp', 'editar'), 'read_app': ('mcp', 'leer'), 'list_app_reads': ('mcp', 'leer'), 'search_oiksys': ('mcp', 'leer'), 'my_home': ('mcp', 'leer'),
+                 'get_client_context': ('mcp', 'leer'), 'prepare_change': ('mcp', 'editar'), 'read_app': ('mcp', 'leer'), 'list_app_reads': ('mcp', 'leer'), 'search_oiksys': ('mcp', 'leer'), 'my_home': ('mcp', 'leer'), 'leave_in_home': ('mcp', 'leer'),
                  # The same with the requests: whoever may not ask or draft is told why, and where it is given.
                  'ask_area': ('mcp', 'leer'), 'my_requests': ('mcp', 'leer'), 'prepare_message': ('mcp', 'leer'), 'draft_answer': ('mcp', 'leer'), 'propose_client_facts': ('mcp', 'leer')})
 PAGE_TOOLS = frozenset({'list_pages', 'page_guide', 'read_page', 'write_page'})
 # No change to a company or client. The private working copy needs its own explicit connection grant.
 POLICIES.update({name: ('mcp', 'leer') for name in PAGE_TOOLS})
 # The portal decides on each call of these, and the tool tells an outage from a refusal. Every company has them.
-PORTAL_DECIDES = PAGE_TOOLS | frozenset({'prepare_change', 'list_app_reads', 'read_app', 'search_oiksys', 'my_home', 'get_client_context', 'ask_area', 'my_requests', 'prepare_message', 'draft_answer', 'propose_client_facts'})
+PORTAL_DECIDES = PAGE_TOOLS | frozenset({'prepare_change', 'list_app_reads', 'read_app', 'search_oiksys', 'my_home', 'leave_in_home', 'get_client_context', 'ask_area', 'my_requests', 'prepare_message', 'draft_answer', 'propose_client_facts'})
 
 MODULE_POLICIES = {}
 

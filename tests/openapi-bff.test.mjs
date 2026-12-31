@@ -78,6 +78,7 @@ const ROUTER_LINES = {
     'const READ = "/internal/app-reads/v1/read";': "Application read by a person’s agent: extracted by bffRoutes.",
     'const FIND = "/internal/app-reads/v1/search";': "The search of a person’s agent: extracted by bffRoutes.",
     'const LOOK = "/internal/app-reads/v1/home";': "What a person’s agent reads of Inicio: extracted by bffRoutes.",
+    'const LEAVE = "/internal/app-reads/v1/leave";': "What a person’s agent leaves in Inicio: extracted by bffRoutes.",
     'const APP = "plane-tasks", MINE = "plane-tasks.mine@1", HOME = "/api/tareas/v1/inicio";': "The installed application is the upstream."
   },
   "agents": {
@@ -122,6 +123,9 @@ const ROUTER_LINES = {
   "proposedTexts": {
     'const ALL = "/api/bff/v1/proposed-texts", ROUTE = /^\\/api\\/bff\\/v1\\/clients\\/([^/]+)\\/proposed-texts(?:\\/([^/]+)(\\/keep)?)?$/;': "What an agent proposed to be known of a client: extracted by bffRoutes.",
     'const PLACE = /^\\/internal\\/proposed-texts\\/v1\\/([a-z]+)$/;': "The same, for the agent: extracted by bffRoutes."
+  },
+  "leftWaiting": {
+    'export const LEFT_SCHEMA = "oiksys.left-waiting.v1", LEAVE = HOME + ".leave@1", LEFT = "/api/bff/v1/left-waiting";': "What an agent left in Inicio: extracted by bffRoutes."
   },
   "unsent": {
     'const OWN = "/api/bff/v1/unsent", KINDS = ["change", "send", "request", "say"], MOST = 16_000;': "What a person has written in Inicio and not sent: extracted by bffRoutes."
@@ -195,6 +199,8 @@ function bffRoutes(routers) {
   add('POST', capture(routers.appReads, /const READ = "([^"]+)"/, 'application read for an agent'));
   add('POST', capture(routers.appReads, /const FIND = "([^"]+)"/, 'search for an agent'));
   add('POST', capture(routers.appReads, /const LOOK = "([^"]+)"/, 'Inicio for an agent'));
+  add('POST', capture(routers.appReads, /const LEAVE = "([^"]+)"/, 'what an agent leaves in Inicio'));
+  for (const m of capture(routers.leftWaiting, /if \(!\[([^\]]+)\]\.includes\(method\)\)/, 'methods of what was left').matchAll(/"([A-Z]+)"/g)) add(m[1], capture(routers.leftWaiting, / LEFT = "([^"]+)"/, 'what was left in Inicio'));
   // The agents of each person: two addresses, a list in each and one that is ended.
   assert.match(server, /if \(agentsRoute\(path\)\) \{/);
   assert.match(routers.agents, /const OWN = "\/api\/bff\/v1\/agents", ADMIN = "\/api\/admin\/agents";/);
@@ -234,7 +240,7 @@ function bffRoutes(routers) {
   assert.ok(new RegExp(capture(photos, /ONE = \/(.*)\/;/, 'a photo')).test(onePhoto));
   add(capture(photos, /if \(path !== MINE\) \{\s+if \(method !== "([A-Z]+)"\)/, 'method of a photo'), onePhoto);
   for (const m of capture(photos, /if \(!\[([^\]]+)\]\.includes\(method\)\)/, 'methods of my photo').matchAll(/"([A-Z]+)"/g)) add(m[1], capture(photos, /const MINE = "([^"]+)"/, 'my photo'));
-  assert.match(server, /if \(contextRoute\(path\) \|\| requestsRoute\(path\) \|\| proposedTextsRoute\(path\) \|\| unsentRoute\(path\)\) \{/);
+  assert.match(server, /if \(contextRoute\(path\) \|\| requestsRoute\(path\) \|\| proposedTextsRoute\(path\) \|\| unsentRoute\(path\) \|\| leftRoute\(path\)\) \{/);
   const known = routers.context.match(/text === undefined \? \[([^\]]+)\] : confirming \? \[([^\]]+)\] : \[([^\]]+)\]/); assert.ok(known);
   ['', '/{id}/confirm', '/{id}'].forEach((rest, i) => { for (const m of known[i + 1].matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/clients/{client}/context' + rest); });
   for (const name of ['CHANGES', 'UNCONFIRMED']) add(capture(routers.context, /if \(path === CHANGES \|\| path === UNCONFIRMED\) return method !== "([A-Z]+)"/, 'method of ' + name), capture(routers.context, new RegExp(`${name} = "([^"]+)"`), name));
@@ -375,7 +381,7 @@ function bffRoutes(routers) {
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
   ['drafts', 'src/private-pages.mjs'], ['preview', 'src/private-preview.mjs'],
-  ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['appReads', 'src/app-reads.mjs'], ['changes', 'src/proposals.mjs'], ['handedIn', 'src/handed-in.mjs'], ['toolConnection', 'src/tool-connection.mjs'], ['invented', 'src/invented.mjs'], ['context', 'src/context.mjs'], ['clientCard', 'src/client-card.mjs'], ['myClients', 'src/my-clients.mjs'], ['photos', 'src/photos.mjs'], ['agentReads', 'src/agent-reads.mjs'], ['requests', 'src/requests.mjs'], ['unsent', 'src/unsent.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['proposedTexts', 'src/proposed-texts.mjs'], ['directorio', 'src/directory.mjs'],
+  ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['appReads', 'src/app-reads.mjs'], ['changes', 'src/proposals.mjs'], ['handedIn', 'src/handed-in.mjs'], ['toolConnection', 'src/tool-connection.mjs'], ['invented', 'src/invented.mjs'], ['context', 'src/context.mjs'], ['clientCard', 'src/client-card.mjs'], ['myClients', 'src/my-clients.mjs'], ['photos', 'src/photos.mjs'], ['agentReads', 'src/agent-reads.mjs'], ['requests', 'src/requests.mjs'], ['unsent', 'src/unsent.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['proposedTexts', 'src/proposed-texts.mjs'], ['leftWaiting', 'src/left-waiting.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
   ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
@@ -568,7 +574,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
   excluded.add('workNotices.read'); excluded.add('workNotices.choose');
   excluded.add('departures.list'); excluded.add('departures.update');
   for (const operation of ['clientCard.directory', 'clientRegistry.archived', 'clientCard.read', 'clientCard.write', 'clientCard.sharing', 'clientCard.share', 'clientCard.writeContact', 'clientCard.removeContact', 'clientCard.logo', 'photos.mine', 'photos.put', 'photos.remove', 'photos.picture']) excluded.add(operation);
-  for (const operation of ['proposedText.list', 'proposedText.read', 'proposedText.keep', 'proposedText.discard', 'proposedTextAgent.look', 'proposedTextAgent.propose']) excluded.add(operation);
+  for (const operation of ['proposedText.list', 'proposedText.read', 'proposedText.keep', 'proposedText.discard', 'proposedTextAgent.look', 'proposedTextAgent.propose', 'leftWaiting.list', 'leftWaiting.done', 'agent.leave']) excluded.add(operation);
   for (const operation of ['list', 'home', 'read', 'picture', 'create', 'reply', 'seen', 'delete']) excluded.add('problems.' + operation);
   for (const operation of ['connection', 'connect', 'connected', 'disconnect']) excluded.add('handed-in.' + operation);
   excluded.add('bff.my-arrival');

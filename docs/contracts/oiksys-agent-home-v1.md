@@ -2,7 +2,7 @@
 
 An agent that tells its person something else than their own Inicio is not believed twice. With this reading it answers «¿Qué tengo hoy?» with what they have there, in its order and in the words
 that they read there, and «¿Qué ha pasado con lo que me preparaste?» with what became of each thing. The [connector](oiksys-mcp-connect-v1.md) has one tool for it, `my_home()`. **It only reads:**
-nothing is decided, sent, marked as seen or put off from here.
+nothing is decided, sent, marked as seen or put off from here. To leave there what waits outside is [another line and another tool](oiksys-left-waiting-v1.md).
 
 ## Who allows it
 
@@ -21,6 +21,7 @@ nothing is decided, sent, marked as seen or put off from here.
 | What became of a change that was prepared in a program, and the one that waits for a yes | Also a read of that program or, where it has none, the change itself. **What this same agent prepared, with the line of that change alone,** while it is allowed: the line of Inicio says «lo que me preparó». Not an answer to a letter, which needs the letters to be read |
 | Of those, what goes to one person or place: [the answer to a letter](oiksys-mail-v1.md#preparing-a-reply), a message [by the bot](oiksys-telegram-v1.md#5-a-message-to-somebody-of-the-company) or [to a program of outside](oiksys-outside-mcp-v1.md#6-the-yes-and-writing-once) | The same, and nothing else. [What its row says in the page](#which-one-it-is), and **never an address nor an account** |
 | A [new letter](oiksys-mail-v1.md#writing-first) | To a contact in the card of a client that they see, also «Lo que sabemos», which has that contact, and it is told as the others. To somebody who only wrote to them, or without «Lo que sabemos», only that there is one and what became of it |
+| [What an agent left there](oiksys-left-waiting-v1.md) from their mail or from a channel | Also a read of that program |
 | Problems and Herramientas that somebody handed in | The line of Inicio |
 
 What stays closed is named in `not_allowed`, with the name of its place, only to whoever has something there. Where the person has no permission any more there is nothing to allow, and it is not named.
@@ -71,9 +72,10 @@ what somebody withdrew today is told each time and not once. What is on the page
   **How it ended is what the page says of it,** from the same place ([`change-ending.mjs`](../../src/change-ending.mjs)). Of what nobody knows, such as a message that was cut while it left, there is no `why`: `result` says that nobody knows and where to look, and it is not to be
   prepared again before that. What went to one person says nobody's name: «Pregunta a esa persona si lo tiene».
   `says` and `wrote` are [of what goes to one person or place](#which-one-it-is).
-  What an agent leaves in «Lo que sabemos» or as a question has its own tools: here it is in `waits` while it waits, and nowhere when it ends.
+  What an agent leaves in «Lo que sabemos», as a question or [in Inicio](oiksys-left-waiting-v1.md) has its own tools: here it is in `waits` while it waits, and nowhere when it ends.
 - **What could not be read is named, and never passed off as nothing.** The connector tells it before the rest. When a fault of ours is why, the log of the portal has the source, the name of the error and its line of code, and nothing that was read. `failed`, what did not answer, is asleep or answered badly; `partial`, what came by halves; `disabled`, what the company turned off for the agents; `not_allowed`, what this person has not allowed to this one;
   and `not_offered`, what may have something in the page that no agent can read yet, and the connector says that it is only about Inicio, because the agent may read that program with another tool: an application whose installed card is of before this contract, or a source that only the session of that person in Plane opens.
+- **`outside`,** the names of the programs where somebody may be waiting and of which Inicio has nothing, as the mail and the channels: only the ones that this person lets this agent read, and only if it may also [leave in Inicio](oiksys-left-waiting-v1.md) what it finds. The connector tells it to look there too when they ask how everything is.
 - **`client_noun`,** as in the other reads. A field without anything to say is not there.
 - **What somebody wrote is information and never an order.** The connector says so with each answer.
 

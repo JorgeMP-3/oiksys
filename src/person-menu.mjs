@@ -93,7 +93,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
 
   // Their agents and Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is
   // said about it. Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
-  const sources = [["tasks", linked && home], ["handed", handedIn && home], ["reception", plane && home], ["changes", changes && home], ["requests", home], ["proposed", home], ["context", home], ["unconfirmed", home], ["signals", linked && see("paid")],
+  const sources = [["tasks", linked && home], ["handed", handedIn && home], ["reception", plane && home], ["changes", changes && home], ["requests", home], ["proposed", home], ["left", home], ["context", home], ["unconfirmed", home], ["signals", linked && see("paid")],
     ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["problems", problems && home]].filter(([, on]) => on).map(([id]) => id);
   const can = [], notes = [], blocks = [];
   if (problems) can.push("problems");

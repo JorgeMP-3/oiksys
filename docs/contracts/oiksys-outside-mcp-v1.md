@@ -354,6 +354,7 @@ The return address has a code in it. The gateway of the application writes no lo
 | Address | Who | What |
 |---|---|---|
 | `/<path>/_key/`, `/<path>/_key/return` | Whoever has `leer` | The page |
+| `/<path>/_key/open` | The same | Goes to the program: the root of the first address that whoever installed accepted to sign in |
 | `GET /api/<path>/_key/me` | The same | `{program, state, account, since, until, administers}`, plus `read_only: true` if no change can be prepared. `state` is `not_ready`, `not_connected`, `connected` or `reconnect` |
 | `POST …/me` `{mark}` | The same | Begins to connect. Gives `{go}`, the address to open |
 | `PUT …/me` `{code, state, secret}` | The same | Ends it. `sign_in_over` (409), `account_taken` (409), `refused` (422), `outside_unavailable` (503): nothing was kept |

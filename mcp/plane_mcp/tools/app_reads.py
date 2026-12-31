@@ -9,6 +9,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from plane_mcp.mcp_server import READ, WRITE
 from plane_mcp.oiksys_context import who
 from plane_mcp.tools.client_context import PROFILE, connection_of
+from plane_mcp.tools.left_waiting import LEAVE
 
 UNAVAILABLE = 'Could not read the application now. Do not report an empty result.'
 REFUSED = f'Not available for this connection. Stop here. Check «Mi perfil», «Tu agente» at {PROFILE}.'
@@ -301,6 +302,8 @@ def register(server, bridge):
                 result['message'] = 'Slack is not connected for client cards. The person chooses «Ver mensajes en las fichas» on their Slack connection page.' + NOTHING_READ
             elif any('written_outside' in item for item in items):
                 result['message'] += OUTSIDE if mail else OTHERS
+            if any('item' in item or 'in_home' in item for item in items):
+                result['message'] += LEAVE
             if 'client_noun' in body:
                 noun = body['client_noun']
                 result['client_noun'] = {key: noun[key] for key in ('singular', 'plural', 'gender')}

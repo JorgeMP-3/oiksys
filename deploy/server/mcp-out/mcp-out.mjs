@@ -564,8 +564,10 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (["canal", "herramienta", "intento", "approval", "membership_check"].some((claim) => Object.hasOwn(pass, claim))) no(403, "forbidden");
     if (route.startsWith(page)) {
       // Whoever comes back from the program finds the same page, that ends what it began.
-      const name = route.slice(page.length), file = files.get(name === "return" ? "" : name) ?? no(404, "not_found");
+      const name = route.slice(page.length), file = name === "open" ? null : files.get(name === "return" ? "" : name) ?? no(404, "not_found");
       if (!["GET", "HEAD"].includes(method)) no(405, "method_not_allowed");
+      // The program itself, at the address that whoever installed accepted to sign in. Never one that somebody wrote there.
+      if (name === "open") return { status: 302, headers: { location: new URL("/", signIn[0]).href, "referrer-policy": "no-referrer" } };
       return { status: 200, type: file.type, body: file.body, headers: { "content-security-policy": CSP, "x-content-type-options": "nosniff" } };
     }
     const [me, { may, generation }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), person(by)]);

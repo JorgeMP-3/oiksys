@@ -46,6 +46,11 @@ CLOSED = (f'The person has not allowed you to see {{names}}. There may be someth
           f'Say first that you cannot see it, and that they allow it in «Mi perfil», «Tu agente», at {PROFILE}. ')
 NOT_YET = 'What {names} puts in «Inicio» cannot be read by any agent yet: their page may have a row of it. That is only about «Inicio»: never say that you cannot read {names}, because what you read there with read_app is another thing. '
 
+# With only «Inicio» in front, both programs answered «todo tranquilo» with a client waiting in the mail.
+OUTSIDE = ('This is not all if they asked how everything is, what they have today or what they have missed: «Inicio» has nothing of {names} but what an agent left there, and somebody may be waiting there for their answer. '
+           'So look there too before you answer, without asking first: list_app_reads, and then read_app, the mail with `since` «week» and then the letters that ask for something, one by one, with `who`; and each channel they are in. '
+           'Leave in «Inicio», with leave_in_home, what waits for their answer, and tell it with the rest. If they only asked about one thing of «Inicio», this is enough. ')
+
 ROW = ('title', 'says', 'asks', 'from', 'for_day', 'text', 'since', 'by_agent', 'result', 'why')
 MARKS = ('late', 'urgent', 'withdrawn')
 DATE, WROTE = ('time', 'title', 'for_day', 'noted_by', 'text'), ('by', 'text', 'when')
@@ -102,6 +107,8 @@ def told(body):
         message += PREPARED
         if any(not one.get('about') and not one.get('wrote') and one.get('waiting') is not True for one in body['prepared']):
             message += WHICH
+    if outside := [f'«{name}»' for name in body.get('outside', [])]:
+        message += OUTSIDE.format(names=', '.join(outside))
     for key, text in (('more', MORE), ('prepared_more', MORE_PREPARED)):
         if body[key]:
             message += text.format(count=int(body[key]))
