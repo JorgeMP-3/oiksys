@@ -232,15 +232,18 @@ export class AppReads {
     if (!call || claims.aud !== call.op.dueno || claims.operation !== call.op.id || claims.sub !== call.given.person_id
         || claims.connection_id !== call.given.connection_id || claims.authorization_version !== call.claims.authorization_version) hidden();
     await this.active(call);
-    const clients = await this.context.db.tx(async tx => {
-      await this.context.permissions.share(tx);
-      return this.current(tx, call);
+    // What an application sends to Inicio and is of the company goes only to whoever administers, and it has nobody else to ask. The rest is not told it.
+    const ofCompany = call.op.tipo === "inicio" && call.op.por_cliente === false, { permissions } = this.context;
+    const { clients, manages } = await this.context.db.tx(async tx => {
+      await permissions.share(tx);
+      return { clients: await this.current(tx, call), manages: ofCompany && (await permissions.roles.effective({ id: claims.sub, is_guest: false }, tx)).can_manage_roles === true };
     });
     if (this.#calls.get(claims.jti) !== call) hidden();
     return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" },
       authorization_version: claims.authorization_version, valid_until: new Date(claims.exp * 1000).toISOString(),
       // Of whom or of which place the person asks. The program hears it from here, and neither from the agent nor in an address.
       ...(call.asks ? { input: call.asks } : call.given.who !== undefined ? { input: { who: call.given.who } } : call.given.where !== undefined ? { input: { where: call.given.where } } : {}),
+      ...(ofCompany ? { capabilities: { manage_people: manages } } : {}),
       agents_generation: call.given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
   }
@@ -278,9 +281,10 @@ export class AppReads {
           (op.tipo === "accion" ? result.changes : result.operations).push(op.listed);
         }
         if (disabled.size) result.disabled = [...disabled];
-        // What only lacks «Permitir», with the name that it has in Mi perfil. A name allows nothing: no operation and no input goes with it.
+        // What only lacks «Permitir», with the name that it has in Mi perfil. Neither the name nor the `id` allows anything, and no input goes with them: whoever looks for one of these
+        // among the operations or the changes finds there that it is off, and not that it does not exist. The search and Inicio are no operation: they have a tool each.
         const waiting = may.filter(op => enabled.has(op.dueno) && lacksLine(who, op, one, granted));
-        if (waiting.length) result.not_allowed = waiting.map(op => ({ app: programs.get(op.dueno).label, purpose: op.purpose }));
+        if (waiting.length) result.not_allowed = waiting.map(op => ({ app: programs.get(op.dueno).label, purpose: op.purpose, ...(OURS.has(op.dueno) ? {} : { id: op.id, kind: op.tipo === "accion" ? "change" : "read" }) }));
         // A missing personal permission is different from consent withheld on this connection.
         // Only give labels for a program the agent can already use. No targets or callable inputs.
         const missing = changes.filter(op => enabled.has(op.dueno) && visible.has(op.dueno)

@@ -17,10 +17,18 @@ ELSEWHERE = ' This is only about applications. What the person has today, and wh
 NONE = f'Not available for this connection: it may read no application. For those, check «Mi perfil», «Tu agente» at {PROFILE}.'
 # What only lacks the «Permitir» of its person exists, and they are who can turn it on.
 NOTHING_YET = 'The person has not allowed you to use any application yet.'
-NOT_ALLOWED = (' What is in not_allowed exists here, but the person has not allowed you to use it yet. If it is what they ask for, never say that it does not exist, '
+NOT_ALLOWED = (' What is in not_allowed, and says `allowed` false in the other two lists, exists here, but the person has not allowed you to use it yet. If it is what they ask for, never say that it does not exist, '
                'nor that it is not available, and prepare nothing: tell them its name, exactly as it is, and that they allow it in «Mi perfil», «Tu agente», '
                f'at {PROFILE}. If more than one is missing, say too that the button beside «Leer», or beside «Preparar cambios», allows at once all that is missing in that list. '
                'Reading their mail is never in it: that one has its own «Permitir». Once they say that they did, call list_app_reads again.')
+# Codex reads an answer with a program of its own, that looks among the operations and the changes for what it needs and shows it nothing else: neither the
+# message nor another list. So what is off is there too, and its own name says it. Without it Codex told a person that their account had no permission.
+def off(row):
+    """The row of what the person has not allowed yet, in the list where it would be if they had."""
+    name = f'«{row["purpose"]}»: OFF for you, and the person can allow it now, themselves, in «Mi perfil», «Tu agente», at {PROFILE}. Tell them that name and that place. Their own account lacks nothing for it.'
+    return {'id': row['id'], 'purpose': name, **({'app': row['app'], 'input': {}} if row['kind'] == 'change' else {'inputs': []}), 'allowed': False}
+
+
 def line_off(app, purpose):
     """A change refused because the person has not allowed that line, or has taken it away since the list was read: as the list says it."""
     return (f'No change prepared. It is not a wrong name, nor a task or a client that was not found: do not ask for any of them again. The person has not allowed you «{purpose}», of {app}, or has taken it away. '
@@ -183,6 +191,10 @@ def register(server, bridge):
                     result['not_allowed'] = [{k: row[k] for k in ('app', 'purpose')} for row in waiting]
                     if not all(isinstance(value, str) and value for row in result['not_allowed'] for value in row.values()):
                         raise ToolError(UNAVAILABLE)
+                    # A portal of before sends no `id`. The search and Inicio have none: they are other tools, and say it themselves.
+                    for row in waiting:
+                        if isinstance(row.get('id'), str) and row.get('kind') in ('read', 'change'):
+                            result['changes' if row['kind'] == 'change' else 'operations'].append(off(row))
                     result['message'] += NOT_ALLOWED
                 result['message'] += ELSEWHERE
                 return result
@@ -210,7 +222,7 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=READ)
     async def list_app_reads() -> dict[str, Any]:
-        """Find what I allow now: `operations` to read, and `changes` to prepare for my approval, also a message to send by Telegram or in another program. Call again for each live question."""
+        """Find what I allow now: `operations` to read, and `changes` to prepare for my approval, also a message to send by Telegram or in another program. One with `allowed` false is off for you, not for me: its `purpose` says how I allow it, and you tell me that. Call again for each live question."""
         return await request('list')
 
     @server.tool(structured_output=True, annotations=READ)

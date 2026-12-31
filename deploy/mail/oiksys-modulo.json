@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "mail",
   "tipo": "aplicacion",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "titulo": "Buzón",
   "descripcion": "Lee tu correo con tu agente, revisa lo que te prepara y envíalo desde tu buzón.",
   "ruta": "/buzon/",
@@ -53,6 +53,11 @@
     },
     "prepare": "/api/buzon/v1/carta", "do": "/api/buzon/v1/carta-aprobada", "check": "/api/buzon/v1/carta-hecha",
     "leaves": true, "smtp": 465, "undo": false, "shows": ["title", "text"], "maxItems": 1
+  }, {
+    "id": "mail.home", "version": "1", "dueno": "mail", "tipo": "inicio",
+    "purpose": "Leer lo que esta aplicación pone en Inicio: a quien administra, que se acaba el registro del correo de la empresa",
+    "permisos": ["mail:leer"], "por_cliente": false, "datos_personales": false,
+    "method": "GET", "path": "/api/buzon/v1/inicio"
   }],
   "datos_propios": null,
   "publicacion": { "nivel": "general" },

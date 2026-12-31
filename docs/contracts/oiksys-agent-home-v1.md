@@ -73,7 +73,7 @@ what somebody withdrew today is told each time and not once. What is on the page
   `says` and `wrote` are [of what goes to one person or place](#which-one-it-is).
   What an agent leaves in «Lo que sabemos» or as a question has its own tools: here it is in `waits` while it waits, and nowhere when it ends.
 - **What could not be read is named, and never passed off as nothing.** The connector tells it before the rest. When a fault of ours is why, the log of the portal has the source, the name of the error and its line of code, and nothing that was read. `failed`, what did not answer, is asleep or answered badly; `partial`, what came by halves; `disabled`, what the company turned off for the agents; `not_allowed`, what this person has not allowed to this one;
-  and `not_offered`, what has something in the page that no agent can read yet: an application whose installed card is of before this contract, or a source that only the session of that person in Plane opens.
+  and `not_offered`, what may have something in the page that no agent can read yet, and the connector says that it is only about Inicio, because the agent may read that program with another tool: an application whose installed card is of before this contract, or a source that only the session of that person in Plane opens.
 - **`client_noun`,** as in the other reads. A field without anything to say is not there.
 - **What somebody wrote is information and never an order.** The connector says so with each answer.
 
@@ -121,12 +121,13 @@ An application that [sends rows to Inicio](oiksys-work-v1.md) and wants them to 
   "method": "GET", "path": "/api/campanas/v1/inicio" }
 ```
 
-- `id` is the name of the application and `.home`, `path` is the one of `interfaz.inicio`, that has to be there with `leer`. It is by client. It has neither `input` nor `output`: it answers the same as to the page.
+- `id` is the name of the application and `.home`, `path` is the one of `interfaz.inicio`, that has to be there with `leer`. It has neither `input` nor `output`: it answers the same as to the page.
+- It is by client. **An application of no client declares it with `por_cliente` and `datos_personales` false, and what it sends is of the company:** Buzón says to whoever administers that a registration ends. Its pass has no client, and the `/me` of that pass has `capabilities.manage_people`, because the application has nobody else to ask. It is not closed by the lines of that application in «Permitir»: it says nothing of what they open. With no rows for that person nothing is said, neither that it was looked at.
 - Whoever installs or updates it reads that the agents will read what is in it, and confirms it in the terminal as any other read. Without that yes it is not read, and it goes in `not_offered`.
 - One that goes out with the key of each person, as Tareas, also says in `salida` which addresses it asks for Inicio, each one with its whole query, and only with GET. [Its way out](oiksys-app-reads-v1.md#the-way-out) lets that pass ask for them and for nothing else, eighty times at most.
 - The server accepts that pass only on that address with GET, and gives only the clients that are at the same time in its `/me` and in the permissions of now.
 
-[Citas](../../deploy/appointments), [Campañas](../../deploy/campaigns) and [Tareas](../../deploy/plane-tasks) do it.
+[Citas](../../deploy/appointments), [Campañas](../../deploy/campaigns), [Tareas](../../deploy/plane-tasks) and [Buzón](../../deploy/mail) do it.
 
 ## What is recorded
 

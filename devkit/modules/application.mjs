@@ -227,7 +227,8 @@ function agentSearch(m, op, keys) {
 function agentHome(m, op, keys) {
   const at = "agent_operations", leaves = m.servidor.salida?.clave.de === "persona";
   fields(op, at, ["id", "version", "dueno", "tipo", "purpose", "permisos", "por_cliente", "datos_personales", "method", "path", ...leaves ? ["salida"] : []]);
-  check(operation(m, op, keys) === m.nombre + ".home@1" && op.por_cliente, at + ".id");
+  // By client or, with nothing personal in it, of the company: whoever administers is told it, as Buzón says that a registration ends.
+  check(operation(m, op, keys) === m.nombre + ".home@1" && (op.por_cliente || !op.datos_personales), at + ".id");
   check(op.permisos[0] === m.nombre + ":leer", at + ".permisos");
   check(op.method === "GET" && op.path === "/api" + m.ruta + "v1/inicio" && op.path === m.interfaz.inicio, at + ".path");
   if (leaves) goesOut(m, op.salida, at + ".salida", false);
@@ -241,7 +242,7 @@ function operation(m, op, keys) {
   check(!keys.has(key), at + ".id");
   keys.add(key);
   // A personal change is a reply to one letter or a new letter in a personal mailbox, what a person writes in a program with an MCP, or to somebody of the company by its bot.
-  check(plain(op.purpose, 160) && op.por_cliente === m.acceso.por_cliente && (op.por_cliente || op.tipo === "lectura" || m.servidor.mcp || m.servidor.bot || ["mail.reply@1", "mail.write@1"].includes(key) && m.servidor.correo) && typeof op.datos_personales === "boolean", at);
+  check(plain(op.purpose, 160) && op.por_cliente === m.acceso.por_cliente && (op.por_cliente || ["lectura", "inicio"].includes(op.tipo) || m.servidor.mcp || m.servidor.bot || ["mail.reply@1", "mail.write@1"].includes(key) && m.servidor.correo) && typeof op.datos_personales === "boolean", at);
   check(Object.hasOwn(m.acceso.acciones, "leer") && Array.isArray(op.permisos) && op.permisos.length === 1, at + ".permisos");
   return key;
 }

@@ -16,7 +16,7 @@ const mailAddress = value => typeof value === "string" && value.length <= 254 &&
   && /^[a-z0-9_+-][a-z0-9._+-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value);
 /** One line for a header, that says something. The portal has looked at every character of it. */
 const line = value => typeof value === "string" && value.trim() !== "" && value.length <= 200 && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value);
-export const READS = "mail.written-by@1", REPLY = "mail.reply@1", WRITE = "mail.write@1";
+export const READS = "mail.written-by@1", REPLY = "mail.reply@1", WRITE = "mail.write@1", HOMES = "mail.home@1";
 /** How far back an agent reads, and how many letters each time. The person is told both. */
 export const DAYS = 90, MOST = 10;
 /** `whole`, what somebody does in the page of the key, all of it together: the gateway stops waiting after 25 s, and they would read that it failed when it did not. */
@@ -614,11 +614,13 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (what === "providers") return json(200, await choice(req, req.method, by, rest));
     return json(200, await shared(req, by, left, rest));
   }
-  /** For Inicio of whoever administers: the registrations that end soon, or that are not taken any more. To the rest it says that there is nothing here. */
+  /** For Inicio of whoever administers, on its page or through their agent: the registrations that end soon, or that are not taken any more. To the rest it says that there is nothing here. */
   async function home(req) {
-    const pass = passOf(req, application);
-    if (["canal", "operation", "herramienta", "intento", "approval", "membership_check"].some((claim) => Object.hasOwn(pass, claim))) no(403, "forbidden");
-    const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), administers = me?.user?.id === pass.sub && me.user.member_type === "team" && me.capabilities?.manage_people === true, registrations = administers ? pages.ending(providers) : [];
+    const pass = passOf(req, application), agent = pass.canal === "agent" && pass.operation === HOMES;
+    if (["herramienta", "intento", "approval", "membership_check", ...agent ? [] : ["canal", "operation"]].some((claim) => Object.hasOwn(pass, claim))) no(403, "forbidden");
+    // The pass of an agent reads once, and only while the portal is asking.
+    if (agent) once(pass);
+    const me = agent ? await live(pass) : await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), administers = me?.user?.id === pass.sub && me.user.member_type === "team" && me.capabilities?.manage_people === true, registrations = administers ? pages.ending(providers) : [];
     return registrations.length ? { registrations } : no(404, "not_found");
   }
   const json = (status, body, headers = {}) => ({ status, type: "application/json", body: JSON.stringify(body), headers });

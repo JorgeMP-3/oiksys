@@ -91,7 +91,7 @@ def test_two_messages_and_two_answers_are_told_apart(home):
 
 def test_what_was_not_read_is_named_and_never_nothing(home):
     told = home({'count': 61, 'waits': [POSTER], 'more': 60, 'failed': ['Tareas'], 'partial': ['Citas'], 'disabled': ['Buzón'], 'not_allowed': ['Campañas', 'Lo que sabemos'], 'not_offered': ['Anuncios']})['message']
-    for said in ('60 more that did not fit', 'Could not read «Tareas»', 'Only a part of «Citas» came', 'turned off «Buzón»', 'has not allowed you to see «Campañas», «Lo que sabemos»', 'never say that there is none', 'No agent can read «Anuncios» yet'):
+    for said in ('60 more that did not fit', 'Could not read «Tareas»', 'Only a part of «Citas» came', 'turned off «Buzón»', 'has not allowed you to see «Campañas», «Lo que sabemos»', 'never say that there is none', 'What «Anuncios» puts in «Inicio» cannot be read by any agent yet', 'never say that you cannot read «Anuncios»'):
         assert said in told, told
     for closed in ('failed', 'partial', 'disabled', 'not_allowed', 'not_offered'):
         assert 'Nothing waits' not in home({closed: ['Tareas']})['message']

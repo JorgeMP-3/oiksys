@@ -518,6 +518,15 @@ def test_what_only_lacks_the_yes_of_its_person_is_said_with_its_name_and_where(c
         # With several missing, one press there gives the whole list, and never the reading of their mail.
         assert 'beside «Leer», or beside «Preparar cambios», allows at once' in answer['message'] and 'Reading their mail is never in it' in answer['message']
         assert 'Not available' not in answer['message'] and HIDDEN not in str(answer) and 'telegram.say' not in str(answer)
+    # What an agent looks for among the changes or the operations is there too, saying that it is off: Codex shows its model only the rows that it filters.
+    result['not_allowed'] = [{**say, 'id': 'telegram.say@1', 'kind': 'change', 'client': HIDDEN}, {'app': 'Citas', 'purpose': 'Ver la próxima cita', 'id': 'appointments.next@1', 'kind': 'read'}, {'app': 'Inicio', 'purpose': 'Leer Inicio'}]
+    answer = discovery()['structuredContent']
+    [change], [first, seen] = answer['changes'], answer['operations']
+    assert (change['id'], change['app'], change['input'], change['allowed']) == ('telegram.say@1', 'Telegram', {}, False) and first == read
+    assert (seen['id'], seen['inputs'], seen['allowed']) == ('appointments.next@1', [], False) and HIDDEN not in str(answer)
+    for row, name in ((change, say['purpose']), (seen, 'Ver la próxima cita')):
+        assert row['purpose'].startswith(f'«{name}»: OFF for you') and '«Mi perfil», «Tu agente», at https://' in row['purpose'] and 'Their own account lacks nothing' in row['purpose']
+    assert answer['not_allowed'] == [say, {'app': 'Citas', 'purpose': 'Ver la próxima cita'}, {'app': 'Inicio', 'purpose': 'Leer Inicio'}] and '`allowed` false' in answer['message']
     for wrong in ([{'app': 'Telegram'}], [{**say, 'purpose': ''}], [{**say, 'purpose': {'client': HIDDEN}}], 'all', [say, 'x']):
         result['not_allowed'] = wrong
         assert discovery()['isError'], wrong

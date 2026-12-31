@@ -11,6 +11,7 @@ import { application } from "../devkit/modules/application.mjs";
 import { allowMail, companyWithMail, READ } from "../test-support/company-with-mail.mjs";
 import { opened } from "../test-support/mail-agency.mjs";
 import { ORDERS } from "../test-support/invented-mailbox.mjs";
+import { REGISTRATIONS } from "../test-support/invented-microsoft.mjs";
 
 const start = await companyWithMail({ after }), manifest = JSON.parse(readFileSync(new URL("../deploy/mail/oiksys-modulo.json", import.meta.url), "utf8"));
 
@@ -113,6 +114,26 @@ test("the installer can try a new Buzón with its gateway away, and through the 
   assert.deepEqual([await health("app-mail:8080"), await health("portal.example.test"), await health("app-other:8080")], [200, 503, 503]);
 });
 
+test("Inicio says something of Buzón only to whoever administers and while there is something, and nobody's agent says that it cannot read it", async (t) => {
+  const { owner, member, agentOf, home } = await opened(t, options => start({ ...options, microsoft: true })), said = async (agent) => {
+    const { status, body } = await home(agent);
+    assert.equal(status, 200, JSON.stringify(body));
+    return [body.waits.filter(({ from }) => from === "Buzón").map(({ title, for_day }) => [title, for_day]), ...["failed", "partial", "disabled", "not_allowed", "not_offered"].map(key => body[key].filter(name => ["Buzón", "Correo"].includes(name)))];
+  }, nothing = [[], [], [], [], [], []];
+  await allowMail(owner.api, member.id, owner.id);
+  const line = async (who, agent, id) => { const { reads } = (await who.api("/api/bff/v1/agents")).body.agents.find(one => one.id === agent.id); return `/api/bff/v1/agents/${agent.id}/reads/${reads.find(one => one.id === id).stamp}`; };
+  const [hers, his] = [await agentOf(owner), await agentOf(member)];
+  for (const [who, agent] of [[owner, hers], [member, his]]) assert.equal((await who.api(await line(who, agent, "oiksys-home.read@1"), "PUT")).status, 200);
+  assert.deepEqual([await said(hers), await said(his)], [nothing, nothing], "both read their mailbox, and nothing waits there");
+  const until = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+  for (const [path, body] of [[""], ["/registration", { ...REGISTRATIONS.read, what: "read", until }]]) assert.equal((await owner.api("/api/buzon/_key/providers/microsoft" + path, "PUT", body)).status, 200, path);
+  const ends = ["Cambiar el secreto con el que se lee el correo de Microsoft 365", until];
+  assert.deepEqual([await said(hers), await said(his)], [[[ends], [], [], [], [], []], nothing]);
+  // It is of the company and not of the mailbox: without the line that reads the mail, Inicio is the same.
+  for (const [who, agent] of [[owner, hers], [member, his]]) assert.equal((await who.api(agent.consent, "DELETE")).status, 200);
+  assert.deepEqual([await said(hers), await said(his)], [[[ends], [], [], [], [], []], nothing]);
+});
+
 test("only an application of the mail reads for a person without a client", () => {
   application(manifest);
   for (const change of [(m) => m.agent_operations[0].por_cliente = true, (m) => m.acceso.por_cliente = true, (m) => m.agent_operations[0].input = { client: { type: "string", maxLength: 200 } }, (m) => m.agent_operations[0].input.who.maxLength = 201,
@@ -122,6 +143,8 @@ test("only an application of the mail reads for a person without a client", () =
     // A new letter: no address comes from the agent, and it has a permission of its own.
     (m) => delete m.agent_operations[2].smtp, (m) => m.agent_operations[2].input.address = { type: "string", maxLength: 254 }, (m) => delete m.agent_operations[2].input.to.optional, (m) => m.agent_operations[2].input.text.optional = true,
     (m) => m.agent_operations[2].permisos = ["mail:responder"], (m) => m.agent_operations[2].maxItems = 2, (m) => delete m.acceso.acciones.escribir,
+    // What it puts in Inicio is of the company, so nothing in it is personal.
+    (m) => m.agent_operations[3].datos_personales = true, (m) => m.agent_operations[3].path = "/api/buzon/v1/cartas", (m) => m.agent_operations[3].id = "mail.start",
     (m) => m.agent_operations[1].id = "mail.send", (m) => m.agent_operations[1].leaves = false, (m) => m.agent_operations.shift(),
     (m) => m.agent_operations[0].output.fields.id = { type: "project-item" }, (m) => m.agent_operations[0].output.statuses.push("other"), (m) => m.agent_operations[0].tipo = "accion"]) {
     const m = structuredClone(manifest);

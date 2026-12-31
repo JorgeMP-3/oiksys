@@ -19,9 +19,11 @@ implies the person lacks an application permission.
 **What its person has not allowed yet.** Discovery adds `not_allowed`, one `{app, purpose}` for each thing that this person may allow
 to this connection and has not: the same lines, with the same words, that «Mi perfil», «Tu agente», offers them with «Permitir», the
 search of the portal among them. It comes also when nothing is allowed. What the person may not do is not there, nor what a connection
-that only reads could not prepare, nor anything of a program that the company turned off. It has no operation ID and no input, and it
-allows nothing: `read_app` and `prepare_change` refuse the same as before. The connector asks the agent to say the name and the place
-instead of saying that it does not exist. A portal of before does not send the field, and then the connector answers as before.
+that only reads could not prepare, nor anything of a program that the company turned off. What is an operation or a change also has its
+`id` and its `kind`, `read` or `change`. It has no input, and it allows nothing: `read_app` and `prepare_change` refuse the same as before.
+The connector asks the agent to say the name and the place instead of saying that it does not exist. **It also puts each one with `id` in the list where it would be if it were allowed,**
+in `operations` or `changes`, with `allowed: false`, no input, and a `purpose` that says after its name that it is off and who allows it, and where. Codex reads an answer with a program that it writes, and shows its model
+only the rows that it looked for: with the name in another list, it told a person that their account had no permission. A portal of before sends neither the field nor its `id`, and then the connector answers as before.
 
 ## Company switches
 

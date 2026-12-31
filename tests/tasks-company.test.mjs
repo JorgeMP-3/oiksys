@@ -671,7 +671,7 @@ test("company switches apply to every connection, spare the portal and never rev
     assert.ok(!listed.operations.some(op => op.id === MINE));
   }
   assert.deepEqual(await readApp(pending), missing);
-  assert.deepEqual((await readApp(pending, null)).body, { operations: [], changes: [], not_allowed: [...LOOKS, { app: "Citas", purpose: "Ver la fecha y hora de la próxima cita de un cliente" }] });
+  assert.deepEqual((await readApp(pending, null)).body, { operations: [], changes: [], not_allowed: [...LOOKS, { app: "Citas", purpose: "Ver la fecha y hora de la próxima cita de un cliente", id: "appointments.next@1", kind: "read" }] });
   assert.equal((await db.query("SELECT count(*) AS n FROM oiksys_app_reads"))[0].n, before);
   assert.equal((await next(mine)).body.items.length, 1);
   assert.ok((await member.api("/api/tareas/v1/inicio")).body.items.length);
