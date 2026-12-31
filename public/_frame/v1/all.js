@@ -3,7 +3,7 @@
 import { render } from "./lib/lit-html.js";
 import { data, drafts, leaving, PAGES, read, returned, send, session, startFrame } from "./work-frame.js";
 import { homeReads } from "./home-reads.js";
-import { listsOf, flat, ofDay, localDay } from "./home-model.js";
+import { listsOf, flat, ofDay, localDay, isAbsent } from "./home-model.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { perform } from "./work-actions.js";
 import { asking, namedSentence, readAdministrators } from "./admins-model.js";
@@ -98,7 +98,8 @@ async function work(app) {
 }
 function load(app) {
   if (state.get(app)?.down) { state.delete(app); draw(); }
-  const task = work(app).catch(() => ({ down: true })).then((answer) => {
+  // An installed application can open without offering a summary here.
+  const task = work(app).catch(error => isAbsent(error) ? { absent: true } : { down: true }).then((answer) => {
     if (latest.get(app) !== task) return;
     state.set(app, answer);
     if (app === campaign) for (const row of answer.rows ?? []) {

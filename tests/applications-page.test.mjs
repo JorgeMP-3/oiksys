@@ -25,6 +25,20 @@ describe("the applications page", { skip: computer.launch ? false : "the engine 
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }));
 
+  open("a missing summary leaves the application open without reporting an outage or an empty day", "dueno", computer, async ({ page, go }) => {
+    await page.route(TODAY, route => route.fulfill({ status: 404, json: {} }));
+    await page.route("**/api/campanas/v1/inicio", route => route.fulfill({ status: 403, json: {} }));
+    await go();
+    const calendar = page.locator(".ok-appointments");
+    await calendar.locator("[role=status]").waitFor({ state: "detached" });
+    const pieces = page.locator(".ok-campaign");
+    await pieces.locator("[role=status]").waitFor({ state: "detached" });
+    assert.equal(await pieces.locator(".ok-app-failed, h2").count(), 0);
+    assert.equal(await calendar.locator(".ok-app-failed, h2").count(), 0);
+    await calendar.getByRole("link", { name: "Citas" }).click();
+    await page.waitForURL("**/citas/**");
+  });
+
   open("a late calendar leaves the pieces and the connection in place, and can be retried on its own", "bea", phone, async ({ page, go }) => {
     const seen = [], { promise, resolve } = Promise.withResolvers();
     page.on("request", (one) => { if (new URL(one.url()).pathname.endsWith("/inicio")) seen.push(new URL(one.url()).pathname); });
