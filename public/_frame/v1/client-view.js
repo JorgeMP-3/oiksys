@@ -174,8 +174,7 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
     const writable = whole && !isCompany(one.name) && !clients.state().list.old && cardNow?.kind === "ready" && cardNow.writes && said?.kind === "ready" && said.writes;
     // Once opened here, a save updates the contact, notes and count in place until the person leaves this client.
     // A missing task or appointment read can hide work. Show its warning and retry before deciding the client is empty.
-    const incomplete = clients.workLacks().length || clients.workUnseen(one.id).length;
-    const empty = writable && !clients.workReading() && !incomplete && !said.texts.length && !said.deleted.length && others.length === figures.length &&
+    const empty = writable && !clients.workReading() && !clients.workDown() && !said.texts.length && !said.deleted.length && others.length === figures.length &&
       (!now.lead || now.lead.row.source === "proposed") && ![now.others, now.arrived, now.pieces, now.tasks, now.next, now.last, now.off].some(rows => rows.length);
     const start = starting.seen(writable && (starting.here(one.id) || empty) ? one : null);
     const messages = lastSaid?.(one) ?? nothing;
@@ -194,7 +193,7 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
     `);
     // What is known and every application have said no: they see who the client is, and nothing more. An empty client is another thing,
     // and so are something that could not be read and Tareas, which has no block that says no: whoever has it may see their tasks here.
-    const missing = away(one) !== nothing || incomplete, parts = own.filter(({ id }) => !["card", "reads"].includes(id));
+    const missing = away(one) !== nothing || clients.workLacks().length || clients.workUnseen(one.id).length, parts = own.filter(({ id }) => !["card", "reads"].includes(id));
     const alone = parts.length > 0 && parts.every(({ id }) => clients.answer(id)?.refused) && !missing && !now.lead && ![now.others, now.arrived, now.pieces, now.tasks].some((all) => all.length), only = alone && !app("plane-tasks");
     return article(html`
       <div class="ok-cl-main">${deciding ? offered.stage(one.id) : html`
