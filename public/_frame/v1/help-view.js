@@ -8,19 +8,22 @@ import W from "./es-work.js";
 import T from "./es-help.js";
 import { blocks, accessOf, authorIn, canRead, inbox, nameOf } from "./issues-model.js";
 import { addressOf, byMonth, groupOf, having, keyOf, kindName, MAP, matching, problemAt, VIEWS } from "./help-model.js";
+import { agentFace, face } from "./faces.js";
 import { problemViews } from "./problems-view.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, heights, icon, linkButton, loading, onNarrow, problemLine, walk } from "./work-controls.js";
+import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, heights, icon, isStacked, linkButton, loading, onNarrow, problemLine, walk } from "./work-controls.js";
 
 const p = T.problems, a = T.admin, f = T.form;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const text = (one) => (one.type === "code" ? html`<pre><code>${one.text}</code></pre>` : one.type === "ol" ? html`<ol>${one.items.map((item) => html`<li>${item}</li>`)}</ol>` : one.type === "ul" ? html`<ul>${one.items.map((item) => html`<li>${item}</li>`)}</ul>` : one.type === "h" ? html`<h4>${one.text}</h4>` : html`<p>${one.text}</p>`);
 
-/** @param {Element} place  @param {{ help: object, problems: object | null, about: object, news: object[], data: object, guides: () => object[], who: () => string | null, reach: () => string[] | null, tell: (title?: string) => void, pages: object }} o */
-export function mountHelp(place, { help, problems, about, news, data, guides, who, reach, tell, check, pages }) {
-  const seen = { open: null, focus: null, problem: null }, ui = { grant: null, film: null, who: "", map: null }, height = heights();
-  let question = null, adding = null;
+/** @param {Element} place  @param {{ help: object, problems: object | null, portraits: ReturnType<typeof import("./people.js").createPeople>, about: object, news: object[], data: object, guides: () => object[], who: () => string | null, reach: () => string[] | null, tell: (title?: string) => void, pages: object }} o */
+export function mountHelp(place, { help, problems, portraits, about, news, data, guides, who, reach, tell, check, pages }) {
+  const seen = { open: null, focus: null, problem: null }, ui = { grant: null, film: null, who: "", map: null }, height = heights(isStacked);
+  const contact = document.querySelector("[data-ok-help-contact]");
+  let question = null, adding = null, unanswered = "";
+  const portrait = (person) => person?.name ? face(portraits.of(person)) : nothing;
   const go = (change, how) => help.go(change, how), nowhere = { abrir: null };
   const at = (change) => addressOf(location.search, change) || location.pathname;
   const pageOf = (to) => { const [name, query] = to.split("?"); return /^(\/|https?:)/.test(to) ? to : pages[name] + (query ? "?" + query : ""); };
@@ -45,7 +48,7 @@ export function mountHelp(place, { help, problems, about, news, data, guides, wh
   /** `?tipo=` comes from an address of before: it is kept, and it says so with the way back to everything. */
   const only = (name) => (!name ? nothing : html`<p class="ok-list-note is-only">${T.only(name)} <button type="button" @click=${() => go({ tipo: null })}>${T.all}</button></p>`);
 
-  const field = (name, value, change) => html`<p class="ok-filter"><label><span class="ok-sr">${name}</span><input type="search" .value=${value} maxlength="80" placeholder=${name} autocomplete="off" spellcheck="false" enterkeyhint="search" @input=${(event) => change(event.target.value)}></label></p>`;
+  const field = (name, value, change, hint = name) => html`<p class="ok-filter"><label>${icon("search")}<span class="ok-sr">${name}</span><input type="search" .value=${value} maxlength="80" placeholder=${hint} autocomplete="off" spellcheck="false" enterkeyhint="search" @input=${(event) => change(event.target.value)}></label></p>`;
   // Some answers wait for the session to say that they are for this person: until it has, nobody is told that the list is
   // whole, that there is nothing with those words or that one is gone. `null`: it could not be read.
   const waits = () => about.asked !== true && about.asked !== null;
@@ -56,13 +59,13 @@ export function mountHelp(place, { help, problems, about, news, data, guides, wh
   const byAddress = (value) => go({ buscar: value }, { replace: true });
   function guidesList({ filter, kind, without }) {
     const all = guides(), name = kindName(kind, all, []), left = matching(all, filter, name ? kind : null), map = about.connections && having([T.connections], filter, (said) => said.join(" ")).length > 0, may = able();
-    return html`${field(T.filter, filter, byAddress)}
+    if (!left.length && !map && !unread() && may) unanswered = filter;
+    return html`${field(T.filter, filter, byAddress, T.examples)}
       ${without ? html`<p class="ok-list-note" role="status">${T.news.none}</p>` : nothing}
       ${only(name)}
-      ${left.map((one) => group(one.id, one.name, 0, repeat(one.items, (guide) => guide.id, (guide) => row({ key: guide.id, sign: "guides", title: guide.title, context: [guide.about], when: guide.video ? clock(guide.video.seconds) : "" }))))}
-      ${left.length || map ? nothing : waits() ? loading() : unread() ? unasked() : empty([T.noMatch, may ? T.noMatchAbout : T.noMatchAsk], may ? button({ label: T.tell, click: () => tell(filter) }) : nothing)}
-      <div class="ok-help-end">${who() === null ? nothing : html`<p><b>${T.ask}</b> ${whom(T.askWho)}</p>`}
-      ${map ? inPage(MAP, html`${icon("connections")}<span><b>${T.connections[0]}</b><small>${T.connections[1]}</small></span>`) : nothing}</div>`;
+      ${left.length ? html`<div class="ok-help-groups">${left.map((one) => group(one.id, one.name, 0, repeat(one.items, (guide) => guide.id, (guide) => row({ key: guide.id, sign: "guides", title: guide.title, context: [guide.about], when: guide.video ? clock(guide.video.seconds) : "" }))))}</div>` : nothing}
+      ${left.length || map ? nothing : waits() ? loading() : unread() ? unasked() : empty([T.noMatch, may ? T.noMatchAbout : T.noMatchAsk], may ? button({ label: T.tell, variant: "primary", click: () => tell(filter) }) : nothing)}
+      ${map ? html`<div class="ok-help-map">${inPage(MAP, html`${icon("connections")}<span><b>${T.connections[0]}</b><small>${T.connections[1]}</small></span>`)}</div>` : nothing}`;
   }
   const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
@@ -130,11 +133,17 @@ export function mountHelp(place, { help, problems, about, news, data, guides, wh
     const seek = (event, to) => { const own = event.target.closest(".ok-panel").querySelector("video"); if (own.readyState >= 1) own.currentTime = to; else own.addEventListener("loadedmetadata", () => { own.currentTime = to; }, { once: true }); own.play().catch(() => {}); };
     const does = html`${guide.open ? linkButton({ label: guide.open[0], href: pageOf(guide.open[1]), out: guide.open[2] === true, variant: "primary" }) : nothing}${guide.href ? linkButton({ label: T.whole, href: guide.href, variant: guide.open ? undefined : "primary" }) : nothing}${id === "problema" && able() ? button({ label: T.tell, variant: "primary", click: () => tell() }) : nothing}${id === "pedir" && able() ? button({ label: T.toolForm.open, variant: "primary", click: () => tell("", "tool") }) : nothing}`;
     // Whoever may not tell a problem is told so, and not how: the button it begins with is not there.
-    const barred = TOLD.includes(id) && able() === false, list = barred ? [] : guide.steps.map((step) => html`<li>${step}</li>`);
+    // The last points of the guide to the bar carry the marks it explains. Earlier points vary by company.
+    const marks = T.answers[id]?.[4]?.marks ?? [];
+    const list = guide.steps.map((step, index) => {
+      const mark = marks[index - (guide.steps.length - marks.length)];
+      return html`<li>${mark ? html`<span class="ok-step-mark">${mark === "agent" ? agentFace(portraits.of(data.person)) : mark === "person" ? portrait(data.person) : icon(mark)}</span>` : nothing}<span>${step}</span></li>`;
+    });
+    const barred = TOLD.includes(id) && able() === false;
     return panel({ kind: own.name, sign: "guides", title: guide.title, does: guide.open || guide.href || TOLD.includes(id) ? does : nothing }, html`
       <p class="ok-panel-text">${guide.about}.</p>
       ${barred ? quiet(access(p.mayNot)) : nothing}
-      ${!list.length ? nothing : guide.points ? html`<ul class="ok-steps is-points">${list}</ul>` : html`<ol class="ok-steps">${list}</ol>`}
+      ${barred || !list.length ? nothing : guide.points ? html`<ul class="ok-steps is-points">${list}</ul>` : html`<ol class="ok-steps">${list}</ol>`}
       ${video ? html`<figure class="ok-film"><video controls playsinline preload="none" @error=${() => { film.down = true; draw(); }} @timeupdate=${playing} poster="${video.src}.webp" src="${video.src}.mp4" aria-label=${guide.title}><track kind="captions" srclang="es" label=${T.captions} src="${video.src}.vtt" ?default=${!video.burned}></video>
         ${film.down ? problemLine(T.videoDown, again((event) => { const own = event.target.closest(".ok-film").querySelector("video"); film.down = false; draw(); own.load(); own.play().catch(() => {}); })) : nothing}
         ${guide.old ? html`<figcaption>${T.old} ${inPage("sitios", T.oldNow)}</figcaption>` : nothing}
@@ -193,7 +202,7 @@ export function mountHelp(place, { help, problems, about, news, data, guides, wh
     const is = help.administers();
     return is === "ready" ? body() : is === "denied" ? missing(a.only) : is === "loading" ? waiting() : html`<article class="ok-panel">${empty([a.down], button({ label: W.retry, click: () => help.load() }))}</article>`;
   }
-  const own = problems && problemViews({ problems, me: data.person?.id, administers: data.catalogue?.some((one) => one.items.some((item) => item.id === "administration")), reach, ui: { row, group, panel, missing } });
+  const own = problems && problemViews({ problems, me: data.person?.id, administers: data.catalogue?.some((one) => one.items.some((item) => item.id === "administration")), reach, ui: { row, group, panel, missing, portrait } });
   const opened = ({ view, open }) => (view === "guides" ? guidePage(open) : view === "news" ? newsPage(open) : own ? own.page(open) : open === "actividad" ? ofAdmin(activityPage) : open.startsWith("persona-") ? ofAdmin(() => personPage(open.slice(8))) : problemPage(open));
 
   // ── The questions ─────────────────────────────────────────────────────────
@@ -235,7 +244,10 @@ export function mountHelp(place, { help, problems, about, news, data, guides, wh
     if (!telling && question) { question.close(); question = null; }
     // Choosing whom to add is of who administers: the names go with the rest of it.
     if (adding && help.administers() !== "ready") adding.close();
-    render(html`<div class="ok-split is-help" ?data-side=${Boolean(open)}>
+    unanswered = "";
+    const names = reach();
+    render(who() === null ? nothing : html`${names?.length === 1 ? face({ name: names[0] }) : nothing}<p><b>${T.ask}</b> <span>${whom(T.askWho)}</span></p>`, contact);
+    render(html`<div class="ok-split is-help" data-view=${view} ?data-side=${Boolean(open)}>
       <section class="ok-list-area" aria-label=${T.views[view]} aria-busy=${(view === "guides" ? waits() : view === "problems" && (listed === "loading" || (state.me?.admin && !state.admin && !state.adminDown))) ? "true" : nothing} @keydown=${walk}>${view === "guides" ? guidesList(state) : view === "news" ? newsList(state) : own ? own.list() : problemsList(state)}</section>
       ${keyed(key, open ? opened(state) : nothing)}
       ${doneLine(own ? { done, ...(done && own.said(done)), undo: null, dismiss: problems.dismiss } : { done, name: done && (done.problem ? a.asked[done.action] : done.earlier && done.action === "person" ? a.earlier : p.did[done.action]), problem: done?.problem && why(done.problem), undo: null, more: done?.action === "tell" ? p.sent : "", dismiss: help.dismiss })}
@@ -248,7 +260,7 @@ export function mountHelp(place, { help, problems, about, news, data, guides, wh
     Object.assign(seen, { open, focus });
     if (telling) {
       if (question) question.draw();
-      else { const mine = question = ask({ title: telling.kind === "tool" ? T.toolForm.open : T.tell, text: telling.kind === "tool" ? T.toolForm.text : T.formText, body: own?.form ?? form, closed: () => { if (question === mine) (problems ?? help).closeForm(); } }); }
+      else { const mine = question = ask({ title: telling.kind === "tool" ? T.toolForm.open : T.tell, text: telling.kind === "tool" ? T.toolForm.text : own ? "" : T.formText, body: own?.form ?? form, closed: () => { if (question === mine) (problems ?? help).closeForm(); } }); }
       // What is said of a picture is not put right in the title.
       if (telling.problem && telling.problem !== seen.problem && (!own || telling.problem === "missing")) document.querySelector(".ok-ask input")?.focus();
     }
@@ -258,5 +270,5 @@ export function mountHelp(place, { help, problems, about, news, data, guides, wh
   problems?.subscribe(draw);
   onNarrow(draw);
   draw();
-  return { draw };
+  return { draw, unanswered: () => unanswered };
 }

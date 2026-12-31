@@ -68,12 +68,9 @@ const FOLLOW = {
   },
   problema: async (s) => {
     await s.go(HELP);
-    const tell = s.page.locator("[data-ok-action]:visible");
-    // On a phone it is only its icon, the «+» that the step speaks of. It is there once it is known that they may.
-    await tell.locator("svg").waitFor();
-    assert.equal(await tell.locator("span").evaluate((one) => one.getBoundingClientRect().width > 1), s.wide);
-    s.found.add("+");
-    await s.see("Contar un problema", s.page.getByRole("button", { name: "Contar un problema" }).and(tell), true);
+    assert.match(s.said, /Pulsa tu foto, arriba, y elige «Contar un problema»/);
+    await s.page.locator("[data-ok-who]:visible summary").click();
+    await s.see("Contar un problema", s.page.locator(".ok-who-menu:visible").getByRole("link", { name: /^Contar un problema/ }), true);
     await s.page.getByLabel("Qué ha pasado").waitFor();
     if (/«Enviar»/.test(s.said)) await s.see("Enviar", s.page.getByRole("button", { name: "Enviar", exact: true }));
     await s.page.keyboard.press("Escape");
@@ -123,7 +120,7 @@ const FOLLOW = {
     await s.go(PROFILE);
     const who = s.page.locator("[data-ok-who]:visible summary");
     assert.equal(await who.locator(".ok-who-name").isVisible(), false);
-    assert.match(s.said, /tus iniciales/);
+    assert.match(s.said, /Pulsa tu foto, arriba a la derecha/);
     await who.click();
     for (const name of ["Claro", "Oscuro"]) await s.see(name, s.page.locator(".ok-who-menu:visible").getByRole("button", { name }));
   },
