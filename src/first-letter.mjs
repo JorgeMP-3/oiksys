@@ -36,17 +36,22 @@ async function clientsOf(tx, permissions, person) {
 }
 // The words of a name. A sign beside one is no part of it: «Inés» is in «Inés, la del obrador», in «Inés/Marta» and in «Lumbre (Inés)».
 const said = name => name.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
+/** The clients that could be the one that was said: the one that is called like that or, if none is, each one with those whole words in its name. */
+function clientsCalled(clients, given) {
+  const one = clientCalled(clients, given), asked = said(given), whole = one ? [one] : clients.filter(({ name }) => said(name) === asked);
+  return whole.length || asked.length < 3 ? whole : clients.filter(({ name }) => ` ${said(name)} `.includes(` ${asked} `));
+}
 /**
  * The contact that is called like that, `{ contact }`, or `{ why }`. Whole words of the name are enough, without accents or capitals. Two that could be are
- * `several`, also when one of them has exactly that name: only with their client said is that one meant. Nobody, one of a client that this person does not
+ * `several`, also when one of them has exactly that name: only with their client said is that one meant. Half of the name of two clients is said of both. Nobody, one of a client that this person does not
  * see, a client that is not there and one without an address that can be written to are the same `no_contact`.
  */
 export async function contactCalled(tx, permissions, person, { to, client }) {
-  const clients = await clientsOf(tx, permissions, person), of = client === undefined ? null : clientCalled(clients, client, { part: true });
+  const clients = await clientsOf(tx, permissions, person), of = client === undefined ? clients : clientsCalled(clients, client);
   const rows = await tx.query("SELECT id, client_id, name, role, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY id",
-    [client === undefined ? clients.map(({ id }) => id) : of ? [of.id] : []]);
+    [of.map(({ id }) => id)]);
   const asked = said(to), whole = rows.filter(row => said(row.name) === asked), some = asked.length < 3 ? whole : rows.filter(row => ` ${said(row.name)} `.includes(` ${asked} `));
-  const [one, ...more] = !asked ? [] : of && whole.length ? whole : some;
+  const [one, ...more] = !asked ? [] : client !== undefined && of.length === 1 && whole.length ? whole : some;
   if (!one) return { why: "no_contact" };
   // Another one whose name nobody can tell from this one on a screen counts as called the same.
   if (more.length || rows.some(row => row !== one && sameLook(row.name) === sameLook(one.name))) return { why: "several" };
