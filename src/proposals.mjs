@@ -549,6 +549,11 @@ export class Proposals {
     if (outcome && body.done === true && made === part.things) return this.#end(row, { ...part, outcome: JSON.stringify(outcome) }, "done", null);
     const code = REASON.test(body?.error?.code ?? "") ? body.error.code : null;
     if (personal && outcome?.[0] === "unknown") return this.#end(row, { ...part, outcome: JSON.stringify(outcome) }, "stopped", "interrupted");
+    if (personal && status === 403) {
+      // The program asked who this is before anything left, and the answer was no: what was lost meanwhile is what its person reads.
+      const now = await this.#may(row, part).catch(() => ({}));
+      return this.#stop(row, part, now.why ?? (now.off ? "program_off" : "refused"), now.all);
+    }
     if (personal) return this.#stop(row, part, code ?? "interrupted");
     if (outcome && body.done === false) {
       const before = part.outcome ? madeOf(JSON.parse(part.outcome)) : 0, wait = Number.isFinite(body.wait) && body.wait >= 0 ? Math.min(body.wait, 60) * 1000 : 3000;
