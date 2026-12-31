@@ -1102,7 +1102,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-done { --ink: #0b0b0f; --paper: #ffffff; --press: 2.75rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0.25rem 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem; background: var(--ink); color: var(--paper); font-size: var(--ok-t-small); }
 [data-ok-mode="dark"] .ok-done { --ink: #262932; box-shadow: 0 -1px 0 var(--ok-line-strong); }
 /* It stays until it is closed, so the end of what is under it, a list or what is open, can be brought out from there: its subject may take several lines. */
-.ok-split:has(.ok-done) > :is(.ok-list-area, .ok-panel) { padding-bottom: 11rem; }
+.ok-work .ok-split:has(> .ok-done-place > .ok-done) > :is(.ok-list-area, .ok-panel) { padding-bottom: 11rem; }
 /* What it is about goes under what has been done where there is no room left for a few letters of it. The first line is level with its buttons, however many lines there are. */
 .ok-done > p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.5rem; min-width: 0; padding-block: calc((var(--press) - 1lh) / 2); overflow-wrap: anywhere; }
 /* Whole, however long it is: which one of several it was is what somebody looks for in it. */
@@ -1124,12 +1124,12 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-done > p:first-child { padding-bottom: 0; }
   .ok-done > p:first-child > span { flex: 1 0 100%; }
 }
-/* With something open the menu leaves the foot of a phone: it goes there, or over the buttons of what is open. */
+/* On a phone the confirmation stays above the bar and any buttons at the foot of the open item. */
 @media (max-width: 44.99rem) {
   .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
   .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-panel:has(.ok-panel-do) ~ .ok-done-place { bottom: calc(4rem + var(--ok-bar-h)); }
   .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-panel:has(.ok-panel-do) ~ .ok-done-place > .ok-done { padding-bottom: 0.5rem; }
-  .ok-split:has(.ok-done) > .ok-panel:has(.ok-panel-do) { padding-bottom: 15rem; }
+  .ok-work .ok-split:has(> .ok-done-place > .ok-done) > .ok-panel:has(.ok-panel-do) { padding-bottom: 15rem; }
 }
 /* On a computer, one box in the middle, near the bottom edge and as wide as its words: a line from side to side would leave «Deshacer» in a
    corner of a wide window, and there are six seconds to find it. Beside the box, what is under it can still be pressed. */
