@@ -258,9 +258,9 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * toca»: what cannot wait, and then by day. What waits for a person and has no day is for today.
  * @param {object[]} all  the rows of every source that answered, in any order
  * @param {{ now?: Date, timeZone?: string }} [o]  `timeZone`, the company's: today is its day, wherever this browser is. A row with a `today` of its own keeps it
- * What has an hour that has not come yet, today or another day, waits for nobody: it is what the day brings (`coming`), by its hour.
- * Once it has come, it is one more of «Te toca».
- * @returns {{ mine: { id: string, rows: object[] }[], coming: object[], arrived: object[], seen: object[] }}
+ * What has an hour waits for nobody. Until it is past, today or another day, it is what the day brings (`coming`), by its hour; and
+ * after it, what can still be marked as done (`past`), the last one first. Neither is counted.
+ * @returns {{ mine: { id: string, rows: object[] }[], coming: object[], past: object[], arrived: object[], seen: object[] }}
  */
 export function listsOf(all, { now = new Date(), timeZone } = {}) {
   // What the plan brings from the offers or from the conversations is said by their own source when it has it too, which
@@ -270,13 +270,13 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
   const rows = all.filter((one) => !(one.from && one.href && told.has(`${one.from} ${one.href}`))).map((one) => (inPlan(one) ? { ...one, urgent: inPlan(one).urgent, shared: inPlan(one).shared } : one));
   // Each row carries the day it was compared with: whoever writes «hoy» beside it says the same as its group.
   const companyDay = localDay(now, timeZone);
-  const hourNow = inZone(timeZone, { hour: "2-digit", minute: "2-digit" }).format(now), ahead = ({ due, today, shows }) => Boolean(shows?.hour && due) && (due > today || (due === today && shows.hour > hourNow));
-  const all_ = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : one.source === "unconfirmed" ? "unconfirmed" : "undated" }; }), mine = all_.filter((one) => !ahead(one));
+  const hourNow = inZone(timeZone, { hour: "2-digit", minute: "2-digit" }).format(now), timed = ({ due, shows }) => Boolean(shows?.hour && due), ahead = ({ due, today, shows }) => due > today || (due === today && shows.hour >= hourNow);
+  const all_ = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : one.source === "unconfirmed" ? "unconfirmed" : "undated" }; }), mine = all_.filter((one) => !timed(one)), dates = all_.filter(timed).sort((a, b) => (`${a.due} ${a.shows.hour}` < `${b.due} ${b.shows.hour}` ? -1 : 1));
   const byDay = (id) => mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0), days = DAYS.map((id) => ({ id, rows: byDay(id) }));
   return {
     // The oldest of what is late is the first of all.
     mine: [{ id: "first", rows: days.flatMap(({ rows }) => rows.filter(cannotWait)) }, ...days.map(({ id, rows }) => ({ id, rows: rows.filter((one) => !cannotWait(one)) }))].filter((group) => group.rows.length),
-    coming: all_.filter(ahead).sort((a, b) => `${a.due} ${a.shows.hour}` < `${b.due} ${b.shows.hour}` ? -1 : 1),
+    coming: dates.filter(ahead), past: dates.filter((one) => !ahead(one)).map((one) => ({ ...one, urgency: "past" })).reverse(),
     arrived: newest(rows.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rows.filter((one) => one.kind === "notice" && !one.unread)),
   };
 }
@@ -290,11 +290,13 @@ const DAY_MS = 86_400_000, daysTo = ({ due, today }) => (due ? Math.round((Date.
  * names nobody and asks for no answer is their own work, and so is an appointment, whoever comes.
  */
 export const asksOf = (row) => row.kind === "decision" && row.source !== "unconfirmed" && (!row.source.startsWith("app:") || (!row.shows?.hour && Boolean(row.answering || row.shows?.person || row.shows?.asks)));
+/** Who noted an appointment that is not of whoever looks (`me`): they see it, because one person may note them for all, and it is not theirs. */
+export const notedBy = (row, me) => (row.shows?.hour && row.shows.person && row.shows.person.id !== me?.id ? row.shows.person : null);
 /** What an application needs before it can work, as an account that is not connected: it says so in the `id` of the item (oiksys-work-v1). It is nobody's work. */
 export const asksToRepair = (row) => row.source.startsWith("app:") && Boolean(row.id?.startsWith("aviso."));
 /**
  * **The order of what waits, and the only place where it is.** First, what somebody cannot go on with until this person answers:
- * what is late, for today or for tomorrow, by its day, and then what has no day. After it, their own work: what cannot wait, what
+ * what is late, for today or for tomorrow, by its day, and then what comes back to be changed (`back`), whatever its day, and what has no day. After it, their own work: what cannot wait, what
  * is for today or goes wrong, and the rest by its day. Last, whatever day it has, what an application asks to repair. Between two that are equal, first what comes back with a change that somebody asked for, and
  * then the one that has waited longer.
  */
@@ -302,7 +304,7 @@ function turnOf(row) {
   if (asksToRepair(row)) return 9;
   const days = daysTo(row), asked = asksOf(row);
   if (asked && days !== null && days <= 1) return days < 0 ? 0 : 1 + days;
-  if (asked && days === null) return 3;
+  if (asked && (days === null || row.shows?.back)) return 3;
   if (cannotWait(row)) return 4;
   if (days === 0 || row.kind === "signal") return 5;
   return days !== null ? 6 : row.source === "unconfirmed" ? 7 : 8;

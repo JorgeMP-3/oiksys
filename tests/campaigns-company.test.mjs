@@ -126,7 +126,11 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByText("Cambios pedidos. Quien subió esta versión lo ve en su Inicio.").waitFor();
       assert.equal(await press(page, "Aprobar").count(), 0);
 
+      // For whoever uploaded it, it waits now: the row and what leads say what has to be changed, in the words of whoever asked.
       await enter("nora", "/next/");
+      await page.locator(".ok-turn", { hasText: "Mateo pide cambios: «El precio es 12 €, no 21 €»" }).waitFor();
+      const asked = page.locator(".ok-lead-talk li");
+      assert.deepEqual([await asked.locator("q").innerText(), /^Mateo Lino pide cambios · /.test(await asked.locator("small").innerText()), await asked.count()], ["El precio es 12 €, no 21 €", true, 1]);
       await fromHome();
       await piece(page).locator(".cam-said").getByText("El precio es 12 €, no 21 €").waitFor();
       await press(page, "Subir la versión 2").click();
