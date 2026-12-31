@@ -34,7 +34,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
   after(async () => { await browser?.close(); await demo?.close(); });
 
   test("Olga decides about each one, and the others have only what she kept", { timeout: LIMIT }, (t) => openOn(t, { browser, context, origin: demo.address, path: `${LIST}?rol=admin`, ready: ".ok-client" }, async ({ page, writes, api }) => {
-    const enter = async (at) => { await at.locator(".ok-client a", { hasText: "Hotel Cala Surna" }).click(); await at.locator(".ok-cl-known:not([aria-busy])").waitFor(); };
+    const enter = async (at) => { await at.locator(".ok-client a", { hasText: "Hotel Cala Surna" }).press("Enter"); await at.locator(".ok-cl-known:not([aria-busy])").waitFor(); };
     await enter(page);
     // What waits for her about this client says so in its page, and opens the place where each one is decided.
     const way = page.locator('.ok-cl-main a[href*="propuestas=1"]').first();

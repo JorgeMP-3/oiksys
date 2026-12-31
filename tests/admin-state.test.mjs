@@ -134,7 +134,7 @@ test("each view says what it lacks, and reading again brings it back", async () 
   assert.deepEqual(admin.lacks().down, ["access", "accounts", "guests"]);
   admin.go({ view: "roles", open: null });
   assert.deepEqual(admin.lacks().down, ["access"]);
-  admin.go({ view: "settings", open: null });
+  admin.go({ view: "settings", open: "guests" });
   assert.deepEqual(admin.lacks().down, ["guests"]);
   down.length = 0;
   await admin.start();
@@ -309,7 +309,7 @@ test("the two new tabs only show their own topics and settings keeps both", asyn
   } });
   await admin.start();
   for (const [view, ids] of [["programs", ["programs"]], ["agents", ["connected"]], ["settings", ["factor", "programs", "connected"]]]) {
-    admin.go({ view, open: null });
+    admin.go({ view, open: view === "settings" ? "factor" : null });
     assert.deepEqual(admin.topics().map(topic => topic.id), ids);
     assert.equal(admin.one("factor")?.id, view === "settings" ? "factor" : undefined);
   }
@@ -332,4 +332,37 @@ test("a double press only asks once to stop the selected program, and the answer
   assert.equal(admin.state().config.settings[0].value, false);
   await admin.switchSetting("programs", key, false, 3);
   assert.deepEqual(server.writes, [["PUT", "/api/admin/config", { version: 3, values: { [key]: false } }]]);
+});
+
+test("the old settings address leads to roles and a detail closes on its own tab", async () => {
+  const { admin, query, paste } = page({ search: "?ver=ajustes&rol=admin" });
+  await admin.start();
+  assert.equal(admin.state().view, "roles");
+  assert.equal(query(), "?ver=puestos&rol=admin");
+  for (const [open, parent] of [["admins", "roles"], ["guests", "roles"], ["connected", "agents"], ["tokens", "agents"], ["github", "programs"]]) {
+    admin.go({ view: "settings", open });
+    admin.go({ view: "settings", open: null });
+    assert.equal(admin.state().view, parent);
+  }
+  paste("#ajustes");
+  admin.turned();
+  assert.equal(query(), "?ver=puestos");
+});
+
+test("an uncertain change of role is checked from the server with no second write", async () => {
+  const key = "administran.roles", setting = { key, type: "roles", value: ["admin"] };
+  const { admin, server } = page({ fail: "lost", more: { "/api/admin/config": () => ({ version: 3, can_edit: true, settings: [structuredClone(setting)] }) } });
+  await admin.start();
+  const next = ["admin", "studio"];
+  await admin.switchSetting("admins", key, next, 3, "studio");
+  assert.equal(admin.state().form.subject, "studio");
+  assert.equal(admin.state().form.problem.kind, "unknown");
+  assert.deepEqual(admin.state().admins, ["admin"]);
+  assert.equal(admin.state().done, null);
+  await admin.switchSetting("admins", key, next, 3, "studio");
+  setting.value = next;
+  await admin.check();
+  assert.deepEqual(admin.state().admins, next);
+  assert.equal(admin.state().done.action, "config");
+  assert.deepEqual(server.writes, [["PUT", "/api/admin/config", { version: 3, values: { [key]: next } }]]);
 });

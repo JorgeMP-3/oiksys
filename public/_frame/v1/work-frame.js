@@ -122,6 +122,15 @@ function person() {
     const open = event.key === "Escape" && menus().find((menu) => menu.open);
     if (open) { open.open = false; $("summary", open).focus(); }
   });
+  // An application may replace the whole bar. Each opening gets its own list, so a late answer cannot reach another one.
+  document.addEventListener("toggle", async ({ target }) => {
+    if (!target.matches?.(".ok-agent-menu")) return;
+    const list = $("ul", target);
+    if (!list) return;
+    if (!target.open) { list.replaceWith(list.cloneNode(false)); return; }
+    const menu = await import("./agent-menu.js");
+    if (list.isConnected && target.open) await menu.showLatest(list, read);
+  }, true);
   document.addEventListener("oiksys:theme", mark);
   mark();
 }
@@ -292,7 +301,9 @@ export function said(say) {
 const shown = (view) => { if (!view) return; const strip = view.parentElement, { left, right } = view.getBoundingClientRect(), box = strip.getBoundingClientRect(); if (right > box.right || left < box.left) strip.scrollLeft += right > box.right ? right - box.right + 16 : left - box.left - 16; };
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
 export function band({ onAction, onView, onBack } = {}) {
-  const views = $$("[data-ok-view]"), action = $("[data-ok-action]"), back = $("[data-ok-back]"), number = $("[data-ok-count]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
+  // The bell leads to Inicio. In other pages it is not a tab of that page.
+  const views = $("[data-ok-home]") ? $$("[data-ok-view]") : $$(".ok-views [data-ok-view]");
+  const action = $("[data-ok-action]"), back = $("[data-ok-back]"), number = $("[data-ok-count]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
   for (const view of views) view.addEventListener("click", (event) => { if (plain(event) && onView) { event.preventDefault(); onView(view.dataset.okView); } });
   action?.addEventListener("click", () => onAction?.(action.dataset.okAction));
   back?.addEventListener("click", (event) => { if (plain(event) && onBack) { event.preventDefault(); onBack(); } });
@@ -301,6 +312,7 @@ export function band({ onAction, onView, onBack } = {}) {
     count: (n) => { if (number) number.textContent = n == null ? "" : n; },
     view: (id, counts = {}) => {
       for (const badge of $$("[data-ok-arrived]")) badge.textContent = counts.arrived || "";
+      for (const note of $$("[data-ok-notices]")) note.textContent = counts.arrived ? T.frame.notices(counts.arrived) : "";
       for (const note of $$("[data-ok-problem-update]")) note.textContent = counts.problemUpdate || "";
       for (const view of views) { view.dataset.okView === id ? view.setAttribute("aria-current", "true") : view.removeAttribute("aria-current"); $("[data-ok-view-count]", view).textContent = counts[view.dataset.okView] || ""; } shown($(".ok-views [aria-current]")); },
     offer: (on) => { if (action) action.hidden = !on; },

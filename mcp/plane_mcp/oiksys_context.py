@@ -53,6 +53,14 @@ def card(one):
         {'name': str(contact['name']), **{key: contact[key] and str(contact[key]) for key in ('role', 'phone', 'email')}} for contact in one['contacts']]}
 
 
+def seen_by(one):
+    """The other colleagues who see this client now, by their name. A portal from before does not say it, and that is not nobody."""
+    if one is None:
+        return {}
+    names, administrators = ([str(name) for name in one[key]] for key in ('names', 'administer'))
+    return {'seen_by': {'names': names, 'administrators': administrators, **({'more': int(one['more'])} if one['more'] else {})}}
+
+
 class ContextClient:
     def __init__(self, http: httpx.AsyncClient):
         self._http = http
@@ -91,7 +99,8 @@ class ContextClient:
                 return [{'id': str(one['id']), 'name': str(one['name']), 'texts': int(one['texts'])} for one in body['clients']]
             if body['client']['id'] != client_id:
                 raise self._fault('another client')
-            return {'client': {'id': client_id, 'name': str(body['client']['name'])}, **card(body.get('card')), 'texts': [text(one) for one in body['texts']]}
+            return {'client': {'id': client_id, 'name': str(body['client']['name'])}, **card(body.get('card')),
+                    'texts': [text(one) for one in body['texts']], **seen_by(body.get('seen_by'))}
         except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
             raise self._fault('an answer that is not understood') from None
 

@@ -3,7 +3,7 @@
 // each key of Microsoft is good for everything that its registration was allowed.
 import { createHash } from "node:crypto";
 import { Failure } from "./failure.mjs";
-import { isFrom, lineOf, readable, threadOf } from "./letter.mjs";
+import { AHEAD, headed, isFrom, lineOf, readable, threadOf } from "./letter.mjs";
 import { doorOf } from "./microsoft-door.mjs";
 import { pageOf } from "./sign-in.mjs";
 import { messageOf } from "./smtp.mjs";
@@ -154,14 +154,16 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
         },
         /** The letters that came since that moment, from anybody, the newest first: who, the subject, when, and whether it was answered. Of the text, nothing is asked for. `complete`: there are no more. */
         async list({ since, most: wanted }) {
-          const { found, whole } = await came(since, wanted, () => true);
+          const latest = now() + AHEAD;
+          let later = false;
+          const { found, whole } = await came(since, wanted, (one) => atOf(one) <= latest || !(later = true));
           // Its pages say how to ask for the mark of what was answered of one letter, and not of a list.
           const all = await Promise.all(found.map((message) => askFor(message, HEAD).catch((error) => { if (error.code !== "gone") throw error; return null; }))), here = all.filter(Boolean);
           const letters = here.map((said) => {
             const from = senderOf(said), letter = idOf(said, said.id);
-            return has && [said.subject, from.name, from.address].some((one) => typeof one === "string" && has(one)) ? { ...letter, secret: true } : { ...letter, ...headOf(said, from), text: null, attachments: [] };
+            return has && headed(from, said.subject).some((one) => typeof one === "string" && has(one)) ? { ...letter, secret: true } : { ...letter, ...headOf(said, from), text: null, attachments: [] };
           });
-          return { letters, complete: whole && here.length === all.length };
+          return { letters, complete: whole && !later && here.length === all.length };
         },
         /** One letter, whole but for what is attached. It is `gone` if it is not in the inbox any more. */
         async read(ref, reply = false) {
@@ -171,7 +173,7 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
           const letter = idOf(said, ref.message);
           const words = body.length ? readable(body.subarray(0, bytes), { type: html ? "text/html" : "text/plain", charset: "utf-8", truncated: body.length > bytes || Boolean(said.cut), has }) : null;
           // As in any other mail: one with the key of this mailbox inside is not given to anybody.
-          if (body.length && !words || has && [said.subject, from.name, from.address, ...files, content].some((one) => typeof one === "string" && has(one))) return { ...letter, secret: true };
+          if (body.length && !words || has && [...headed(from, said.subject), ...files, content].some((one) => typeof one === "string" && has(one))) return { ...letter, secret: true };
           const thread = reply ? threadOf(from.address, listOf(said.internetMessageHeaders).map((one) => [text(one.name), text(one.value).replace(/\r?\n[ \t]+/g, " ")])) : null;
           return { ...letter, ...headOf(said, from), text: words, attachments: files.map((one) => lineOf(one, 120) ?? "sin nombre"), ...(thread ? { thread } : {}) };
         },

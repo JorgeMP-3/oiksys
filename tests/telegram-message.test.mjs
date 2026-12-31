@@ -148,6 +148,12 @@ test("A name that is read as another one does not get a message, nor sends one",
   await db.run("UPDATE identities SET name='Lucía Roble' WHERE user_id=$1", [id]);
   assert.deepEqual((await prepare(mine, "Mateo Lino", WORDS)).body, refused("sender_name"));
   assert.deepEqual(said(), []);
+  // Whoever is only prepared is not there yet: «Mateo» is still one person, until the other one is invited.
+  await db.run("UPDATE identities SET name='Dani Mateo' WHERE user_id=$1", [id]);
+  await db.run("INSERT INTO invitations (id, user_id, name, email, role, actor, operation_id, state, next_attempt, created, updated) VALUES ('one', $1, 'Dani Mateo', 'dani@taller.test', 'member', 'bff:list', 'one', 'sent', 0, 0, 0)", [id]);
+  assert.deepEqual((await prepare(mine, "Mateo", WORDS)).body, refused("not_linked"));
+  await db.run("UPDATE invitations SET state='prepared'");
+  assert.equal((await prepare(mine, "Mateo", WORDS)).status, 200);
 });
 
 test("A name of nobody and a colleague who has not linked theirs cost the same, and two names of one person count", { timeout: 60_000 }, async (t) => {
@@ -185,20 +191,23 @@ test("Of each message her agent is told what her page says: who it is for, how i
   const closed = await look(other);
   assert.deepEqual([closed.waits, closed.prepared, closed.not_allowed], [[], [], ["Telegram"]]);
   assert.doesNotMatch(JSON.stringify(closed), /Mateo|cartel|imprenta/);
-  // One that she corrects, says yes to and takes back waits with her words, and they are only hers. Also after the next yes, that corrects nothing.
-  const [first, second] = await list(), hers = "Esto lo he escrito yo";
+  // One that she corrects, says yes to and takes back waits as her agent wrote it, with her words over it (oiksys.unsent.v1), and they are only hers.
+  const [first, second] = await list(), hers = "Esto lo he escrito yo", unsent = async () => (await owner.api("/api/bff/v1/unsent")).body.unsent.map(({ thing, words }) => [thing, words.text]);
   assert.equal((await decide(second.id, "discard")).status, 200);
   assert.deepEqual([(await approve(first, { text: hers })).status, (await decide(first.id, "undo")).status], [200, 200]);
-  const back = await look();
-  assert.deepEqual([back.waits.map(({ title, says }) => [title, says]), back.prepared.map(({ about, says, waiting }) => [waiting, about, says]).sort()], [[["Mensaje para Mateo Lino", "Telegram"]], [[undefined, undefined, undefined], [true, "Mensaje para Mateo Lino", "Telegram"]].sort()]);
+  const back = await look(), begins = `«${first.parts[0].text.replace(/\.$/, "")}» · Telegram`;
+  assert.deepEqual([back.waits.map(({ title, says }) => [title, says]), back.prepared.map(({ about, says, waiting }) => [waiting, about, says]).sort()], [[["Mensaje para Mateo Lino", begins]], [[undefined, undefined, undefined], [true, "Mensaje para Mateo Lino", begins]].sort()]);
   const [again] = await list();
-  assert.equal(again.parts[0].text, hers);
+  assert.deepEqual([again.parts[0].text, await unsent()], [first.parts[0].text, [["change:" + first.id, hers]]]);
+  assert.equal((await approve(again)).status, 409, "the ones of the agent do not go over hers");
   phone.faults.sendMessage = "cut";
-  assert.equal((await approve(again)).status, 200);
+  assert.equal((await approve(again, { text: hers })).status, 200);
+  const held = await look();
+  assert.deepEqual(await unsent(), []);
   assert.deepEqual((await ended(again.id)).outcome, ["unknown"]);
   const gone = await look();
   assert.deepEqual([gone.waits[0].title, gone.waits[0].says], ["Mensaje para Mateo Lino", "No se sabe si salió · Telegram"]);
-  assert.doesNotMatch(JSON.stringify([back, gone]), /escrito yo/);
+  assert.doesNotMatch(JSON.stringify([held, back, gone]), /escrito yo/);
   await decide(again.id, "read");
   // How each one ended. Of what nobody knows there is no reason: it would pass for one that did not arrive.
   const UNKNOWN = ["No sabemos si salió. No se volverá a enviar. Pregunta a esa persona si lo tiene.", undefined], REFUSED = ["No se ha enviado el mensaje.", "Telegram no responde. Pídelo de nuevo más tarde."];

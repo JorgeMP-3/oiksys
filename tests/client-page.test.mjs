@@ -29,6 +29,31 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "nothing goes out at the side");
   }));
 
+  open("the other readers of a client open beside it, return focus and disappear on an incomplete read", "bea", async ({ page, go, quiet }) => {
+    const group = page.locator(".ok-readers"), list = group.getByRole("dialog"), line = group.locator(".ok-readers-line");
+    await line.click();
+    await list.waitFor();
+    assert.equal(await list.evaluate((one) => document.activeElement === one), true);
+    assert.equal(await list.locator("[data-chosen], button, a").count(), 0);
+    assert.doesNotMatch(await list.innerText(), /Bea Soto|@/);
+    await list.locator("li").filter({ hasText: "Nora Vidal" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.activeElement?.matches(".ok-readers-line"));
+    if (wide) {
+      await page.setViewportSize({ width: 3440, height: 1409 });
+      await group.getByRole("button", { name: "Nora Vidal" }).click();
+      const marked = list.locator("li[data-chosen]");
+      await marked.waitFor();
+      assert.equal(await marked.evaluate((one) => document.activeElement === one), true);
+      assert.match(await marked.innerText(), /Nora Vidal/);
+      await page.mouse.click(10, 100);
+      await list.waitFor({ state: "hidden" });
+    }
+    await page.route("**/colleagues", (route) => route.fulfill({ json: { schema_version: "oiksys.client-colleagues.v1", client_id: id, people: [] } }));
+    await go(); await quiet();
+    assert.equal(await group.count(), 0, "missing unnamed is not a complete list");
+  });
+
   open("an answer can be taken back with the piece already closed, and then the piece waits again with what was written", "bea", async ({ page, go, named, lead, wall, writes, calm }) => {
     const layer = page.locator(".ok-layer[open]"), title = lead.getByRole("heading", { name: `${PIECE}, para mañana` }), done = page.locator(".ok-done"), WORDS = "El precio, más grande", close = async () => { await page.keyboard.press("Escape"); await layer.waitFor({ state: "detached" }); };
     await title.waitFor();
@@ -164,6 +189,70 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await named("Guardar", form).click();
     await page.locator(".ok-cl-top .ok-logo.is-none").waitFor();
     assert.deepEqual(await page.locator(".ok-cl-top .ok-logo").evaluate((one) => [one.textContent.trim(), getComputedStyle(one).backgroundColor]), ["O", "rgb(11, 110, 82)"]);
+  });
+
+  open("the office finds notes and keeps both the question and its approved answer, with no change of access", "dueno", async ({ page, api, as, named, calm, writes, origin, quiet }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "La oficina" })).body;
+    const path = origin + "/next/clientes/?cliente=" + id, read = "/api/bff/v1/clients/" + id + "/context";
+    const search = page.getByLabel("Busca en lo que sabemos de la oficina"), note = page.locator(".ok-office-new"), reply = page.locator(".ok-office-reply");
+    const place = async (extra = "") => { await page.goto(path + extra); await search.waitFor(); await quiet(); };
+    await place();
+    await page.getByText("Se llena con lo que preguntáis").waitFor();
+    assert.equal(await page.locator(".ok-office-space").count(), 0);
+    await place("#q=vacaciones");
+    assert.equal(await search.inputValue(), "vacaciones");
+    assert.equal(await page.locator(".ok-topnav [aria-current=page], .ok-bar [aria-current=page], .ok-wall, .ok-cl-people, .ok-office-team").count(), 0);
+    assert.doesNotMatch(await page.locator(".ok-office").innerText(), /cliente/i);
+    await named("Escribirlo yo").click();
+    assert.equal(await note.locator("input").inputValue(), "Vacaciones");
+    await note.locator("textarea").fill("Antes del día veinte.");
+    await place();
+    assert.equal(await note.locator("textarea").inputValue(), "Antes del día veinte.");
+    await named("Guardar y confirmar").click();
+    await note.waitFor({ state: "detached" });
+    await search.fill("DIA veinte");
+    assert.equal(await page.locator(".ok-knowns mark").count(), 2);
+    const [saved] = (await api(read)).body.texts;
+    await place("&texto=" + saved.id + "&version=" + saved.version);
+    const shadow = await page.locator(".ok-known[data-found]").evaluate(one => getComputedStyle(one).boxShadow);
+    assert.doesNotMatch(shadow, /0px 0px 12px/, "the mark does not spread above the first note");
+    await as("empleado");
+    await place("#q=plotter");
+    await named("Preguntárselo al equipo").click();
+    const form = page.locator("dialog[open]");
+    assert.equal(await form.locator("textarea").inputValue(), "plotter");
+    await form.locator("textarea").fill("¿Cómo se usa el plotter?");
+    await form.locator("label").filter({ hasText: "Marta" }).click();
+    await calm();
+    await named("Preguntar", form).click();
+    await form.waitFor({ state: "detached" });
+    await as("dueno");
+    await place();
+    await reply.locator("textarea").fill("Se enciende por detrás.");
+    await named("Ver cómo queda", reply).dblclick();
+    const submit = named("Contestar a Luis");
+    await submit.waitFor();
+    await submit.press("Enter");
+    assert.equal(writes.filter(url => url.endsWith("/approve")).length, 0);
+    await calm();
+    await named("Cambiar", page.locator(".ok-office-question")).click();
+    assert.equal(await reply.locator("input").inputValue(), "Cómo se usa el plotter");
+    await reply.locator("input").fill("Uso del plotter");
+    await calm();
+    await named("Ver cómo queda", reply).click();
+    await page.locator("#ok-kept").getByText("Uso del plotter").waitFor();
+    await calm();
+    await submit.dblclick();
+    await page.locator(".ok-known").filter({ hasText: "Se enciende por detrás." }).waitFor();
+    assert.equal(writes.filter(url => url.endsWith("/approve")).length, 1);
+    await as("empleado");
+    await place();
+    assert.equal((await api(read)).body.texts.length, 2);
+    await as("nora");
+    assert.equal((await api(read)).status, 404);
+    await page.goto(path);
+    await quiet();
+    assert.doesNotMatch(await page.locator("body").innerText(), /La oficina|Se enciende por detrás/);
   });
 
   open("whoever may only see reads all of it, and is offered nothing to write", "dueno", async ({ page, go, api, as, people, named }) => {

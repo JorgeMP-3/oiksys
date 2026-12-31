@@ -21,6 +21,10 @@ const APP_ORIGIN = "https://oiksys.example";
 
 test("manifest: only oiksys-modulo.v1 of a light tool, with no extra fields or repeated ids", () => {
   assert.equal(validateManifest(toolManifest()).nombre, "resumen");
+  assert.equal(validateManifest(toolManifest()).responsible, "Persona de ejemplo");
+  for (const name of ["ana@example.test", "nora＠example.test", "Ana» y «Luis", "Olga\u202e"]) {
+    assert.equal(validateManifest(toolManifest("resumen", { dueno: { nombre: name, correo: "ana@example.test" } })).responsible, null);
+  }
   for (const bad of [
     toolManifest("resumen", { extra: 1 }), toolManifest("api"), toolManifest("Mayus"), toolManifest("resumen", { ruta: "/m/otra/" }),
     toolManifest("resumen", { tipo: "modulo-completo" }), toolManifest("resumen", { datos_propios: {} }), toolManifest("resumen", { version: "1.0" }),

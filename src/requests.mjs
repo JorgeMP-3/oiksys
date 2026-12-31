@@ -4,13 +4,17 @@
 import { createHash, randomUUID } from "node:crypto";
 import { ContextError, LINES, MAX_TEXT, MAX_TITLE, exactly, fail, invalid, iso, mayConfirm, written } from "./context.mjs";
 import { CLIENT_ID } from "./clients.mjs";
+import { readable } from "./people.mjs";
 import { UUID } from "./roles.mjs";
+import { hasUnsent } from "./unsent.mjs";
 
 // What the agents of one person may write in a day, all of them together: questions, messages and drafts. By hand there is no limit.
 export const REQUESTS_SCHEMA = "oiksys.requests.v1", MAX_QUESTION = 1000, LISTED = 100, AGENT_WRITES = 20;
 // How long a message is, and how many a conversation has: one that needs more is for speaking, and what comes out of it is kept.
 export const MAX_MESSAGE = 1000, MESSAGES = 40;
 const CHOICES = ["new", "replaces", "still_right"];
+// How many colleagues are said by their name to an agent. Of the others, only how many there are.
+const NAMED = 20;
 // What this release knows how to answer. Another one is as if it did not exist, so that going back from a later release is safe.
 export const KIND = "question";
 // A question that an agent wrote and its person has not sent. Only they get it, and it never changes: it is sent, with these words or with others, or it is deleted.
@@ -54,6 +58,13 @@ function turns(most) {
 export const LAST = "LEFT JOIN LATERAL (SELECT id, position, person, body, at FROM oiksys_request_messages m WHERE m.request_id = r.id AND m.sent ORDER BY m.position DESC LIMIT 1) l ON true";
 export const ASKED_BACK = "l.person <> r.asked_by AND l.position > r.seen_message";
 const OWN = person => `EXISTS (SELECT 1 FROM oiksys_request_messages o WHERE o.request_id = r.id AND o.person = ${person} AND NOT o.sent AND o.body IS NOT NULL)`;
+/** Colleagues as the agent of somebody gets them, only by name: `names`, and apart, in `administer`, who sees the client because they administer. `more`: how many
+ * there are besides, with whoever has no name that can be shown. */
+export function byName(people) {
+  const named = people.filter(one => one.name).sort((a, b) => a.administers - b.administers || a.name.localeCompare(b.name, "es")), shown = named.slice(0, NAMED);
+  const of = administers => shown.filter(one => one.administers === administers).map(one => one.name);
+  return { names: of(false), administer: of(true), more: people.length - shown.length };
+}
 const refusedAsUnknown = error => { if (error instanceof ContextError) fail(404, "not_found"); throw error; };
 
 // The same decision for Inicio and the mail. A reply still with its agent is never a reason to write.
@@ -85,14 +96,16 @@ export class RequestStore {
   }
   /** Everybody that there is, or whoever has the role of an area, with the owners. */
   async known(tx, area = null) {
-    const rows = await tx.query(area === null ? "SELECT user_id FROM identities UNION SELECT user_id FROM role_assignments" : "SELECT user_id FROM role_assignments WHERE role=$1", area === null ? [] : [area]);
+    // Whoever is only prepared does not know that they are here: nothing waits for them until they are invited.
+    const rows = await tx.query(`SELECT k.user_id FROM (${area === null ? "SELECT user_id FROM identities UNION SELECT user_id FROM role_assignments" : "SELECT user_id FROM role_assignments WHERE role=$1"}) k
+      WHERE NOT EXISTS (SELECT 1 FROM invitations v WHERE v.user_id=k.user_id AND v.state='prepared')`, area === null ? [] : [area]);
     return [...rows.map(row => row.user_id), ...this.permissions.roles.owners];
   }
   /** The mark of what `among` depends on: how many changes of permissions, roles and people there are, and the revision of the clients. How many, and not
-   * the greatest `id`: one that was on its way keeps a lower one. */
+   * the greatest `id`: one that was on its way keeps a lower one. And how many are only prepared (`known`): to invite them is no change of the others, and one more always is. */
   async standing(tx) {
-    const [now] = await tx.query("SELECT (SELECT count(*) FROM permisos_cambios) AS permissions, (SELECT revision FROM oiksys_client_registry) AS clients");
-    return `${now.permissions} ${now.clients}`;
+    const [now] = await tx.query("SELECT (SELECT count(*) FROM permisos_cambios) AS permissions, (SELECT revision FROM oiksys_client_registry) AS clients, (SELECT count(*) FROM invitations WHERE state='prepared') AS prepared");
+    return `${now.permissions} ${now.clients} ${now.prepared}`;
   }
   /** The crowd that a write is going to need, read without the lock, for which everybody waits. It is used only if nothing changed when
    * the lock is taken: the mark is of the same snapshot. `find(tx)`: about which client and area, `{ clientId, area }`, after asking for the
@@ -138,6 +151,14 @@ export class RequestStore {
       drafted: row.draft_id !== null, wrote: row.drafted_by === me.id, open: row.answered_by === null });
     if (!may.sees && !(deleting && may.delete)) fail(404, "not_found");
     return { row, may, access };
+  }
+  /** Whether what this person has written over it can still go (oiksys.unsent.v1): with `send`, over the question that their agent prepared; with `request`, as its answer;
+   * with `say`, as what they say in it. */
+  async waits(tx, me, id, kind) {
+    try {
+      const { row, may } = await this.open(tx, me, id);
+      return row.answered_by === null && (kind === "send" ? row.kind === PREPARED : row.kind === KIND && (kind === "say" || may.drafts));
+    } catch (error) { if (error?.status === 404) return false; throw error; }
   }
   base(row, client, who, about) {
     return { id: row.id, kind: KIND, state: row.kind === PREPARED ? "prepared" : row.answered_by ? "answered" : row.draft_id ? "drafted" : "waiting", client,
@@ -231,6 +252,37 @@ export class RequestStore {
     });
   }
 
+  /** What each of the team may do, about any client. To read it for everybody is what takes longest here, so the last one is kept for as long as nothing that it depends on
+   * has changed: the mark is read each time, in the snapshot of whoever asks. Not for a transaction that has changed a permission itself. */
+  async team(tx) {
+    const standing = await this.standing(tx), kept = this.lastTeam;
+    if (kept?.standing === standing) return kept.people;
+    const people = await this.permissions.amongAll(await this.known(tx), tx);
+    this.lastTeam = { standing, people };
+    return people;
+  }
+  /** Who else of the team sees this client and what is known of it now, `[{ id, name, administers }]`: the same people that the portal counts as who will read a text of it.
+   * **The only place that says it, and only to one of them:** for whoever does not see both it is null, which is not nobody (oiksys-context-v1, «Who else sees a client»).
+   * `administers`: they see it because they administer and see every client, and nobody gave them this one. Who is in charge of it, nobody knows here. */
+  async colleagues(tx, person, clientId) {
+    const all = (await this.team(tx)).filter(one => one.may("clientes", "leer", clientId) && one.may("context", "leer", clientId)), others = all.filter(one => one.id !== person), { roles } = this.permissions;
+    if (all.length === others.length) return null;
+    const admins = await roles.adminRoles(tx);
+    const who = await this.context.people(tx, others.map(one => one.id));
+    return others.map(({ id, role, every }) => ({ id, name: readable(who(id).display_name), administers: every && roles.effectiveRole({ id, is_guest: false }, role, admins).can_manage_roles }));
+  }
+
+  /** The same readers for the client page. Only a name that can be shown can have a face. */
+  async readersOf(person, clientId) {
+    return this.permissions.snapshot(async tx => {
+      await this.context.access(tx, person, clientId);
+      const others = await this.colleagues(tx, person, clientId);
+      if (others === null) fail(404, "not_found");
+      const people = others.filter(one => one.name).map(({ id, name }) => ({ id, name }));
+      return { schema_version: "oiksys.client-colleagues.v1", client_id: clientId, people, unnamed: others.length - people.length };
+    });
+  }
+
   /** Whom this person can ask something, of any client that they read: everybody that `areasFor` would give for one of them. */
   async askable(tx, person) {
     const team = await this.permissions.amongAll(await this.known(tx), tx), found = new Set();
@@ -272,6 +324,8 @@ export class RequestStore {
     const crowd = await this.crowd(tx, clientId, area, null, me.ahead);
     if (!this.answers(crowd, area, me.id)) fail(409, "cannot_be_answered");
     if (sends) {
+      // They have written others, perhaps in another page: the ones of their agent do not go in their place.
+      if (row.question === question && row.area === area && await hasUnsent(tx, me.id, "send:" + id)) fail(409, "corrected");
       // Words that the person changed are theirs, and no longer of the agent.
       await tx.run(`UPDATE oiksys_requests SET kind=$2, area=$3, about=$4, asked_at=$5, question=$6, asked_connection=CASE WHEN question=$6 THEN asked_connection END,
         asked_program=CASE WHEN question=$6 THEN asked_program END WHERE id=$1`, [id, KIND, area, about, this.now(), question]);
@@ -297,6 +351,8 @@ export class RequestStore {
     if (row.answered_by) fail(409, "already_answered");
     if ((last?.id ?? null) !== seen) fail(409, "conversation_changed");
     if (position > MESSAGES) fail(409, "conversation_full");
+    // As with a question: what their agent prepared does not go over what they have written.
+    if (own?.body === text && await hasUnsent(tx, me.id, "say:" + id)) fail(409, "corrected");
     // Words that the person changed are theirs, and no longer of the agent.
     if (own) await tx.run(`UPDATE oiksys_request_messages SET sent=true, position=$2, at=$3, body=$4, connection=CASE WHEN body=$4 THEN connection END, program=CASE WHEN body=$4 THEN program END WHERE id=$1`, [message, position, this.now(), text]);
     else await tx.run("INSERT INTO oiksys_request_messages (id, request_id, person, body, position, sent, at) VALUES ($1, $2, $3, $4, $5, true, $6)", [message, id, me.id, text, position, this.now()]);
@@ -375,6 +431,8 @@ export class RequestStore {
       return this.one(tx, me, id);
     }
     if (row.draft_id !== seen) fail(409, "draft_changed");
+    // They have half written another answer, perhaps in another page: this one is not kept over it without their saying so.
+    if (choice !== "still_right" && await hasUnsent(tx, me.id, "request:" + id)) fail(409, "corrected");
     if (choice === "new" && !access.edit && !writes(await this.readers(tx, row.client_id, [row.drafted_by]), row.drafted_by)) fail(403, "forbidden");
     const texts = await this.context.texts(tx, row.client_id), target = texts.find(one => one.view.id === textId)?.view;
     // «Perdona, la de desayunos», while they were reading it: the same answer is of another question now.
@@ -401,7 +459,7 @@ export class RequestStore {
   }
 }
 
-const ROUTE = /^\/api\/bff\/v1\/(?:clients\/([^/]+)\/request-areas|requests(?:\/([^/]+)(?:\/(draft|approve|seen)|\/(messages)\/([^/]+))?)?)$/;
+const ROUTE = /^\/api\/bff\/v1\/(?:clients\/([^/]+)\/(request-areas|colleagues)|requests(?:\/([^/]+)(?:\/(draft|approve|seen)|\/(messages)\/([^/]+))?)?)$/;
 export const requestsRoute = path => ROUTE.test(path);
 export const uuid = value => typeof value === "string" && UUID.test(value) ? value.toLowerCase() : invalid();
 export const orNull = value => value === null ? null : uuid(value);
@@ -466,13 +524,13 @@ const DOES = { draft: { PUT: "draft", DELETE: "discard" }, messages: { PUT: "say
 
 /** As `handleContext`: `authorized(tx)` says who the person is now, inside the transaction that writes. The caller has checked the session, and `Origin` and CSRF in a write. */
 export async function handleRequests(store, { path, search, method, body, identity, authorized }) {
-  const [, clientId, given, own_, messages, message] = ROUTE.exec(path), step = own_ ?? messages, reading = { id: identity.id, owner: identity.is_owner === true };
+  const [, clientId, detail, given, own_, messages, message] = ROUTE.exec(path), step = own_ ?? messages, reading = { id: identity.id, owner: identity.is_owner === true };
   if (identity.is_guest !== false) fail(403, "forbidden");
   const listing = clientId === undefined && given === undefined;
   if (search && !listing) invalid();
   const does = DOES[step ?? (given === undefined ? "list" : "request")], write = Object.hasOwn(does, method) ? does[method] : fail(405, "method_not_allowed");
   const { own, few } = store.turns;
-  if (clientId !== undefined) return own(identity.id, () => few(() => store.areasFor(reading, clientId)));
+  if (clientId !== undefined) return own(identity.id, () => few(() => detail === "colleagues" ? store.readersOf(identity.id, clientId) : store.areasFor(reading, clientId)));
   if (listing) {
     // Of one client, it reads the whole company for whoever waits there, so it takes its turn. Not inside `list`: that of an agent has the turn of its person already.
     const wanted = goesOn(search), list = () => store.list(reading, wanted);

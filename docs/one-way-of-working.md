@@ -15,7 +15,7 @@
 **Agents follow a way. Nobody knows whether people write one,** and a poor version of this exists already: a text in «Lo que sabemos» holds 2,000 characters, with author, versions and confirmation, and agents read it. The six steps of my trial take about 700.
 
 - **Now costs** about 16 hours of agents and test places, while [the opening](https://github.com/JorgeMP-3/oiksys/blob/JorgeMP-3/plan-going-live/docs/going-live.md) needs them too. If nobody writes, a permission, some tables and a page stay to be looked after.
-- **Waiting costs** two weeks in which a way has no draft. For jobs other than offers the person still has to name «La oficina» for their agent to find it.
+- **Waiting costs** two weeks in which a way has no draft. Since 31 December 2026 the agent finds there what they ask of the company [without anybody naming «La oficina»](contracts/oiksys-context-v1.md#what-the-agent-gets).
 
 **The test, in three lines:**
 

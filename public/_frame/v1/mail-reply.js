@@ -2,6 +2,7 @@
 import { html, nothing } from "./lib/lit-html.js";
 import { endingOf } from "./proposals-model.js";
 import { wholeBox } from "./whole-box.js";
+import { headOf } from "./yours.js";
 
 export function replyResult(part, words) {
   const { said, why } = endingOf(words, part);
@@ -21,9 +22,9 @@ export function mailReply(list, words, changes, disabled) {
     <p>${words.to} <strong><bdi dir="ltr">${reply.to}</bdi></strong></p>
     <p class="ok-meta">${words.check[reply.check]}</p>
     <p>${sender(words, reply)}</p>
-    ${edit ? html`<label class="ok-field">${words.words}
-      <textarea class="ok-input" rows="4" maxlength="2048" required ?disabled=${disabled}
-        .value=${changes.draft(list)} @input=${event => changes.edit(list, event.target.value)} ${wholeBox()}></textarea></label>`
+    ${edit ? html`<div class="ok-field">${headOf(words.words, "ok-own-words", list, changes, disabled)}
+      <textarea id="ok-own-words" class="ok-input" rows="4" maxlength="2048" required ?disabled=${disabled}
+        .value=${changes.draft(list)} @input=${event => changes.edit(list, event.target.value)} ${wholeBox()}></textarea></div>`
       : html`<p class="ok-panel-text">${text}</p>`}
   </section>`;
 }

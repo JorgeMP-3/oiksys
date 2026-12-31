@@ -6251,6 +6251,7 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "line": { "type": ["string", "null"], "maxLength": 100 },
                   "plane_project_id": {
                     "type": [
                       "string",
@@ -13346,7 +13347,56 @@
           "403": { "description": "Forbidden" },
           "404": { "description": "Not of this person, already decided, or of something they no longer have" },
           "405": { "description": "Method not allowed" },
-          "409": { "description": "changed: it is no longer what was on the screen. program_off: the company has the program turned off for agents. Nothing was done. begun: it is too late to take the yes back" },
+          "409": { "description": "changed: it is no longer what was on the screen, or its person has written other words over the ones of this yes and has not sent them (oiksys-unsent-v1.md). program_off: the company has the program turned off for agents. Nothing was done. begun: it is too late to take the yes back" },
+          "413": { "description": "Body too large" },
+          "415": { "description": "JSON required" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
+    "/api/bff/v1/unsent": {
+      "get": {
+        "operationId": "unsent.list",
+        "summary": "What I have written in Inicio over something that waits for me, and have not sent",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "Only the person reads what they have not sent. No agent hears of it, nor whoever administers (oiksys-unsent-v1.md).",
+        "responses": {
+          "200": { "description": "Only what they can still send, the oldest first", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["unsent"], "additionalProperties": false, "properties": {
+              "unsent": { "type": "array", "items": { "type": "object", "required": ["thing", "words", "mark", "at"], "additionalProperties": false, "properties": {
+                "thing": { "type": "string", "pattern": "^(change|send|request|say):[0-9a-f-]{36}$" },
+                "words": { "type": "object", "description": "As the page wrote them" },
+                "mark": { "type": "string", "format": "uuid" }, "at": { "type": "string", "format": "date-time" } } } }
+            }
+          } } } },
+          "400": { "description": "Invalid query" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden: also for a guest, and without Origin and CSRF in a write" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Unavailable" }
+        }
+      },
+      "put": {
+        "operationId": "unsent.keep",
+        "summary": "Keep what I have written over something that waits for me, or leave nothing",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "Only the person with their session and CSRF protection. It sends nothing and decides nothing.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "additionalProperties": false, "required": ["thing", "mark", "words"], "properties": {
+            "thing": { "type": "string", "pattern": "^(change|send|request|say):[0-9a-fA-F-]{36}$", "description": "What it is written over" },
+            "mark": { "type": "string", "format": "uuid", "description": "The name of this writing, so that the page knows its own" },
+            "words": { "type": ["object", "null"], "description": "16,000 characters of JSON at most. null: nothing is kept" }
+          }
+        } } } },
+        "responses": {
+          "200": { "description": "The last one written is the one that counts", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["kept"], "additionalProperties": false, "properties": { "kept": { "type": "boolean", "description": "false once nothing is kept" } }
+          } } } },
+          "400": { "description": "Another thing, another field, or words that are too long" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden: also for a guest, and without Origin and CSRF in a write" },
+          "404": { "description": "It does not wait for this person. It never says why" },
+          "405": { "description": "Method not allowed" },
           "413": { "description": "Body too large" },
           "415": { "description": "JSON required" },
           "503": { "description": "Unavailable" }
@@ -15163,6 +15213,216 @@
           }
         }
       },
+      "/api/bff/v1/my-contacts": {
+        "get": {
+          "operationId": "clientCard.directory",
+          "summary": "All contacts of the active clients this person can see",
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Private portal read containing personal data, unavailable to agents or tools.",
+          "responses": {
+            "200": {
+              "description": "All contacts of the active clients this person can see",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "contacts",
+                      "may_write"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.my-contacts.v1"
+                      },
+                      "contacts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "client_id",
+                            "name",
+                            "role",
+                            "phone",
+                            "email"
+                          ],
+                          "properties": {
+                            "client_id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "role": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "may_write": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Parameters are not accepted"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "Not permitted"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "The list could not be read"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/archived-clients": {
+        "get": {
+          "operationId": "clientRegistry.archived",
+          "summary": "Archived clients with their last archive entry, for administrators",
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Private portal read containing personal data, unavailable to agents or tools.",
+          "responses": {
+            "200": {
+              "description": "Archived clients with their last archive entry, for administrators",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "clients"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.archived-clients.v1"
+                      },
+                      "clients": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "name",
+                            "state",
+                            "version",
+                            "archived"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "const": "archived"
+                            },
+                            "version": {
+                              "type": "integer"
+                            },
+                            "archived": {
+                              "oneOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "by",
+                                    "at"
+                                  ],
+                                  "properties": {
+                                    "by": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "id",
+                                        "display_name"
+                                      ],
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "display_name": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Parameters are not accepted"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "Not permitted"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "The list could not be read"
+            }
+          }
+        }
+      },
       "/api/bff/v1/clients/{client}/card": {
         "get": {
           "operationId": "clientCard.read",
@@ -15912,6 +16172,100 @@
           }
         }
       },
+      "/api/bff/v1/clients/{client}/colleagues": {
+        "get": {
+          "operationId": "context.colleagues",
+          "summary": "Who else can read this client and its texts",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "For the portal. The team member must be able to read both the active client and its texts.",
+          "responses": {
+            "200": {
+              "description": "All the other current readers, counted when their names cannot be shown",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "client_id",
+                      "people",
+                      "unnamed"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.client-colleagues.v1"
+                      },
+                      "client_id": {
+                        "type": "string",
+                        "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                      },
+                      "people": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      },
+                      "unnamed": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "Unknown, archived or hidden client"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
       "/api/bff/v1/clients/{client}/request-areas": {
         "get": {
           "operationId": "request.areas",
@@ -16340,7 +16694,7 @@
               "description": "Method not allowed"
             },
             "409": {
-              "description": "That area cannot answer, or the identifier is already another question"
+              "description": "That area cannot answer, or the identifier is already another question. corrected: it is the question of their agent, and they have written other words over it and not sent them (oiksys-unsent-v1.md)"
             },
             "413": {
               "description": "The body is too large"
@@ -16767,7 +17121,7 @@
               "description": "Method not allowed"
             },
             "409": {
-              "description": "The draft or what is known of the client changed, or it is already answered"
+              "description": "The draft or what is known of the client changed, or it is already answered. corrected: they have half written another answer (oiksys-unsent-v1.md)"
             },
             "413": {
               "description": "The body is too large"
@@ -16885,7 +17239,7 @@
               "description": "Method not allowed"
             },
             "409": {
-              "description": "Something was said since, it is answered or not sent, the conversation is full, or that identifier has other words"
+              "description": "Something was said since, it is answered or not sent, the conversation is full, or that identifier has other words. corrected: it is the message of their agent, and they have written other words over it (oiksys-unsent-v1.md)"
             },
             "413": {
               "description": "The body is too large"
@@ -18543,6 +18897,10 @@
                       "confirms": {
                         "type": "boolean",
                         "description": "Whether their yes also confirms it"
+                      },
+                      "whole_team": {
+                        "type": "boolean",
+                        "description": "Only for the office. Every active team member may read the entry and its texts."
                       },
                       "readers": {
                         "oneOf": [

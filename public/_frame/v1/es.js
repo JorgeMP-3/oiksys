@@ -74,8 +74,8 @@ export default catalogue({
     // A third element says when the row is true: "search" (the session has the search box) or "views" (Views are on).
     // Such a row comes hidden and shell.js shows it (data-ok-if).
     changes: [
-      ["Un menú corto, el de tu trabajo", "En el ordenador está arriba: {home}, {clients} y «Aplicaciones», que abre las tuyas y las herramientas del equipo. En el móvil está abajo, con las cuatro páginas que más usa tu puesto. Todo lo que puedes abrir está en «{all}», por grupos y con un filtro."],
-      ["El menú ya no se agrupa por áreas", "Las áreas que tenía el menú se guardan, pero no se ven. Tu menú va en el orden de tu puesto, o en el tuyo si lo has cambiado."],
+      ["Un menú corto, el de tu trabajo", "En el ordenador está arriba y en el móvil, abajo. En «{all}» ves qué pasa hoy en cada aplicación y tienes las herramientas del equipo. Pulsa tu foto para abrir {profile} o {help}."],
+      ["El menú ya no se agrupa por áreas", "Las áreas que tenía el menú se guardan, pero no se ven. Las aplicaciones de la lista siguen el orden de tu puesto o el que has elegido."],
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
       ["En {home} ya no se eligen los bloques", "{home} es la misma lista para todo el equipo, y cada persona ve en ella lo suyo. Los bloques que había elegido cada una se guardan, pero no se ven."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],
@@ -113,7 +113,7 @@ export default catalogue({
     // What the Inicio of before had, block by block: [its name, the page that has it now (pages.js), the part of it].
     blocks: [
       ["{notices}", "home", " › «{mine}»"],
-      ["{quick}", "all", ": lo primero, en tu menú"],
+      ["{quick}", "all", ""],
       ["{work}", "home", " › «{mine}»"],
       ["{notifications}", "home", " › «{arrived}»"],
       ["{ownClients}", "clients", ""],
@@ -130,7 +130,7 @@ export default catalogue({
     denied: "Verás una página que te dice a quién pedírselo: los permisos los da quien administra {marca}. Lo que ya puedes ver y hacer está en {profile}, en «{permissions}».",
     mobileTitle: "En el móvil",
     // [before the link, the link (the written guide of Guías), after it]
-    mobile: ["Tu menú está abajo, y «{allShort}» abre todo lo demás. {marca} también se instala como una app, con su icono: los pasos están en la guía ", "Instala {marca} en tu móvil", "."],
+    mobile: ["Tu menú está abajo, y «{allShort}» reúne tus aplicaciones y herramientas. {marca} también se instala como una app, con su icono: los pasos están en la guía ", "Instala {marca} en tu móvil", "."],
     keysTitle: "Con el teclado",
     keys: [
       ["Tab", "Lo primero que encuentras es «{skip}», que te lleva a la página sin pasar por el menú."],
@@ -154,12 +154,12 @@ export default catalogue({
     enter: [
       ["Una sola cuenta", "Tu cuenta de {marca} sirve para todo {marca}: no hay una contraseña distinta para cada aplicación. Abre {marca}, pulsa «{login}» y entra con la cara o la huella, o con tu correo de trabajo y tu contraseña."],
       ["La primera vez", "Te llega un correo para activar tu cuenta. Ábrelo en el ordenador o el móvil con el que vas a trabajar: si puede, entrarás con la cara, la huella o el PIN. Si no, con una contraseña y una app de códigos. Si no te ha llegado el correo, pide tu alta a quien administra {marca}."],
-      ["En el móvil", "Es la misma dirección. El menú está abajo, y «{allShort}» abre todo lo demás."],
+      ["En el móvil", "Es la misma dirección. El menú está abajo, y «{allShort}» reúne tus aplicaciones y herramientas."],
     ],
     menuTitle: "El menú",
     menu: [
       ["Lo de cada día", "Arriba, en el ordenador: {home}, {clients} y «Aplicaciones», que abre las tuyas y las herramientas del equipo."],
-      ["{all}", "Todo lo que puedes abrir, por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
+      ["{all}", "Qué pasa hoy en cada aplicación y para qué sirve cada herramienta del equipo."],
       ["{help}", "Respuestas cortas y guías. Ahí están también {helpList}."],
       ["Tu cuenta", "Es tu foto o tus iniciales, arriba a la derecha: {foot}el modo claro u oscuro, {profile} y «{logout}»."],
     ],
@@ -320,10 +320,10 @@ export default catalogue({
       "guia-movil": "{marca} en el móvil",
       "conectar-plane": "Conectar el MCP de {marca}", "conectar-correo": "Conectar Correo para agentes", "conectar-clickup": "Consultar datos de ClickUp" },
     profile: "Mi perfil",
-    all: "Menú completo",
+    all: "Aplicaciones",
     connections: "Cómo se conecta",
     // What a page is also found by: the names it had before (by the id of its entry in the menu).
-    also: { guias: "Guías", all: "Aplicaciones Herramientas Galería" },
+    also: { guias: "Guías", all: "Menú completo Herramientas Galería" },
     // The views of Ayuda: [what there has to be, an entry or news, name, its `ver`, the name it had before].
     views: [["news", "Novedades", "novedades", "Noticias"], ["incidencias", "Problemas", "problemas", "Incidencias"]],
     sheet: "Ficha de la aplicación",

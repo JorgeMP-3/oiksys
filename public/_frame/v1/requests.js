@@ -38,7 +38,7 @@ export const lineOf = (question, most = 140) => {
 };
 const isRecent = (one, now) => one.answered && now - Date.parse(one.answered.at) < TOLD;
 
-const KINDS = { draft_changed: "draft", context_changed: "context", already_answered: "gone", cannot_be_answered: "area", already_sent: "sent", different_request: "different", different_message: "different", conversation_changed: "said", message_gone: "taken", conversation_full: "full" };
+const KINDS = { draft_changed: "draft", context_changed: "context", already_answered: "gone", cannot_be_answered: "area", already_sent: "sent", different_request: "different", different_message: "different", conversation_changed: "said", message_gone: "taken", conversation_full: "full", corrected: "corrected" };
 export const problemOf = (answer) => (answer?.status === 400 ? "invalid" : KINDS[answer?.body?.error?.code] ?? changeProblem(answer).kind);
 
 /** What is written of that client, to know whether it is the same: the mark that the server gives (`known`) changes with each message too. */
@@ -73,7 +73,7 @@ export function requestRows(body, { me, read, held = () => null, now = Date.now(
   if (body?.schema_version !== SCHEMA || !Array.isArray(body.mine) || !Array.isArray(body.to_answer) || !Array.isArray(body.to_send)) unread();
   const line = (one, said) => ({ title: lineOf(one.question), client: { id: one.client.id, name: one.client.name }, context: `${one.client.name} · ${said}` });
   const call = (one, person) => callOf(person, [one.asked_by, one.last?.by, ...(one.can_answer ?? [])], Q.someone);
-  const own = body.to_send.map((one) => row("requests", one.id, "decision", { label: Q.row.prepared, icon: "help", waits: true, at: one.asked_at, actions: ["see"], prepared: true, ...line(one, Q.row.toSend) }));
+  const own = body.to_send.map((one) => row("requests", one.id, "decision", { label: Q.row.prepared, icon: "help", waits: true, at: one.asked_at, actions: ["see"], prepared: true, asked: one.question, ...line(one, Q.row.toSend) }));
   const nameOf = (person) => person?.display_name || Q.someone, own_ = { label: L.row.prepared, icon: "help", waits: true, actions: ["see"] };
   // The question is the name of all of it, whoever has the turn, and what is new is said beside it.
   const talks = ({ last, prepared_message: ready }, said, asks = false) => ({ ...own_, ...(ready && !asks ? {} : { label: Q.row.question }), ...(last ? { at: last.at } : {}), context_: said });
@@ -84,6 +84,8 @@ export function requestRows(body, { me, read, held = () => null, now = Date.now(
   return Object.assign([...own, ...back, ...waits, ...told], about({ more: body.more_to_answer || body.more_to_send || body.more_to_reply ? [{ id: "requests" }] : [] }));
 }
 export const readRequests = async (read, o) => requestRows(await read(ALL), o);
+/** A question that their agent prepared has in the list the words that would go: theirs, where they have written others over it (unsent.js). An agent has its own without this. */
+export const askedAsTheirs = (row, unsent) => (row.prepared ? { ...row, title: lineOf(halfOf(unsent, "send:" + row.id, "question", "area")?.question.trim() || row.asked) } : row);
 
 /** The areas that can answer this person about a client, with their people. */
 export async function readAreasOf(read, client) {
@@ -124,7 +126,12 @@ export function heard() {
 export function createAnswers({ read, send, drafts, finished, left, told = () => {}, stays = () => {}, uuid }) {
   const { tell, subscribe } = heard(), key = (id) => "request:" + id, half = (id) => halfOf(drafts, key(id), "title", "text");
   let now = null, turn = 0, eyes = null;
-  const amend = (change) => { now = { ...now, ...change }; tell(); }, inForm = (change) => amend({ form: { ...now.form, ...change } });
+  const amend = (change) => {
+    now = { ...now, ...change };
+    // A conflict or a missing title needs the whole editor, including the version somebody else wrote.
+    if (now.form?.inline && (now.form.problem || now.changed || now.request?.messages?.length)) now.form = { ...now.form, inline: false };
+    tell();
+  }, inForm = (change) => amend({ form: { ...now.form, ...change } });
   /** Where the answer goes. What somebody said counts while they have the same in front. After that they say it again: what they get is not what comes marked for whoever said nothing. */
   function placeOf(request) {
     const { request: before, place } = now;
@@ -176,7 +183,8 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
   async function look(sure = false, after = {}) {
     const { id } = now, own = ++turn, late = () => own !== turn || now?.id !== id;
     try {
-      const request = requestOf(await read(addressOf(id)));
+      // What they have half written of it comes with it, from whatever page it was.
+      const [body] = await Promise.all([read(addressOf(id)), drafts.load?.()]), request = requestOf(body);
       if (!late()) show(request, { ...after, ...news(request), ...back(request), ...writing(request) });
     } catch (error) {
       if (late()) return;
@@ -210,10 +218,10 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
   const keep = ({ title, text, base, mine }) => drafts.set(key(now.id), JSON.stringify({ title, text, base, mine }));
   const begins = ({ draft, question }, said = null) => ({ title: visible(draft?.title ?? said?.title ?? titleOf(question)), text: visible(draft?.text ?? said?.text ?? "") });
   /** `said`: what they start from, when there is nothing yet: the reply that answers it. */
-  function write(drawn = now?.front, said = null) {
+  function write(drawn = now?.front, said = null, inline = false) {
     if (!current(drawn)) return;
     const { id, request } = now, start = begins(request, said), own = half(id), mine = own ? own.mine ?? { title: true, text: true } : {}, from = own ?? { ...start, base: request.draft?.id };
-    amend({ form: { title: mine.title || from.title ? from.title : start.title, text: mine.text || from.text ? from.text : start.text, base: from.base ?? null, mine, changed: false, problem: null }, problem: null });
+    amend({ form: { title: mine.title || from.title ? from.title : start.title, text: mine.text || from.text ? from.text : start.text, base: from.base ?? null, mine, changed: false, problem: null, ...(inline ? { inline } : {}) }, problem: null });
   }
   /** Somebody wrote another one since they began. It is said with what it says, and theirs does not take its place before they say that they have read it (`accept`). One that is not there any more is replaced by nothing. */
   function theirs() {
@@ -269,12 +277,16 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
   const choose = (choice, text_id = null, drawn = now?.front) => { if (current(drawn)) amend({ place: { choice, text_id }, problem: null }); };
   /** `place`: where it goes. By default, what they have chosen. */
   async function approve(place = now?.place, drawn = now?.front) {
-    if (!current(drawn)) return;
+    // What they have half written is another answer: this one is not kept over it until they have said what becomes of theirs.
+    if (!current(drawn) || drawn.draft && place?.choice !== "still_right" && half(now.id)) return;
     if (!place) return amend({ problem: "choice" });
     const { id } = now;
     amend({ busy: place.choice === "still_right" ? place.text_id : "approving", problem: null });
+    await drafts.ready?.(key(id));
     const answer = await send(addressOf(id, "/approve"), { draft_id: drawn.draft, known: drawn.known, choice: place.choice, text_id: place.text_id }, "POST").catch(() => null);
     if (yes(answer)) { drafts.set(key(id), null); if (now?.id === id) amend({ busy: null }); return finished(id, "answered"); }
+    // They have half written another one in another page: it is read, and it is over this one.
+    if (problemOf(answer) === "corrected") await drafts.load?.().catch(() => {});
     return refused(id, answer);
   }
   async function discard(drawn = now?.front) {
@@ -296,8 +308,11 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
     if (now.busy) amend({ busy: null, problem: now.problem ?? kind }); else if (kind === "denied" && !now.changed) amend({ problem: kind });
   }
 
-  return { open, leave, look, accept, write, type, close, draft, choose, approve, discard, talk, subscribe,
-    state: () => now, half: (id) => Boolean(half(id)), writing: (id) => now?.id === id && Boolean(now.form || now.box?.typed && now.box.text.trim()),
+  /** What they had half written goes, and what is there is what they decide about. */
+  function drop() { if (now?.request && !now.busy && !now.form) { drafts.set(key(now.id), null); amend({ problem: null }); } }
+
+  return { open, leave, look, accept, write, type, close, draft, drop, choose, approve, discard, talk, subscribe,
+    state: () => now, half, unkept: (id) => Boolean(drafts.failed?.(key(id))), keep: (id) => drafts.again?.(key(id)), writing: (id) => now?.id === id && Boolean(now.form || now.box?.typed && now.box.text.trim()),
     /** The one where they have just said something, while it is open. */
     held: () => (now?.held ? now.id : null),
     /** Where the focus goes after what has just been done, once. */
@@ -307,10 +322,11 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
 /**
  * What this person asks from the page of a client, and what became of it.
  * @param {(action: "asked" | "withdrawn" | "answered" | "said" | "seen" | "drafted" | "approved", title: string, client: string) => void} o.done
+ * @param {object} [o.unsent]  where what they write in a conversation is until they send it (unsent.js). Without it, with the rest of their drafts
  * @param {(id: string) => unknown} [o.told]  they have the answer to that question in front
  * @param {(client: string) => unknown} [o.known]  reads again what is known of that client
  */
-export function createAsking({ read, send, drafts, done, told = () => {}, known = () => {}, uuid = () => crypto.randomUUID(), now = Date.now }) {
+export function createAsking({ read, send, drafts, unsent = null, done, told = () => {}, known = () => {}, uuid = () => crypto.randomUUID(), now = Date.now }) {
   const { tell, subscribe } = heard(), key = (client) => "ask:" + client, lists = new Map(), looked = new Map(), reading = new Map(), acts = new Map();
   let form = null, eyes = null;
   const amend = (change) => { form = { ...form, ...change }; tell(); };
@@ -352,7 +368,9 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
     if (list) { others.set(client, list.length > 0); tell(); }
   }
   /** To be called when the block of a client may say something new: what it knows, and what was asked, are read together. */
-  function seen(client, answer) {
+  function seen(client, answer, company = false) {
+    if (office && (office !== client || !company) && where === office) shut();
+    office = company ? client : null;
     if (client !== front) {
       front = client;
       // Nobody has closed it: the client may be out of their reach, or be back. What is being written about it is read again, and says which.
@@ -365,12 +383,12 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
     if (answer?.kind === "ready") return Promise.all([load(client), meet(client)]);
     if (answer?.kind === "denied") { lists.delete(client); if (where === client) answers.look(true); tell(); }
   }
-  let front = null;
+  let front = null, office = null;
   const rowsOf = (client) => lists.get(client)?.rows ?? [], theirsOf = (client) => lists.get(client)?.theirs ?? [];
 
   // ── One of them, open in its place: what was said, and what comes next ──
   let where = null;
-  const answers = createAnswers({ read, send, drafts, told, uuid,
+  const answers = createAnswers({ read, send, drafts: unsent ?? drafts, told, uuid,
     finished(id, what) {
       const client = where, title = lineOf(answers.state()?.request?.question ?? "");
       // What was said stays in front, where it was written.
@@ -378,7 +396,13 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
       done(what === "answered" ? "approved" : what, title, client);
       return Promise.all([load(client), what === "answered" && known(client)]);
     }, left: () => where && load(where), stays: () => load(where) });
-  answers.subscribe(tell);
+  answers.subscribe(() => {
+    const state = answers.state(), request = state?.request;
+    // The usual answer editor starts in the page for a fresh question. An existing draft always opens for review.
+    if (office && where === office && request?.client?.id === office && request.may.draft && request.state === "waiting" && !request.messages?.length &&
+      !state.form && !state.changed && !state.busy && questions(office).some(one => one.id === request.id)) return answers.write(state.front, null, true);
+    tell();
+  });
   function shut() { const { id } = answers.state() ?? {}; answers.leave(); where = null; return id; }
   // Which client was looked at already: what they close stays closed.
   const met = new Set();
@@ -391,11 +415,15 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
   let writes_ = null;
   answers.subscribe(() => { if (writes_ && answers.state()?.id === writes_ && answers.state().request) { writes_ = null; answers.talk.open(); } });
   const talked = (one) => Boolean(one.last || one.prepared_message);
+  // Only actual questions from somebody else. An unsent question from this person's agent is in to_send, never to_answer.
+  const questions = (client) => client === office ? theirsOf(client).filter(one => one.your_turn && !talked(one)) : [];
   /** The first one that waits for them is open when they arrive. */
   function first(client) {
-    if (met.has(client) || where || !lists.get(client)) return;
+    if (where || !lists.get(client) || client !== front) return;
+    const [question] = questions(client);
+    if (!question && met.has(client)) return;
     met.add(client);
-    const one = talksOf(client).find((one) => one.your_turn);
+    const one = question ?? talksOf(client).find((one) => one.your_turn);
     if (one) { where = client; answers.open(one.id); }
   }
   const talksOf = (client) => [...rowsOf(client).filter((one) => !one.answered && talked(one)), ...theirsOf(client).filter(talked)].sort((a, b) => Number(Boolean(b.your_turn)) - Number(Boolean(a.your_turn)));
@@ -424,9 +452,10 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
 
   // ── Asking ──
   const half = (client) => halfOf(drafts, key(client), "id", "question");
-  function ask(client) {
+  function ask(client, words = "") {
     const kept = half(client);
-    form = { client, id: kept?.id ?? uuid(), question: kept?.question ?? "", area: typeof kept?.area === "string" ? kept.area : null, areas: { kind: "loading", list: [] }, busy: false, problem: null };
+    form = { client, id: kept?.id ?? uuid(), question: kept?.question ?? words, area: typeof kept?.area === "string" ? kept.area : null, areas: { kind: "loading", list: [] }, busy: false, problem: null };
+    if (words && !kept) keep();
     tell();
     return readAreas();
   }
@@ -517,12 +546,14 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
     return Promise.all([known(client), load(client)]);
   }
 
-  return { seen, load, ask, answers, show, saw, recall, recalled: (id) => past.get(id), areas: readAreas, type, close, submit, withdraw, subscribe,
+  return { seen, load, ask, answers, questions, show, saw, recall, recalled: (id) => past.get(id), areas: readAreas, type, close, submit, withdraw, subscribe,
     /** A while later, with the page still open: whether somebody has answered what waits. Without anything that waits, nothing is read. */
     again: (client) => { if (answers.state()?.request && !answers.state().busy) answers.look(); return rowsOf(client).some((one) => !one.answered) || theirsOf(client).length ? load(client, true) : undefined; },
     /** Nobody else can answer about that client now. Until it is known, it is not said. */
     alone: (client) => others.get(client) === false,
     form: () => form, half: (client) => Boolean(half(client)), busy: (id) => (["busy", "seen"].includes(acts.get(id)) ? acts.get(id) : false), problem: (id) => (["busy", "seen"].includes(acts.get(id)) ? null : acts.get(id) ?? null),
+    /** Activity of the readers of this client, from the questions the page already reads. */
+    forReaders: (client) => lists.get(client)?.kind === "ready" ? [...rowsOf(client), ...theirsOf(client)].filter((one) => one.client?.id === client) : [],
     /** What they asked about that client: what waits, and what was answered less than a week ago. */
     of(client) {
       const list = lists.get(client);
@@ -531,7 +562,7 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
       if (opened) talks.push(opened);
       return { kind: list?.kind ?? "loading", more: list?.more ?? 0, open, talks,
         // Answered or out of reach while they were writing in it: it stays until they close it.
-        lost: open && answers.writing(open) && !talks.some(({ id }) => id === open) ? open : null, waiting: all.filter((one) => !talks.includes(one)), answered: rowsOf(client).filter((one) => isRecent(one, now())) };
+        lost: open && answers.writing(open) && ![...talks, ...questions(client)].some(({ id }) => id === open) ? open : null, waiting: all.filter((one) => !talks.includes(one)), answered: rowsOf(client).filter((one) => isRecent(one, now())) };
     },
     /** They have those answers in front. */
     told: (ids) => ids.forEach(told),
