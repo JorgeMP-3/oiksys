@@ -1664,6 +1664,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }
+        if (path === "/api/bff/v1/profile-permissions") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          let result;
+          try { result = await myPermissions(permissions, identity.id, { explain: true }); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
         if (path === "/api/bff/v1/buscar") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (!allowSearch(session.id)) {

@@ -141,6 +141,53 @@ Calling a retired tool on a current connection returns an error explaining its r
 to refresh its tools and use `list_app_reads` for tasks. The error grants no access and makes no lookup.
 The portal's separate first-party browser sign-in and Issues identity service keep their own exchanges.
 
+## A renewal whose answer was lost
+
+The connector rotates a renewal at every use. A local program can recover the last **answer** twice, strictly
+less than 60 seconds after the original rotation. This is only for a person's dynamically registered device
+client (loopback callback), the same client ID, connection, account version, source address seen by the connector,
+resource and grant. First-party and remote clients keep strict reuse detection. A wrong client gets nothing.
+
+On a public installation the address is the direct peer supplied by the deployment proxy. On a
+[private installation](../install.md#private-access-through-tailscale-serve) the shared address of Serve
+is never used for recovery. Caddy keeps the sign-in proxy's host-side check and copies the single
+Tailscale device address to `X-Oiksys-Device` after stripping inbound internal headers. The connector is
+private to the proxy and portal. On a configured `*.ts.net` origin it requires a single IPv4 or IPv6
+address in the Tailscale ranges. Missing, invalid or ambiguous addresses, including an old proxy without
+the field, leave strict rotation in place. A change of address between attempts ends recovery.
+Registration and authorization limits still use their original counters.
+
+The original response and a late copy contain the **same pair**. Both work until the next rotation. The expiry
+times stay fixed and `expires_in` gives the remaining seconds. If the access alone has already expired, this
+is zero and the recovered renewal still works. No chain forks. If a pair was shared this way,
+renewing it also retires its access token. **Two consecutive rotations can never both be recovered.** After a
+recovery the shared renewal can be used once. Any repeat of that next rotation ends the connection immediately,
+even five seconds later, and even if the previous recovery was months ago. One clean rotation restores eligibility
+for a later lost answer. Two consecutive lost answers therefore require a new consent. A previous generation
+can never recover a later one. Repeating outside the bound, from another address or after another rotation
+ends the connection as before. No recovery after a cut,
+loss of access, expiry or change of generation. An unavailable portal still means 503.
+
+This is a deliberate exception to strict reuse detection in [RFC 9700 §4.14](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14).
+**A stolen bearer presented under the same conditions during the minute is indistinguishable from a retry.**
+The address is an extra restriction, not proof of identity. Multiple devices can share an address. The connector
+reconstructs the pair using HMAC-SHA256 with separate labels, the server secret, the original presented value,
+connection ID, peer and a fresh random rotation ID. This public ID is replaced at the next rotation. Issuing
+again from a pre-rotation backup yields a different pair. Neither the old nor the new value is stored. The
+database only has token fingerprints. Both wall time and elapsed time must be within the minute. A clock
+moving before the rotation, a change of server secret or an unavailable device address can require reconnecting.
+The SQLite writer lock covers rotation, repeat limits and the audit. Rolling back leaves the new tables unused.
+
+For 30 days the connector records each such repeat on a live connection in `renewalaudit`. An installation
+operator can read the following in the connector's SQLite database. Match the connection ID with the agent in
+Administration. `repeated` recovered an answer and `ended` cut the connection. Attempt and delay are null when
+it was not the most recent rotation. No token, hash, address or contents of a call enter this record.
+
+```sql
+SELECT datetime(at, 'unixepoch') AS utc, connection_id, result, seconds_after, attempt
+FROM renewalaudit ORDER BY at DESC, attempt DESC;
+```
+
 ## Claude Desktop
 
 The [download](oiksys-agent-connections-v1.md#between-the-browser-and-the-portal) is a private, unsigned
@@ -184,7 +231,8 @@ On Mac the directory is 0700 and file 0600. On Windows,
 protects the bytes through fixed Windows PowerShell code and private pipes. Only use a personal OS account.
 The portal cut is immediate. An offline computer cannot erase a file remotely. On the next call or launch,
 `invalid_grant` or `invalid_client` clears the local copy. Reopening after that starts a fresh consent.
-Temporary failures keep it. A refresh interrupted after rotation may require reconnecting.
+Temporary failures keep it. From version 1.0.2 the bridge retries a lost renewal response once. Outside the
+[recovery interval](#a-renewal-whose-answer-was-lost) the person may have to connect again.
 
 Rehearse on an isolated Linux test machine with Docker and the root frozen dependencies. Run `mcp/build.sh`, then
 `node --test test-support/claude-desktop.mjs`. The test uses loopback, a temporary certificate, the real connector

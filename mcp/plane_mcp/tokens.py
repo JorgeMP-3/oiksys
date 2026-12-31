@@ -77,7 +77,7 @@ def issue_code(session: Session, *, user: User, connection: AgentConnection, red
 
 
 def issue_tokens(session: Session, *, user_id: str, connection_id: str, client_id: str,
-                 resource: str, scope: str, auth_version: int) -> TokenPair:
+                 resource: str, scope: str, auth_version: int, rotation: tuple[str, str] | None = None) -> TokenPair:
     settings = get_settings()
     connection = session.get(AgentConnection, connection_id)
     if connection is None or connection.user_id != user_id:
@@ -86,8 +86,7 @@ def issue_tokens(session: Session, *, user_id: str, connection_id: str, client_i
     # Cleaning in passing: what expired more than a day ago is no longer useful, not even for auditing.
     session.exec(delete(OAuthToken).where(OAuthToken.expires_at < now - 86400))
     session.exec(delete(OAuthCode).where(OAuthCode.expires_at < now - 86400))
-    access = new_secret(ACCESS_PREFIX)
-    refresh = new_secret(REFRESH_PREFIX)
+    access, refresh = rotation or (new_secret(ACCESS_PREFIX), new_secret(REFRESH_PREFIX))
     common = dict(user_id=user_id, person_id=connection.person_id, connection_id=connection_id, client_id=client_id,
                   resource=resource, scope=scope, auth_version=auth_version)
     session.add(OAuthToken(token_hash=digest(access), kind="access",

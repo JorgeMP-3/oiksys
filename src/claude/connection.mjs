@@ -87,8 +87,20 @@ export async function connect(resource, installation, initialize) {
     else await revoke(client_id, refresh_token);
   }
   async function exchange(fields) {
-    const response = await post(origin + "/oauth/token", new URLSearchParams({ ...fields, resource }));
-    const result = await response.json();
+    // A refresh may have committed even if the answer never arrived. Only that exchange
+    // can recover the same pair. Never repeat the one-use code or a tool call on transport loss.
+    const request = async () => {
+      const response = await post(origin + "/oauth/token", new URLSearchParams({ ...fields, resource }));
+      const result = await response.json().catch(error => {
+        if (response.ok && !(error instanceof SyntaxError)) throw es.network;
+        throw es.failed;
+      });
+      return { response, result };
+    };
+    const { response, result } = await request().catch(error => {
+      if (fields.grant_type !== "refresh_token" || error !== es.network) throw error;
+      return request();
+    });
     if (!response.ok) {
       if (result.error === "invalid_grant" || result.error === "invalid_client") {
         refresh = access = null;

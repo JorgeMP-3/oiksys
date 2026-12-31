@@ -71,14 +71,14 @@ def portal(client, monkeypatch):
     return portal
 
 
-def connected(person=MARTA, generation=FIRST, name='Claude Code', **more):
+def connected(person=MARTA, generation=FIRST, name='Claude Code', verified=True, **more):
     """A connection with its tokens, as the consent and the exchange leave it."""
     with Session(_engine) as db:
         subject = 'person:' + person
         db.add(db.get(User, subject) or User(id=subject))
         db.add(db.get(OAuthClient, 'agent') or OAuthClient(client_id='agent', kind='dcr', client_name=name, redirect_uris='[]'))
         connection = AgentConnection(user_id=subject, person_id=person, client_id='agent', client_name=name,
-            levels=json.dumps(LEVELS), allow_delete=False, agents_generation=generation, verified=True, **more)
+            levels=json.dumps(LEVELS), allow_delete=False, agents_generation=generation, verified=verified, **more)
         db.add(connection)
         db.flush()
         pair = tokens.issue_tokens(db, user_id=subject, connection_id=connection.id, client_id='agent',

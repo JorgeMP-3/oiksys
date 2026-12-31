@@ -111,42 +111,46 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     const put = async (value, at) => { const { status, body } = await api("/api/admin/config", "PUT", { version: at, values: { "jev.imagenes": value } }); assert.equal(status, 200, JSON.stringify(body)); return body.version; };
     const next = await put(!one.value, version);
     await page.reload();
-    await page.locator(".adm-entry", { hasText: /antes, .*; ahora, / }).first().waitFor();
+    await page.locator(".adm-entry small", { hasText: /Antes, .*\. Ahora, / }).first().waitFor();
     await put(one.value, next);
+  });
+
+  open("the record keeps the name and the last event across older pages and a retry", TEAM.replace("&", "&ver=registro&"), ".adm-entry", async ({ page }) => {
+    let attempts = 0;
+    const actor = { id: "a", display_name: "Mónica" }, today = Date.now();
+    const first = { kind: "cliente", action: "client_created", actor, client: { id: "c", name: "Óptica Sol" }, at: today };
+    const older = { kind: "identidad", action: "user_disabled", actor, target: { id: "b", display_name: "Inés" }, at: today - 86400000 };
+    await page.route("**/api/admin/audit*", route => {
+      if (!new URL(route.request().url()).searchParams.has("before")) return route.fulfill({ json: { entries: [first], next: "before" } });
+      if (++attempts === 1) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: { entries: [older], next: null } });
+    });
+    await page.reload();
+    const lead = page.locator(".adm-log-last h2"), search = page.getByRole("searchbox", { name: "Busca en el registro" });
+    await lead.filter({ hasText: "Óptica Sol" }).waitFor();
+    const people = page.locator(".adm-log-filters").getByText("Personas");
+    await people.focus();
+    await people.press("Enter");
+    await search.fill("ines monica");
+    await page.getByText("Nada de eso.").waitFor();
+    await page.getByRole("button", { name: "Ver más antiguas" }).click();
+    await page.locator(".adm-main .ok-problem button").press("Enter");
+    await page.locator(".adm-entry").filter({ hasText: "Inés" }).waitFor();
+    assert.equal(await search.inputValue(), "ines monica");
+    assert.equal(await page.locator(".adm-entry").count(), 1);
+    assert.match(await lead.innerText(), /Óptica Sol/);
+    assert.equal(attempts, 2);
   });
 
   open("the analysis of the ads says up to where its budgets can go", TEAM.replace("&", "&ver=ajustes&abre=jev&"), ".ok-panel table", async ({ page }) => {
     assert.match(await page.locator(".ok-panel table").innerText(), /como mucho, 100,00/);
   });
 
-  open("Mi perfil says which menu is in use, and what a saved one is for", "/next/perfil/?rol=admin&ver=menu", ".ok-order", async ({ page }) => {
-    const panel = page.locator(".ok-panel"), dialog = page.locator(".ok-ask");
-    await panel.getByText("Es el de tu puesto.").waitFor();
-    // Without the old pages, whoever administers this company has one page to order: it is taken out, because there is nowhere to move it.
-    await panel.locator("[data-key=drop]").first().click();
-    await panel.getByRole("button", { name: "Guardar", exact: true }).click();
-    await panel.getByText("Usas «Mi menú».").waitFor();
-    const saved = panel.locator(".ok-more-of");
-    if (!await saved.evaluate((one) => one.open)) await saved.locator("summary").click();
-    // A list of actions closes when the page moves under it: it is opened with the page still.
-    const act = async (name) => {
-      const dots = saved.getByRole("button", { name: "Más de Mi menú" });
-      await dots.scrollIntoViewIfNeeded();
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      await dots.click();
-      await page.getByText(name, { exact: true }).click();
-    };
-    await act("Cambiar el nombre");
-    await dialog.getByLabel("Para qué es (opcional)").fill("Los lunes, con las cuentas delante");
-    await dialog.getByRole("button", { name: "Guardar" }).click();
-    await saved.getByText("Los lunes, con las cuentas delante").waitFor();
-    await act("Borrar");
-    await dialog.getByRole("button", { name: "Borrar" }).click();
-    await panel.getByText("Es el de tu puesto.").waitFor();
-  });
-
-  open("who administers reads what each role installs for its agent", "/next/perfil/?rol=admin&ver=puestos", ".ok-about", async ({ page }) => {
-    await page.locator(".ok-about dt", { hasText: "Para su agente" }).waitFor();
+  open("who administers reads what each role installs for its agent", "/next/perfil/?rol=admin&ver=puestos", ".adm-role-card", async ({ page }) => {
+    assert.equal(new URL(page.url()).pathname, "/equipo/");
+    const card = page.locator('.adm-role-card[data-role="admin"]');
+    await card.locator("summary").click();
+    await card.locator(".ok-about dt", { hasText: "Para su agente" }).waitFor();
     if (!wide) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing leaves the phone by the side");
   });
 });

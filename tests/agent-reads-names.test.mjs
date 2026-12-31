@@ -45,7 +45,7 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
   open("with the door closed, «Todo lo que ha leído» leads to it, and who has nothing has no such place", { door: false }, async ({ page, origin, read, look, client, mine }) => {
     await page.goto(origin + "/next/perfil/?ver=registro");
     await page.getByText("Eso no está en tu perfil").waitFor();
-    assert.equal(await page.locator(".ok-row-main", { hasText: "tu agente" }).count(), 0);
+    assert.equal(await page.locator("[data-part=registro]").count(), 0);
     await read(OWNER, "Claude Code");
     await client();
     await page.getByRole("link", { name: "Todo lo que ha leído" }).click();
@@ -55,8 +55,8 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     assert.doesNotMatch(await page.locator(".ok-panel").innerText(), /Conectar tu agente|Claude o ChatGPT/, "nothing says that one can be connected");
     await look("closed");
     await page.goto(origin + "/next/perfil/");
-    await page.locator(".ok-row-main", { hasText: "Lo que ha hecho tu agente" }).click();
-    assert.equal(await page.locator(".ok-row-main", { hasText: /^Tu agente/ }).count(), 0, "with the door closed there is none to connect");
+    await page.getByText("Todo lo que ha hecho", { exact: true }).click();
+    assert.equal(await page.locator(".ok-connect").count(), 0, "with the door closed there is none to connect");
     await mine.first().waitFor();
     // When it cannot be read, that is what it says, and not that there is no such place.
     await page.route("**/api/bff/v1/agent-reads", (route) => route.fulfill({ status: 503, json: { error: "request_failed" } }));
