@@ -92,7 +92,7 @@ export async function companyWithApplications(t, options = {}) {
       return true;
     }
     const services = parseServices(JSON.stringify({ ...Object.fromEntries(APPS.map((app) => [app, { token_sha256: tokenHash(token[app]), apps: [app] }])),
-      ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read", "apps:propose"] } } : {}) }));
+      ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["identidad:person", "context:read", "context:propose", "requests:agent", "apps:read", "apps:propose"] } } : {}) }));
     if (wire) wire.ask = async (agent, path, more = {}) => {
       const answer = await fetch(portal + "/internal/" + path, { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
         body: JSON.stringify({ person_id: agent.person_id, agents_generation: agent.agents_generation, connection_id: agent.id, program: agent.program, ...more }) });
@@ -105,7 +105,7 @@ export async function companyWithApplications(t, options = {}) {
       if (url !== "http://gateway-plane-tasks:8080/api/tareas/_key/membership") throw Error("Unexpected address");
       return fetch(at(KEY) + new URL(url).pathname, options);
     };
-    const company = await start({ fetchImpl, ...more, team, serve, config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
+    const company = await start({ fetchImpl, ...more, team, serve, config: { ...(wire ? { agents: AGENTS, mcpPerson: true } : {}), identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
     // `received`: what has come for the applications, also what was refused, which no browser tells of a page that has gone.
     return { ...company, received, plane, pieces: own, visits, gallery, calendar, close: async () => {
       await company.close();
