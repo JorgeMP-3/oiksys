@@ -96,7 +96,7 @@ const ROUTER_LINES = {
     'const OWN = "/api/bff/v1/agent-reads", EVERYBODY = "/api/admin/agent-reads";': "What the agents have read: extracted by bffRoutes."
   },
   "requests": {
-    'const ROUTE = /^\\/api\\/bff\\/v1\\/(?:clients\\/([^/]+)\\/request-areas|requests(?:\\/([^/]+)(?:\\/(draft|approve|seen)|\\/(messages)\\/([^/]+))?)?)$/;': "One request: extracted by bffRoutes."
+    'const ROUTE = /^\\/api\\/bff\\/v1\\/(?:clients\\/([^/]+)\\/(request-areas|colleagues)|requests(?:\\/([^/]+)(?:\\/(draft|approve|seen)|\\/(messages)\\/([^/]+))?)?)$/;': "One request: extracted by bffRoutes."
   },
   "handedIn": {
     'const ROUTE = /^\\/api\\/admin\\/handed-in(?:\\/(look|publish|return|withdraw|[0-9a-f]{64}))?$/, METHODS = { list: "GET", look: "POST", publish: "POST", return: "POST", withdraw: "POST", trial: "GET" };': "The tools handed in: checked by bffRoutes.",
@@ -229,7 +229,7 @@ function bffRoutes(routers) {
   // One request: the areas and the lists are read, and the rest is of one of them.
   const does = routers.requests.match(/const DOES = \{ draft: \{([^}]+)\}, messages: \{([^}]+)\}, seen: \{([^}]+)\}, approve: \{([^}]+)\}, request: \{([^}]+)\}, list: \{([^}]+)\} \};/); assert.ok(does);
   ['requests/{id}/draft', 'requests/{id}/messages/{message}', 'requests/{id}/seen', 'requests/{id}/approve', 'requests/{id}', 'requests'].forEach((route, i) => { for (const m of does[i + 1].matchAll(/([A-Z]+):/g)) add(m[1], '/api/bff/v1/' + route); });
-  add('GET', '/api/bff/v1/clients/{client}/request-areas');
+  for (const what of ['request-areas', 'colleagues']) add('GET', '/api/bff/v1/clients/{client}/' + what);
   // Written in Inicio and not sent.
   for (const m of capture(routers.unsent, /if \(!\[([^\]]+)\]\.includes\(method\)\) fail\(405/, 'methods of what was not sent').matchAll(/"([A-Z]+)"/g)) add(m[1], capture(routers.unsent, /const OWN = "([^"]+)"/, 'what was not sent'));
   // The same, for an agent: one address for each action, all of them with the method of the read of the context.
@@ -542,6 +542,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
     'clientes.crear': ['name'], 'clientes.editar': ['version'],
     'jev.estado': ['schema_version', 'generado_en', 'pasada', 'ajustes', 'presupuestos', 'experimentos', 'resultado'],
   };
+  excluded.add('context.colleagues');
   excluded.add('handed-in.edit');
   excluded.add('unsent.list'); excluded.add('unsent.keep');
   excluded.add('agent.downloadClaude');
