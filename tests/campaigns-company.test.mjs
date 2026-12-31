@@ -141,7 +141,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await piece(page).locator("q").getByText("El precio es 12 €, no 21 €").waitFor();
       await press(page, "Subir la versión 2").click();
       // What was asked for is still there while the file that answers it is chosen.
-      assert.match(await said(box(page).locator(".cam-asked")), /Mateo Lino pidió un cambio ?El precio es 12 €, no 21 € /);
+      assert.match(await said(box(page).locator(".cam-request")), /Mateo Lino pidió un cambio ?El precio es 12 €, no 21 € /);
       await fill(page, { name: null, file: image("cartel-reyes-v2.png", [30, 120, 40, 255]) });
       assert.equal(await box(page).getByLabel("Nombre del archivo original").inputValue(), "cartel-reyes-v2.png");
       await press(page, "Subir").click();

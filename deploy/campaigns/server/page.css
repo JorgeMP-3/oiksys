@@ -176,7 +176,7 @@
 .ok .cam-dialog .cam-wrong[hidden] { display: none; }
 .ok .cam-dialog :is(input, select)[aria-invalid], .cam-pick:has(> [aria-invalid]) { border-color: var(--ok-bad); }
 /* What was asked for: a long one is read in its place, and the picture stays in sight. */
-.ok .cam-asked { max-height: 14rem; margin: 0 0 var(--ok-sp-4) !important; padding: 0; overflow-y: auto; list-style: none; }
+.ok .cam-request { max-height: 14rem; margin: 0 0 var(--ok-sp-4) !important; padding: 0; overflow-y: auto; list-style: none; }
 .cam-dialog :is(input, select) { width: 100%; }
 .ok .cam-dialog :is(.ok-field-label, .ok-input, .ok-select select, .ok-btn) { font-size: 1rem; }
 .ok .cam-dialog :is(.ok-hint, .cam-pick > small) { color: var(--ok-fg-2); font-size: 0.875rem; }

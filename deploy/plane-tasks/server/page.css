@@ -13,7 +13,8 @@
 .tar-lead { container: tar-lead / inline-size; min-width: 0; padding: 0.75rem var(--pad) 2.5rem; background: var(--ok-hero); color: var(--ok-on-hero); }
 [data-ok-mode="dark"] .tar-lead { background: radial-gradient(60% 70% at 50% 60%, color-mix(in srgb, var(--ok-accent) 9%, transparent), transparent 76%), var(--ok-hero); }
 /* It stays in sight while the others are gone through. */
-.tar-in { position: sticky; top: calc(var(--ok-topbar-h, 0px) + 0.75rem); }
+.tar-in { position: sticky; top: calc(var(--ok-topbar-h, 0px) + 0.75rem); display: flex; flex-direction: column; box-sizing: border-box; min-height: calc(100dvh - var(--ok-topbar-h, 0px) - var(--ok-strip, 0px) - 3.25rem); }
+.tar-in > .tar-first { margin-block: auto; }
 .tar-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; min-height: 2.75rem; margin-bottom: 1.75rem; font-size: 1.0625rem; font-weight: 620; }
 .tar-top .is-primary { margin-left: auto; }
 .tar .tar-say { font: var(--ok-head-weight) clamp(1.875rem, 6.2cqi, 5.5rem) / 1.02 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; overflow-wrap: anywhere; }
@@ -30,7 +31,7 @@
 .tar-do + .tar-more { font-size: 1rem; }
 
 /* One task, large: the words at the left and its leaf at the right, or over them where there is no room. */
-.tar-first { max-width: 100rem; }
+.tar-first { width: 100%; max-width: 160rem; }
 .tar-first > .tar-task, .tar-one { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 2.5rem; text-decoration: none; }
 .tar-first > .tar-task > *, .tar-one > * { grid-column: 1; }
 .tar-first > .tar-task:hover .tar-name { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.12em; }
@@ -45,6 +46,7 @@
 .tar-one dl { display: flex; flex-wrap: wrap; gap: 1.25rem 3rem; margin-top: 2rem; }
 .tar-one dt { opacity: 0.8; font-size: 1rem; }
 .tar-one dd { margin-top: 0.25rem; font-size: 1.3125rem; font-weight: 680; overflow-wrap: anywhere; }
+.tar .tar-one dd > .tar-due { font-size: inherit; }
 
 /* The leaf of a calendar: the month, the day and which one of the week. */
 .tar-leaf { container: tar-leaf / inline-size; display: grid; grid-template-rows: auto 1fr auto; aspect-ratio: 0.84; background: var(--ok-raised); color: var(--ok-fg); text-align: center; box-shadow: 0 0 0 1px var(--ok-line); }
@@ -74,7 +76,7 @@
 .tar-task .is-ready { font-weight: 700; }
 .tar-list .tar-task small:not(.is-ready), .tar-list .tar-due { color: var(--ok-fg-2); }
 .tar .tar-list .tar-due.is-late { color: var(--ok-bad); font-weight: 650; }
-.tar-how { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.tar-how { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.125rem; }
 .tar-client { display: inline-flex; align-items: center; gap: 0.5rem; }
 .tar-client .ok-logo { --s: 1.5rem; order: -1; }
 .tar-half .tar-do { margin-top: 0.75rem; }
@@ -117,14 +119,16 @@
 .tar-piece .tar-do { margin-top: 0; }
 
 @media (min-width: 85rem) { .ok-work[data-ok-current="plane-tasks"] { --beside: 38vw; } }
-@media (min-width: 60rem) and (max-height: 51.875rem) { .tar-lead { padding-block: 0 1.25rem; } .tar-top { margin-bottom: 1.25rem; } .tar-rest { padding-top: 0.75rem; } }
+@media (min-width: 60rem) and (max-height: 51.875rem) { .tar-lead { padding-block: 0 1.25rem; } .tar-in { min-height: calc(100dvh - var(--ok-topbar-h, 0px) - var(--ok-strip, 0px) - 1.25rem); } .tar-top { margin-bottom: 1.25rem; } .tar-rest { padding-top: 0.75rem; } }
 /* A very wide window, as the owner's (3440 × 1409). */
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
   .ok-work[data-ok-current="plane-tasks"] { --beside: 46vw; --ok-topbar-cols: minmax(0, 1fr) var(--beside); --ok-topbar-me-ground: var(--ok-bg); }
   .tar-page { min-height: calc(100dvh - var(--ok-strip, 0px)); margin-top: calc(-1 * var(--ok-topbar-h)); }
   .tar-lead { padding-top: calc(var(--ok-topbar-h) + 1.25rem); }
   .tar-rest { padding-top: calc(var(--ok-topbar-h) + 2.5rem); }
-  .tar .tar-say { font-size: clamp(3rem, 5.6cqi, 6.75rem); }
+  .tar-in { min-height: calc(100dvh - var(--ok-topbar-h, 0px) - var(--ok-strip, 0px) - 3.75rem); }
+  .tar .tar-say { font-size: clamp(3rem, 5.6cqi, 8rem); }
+  .tar .tar-first .tar-leaf { width: clamp(20rem, 27cqi, 36rem); }
   .tar-top { margin-bottom: 3.5rem; font-size: 1.375rem; }
   .tar :is(.tar-lead, .tar-rest) .ok-btn { min-height: 3.375rem; padding-inline: 1.5rem; font-size: 1.1875rem; }
   .tar-more { font-size: 1.5rem; }
@@ -146,7 +150,7 @@
 @media (max-width: 59.99rem) {
   .tar-page { display: block; min-height: 0; }
   .tar-lead { padding: 1.25rem var(--pad) 2rem; }
-  .tar-in { position: static; }
+  .tar-in { position: static; min-height: 0; }
   .tar-top { margin-bottom: 1.25rem; }
 }
 @media (max-width: 37.5rem) {
