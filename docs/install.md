@@ -677,7 +677,7 @@ sudo deploy/server/oiksys add-app deploy/slack --roles admin member \
 
 Then, in this order:
 
-1. In **Administración**, give **Slack → Conectar mi Slack y leer mis canales con mi agente** to whoever is going to use it, also to whoever administers. To write too, **Escribir en mis canales de Slack tras revisar cada mensaje** and **Agentes → Editar**.
+1. In **Administración**, give **Slack → Conectar una cuenta y leer sus canales con un agente** to whoever is going to use it, also to whoever administers. To write too, **Escribir en esos canales tras revisar cada mensaje** and **Agentes → Editar**.
 2. **In Slack, once,** whoever administers the workspace registers OikSys, as an application of their own. At <https://api.slack.com/apps?new_app=1>, choose to paste a manifest, with the address of the portal in the place of `PORTAL`:
 
    ```json
@@ -703,6 +703,8 @@ Then, in this order:
 **What Slack asks of whoever connects an agent.** An application that is offered to other companies may keep only what it cannot do without, and may not export in bulk what it reads, nor train a model with it. **Whoever charges other companies for a program that connects to Slack needs an agreement with Slack first,** also when each company registers its own ([its terms](https://slack.com/terms-of-service/api), «Commercial Distribution»). The one that you register here is only of your company, and OikSys does not keep what it reads. The agent of each person does receive it, and it stays in their chat. A free workspace shows the last 90 days and takes 10 applications.
 
 **Taking it away.** A person, with **Desconectar** in the page of Slack, or whoever administers, by taking their permission away: their agent stops at once, and the key is erased within the hour. **In Slack, OikSys is still authorized by that person,** although nobody has the key any more, and the last one ends in 12 hours at most. To take that away too, in Slack: **Tools & settings → Manage apps → Installed Apps → OikSys → App Details → Configuration**, and there **Revoke** for one person or **Remove App** for all.
+
+A release from before this does not open with it installed: `sudo deploy/server/oiksys remove-app slack --keep-data` comes first.
 
 ### Telegram, notices and messages by a bot of the company
 

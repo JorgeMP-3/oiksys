@@ -137,7 +137,7 @@
   },
   "acceso": {
     "por_cliente": false,
-    "acciones": { "leer": "Conectar mi Slack y leer mis canales con mi agente", "escribir": "Escribir en mis canales de Slack tras revisar cada mensaje" }
+    "acciones": { "leer": "Conectar una cuenta y leer sus canales con un agente", "escribir": "Escribir en esos canales tras revisar cada mensaje" }
   },
   "interfaz": { "menu": true }
 }
