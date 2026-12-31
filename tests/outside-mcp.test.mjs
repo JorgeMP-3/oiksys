@@ -124,8 +124,10 @@ test("what nobody knows whether it left is said so, and is never sent again", as
   await told("No se sabe si salió · «Se corta después» · Canales", "No sabemos si salió. No se volverá a enviar. Compruébalo en Canales.", undefined);
   assert.deepEqual(await send("Falla sin decir qué", 500), ["unknown", "interrupted", 0]);
   assert.deepEqual(await send("Va a otra dirección", "redirect"), ["unknown", "interrupted", 0]);
-  assert.deepEqual(await send("No lo deja pasar", 429), ["none", "try_later", 0]);
-  const REFUSED = ["No se ha enviado el mensaje.", "Canales ha recibido demasiadas peticiones. Pídelo de nuevo dentro de un rato."];
+  // «Demasiadas peticiones» after asking to send it: with Slack, somebody saw their message there all the same.
+  assert.deepEqual(await send("Dice que son demasiados", 429), ["unknown", "interrupted", 0]);
+  assert.deepEqual(await send("No lo deja pasar", 403), ["none", "unavailable", 0]);
+  const REFUSED = ["No se ha enviado el mensaje.", "Canales no responde. Pídelo de nuevo más tarde."];
   await told("Sin enviar · «No lo deja pasar» · Canales", ...REFUSED);
   // What its person corrected is only theirs, and where it goes is still told.
   assert.equal((await prepare(mine, "Obrador Lumbre", "Con las palabras del agente")).status, 200);

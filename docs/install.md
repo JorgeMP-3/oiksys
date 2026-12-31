@@ -656,7 +656,7 @@ To choose who may connect their mailbox, in **Enterprise applications** each reg
 
 An agent can read and write in a program of outside that has an MCP, with the account of each person and after their yes. The package is **only a card**, one `oiksys-modulo.json` with no `server/`: what runs is of the release.
 [The contract](contracts/oiksys-outside-mcp-v1.md) says what a card has. It needs [the door for agents](#the-door-for-agents) open.
-**It has been tested with Canales, an invented program, and never with a real one.** The release brings no card.
+**It has been tested with invented programs, and never with a real one.** The release brings one card, [the one of Slack](#slack).
 
 ```sh
 deploy/server/oiksys review-app /root/canales
@@ -680,6 +680,47 @@ Then, in this order:
 
 The keys and the registration are in `/var/lib/oiksys-keys/<name>`, outside the installation, and **no copy has them**: after restoring on another server, OikSys is registered again and everybody connects again.
 A release from before this does not open with one installed: `remove-app` with its name and `--keep-data` comes first.
+
+### Slack
+
+An agent tells what was said in a channel of its person, and writes there after their yes. The card comes with the release, in `deploy/slack`, so there is no digest to ask for. **It has been tested whole with an invented Slack and never with the true one:** [what is not known](contracts/oiksys-outside-mcp-v1.md#slack). It needs [the door for agents](#the-door-for-agents) open.
+
+```sh
+sudo deploy/server/oiksys backup /root/before-slack.tar.gz
+sudo deploy/server/oiksys add-app deploy/slack --roles admin member \
+  --outside https://mcp.slack.com/mcp --sign-in https://slack.com
+```
+
+Then, in this order:
+
+1. In **Administración**, give **Slack → Conectar una cuenta y leer sus canales con un agente** to whoever is going to use it, also to whoever administers. To write too, **Escribir en esos canales tras revisar cada mensaje** and **Agentes → Editar**.
+2. **In Slack, once,** whoever administers the workspace registers OikSys, as an application of their own. At <https://api.slack.com/apps?new_app=1>, choose to paste a manifest, with the address of the portal in the place of `PORTAL`:
+
+   ```json
+   { "display_information": { "name": "OikSys" },
+     "oauth_config": { "redirect_urls": ["https://PORTAL/slack/_key/return"],
+       "scopes": { "user": ["channels:read", "groups:read", "channels:history", "groups:history", "chat:write"] } },
+     "settings": { "is_mcp_enabled": true, "token_rotation_enabled": true } }
+   ```
+
+   The name is what everybody reads under each message that leaves by OikSys. In **Agents**, look that **Slack Model Context Protocol (MCP) Server** is on. In **Basic Information** are the **Client ID** and the **Client Secret**. If the workspace approves its applications one by one, somebody has to approve this one too.
+3. They open **Slack** in **Aplicaciones**, in the portal, paste the two and press **Guardar**.
+4. **Conectar con Slack**, there too. Slack shows the five permissions, and the person says yes.
+5. In **Administración → Ajustes → Programas para agentes** they turn on the three actions.
+6. Each person connects their own account in the same page, and allows their agent in **Mi perfil → Tu agente**.
+
+| What is seen | What it is |
+|---|---|
+| After connecting, «Todavía no se sabe cómo son» instead of the actions | The switch of the MCP was off. Turn it on, **and then disconnect and connect again**: a key from before the switch is not good for it |
+| «No sabemos si salió» | Slack did not say whether the message is there. Look in the channel before writing it again. Also in a channel shared with another company, where Slack lets nobody write by this way |
+| The agent says that Slack does not answer, or answers something that is not understood, again and again | Slack may write its answers in another way now. `sudo docker logs oiksys-app-slack-1` says how, with the words covered, and the card has to be corrected with it |
+| The actions close by themselves | Slack has changed what one of them says or asks for. Whoever administers reads it and decides |
+
+**What Slack asks of whoever connects an agent.** An application that is offered to other companies may keep only what it cannot do without, and may not export in bulk what it reads, nor train a model with it. **Whoever charges other companies for a program that connects to Slack needs an agreement with Slack first,** also when each company registers its own ([its terms](https://slack.com/terms-of-service/api), «Commercial Distribution»). The one that you register here is only of your company, and OikSys does not keep what it reads. The agent of each person does receive it, and it stays in their chat. A free workspace shows the last 90 days and takes 10 applications.
+
+**Taking it away.** A person, with **Desconectar** in the page of Slack, or whoever administers, by taking their permission away: their agent stops at once, and the key is erased within the hour. **In Slack, OikSys is still authorized by that person,** although nobody has the key any more, and the last one ends in 12 hours at most. To take that away too, in Slack: **Tools & settings → Manage apps → Installed Apps → OikSys → App Details → Configuration**, and there **Revoke** for one person or **Remove App** for all.
+
+A release from before this does not open with it installed: `sudo deploy/server/oiksys remove-app slack --keep-data` comes first.
 
 ### Telegram, notices and messages by a bot of the company
 

@@ -32,7 +32,7 @@ async function morning(t) {
     assert.equal((await approve(one)).status, 200);
     return ended(one.id);
   };
-  await send(WORDS + " 1", "approve"); await send(WORDS + " 2", "approve", 429); await send(WORDS + " 3", "discard"); await send(WORDS + " 4", "approve", "cut"); await send(WORDS + " 5");
+  await send(WORDS + " 1", "approve"); await send(WORDS + " 2", "approve", 403); await send(WORDS + " 3", "discard"); await send(WORDS + " 4", "approve", "cut"); await send(WORDS + " 5");
   const ask = async (who, url) => { const { status, body, text } = await who.api(url); assert.equal(status, 200, text); return body; };
   return { ...f, client, before, own: (search = "") => ask(member, OWN + search), all: (search = "") => ask(owner, ALL + search), ask };
 }
