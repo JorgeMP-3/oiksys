@@ -358,6 +358,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.reload();
       await page.waitForSelector(".ok-row");
       await page.mouse.move(5, 5); await page.mouse.move(9, 9);
+      await page.locator(".ok-problem.is-list").waitFor(); // Anuncios is asked once more, some seconds later, before this is said.
       const first = () => page.locator(".ok-row").first().boundingBox(), before = await first();
       arrive();
       await page.waitForSelector(".is-late");
