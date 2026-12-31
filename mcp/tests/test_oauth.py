@@ -367,7 +367,7 @@ def test_cimd_completes_oauth_without_dcr(client,cimd_document):
     result = response.json()['result']
     assert result['serverInfo']['name'] == 'OikSys'
     assert result['serverInfo']['title'] == 'OikSys'
-    assert result['instructions'].startswith('For live data always call `list_app_reads`')
+    assert result['instructions'].startswith('"¿Qué tengo hoy?", what became of what you prepared: my_home. ')
     assert 'list_projects' not in result['instructions']
     assert issued['scope'] == 'plane'  # OAuth wire name only.
 
