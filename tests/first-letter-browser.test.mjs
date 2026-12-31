@@ -62,7 +62,13 @@ test("a new letter says the whole address and who it is, and leaves with the sub
       await boxes[0].waitFor();
       await check("opened");
       await boxes[0].fill(LONG); await boxes[1].fill("Una línea de la carta. ".repeat(80).trim());
-      for (const [width, height] of [...SIZES, [390, 844]]) { await other.setViewportSize({ width, height }); await other.waitForTimeout(100); await check(`${width}, without field-sizing`); if (shots) await other.screenshot({ path: `${shots}/letter-old-${width}.png` }); }
+      for (const [width, height] of [...SIZES, [390, 844]]) {
+        await other.setViewportSize({ width, height });
+        // The resize observer sees the new width on one frame and wholeBox measures the text on the next.
+        await other.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        await check(`${width}, without field-sizing`);
+        if (shots) await other.screenshot({ path: `${shots}/letter-old-${width}.png` });
+      }
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     // A letter of six lines is read whole over its yes. A longer one goes on under it, and its edge says so until its end is in sight.
