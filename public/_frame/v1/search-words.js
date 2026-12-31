@@ -28,10 +28,13 @@ export const wordsOf = (text, between) => [...new Set(writtenOf(text, between).m
 export const formsOf = (word) => (/..z$/.test(word) ? [word, word.slice(0, -1) + "ce"] : /..ce$/.test(word) ? [word, word.slice(0, -2) + "z"] : [word]);
 /** Whether a folded text has that word, whole or in part. */
 export const has = (text, word) => formsOf(word).some((form) => text.includes(form));
-/** Whether a folded name has all the words of a text that count. */
+/**
+ * How much something is called as a text says, by its name and the line under it, that says of which client it is: «horario autoescuela» is the «Horario» of Autoescuela Timón.
+ * @returns {(name: string, line?: string) => number}  folded. 2: so and nothing else; 1: its name has words of it, and what its name has not is in the line; 0: its name has none, or some are nowhere
+ */
 export function namesOf(text) {
   const words = wordsOf(text);
-  return (name) => words.every((word) => has(name, word));
+  return (name, line = "") => (!words.some((word) => has(name, word)) || !words.every((word) => has(name, word) || has(line, word)) ? 0 : wordsOf(name).every((own) => words.some((word) => has(own, word))) ? 2 : 1);
 }
 /**
  * How well something answers a text, for the order of what was found: what is called as the text says; what has its words as they were written, in its name
