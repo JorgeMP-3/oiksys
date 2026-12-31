@@ -35,8 +35,13 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=empleado", ready: ".ok-list-area" }, async ({ page: hisPage, api }) => {
       const me = await whoIs(api);
       const parts = (page) => { const known = page.locator('[data-block="context"]'), form = known.locator(".ok-known-new"); return { known, form, texts: known.locator(".ok-known"), one: (title) => known.locator(".ok-known", { hasText: title }), done: page.locator(".ok-done"), press: (label, on = form) => on.getByRole("button", { name: label, exact: true }) }; };
-      const open = async (page) => { await page.goto(address); await parts(page).form.locator("textarea").waitFor(); }, his = parts(hisPage), hers = parts(herPage);
-      const write = async ({ form }, title, text) => { await form.locator("textarea").fill(text); await form.locator("input").fill(title); };
+      const his = parts(hisPage), hers = parts(herPage);
+      const write = async ({ known, form }, title, text) => {
+        await known.getByRole("button", { name: "Apuntar algo" }).click();
+        await form.locator("input").fill(title);
+        await form.locator("textarea").fill(text);
+      };
+      const actions = async () => (await his.form.getByRole("button").allInnerTexts()).map(label => label.replace(/\s+Esc$/, ""));
       /** He comes back to the page, and it reads what the others have done. */
       const reads = async () => { const read = hisPage.waitForResponse((answer) => answer.url().endsWith(at)); await hisPage.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await read; };
       /** What a finger would press: where a button is, and whether that place is still of the same one. */
@@ -46,16 +51,16 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
 
       // Without the permission to confirm there is one button, as always.
       await may(me, ALL.slice(0, 3));
-      await open(hisPage);
+      await hisPage.goto(address);
       await write(his, "Cómo se piden las vacaciones", "Se piden a Jorge, antes del día 20 del mes de antes.");
-      assert.deepEqual(await his.form.getByRole("button").allInnerTexts(), ["Descartar", "Guardar"]);
+      assert.deepEqual(await actions(), ["Guardar", "Dejarlo", "Descartar"]);
       await may(me, ALL);
       await hisPage.reload();
       await his.press(BOTH).waitFor();
-      assert.deepEqual(await his.form.getByRole("button").allInnerTexts(), [BOTH, LATER, "Descartar"], "what was half written is there, and nothing is known yet of this client");
+      assert.deepEqual(await actions(), [BOTH, LATER, "Dejarlo", "Descartar"], "what was half written is there, and nothing is known yet of the office");
 
       // Both at the same moment, each from their page. The first thing of the client, and one press.
-      await open(herPage);
+      await herPage.goto(address);
       await write(hers, "Cómo se reserva la furgoneta", "Te apuntas en la libreta de la entrada.");
       await Promise.all([his.press(BOTH).click(), hers.press(BOTH).click()]);
       for (const [who, title] of [[his, "Cómo se piden las vacaciones"], [hers, "Cómo se reserva la furgoneta"]]) {
