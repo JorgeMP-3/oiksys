@@ -356,7 +356,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await desk.unroute("**/approve");
 
     await twice(desk, button(panel(desk), "Escribir la respuesta"));
-    // Long enough for «Aprobar» to be where the bar of the phone comes back.
+    // Long enough to bring «Aprobar» to the bottom of the usable page, just above the phone bar.
     await form(desk).locator("textarea").fill(Array.from({ length: 24 }, (_, n) => `Día ${n + 1}: lo recoge la encargada.`).join("\n"));
     await twice(desk, button(form(desk), "Ver cómo queda"));
     await closed(desk);
@@ -373,9 +373,13 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const approve = button(panel(desk), "Aprobar"), where = panel(desk).getByRole("radio", { name: "Como un texto más" });
     await approve.waitFor();
     await calm(desk);
-    if (touch) await desk.evaluate((by) => scrollBy(0, by), (await middle(approve))[1] - (context.viewport.height - 36)); else await where.evaluate((it) => it.scrollIntoView({ block: "center" }));
+    if (touch) {
+      const { y: foot } = await desk.locator(".ok-bar").boundingBox(), { y, height } = await approve.boundingBox();
+      await desk.evaluate((by) => scrollBy(0, by), y + height - foot + 8);
+      const bottom = await approve.evaluate((it) => it.getBoundingClientRect().bottom);
+      assert.ok(bottom <= foot && foot - bottom < 16, `«Aprobar» ends at ${bottom}, the bar starts at ${foot}`);
+    } else await where.evaluate((it) => it.scrollIntoView({ block: "center" }));
     const last = await middle(approve);
-    if (touch) assert.ok(Math.abs(last[1] - (context.viewport.height - 36)) < 8, `«Aprobar» is at ${last[1]}`);
     await desk.evaluate(() => { globalThis.samePage = true; });
     // Where it goes, and at once the button, twice.
     await quickly(desk, [...await middle(where), 0], [...last, 0], [...last, 180]);
