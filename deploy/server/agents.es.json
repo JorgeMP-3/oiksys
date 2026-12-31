@@ -4,6 +4,8 @@
   "notBuilt": "El portal está abierto, pero la puerta de los agentes no: no se ha podido preparar. Suele ser la conexión a internet: cuando vuelva, ejecuta oiksys start.",
   "open": "La puerta de los agentes está abierta en https://{name}/mcp",
   "closed": "La puerta de los agentes está cerrada. Se abre con oiksys open-agents y un nombre propio para ella.",
+  "draftsOn": "Borradores privados activados.",
+  "draftsOff": "Borradores privados desactivados.",
   "ended": "Las conexiones de agentes anteriores han terminado. Cada persona vuelve a conectar el suyo.",
   "waits": "Esta versión no tiene puerta para los agentes. Queda cerrada hasta que se instale una que la tenga, y entonces cada persona vuelve a conectar el suyo.",
   "updateFirst": "Esta versión no tiene puerta para los agentes. Ejecuta antes oiksys update.",

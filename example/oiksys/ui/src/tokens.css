@@ -136,3 +136,52 @@
     display: none;
   }
 }
+
+/* On the blue of Lead, only the ink directly over the blue changes. Fields, faces, segmented controls and paper
+   keep their own ground and ink. Match the shell's explicit choice even when the device uses the other theme. */
+@custom-variant light {
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) & {
+      @slot;
+    }
+  }
+  :root[data-theme="light"] & {
+    @slot;
+  }
+}
+
+[data-slot="lead"] {
+  /* A sheet on the lead must not inherit the ink of the blue, even without text-fg. */
+  & :where(.bg-surface, .bg-surface-2, .bg-surface-3) { color: var(--ox-fg); }
+  & .bg-white { color: var(--ox-fg); }
+  @variant dark {
+    & .bg-white { color: var(--ox-accent-ink); }
+  }
+  @variant light {
+    & :is(.text-fg, .text-fg-2, .text-fg-3):not(.bg-surface, .bg-surface-2, .bg-surface-3, .bg-white, [data-slot="lead"] :is(.bg-surface, .bg-surface-2, .bg-surface-3, .bg-white) *) {
+      color: var(--ox-accent-ink);
+    }
+    & .text-bad:not(.bg-surface) {
+      color: var(--ox-warn-soft);
+      font-weight: var(--ox-w-bold);
+    }
+    & .bg-accent {
+      background-color: var(--ox-accent-ink);
+      color: var(--ox-accent);
+    }
+    & .bg-accent:hover { background-color: var(--ox-accent-soft); }
+    & [data-slot="button"].bg-transparent:hover { background-color: var(--ox-accent-hover); }
+    & :focus-visible:not([data-slot="segmented"] *) {
+      outline-color: var(--ox-accent-ink);
+      box-shadow: none;
+    }
+  }
+}
+
+@media print {
+  [data-slot="lead"] {
+    background: none !important;
+    border: 0 !important;
+    color: var(--ox-fg) !important;
+  }
+}

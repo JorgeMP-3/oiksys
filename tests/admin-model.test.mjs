@@ -1,7 +1,7 @@
 // Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
+import { addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
 import A from "../public/_frame/v1/es-admin.js";
 import { sentenceOf } from "../public/_frame/v1/admin-record.js";
 import { ACTIONS, departureOf, perform, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
@@ -226,6 +226,14 @@ test("without accounts of its own everybody comes in with Plane: that is known, 
 test("what somebody without access will have is changed before they come back", () => {
   const may = mayDo({ ...ana, status: "out", link: { issuer: ISSUER } }, boss, all);
   assert.deepEqual([may.role, may.permit, may.on, may.off], [true, true, true, false]);
+});
+
+test("role totals leave out the office by its exact name, while it remains available to grant", () => {
+  const clients = clientsOf({ clients: [NORTH, SOUTH, client("c")].map((id, i) => ({ id, name: ["La oficina", "La Oficina", "La oficina del barrio"][i], state: "active" })) });
+  assert.equal(clients.length, 3);
+  assert.equal(clientCount(clients, "*"), 2);
+  assert.equal(clientCount(clients, [NORTH, SOUTH]), 1);
+  assert.equal(clientCount(clients, [NORTH]), 0);
 });
 
 test("a client of a permission has its name, says it is archived, and is never invented", () => {

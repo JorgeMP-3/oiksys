@@ -313,13 +313,13 @@ export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()
       matches([description, one.name, one.role, one.email, ...(number ? [] : [one.phone, one.phone?.replace(/\D/g, "")])].map((s) => seen(s ?? "")).join(" ")));
     if (text && !contact && !named) continue;
     const rows = rowsOf(client.id), latest = recent.get(client.id) ?? [];
-    const waits = rows.filter(({ place, row, due, today }) => place === "mine" && (!row.shows?.hour || due === today));
+    const waits = rows.filter((one) => one.pending);
     const group = waits.length ? "waiting" : rows.length || latest.length ? "active" : "others";
     const entry = { client, rows, latest, waits, group, people, contact: named ? null : contact, rank: !text || name.startsWith(words[0]) ? 0 : named ? 1 : 2 };
     groups[group].push(entry);
     results.push(entry);
   }
-  const hour = (one) => one.waits.find((w) => w.row.shows?.hour)?.row.shows.hour ?? "99";
+  const hour = (one) => one.rows.find((w) => w.row.shows?.hour && w.due === w.today)?.row.shows.hour ?? "99";
   if (text) results.sort((a, b) => a.rank - b.rank || b.waits.length - a.waits.length);
   else {
     groups.waiting.sort((a, b) => hour(a).localeCompare(hour(b)) || b.waits.length - a.waits.length);

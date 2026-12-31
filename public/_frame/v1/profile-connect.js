@@ -59,6 +59,7 @@ export function connections({ profile, about, draw }) {
         ${!desktop.matches || !choice ? nothing : html`<section class="ok-connect-steps" tabindex="-1" aria-live="polite">
           ${choice === "claude" ? html`<h3>${d.install}</h3>
             <ol>${d.gestures.map(([title, detail]) => html`<li><b>${title}</b><small>${detail}</small></li>`)}</ol>
+            <details class="ok-more-of"><summary>${d.manual}</summary><p>${d.manualSteps}</p></details>
             <a class="ok-btn" href=${DOWNLOAD} download>${d.again}</a>` : terminal(address)}
           ${button({ label: d.check, variant: "primary", click: () => profile.readAgents({ asked: true }) })}
           <p role="status" class="ok-quiet">${problem?.action === "look" ? d.notYet : nothing}</p>
