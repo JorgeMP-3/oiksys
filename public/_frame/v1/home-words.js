@@ -47,6 +47,8 @@ export function homeWords({ data, timeZone, now = () => new Date() }) {
     const said = [day && row.source !== "handed" ? I.for(day) : "", row.kind === "work" ? "" : besides(row), row.kind === "notice" ? ago(row.at) : "", row.shared ? t.team : ""].filter(Boolean).join(" · ");
     return row.urgent ? [{ text: I.urgent, mark: "warn" }, ...plain(said && " · " + said)] : plain(said);
   }
+  /** The same line for the agent of its person, without what somebody wrote, that goes apart. What they corrected in a new letter is only theirs, so from their yes on it is what became of it, and not its words. */
+  const toldOf = (row) => (row.list?.fate !== undefined && row.list.state !== "prepared" ? row.list.fate : lineOf(row).filter(({ quote }) => !quote).map(({ text }) => text).join(""));
   /**
    * Who has said what of it, as a person would tell it: the words of the time before, the change that somebody asks for, and since when.
    * @returns {{ person: object | null, quote?: string, text?: string, small: string }[]}  `quote`: what that person wrote, as they did
@@ -64,5 +66,5 @@ export function homeWords({ data, timeZone, now = () => new Date() }) {
   const appOf = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => "app:" + item.id === id);
   /** How each source is called when something of it could not be read, once each. */
   const sourceNames = (ids) => [...new Set(ids.map((id) => t.missingNames[id === "signals" ? "ads" : id] ?? appOf(id)?.label))];
-  return { lineOf, talkOf, noted, sourceNames, since: (at) => I.since(ago(at)) };
+  return { lineOf, toldOf, talkOf, noted, sourceNames, since: (at) => I.since(ago(at)) };
 }

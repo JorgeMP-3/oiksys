@@ -73,6 +73,7 @@
   "goes": "Esta aplicación sale a {program}, en {address}. Solo pide esto, con el permiso que va entre paréntesis:",
   "mailDraft": "La persona puede leer y descartar una respuesta en Inicio. No se envía.",
   "mailReply": "También puede enviar por SMTP con cifrado al mismo servidor, por el puerto 465. La persona conecta el envío, revisa el texto y la dirección en Inicio y decide cada vez. Solo se responde a quien le escribió.",
+  "mailWrite": "También puede enviar un correo nuevo, por el mismo servidor y puerto. El agente dice a quién y OikSys pone la dirección: la de un contacto de un cliente que esa persona ve, o la de quien le escribió. La persona conecta el envío, lee a quién va, revisa el asunto y el texto en Inicio y decide cada vez.",
   "mailGoes": "Esta aplicación entra en los buzones de {program}, en {address}. Lee la bandeja de entrada. No borra ni marca nada como leído.",
   "mailKey": "Cada persona pone la clave de su buzón, y quien administra la de los buzones de la empresa. Esa clave lo abre todo. OikSys limita lo que se hace con ella. La guarda OikSys, y ni la aplicación ni los agentes la ven nunca.",
   "mcpGoes": "Esta aplicación habla con {program} en {address}. Cada persona entra con su cuenta en {sign_in}. Solo puede pedir estas acciones:",

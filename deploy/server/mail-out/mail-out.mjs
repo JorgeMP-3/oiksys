@@ -12,7 +12,9 @@ const no = (status, code) => { throw new Refused(status, code); };
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, EMAIL = /^[^\s@"<>(),:;\\]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/, KEY = /^[^\p{Cc}\p{Cf}]{1,255}$/u;
 const mailAddress = value => typeof value === "string" && value.length <= 254 && !value.includes("..")
   && /^[a-z0-9_+-][a-z0-9._+-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value);
-export const READS = "mail.written-by@1";
+/** One line for a header, that says something. The portal has looked at every character of it. */
+const line = value => typeof value === "string" && value.trim() !== "" && value.length <= 200 && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value);
+export const READS = "mail.written-by@1", REPLY = "mail.reply@1", WRITE = "mail.write@1";
 /** How far back an agent reads, and how many letters each time. The person is told both. */
 export const DAYS = 90, MOST = 10;
 const TIMES = { portal: 3000, connect: 10_000, read: 9000 }, MINUTE = 60_000, PER_MINUTE = 20, AT_ONCE = 8, WAITING = 32;
@@ -76,7 +78,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   async function person(id) {
     const said = await portal("permisos/v1/personas/" + id, { authorization });
     if (said?.user_id !== id || !["team", "client", null].includes(said.member_type) || !said.permisos || !(said.agents_generation === null || UUID.test(said.agents_generation))) no(503, "unavailable");
-    return { generation: said.agents_generation, team: said.member_type === "team", may: said.member_type === "team" && said.permisos[application]?.leer === "*", replies: said.permisos[application]?.responder === "*" };
+    return { generation: said.agents_generation, team: said.member_type === "team", may: said.member_type === "team" && said.permisos[application]?.leer === "*", sends: ["responder", "escribir"].some(action => said.permisos[application]?.[action] === "*") };
   }
 
   // ---- How a connection ends
@@ -101,7 +103,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       const one = keep.connection(id), said = one?.person ? await person(one.person).catch(() => null) : null;
       if (!one || one.person && !said || !keep.connection(id)) return;
       if (said && one.generation !== said.generation) end(one, "access_ended");
-      else if (said && (!said.may || one.does === "send" && !said.replies)) end(one, "no_permission");
+      else if (said && (!said.may || one.does === "send" && !said.sends)) end(one, "no_permission");
       else if (one.until <= now()) end(one, "a_year");
     });
     keep.tidy();
@@ -193,21 +195,39 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     return { status: fine.length === said.length && all.length <= MOST && fine.every(({ whole }) => whole) ? "complete" : "incomplete", letters: all.slice(0, MOST) };
   }
 
-  // ---- An answer to one letter. Neither an address nor the contents of a letter are ever inputs.
-  async function original(pass, generation, reference, closed) {
+  // ---- What a person sends. Neither an address nor the contents of a letter are ever inputs of the agent.
+  /** The connection to send from this mailbox, if it is good now. */
+  function sendingFrom(who, one, generation) {
+    const outgoing = keep.sending(who);
+    return send && outgoing?.mailbox === one.mailbox && outgoing.generation === generation && shown(outgoing).state === "connected" ? outgoing : null;
+  }
+  async function original(pass, generation, reference, closed, wrong = "cannot_reply") {
     const { id, ref } = refersTo(pass.sub, reference), one = alive(pass.sub, generation);
     if (!one || id !== one.id) no(404, "not_found");
     const letter = await room(() => inside(one, wait.read, closed, box => box.read(ref, true)));
     if (letter.secret || !letter.thread || !mailAddress(letter.from.address) || !mailAddress(one.address)
-      || Date.parse(letter.at) < now() - DAYS * 86400_000) no(409, "cannot_reply");
+      || Date.parse(letter.at) < now() - DAYS * 86400_000) no(409, wrong);
     const { subject, sender_check: check, thread } = letter;
     const visible = { from: one.address, to: letter.from.address, subject: /^re:/i.test(subject) ? subject : "Re:" + (subject ? " " + subject : ""), check };
     // A stable identity for two different opaque references to the same letter. Message-ID alone is not unique.
     const stamp = createHmac("sha256", hide).update(JSON.stringify([id, ref, letter.at, thread, visible])).digest("hex");
-    const outgoing = keep.sending(pass.sub);
-    const connected = send && outgoing?.mailbox === one.mailbox && outgoing.generation === generation && shown(outgoing).state === "connected";
     // IMAP INTERNALDATE, already bound by the stamp. Never trust a Date header or the agent's clock.
-    return { one, thread, letter, preview: { ...visible, received_at: letter.at, ...answerTo(pass.sub, one, letter), stamp, send: connected ? outgoing.id : null } };
+    return { one, thread, letter, preview: { ...visible, received_at: letter.at, ...answerTo(pass.sub, one, letter), stamp, send: sendingFrom(pass.sub, one, generation)?.id ?? null } };
+  }
+  /** A letter that is not an answer. Its address comes from the portal, that has it in the card of a client, or from the letter that somebody wrote. */
+  async function first(pass, generation, { to = null, ref = null }, closed) {
+    let one, from = { name: null, check: null, received_at: null };
+    if (ref !== null) {
+      const { one: box, letter, preview } = await original(pass, generation, ref, closed, "cannot_write");
+      [one, to, from] = [box, preview.to, { name: letter.from.name || null, check: preview.check, received_at: preview.received_at }];
+    } else {
+      one = alive(pass.sub, generation);
+      if (!one) no(409, "not_connected");
+      if (shown(one).state !== "connected") throw new Failure("reconnect");
+      if (!mailAddress(to) || !mailAddress(one.address)) no(409, "cannot_write");
+    }
+    const visible = { from: one.address, to, ...from };
+    return { one, preview: { ...visible, stamp: createHmac("sha256", hide).update(JSON.stringify(["first", one.id, visible])).digest("hex"), send: sendingFrom(pass.sub, one, generation)?.id ?? null } };
   }
   // Once an outside submission is possible, an interrupted request can only look up its receipt.
   function result(pass) {
@@ -221,10 +241,12 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const [seal] = approval.seal;
     if (!seal?.send || typeof seal.text !== "string" || !seal.text.trim() || seal.text.length > 2048) no(403, "forbidden");
     if (keep.outcome(part, pass.sub)) return result(pass);
-    // Re-read the original after the yes. Only the server determines where the reply goes.
-    const { one, thread, letter, preview } = await original(pass, generation, seal.ref, closed);
+    const answers = pass.operation === REPLY, subject = answers ? null : seal.subject;
+    if (!answers && !line(subject)) no(403, "forbidden");
+    // Re-read the original after the yes. Only the server determines where it goes: of a contact, the portal gives the address that was read, and only while it is still that.
+    const { one, thread, letter, preview } = answers ? await original(pass, generation, seal.ref, closed) : await first(pass, generation, seal.ref ? { ref: seal.ref } : { to: seal.to }, closed);
     // The yes was given to what was read. If the letter has been answered since, that was not there. A draft from before this was said has no word of it.
-    const unseen = now_ => ["answered", "answered_at"].some(name => now_[name] !== (seal[name] ?? null));
+    const unseen = now_ => answers && ["answered", "answered_at"].some(name => now_[name] !== (seal[name] ?? null));
     if (!preview.send || Object.keys(preview).some(name => !name.startsWith("answered") && preview[name] !== seal[name])) no(409, "changed");
     if (unseen(preview)) no(409, "answered");
     const same = () => {
@@ -234,16 +256,16 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       return outgoing;
     };
     const outgoing = same(), key = keep.keyOf(outgoing), messageId = "<" + part + "@" + one.address.split("@")[1] + ">";
-    if (!key || holds(key)(seal.text)) no(409, "cannot_reply");
+    if (!key || holds(key)(seal.text) || subject && holds(key)(subject)) no(409, answers ? "cannot_reply" : "has_key");
     try {
-      await room(() => send({ account: one.address, key, time: wait.read, signal: closed, message: { ...preview, thread, messageId, text: seal.text },
+      await room(() => send({ account: one.address, key, time: wait.read, signal: closed, message: { from: preview.from, to: preview.to, subject: subject ?? preview.subject, thread, messageId, text: seal.text },
         beforeData: async () => {
           const fresh = await live(pass);
           if (fresh.agents_generation !== generation || JSON.stringify(fresh.approval) !== JSON.stringify(approval) || closed.aborted) no(403, "forbidden");
           same();
           // From here to the receipt there is no wait: of two answers to the same letter, the second finds the first.
-          if (unseen(answerTo(pass.sub, one, letter))) no(409, "answered");
-          if (!keep.claim(part, pass.sub, messageId, markOf(one, letter))) no(409, "already_asked");
+          if (answers && unseen(answerTo(pass.sub, one, letter))) no(409, "answered");
+          if (!keep.claim(part, pass.sub, messageId, answers ? markOf(one, letter) : null)) no(409, "already_asked");
         } }));
       keep.accepted(part);
     } catch (error) {
@@ -251,13 +273,14 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       if (keep.outcome(part, pass.sub)) return result(pass);
       if (error.code === "reconnect" && keep.sending(pass.sub)?.id === outgoing.id) keep.refused(outgoing);
       if (error instanceof Refused) throw error;
-      no(409, error.code === "reconnect" ? "reconnect" : "unavailable");
+      no(409, ["reconnect", "address_refused"].includes(error.code) ? error.code : "unavailable");
     }
     return result(pass);
   }
-  async function reply(req, closed) {
+  /** What an agent prepares and its person sends: the answer to a letter, or a new one. The operation is the one of the pass. */
+  async function letter(req, closed) {
     const pass = passOf(req, application);
-    if (pass.operation !== "mail.reply@1" || !UUID.test(pass.connection_id) || pass.herramienta !== undefined || pass.intento !== undefined) no(403, "forbidden");
+    if (![REPLY, WRITE].includes(pass.operation) || !UUID.test(pass.connection_id) || pass.herramienta !== undefined || pass.intento !== undefined) no(403, "forbidden");
     const approved = pass.canal === "approved" && UUID.test(pass.approval) && UUID.test(pass.approved_part);
     if (req.method === "GET" && approved) return result(pass);
     if (req.method !== "POST" || !approved && pass.canal !== "agent") no(403, "forbidden");
@@ -266,7 +289,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     try {
       if (approved) return await submit(pass, me, closed);
       charge(pass.sub);
-      const { one, preview } = await original(pass, me.agents_generation, me.input?.ref, closed);
+      const { one, preview } = pass.operation === REPLY ? await original(pass, me.agents_generation, me.input?.ref, closed) : await first(pass, me.agents_generation, me.input ?? {}, closed);
       const after = await live(pass);
       if (alive(pass.sub, after.agents_generation)?.id !== one.id) no(404, "not_found");
       return preview;
@@ -294,8 +317,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const box = pass.email_verified === true && keep.named(String(pass.email ?? "").toLowerCase()), one = box && keep.connections().find(({ mailbox, does }) => mailbox === box.id && does === "read");
     return one && one.person !== pass.sub && !keep.readers(box.id).some(({ person: who }) => who === pass.sub) ? { address: box.address, by: one.shared ? "company" : "person" } : null;
   }
-  const about = (pass, generation, administers, replies) => ({ schema_version: "oiksys.mail.v1", ...shown(alive(pass.sub, generation)), suggested: pass.email_verified ? pass.email : null, program, steps, limit: provider.limit, days: DAYS, administers, taken: takenFrom(pass),
-    send: !send ? "unavailable" : !replies ? "not_allowed" : shown(keep.sending(pass.sub)).state,
+  const about = (pass, generation, administers, sends) => ({ schema_version: "oiksys.mail.v1", ...shown(alive(pass.sub, generation)), suggested: pass.email_verified ? pass.email : null, program, steps, limit: provider.limit, days: DAYS, administers, taken: takenFrom(pass),
+    send: !send ? "unavailable" : !sends ? "not_allowed" : shown(keep.sending(pass.sub)).state,
     shared: keep.shared(pass.sub).filter(({ given }) => given === generation).map((one) => ({ address: one.address, state: shown(one).state })) });
 
   /** Connects a mailbox to be read, with a key that has just arrived. `person`: whose it is, or null when it is shared. Gives whether the one before may still work there. */
@@ -369,7 +392,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       try { await room(() => send({ account: own.address, key, time: wait.connect })); }
       catch (error) { no(409, error.code === "reconnect" ? "send_refused" : "outside_unavailable"); }
       const current = await person(by);
-      if (!current.may || !current.replies || current.generation !== generation || keep.own(by)?.id !== own.id || shown(own).state !== "connected") no(403, "forbidden");
+      if (!current.may || !current.sends || current.generation !== generation || keep.own(by)?.id !== own.id || shown(own).state !== "connected") no(403, "forbidden");
       keep.disable(by);
       keep.enable(own, key);
       keep.note(by, own.address, "sending_on");
@@ -384,20 +407,20 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       return { status: 200, type: file.type, body: file.body, headers: { "content-security-policy": CSP, "x-content-type-options": "nosniff" } };
     }
     // Each time, and not once for each pass: here everything changes something or shows it.
-    const [me, { may, generation, replies }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), person(by)]);
+    const [me, { may, generation, sends }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), person(by)]);
     if (me?.user?.id !== by || me.user.member_type !== "team" || !may) no(403, "forbidden");
     const administers = me.capabilities?.manage_people === true, [what, ...rest] = route.slice(api.length).split("/");
     if (what === "send" && !rest.length) {
-      if (!replies || !send) no(403, "forbidden");
+      if (!sends || !send) no(403, "forbidden");
       await sending(by, generation, req.method);
-      return json(200, about(pass, generation, administers, replies));
+      return json(200, about(pass, generation, administers, sends));
     }
     if (what === "me" && !rest.length) {
       let works;
       if (req.method === "PUT") ({ works } = await connect({ body: await bodyOf(req), by, whose: by, shared: false }));
       else if (req.method === "DELETE") { const one = keep.own(by); works = one ? await inTurn(one.address, async () => { const now_ = keep.own(by); return now_ ? end(now_, "disconnected", by) : false; }) : false; }
       else if (req.method !== "GET") no(405, "method_not_allowed");
-      return json(200, { ...about(pass, generation, administers, replies), ...(works === undefined ? {} : { still_works: works }) });
+      return json(200, { ...about(pass, generation, administers, sends), ...(works === undefined ? {} : { still_works: works }) });
     }
     if (what !== "shared") no(404, "not_found");
     if (!administers) no(403, "forbidden");
@@ -411,7 +434,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     res.on("close", () => closed.abort());
     try {
       if (route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`)) out = await keyPage(req, route);
-      else if (req.url === "/reply" && ["GET", "POST"].includes(req.method)) out = json(200, await reply(req, closed.signal));
+      else if (req.url === "/reply" && ["GET", "POST"].includes(req.method)) out = json(200, await letter(req, closed.signal));
       else if (req.url === "/letters" && req.method === "GET") out = json(200, await letters(req, closed.signal));
       // The installer looks for this answer after a change (oiksys.way-out.v1): nobody without a pass is let in.
       else { passOf(req, application); no(404, "not_found"); }

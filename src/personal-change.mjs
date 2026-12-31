@@ -1,11 +1,12 @@
 // A change of a person and of no client (docs/contracts/oiksys-proposals-v1.md#a-personal-change). That a card says `por_cliente: false` is enough for three
 // things: it has no client, its words are the ones of its person, who can correct them with the yes, and it is never asked for twice.
-// Here is what each one takes from the agent and shows to its person: the reply to a letter, a message in a program with an MCP of its own, and a message to
-// somebody of the company by its bot.
+// Here is what each one takes from the agent and shows to its person: the reply to a letter, a new letter (first-letter.mjs), a message in a program with an MCP
+// of its own, and a message to somebody of the company by its bot.
 import { exact } from "./app-read-schema.mjs";
 import { version } from "./app-reads.mjs";
 import { legible } from "./characters.mjs";
 import { fail, invalid } from "./context.mjs";
+import { firstLetter, WRITE } from "./first-letter.mjs";
 import { REPLY, replyInput, replyOf, replyText } from "./mail-reply.mjs";
 
 const line = (value, most) => typeof value === "string" && value.length <= most && legible(value) && !/\p{Cf}/u.test(value);
@@ -65,4 +66,4 @@ export function wordsOf(op, { message: shown }, given, everybody) {
   return text;
 }
 /** How this change is personal, or null: it is of one or more clients. */
-export const personalOf = op => (op?.por_cliente !== false ? null : op.id === REPLY ? reply : op.bot ? toPerson : message);
+export const personalOf = op => (op?.por_cliente !== false ? null : op.id === REPLY ? reply : op.id === WRITE ? firstLetter : op.bot ? toPerson : message);

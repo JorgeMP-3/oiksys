@@ -13237,6 +13237,7 @@
           { "type": "object", "additionalProperties": false, "required": ["id", "decision", "seen"],
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "approve" }, "seen": { "type": "string", "description": "The one of the list that was on the screen" },
               "text": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Required only for a personal change, as mail.reply. The full final words as the person left them" },
+              "subject": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Required only for mail.write, one line as the person left it" },
               "everybody": { "const": true, "description": "The person has read that these words call everybody in that place. Without it, 409 calls_everybody" } } },
           { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["undo", "discard", "read"] } } }
@@ -20447,6 +20448,13 @@
               "reply": { "type": "object", "description": "Only for mail.reply, a personal part without a client", "required": ["from", "to", "check", "received_at", "ready"], "properties": {
                 "received_at": { "type": ["string", "null"], "format": "date-time", "description": "Arrival of the original in the mailbox. Null only on older proposals, which cannot be approved" },
                 "from": { "type": "string" }, "to": { "type": "string" }, "check": { "enum": ["passed", "failed", "unknown"] }, "ready": { "type": "boolean" }
+              } },
+              "letter": { "type": "object", "description": "Only for mail.write, a letter that answers none, a personal part without a client. One of contact and wrote is null, and both with why client", "required": ["from", "to", "contact", "wrote", "ready", "why"], "properties": {
+                "from": { "type": "string" }, "to": { "type": ["string", "null"] }, "ready": { "type": "boolean", "description": "Whether the sending was connected when it was prepared" },
+                "contact": { "type": ["object", "null"], "description": "Who it is in the card of a client that this person sees", "required": ["name", "role", "client"], "properties": { "name": { "type": "string" }, "role": { "type": ["string", "null"] }, "client": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } } } },
+                "wrote": { "type": ["object", "null"], "description": "Whoever wrote the letter that the agent named. The name is the one that they gave", "required": ["name", "check", "received_at", "known"], "properties": { "name": { "type": ["string", "null"] }, "check": { "enum": ["passed", "failed", "unknown"] }, "received_at": { "type": "string", "format": "date-time" },
+                  "known": { "type": ["object", "null"], "description": "The contact with that address in the card of a client that this person sees", "properties": { "name": { "type": "string" }, "client": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } } } } } },
+                "why": { "enum": [null, "contact", "client"], "description": "Why it cannot go any more: the contact changed or is not there, or this person does not see that client, and then nothing else of the letter is said" }
               } },
               "message": { "type": "object", "description": "Only for a program with an MCP of its own (oiksys.outside-mcp.v1), a personal part without a client. account and where were written in the program", "required": ["program", "account", "place", "where", "everybody"], "properties": {
                 "program": { "type": "string" }, "account": { "type": ["string", "null"] }, "place": { "type": "string", "description": "What a place is called there, as Canal" }, "where": { "type": "string" },

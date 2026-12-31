@@ -14,8 +14,9 @@ import { addressOf, countOf, listed, localDay, notedBy, ofDay } from "../public/
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { createHome } from "../public/_frame/v1/home-state.js";
 import { homeWords, isGone, labelOf, nameOf } from "../public/_frame/v1/home-words.js";
+import { kindOf } from "../public/_frame/v1/es-proposals.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import { PROPOSALS } from "../public/_frame/v1/proposals-model.js";
+import { changeRows, PROPOSALS, whyIn } from "../public/_frame/v1/proposals-model.js";
 import { longMoment } from "../public/_frame/v1/work-dates.js";
 
 export const AGENT_HOME_SCHEMA = "oiksys.agent-home.v1", HOME_READ = HOME + ".read@1";
@@ -32,6 +33,8 @@ const NEWS = 7 * DAY;
 const KNOWN = new Set(["requests", "context", "unconfirmed", "proposed"]), OF_SESSION = new Set(["tasks", "reception", "signals", "notifications", "agents", "clients"]);
 /** Whether a change is of no client that is said, such as the answer to a letter. Its agent was not told the address nor the subject when it prepared it, so here it is only what it does. */
 const ofNobody = ({ parts }) => parts.every(({ client }) => client === null);
+/** Who a new letter is for, if that can be told: a contact in the card of a client that the person sees, to an agent that has «Lo que sabemos». Whoever only wrote to them is of nobody. */
+const contactOf = (list, known) => (known && list?.parts[0].letter?.contact) || null;
 const cut = (text, most) => { const all = Array.from(text); return all.length > most ? all.slice(0, most - 1).join("").trimEnd() + "…" : text; };
 const only = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined && value !== null && value !== "" && value !== false && !(Array.isArray(value) && !value.length)));
 
@@ -141,11 +144,13 @@ export class AgentHome extends AgentLook {
     const before = await this.held(given, (_, scope) => scope), { data } = await this.page(before.identity) ?? hidden(), seen = await this.#inicio(given, before, data);
     const { lists, words, became, names } = seen, today = localDay(new Date(this.now()), this.timeZone), all = listed(lists, "mine"), count = countOf(lists) + seen.beyond, waits = all.slice(0, MOST.waits);
     const at = (one, view = "mine") => PAGES.home + addressOf("", { view, open: one.key }), clientOf = ({ client }) => (client?.name ? only({ id: client.id, name: client.name }) : null);
+    const letterTo = list => contactOf(list, before.known), aboutOf = one => (!one ? "" : letterTo(one) ? changeRows({ proposals: [one] }, this.timeZone)[0].title : ofNobody(one) ? "" : one.subject);
     const line = (one, view) => {
-      const alone = Boolean(one.list) && ofNobody(one.list), says = words.lineOf(one).filter(({ quote }) => !quote).map(({ text }) => text).join(""), said = words.talkOf(one);
+      const letter = one.list?.parts[0].letter, alone = Boolean(one.list) && ofNobody(one.list) && !letterTo(one.list), says = words.toldOf(one), said = words.talkOf(one);
       return only({ title: alone ? names.get(one.id)?.purpose || labelOf(one) : nameOf(one), says: alone ? "" : says, asks: isGone(one) ? "" : said.filter(({ text, quote }) => text && !quote && text !== says).map(({ text }) => text).join(" · "), from: labelOf(one), client: clientOf(one), for_day: one.due, late: one.urgency === "late", urgent: one.urgent, withdrawn: isGone(one),
         wrote: said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), text: one.shows?.picture ? "" : cut(one.body, MOST.text), since: words.since(one.shows?.since ?? one.at), by_agent: names.get(one.id)?.program ?? one.proposal?.program,
-        ...(one.list ? this.#ending({ operation: one.list.operation, personal: alone, program: one.list.leaves, parts: one.list.parts }) : {}), url: at(one, view) });
+        // A letter that can only be discarded says so while it waits. Nobody is named: the agent was not told who it was for.
+        ...(one.list ? { why: letter?.why ? whyIn(kindOf(one.list.operation), letter.why) : "", ...this.#ending({ operation: one.list.operation, personal: ofNobody(one.list), program: one.list.leaves, parts: one.list.parts }) } : {}), url: at(one, view) });
     };
     const date = one => only({ time: one.shows.hour, title: nameOf(one), ...(one.due === today ? {} : { for_day: one.due }), client: clientOf(one), noted_by: notedBy(one, data.person)?.name, past: one.urgency === "past", text: cut(one.body, MOST.text), url: at(one) });
     const day = ofDay(lists, today).sort((a, b) => (a.shows.hour < b.shows.hour ? -1 : 1)).slice(0, MOST.day), next = lists.coming.filter(({ due }) => due > today).slice(0, MOST.next), notices = lists.arrived.filter(({ source }) => source !== "changes").slice(0, MOST.notices);
@@ -155,12 +160,12 @@ export class AgentHome extends AgentLook {
       if (after.mark !== before.mark) fail(503, "unavailable");
       this.reads.check({ given });
       const known = out.filter(({ source, client }) => ["unconfirmed", "context"].includes(source) && client?.id).map(({ id, version: which, client }) => ({ client: client.id, id, version: which }));
-      await this.record(tx, given, [...out.flatMap(({ client, list }) => [client?.id, ...(list?.parts ?? []).map(part => part.client?.id)]), ...(became?.rows ?? []).flatMap(({ clients = [] }) => clients.map(({ id }) => id))], known);
+      await this.record(tx, given, [...out.flatMap(({ client, list }) => [client?.id, letterTo(list)?.client.id, ...(list?.parts ?? []).map(part => part.client?.id)]), ...(became?.rows ?? []).flatMap(({ id, clients = [] }) => [letterTo(names.get(id))?.client.id, ...clients.map(one => one.id)])], known);
     });
     this.reads.check({ given });
     const once = list => [...new Set(list)], noun = this.reads.noun();
     return { schema_version: AGENT_HOME_SCHEMA, today, count, waits: waits.map(one => line(one)), more: Math.max(0, count - waits.filter(one => !isGone(one)).length), day: day.map(date), next: next.map(date), notices: notices.map(one => line(one, "arrived")),
-      prepared: (became?.rows ?? []).map(({ id, ...one }) => ({ ...one, ...only({ about: names.has(id) && !ofNobody(names.get(id)) ? names.get(id).subject : "" }) })), prepared_more: became?.more ?? 0,
+      prepared: (became?.rows ?? []).map(({ id, ...one }) => ({ ...one, ...only({ about: aboutOf(names.get(id)) }) })), prepared_more: became?.more ?? 0,
       failed: once(seen.failed), partial: once(seen.partial), disabled: once(seen.closed.disabled), not_allowed: once(seen.closed.not_allowed), not_offered: once(seen.closed.not_offered), ...(noun ? { client_noun: noun } : {}) };
   }
 }

@@ -57,14 +57,15 @@ export async function companyWithMail(t, options = {}) {
       wire.asked?.push("mail " + new URL(url).pathname);
       return fetch(app.own + url.slice("http://gateway-mail:8080".length), options);
     };
-    /** What the connector asks for an agent: `ask(connection)` lists, and `ask(connection, { operation, who })` reads. */
-    const ask = async (connection, input) => {
-      const response = await fetch(portal + (input?.operation === "mail.reply@1" ? "/internal/proposals/v1/prepare" : "/internal/app-reads/v1/" + (input ? "read" : "list")), { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
+    const post = async (connection, path, input) => {
+      const response = await fetch(portal + "/internal/" + path, { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
         body: JSON.stringify({ person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id, program: connection.program, ...input }) });
       return { status: response.status, body: await response.json() };
     };
+    /** What the connector asks for an agent: `ask(connection)` lists, and `ask(connection, { operation, who })` reads. `home(connection)`, the Inicio of its person. */
+    const ask = (connection, input) => post(connection, ["mail.reply@1", "mail.write@1"].includes(input?.operation) ? "proposals/v1/prepare" : "app-reads/v1/" + (input ? "read" : "list"), input), home = connection => post(connection, "app-reads/v1/home");
     const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
-    return { ...company, mail, smtp, keep, ask, keys: () => readdirSync(folder), round: () => way?.round(),
+    return { ...company, mail, smtp, keep, ask, home, keys: () => readdirSync(folder), round: () => way?.round(),
       close: async () => { await company.close(); for (const { server } of [app, out]) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } await smtp.stop(); await mail.stop(); rmSync(folder, { recursive: true, force: true }); } };
   };
 }

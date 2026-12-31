@@ -2,7 +2,9 @@
 // a menu that is a sheet on the phone, an empty list and what has just been done. Nothing here knows what a row or a
 // client is. The menu of the computer is Basecoat's: this file only gives it its markup and its place.
 import { html, nothing, render } from "./lib/lit-html.js";
+import { Directive, directive } from "./lib/directive.js";
 import { keyed } from "./lib/directives/keyed.js";
+import { repeat } from "./lib/directives/repeat.js";
 import { unsafeSVG } from "./lib/directives/unsafe-svg.js";
 import "./lib/basecoat.js";
 import "./lib/dropdown-menu.js";
@@ -258,6 +260,22 @@ document.addEventListener("basecoat:popover", ({ detail: { source } }) => {
 document.addEventListener("scroll", (event) => { for (const root of document.querySelectorAll(".dropdown-menu:has(> [aria-expanded='true'])")) if (!root.contains(event.target)) root.close(false); }, { capture: true, passive: true });
 
 /**
+ * What a menu offers on a computer. While it is open nothing in it changes place: what arrives meanwhile, as what the card of a client
+ * allows, goes after what was there, and to its own place once it has closed. Above it, a press would choose another thing.
+ */
+const offers = directive(class extends Directive {
+  update({ parentNode }, [items]) {
+    const root = parentNode.closest(".dropdown-menu"), open = Boolean(root?.querySelector(":scope > [aria-expanded='true']"));
+    const there = open ? this.ids.flatMap((id) => items.filter((item) => item.id === id)) : [], all = [...there, ...items.filter((item) => !there.includes(item))];
+    this.ids = all.map(({ id }) => id);
+    // Basecoat looks at its entries when it opens: so that the mouse marks the new ones too.
+    if (open && all.length > there.length) queueMicrotask(() => root.refresh?.());
+    return this.render(all);
+  }
+  render(items) { return repeat(items, ({ id }) => id, (item) => entry(item, "menuitem", (one) => setTimeout(one.run))); }
+});
+
+/**
  * A button that opens a list of things to do. `items`: { id, label, hint?, icon?, href?, out?, run }.
  * What is chosen runs when the list has closed and has given the focus back.
  * @param {{ title: string, items: object[], trigger: Parameters<typeof button>[0] }} o
@@ -270,7 +288,7 @@ export function menu({ title, items, trigger }) {
     };
     return button({ ...trigger, popup: "dialog", click: open });
   }
-  return html`<div class="dropdown-menu">${button({ ...trigger, popup: "menu" })}<div data-popover popover="manual" aria-hidden="true"><div role="menu" class="ok-menu-list" aria-label=${title}>${items.map((item) => entry(item, "menuitem", (one) => setTimeout(one.run)))}</div></div></div>`;
+  return html`<div class="dropdown-menu">${button({ ...trigger, popup: "menu" })}<div data-popover popover="manual" aria-hidden="true"><div role="menu" class="ok-menu-list" aria-label=${title}>${offers(items)}</div></div></div>`;
 }
 
 export const loading = () => html`<div class="ok-wait" aria-hidden="true">${[0, 1, 2, 3, 4].map(() => html`<span><i></i><i></i></span>`)}</div>`;

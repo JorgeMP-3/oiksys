@@ -2,7 +2,7 @@
 // invented Telegram it is in telegram-message.test.mjs.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { kindOf, messageKind } from "../public/_frame/v1/es-proposals.js";
+import { kindOf, letterKind, messageKind } from "../public/_frame/v1/es-proposals.js";
 import { endingOf, whyOf } from "../public/_frame/v1/proposals-model.js";
 import { endingFor } from "../src/change-ending.mjs";
 
@@ -13,7 +13,10 @@ const SENT = [
   { page: messageKind({ program: "Telegram", from: "Lucía Roble", account: null, where: NAME }), change: { operation: "telegram.say@1", program: "Telegram", bot: true } },
   { page: messageKind({ program: "Canales", account: ACCOUNT, where: PLACE }), change: { operation: "canales.say@1", program: "Canales" } },
   { page: kindOf("mail.reply@1"), change: { operation: "mail.reply@1", program: "Buzón" } },
+  // Without a contact in front, which is as the agent is told it: the page of whoever wrote it has the same sentences.
+  { page: letterKind({ to: "ines@obrador-lumbre.example", contact: null, wrote: { name: "Inés" }, why: null }), change: { operation: "mail.write@1", program: "Buzón" } },
 ];
+const INES = { to: "ines@obrador-lumbre.example", contact: { name: "Inés Lumbre", client: { name: "Obrador Lumbre" } }, wrote: null, why: null };
 const ending = (change, state, outcome, reason) => endingFor({ ...change, personal: true, parts: [{ things: 1, state, outcome, reason }] });
 const said = ({ result, why }) => [result, why].filter(Boolean).join(" ");
 
@@ -23,6 +26,13 @@ test("of a letter or a message the agent is told the sentence of the page, for e
     assert.equal(own.toLowerCase(), [told, why].filter(Boolean).join(" ").replaceAll(NAME, "esa persona").toLowerCase(), `${change.operation} ${outcome} ${reason}`);
     assert.doesNotMatch(own, new RegExp(`${NAME}|${PLACE}|${ACCOUNT}|null|undefined|un día`));
   }
+});
+
+test("of a letter to a contact, what to do in each case without who it was for", () => {
+  const page = letterKind(INES), why = reason => ending({ operation: "mail.write@1", program: "Buzón" }, "stopped", ["none"], reason).why;
+  for (const reason of ["contact", "address_refused", "has_key", "client", "reconnect", "unavailable"]) assert.ok(why(reason) !== page.stopped && !/Inés|Lumbre/.test(why(reason)), reason);
+  assert.equal(new Set(["contact", "address_refused", "has_key"].map(why)).size, 3);
+  assert.match(endingOf(page, { outcome: ["none"], reason: "contact" }).why, /Inés Lumbre/, "its person does read who");
 });
 
 test("of what nobody knows there is no reason, and it says where to look: it would be sent twice", () => {
