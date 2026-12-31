@@ -16,8 +16,9 @@ export default {
   last: "Última cita", unmarked: "Última sin marcar", coming: "Próxima cita", hidden: "Sin nombre",
   // What the search of the portal says of one. `kind`: any of them is found by it.
   found: { kind: "cita", came: "Vino", unmarked: "Sin marcar si vino" },
-  arrived: "Ha llegado", registered: "Llegada apuntada", undo: "Deshacer", cancel: "Anular", move: "Mover", moving: (name) => `Mover la cita de ${name}`, keep: "No anular",
-  sure: (time, name) => `¿Anular la cita de las ${time} con ${name}?`, sureAbout: "Deja de salir en la agenda y en Inicio.",
+  arrived: "Ha llegado", registered: "Llegada apuntada", undo: "Deshacer", cancel: "Anular", move: "Mover", moving: (name) => `Mover la cita de ${name}`, going: (day) => `Se anula la cita del ${day}.`, cancelling: "Anulando la cita…",
+  // What leads the day: who comes next, or that nobody does.
+  tomorrow: "Mañana", comes: (name, time) => (name ? `${name}, hoy a las ${time}` : `La próxima, hoy a las ${time}`), noMore: "Hoy no queda ninguna cita.", nextWeek: "La semana que viene", before: "Antes, esta semana", by: (name) => `La apuntó ${name}`,
   form: { who: "Quién viene", pick: "Elige a alguien", day: "Día", time: "Hora", reason: "Para qué", save: "Guardar cita", move: "Guardar cambio", saving: "Guardando…", close: "Cancelar", leave: "Cerrar" },
   failed: "No se ha podido guardar. Prueba otra vez.",
   refused: { 403: refused, 404: refused, 422: "No se ha guardado. Revisa el día, la hora y para qué es." },
