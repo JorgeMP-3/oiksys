@@ -638,7 +638,7 @@ def prepare(state, revision, args, *, release=None, pending=None, before=None):
             raise ValueError("This name already belongs to an application.")
         accepted, private_ip = way_out.accept(manifest, args.outside, read(state / "settings.json")["LAB"] == "1",
                                               release, private_outside=args.private_outside, current=policies.get(name, {}),
-                                              sign_in=getattr(args, "sign_in", None), state=state)
+                                              sign_in=getattr(args, "sign_in", None), mail_servers=getattr(args, "mail", None), state=state)
         if updating:
             previous, policy_before = read(module / MANIFEST), deepcopy(policies[name])
             address = accepted.get("outside")
@@ -655,6 +655,13 @@ def prepare(state, revision, args, *, release=None, pending=None, before=None):
                     for other in names if other != name):
                 raise ValueError(way_out.TEXT["sameTitle"])
             actions, routes, changes = additions(previous, manifest)
+            fresh = accepted.get("mail", [])[len(policy_before.get("mail", [])):]
+            if fresh and address == policy_before.get("outside"):
+                policies[name]["mail"] = accepted["mail"]
+                store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
+                # The names and the servers are checked with the package, before whoever installs reads them.
+                catalogue(site, revision, names)
+                changes.texts.extend([*way_out.server_lines(fresh), way_out.TEXT["privateRoute"].format(ip=private_ip) if private_ip else way_out.TEXT["publicRoute"]])
             reads = prepare_reads(policies[name], manifest, previous)
             if reads:
                 store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
@@ -696,7 +703,8 @@ def prepare(state, revision, args, *, release=None, pending=None, before=None):
             os.chown(data, 1000, 1000)
         store(package / "credential", secrets.token_hex(40).encode(), private=True)
         if "outside" in route:
-            way_out.describe(manifest, route["outside"], private_ip=private_ip, sign_in=accepted.get("sign_in"))
+            way_out.describe(manifest, route["outside"], private_ip=private_ip, sign_in=accepted.get("sign_in"),
+                             mail=accepted.get("mail", []), listed=way_out.providers(release))
     # The name of the retired folder is chosen once: a change that is cut and resumed leaves one.
     store(pending / "plan", json.dumps({"id": name, "add": adding, "path": route["path"], "retired": name + "-" + secrets.token_hex(8),
                                         "page": route["page"], "digest": args.digest if adding else None}).encode())

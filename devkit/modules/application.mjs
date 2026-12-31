@@ -154,10 +154,20 @@ const mcpAddress = value => typeof value === "string" && value.length <= 200 && 
   && URL.canParse(value) && !/(?:^|\.)\d+$/.test(new URL(value).hostname);
 const signInNames = value => unique(value, one => mcpAddress(one) && new URL(one).origin === one, 2) && value.length >= 1;
 /** The server of the mail: its name and its port, with nothing behind. `imap:` has no encryption, and the installer only takes it in a rehearsal. */
-const mailAddress = value => {
-  const found = typeof value === "string" && value.length <= 200 && /^imaps?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::([1-9]\d{0,4}))?$/.exec(value);
-  return Boolean(found) && !/(?:^|\.)\d+$/.test(found[1]) && Number(found[2] ?? 993) < 65536;
+const mailAddress = (value, scheme = "imap") => {
+  const found = typeof value === "string" && value.length <= 200 && /^(imap|smtp)s?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::([1-9]\d{0,4}))?$/.exec(value);
+  return found?.[1] === scheme && !/(?:^|\.)\d+$/.test(found[2]) && Number(found[3] ?? 993) < 65536;
 };
+/** More servers of mail, each with the name that the people read when they choose: two with the same one could not be told apart. */
+function moreMail(value, outside, field) {
+  check(Array.isArray(value) && value.length >= 1 && value.length <= 8, field);
+  for (const one of value) {
+    fields(one, field, ["name", "read"], ["send"]);
+    // It is encrypted from the first byte, both to read and to send.
+    check(plain(one.name, 40) && one.name === one.name.trim() && mailAddress(one.read) && one.read.startsWith("imaps:") && (!("send" in one) || mailAddress(one.send, "smtp") && one.send.startsWith("smtps:")), field);
+  }
+  check(unique(value.map(({ name }) => titleKey(name)), Boolean) && unique([outside, ...value.map(({ read }) => read)], Boolean), field);
+}
 export function outsideAddress(value, out) {
   const found = typeof value === "string" && value.length <= 200 && /^(https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::[1-9]\d{0,4})?)(\/[A-Za-z0-9_-]{1,64})?$/.exec(value);
   // A name and not a number: with a number there is no certificate that says whose it is.
@@ -419,7 +429,7 @@ export function application(m) {
 
 function readApplication(dir, name, policy, matrix) {
   const field = "roles.json applications." + name;
-  fields(policy, field, ["roles"], ["agents", "outside", "sign_in", "private_outside", "read_instances"]);
+  fields(policy, field, ["roles"], ["agents", "outside", "mail", "sign_in", "private_outside", "read_instances"]);
   check(unique(policy.roles, r => r !== "client" && matrix.roles.some(role => role.id === r)), field + ".roles");
   check(!("agents" in policy) || typeof policy.agents === "boolean", field + ".agents");
   const folder = join(dir, "modules", name), file = join(folder, "oiksys-modulo.json");
@@ -437,7 +447,9 @@ function readApplication(dir, name, policy, matrix) {
   // It goes out with an address that somebody accepted, or it is not installed. Without anything declared, there is no address to accept.
   // Of a bot, the first name is the one that a browser opens, and the second one its own address, that is the only one called.
   check(app.mcp ? signInNames(policy.sign_in) : app.bot ? signInNames(policy.sign_in) && policy.sign_in.length === 2 && policy.sign_in[1] === policy.outside : !("sign_in" in policy), field + ".sign_in");
-  check(app.mail ? mailAddress(policy.outside) : app.mcp || app.bot ? mcpAddress(policy.outside) : app.wayOut ? outsideAddress(policy.outside, app.wayOut) : !("outside" in policy), field + ".outside");
+  // Of the mail, `list` is only the providers that come with the release.
+  check(app.mail ? policy.outside === "list" || mailAddress(policy.outside) : app.mcp || app.bot ? mcpAddress(policy.outside) : app.wayOut ? outsideAddress(policy.outside, app.wayOut) : !("outside" in policy), field + ".outside");
+  if ("mail" in policy) { check(app.mail, field + ".mail"); moreMail(policy.mail, policy.outside, field + ".mail"); }
   if ("private_outside" in policy) {
     check(policy.private_outside === true && app.keyOf === "persona"
       && policy.outside?.startsWith(app.mail ? "imaps://" : "https://"), field + ".private_outside");

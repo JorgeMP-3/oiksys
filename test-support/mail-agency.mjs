@@ -47,7 +47,7 @@ export async function opened(t, start) {
   };
   const [owner, member] = [await as("dueno"), await as("empleado")], users = (await owner.api("/api/admin/people")).body.users;
   [owner.id, member.id] = ["Lucía Roble", "Mateo Lino"].map((name) => users.find((one) => one.display_name === name).id);
-  const connect = (who, address) => who.api("/api/buzon/_key/me", "PUT", { address, key: company.mail.keys[address] });
+  const connect = (who, address) => who.api("/api/buzon/_key/me", "PUT", { provider: "own", address, key: company.mail.keys[address] });
   /** An agent of this person that they let read their mail, on the page of their profile. */
   const agentOf = async (who, write = false) => {
     const one = await wire.connect(company.db, who.id);
