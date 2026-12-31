@@ -132,7 +132,8 @@ Each module is a section of the installation's `roles.json` ([`oiksys.access.v1`
 ## «No disponible»
 
 When a module does not answer, the installation's proxy serves `/_shell/no-disponible/<section>/` in its place, with the
-menu, a way to try again and one to Inicio. The rest of the portal goes on. In Caddy, inside the path of the module:
+menu, a way to try again, one to Inicio and one to tell the problem: in Incidencias where it is installed, and in
+[Ayuda](oiksys-problems-v1.md) in every other company. The rest of the portal goes on. In Caddy, inside the path of the module:
 
 ```caddy
 handle_errors 502 503 504 {

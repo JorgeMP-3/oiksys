@@ -38,7 +38,7 @@ const SEARCH = "campaigns.search@1", UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-
  */
 export function campaigns({ app, issuer, jwk, authorization, pieces, base = "http://proxy:8081/internal/", free = () => Infinity, size = () => 0, times = TIMES }) {
   const key = createPublicKey({ format: "jwk", key: jwk });
-  const arriving = [];
+  const arriving = [], searching = new Map();
 
   async function portal(path, headers = { authorization }) {
     const response = await fetch(base + path, { headers, signal: AbortSignal.timeout(times.portal) });
@@ -136,6 +136,14 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
       return [201, pieces.keep({ id: ask.get("id"), client, small: cleanJpeg(both.subarray(0, small), MOST.small), picture: cleanJpeg(both.subarray(small), MOST.picture) }, person)];
     } finally { arriving.splice(arriving.indexOf(person), 1); }
   }
+  /** One search at a time for each person, from any page or agent of theirs. The next one waits as long as the last one took: everybody else is answered meanwhile. */
+  async function inTurn(person, look) {
+    const before = searching.get(person), { promise: turn, resolve: over } = Promise.withResolvers();
+    searching.set(person, turn);
+    await before;
+    const began = performance.now();
+    try { return look(); } finally { setTimeout(() => { over(); if (searching.get(person) === turn) searching.delete(person); }, performance.now() - began); }
+  }
   /** What is looked for: each word with the clients that are called so, which only the portal knows (docs/contracts/oiksys-work-v1.md, «What an application finds»). */
   function wordsOf(ask) {
     const words = ask.getAll("word").map((one) => { const [word, ...clients] = one.split(" "); return { word: plain(word), clients: new Set(clients) }; });
@@ -167,7 +175,7 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
       return detail;
     }
     if (path === "inicio") return pieces.home({ reads, can, person });
-    if (words) return pieces.found({ reads, can, person, words });
+    if (words) return inTurn(person, () => pieces.found({ reads, can, person, words }));
     const uploads = [...can.edit].filter((id) => reads.has(id));
     return { ...pieces.list({ reads, can, person, client: ask.get("client"), approved: Number(ask.get("aprobadas") ?? 30) }), uploads, ...await aloneIn(person, uploads, pieces.waitingFrom(person)), waiting };
   }
