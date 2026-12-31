@@ -5,7 +5,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { button, icon, problemLine } from "./work-controls.js";
 import { logo } from "./faces.js";
-import { LIST, onlyTheirs, permitChange, thingOf, union, valueOf } from "./admin-model.js";
+import { LIST, actionsForClient, onlyTheirs, permitChange, thingOf, union, valueOf } from "./admin-model.js";
 import { departurePrograms, outside } from "./departure-programs.js";
 import A from "./es-admin.js";
 import D from "./es-departures.js";
@@ -13,7 +13,7 @@ import P from "./es-admin-people.js";
 
 const G = P.gone, L = P.leaves, W = P.alone, SEEN = 5;
 
-export function goneView({ admin, exits, looks, name, firstOf, portrait, mark, oiksys, agentMark, when, day, personOf, trouble, history, whoDid, onlyOwner, older, waiting, open, settle, parts }) {
+export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, mark, oiksys, agentMark, when, day, personOf, trouble, history, whoDid, onlyOwner, older, waiting, open, settle, parts }) {
   const state = admin.state, d = exits.people;
   const client = (one, size) => logo(looks.client(one), size);
   const back = () => (admin.agentsDoor ? G.backAll : G.backPhoto);
@@ -72,21 +72,43 @@ export function goneView({ admin, exits, looks, name, firstOf, portrait, mark, o
     if (!found?.clients.length) return null;
     return { ...found, people: found.people.filter((each) => admin.may(each).permit), names: found.clients.map((each) => each.name), admins: !found.admins.length ? "none" : found.admins.every(({ id }) => id === admin.me.id) ? "me" : "some" };
   }
-  /** Only to see those clients, and nothing else of what they have moves. */
+  // Only the list is written, but any matching actions of their own or their role start applying.
+  // Describe clients together only when they open exactly the same actions for this person.
+  function effects(found, whom, stage) {
+    const { permits } = state();
+    return whom.flatMap(who => {
+      const groups = new Map();
+      for (const { id, name } of found.clients) {
+        const access = actionsForClient(permits, who, id), key = JSON.stringify(access.map(({ app, actions }) => [app.id, actions]));
+        if (!groups.has(key)) groups.set(key, { access, names: [] });
+        groups.get(key).names.push(name);
+      }
+      return [...groups.values()].map(({ access, names }) => {
+        const apps = access.map(({ app, actions }) => W.app(app.label, actions.map(action => verb(app, action))));
+        const justNamed = stage === "done" && whom.length === 1 && groups.size === 1;
+        return W.access(justNamed ? null : firstOf(who), apps, names, groups.size > 1, stage);
+      });
+    });
+  }
+  const summary = (found, whom) => html`<span class="adp-effects">${effects(found, whom, "done").join(" ")}</span>`;
+
   const adding = (found, whom) => { const { permits } = state(), thing = thingOf(permits, LIST); return whom.map((each) => permitChange(permits, each, thing, "leer", union(valueOf(permits, each, thing, "leer").value, found.clients.map(({ id }) => id)))); };
   /** `pressed`: who is marked, before anything is done. Without it, pressing a face gives them at once. */
   function nobody(one, found, pressed) {
     const { form } = state(), n = found.names.length, off = Boolean(form?.saving) || form?.problem?.kind === "unknown";
-    const give = (who) => { admin.ask("lend", { people: [who], changes: adding(found, [who]), title: W.offer(firstOf(who), found.names), did: [W.did(firstOf(who), found.names), ""], quiet: true }); settle(admin.save()); };
+    const give = (who) => { admin.ask("lend", { people: [who], changes: adding(found, [who]), title: W.offer(firstOf(who), found.names), did: [W.did(firstOf(who), found.names), summary(found, [who])], quiet: true }); settle(admin.save()); };
+    // After the departure a press gives the clients immediately. Say what it would do before that press too.
+    const candidates = pressed ? found.people.filter(who => pressed.includes(who.id)) : found.people;
     const mark = (who) => admin.change({ chosen: pressed.includes(who.id) ? pressed.filter((id) => id !== who.id) : [...pressed, who.id] });
     return html`<section class="adp-alone" aria-labelledby="adp-alone"><p class="adp-alone-of">${found.clients.slice(0, SEEN).map((each) => client(each, "l"))}${n > SEEN ? html`<b>${W.more(n - SEEN)}</b>` : nothing}</p>
       <h3 id="adp-alone">${W.title(found.names)}</h3><p>${n > 1 ? P.list(found.names) + ". " : ""}${pressed ? W.before(firstOf(one), n, found.admins) : W.after(n, found.admins)}${found.people.length ? " " + W.whom(n) : ""}</p>
-      ${found.people.length ? html`<div class="adp-faces" role="group" aria-label=${W.faces}>${repeat(found.people, ({ id }) => id, (who) => html`<button type="button" data-key=${who.id} aria-pressed=${pressed ? String(pressed.includes(who.id)) : nothing} ?disabled=${off} @click=${() => (pressed ? mark(who) : give(who))}>${portrait(who, "l")}<small>${firstOf(who)}</small></button>`)}</div>` : nothing}</section>`;
+      ${found.people.length ? html`<div class="adp-faces" role="group" aria-label=${W.faces}>${repeat(found.people, ({ id }) => id, (who) => html`<button type="button" data-key=${who.id} aria-pressed=${pressed ? String(pressed.includes(who.id)) : nothing} ?disabled=${off} @click=${() => (pressed ? mark(who) : give(who))}>${portrait(who, "l")}<small>${firstOf(who)}</small></button>`)}</div>` : nothing}
+      <p role="status">${effects(found, candidates, pressed ? "chosen" : "offer").map(text => html`<span class="adp-effects">${text}</span>`)}</p></section>`;
   }
   /** Taking the access away never waits for the other. What was chosen goes behind it, and each thing is said only when the server has said it. */
   function takeAway(one, found, pressed) {
     const whom = found?.people.filter(({ id }) => pressed.includes(id)) ?? [];
-    admin.change(whom.length ? { lending: { version: state().permits.version, changes: adding(found, whom) }, did: [W.gone(firstOf(one), admin.agentsDoor), ""], notes: { given: W.given(found.names, whom.map(firstOf)), notGiven: W.notGiven(found.names) } } : { lending: null, did: null, notes: null });
+    admin.change(whom.length ? { lending: { version: state().permits.version, changes: adding(found, whom) }, did: [W.gone(firstOf(one), admin.agentsDoor), ""], notes: { given: html`${W.given(found.names, whom.map(firstOf))}. ${summary(found, whom)}`, notGiven: W.notGiven(found.names) } } : { lending: null, did: null, notes: null });
     settle(admin.save());
   }
 

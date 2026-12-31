@@ -1,7 +1,7 @@
 // Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
+import { actionsForClient, addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
 import A from "../public/_frame/v1/es-admin.js";
 import { sentenceOf } from "../public/_frame/v1/admin-record.js";
 import { ACTIONS, departureOf, perform, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
@@ -364,6 +364,21 @@ test("the clients that only somebody who leaves can see, and to whom of the team
   assert.deepEqual(found({}, {}, people[0]).clients, []);
   assert.equal(found({ [id(2)]: list([NORTH]) }, { admins: null }), null);
   assert.equal(found({ [id(2)]: list([NORTH]) }, { ready: false }), null);
+});
+
+test("a handover exposes only the actions that apply to that client and recipient", () => {
+  const app = (id, roles) => ({ id, label: id, roles, por_cliente: true });
+  const permits = permitsOf({
+    schema_version: "oiksys.permisos.v1", version: 4, actions: ["leer", "editar", "aprobar"],
+    apps: [app("clientes"), app("campaigns"), app("visits"), app("other", ["admin"]), { id: "global", label: "Global" }],
+    templates: { studio: { campaigns: { leer: "*", editar: "*" }, visits: { leer: [SOUTH] }, other: { leer: "*" }, global: { leer: "*" } } },
+    exceptions: { [ANA]: { clientes: { leer: [] }, campaigns: { editar: [], aprobar: [NORTH] } } },
+  });
+  const actions = (client) => actionsForClient(permits, ana, client).map(({ app, actions }) => [app.id, actions]);
+  assert.deepEqual(actions(NORTH), [["campaigns", ["leer", "aprobar"]]]);
+  assert.deepEqual(actions(SOUTH), [["campaigns", ["leer"]], ["visits", ["leer"]]]);
+  permits.invalid.add([ANA, "campaigns", "leer"].join("|"));
+  assert.deepEqual(actions(client("c")), []);
 });
 
 test("whoever leaves loses the access first, and giving their clients never holds it back", async () => {

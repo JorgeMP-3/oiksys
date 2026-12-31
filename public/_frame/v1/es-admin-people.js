@@ -62,6 +62,14 @@ export default catalogue({
     before: (first, n, admins) => ({ me: `Solo ${them(n)} veis ${first} y tú, que administras.`, some: `Solo ${them(n)} ven ${first} y quien administra.`, none: `Solo ${them(n)} ve ${first}.` })[admins],
     after: (n, admins) => ({ me: `Solo ${them(n)} ves tú, que administras.`, some: `Solo ${them(n)} ve quien administra.`, none: `No ${them(n)} ve nadie.` })[admins],
     whom: (n) => `¿A quién se ${them(n)} das?`, more: (n) => `y ${n} más`, faces: "A quién se da",
+    app: (label, actions) => `${label} (${list(actions.map(action => small(theirs(action))))})`,
+    access: (first, apps, names, separate, when) => {
+      if (!first) return apps.length ? `También puede usar ${list(apps)}.` : `Solo ve ${names.length === 1 ? "el nombre" : "los nombres"}.`;
+      const who = when === "offer" ? `Si eliges a ${first},` : first, done = when === "done";
+      const subject = separate ? `Para ${list(names)}, ${when === "offer" ? small(who) : who}` : who;
+      if (!apps.length) return `${subject} solo ${done ? "ve" : "verá"} ${names.length === 1 ? "el nombre" : "los nombres"}.`;
+      return `${subject} ${done ? "puede" : "podrá"} usar ${list(apps)}.`;
+    },
     gone: (first, agent) => `${first} ya no entra en OikSys${agent ? ", ni su agente" : ""}`,
     given: (names, people) => `${theirClients(names)} ${them(names.length)} ${people.length === 1 ? "ve" : "ven"} ${list(people)}`,
     notGiven: (names) => (names.length === 1 ? `${names[0]} sigue sin nadie: no se ha podido dar` : `${theirClients(names)} siguen sin nadie: no se han podido dar`),

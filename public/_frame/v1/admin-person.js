@@ -5,7 +5,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { button, facts, icon, linkButton, menu, problemLine } from "./work-controls.js";
 import { departureOf } from "./admin-actions.js";
-import { LIST, admits, clientNamed, levelOf, listOf, permitChange, permissionLines, reasons, same, seen, thingOf, union, valueOf } from "./admin-model.js";
+import { LIST, actionsForClient, admits, clientNamed, levelOf, listOf, permitChange, permissionLines, reasons, same, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { permitSwitches } from "./admin-permit-switches.js";
 import { directoryOf } from "./profile-rows.js";
 import { logo } from "./faces.js";
@@ -24,7 +24,7 @@ const BANDS = 3, CHANGES = 4;
 /** Names, the first ones said and the others behind «3 más», which opens and says which ones. */
 export const namedList = (all) => (all.length <= NAMED + 1 ? P.list(all) : html`${P.opens.more(all.slice(0, NAMED), all.length - NAMED)[0]} <details class="adp-names"><summary>${P.opens.more([], all.length - NAMED)[1]}</summary><span>${P.list(all.slice(NAMED))}</span></details>`);
 /** Which applications show something of a client to somebody, once the client is in their list. */
-export const showing = (permits, target, id) => permits.apps.filter((app) => app.byClient && app.id !== LIST && admits(app, target) && app.actions.some((action) => { const { value } = valueOf(permits, target, app, action); return value === "*" || value.some((each) => (permits.owners.get(each) ?? each) === id); }));
+export const showing = (permits, target, id) => actionsForClient(permits, target, id).map(({ app }) => app);
 
 export function personView({ admin, exits, data, looks, name, roleName, clientName, verb, firstOf, portrait, mark, oiksys, agentMark, when, trouble, history, whoDid, personOf, onlyOwner, admins, permits: agentPermits, settle, redraw }) {
   const state = admin.state, d = exits.people;
