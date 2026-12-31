@@ -65,7 +65,8 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
       await take();
       await comes();
       await layer.waitFor({ state: "detached" });
-      await page.waitForLoadState("networkidle");
+      // The page behind reads its own list at the same time.
+      await page.waitForFunction((name) => !document.body.innerText.includes(name), POSTER);
       assert.deepEqual(await left(), [[], [], []], where);
     }
   });
