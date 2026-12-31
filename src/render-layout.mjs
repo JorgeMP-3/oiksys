@@ -40,7 +40,7 @@ const person = (place, current) => `<!--ok:agent--><details class="ok-who is-${p
 <summary aria-label="${esc(t.person)}"><span class="ok-avatar" aria-hidden="true"><!--ok:initials--></span><span data-ok-arrived></span></summary>
 <div class="ok-who-menu">
 <a class="ok-who-name" href="${PAGES.perfil}"${current === "perfil" ? ' aria-current="page"' : ""}><span class="ok-avatar" aria-hidden="true"><!--ok:initials--></span><span><b><!--ok:name--></b><small>${esc(t.profile)}</small></span></a>
-<!--ok:foot-->
+${place === "top" ? "<!--ok:notices-->" : ""}<!--ok:foot-->
 <div class="ok-modes" role="group" aria-label="${esc(t.mode)}"><button type="button" data-ok-mode-set="light" aria-pressed="false">${esc(t.light)}</button><button type="button" data-ok-mode-set="dark" aria-pressed="false">${esc(t.dark)}</button></div>
 <button type="button" class="ok-btn" data-ok-logout>${esc(t.logout)}</button>
 </div>
