@@ -101,12 +101,15 @@ export const OPEN_FONT = /^\/(?:brand|_frame\/v1\/fonts)\/[^/]+\.woff2$/;
 // works in another way in the frame or is said aloud (inside.js).
 export const GUARD = "/herramientas/guarda.js", INSIDE = "/herramientas/inside.js";
 export const SANDBOX = "allow-scripts allow-forms";
+// Where the browser tells what these policies refuse. `?m` says that it is of a tool: the portal keeps the rule, and never the address,
+// which can have in it what whoever opened the page reads (src/csp-reports.mjs).
+const REPORTS = "; report-uri /api/bff/v1/csp-informes?m";
 const policy = (origin, name, { scripts, styles = "", sandbox }) => {
   const own = `${origin}/m/${name}/`, shell = `${origin}/_shell/v1/`;
   return ["default-src 'none'", `script-src ${scripts}`, `style-src ${own} ${shell} ${origin}/styles.css ${origin}/nexo-ui.css${styles}`,
     `img-src ${own} data:`, `font-src ${own} ${origin}/brand/ ${origin}/_frame/v1/fonts/ data:`, `media-src ${own}`, "connect-src 'none'", "frame-src 'none'",
     "worker-src 'none'", "manifest-src 'none'", "object-src 'none'", "form-action 'none'", "base-uri 'none'",
-    `frame-ancestors ${origin}`, `sandbox ${sandbox}`].join("; ") + "; report-uri /api/bff/v1/csp-informes";
+    `frame-ancestors ${origin}`, `sandbox ${sandbox}`].join("; ") + REPORTS;
 };
 export const toolCsp = (origin, name) => policy(origin, name, { scripts: `${origin}${GUARD} ${origin}${INSIDE} ${origin}/m/${name}/ ${origin}/_shell/v1/`, sandbox: SANDBOX });
 // The sheet a page is printed on (public/herramientas/print.js): it may open the print dialog, and so no script of the tool
@@ -118,7 +121,7 @@ export const paperPage = `<!doctype html><html lang="es"><head><meta charset="ut
 // CSP of everything that is not the document of the tool (code, styles, images…): opened alone, an SVG or anything else
 // runs nothing and does not navigate. As a resource of its document it is used just the same: this CSP does not affect
 // it.
-export const FILE_CSP = "default-src 'none'; sandbox; report-uri /api/bff/v1/csp-informes";
+export const FILE_CSP = "default-src 'none'; sandbox" + REPORTS;
 // What the policy above does not reach: name lookups and connections opened in advance. With Connection-Allowlist the
 // browser refuses every one that is not to this house, whatever asks for it: measured in Chrome 158, while Chromium 151
 // ignores it. `X-DNS-Prefetch-Control` stops those a browser makes by itself for the links of a page. Where the first is

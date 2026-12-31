@@ -10622,9 +10622,22 @@
       "post": {
         "operationId": "csp.recibir",
         "summary": "Receive CSP reports of the browser without a session",
-        "description": "Limit of 16 KiB, and of 120 requests per minute per process. Cookies and authorization are ignored; neither IP addresses nor bodies are stored.",
+        "description": "Limit of 16 KiB, and of 120 requests per minute per process. Cookies and authorization are ignored; neither IP addresses nor bodies are stored. What the policy of a tool refuses (`oiksys-caja.v1`) comes with `?m`: of it only the rule that was broken is kept.",
         "x-oiksys-sin-capacidad": "Public telemetry of the browser, with neither a session nor a capability of a user.",
         "security": [],
+        "parameters": [
+          {
+            "name": "m",
+            "in": "query",
+            "required": false,
+            "allowEmptyValue": true,
+            "description": "Written by the policy of a tool, without a value. No other one is admitted.",
+            "schema": {
+              "type": "string",
+              "maxLength": 0
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -10733,7 +10746,7 @@
       "get": {
         "operationId": "csp.consultar",
         "summary": "Read the aggregated CSP reports",
-        "description": "Only a session with can_manage_roles. Local memory of the process, up to 100 aggregates and 100 samples; lost on a restart or a change of slot. Unknown routes are grouped to avoid personal data.",
+        "description": "Only a session with can_manage_roles. Local memory of the process, up to 100 aggregates and 100 samples; lost on a restart or a change of slot. Unknown routes are grouped to avoid personal data. Of the tools only which rule one of them broke is known (`pagina` ends in `/m/`): the address that was refused and `total` are null, and it is not in `recientes`.",
         "x-oiksys-sin-capacidad": "Read of platform telemetry with a session and an administration role.",
         "security": [
           {
@@ -10793,7 +10806,11 @@
                             "type": "object",
                             "properties": {
                               "total": {
-                                "type": "integer"
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "description": "How many times. Null for the tools"
                               }
                             },
                             "required": [
@@ -20170,7 +20187,8 @@
         "type": "object", "additionalProperties": false, "required": ["enabled"],
         "properties": { "enabled": { "type": "boolean", "default": true },
           "way": { "type": "string", "enum": ["mail", "telegram"], "description": "Only with Telegram installed, and for whoever may use it" },
-          "telegram": { "type": "string", "enum": ["on", "off"], "description": "Whether whoever administers has it turned on. While it is off the notices go by mail" } }
+          "telegram": { "type": "string", "enum": ["on", "off"], "description": "Whether whoever administers has it turned on. While it is off the notices go by mail" },
+          "mail": { "type": "boolean", "description": "Together with the two before: whether this person has a verified address. Without one, what does not reach their Telegram goes nowhere" } }
       },
       "WorkNoticesChoice": {
         "type": "object", "additionalProperties": false, "required": ["enabled"],
@@ -20348,7 +20366,7 @@
           "text": {"type": "string", "maxLength": 5000},
           "did": {"enum": ["open", "solved", null]},
           "picture": {
-            "oneOf": [{"type": "object", "required": ["src", "width", "height"], "properties": {"src": {"type": "string"}, "width": {"type": "integer", "minimum": 1, "maximum": 1600}, "height": {"type": "integer", "minimum": 1, "maximum": 1600}}, "additionalProperties": false}, {"type": "object", "required": ["removed"], "properties": {"removed": {"const": true}}, "additionalProperties": false}, {"type": "null"}]
+            "oneOf": [{"type": "object", "required": ["src", "width", "height"], "properties": {"src": {"type": "string"}, "width": {"type": "integer", "minimum": 1, "maximum": 4096}, "height": {"type": "integer", "minimum": 1, "maximum": 4096}}, "additionalProperties": false}, {"type": "object", "required": ["removed"], "properties": {"removed": {"const": true}}, "additionalProperties": false}, {"type": "null"}]
           }
         },
         "additionalProperties": false
@@ -20444,7 +20462,7 @@
         "additionalProperties": false
       },
       "ProblemUpload": {
-        "oneOf": [{"type": "object", "required": ["png"], "properties": {"png": {"type": "string", "contentEncoding": "base64", "contentMediaType": "image/png", "description": "8-bit non-interlaced PNG, up to 1600 × 1600 pixels and 1000000 bytes."}}, "additionalProperties": false}, {"type": "null"}]
+        "oneOf": [{"type": "object", "required": ["png"], "properties": {"png": {"type": "string", "contentEncoding": "base64", "contentMediaType": "image/png", "description": "8-bit non-interlaced PNG, up to 2560000 pixels, 4096 on a side, and 1000000 bytes."}}, "additionalProperties": false}, {"type": "null"}]
       },
       "ProblemError": {
         "type": "object",

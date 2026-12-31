@@ -101,6 +101,7 @@
 .ok-telegram-code { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 .ok-telegram-code strong { font: 700 1.75rem/1.2 var(--ok-font-num); letter-spacing: 0.06em; }
 .ok-telegram-code > span { flex: 1 0 100%; color: var(--ok-fg-2); }
+.ok-telegram-code > .ok-telegram-first { color: inherit; }
 @container ok-list (min-width: 46rem) {
   .ok-telegram .ok-telegram-now { grid-column: 3 / -1; justify-content: start; margin-left: 0; padding-left: 0; }
   .ok .ok-telegram-now > .ok-btn { min-height: 2.25rem; }

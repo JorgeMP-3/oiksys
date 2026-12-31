@@ -33,6 +33,7 @@ phone slow 15              # delay sendMessage by 15 seconds
 phone echo                 # sendMessage error repeats the request URL including the key
 phone normal               # stop fault injection
 phone revoke               # invalidate the current key, including for a waiting poll
+phone week                 # a week without updates: the next update_id is chosen at random, and is a lower one
 phone reset                # clear chats, blocks, updates and faults, keep the bot and current credential
 ```
 
@@ -42,7 +43,7 @@ For `rate`, `slow`, `fail` or `echo`, append a method to target it instead, e.g.
 
 ## What this lab models
 
-The [Bot API](https://core.telegram.org/bots/api#getupdates) defines the results, queue and offset rules. Incoming messages and bot membership changes wait up to 24 hours. Positive offsets acknowledge lower IDs. Negative offsets retain the last N. A poll has a limit of 1–100 updates, a timeout of 0–120 seconds here and a remembered `allowed_updates` list. A second poll ends the first with 409, as [reported by Telegram client users](https://github.com/yagop/node-telegram-bot-api/issues/1350). The group has privacy mode off. A user adding the bot produces a service message, and blocking or unblocking produces a `my_chat_member` update. The [first contact rule](https://core.telegram.org/bots#how-do-bots-work) and [start parameters](https://core.telegram.org/bots/features#deep-linking) apply.
+The [Bot API](https://core.telegram.org/bots/api#getupdates) defines the results, queue and offset rules. Incoming messages and bot membership changes wait up to 24 hours. Positive offsets acknowledge lower IDs, also one that arrives while that poll waits. Negative offsets retain the last N. A poll has a limit of 1–100 updates, a timeout of 0–120 seconds here and a remembered `allowed_updates` list. A second poll ends the first with 409, as [reported by Telegram client users](https://github.com/yagop/node-telegram-bot-api/issues/1350). The group has privacy mode off. A user adding the bot produces a service message, and blocking or unblocking produces a `my_chat_member` update. The [first contact rule](https://core.telegram.org/bots#how-do-bots-work) and [start parameters](https://core.telegram.org/bots/features#deep-linking) apply.
 
 [sendMessage](https://core.telegram.org/bots/api#sendmessage) accepts 1–4096 characters after parsing. The lab returns text and entities with UTF-16 offsets. Plain URLs become links. Literal tags remain text unless the sender specifies `parse_mode`. HTML, Markdown and MarkdownV2 cover common inline emphasis, code and web links. The lab escapes text, only opens HTTP(S) links and fetches no previews. It does not implement all nesting and escaping rules, custom emoji, explicit entity input, media, edits or Telegram-specific URL schemes.
 

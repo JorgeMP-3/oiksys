@@ -131,3 +131,22 @@ test("A name that is read as another one does not get a message, nor sends one",
   assert.deepEqual((await prepare(mine, "Mateo Lino", WORDS)).body, refused("sender_name"));
   assert.deepEqual(said(), []);
 });
+
+test("A name of nobody and a colleague who has not linked theirs cost the same, and two names of one person count", { timeout: 60_000 }, async (t) => {
+  const { prepare, mine, member, db } = await writing(t);
+  assert.equal((await prepare(mine, "Mateo", WORDS)).status, 200);
+  for (let n = 0; n < 5; n++) assert.equal((await prepare(mine, "Lino", WORDS)).body.error.code, "already_proposed");
+  assert.equal((await prepare(mine, "Lino", WORDS)).body.error.code, "too_many_names");
+  await member.api(ME, "DELETE");
+  // What the portal asks its database for, with each name.
+  let asked = 0;
+  const { tx: real, query, run } = db, counted = (one) => new Proxy(one, { get: (from, name) => { const what = Reflect.get(from, name); return typeof what !== "function" ? what : (...given) => { if (["query", "run"].includes(name)) asked++; return what.apply(from, given); }; } });
+  db.tx = (work, ...more) => real.call(db, (tx) => work(counted(tx)), ...more);
+  db.query = (...given) => { asked++; return query.apply(db, given); };
+  db.run = (...given) => { asked++; return run.apply(db, given); };
+  const cost = async (name) => { await run.call(db, "DELETE FROM oiksys_handover_attempts"); asked = 0; assert.deepEqual((await prepare(mine, name, "otra cosa")).body, refused("not_linked")); return asked; };
+  await cost("Mateo Lino");
+  const each = []; for (const name of ["Mateo Lino", "Nadie De Aquí", "Mateo Lino", "Nadie De Aquí"]) each.push(await cost(name));
+  assert.deepEqual(new Set(each).size, 1, each.join());
+  Object.assign(db, { tx: real, query, run });
+});
