@@ -51,7 +51,7 @@ test("what cannot be read is said, and no other source is asked for", async () =
   assert.deepEqual(result, { rows: [], failed: true, more: false });
 });
 
-test("all sixteen choices keep their card text and group by program, with mail and stopped programs excluded from bulk grants", async () => {
+test("all seventeen choices keep their card text and group by program, with both mail reads and stopped programs excluded from bulk grants", async () => {
   const rows = [{ app: "Inicio", id: "oiksys-home.read@1" }, { app: "OikSys", id: "oiksys.search@1" }];
   for (const folder of ["deploy/appointments", "deploy/plane-tasks", "deploy/mail", "deploy/telegram", "test-support/agency/chat-card"]) {
     const card = JSON.parse(await readFile(new URL("../" + folder + "/oiksys-modulo.json", import.meta.url), "utf8"));
@@ -60,10 +60,17 @@ test("all sixteen choices keep their card text and group by program, with mail a
       rows.push({ id: op.id + "@" + op.version, app, purpose: op.purpose, proposal: op.tipo === "accion", disabled: app === "Plane" ? app : null });
     }
   }
-  for (const [proposal, count, programs, bulk] of [[false, 6, 6, 4], [true, 10, 5, 6]]) {
+  for (const [proposal, count, programs, bulk] of [[false, 7, 6, 4], [true, 10, 5, 6]]) {
     const group = rows.filter(row => !!row.proposal === proposal), apps = programsOf(group);
     assert.deepEqual([group.length, apps.length, missing(group.filter(row => !row.disabled)).length], [count, programs, bulk]);
     assert.deepEqual(apps.flatMap(app => app.rows), group);
+    const mail = apps.find(app => app.id === "mail");
+    assert.equal(mail.name, "Buzón");
+    assert.equal(apps.find(app => app.id === "plane-tasks").name, "Tareas");
+    if (!proposal) {
+      assert.deepEqual(mail.rows.map(row => row.id), ["mail.written-by@1", "mail.recent@1"]);
+      assert.ok(missing(group).every(row => !mail.rows.includes(row)));
+    }
   }
   assert.equal(programsOf([{ id: "one.read", app: "Agenda" }, { id: "two.read", app: "Agenda" }]).length, 2);
 });
