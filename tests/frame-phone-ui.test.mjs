@@ -27,8 +27,9 @@ const measure = (finger) => {
   const inSentence = (node) => node.tagName === "A" && getComputedStyle(node).display === "inline"
     && [...node.parentElement.childNodes].some((sibling) => sibling !== node && sibling.nodeType === 3 && sibling.textContent.trim());
   for (const node of document.querySelectorAll("a[href], button, summary, [role=button], select, input:not([type=hidden])")) {
-    // A row of a list is pressed anywhere in it: its link covers it whole (::after).
-    const box = (node.matches(".ok-row-main, .is-profile .ok-todos li a") ? node.closest("li") : node).getBoundingClientRect(), style = getComputedStyle(node);
+    // ::after covers the list item. Standalone links on role cards and in the role navigation cover only themselves.
+    const row = node.matches(".ok-row-main, .is-profile .ok-todos li a") ? node.closest("li") : null;
+    const box = (row ?? node).getBoundingClientRect(), style = getComputedStyle(node);
     // Not drawn (display: none gives an empty box), not reachable, or only for a screen reader (1 px, clipped).
     if (box.width <= 1 || box.height <= 1 || style.visibility === "hidden" || node.closest("[inert]") || node.disabled) continue;
     // The attribute is not trusted: a hidden control that has a box is drawn, and that is a fault of its own.
@@ -70,9 +71,11 @@ test("the frame on a 360 px phone: no sideways scroll, room for the finger and t
     for (const one of found.small) (REQUIRED.some((prefix) => path.startsWith(prefix)) ? problems : pending).push(`${path}: ${one}`);
     // Administración has four views, a panel and a form: each is measured as a page of its own.
     if (path.startsWith("/equipo/")) for (const [label, address] of [["roles", "?ver=puestos&abre=studio"], ["record", "?ver=registro"], ["settings", "?ver=ajustes"], ["a setting", "?ver=ajustes&abre=admins"], ["a person", null]]) {
-      await page.goto(new URL("/equipo/" + (address ?? ""), page.url()).href); await page.locator(".ok-list-area:not([aria-busy])").waitFor({ state: "attached" });
+      await page.goto(new URL("/equipo/" + (address ?? ""), page.url()).href);
       if (!address) await page.locator(".adm-row a").nth(2).click();
       if (!address || address.includes("abre=")) await page.locator(".ok-panel").waitFor();
+      else if (label === "settings") await page.locator(".adm-role-card").first().waitFor();
+      else await page.locator(".ok-list-area:not([aria-busy])").waitFor({ state: "attached" });
       await page.waitForTimeout(400);
       const seen = await page.evaluate(measure, FINGER);
       t.diagnostic(`${path} «${label}»: ${seen.scroll}/${seen.client}; small: ${seen.small.length}`);
