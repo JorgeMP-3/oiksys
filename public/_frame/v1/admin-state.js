@@ -4,6 +4,7 @@
 import { LIST, addressOf, agentIn, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
 import { createGithub, saidIn } from "./admin-github.js";
+import { addressesOf, createPrograms } from "./admin-programs.js";
 import { everybodysAt, readsOf, twins } from "./agent-reads.js";
 import { RETIRED } from "./pages.js";
 import { longMoment } from "./work-dates.js";
@@ -30,7 +31,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   const fromTab = () => { const old = placeOfTab(address.hash()); if (old) address.replace(addressOf(old)); return Boolean(old); };
   fromTab();
   let state = { ...placeOf(address.search()), kind: "loading", filter: "", people: [], inPlane: [], roles: [], clients: [], archived: new Map(), permits: null, access: null, config: null, missing: [], has: {}, plane: undefined, form: null, done: null, focus: null,
-    record: { kind: "loading", rows: [], next: null }, reads: { kind: "loading", lines: [], total: 0, asked: { lines: [], total: 0 }, changes: { lines: [], total: 0 }, agents: [], clients: [], agent: "" }, topics: [], tokens: null, jev: null, github: null, connected: null, stale: false, admins: null, agentsPage: false, adoption: null, adoptionBack: false };
+    record: { kind: "loading", rows: [], next: null }, reads: { kind: "loading", lines: [], total: 0, asked: { lines: [], total: 0 }, changes: { lines: [], total: 0 }, agents: [], clients: [], agent: "" }, topics: [], tokens: null, jev: null, github: null, programs: {}, connected: null, stale: false, admins: null, agentsPage: false, adoption: null, adoptionBack: false };
   let round = 0, readsRound = 0, bodies = {};
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
   const settled = (id) => read(URLS[id]).then((body) => ({ body }), (error) => ({ fail: error?.status === 404 ? "absent" : error?.code === "mfa_required" ? "secondFactor" : error?.status === 403 ? "denied" : "down" }));
@@ -108,6 +109,9 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     if (back) address.replace(back.search);
     return github.arrive(back?.said ?? null);
   }
+  /** The actions of the programs of outside, that say themselves which ones they have. Their list says that one has changed, without opening it. */
+  const programs = createPrograms({ read, send, get: () => state.programs, set: (all) => set({ programs: all }) });
+  const readPrograms = () => { if (state.view === "settings" && [null, "programs"].includes(state.open)) for (const address of addressesOf(state.topics.find(({ id }) => id === "programs")?.settings ?? [])) programs.load(address); };
   /** What only one place needs is read when somebody goes there. */
   function readHere() {
     // Without a door for the agents, what they read when there was one is still there: whether there is any is asked too.
@@ -119,11 +123,15 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     if (state.view === "settings" && state.open === "jev") readJev();
     if (state.view === "settings" && state.open === "connected" && where.agents) readConnected();
     if (state.view === "settings" && state.open === "github" && where.tools) readGithub();
+    readPrograms();
   }
   async function start() {
     if (state.kind === "down") set({ kind: "loading" });
     readHere();
-    if (await load()) await Promise.all([readPlane(), readAgents()]);
+    if (!await load()) return;
+    // Which programs there are comes with the settings.
+    readPrograms();
+    await Promise.all([readPlane(), readAgents()]);
   }
 
   function go(place) {
@@ -235,7 +243,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     readHere();
   }
   return {
-    start, go, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, me, local, agentsDoor: where.agents === true, agentSince,
+    start, go, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, programs, me, local, agentsDoor: where.agents === true, agentSince,
     readConnected, state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
     /** The list of this view, by groups, with what was written in the filter. */
     groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits, !locked(me, row, state.admins)); of.set(id, [...(of.get(id) ?? []), row]); } return of; },
