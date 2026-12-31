@@ -135,6 +135,10 @@ test("what changes while somebody is in the page of Google counts when they come
   // It is lost while Google answers.
   there.signed = () => { world.team.set(luis, { ...team, permisos: {} }); };
   assert.deepEqual(code(await put(back)), [403, "forbidden"]);
+  world.team.set(luis, team);
+  back = await leave();
+  there.signed = () => { world.team.set(luis, { ...team, agents_generation: uuid(8, 9) }); };
+  assert.deepEqual([(await put(back)).status, world.keep.connections()], [403, []], "or all their agents were ended, and this was for the ones of before");
   there.signed = null;
   world.team.set(luis, team);
   back = await leave();

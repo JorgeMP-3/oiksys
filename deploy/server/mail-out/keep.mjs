@@ -7,7 +7,7 @@ import { OWN } from "./providers.mjs";
 
 export const DAY = 86400_000, YEAR = 365 * DAY, RECORD = 400 * DAY;
 const NONCE = 12, TAG = 16;
-/** The names of the files of keys: the id of a connection, and the same while it is being written. */
+/** The names of the files of the connections: the id of one, and the same while it is being written. */
 const WRITTEN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(\.new)?$/;
 
 /**
@@ -50,13 +50,22 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     db.exec("BEGIN IMMEDIATE");
     try { const done = work(); db.exec("COMMIT"); return done; } catch (error) { db.exec("ROLLBACK"); throw error; }
   }
-  function write(one, key) {
-    const nonce = randomBytes(NONCE), cipher = createCipheriv("aes-256-gcm", secret, nonce).setAAD(tied(one)), body = Buffer.concat([cipher.update(key, "utf8"), cipher.final()]);
-    const half = join(folder, one.id + ".new"), file = openSync(half, "w", 0o600);
+  /** A file that opens only here and for what it is of (`tie`), whole or as it was before. */
+  function seal(name, tie, text) {
+    const nonce = randomBytes(NONCE), cipher = createCipheriv("aes-256-gcm", secret, nonce).setAAD(tie), body = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
+    const half = join(folder, name + ".new"), file = openSync(half, "w", 0o600);
     try { writeSync(file, Buffer.concat([nonce, cipher.getAuthTag(), body])); fsyncSync(file); } finally { closeSync(file); }
-    renameSync(half, join(folder, one.id));
+    renameSync(half, join(folder, name));
     settle();
   }
+  function unseal(name, tie) {
+    const bytes = readFileSync(join(folder, name)), decipher = createDecipheriv("aes-256-gcm", secret, bytes.subarray(0, NONCE));
+    decipher.setAAD(tie).setAuthTag(bytes.subarray(NONCE, NONCE + TAG));
+    return Buffer.concat([decipher.update(bytes.subarray(NONCE + TAG)), decipher.final()]).toString("utf8");
+  }
+  const write = (one, key) => seal(one.id, tied(one), key);
+  // How the company is registered in a provider: one file, with the identifier and the secret, so that there is never one without the other.
+  const REGISTERED = "registration-", registeredIn = ({ id, tie }) => [REGISTERED + id, Buffer.from(JSON.stringify([REGISTERED, id, tie]))];
 
   return {
     now, db,
@@ -74,6 +83,8 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     }),
     /** What this person sent from here in answer to a letter: `{ at, result }`, the one that is known to have left before any other, or null. */
     answered: (person, letter) => all("SELECT s.at, s.result FROM answers a JOIN submissions s ON s.part = a.part WHERE a.letter = ? AND s.person = ? ORDER BY s.result = 'accepted' DESC, s.at DESC LIMIT 1", letter, person)[0] ?? null,
+    /** The provider says that it did nothing with it: it is as if nobody had claimed it. */
+    release: part => run("DELETE FROM submissions WHERE part=? AND result='unknown'", part),
     accepted: part => run("UPDATE submissions SET result='accepted' WHERE part=?", part),
     outcome: (part, person) => all("SELECT result FROM submissions WHERE part=? AND person=?", part, person)[0]?.result ?? null,
     /** The shared mailboxes that a person may read, each with the generation they had when it was given to them. */
@@ -85,12 +96,11 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
 
     /** The key of a connection, or null: there is none, or it does not open. */
     keyOf(one) {
-      try {
-        const bytes = readFileSync(join(folder, one.id)), decipher = createDecipheriv("aes-256-gcm", secret, bytes.subarray(0, NONCE));
-        decipher.setAAD(tied(one)).setAuthTag(bytes.subarray(NONCE, NONCE + TAG));
-        return Buffer.concat([decipher.update(bytes.subarray(NONCE + TAG)), decipher.final()]).toString("utf8");
-      } catch { return null; }
+      try { return unseal(one.id, tied(one)); } catch { return null; }
     },
+    /** `{ client, secret, since }`, how OikSys says who it is in a provider with a page of its own, or null: it is not registered, or it does not open. */
+    registration(provider) { try { return JSON.parse(unseal(...registeredIn(provider))); } catch { return null; } },
+    register(provider, { client, secret: own }) { const [name, tie] = registeredIn(provider); seal(name, tie, JSON.stringify({ client, secret: own, since: now() })); },
     /** Connects a mailbox to be read. The file goes first: a cut before the row leaves one of nobody, which the round takes away. */
     connect({ address: box, provider, shared, person = null, generation = null, key, kind }) {
       const found = this.named(box), mailbox = found?.id ?? randomUUID(), one = { id: randomUUID(), mailbox, address: box, provider, does: "read", person };
@@ -102,7 +112,7 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
       });
       return this.connection(one.id);
     },
-    /** The same key, after a separate sign-in. A new consent always has a new id. */
+    /** The key to send, after a separate sign-in: the same one, or another if the provider gives one for each thing. A new consent always has a new id. */
     enable(one, key) {
       const id = randomUUID();
       write({ ...one, id, does: "send" }, key);
@@ -145,8 +155,9 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
       for (const name of readdirSync(folder)) if (WRITTEN.test(name) && !right.has(name)) rmSync(join(folder, name), { force: true });
     },
 
-    /** What may still work outside, until its owner changes it there. */
-    leave: ({ person, address: email }, reason) => run("INSERT INTO outside (person, email, reason, at) VALUES (?, ?, ?, ?)", person, email, reason, now()),
+    /** What may still work outside, until its owner changes it there, or its provider says that it ended (`unleave`, with what this gives). */
+    leave: ({ person, address: email }, reason) => run("INSERT INTO outside (person, email, reason, at) VALUES (?, ?, ?, ?)", person, email, reason, now()).lastInsertRowid,
+    unleave: (n) => run("DELETE FROM outside WHERE n = ?", n),
     left: () => all("SELECT * FROM outside ORDER BY n"),
     note: (actor, box, what, detail = null) => run("INSERT INTO record VALUES (?, ?, ?, ?, ?)", now(), actor, box, what, detail),
     record: () => all("SELECT * FROM record ORDER BY rowid"),
