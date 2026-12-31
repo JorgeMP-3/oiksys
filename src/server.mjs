@@ -856,7 +856,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       async () => (await photosOf(db, [user.id])).get(user.id) ?? null);
     return personMenu({ matrix, user, see: id => roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search, teamTasks: grants["plane-tasks"]?.leer === "*",
-      events: config.events, gallery: Boolean(publishedTools), changes: Boolean(changes), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
+      events: config.events, gallery: Boolean(publishedTools), changes: Boolean(changes), leftWaiting: Boolean(appReads?.left),
+      handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
   }
   const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.search });

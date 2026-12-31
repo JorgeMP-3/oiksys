@@ -27,7 +27,9 @@ test("the server writes the frame of a module for each person, and for nobody el
   assert.doesNotMatch(html, /\[\[|<!--ok:(?!module)|\sstyle=/);
   // The frame carries the person's catalogue. Its drawings are now on Aplicaciones.
   assert.match(html, /<a href="\/next\/todo\/">Aplicaciones<\/a>/);
-  const apps = JSON.parse(html.match(/<script type="application\/json" id="ok-data">([^<]+)<\/script>/)[1]).catalogue.find(group => group.id === "applications").items;
+  const data = JSON.parse(html.match(/<script type="application\/json" id="ok-data">([^<]+)<\/script>/)[1]);
+  assert.ok(!data.sources.includes("left"), "this company has no agent service to leave anything in Inicio");
+  const apps = data.catalogue.find(group => group.id === "applications").items;
   const drawings = (text) => Object.values(PAGES).map(([path]) => [...new Set(Array.from(text.matchAll(new RegExp(`<a href="${path}"[^>]*>\\s*<svg[^>]*>(.*?)</svg>`, "g")), (found) => found[1]))]);
   const whole = await (await fetch(company.address + "/next/todo/", { headers: { cookie: await cookieOf(company, "dueno") } })).text();
   assert.deepEqual(drawings(whole).map((of) => of.length), [1, 1, 1, 1]);
