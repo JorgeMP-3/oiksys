@@ -67,7 +67,7 @@ CHANGE_REFUSALS = {
 WRITE_FIRST = 'mail.write@1'
 LETTER_REFUSALS = {
     'no_contact': 'No contact with an address is called like that in the clients that the person sees, and nobody can tell you more. Say only that, and that they can look in the card of the client in «Clientes», or write it themselves in their mail. Do not try other names, and never ask them for the address: you cannot use one.',
-    'several': 'More than one contact could be that one. Ask the person for the whole name, or of which client, and give it in `client`.',
+    'several': 'More than one contact of the clients of this person could be that one. Ask them which: the whole name, or of which client. Then give the whole name of that client in `client`.',
     'cannot_write': 'It cannot be written to that address from Buzón. The person can write it in their own mail.',
     'not_connected': 'The person has not connected their mail. They do it themselves in «Buzón», in the portal.',
     'reconnect': 'Their mail was disconnected. They connect it again in «Buzón», in the portal.',
@@ -272,7 +272,8 @@ def register(server, bridge):
                 again = ' That letter had already been answered. Tell the person: sending this one answers it twice.' if body.get('answered') is True else ''
                 return {'result': 'prepared', 'things': 1, 'message': 'A draft waits in Inicio for 24 hours. Nothing sent. The person alone reviews it there.' + LATER + again}
             if operation == WRITE_FIRST:
-                return {'result': 'prepared', 'things': 1, 'message': 'A mail waits in Inicio for 24 hours. Nothing sent. The person alone reads there the address, who that is and the words, corrects them and sends it.' + LATER}
+                again = ' A mail with these same words already went to that address, or may have. Tell the person: sending this one repeats it.' if body.get('repeated') is True else ''
+                return {'result': 'prepared', 'things': 1, 'message': 'A mail waits in Inicio for 24 hours. Nothing sent. The person alone reads there the address, who that is and the words, corrects them and sends it.' + LATER + again}
             if not clients:
                 # A personal change: where it goes is written in the program, so it is only for its person.
                 return {'result': 'prepared', 'things': 1, 'message': 'A message waits in Inicio for 24 hours. Nothing sent. The person alone reads there where it goes and its words, corrects them and says yes.' + LATER}

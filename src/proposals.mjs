@@ -7,7 +7,8 @@ import { answerOf, clientCalled, exact, realDay } from "./app-read-schema.mjs";
 import { mayPropose, version } from "./app-reads.mjs";
 import { claimed } from "./characters.mjs";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
-import { letterNow, WRITE } from "./first-letter.mjs";
+import T from "./es.mjs";
+import { letterNow, repeatOf, WRITE } from "./first-letter.mjs";
 import { LETTERS, REPLY } from "./mail-reply.mjs";
 import { corrected, ownWords, sealed, textOf, titleOf } from "./own-words.mjs";
 import { personalOf, wordsOf } from "./personal-change.mjs";
@@ -392,11 +393,11 @@ export class Proposals {
         this.reads.check({ given });
         // The agent learns how much is waiting and where. The names of the people of the other project are only for its person.
         return { result: "prepared", operation: op.id, subject: personal ? op.purpose : answer.subject, things, until: iso(this.now() + DAY),
-          ...(answer.parts[0].reply?.answered ? { answered: true } : {}),
+          ...(answer.parts[0].reply?.answered ? { answered: true } : {}), ...(op.id === WRITE && await repeatOf(tx, row) ? { repeated: true } : {}),
           clients: personal ? [] : answer.parts.map(part => ({ name: named.get(part.client.id).name, things: part.items.length, without: part.without.length > 0 })) };
       }).catch(async error => {
-        // The same words for two names that are of one person say that they are one: it counts as a name that did not match.
-        if (between && error instanceof ContextError && error.code === "already_proposed") await this.db.tx(tx => this.#guess(tx, given, 1));
+        // The same words for two names that are of one person, or of one address, say that they are one: it counts as a name that did not match.
+        if ((between || op.id === WRITE) && error instanceof ContextError && error.code === "already_proposed") await this.db.tx(tx => this.#guess(tx, given, 1));
         throw error;
       });
     } finally { this.#preparing.delete(person); }
@@ -428,6 +429,7 @@ export class Proposals {
     for (const words of texts.values()) if (words?.letter) {
       words.letter = await letterNow(tx, this.permissions, row.person_id, words.letter);
       if (words.letter.why === "client") Object.assign(words, { items: null, text: null });
+      if (waits && !words.letter.why) words.letter.repeats = await repeatOf(tx, row);
     }
     const lost = [...texts.values()].some(words => words?.letter?.why === "client");
     // Whoever receives it reads this name, so it is part of what is said yes to. With `own_name` the provider writes the one that it has, which is not known here.
@@ -697,6 +699,11 @@ export class Proposals {
     await this.db.tx(async tx => {
       const [over] = await tx.query("UPDATE oiksys_proposal_parts SET state=$2, outcome=$3, reason=$4, next=NULL, body=NULL, seals=NULL, people=NULL WHERE id=$1 AND state IN ('waiting','stopping') RETURNING *", [part.id, state, part.outcome, reason]);
       if (!over) return;
+      // The key of the mailbox was in the words: they are not kept until its person reads that it did not leave.
+      if (reason === "has_key") {
+        await tx.run("UPDATE oiksys_proposal_parts SET shown=$2 WHERE id=$1", [part.id, JSON.stringify({ ...JSON.parse(over.shown), text: T.erasedLetter.text, own: false })]);
+        await tx.run("UPDATE oiksys_proposals SET subject=$2 WHERE id=$1", [row.id, T.erasedLetter.subject]);
+      }
       await this.record(tx, row, state, { ...over, people: part.people }, reason);
       const [ended] = await tx.query(`UPDATE oiksys_proposals SET result='ended', ended=$2 WHERE id=$1 AND result='approved'
         AND NOT EXISTS (SELECT 1 FROM oiksys_proposal_parts WHERE proposal_id=$1 AND state IN ('waiting','stopping')) RETURNING *`, [row.id, this.now()]);

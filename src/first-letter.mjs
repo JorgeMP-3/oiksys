@@ -36,17 +36,22 @@ async function clientsOf(tx, permissions, person) {
 }
 // The words of a name. A sign beside one is no part of it: «Inés» is in «Inés, la del obrador», in «Inés/Marta» and in «Lumbre (Inés)».
 const said = name => name.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
+/** The clients that could be the one that was said: the one that is called like that or, if none is, each one with those whole words in its name. */
+function clientsCalled(clients, given) {
+  const one = clientCalled(clients, given), asked = said(given), whole = one ? [one] : clients.filter(({ name }) => said(name) === asked);
+  return whole.length || asked.length < 3 ? whole : clients.filter(({ name }) => ` ${said(name)} `.includes(` ${asked} `));
+}
 /**
  * The contact that is called like that, `{ contact }`, or `{ why }`. Whole words of the name are enough, without accents or capitals. Two that could be are
- * `several`, also when one of them has exactly that name: only with their client said is that one meant. Nobody, one of a client that this person does not
+ * `several`, also when one of them has exactly that name: only with their client said is that one meant. Half of the name of two clients is said of both. Nobody, one of a client that this person does not
  * see, a client that is not there and one without an address that can be written to are the same `no_contact`.
  */
 export async function contactCalled(tx, permissions, person, { to, client }) {
-  const clients = await clientsOf(tx, permissions, person), of = client === undefined ? null : clientCalled(clients, client, { part: true });
+  const clients = await clientsOf(tx, permissions, person), of = client === undefined ? clients : clientsCalled(clients, client);
   const rows = await tx.query("SELECT id, client_id, name, role, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY id",
-    [client === undefined ? clients.map(({ id }) => id) : of ? [of.id] : []]);
+    [of.map(({ id }) => id)]);
   const asked = said(to), whole = rows.filter(row => said(row.name) === asked), some = asked.length < 3 ? whole : rows.filter(row => ` ${said(row.name)} `.includes(` ${asked} `));
-  const [one, ...more] = !asked ? [] : of && whole.length ? whole : some;
+  const [one, ...more] = !asked ? [] : client !== undefined && of.length === 1 && whole.length ? whole : some;
   if (!one) return { why: "no_contact" };
   // Another one whose name nobody can tell from this one on a screen counts as called the same.
   if (more.length || rows.some(row => row !== one && sameLook(row.name) === sameLook(one.name))) return { why: "several" };
@@ -73,7 +78,7 @@ export function letterOf(body, input, op, { contact }) {
 
 /**
  * The same letter as it is now, with `why` it cannot go any more: the `contact` is not there or has another name or address, or this person does not see
- * that `client`. Of one who wrote, `known` is the contact of a client that they see who has that address.
+ * that `client`. Of one who wrote, `known` is the contact of a client that they see who has that address, with the others who have the same one in `also`.
  */
 export async function letterNow(tx, permissions, person, { contact, wrote, ...letter }) {
   const clients = await clientsOf(tx, permissions, person), of = id => clients.find(client => client.id === id);
@@ -84,8 +89,16 @@ export async function letterNow(tx, permissions, person, { contact, wrote, ...le
     const same = row?.name === contact.name && row.email === letter.to;
     return { ...letter, contact: { name: contact.name, role: same ? row.role : contact.role, client }, wrote: null, why: same ? null : "contact" };
   }
-  const [known] = await tx.query("SELECT name, client_id FROM oiksys_client_contacts WHERE lower(email)=lower($1) AND client_id = ANY($2) ORDER BY id LIMIT 1", [letter.to, clients.map(({ id }) => id)]);
-  return { ...letter, contact: null, wrote: { ...wrote, known: known ? { name: known.name, client: of(known.client_id) } : null }, why: null };
+  const rows = await tx.query("SELECT name, client_id FROM oiksys_client_contacts WHERE lower(email)=lower($1) AND client_id = ANY($2) ORDER BY name, id LIMIT 20", [letter.to, clients.map(({ id }) => id)]);
+  const [known, ...also] = rows.map(row => ({ name: row.name, client: of(row.client_id) }));
+  return { ...letter, contact: null, wrote: { ...wrote, known: known ? { ...known, also } : null }, why: null };
+}
+
+/** When a letter with these same words went to that address, `{ state, at }`: `sent`, or `maybe` if nobody knows whether it left. Of one that was read only its `digest` is left, and that is enough. */
+export async function repeatOf(tx, { person_id: person, digest }) {
+  const [last] = await tx.query(`SELECT l.ended, p.outcome FROM oiksys_proposals l JOIN oiksys_proposal_parts p ON p.proposal_id=l.id WHERE l.person_id=$1 AND l.operation=$2 AND l.digest=$3 AND l.result='ended'
+    AND p.outcome IN ('["done"]','["unknown"]') ORDER BY p.outcome, l.ended DESC LIMIT 1`, [person, WRITE, digest]);
+  return last ? { state: last.outcome === '["done"]' ? "sent" : "maybe", at: new Date(Number(last.ended)).toISOString() } : null;
 }
 
 /** As a kind of personal change (personal-change.mjs). `finds`: who it is for is looked for in the portal before the program hears of it. */
@@ -94,8 +107,8 @@ export const firstLetter = {
   finds: contactCalled,
   asks: ({ ref }, { contact }) => (contact ? { to: contact.email } : { ref }),
   prepared: letterOf,
-  // Two letters to the same person are two. The same one is not prepared twice.
-  digest: (op, { letter: { contact, to }, items: [{ seal }] }, { subject, text }) => version([op.id, contact?.id ?? seal.stamp, to, subject, text]),
+  // Two letters to the same person are two. The same one is not prepared twice, whether they were called by their name or by a letter of theirs.
+  digest: (op, { letter: { to } }, { subject, text }) => version([op.id, to.toLowerCase(), subject, text]),
   approve(op, { letter }) {
     if (letter?.why) fail(409, "changed");
     if (op?.smtp !== 465 || !letter?.ready) fail(409, "send_not_connected");

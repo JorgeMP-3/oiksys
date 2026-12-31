@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { AGENTS } from "./connected-agents.mjs";
 import { tempDir } from "./tmp.mjs";
+import { searchWaits } from "./search-waits.mjs";
 
 const { INSTALLATION } = await import("../src/installation.mjs"), { MATRIX } = await import("../src/installation-roles.mjs");
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs");
@@ -30,7 +31,7 @@ export async function company(t, { names, guests = [], roles = {}, matrix = MATR
     if (roles[id]) await db.run("INSERT INTO role_assignments VALUES ($1,$2,$3,0)", [id, roles[id], OWNER]);
   }
   const server = createBffServer({ key: randomBytes(32), dist: dist ?? await tempDir(t, "context-"), ownerIds: [OWNER], matrix, membershipMode: "1", clientsPanel: "1", agents: wire && AGENTS,
-    accountsGateway, search, tools: tools && { dir: tools }, whatsappBinding, oidc: { signIn: true, client: { issuer } }, identity: { signer, isInternalRequest: async (req, peer) => peer === "proxy" && req.headers["x-peer"] === "proxy" },
+    accountsGateway, search, searchWaits, tools: tools && { dir: tools }, whatsappBinding, oidc: { signIn: true, client: { issuer } }, identity: { signer, isInternalRequest: async (req, peer) => peer === "proxy" && req.headers["x-peer"] === "proxy" },
     permissions: { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(connector), apps: ["*"], scopes: ["context:read", "context:propose", "requests:agent", "apps:read"] }, crm: { token_sha256: tokenHash(other), apps: ["*"] } })) } },
   { db, setTimer, now: () => clock.now, fetchImpl: fetchImpl ?? wire?.fetch ?? (async () => { throw new Error("external request"); }) });
   assert.ok(await server.membershipReady);

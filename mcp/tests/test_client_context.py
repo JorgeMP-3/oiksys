@@ -607,14 +607,16 @@ def test_a_mail_reply_is_just_a_draft_and_no_outside_words_come_back(client, ask
 def test_a_new_mail_is_just_a_draft_and_an_address_or_a_contact_is_never_said(client, ask, monkeypatch):
     allow(ask.connection, mcp='write')
     arguments = {'operation': 'mail.write@1', 'input': {'to': 'Inés', 'subject': 'Fotos del obrador', 'text': 'Son el viernes 8 a las diez.'}}
-    answers = [httpx.Response(200, json={**PREPARED, 'operation': arguments['operation'], 'things': 1, 'subject': 'ines@outside.example', 'clients': []})]
+    waits = {**PREPARED, 'operation': arguments['operation'], 'things': 1, 'subject': 'ines@outside.example', 'clients': []}
+    answers = [httpx.Response(200, json=waits), httpx.Response(200, json={**waits, 'repeated': True})]
     monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _: answers.pop(0))))
 
     def call():
         return rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']
 
     result = call()['structuredContent']
-    assert 'Nothing sent' in result['message'] and 'Inicio' in result['message'] and 'outside' not in str(result)
+    assert 'Nothing sent' in result['message'] and 'Inicio' in result['message'] and 'outside' not in str(result) and 'repeats it' not in result['message']
+    assert 'repeats it' in call()['structuredContent']['message']
     for reason, said in (('no_contact', 'Do not try other names'), ('several', '`client`'), ('not_connected', '«Buzón»'), ('something_new', 'in the application')):
         answers.append(httpx.Response(409, json={'error': {'code': 'refused'}, 'reason': reason, 'name': 'Clara Ruiz'}))
         refused = call()

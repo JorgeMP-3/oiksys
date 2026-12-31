@@ -101,6 +101,14 @@ test("a new letter says the whole address and who it is, and leaves with the sub
     await page.keyboard.press("Enter");
     await panel.getByText("Tu servidor de correo ha aceptado el correo.").waitFor({ timeout: 20_000 });
     assert.deepEqual([smtp.received.length, smtp.received[0].to, smtp.received[0].text], [1, "ines@obrador-lumbre.example", "Hola, Inés.\n\nVamos el viernes 8 a las diez."]);
+    // The agent prepares the same one again: before the yes it is said that one already went to that address.
+    assert.equal((await write()).body.repeated, true);
+    const again = await waiting();
+    await page.goto(`${address}/next/?abre=changes%3A${again.id}`);
+    await panel.getByText(/Un correo igual ya salió hacia esta dirección el .+\. Si envías este, recibirá dos\./).waitFor();
+    await picture("repeated");
+    await panel.getByRole("button", { name: "Descartar" }).press("Enter");
+    await panel.getByText("Un correo igual ya salió").waitFor({ state: "detached" });
     // The contact changes while the other one waits.
     await contact(BAKERY, "Inés Lumbre", "nueva@obrador-lumbre.example", { id: ines, version: 2 });
     await page.reload();

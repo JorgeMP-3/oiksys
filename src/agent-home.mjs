@@ -50,12 +50,12 @@ function sentIn(body, clients) {
 
 export class AgentHome extends AgentLook {
   /**
-   * @param {{ page: (identity: object) => Promise<object | null>, portal: Record<string, (identity: object, params: URLSearchParams) => Promise<object>>, did: AgentReads, timeZone: string, now: () => number, limit?: number, wakes?: number }} o
+   * @param {{ page: (identity: object) => Promise<object | null>, portal: Record<string, (identity: object, params: URLSearchParams) => Promise<object>>, did: AgentReads, timeZone: string, now: () => number, limit?: number, wakes?: number, answers?: number }} o
    *   `page`: what the server says in the page of that person (person-menu.mjs). `portal`: what it answers to each read of Inicio that is its own. `did`: what their agents have done
    */
-  constructor(reads, { page, portal, did, timeZone, now, limit = LIMIT, wakes = WAKES }) {
+  constructor(reads, { page, portal, did, timeZone, now, limit = LIMIT, wakes = WAKES, answers = ANSWERS }) {
     super(reads, { id: HOME_READ, dueno: HOME, purpose: T.agentHome.purpose });
-    Object.assign(this, { page, portal, did, timeZone, now, limit, wakes, may: searchRateLimit(now, PER_SECOND) });
+    Object.assign(this, { page, portal, did, timeZone, now, limit, wakes, answers, may: searchRateLimit(now, PER_SECOND) });
   }
 
   /** Whether what their agents prepared in a program is for this one: its person lets it read there or, where nothing is read, prepare there. */
@@ -87,7 +87,7 @@ export class AgentHome extends AgentLook {
       await requireProgram(tx, HOME);
       return (await this.inside(tx, given, allowed, op)).clients ?? hidden();
     };
-    return this.reads.ask({ given, op, programVersion, access }, clients, op.url, null, async response => sentIn(await answerOf(response), clients), ANSWERS);
+    return this.reads.ask({ given, op, programVersion, access }, clients, op.url, null, async response => sentIn(await answerOf(response), clients), this.answers);
   }
 
   /** What became of what their agents prepared these days, as «Lo que ha hecho tu agente» says it in «Mi perfil». Of a program that is closed for this agent, only its place, because there is something. */

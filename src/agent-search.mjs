@@ -9,7 +9,7 @@ import { answerOf } from "./app-read-schema.mjs";
 import { permitted, version } from "./app-reads.mjs";
 import { fail, invalid } from "./context.mjs";
 import T from "./es.mjs";
-import { search } from "./search.mjs";
+import { search, SEARCH_TIMEOUT_MS } from "./search.mjs";
 import { searchRateLimit } from "./search-rate-limit.mjs";
 
 export const AGENT_SEARCH_SCHEMA = "oiksys.agent-search.v1", SEARCH = PORTAL + ".search@1";
@@ -36,10 +36,10 @@ function foundIn(body, { app }, clients, words) {
 }
 
 export class AgentSearch extends AgentLook {
-  /** `adapters()`: the sources of the search of the portal. */
-  constructor(reads, { adapters, now }) {
+  /** `adapters()`: the sources of the search of the portal. `waits`: how long a `source` of the portal has, and an `application`. */
+  constructor(reads, { adapters, now, waits }) {
     super(reads, { id: SEARCH, dueno: PORTAL, purpose: T.agentSearch.purpose });
-    Object.assign(this, { adapters, may: searchRateLimit(now, PER_SECOND) });
+    Object.assign(this, { adapters, waits: { source: SEARCH_TIMEOUT_MS, application: ANSWERS, ...waits }, may: searchRateLimit(now, PER_SECOND) });
   }
 
   /** Everything that decides what is found, and one text that is another when any of it changes. */
@@ -72,7 +72,7 @@ export class AgentSearch extends AgentLook {
       return (await this.inside(tx, given, allowed, op)).clients ?? hidden();
     };
     try {
-      const { partial, ...found } = await this.reads.ask({ given, op, programVersion, access }, clients, url, null, async response => foundIn(await answerOf(response), op, clients, words), ANSWERS);
+      const { partial, ...found } = await this.reads.ask({ given, op, programVersion, access }, clients, url, null, async response => foundIn(await answerOf(response), op, clients, words), this.waits.application);
       return { label: op.app.label, partial: cut || partial, ...found };
     }
     catch { return { label: op.app.label, failed: true, found: [] }; }
@@ -85,7 +85,7 @@ export class AgentSearch extends AgentLook {
     if (!this.may(given.person_id)) fail(429, "try_later");
     const before = await this.held(given, (_, scope) => scope), sources = this.adapters().filter(({ fuente }) => before.known || !KNOWN.has(fuente));
     const asking = { identity: before.identity, session: { tokens: { provider: "agent" }, planeIdentity: false }, query: words, only: new Set(before.clients.map(({ id }) => id)), texts: before.texts, usable: before.tools, named: !before.known };
-    const [{ fuentes }, apps] = await Promise.all([this.turn(() => search(sources, asking)), Promise.all(before.apps.map(app => this.#ask(given, words, app)))]);
+    const [{ fuentes }, apps] = await Promise.all([this.turn(() => search(sources, asking, this.waits.source)), Promise.all(before.apps.map(app => this.#ask(given, words, app)))]);
     const rows = first => fuentes.filter(({ fuente }) => FIRST.has(fuente) === first).flatMap(({ resultados }) => resultados);
     const found = [...rows(true).map(said), ...apps.flatMap(one => one.found), ...rows(false).map(said)];
     await this.held(given, async (tx, after) => {
