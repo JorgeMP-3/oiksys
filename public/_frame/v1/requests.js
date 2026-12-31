@@ -73,6 +73,8 @@ export async function readAreasOf(read, client) {
   const body = await read(`/api/bff/v1/clients/${encodeURIComponent(client)}/request-areas`);
   return body?.schema_version === SCHEMA && Array.isArray(body.areas) ? body.areas : unread();
 }
+/** Who it goes to, of the ones there are now. The only one there is, chosen by itself, but never in the place of somebody that they had chosen. */
+export const areaOf = (list, chosen) => (list.some((one) => one.id === chosen) ? chosen : list.length === 1 && !chosen ? list[0].id : null);
 // What is wrong with a question before it is sent, or null.
 export const lacksOf = (question, area) => { const kind = !question ? "noQuestion" : question.length > MAX_QUESTION ? "longQuestion" : !area ? "noArea" : null; return kind && { kind, over: question.length - MAX_QUESTION }; };
 
@@ -178,7 +180,9 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
     const there = frontOf(now?.request);
     if (!now?.request || !same(drawn, there)) return;
     // In the form, what they have read is the answer of somebody else: theirs may take its place now.
-    if (now.form?.changed) { const form = { ...now.form, base: there.draft, changed: false, problem: null }; keep(form); amend({ form }); } else if (now.changed && !now.form) amend({ changed: null, problem: null, front: there });
+    if (now.form?.changed) { const form = { ...now.form, base: there.draft, changed: false, problem: null }; keep(form); eyes = "ok-answer"; amend({ form }); return; }
+    // The button that they pressed goes. They go on in what they have just read, and not from the beginning of the page.
+    if (now.changed && !now.form) { eyes = now.request.draft ? "ok-kept" : lastId(now.request) ? "ok-talk-last" : "ok-panel-title"; amend({ changed: null, problem: null, front: there }); }
   }
   /** Whether what was drawn where they pressed is still what is there. The drawing waits while something is pressed, so the page may know more than they have seen. */
   const current = (drawn) => Boolean(now?.request) && !now.busy && !now.changed && same(drawn, now.front);
@@ -208,7 +212,9 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
   }
   function close() {
     if (!now?.form || now.busy) return;
-    const { id, form: { problem }, unread } = now;
+    const { id, form: { problem }, unread, changed } = now;
+    // What changed behind the form is said above, where nobody would look by themselves.
+    if (changed) eyes = "ok-changed";
     amend({ form: null, ...(unread ? { kind: "down", request: null } : {}) });
     if (unread || ["gone", "away", "denied"].includes(problem?.kind)) left(id);
   }
@@ -407,14 +413,17 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
     tell();
     return readAreas();
   }
+  // The reading of who can answer that is under way, or the last one.
+  let whom = null;
   const areasOf = (client) => readAreasOf(read, client);
-  async function readAreas() {
+  const readAreas = () => (whom = areasNow());
+  async function areasNow() {
     const { id, client } = form, mine = () => form?.id === id;
     amend({ areas: { kind: "loading", list: [] } });
     try {
       const list = await areasOf(client);
       others.set(client, list.length > 0);
-      if (mine()) amend({ areas: { kind: "ready", list }, area: list.length === 1 ? list[0].id : list.some((one) => one.id === form.area) ? form.area : null });
+      if (mine()) amend({ areas: { kind: "ready", list }, area: areaOf(list, form.area) });
     } catch (error) { if (mine()) amend({ areas: { kind: "down", list: [] }, ...([403, 404].includes(error?.status) ? { problem: { kind: error.status === 404 ? "gone" : "denied" } } : {}) }); }
   }
   const keep = () => drafts.set(key(form.client), form.question.trim() ? JSON.stringify({ id: form.id, question: form.question, area: form.area }) : null);
@@ -428,6 +437,15 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
   const close = () => { if (form && !form.busy) { form = null; tell(); } };
   async function submit() {
     if (!form || form.busy) return;
+    const early = form, asked = clean(form.question);
+    // Pressed before the names are there: they are waited for. The only one there is, is chosen by itself, and among several they choose.
+    if (asked && form.areas.kind !== "ready" && lacksOf(asked, form.area)?.kind === "noArea") {
+      amend({ busy: true, problem: null });
+      await (early.areas.kind === "loading" ? whom : readAreas());
+      if (form?.id !== early.id) return;
+      amend({ busy: false });
+      if (form.areas.kind !== "ready") return;
+    }
     const { client, id, area } = form, question = clean(form.question), lacks = lacksOf(question, area);
     if (lacks) return amend({ problem: lacks });
     amend({ busy: true, problem: null });
@@ -450,7 +468,8 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
     amend({ busy: false, problem: { kind } });
     // The one of before was kept, whose answer was lost: this one, with other words, is another question.
     if (kind === "different") { amend({ id: uuid() }); keep(); return load(client); }
-    if (kind === "area") { amend({ area: null }); return readAreas(); }
+    // Whoever they had chosen goes from the list, and nobody takes that place by themselves.
+    if (kind === "area") { await readAreas(); return form?.id === id && form.area === area ? amend({ area: null }) : undefined; }
   }
 
   async function withdraw(client, { id, question }) {
@@ -466,7 +485,13 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
       done("answered", lineOf(question), client);
       return tell();
     }
-    const answer = state ? await send(addressOf(id), {}, "DELETE").catch(() => null) : { status: 0 }, kind = yes(answer) ? null : problemOf(answer);
+    const answer = state ? await send(addressOf(id), {}, "DELETE").catch(() => null) : { status: 0 };
+    let kind = yes(answer) ? null : problemOf(answer);
+    // Not found is the client, or this same question, that was withdrawn from another place. Who can answer about that client says which.
+    const reach = kind === "gone" ? await areasOf(client).then(() => "there", (error) => ([403, 404].includes(error?.status) ? "away" : "unknown")) : "there";
+    // Out of their reach, it is still there: nothing is said of the question, and the page says what became of the client.
+    if (reach === "away") { if (answers.state()?.id === id) shut(); acts.delete(id); tell(); return Promise.all([known(client), load(client)]); }
+    if (reach === "unknown") kind = "unknown";
     if ((!kind || kind === "gone") && answers.state()?.id === id) shut();
     if (!kind || kind === "gone") { lists.set(client, { ...lists.get(client), rows: rowsOf(client).filter((one) => one.id !== id) }); acts.delete(id); eyes = "ok-b-context"; done("withdrawn", lineOf(question), client); }
     else acts.set(id, kind === "unknown" ? "unknown" : "down");
