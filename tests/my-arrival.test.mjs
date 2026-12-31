@@ -1,0 +1,93 @@
+// Somebody's first days (docs/contracts/oiksys-bff-my-arrival-v1.md): who invited them, whom to ask, and who gave them each client that
+// they see. Only of oneself, and only in the first seven days since they came in. The real portal over HTTP, with invented people.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
+const { company, DAY } = await import("../test-support/context-company.mjs");
+const U = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, [OWNER, ADMIN, NEW, OTHER, GUEST] = [1, 2, 3, 4, 5].map(U), PATH = "/api/bff/v1/my-arrival";
+
+async function start(t) {
+  const c = await company(t, { names: { [OWNER]: "Olga", [ADMIN]: "Marta", [NEW]: "Nuria", [OTHER]: "Luis", [GUEST]: "Visita" }, guests: [GUEST], roles: { [ADMIN]: "admin" } });
+  let mails = 0;
+  /** What sending the mail of an invitation writes. */
+  const invited = async (id, by, at, action = "sent") => {
+    const invitation = U(900 + ++mails);
+    await c.db.run(`INSERT INTO invitations (id,user_id,name,email,role,actor,state,operation_id,next_attempt,created,updated,subject,plane_requested)
+      VALUES ($1,$2,'x',$3,'member',$4,'sent',$5,0,$6,$6,$7,false)`, [invitation, id, `p${mails}@example.test`, by, U(800 + mails), at, "s-" + id]);
+    await c.db.run("INSERT INTO invitation_audit (at,actor,invitation_id,action) VALUES ($1,$2,$3,$4)", [at, by, invitation, action]);
+    return invitation;
+  };
+  const read = async (id) => { const { status, body, stored } = await c.as(id, "GET", PATH); assert.deepEqual([status, stored, body.schema_version], [200, "private, no-store", "oiksys.bff-my-arrival.v1"]); return body.arrival; };
+  return { ...c, invited, read };
+}
+
+test("each one reads their own arrival, for seven days since they came in", async (t) => {
+  const { db, clock, as, give, client, invited, read } = await start(t), bakery = await client("Panadería"), hotel = await client("Hotel"), sent = clock.now - 12 * DAY;
+  await invited(NEW, ADMIN, sent); await give(NEW, bakery, "clientes.leer");
+  const given = clock.now;
+  clock.now += 1000;
+  // The invitation is of twelve days ago, and today is their first day all the same.
+  const marta = { id: ADMIN, name: "Marta" }, olga = { id: OWNER, name: "Olga" }, at = (when) => new Date(when).toISOString();
+  assert.deepEqual(await read(NEW), { invited: { by: marta, at: at(sent) }, ask: marta, given: [{ client: bakery, by: olga, at: at(given) }] });
+  // Whoever writes the list again with one more only gave that one, and what is taken away is not there.
+  await give(NEW, [bakery, hotel], "clientes.leer");
+  assert.deepEqual((await read(NEW)).given.map((one) => [one.client, one.at]).sort(), [[bakery, at(given)], [hotel, at(clock.now)]].sort());
+  await give(NEW, hotel, "clientes.leer");
+  assert.deepEqual((await read(NEW)).given.map((one) => one.client), [hotel]);
+  // Somebody else sees nothing of it, with their own or with a parameter.
+  assert.deepEqual(await read(OTHER), { invited: null, ask: { name: "Marta" }, given: [] });
+  assert.equal((await as(OTHER, "GET", PATH + "?id=" + NEW)).status, 400);
+  assert.equal((await as(GUEST, "GET", PATH)).status, 403);
+  assert.equal((await as(NEW, "POST", PATH, {})).status, 405);
+  clock.now = given + 1000 + 7 * DAY - 1;
+  assert.ok(await read(NEW));
+  clock.now += 1;
+  assert.equal(await read(NEW), null);
+  assert.ok((await db.query("SELECT last_seen - first_seen AS days FROM oiksys_identities WHERE user_id=$1", [NEW]))[0].days >= 7 * DAY, "it is written once");
+});
+
+test("what was not given by a person who can be named has nobody", async (t) => {
+  const { db, clock, as, give, client, invited, read } = await start(t), bakery = await client("Panadería"), hotel = await client("Hotel");
+  const { version } = (await as(OWNER, "GET", "/api/admin/permisos")).body;
+  assert.equal((await as(OWNER, "PUT", "/api/admin/permisos", { version, changes: [{ kind: "rol", role: "member", app: "clientes", action: "leer", clients: [bakery] }] })).status, 200);
+  await db.run("INSERT INTO role_assignments VALUES ($1,'member',$2,0)", [NEW, OWNER]);
+  assert.deepEqual((await read(NEW)).given, [{ client: bakery, by: null, at: null }], "it came with the role");
+  await give(NEW, [bakery, hotel], "clientes.leer");
+  const by = async () => (await read(NEW)).given.map((one) => one.by?.name ?? null);
+  assert.deepEqual(await by(), ["Olga", "Olga"]);
+  // A name that is an address is no name. Whoever has left keeps theirs, and nobody can ask them.
+  await db.run("UPDATE identities SET name='olga@example.test' WHERE user_id=$1", [OWNER]);
+  assert.deepEqual(await by(), [null, null]);
+  const first = await invited(NEW, ADMIN, clock.now);
+  await db.run("UPDATE identities SET name='Olga' WHERE user_id=$1", [OWNER]);
+  await db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [ADMIN]);
+  let arrival = await read(NEW);
+  assert.deepEqual([arrival.invited.by, arrival.ask], [{ id: ADMIN, name: "Marta" }, { name: "Olga" }]);
+  // Of two mails, the last. An invitation that was withdrawn does not count.
+  await invited(NEW, OWNER, clock.now, "resent");
+  arrival = await read(NEW);
+  assert.deepEqual([arrival.invited.by.name, arrival.ask], ["Olga", { id: OWNER, name: "Olga" }]);
+  await db.run("UPDATE invitations SET state='cancelled' WHERE id <> $1", [first]);
+  assert.equal((await read(NEW)).invited.by.name, "Marta");
+});
+
+test("whoever was here before, or lost their sign-in and got another, is not new", async (t) => {
+  const { db, read } = await start(t), { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs"), { INSTALLATION } = await import("../src/installation.mjs");
+  // As the version before leaves it: they were seen, and nobody wrote down since when.
+  await db.run("UPDATE oiksys_identities SET last_seen=1 WHERE user_id=$1", [OTHER]);
+  assert.equal(await read(OTHER), null);
+  assert.ok(await read(NEW));
+  const map = new IdentityMap({ db }), issuer = INSTALLATION.loginIssuer;
+  await map.audit(db, OWNER, "identity_unlinked", NEW, issuer, "s-" + NEW);
+  assert.equal(await read(NEW), null);
+  await db.query("ALTER TABLE permisos_audit RENAME TO permisos_audit_gone");
+  assert.equal(await read(NEW), null, "whoever is not new needs nothing else");
+});
+
+test("what cannot be read is not «nobody»", async (t) => {
+  const { db, as } = await start(t);
+  await db.query("ALTER TABLE invitation_audit RENAME TO invitation_audit_gone");
+  assert.equal((await as(NEW, "GET", PATH)).status, 503);
+});

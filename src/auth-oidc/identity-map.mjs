@@ -44,7 +44,7 @@ export class IdentityMap {
   // `generation` is that of the resolved link: what this sign-in writes afterwards (the address) is tied to it.
   async resolve(issuer, subject) {
     validKey(issuer, subject);
-    const [row] = await this.db.query(`UPDATE oiksys_identities i SET last_seen = $3 FROM oiksys_users u
+    const [row] = await this.db.query(`UPDATE oiksys_identities i SET last_seen = $3, first_seen = CASE WHEN i.last_seen IS NULL THEN $3 ELSE i.first_seen END FROM oiksys_users u
       WHERE u.id = i.user_id AND i.issuer = $1 AND i.subject = $2 AND u.status = 'active' RETURNING u.id, u.plane_user_id, i.generation`, [issuer, subject, this.now()]);
     return row ? { id: row.id, plane_user_id: row.plane_user_id ?? null, generation: row.generation } : null;
   }
