@@ -92,6 +92,10 @@ test("Inicio lists what this person can take further, and for a week the answers
     ["requests:a", "decision", ASKED, "Hotel Cala Surna · Pregunta Bea Ejemplo", true, false], ["requests:c", "decision", ASKED, "Hotel Cala Surna · Hay una respuesta sin aprobar", true, false]]);
   assert.deepEqual(requestRows(body, { me: "bea", read: (id) => id === "f", now: NOW }).slice(2).map(({ key, kind, context, unread }) => [key, kind, context, unread]), [
     ["requests:e", "notice", "Hotel Cala Surna · Contesta Olga Ejemplo", true], ["requests:f", "notice", "Hotel Cala Surna · Contesta Olga Ejemplo", false]]);
+  // Over what waits until it is opened, here or on another device, and while the page where it was opened is there.
+  const over = (o, mine = body.mine) => requestRows({ ...body, mine }, { me: "bea", read: () => false, now: NOW, ...o }).filter(({ reply }) => reply).map(({ id, reply, unread }) => [id, reply, unread]);
+  assert.deepEqual([over({ read: (id) => id === "f" }), over({ read: () => true }), over({ read: () => true, kept: (id) => id === "f" }), over({}, [{ ...base, id: "e", state: "answered", answered: { ...answered, read: true } }])],
+    [[["e", "Olga te ha contestado", true]], [], [["f", "Olga te ha contestado", false]], []]);
   // Whose face goes with it: whoever asks, or whoever answered.
   assert.deepEqual([rows, requestRows(body, { me: "bea", read: () => false, now: NOW }).slice(2)].map((some) => some.map(({ face }) => face)), [[BEA, BEA], [OLGA, OLGA]]);
   assert.deepEqual([rows.more, requestRows({ ...body, more_to_answer: 3 }, { me: "olga", read: () => false, now: NOW }).more], [[], [{ id: "requests" }]]);

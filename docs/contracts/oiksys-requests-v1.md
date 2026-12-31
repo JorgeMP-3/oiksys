@@ -151,6 +151,7 @@ fields shown.
 | `PUT /api/bff/v1/requests/<id>/messages/<message>` | `{"text", "last"}` | Says something. `last` is the `id` of the last message that they had in front, or `null`. With the `<message>` of `prepared_message`, sends that one, with these words |
 | `DELETE /api/bff/v1/requests/<id>/messages/<message>` | `{}` | Throws away the one that their agent prepared. One that was sent stays |
 | `POST /api/bff/v1/requests/<id>/seen` | `{"last"}` | Says «Visto» of that message |
+| `POST /api/bff/v1/requests/<id>/opened` | `{}` | Whoever asked [has opened the answer](#that-it-was-answered). The same again changes nothing. 409 `not_answered` if there is none |
 | `DELETE /api/bff/v1/requests/<id>` | | Erases the question, the draft and the conversation. It cannot be undone. With `{"state": "prepared"}`, only if it has not been sent |
 
 `<id>` and `<message>` are UUIDs that the page makes, once for each question and each message, so one that is sent twice never makes two. One that
@@ -225,7 +226,7 @@ The source is independent of `about` (what the question concerns) and of `text_i
 |---|---|---|
 | `your_turn` | Whether this person can take it further now. In `mine`, when it is the turn of who asked. In `to_answer`, when it is the turn of the area, or the draft is newer than the last message, and they can write the answer, approve the draft there is, throw away a draft that cannot be approved, or say that a text already answers. In both, when there is a message of their agent to send. It does not say which of them: that is in the `may` of the request | They, from their own `may` in each request |
 | `last` | The last message, `{"by", "at", "text"}`, or `null` if nothing was said after the question | Whoever sees the request, from its `messages` |
-| `answered` | `null`, or `{"by", "at", "text_id"}`: who approved, when, and the text, `null` when it was deleted since | Whoever sees the request, from its `answer` |
+| `answered` | `null`, or `{"by", "at", "text_id", "read"}`: who approved, when, and the text, `null` when it was deleted since. `read`, whether whoever asked [has opened it](#that-it-was-answered) | Whoever sees the request, from its `answer` |
 | `can_answer` | Only in `mine` and with `client`: the `people` of that area, as when asking, or none when it [cannot be answered now](#what-an-area-is) | Whoever may ask about that client, from `request-areas`. Only one thing is new: when whoever wrote the draft is of another area since, the area may not be offered to ask, and who may approve it is still said |
 
 - **`?client=<client>`** leaves in the lists only what is about that one. A client that is not for this person gives the same as one that does
@@ -309,6 +310,7 @@ The other writes can be sent twice too, and the permission is asked first:
 | 409 `already_sent` | It was to be thrown away only if it had not been sent, and it has. Nothing is erased |
 | 409 `conversation_changed` | Somebody wrote since what they had in front. Nothing is said, seen or approved |
 | 409 `corrected` | What would be sent is what their agent prepared, a question or a message, and that person has written other words over it, or an answer would be approved over another one that they have half written: [`oiksys-unsent-v1`](oiksys-unsent-v1.md). It may be from another page. Nothing is sent or approved, and the page shows them theirs. `still_right` is not refused |
+| 409 `not_answered` | Nobody has answered it, so there is nothing to have opened |
 | 409 `not_sent` | The question itself has not been sent, so there is nobody to talk to |
 | 409 `different_message`, `message_gone` | As above |
 | 409 `conversation_full` | It has 40 messages |
@@ -390,9 +392,7 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 - **Whoever asked finds in Inicio what they are asked back,** under their own question, and it leaves when they write or press «Visto». The area has it again. «Visto» is the first button when nothing is asked of them.
 - **It ends from the reply that answers it.** Under the last thing that the area said is «Esto lo contesta: guardarlo y terminar», which opens the answer with those words, to be corrected and approved as always.
 - **What was said is folded under the text that was kept,** in the page of the client, for whoever asked and for seven days, which is when they are told of the answer. For whoever answered it is not there: no list says which text came from which question to them.
-- **Whoever asked is told in «Avisos»,** for seven days since it was answered. It counts as read when they press «Visto»
-  in «Avisos» or when the answer comes into sight on the client's page. That it has been read is noted in that browser only, so
-  another one says it again. In the page of the client, the text says which question of theirs it answers, those same days.
+- **Whoever asked is told [first of all in Inicio](#that-it-was-answered), and in «Avisos»,** for seven days since it was answered. In the page of the client, the text says which question of theirs it answers, those same days.
 - **Nothing is sent again by itself.** What is half written over a question that is there, its answer or a message in it, is there [in any page of theirs](oiksys-unsent-v1.md), and a question that they are asking stays in that tab. When no answer came the page says that it is not known
   whether it was kept: pressing again repeats nothing. If a question that did arrive was withdrawn since, the page says so, and pressing again asks another one.
 - **Withdrawing reads the question before it deletes it.** If it has just been answered, nothing is withdrawn: the page says that it has an answer, and shows it. When it is not found,
@@ -410,6 +410,18 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
   close it, and in that tab. The server does not give it to them meanwhile. If they can read it again, it goes on where it was. The same for a question that their agent prepared.
 - **Opening a question answers nothing.** On a phone it takes the place of the list, so the second of two quick presses in the same
   place does nothing when a question has just opened or closed.
+
+### That it was answered
+
+Whoever asked was waiting for it, so **the answer is the first thing in their Inicio until they open it,** over «Te esperan» and without counting there: «Nora te ha contestado», and the question. The last one is the
+first. Inicio goes on opening with what waits for them.
+
+- **Opening it there is reading it,** once its words are on the screen: who answered and when, the words, and where they stay written. It does not move until Inicio is opened again, and its notice in «Avisos» is read with it.
+  «Visto» in «Avisos» and seeing it on the page of the client count too. Looking at it in «Avisos» without pressing does not, nor does what an agent reads.
+- **What is between quotes was written by whoever answered.** A note that was there already («ya estaba escrito»), or one that somebody changed after, is there as it is now, without quotes and saying so.
+- **Seven days** after the answer it leaves by itself, opened or not, and stays in the client.
+- **The server keeps that it was opened,** so another device and [the agent of that person](oiksys-agent-home-v1.md) say the same as this page. Only whoever asked can say it, and it is told to nobody else, also not to whoever answered.
+  It is beside [what they have opened of the notices](oiksys-work-notices-v1.md): the person, the question and when, without any word, for seven days. What was read before this was only in that browser, and still counts there.
 
 ## For the agent of a person
 

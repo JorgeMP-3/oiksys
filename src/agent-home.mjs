@@ -204,8 +204,8 @@ export class AgentHome extends AgentLook {
         ...(one.list ? { why: letter?.why ? whyIn(kindOf(one.list.operation), letter.why) : "", ...this.#ending({ operation: one.list.operation, personal: ofNobody(one.list), program: one.list.leaves, parts: one.list.parts }) } : {}), url: at(one, view) });
     };
     const date = one => only({ time: one.shows.hour, title: nameOf(one), ...(one.due === today ? {} : { for_day: one.due }), client: clientOf(one), noted_by: notedBy(one, data.person)?.name, past: one.urgency === "past", text: cut(one.body, MOST.text), url: at(one) });
-    const day = ofDay(lists, today).sort((a, b) => (a.shows.hour < b.shows.hour ? -1 : 1)).slice(0, MOST.day), next = lists.coming.filter(({ due }) => due > today).slice(0, MOST.next), notices = lists.arrived.filter(({ source }) => source !== "changes").slice(0, MOST.notices);
-    const out = [...waits, ...day, ...next, ...notices];
+    const day = ofDay(lists, today).sort((a, b) => (a.shows.hour < b.shows.hour ? -1 : 1)).slice(0, MOST.day), next = lists.coming.filter(({ due }) => due > today).slice(0, MOST.next), notices = lists.arrived.filter(({ source, reply }) => source !== "changes" && !reply).slice(0, MOST.notices), replies = lists.replies.slice(0, MOST.notices);
+    const out = [...replies, ...waits, ...day, ...next, ...notices];
     await this.held(given, async (tx, after) => {
       // It is only for whoever may still read it. With anything changed meanwhile, it is asked for again.
       if (after.mark !== before.mark) fail(503, "unavailable");
@@ -214,8 +214,10 @@ export class AgentHome extends AgentLook {
       await this.record(tx, given, [...out.flatMap(({ client, list }) => [client?.id, letterTo(list)?.client.id, ...(list?.parts ?? []).map(part => part.client?.id)]), ...(became?.rows ?? []).flatMap(({ id, clients = [] }) => [letterTo(names.get(id))?.client.id, ...clients.map(one => one.id)])], known);
     });
     this.reads.check({ given });
+    // As over the list of the page: who answered, and what was asked.
+    const answers = replies.map(one => only({ title: one.reply, says: one.title, from: labelOf(one), client: clientOf(one), since: words.since(one.at), url: at(one) }));
     const once = list => [...new Set(list)], noun = this.reads.noun();
-    return { schema_version: AGENT_HOME_SCHEMA, today, count, waits: waits.map(one => line(one)), more: Math.max(0, count - waits.filter(one => !isGone(one)).length), day: day.map(date), next: next.map(date), notices: notices.map(one => line(one, "arrived")),
+    return { schema_version: AGENT_HOME_SCHEMA, today, ...only({ answers }), count, waits: waits.map(one => line(one)), more: Math.max(0, count - waits.filter(one => !isGone(one)).length), day: day.map(date), next: next.map(date), notices: notices.map(one => line(one, "arrived")),
       prepared: (became?.rows ?? []).map(({ id, ...one }) => ({ ...one, ...only(which(names.get(id))) })), prepared_more: became?.more ?? 0,
       failed: once(seen.failed), partial: once(seen.partial), disabled: once(seen.closed.disabled), not_allowed: once(seen.closed.not_allowed), not_offered: once(seen.closed.not_offered), ...(seen.beside.length ? { outside: seen.beside } : {}), ...(noun ? { client_noun: noun } : {}) };
   }

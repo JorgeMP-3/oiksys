@@ -13,10 +13,10 @@ import { readProposed } from "./proposed-home.js";
 import { readLeft } from "./left-home.js";
 
 /**
- * @param {{ data: object, read: (url: string, options?: { timeout?: number }) => Promise<any>, pages: Record<string, string>, held?: () => string | null, store?: Storage | null, unsent?: { load: () => Promise<void>, get: (key: string) => string | null } }} o  `held`: the question where this person has just said something, and that is still open. `store`: where this browser keeps what they have already read, and null where there is no browser
+ * @param {{ data: object, read: (url: string, options?: { timeout?: number }) => Promise<any>, pages: Record<string, string>, held?: () => string | null, kept?: (id: string) => boolean, store?: Storage | null, unsent?: { load: () => Promise<void>, get: (key: string) => string | null } }} o  `held`: the question where this person has just said something, and that is still open. `kept`: the answers that they have opened since the page is. `store`: where this browser keeps what they have already read, and null where there is no browser
  * @returns {{ sources: Record<string, (from?: string) => Promise<object[] & { next?: string }>> }}
  */
-export function homeReads({ data, read, pages, held, store, unsent = null }) {
+export function homeReads({ data, read, pages, held, kept, store, unsent = null }) {
   const link = (href) => planeLink(href, { plane: data.plane, workspace: data.workspace });
   const READS = {
     tasks: async () => taskRows(await read("/api/sections/plan"), { link, plane: data.workspace ? link(`/${encodeURIComponent(data.workspace)}/`) : null }),
@@ -31,7 +31,7 @@ export function homeReads({ data, read, pages, held, store, unsent = null }) {
     changes: async () => { const [body] = await Promise.all([read(PROPOSALS), unsent?.load()]), rows = changeRows(body, data.time_zone); return unsent ? rowsWithOwn(rows, unsent) : rows; },
     // The panel of a question does not open without them either, so the list may be there before.
     requests: async () => {
-      const rows = await readRequests(read, { me: data.person?.id ?? "", read: answersRead(data.person?.id ?? "", store).has, held });
+      const rows = await readRequests(read, { me: data.person?.id ?? "", read: answersRead(data.person?.id ?? "", store).has, held, kept });
       if (!unsent || !rows.some(({ prepared }) => prepared)) return rows;
       await unsent.load().catch(() => {});
       return Object.assign(rows, rows.map((row) => askedAsTheirs(row, unsent)));

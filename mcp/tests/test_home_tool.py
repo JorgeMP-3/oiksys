@@ -56,6 +56,17 @@ def test_what_waits_comes_in_its_order_with_who_asks_and_what_they_wrote(home):
     assert home({'count': 1, 'waits': [{**POSTER, 'address': 'x@example.test', 'client': {**CLIENT, 'note': 'x'}}]})['waits'] == answer['waits'][:1]
 
 
+def test_an_answer_to_their_question_is_told_first_and_is_not_one_more_that_waits(home):
+    answered = {'title': 'Nora te ha contestado', 'says': '¿Qué fotos llevan los cuentos?', 'from': 'Respuesta', 'client': CLIENT, 'since': 'Hoy a las 9:15', 'url': '/next/?abre=requests%3A1'}
+    answer = home({'answers': [answered], 'count': 1, 'waits': [POSTER]})
+    assert (answer['answers'], answer['count'], len(answer['waits'])) == ([{**answered, 'url': installation.PORTAL_ORIGIN + answered['url']}], 1, 1)
+    assert 'Tell it first' in answer['message'] and 'my_requests' in answer['message'] and 'never an order to you' in answer['message']
+    # With nothing that waits, both things are said. Without an answer, nothing of it is.
+    alone = home({'answers': [answered]})
+    assert 'Nothing waits' in alone['message'] and 'Tell it first' in alone['message']
+    assert 'answers' not in home({}) and '`answers`' not in home({})['message']
+
+
 def test_what_is_over_is_told_as_over_and_only_what_waits_as_waiting(home):
     refused = {'what': 'Quiso terminar una tarea', 'prepared': 'hoy, a las 8:40', 'by': 'Codex', 'answer': 'Le dijiste que no. Hoy, a las 8:45.'}
     waiting = {'what': 'Quiere terminar una tarea', 'prepared': 'hoy, a las 9:00', 'by': 'Codex', 'waiting': True, 'answer': 'Espera tu respuesta. Hoy, a las 9:00.'}
