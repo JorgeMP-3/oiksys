@@ -337,6 +337,9 @@ itself can still be harmful. Use invented data only and [review what it does](oi
 
 ### What the compiler can do
 
+[Private page drafts](oiksys-private-pages-v1.md#what-runs) can use this same isolated rebuilder through a separate request for a fixed light template. They do not use the collector or publisher.
+
+
 **Assume arbitrary code execution.** For example, a Tailwind `@plugin` directive in CSS can load JavaScript from
 the repository. Every job runs as UID and GID 65534 without capabilities or permission to gain privileges. The
 container has no external network, database, Docker socket, site, key or tool folders. Its only shared volume holds

@@ -35,10 +35,10 @@ export function agentOf(value) {
 }
 
 /**
- * What is allowed apart, and never among other things: reading one's mail. An operation starts with the name of its application, and one
+ * What is allowed apart, and never among other things: reading one's mail or writing private pages. An operation starts with the name of its application, and one
  * without a name does not go among others either.
  */
-export const apart = ({ id, proposal }) => !proposal && (typeof id !== "string" || id.startsWith("mail."));
+export const apart = ({ id, proposal }) => !proposal && (typeof id !== "string" || id.startsWith("mail.") || id.startsWith("oiksys-pages."));
 const given = (reads, name) => reads.some((read) => read.allowed && read.id?.startsWith(name + "@"));
 /** An answer to a letter that is allowed, by whoever has not let their agent read the mail: it is not offered to the agent until then (`list` in app-reads.mjs). */
 export const lacksMail = ({ id, allowed, disabled }, reads) => allowed && !disabled && id?.startsWith("mail.reply@") === true && !given(reads, "mail.written-by");
