@@ -29,8 +29,8 @@ test("each one reads their own arrival, for seven days since they came in", asyn
   const given = clock.now;
   clock.now += 1000;
   // The invitation is of twelve days ago, and today is their first day all the same.
-  const marta = { id: ADMIN, name: "Marta" }, olga = { id: OWNER, name: "Olga" }, at = (when) => new Date(when).toISOString();
-  assert.deepEqual(await read(NEW), { invited: { by: marta, at: at(sent) }, ask: marta, given: [{ client: bakery, by: olga, at: at(given) }] });
+  const inviter = { id: ADMIN, name: "Marta" }, giver = { id: OWNER, name: "Olga" }, at = (when) => new Date(when).toISOString();
+  assert.deepEqual(await read(NEW), { invited: { by: inviter, at: at(sent) }, ask: inviter, given: [{ client: bakery, by: giver, at: at(given) }] });
   // Whoever writes the list again with one more only gave that one, and what is taken away is not there.
   await give(NEW, [bakery, hotel], "clientes.leer");
   assert.deepEqual((await read(NEW)).given.map((one) => [one.client, one.at]).sort(), [[bakery, at(given)], [hotel, at(clock.now)]].sort());
@@ -41,18 +41,23 @@ test("each one reads their own arrival, for seven days since they came in", asyn
   assert.equal((await as(OTHER, "GET", PATH + "?id=" + NEW)).status, 400);
   assert.equal((await as(GUEST, "GET", PATH)).status, 403);
   assert.equal((await as(NEW, "POST", PATH, {})).status, 405);
-  clock.now = given + 1000 + 7 * DAY - 1;
+  // It is written once, however many times they come back. A session does not last seven days: here it is the first time that moves.
+  const first = async () => (await db.query("SELECT first_seen FROM oiksys_identities WHERE user_id=$1", [NEW]))[0].first_seen, back = (ms) => db.run("UPDATE oiksys_identities SET first_seen=$2 WHERE user_id=$1", [NEW, clock.now - ms]);
+  assert.equal(await first(), given + 1000);
+  clock.now += 60_000;
+  await read(NEW);
+  assert.equal(await first(), given + 1000);
+  await back(7 * DAY - 1);
   assert.ok(await read(NEW));
-  clock.now += 1;
+  await back(7 * DAY);
   assert.equal(await read(NEW), null);
-  assert.ok((await db.query("SELECT last_seen - first_seen AS days FROM oiksys_identities WHERE user_id=$1", [NEW]))[0].days >= 7 * DAY, "it is written once");
 });
 
 test("what was not given by a person who can be named has nobody", async (t) => {
   const { db, clock, as, give, client, invited, read } = await start(t), bakery = await client("Panadería"), hotel = await client("Hotel");
   const { version } = (await as(OWNER, "GET", "/api/admin/permisos")).body;
-  assert.equal((await as(OWNER, "PUT", "/api/admin/permisos", { version, changes: [{ kind: "rol", role: "member", app: "clientes", action: "leer", clients: [bakery] }] })).status, 200);
-  await db.run("INSERT INTO role_assignments VALUES ($1,'member',$2,0)", [NEW, OWNER]);
+  assert.equal((await as(OWNER, "PUT", "/api/admin/permisos", { version, changes: [{ kind: "rol", role: "carpentry", app: "clientes", action: "leer", clients: [bakery] }] })).status, 200);
+  await db.run("INSERT INTO role_assignments VALUES ($1,'carpentry',$2,0)", [NEW, OWNER]);
   assert.deepEqual((await read(NEW)).given, [{ client: bakery, by: null, at: null }], "it came with the role");
   await give(NEW, [bakery, hotel], "clientes.leer");
   const by = async () => (await read(NEW)).given.map((one) => one.by?.name ?? null);

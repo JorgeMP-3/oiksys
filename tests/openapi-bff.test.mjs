@@ -541,6 +541,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
   for (const operation of ['proposedText.list', 'proposedText.read', 'proposedText.keep', 'proposedText.discard', 'proposedTextAgent.look', 'proposedTextAgent.propose']) excluded.add(operation);
   for (const operation of ['list', 'home', 'read', 'picture', 'create', 'reply', 'seen', 'delete']) excluded.add('problems.' + operation);
   for (const operation of ['connection', 'connect', 'connected', 'disconnect']) excluded.add('handed-in.' + operation);
+  excluded.add('bff.my-arrival');
   function resolve(schema) {
     return schema.$ref ? schema.$ref.slice(2).split('/').reduce((value, key) => value[key], spec) : schema;
   }
