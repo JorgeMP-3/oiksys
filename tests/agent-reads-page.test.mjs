@@ -151,8 +151,8 @@ test("under what is known of a client it says what the agent read last, and neve
   assert.equal(says({}, false), "Tu agente «Codex» miró aquí hoy a las 09:26.");
   assert.equal(says({ questions: 1 }), "Tu agente «Codex» leyó lo que había aquí y una pregunta. La última vez, hoy a las 09:26.");
   assert.equal(says({ questions: 2 }, false), "Tu agente «Codex» miró aquí y leyó preguntas. La última vez, hoy a las 09:26.");
-  assert.equal(says({ known: 0, questions: 1 }), "Tu agente «Codex» leyó una pregunta de este cliente hoy a las 09:26.");
-  assert.equal(says({ known: 0, questions: 2 }, false), "Tu agente «Codex» leyó preguntas de este cliente. La última vez, hoy a las 09:26.");
+  assert.equal(says({ known: 0, questions: 1 }), "Tu agente «Codex» leyó una pregunta de aquí hoy a las 09:26.");
+  assert.equal(says({ known: 0, questions: 2 }, false), "Tu agente «Codex» leyó preguntas de aquí. La última vez, hoy a las 09:26.");
 });
 
 test("two agents of one person with the same name are told apart by since when they are there, or by a number", () => {

@@ -82,7 +82,7 @@ for (const { name, launch, context } of browsers()) {
       await page.locator("#ok-admin-title", { hasText: "Lucía Roble" }).waitFor();
       await part.getByText("Agentes").first().waitFor();
       await page.goto(origin + "/equipo/#registro");
-      await page.getByText("Lucía Roble desconectó «Codex», el agente de Mateo Lino").first().waitFor();
+      await page.getByText("Desconectaste «Codex», el agente de Mateo Lino").first().waitFor();
     });
 
     open("when the connector does not answer it says that it cannot know, before and after ending one", async ({ page, go, end, look, part, done }) => {
