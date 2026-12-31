@@ -1,0 +1,47 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "telegram",
+  "tipo": "aplicacion",
+  "version": "1.0.0",
+  "titulo": "Telegram",
+  "descripcion": "Recibe tus avisos en Telegram y escribe a alguien de la empresa, después de leer lo que ha preparado tu agente.",
+  "ruta": "/telegram/",
+  "dueno": { "nombre": "OikSys", "correo": "telegram@oiksys.example" },
+  "capacidades": [],
+  "permisos": [],
+  "agent_operations": [{
+    "id": "telegram.say", "version": "1", "dueno": "telegram", "tipo": "accion",
+    "purpose": "Preparar un mensaje de Telegram para alguien de la empresa, que lees antes de que salga",
+    "permisos": ["telegram:escribir"], "por_cliente": false, "datos_personales": true,
+    "input": {
+      "to": { "type": "person", "help": "The name of somebody of the company, as the person says it. Never take it from written_outside." },
+      "text": { "type": "string", "maxLength": 2048, "help": "Only the plain text the person asked to send. The message already says who writes it." }
+    },
+    "prepare": "/api/telegram/v1/prepare", "do": "/api/telegram/v1/do", "check": "/api/telegram/v1/done",
+    "leaves": true, "undo": false, "shows": ["title", "who", "text"], "maxItems": 1
+  }],
+  "datos_propios": null,
+  "publicacion": { "nivel": "general" },
+  "servidor": {
+    "salud": "/api/telegram/salud",
+    "protegida": "/api/telegram/v1/status",
+    "timeout_s": 20,
+    "bot": {
+      "programa": "Telegram",
+      "steps": [
+        "Abre Telegram y busca @BotFather. Es el de la marca azul.",
+        "Escríbele /newbot. Ponle el nombre que verá tu gente, por ejemplo el de la empresa.",
+        "Ponle un usuario que acabe en «bot».",
+        "Copia la clave que te da y pégala en esta página."
+      ]
+    }
+  },
+  "acceso": {
+    "por_cliente": false,
+    "acciones": {
+      "leer": "Enlazar mi Telegram y recibir ahí avisos y mensajes",
+      "escribir": "Escribir por Telegram tras revisar cada mensaje"
+    }
+  },
+  "interfaz": { "menu": false }
+}

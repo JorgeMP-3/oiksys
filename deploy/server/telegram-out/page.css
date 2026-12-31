@@ -1,0 +1,19 @@
+/* The page of the bot of the company (oiksys.telegram.v1, section 2). Colours, type and controls are those of the frame. */
+.bot-two { display: grid; grid-template-columns: minmax(0, 34rem) minmax(0, 30rem); gap: var(--ok-sp-6) 5rem; align-items: start; }
+.bot p, .bot li { overflow-wrap: anywhere; }
+.bot .ok-h2 { margin: 0 0 var(--ok-sp-3); }
+.bot .ok-alert { max-width: 38rem; margin: 0 0 var(--ok-sp-5); }
+.bot-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.bot-steps li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); margin: 0 0 var(--ok-sp-4); font-size: var(--ok-t-lead); counter-increment: step; }
+.bot-steps li::before { content: counter(step); font-weight: 700; }
+.bot form { display: grid; gap: var(--ok-sp-4); }
+/* It is not a password field: the browser would offer to keep it. */
+.bot-key { -webkit-text-security: disc; }
+.bot-state { margin: 0 0 var(--ok-sp-2); font-size: var(--ok-t-lead); }
+.bot-state bdi { display: block; }
+.bot-do { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2); margin-top: var(--ok-sp-4); }
+.bot-do .ok-btn { min-height: 2.75rem; }
+.bot details { margin-top: var(--ok-sp-6); }
+.bot summary { min-height: 2.75rem; align-content: center; }
+@media (max-width: 60rem) { .bot-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 37.5rem) { .bot-do .ok-btn { width: 100%; } }

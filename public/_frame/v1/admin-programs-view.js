@@ -52,5 +52,8 @@ export function programsPanel({ admin, moment }) {
       <ul class="ok-todos">${repeat([...changed, ...own.actions.filter((each) => !changed.includes(each))], ({ name: id }) => id, (each) => action(address, each, own))}</ul>
       ${own.others ? html`<p class="ok-quiet">${P.others(own.others, name)}</p>` : nothing}</section>`;
   }
-  return (topic) => topic.settings.filter(({ actions }) => actions).map(one);
+  /** A bot of the company has no actions to choose: only a page where its key is put, that is the same for everybody. */
+  const botOf = ({ label, bot, value }) => html`<section class="ok-block-of"><header><h3>${P.bot(label)}</h3></header>
+    <p class="ok-note">${value ? P.botAbout : P.botOff}</p><p><a class="ok-btn" href=${bot}>${P.botPage}</a></p></section>`;
+  return (topic) => [...topic.settings.filter(({ actions }) => actions).map(one), ...topic.settings.filter(({ bot }) => /^\/[a-z0-9-]+\/_key\/$/.test(bot ?? "")).map(botOf)];
 }

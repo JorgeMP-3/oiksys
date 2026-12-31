@@ -5719,6 +5719,7 @@
                           },
                           "group": { "type": "string", "description": "agent_programs for company switches" },
                           "actions": { "type": "string", "description": "Only for a program with an MCP of its own: where its actions are read and accepted (oiksys.outside-mcp.v1)" },
+                          "bot": { "type": "string", "description": "Only for a program with a bot of the company: the page where its key is put (oiksys.telegram.v1)" },
                           "value": {}
                         },
                         "required": [
