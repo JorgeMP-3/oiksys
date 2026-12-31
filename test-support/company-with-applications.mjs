@@ -28,6 +28,7 @@ import { putPieces, putVisits, together } from "./agency/applications.mjs";
 import sample from "./agency/day.json" with { type: "json" };
 import { portalDay } from "./agency/portal.mjs";
 import { bookshop, memberThere, ownerThere, someTasks } from "./company-with-tasks.mjs";
+import { AGENTS } from "./connected-agents.mjs";
 import { inventedPlane, uuid } from "./invented-plane.mjs";
 import { justInstalled } from "./just-installed.mjs";
 
@@ -38,19 +39,21 @@ const team = { hugo: { id: HUGO, name: "Hugo Olmo" }, bea: { id: uuid(0, 6), nam
 const APPS = Object.keys(PAGES), TASKS = "plane-tasks", KEY = "clave:" + TASKS, ADDRESS = "https://plane.example.test/demo";
 const { servidor: { salida }, agent_operations: operations } = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url), "utf8"));
 
-/** Prepares the installation and gives what starts a company in it, as justInstalled(). */
+/** Prepares the installation and gives what starts a company in it, as justInstalled(). `wire`: the connector, with the agents that people connected
+ * (connected-agents.mjs). It gets `ask`, what it asks the portal for one of them, and with `gateway` it answers instead of the applications. */
 export async function companyWithApplications(t, options = {}) {
   const start = await justInstalled(t, { ...options, own: { name: "Agencia Tejado", ...options.own }, applications: APPS, outside: { [TASKS]: ADDRESS, adverts: "https://graph.example.test" } });
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
   const { TIME_ZONE } = await import("../src/installation.mjs");
-  return async ({ day = () => new Intl.DateTimeFormat("sv-SE", { timeZone: TIME_ZONE }).format(new Date()), ...more } = {}) => {
+  return async ({ day = () => new Intl.DateTimeFormat("sv-SE", { timeZone: TIME_ZONE }).format(new Date()), wire, ...more } = {}) => {
     const people = [{ id: ownerThere, name: "Marta", email: "marta@example.test", key: "plane_api_marta" }, { id: memberThere, name: "Luis", email: "luis@example.test", key: "plane_api_luis" }];
     people.push({ id: hugoThere, name: "Hugo", email: "hugo@example.test", key: randomBytes(36).toString("hex") });
     const projects = someTasks();
     projects[bookshop].members = { ...projects[bookshop].members, [hugoThere]: 15 };
     const plane = await inventedPlane(t, { projects, people }), outside = plane.address + "/demo", folder = mkdtempSync(join(tmpdir(), "company-keys-"));
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: Object.fromEntries([...APPS, KEY].map((app) => [app, ["team"]])) });
-    const token = Object.fromEntries(APPS.map((app) => [app, randomBytes(40).toString("hex")])), kept = {}, servers = {}, received = [];
+    const token = Object.fromEntries(APPS.map((app) => [app, randomBytes(40).toString("hex")])), kept = {}, servers = {}, received = [], secret = randomBytes(40).toString("hex");
+    let portal;
     const calendar = new DatabaseSync(":memory:"), gallery = new DatabaseSync(":memory:");
     const visits = book(calendar, { retention: 30, day }), own = pieces(gallery, { retention: 730, day });
     for (const name of [...APPS, KEY]) {
@@ -71,10 +74,12 @@ export async function companyWithApplications(t, options = {}) {
         keep: openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token[TASKS], application: TASKS, address: outside }) });
     }
     async function serve(req, res, { url, base, cookie }) {
+      // An agent may ask before anybody has opened a page of them.
+      if (!kept.campaigns) begin(base + "/internal/");
+      portal = base;
       const app = APPS.find((id) => url.pathname.startsWith(PAGES[id][0]) || url.pathname.startsWith("/api" + PAGES[id][0]));
       if (!app) return false;
       received.push(req.method + " " + url.pathname);
-      if (!kept[app]) begin(base + "/internal/");
       const name = app === TASKS && /^\/(?:api\/)?tareas\/_key\//.test(url.pathname) ? KEY : app, writes = !["GET", "HEAD"].includes(req.method), chunks = [];
       const same = (names) => Object.fromEntries(names.flatMap((one) => (req.headers[one] ? [[one, req.headers[one]]] : [])));
       const pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": name, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,
@@ -86,12 +91,21 @@ export async function companyWithApplications(t, options = {}) {
       res.writeHead(answer.status, { ...headers, "cache-control": "private, no-store" }).end(Buffer.from(await answer.arrayBuffer()));
       return true;
     }
-    const services = parseServices(JSON.stringify(Object.fromEntries(APPS.map((app) => [app, { token_sha256: tokenHash(token[app]), apps: [app] }]))));
+    const services = parseServices(JSON.stringify({ ...Object.fromEntries(APPS.map((app) => [app, { token_sha256: tokenHash(token[app]), apps: [app] }])),
+      ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["identidad:person", "context:read", "context:propose", "requests:agent", "apps:read", "apps:propose"] } } : {}) }));
+    if (wire) wire.ask = async (agent, path, more = {}) => {
+      const answer = await fetch(portal + "/internal/" + path, { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
+        body: JSON.stringify({ person_id: agent.person_id, agents_generation: agent.agents_generation, connection_id: agent.id, program: agent.program, ...more }) });
+      return { status: answer.status, body: await answer.json() };
+    };
     const fetchImpl = (url, options) => {
+      const app = wire && /^http:\/\/gateway-([a-z-]+):8080\/api\/[a-z-]+\/v1\//.exec(url)?.[1];
+      if (app) return (wire.gateway ?? fetch)(at(app) + url.slice(url.indexOf("/api/")), options);
+      if (wire && !url.startsWith("http://gateway-")) return wire.fetch(url, options);
       if (url !== "http://gateway-plane-tasks:8080/api/tareas/_key/membership") throw Error("Unexpected address");
       return fetch(at(KEY) + new URL(url).pathname, options);
     };
-    const company = await start({ fetchImpl, ...more, team, serve, config: { identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
+    const company = await start({ fetchImpl, ...more, team, serve, config: { ...(wire ? { agents: AGENTS, mcpPerson: true } : {}), identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
     // `received`: what has come for the applications, also what was refused, which no browser tells of a page that has gone.
     return { ...company, received, plane, pieces: own, visits, gallery, calendar, close: async () => {
       await company.close();
