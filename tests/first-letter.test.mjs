@@ -115,6 +115,23 @@ test("with two called the same it is asked which, and an address is never taken 
   assert.equal((await list()).length, 2);
 });
 
+test("half of the name of two clients is not nobody: it is asked which, or it is the only one called like that in them", async t => {
+  const { write, contact, waiting, sees, db } = await writingAgency(t, start), [SOL, GONE] = ["4", "5"].map(n => "cl_" + n.padStart(26, "0")), to = async () => (await waiting()).parts[0].letter.to;
+  for (const [id, name] of [[SOL, "Hotel Sol"], [GONE, "Hotel Oculto"]]) await db.run("INSERT INTO oiksys_clients VALUES ($1,$2,'active',1,0,0)", [id, name]);
+  await contact(OTHER, "Ana Ribera", "ana@ribera.example");
+  await contact(GONE, "Ana Oculta", "ana@oculto.example");
+  await sees([BAKERY, OTHER, SOL]);
+  // Two hotels, and one Ana in them. The one of a hotel that they do not see is not said.
+  assert.equal((await write({ to: "Ana", client: "hotel", subject: "Una" })).status, 200);
+  assert.equal(await to(), "ana@ribera.example");
+  await contact(SOL, "Ana", "ana@sol.example");
+  assert.deepEqual(refused(await write({ to: "Ana", client: "Hotel", subject: "Dos" })), [409, "refused", "several"]);
+  assert.equal((await write({ to: "Ana", client: "Hotel Sol", subject: "Dos" })).status, 200);
+  assert.equal(await to(), "ana@sol.example");
+  // Nobody is called like that in either, and a client that is not theirs is said the same.
+  for (const nobody of [{ to: "Ramón", client: "Hotel" }, { to: "Ana", client: "Hotel Oculto" }]) assert.deepEqual(refused(await write({ ...nobody, subject: "Tres" })), [409, "refused", "no_contact"]);
+});
+
 test("a contact that changes and a client that is lost stop the letter, before the yes, after it and while it leaves", async t => {
   const { write, contact, ines, waiting, yes, list, sees, smtp, send, result, member, owner } = await writingAgency(t, start), EMAIL = "ines@obrador-lumbre.example";
   await send();
