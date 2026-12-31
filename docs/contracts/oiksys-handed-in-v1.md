@@ -22,7 +22,9 @@ The same goes for the key of the application that an owner [connects from Admini
 
 ## From the kit
 
-`proponer` retains the commit from which the work started in the local `.oiksys-repository.json`. Saving a draft does not advance it. The confirmation covers the destination, the starting point, the source including the audience and the built tree. A new delivery requires the expected tip of `main` and an atomic fast-forward of the branch with a new tag. A retry of an identical tag and tree succeeds without another commit.
+`proponer` retains the commit from which the work started in the local `.oiksys-repository.json`. Saving a draft does not advance it. The confirmation covers the destination, the starting point, the source including the audience and the built tree. A new delivery requires the expected tip of `main` and an atomic fast-forward of the branch with a new tag. A retry of an identical tag and tree succeeds without another commit. The record is written beside and renamed, so a cut leaves the one of before. One that cannot be read is said and never replaced: the folder keeps its work, and what follows is a fresh copy without `--reunir`.
+
+A push that Git refuses is looked at again before anything is said, up to three times. If the commit is there, it arrived. If the branch has moved to something else, somebody was first: «Hay otra entrega», or «Hay otro borrador» for a draft. Anything else is said with the words of Git.
 
 `guardar` separately remembers the last draft saved or cloned in this folder. A copy from a publication alone has seen no draft. A save extends exactly that remembered draft, or creates one if none exists. If it has changed, the person keeps their local work and is told to compare both copies. Retrying identical files records the existing commit.
 
@@ -34,7 +36,7 @@ For a colleague, the private ZIP carries a versioned `oiksys-transfer-v2` header
 
 - `schema_version: "oiksys-edit.v1"`, `name`, `repository`, `requested` (the signed-in display name or null), `published: {version, commit}` and `restore` (same shape or null). The live link, or last withdrawn link for an administrator, chooses the publication. A pending registration is never the starting point.
 - `reviewed` is SHA-256 of JSON.stringify of the most recently reviewed tip (published commit, or the latest returned delivery's commit). This lets the agent compare with Git without revealing a trial digest, an unpublished source identifier, a return note or any credentials. An unmatched tip stops the kit until the other proposal has been decided and a fresh file obtained.
-- `continuar` reads only known source files into a new directory, gives them a higher number and optionally runs Git's three-way file merge with a local copy. Restoration reads the selected source. Both require a new proposal, build, trial and explicit publication. A changed publication that no longer matches the delivery's recorded base gives 409 `base_changed` on update. This also covers a returned version published while another is being prepared.
+- `continuar` reads only known source files into a new directory, gives them a higher number and optionally runs Git's three-way file merge with a local copy. Restoration reads the selected source. Both require a new proposal, build, trial and explicit publication. When it joins, it names what the local copy has and is not of the tool, which stays where it was. Two paths that differ only in capitals or in how an accent is encoded are one file on many computers: it names both, stops before writing and leaves no directory. A changed publication that no longer matches the delivery's recorded base gives 409 `base_changed` on update. This also covers a returned version published while another is being prepared.
 - A file is a reference for the kit. It grants no Git or portal rights. The collector still only reads. Anyone able to write Git directly can bypass the kit's merge check. A human must review the source.
 
 ## What the collector leaves
@@ -51,6 +53,7 @@ For a colleague, the private ZIP carries a versioned `oiksys-transfer-v2` header
 - **The same number never changes.** A tag that moves to another commit is not brought again: the first copy stays, and
   the page says `moved`.
 - `index.json` says whose the repositories are (`organisation`), so that what was read of another organisation is never said of this one.
+- **Each version has a `source` in the index:** `own`, the SHA-256 of what its maker wrote, with the manifest without its number, and `kit`, the one of `oiksys/` and of the built page. The portal never reads the source, and it compares these two to say whether a version [is the earlier one](#the-addresses) that it names. A version that was looked at before this has none.
 - **A repository is known by the number the Git host gives it,** never by its name.
 - **A fault of one repository stays in it.** Its row says it, the versions it had are kept, the repositories after it
   arrive, and the next look tries again. After each one, the collector asks the host whether it still answers.
@@ -137,17 +140,23 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 - `name` is the repository, and the page shows it on each card. `twins`: the other repositories whose tool, not refused,
   has the same name or a title that looks the same. Spaces, capitals, accents, invisible signs and letters of another
   alphabet do not make two titles different.
-- `stops` and `begins`, only in an `update`: who stops having the tool if it is published, and who begins. `people` are
+- `stops` and `begins`, in an `update` and with `unfinished`: who stops having the tool if it is published, and who begins. `people` are
   the ones with a permission of their own; their `label` is `null` if they have no name that can be shown. `who` names
   that change, and is `null` if there is none.
 - `has` and `holds`, only with something `published`: who has it now, and the name of that, for withdrawing it.
+- `unfinished`, only in a `new` or an `update`: the version whose first publication [was cut](#publishing-it). Nobody has it, so `published` is `null` and `stops` is empty.
 - `withdrawn` is `{version, at, by}` while the tool is withdrawn, also in an `update`. There, `begins` is everybody who will have it.
-- `owner` is what the manifest says. It proves nothing and gives no permission, so the pages say it as «Según su archivo, responde…». `owner_before`, only in an
-  `update`: `{name, same_name}`, who made the version in use by its own file, if it is not the same name and address, and `null` if it is. Whoever administers reads both
+- `owner` is what the manifest says. It proves nothing and gives no permission, so the pages say it as «Según su archivo, responde «…»». It is `null`, and the pages write «—», [if it cannot be shown as a name](#the-names-that-are-claimed). `owner_before`, only in an
+  `update`: `{name, same_name}`, who made the version in use, or the `unfinished` one, by its own file, if it is not the same name and address, and `null` if it is. Whoever administers reads both
   names before publishing. `same_name` is true if only the address is another. The responsible person can differ from the requester or submitter.
-- `history` is the accepted deliveries in a private, available repository, newest first. Each has `version`, `requested`, `submitted`, `owner`, `restore` (a version number), `published` (null or `{by, at}`) and `recoverable`. Unknown names and source versions are null. The collector reads the kit’s `Delivery:` JSON line on the tag commit and the responsible person from its manifest. These names are claims. The publisher comes from the authenticated registration in `tool_bundles`. A moved tag is ineligible for recovery. A reclaimed trial keeps its history. Older entries may have no attribution.
+- `history` is the accepted deliveries in a private, available repository, newest first. Each has `version`, `requested`, `submitted`, `owner`, `restore` (a version number), `restored`, `published` (null or `{by, at}`) and `recoverable`. Unknown names and source versions are null. The collector reads the kit’s `Delivery:` JSON line on the tag commit and the responsible person from its manifest. These names are claims. The publisher comes from the authenticated registration in `tool_bundles`. A moved tag is ineligible for recovery. A reclaimed trial keeps its history. Older entries may have no attribution.
+- `restore` is what the delivery says, and only a version of this tool that was published before: any other is `null`. `restored` is what comparing both sources says: `same`, `kit` (what its maker wrote is the same, and the folder `oiksys/` or the built page is not), `changed`, or `null` without `restore` or when one of the two was looked at before there was a `source`. The pages say «Recupera la versión …» only with `same`. With `changed` they say «Parte de la versión …, con cambios».
 - `reader` and `returned`, only in a `new` or an `update`: who would read why it is returned, and what was said if it was
   (`{reason, at, by, reader}`, with names). `arrived` is when its copy came.
+
+### The names that are claimed
+
+`owner`, `owner_before.name`, `requested` and `submitted` come from a file or from a delivery: whoever wrote it chose the words. The pages always write them between «», so a name that is a sentence is read as a name. One that could get out of the marks or be read as something else is `null`, and the pages write «—»: with «», ≪≫, 《》, < or >, with an address, over 120 characters or in several lines, with a character that turns the text round, or with nothing that is seen. Characters that nobody sees are taken out of the rest.
 
 ## Opening it
 
@@ -182,10 +191,17 @@ It is not a way to look as a real person of the company.
 
 `digest` names what was opened, so a version that arrives meanwhile is not published by mistake. In one transaction, the
 role of whoever asks is read again, the version is registered, the tool is tied to its repository and the permission is
-given. The publisher prepares a checked copy before commit and switches the link afterwards. A first
-publication left between these steps can be finished by the same or a later delivery, using the original grants.
-Two concurrent requests for the same first version share its identity. The second answers `again: true`.
+given. The publisher prepares a checked copy before commit and switches the link afterwards.
+Two concurrent requests for the same first version share its identity. The last to finish answers `again: true`.
 A live version with the same number and different files is refused as `other_version`.
+
+**A first publication that was cut between these steps is in use for nobody,** and its row says `unfinished`. Only an accepted request puts something in use:
+
+- **Whatever is refused moves nothing.** The page, the permissions and the registration of the one that was cut stay as they were.
+- **The same version** is finished by whoever publishes it again. If it would go to exactly the roles of its manifest, `who` is `null`, as in any `new` one. If the
+  permissions changed since, `begins` says who will have it and `who` has to come back.
+- **A later version** takes its place, and the one that was cut is never in use: nobody published it, and it cannot be recovered. `begins` is everybody who will have it, and `who` always has to come back.
+- In both, whoever does not own the company cannot finish what gives something to those who administer: 403 `own_permissions`.
 
 - **The first version gives the permission** to the roles of its manifest, or to all with `general`. It is the permission
   of [each tool](oiksys-permisos-herramientas-v1.md), and it is in the log. As there, only an owner gives it to a role
@@ -309,8 +325,8 @@ metadata is ignored. The collector compares the whole page, including extra or m
   even if the tag moved. If the commit is unavailable, submit a new version. A lost connection to the builder is
   retried. It can never count as a match.
 
-Already published copies and grants survive upgrades. A later delivery can complete an interrupted publication
-without activating an unchecked earlier page. A successful comparison establishes reproducibility. The code
+Already published copies and grants survive upgrades. A later delivery takes the place of an interrupted publication
+without activating its page. A successful comparison establishes reproducibility. The code
 itself can still be harmful. Use invented data only and [review what it does](oiksys-caja-v1.md#known-limit).
 
 ### What the compiler can do

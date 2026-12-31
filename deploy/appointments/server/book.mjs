@@ -59,9 +59,27 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   const off = db.prepare("SELECT * FROM cancelled WHERE date >= ? AND date <= ? AND cancelled_by IS NOT NULL ORDER BY date, time, id");
   const offOf = db.prepare("SELECT * FROM cancelled WHERE client = ? AND cancelled_by IS NOT NULL ORDER BY cancelled_at DESC, id"), offOne = db.prepare("SELECT * FROM cancelled WHERE id = ? AND cancelled_by IS NOT NULL");
   const ofClient = db.prepare("SELECT * FROM visits WHERE client = ? ORDER BY date, time, id");
-  const occupied = db.prepare("SELECT 1 FROM visits WHERE date = ? AND time = ? LIMIT 1");
-  const receipt = db.prepare("SELECT 1 FROM approved_moves WHERE part = ? AND person = ?");
-  const moved = (part, person) => Boolean(receipt.get(part, person));
+  const occupied = db.prepare("SELECT id, client FROM visits WHERE date = ? AND time = ?");
+  // `approved_moves` has the receipt of everything that was approved, also of what was made: the version before 1.10.0 has this name and opens this file.
+  const written = db.prepare("SELECT 1 FROM approved_moves WHERE part = ? AND person = ?"), write = db.prepare("INSERT INTO approved_moves VALUES (?, ?, ?, ?)");
+  const receipt = (part, person) => Boolean(written.get(part, person));
+  /** What a person approved and its receipt, or neither: `change` does it and gives which appointment it is. The receipt survives whatever is done with it later, so asking again writes nothing. */
+  function once(part, person, change) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      if (!receipt(part, person)) write.run(part, person, change(), now());
+      db.exec("COMMIT");
+    } catch (error) { db.exec("ROLLBACK"); throw error; }
+  }
+  const beginning = ({ id }) => id.slice(0, 8);
+  /** Which ones are at that time, for the seal. The beginning of each identifier is enough, and two hundred fit in what the portal keeps: with more, one is missing and it stops. `busy` alone is what the version before reads. */
+  const clash = (there) => (there.length ? { busy: true, others: there.slice(0, 200).map(beginning) } : { busy: false });
+  /** Citas allows simultaneous appointments. Only accept the ones that were there when the person was told: another one, also of a yes of a moment ago, stops it. A seal without `others` is of the version before. */
+  function stillAsSeen({ change, busy, others }) {
+    if (!clock().ahead(change)) throw new Refused(409, "past_slot");
+    const there = occupied.all(change.date, change.time);
+    if (busy === true ? others && there.some((visit) => !others.includes(beginning(visit))) : there.length) throw new Refused(409, "slot_taken");
+  }
   const work = (items) => ({ schema_version: "oiksys-work.v1", items });
   const known = (id, revision) => {
     const visit = one.get(String(id));
@@ -154,28 +172,40 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       if (upcoming.some(v => v.id !== visit.id && v.date === visit.date && v.time === visit.time)) throw new Refused(409, "ambiguous_slot");
       if (date === visit.date && time === visit.time) throw new Refused(409, "same_slot");
       const change = { id: visit.id, revision: visit.revision, date, time };
-      return { change, from: { date: visit.date, time: visit.time, reason: visit.reason }, busy: Boolean(occupied.get(date, time)) };
+      return { change, from: { date: visit.date, time: visit.time, reason: visit.reason }, ...clash(occupied.all(date, time)) };
     },
-    moved,
-    /** The receipt survives another move or cancellation. A move by hand to the proposed time is never our receipt. */
-    approvedMove(part, person, client, { change, from, busy }) {
-      db.exec("BEGIN IMMEDIATE");
-      try {
-        if (!moved(part, person)) {
-          const visit = one.get(change.id);
-          if (!visit && wasCancelled.get(change.id)) throw new Refused(409, "appointment_cancelled");
-          if (!visit || visit.client !== client) throw new Refused(409, "changed");
-          if (visit.arrived_by) throw new Refused(409, "appointment_arrived");
-          if (visit.date !== from.date || visit.time !== from.time) throw new Refused(409, "appointment_moved");
-          if (visit.revision !== change.revision || visit.reason !== from.reason) throw new Refused(409, "changed");
-          if (!clock().ahead(change)) throw new Refused(409, "past_slot");
-          // Citas allows simultaneous appointments. Only accept a clash the person saw before approving.
-          if (busy !== true && occupied.get(change.date, change.time)) throw new Refused(409, "slot_taken");
-          this.move(change, person);
-          db.prepare("INSERT INTO approved_moves VALUES (?, ?, ?, ?)").run(part, person, visit.id, now());
-        }
-        db.exec("COMMIT");
-      } catch (error) { db.exec("ROLLBACK"); throw error; }
+    /**
+     * One that is not there yet. If one of `reads`, the clients that this person sees, has another at that time, the agent asks them first:
+     * `both` is that time, and says that they want both. Of any other client nothing is said to the agent, and its person reads it before the yes.
+     */
+    prepareMake({ client, date, time, reason, both_at: both }, reads) {
+      if (!real(date) || !TIME.test(time)) throw new Refused(422, "invalid_slot");
+      if (!clock().ahead({ date, time })) throw new Refused(409, "past_slot");
+      const there = occupied.all(date, time);
+      if (both !== time && there.some((visit) => reads.has(visit.client))) throw new Refused(409, "slot_busy");
+      return { change: { date, time, reason }, ...clash(there) };
+    },
+    receipt,
+    /** A move by hand to the proposed time is never our receipt. */
+    approvedMove(part, person, client, seal) {
+      once(part, person, () => {
+        const { change, from } = seal, visit = one.get(change.id);
+        if (!visit && wasCancelled.get(change.id)) throw new Refused(409, "appointment_cancelled");
+        if (!visit || visit.client !== client) throw new Refused(409, "changed");
+        if (visit.arrived_by) throw new Refused(409, "appointment_arrived");
+        if (visit.date !== from.date || visit.time !== from.time) throw new Refused(409, "appointment_moved");
+        if (visit.revision !== change.revision || visit.reason !== from.reason) throw new Refused(409, "changed");
+        stillAsSeen(seal);
+        this.move(change, person);
+        return visit.id;
+      });
+    },
+    /** It is called as its part, that never changes, and noted by whoever said yes. */
+    approvedMake(part, person, client, seal) {
+      once(part, person, () => {
+        stillAsSeen(seal);
+        return this.make({ id: part, client, ...seal.change }, person).id;
+      });
     },
     arrive({ id, revision, done }, person) {
       if (typeof done !== "boolean" || !Number.isSafeInteger(revision)) throw new Refused(422, "invalid_request");

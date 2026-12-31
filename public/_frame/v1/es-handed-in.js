@@ -2,6 +2,8 @@
 // What a tool reads. One that already says «y» goes after a comma: «la lista de clientes, el gasto y los leads».
 const things = (what) => (what.some((one) => one.includes(" y ")) ? what.join(", ") : list(what));
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
+// A name that comes in a file or in a delivery is what somebody wrote: between marks, so that it cannot pass for words of ours.
+const quoted = (name) => (name ? `«${name}»` : "—");
 
 export default {
   list,
@@ -25,19 +27,21 @@ export default {
   },
   states: { new: ["Nueva", "is-accent"], update: ["Cambio", "is-info"], published: ["Publicada", "is-good"], refused: ["No se puede publicar", "is-bad"], withdrawn: ["Retirada", "is-warn"] },
   // Nobody proves who made it: that is what its file says, and it is said that way wherever the name is.
-  by: (owner, version) => `Versión ${version}. Según su archivo, responde ${owner}.`,
-  otherMaker: (owner, { name, same_name: same }) => (same ? `Según su archivo, responde ${owner}, pero con otro correo que la versión que se usa ahora. Pregúntale si es suya antes de publicar.`
-    : `Según su archivo, de esta versión responde ${owner}. De la que se usa ahora responde ${name}. Pregunta a ${name} antes de publicar.`),
+  by: (owner, version) => `Versión ${version}. Según su archivo, responde ${quoted(owner)}.`,
+  otherMaker: (owner, { name, same_name: same }, cut = null) => (same ? `Según su archivo, responde ${quoted(owner)}, pero con otro correo que ${cut ? `la ${cut}, que no llegó a usarse` : "la versión que se usa ahora"}. Pregúntale si es suya antes de publicar.`
+    : `Según su archivo, de esta versión responde ${quoted(owner)}. ${cut ? `De la ${cut}, que no llegó a usarse,` : "De la que se usa ahora"} responde ${quoted(name)}. Pregunta a ${name ? quoted(name) : "quien la hizo"} antes de publicar.`),
   history: "Historial de versiones",
   edit: "Ficha para tu agente",
   active: version => `Se usa la ${version}`,
   recovery: version => `Recuperar la ${version}`,
   recoverHelp: "Pasa la ficha a tu agente. Te preparará otra versión para que la pruebes antes de publicarla.",
   delivery: ({ requested, submitted }) => requested || submitted
-    ? `Según la entrega, la pidió ${requested ?? "—"} y la entregó ${submitted ?? "—"}.`
+    ? `Según la entrega, la pidió ${quoted(requested)} y la entregó ${quoted(submitted)}.`
     : "No consta quién la pidió ni quién la entregó.",
-  responsible: owner => `Responde ${owner ?? "—"}.`,
-  restored: version => `Recupera la versión ${version}.`,
+  responsible: owner => `Según su archivo, responde ${quoted(owner)}.`,
+  // What a delivery that says that it brings an earlier version back really is, once the two have been compared.
+  restored: (version, is) => ({ same: `Recupera la versión ${version}.`, kit: `Recupera el código de la versión ${version}. Ha cambiado lo que añade el kit.`,
+    changed: `Parte de la versión ${version}, con cambios.` })[is] ?? `Según la entrega, parte de la versión ${version}. No se ha podido comparar.`,
   publisher: (by, when) => `La publicó ${by ?? "—"} ${when}.`,
   noPublication: "Sin publicar.",
   version: (version) => (version ? `Versión ${version}.` : ""),
@@ -69,6 +73,8 @@ export default {
   open: "Abrir",
   // One that was taken away, and taking it.
   withdrawn: ({ when, by }) => `${by ? `La retiró ${by}` : "Se retiró"} ${when}. Ahora no la tiene nadie.`,
+  // One whose first publication was cut half way.
+  unfinished: (version) => `La publicación de la ${version} se cortó antes de terminar. Ahora no la tiene nadie.`,
   comesBack: (who) => (who.length ? `Al publicarla ${who.length > 1 ? "volverán" : "volverá"} a tenerla ${list(who)}.` : "Aunque la publiques, nadie tiene permiso para usarla."),
   willHave: (who) => (who.length ? `Al publicarla ${who.length > 1 ? "la tendrán" : "la tendrá"} ${list(who)}.` : "Aunque la publiques, nadie tiene permiso para usarla."),
   again: "Publicar otra vez",
@@ -88,7 +94,7 @@ export default {
   turn: {
     kinds: { new: "Herramienta nueva", update: "Cambio en una herramienta" },
     // One line on a phone. Whom it is for is the first thing in the panel.
-    context: (owner) => `Responde ${owner}, según su archivo`,
+    context: (owner) => `Responde ${quoted(owner)}, según su archivo`, owner: quoted,
     everybody: "todo el equipo", facts: { owner: "Responde", version: "Versión", reads: "Lee", whom: "Es para" },
     version: (version, before) => (before ? `${version}. Ahora se usa la ${before}` : version),
     nothing: "Nada de OikSys", proves: "según su archivo. OikSys no puede comprobarlo",

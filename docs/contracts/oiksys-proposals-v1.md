@@ -4,7 +4,7 @@ A connected agent can leave a change **prepared** in any program that declares i
 everything that is going to be done and says yes **once**. OikSys then does it, piece by piece, and finishes what
 was cut without asking again. An agent never says yes, by any way.
 
-**State:** Tareas 1.11.1 offers copying a piece with its steps, [saying when it was already copied](#the-same-copy-again), and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment). (T) marks what a test proves, in
+**State:** Tareas 1.11.1 offers copying a piece with its steps, [saying when it was already copied](#the-same-copy-again), and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment), and 1.10.0, [making one](#making-an-appointment). (T) marks what a test proves, in
 `tests/proposals-company.test.mjs` unless another one is named.
 
 ## 1. The card
@@ -293,15 +293,38 @@ or a recorded arrival since preparation stops the part with `appointment_moved`,
 `appointment_arrived`. Even a move to the proposed destination by someone else is a conflict.
 
 Since 1.4.2, if the proposed time is already occupied, the title warns the person that the appointments
-will coincide. The seal records only whether the time was occupied. No details of another appointment are
-copied and the agent gets no indication of a clash. If the time becomes occupied after preparation,
-Citas stops with `slot_taken` before writing. A fresh proposal lets the person choose whether to overlap,
+will coincide. The seal records whether the time was occupied and, from 1.10.0, by which ones, only as the first
+eight characters of each identifier: neither the agent nor the page gets it. No details of another appointment are
+copied and the agent gets no indication of a clash. If the time becomes occupied after preparation, or another one
+comes to a time that already had one, Citas stops with `slot_taken` before writing. One that leaves stops nothing. A fresh proposal lets the person choose whether to overlap,
 as they can by hand (T, `tests/appointment-proposals.test.mjs`).
 
 Citas saves the move and its receipt (part, person, appointment and time of writing) in one SQLite transaction.
 It keeps the receipt for 730 days, independently of later edits or cancellation. Repeating the approved request
 returns the original success. `GET /api/citas/v1/hecha?id=…` accepts only a signed pass for that part and returns
 only `{"items":["done"]}` or `{"items":[]}` (T, `tests/appointment-proposals.test.mjs`, `tests/appointments-application.test.mjs`).
+
+### Making an appointment
+
+From 1.10.0, [`appointments.make@1`](../../deploy/appointments/oiksys-modulo.json) needs `appointments:editar` and its own consent, off at first.
+The card of moving is the same one, so nobody loses the consent that they gave it. An agent calls `prepare_change` with that operation and
+e.g. `{"client":"Cocinas Brizal","date":"2030-01-14","time":"11:00","reason":"Cerrar el presupuesto"}`: one appointment for each yes.
+The portal checks the input and the client first. Then Citas answers 409 `refused` with `invalid_slot`, `past_slot` or `slot_busy`.
+
+**When that minute already has another one.** Citas has no length of an appointment, so the same time is the same minute, as when moving.
+If one of them is of a client that this person sees in Citas, it is not prepared: `slot_busy`, without whose it is or what for. The agent says
+so and asks. Only if its person wants both it calls again with `both_at`, that same time: with another time in it, or without it, the answer is the same.
+Each refusal counts among the ones of the day, [as any other](#2-consent-and-preparation), so an agent does not go through the agenda by asking.
+If all of them are of clients that this person does not see, the agent is told nothing, with `both_at` or without it. In both cases the person reads
+in Inicio, in the `notes` that the agent never gets, that it will coincide with another one (T, `tests/appointment-making.test.mjs`).
+
+`subject` is the day and the hour, with the year if it is not this one, and the item's title, what it is for. The seal has the day, the hour, what it is for, and [whether the time was occupied and by which ones](#moving-an-appointment).
+The passes, the order in which Citas asks and what stops it are the ones of moving: consent, writing agent, permission, client and `program_off`.
+It stops with `past_slot` if its time has passed, and with `slot_taken` if somebody took it after it was prepared, also with another yes of the same person: two that wait for the same time make one (T).
+
+The new appointment is called as its part and noted by whoever said yes. It is saved in one SQLite transaction with a receipt like the one of moving.
+Asking again for the same part makes nothing, also if somebody has cancelled it, moved it or marked the arrival meanwhile (T, `tests/appointment-making.test.mjs`,
+`tests/appointments-application.test.mjs`).
 
 ## 5. What is kept
 

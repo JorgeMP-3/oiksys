@@ -20,19 +20,23 @@ export const readsOf = (tool) => (tool.reads ?? []).map((id) => T.what[id] ?? id
 /** What has to be read before publishing: another tool that looks the same, another maker, and who stops having it or begins. */
 export function attribution(tool) {
   const item = tool.history?.find(one => one.version === tool.version);
-  return [item?.restore && T.restored(item.restore), (item?.requested || item?.submitted) && T.delivery(item)].filter(Boolean);
+  return [item?.restore && T.restored(item.restore, item.restored), (item?.requested || item?.submitted) && T.delivery(item)].filter(Boolean);
 }
-export const alerts = (tool) => [tool.twins?.length && T.twins(tool.twins), tool.owner_before && T.otherMaker(tool.owner, tool.owner_before), tool.withdrawn && away(tool), tool.state === "update" && (tool.withdrawn ? T.willHave(names(tool.begins)) : tool.who ? change(tool) : T.sameUse)].filter(Boolean);
+export const alerts = (tool) => [tool.twins?.length && T.twins(tool.twins), tool.owner_before && T.otherMaker(tool.owner, tool.owner_before, tool.unfinished), tool.withdrawn && away(tool), tool.unfinished && T.unfinished(tool.unfinished),
+  tool.unfinished ? tool.who && T.willHave(names(tool.begins)) : tool.state === "update" && (tool.withdrawn ? T.willHave(names(tool.begins)) : tool.who ? change(tool) : T.sameUse)].filter(Boolean);
+/** What the button that publishes says: for whom, only while that is all there is to read. */
+export const publishLabel = (tool) => (tool.state === "update" || (tool.unfinished && tool.who) ? T.update(tool.version) : T.publish(tool.everybody, (tool.roles ?? []).map((role) => role.label)));
 const away = ({ withdrawn }) => T.withdrawn({ when: when(withdrawn.at), by: withdrawn.by });
 /** What a row says. No DOM: the words, and what can be done with it. `alert`: what has to be read before the button. */
 export function rowOf(tool) {
   const refused = tool.state === "refused" || !Object.hasOwn(T.states, tool.state), roles = (tool.roles ?? []).map((role) => role.label), state = refused ? "refused" : tool.state;
   const lines = refused ? [T.version(tool.version), T.reasons[tool.reason] ?? T.reasons.invalid] : [tool.text, T.by(tool.owner, tool.version),
     `${T.reads(readsOf(tool))}${state === "update" ? "" : " " + T.forWhom(tool.everybody, roles)}`];
-  const alert = [!refused && tool.twins?.length && T.twins(tool.twins), !refused && tool.owner_before && T.otherMaker(tool.owner, tool.owner_before), !refused && state === "update" && !tool.withdrawn && tool.who && change(tool),
-    !refused && tool.withdrawn && (state === "withdrawn" ? T.comesBack : T.willHave)(names(tool.begins))].filter(Boolean);
+  const alert = [!refused && tool.twins?.length && T.twins(tool.twins), !refused && tool.owner_before && T.otherMaker(tool.owner, tool.owner_before, tool.unfinished), !refused && state === "update" && !tool.withdrawn && !tool.unfinished && tool.who && change(tool),
+    !refused && (tool.withdrawn || (tool.unfinished && tool.who)) && (state === "withdrawn" ? T.comesBack : T.willHave)(names(tool.begins))].filter(Boolean);
   if (!refused) lines.push(...attribution(tool));
   if (tool.withdrawn) lines.push(away(tool));
+  if (!refused && tool.unfinished) lines.push(T.unfinished(tool.unfinished));
   if (state === "update" && !tool.who && !tool.withdrawn) lines.push(T.sameUse);
   if (tool.published && state !== "published") lines.push(T.inUse(tool.published.version));
   const back = !refused && tool.returned;
@@ -43,7 +47,7 @@ export function rowOf(tool) {
   return { alert, title: tool.title || tool.name, badge: back ? T.returnedBadge : T.states[state], lines: lines.filter(Boolean),
     // Also once it is published: whoever administers may not have the permission to use it.
     open: !refused && TRIAL.test(tool.open ?? "") ? tool.open : null,
-    publish: state === "new" ? T.publish(tool.everybody, roles) : state === "update" ? T.update(tool.version) : state === "withdrawn" ? T.again : null,
+    publish: ["new", "update"].includes(state) ? publishLabel(tool) : state === "withdrawn" ? T.again : null,
     // Whatever arrived later, what is in use can be taken away.
     withdraw: tool.published ? { version: tool.published.version, holds: tool.holds ?? null, who: names(tool.has) } : null };
 }
@@ -59,7 +63,7 @@ function history(tool) {
     const { version, published } = item;
     return el("li", {},
       el("strong", { text: version === current ? T.active(version) : T.version(version) }),
-      item.restore && el("p", { text: T.restored(item.restore) }),
+      item.restore && el("p", { text: T.restored(item.restore, item.restored) }),
       el("p", { text: T.delivery(item) + " " + T.responsible(item.owner) }),
       el("p", { class: "ok-meta", text: published ? T.publisher(published.by, when(published.at)) : T.noPublication }),
       item.recoverable && version === current && el("a", { class: "ok-btn", href: `/api/herramientas/v1/${encodeURIComponent(tool.name)}/edicion`, download: true }, T.edit),

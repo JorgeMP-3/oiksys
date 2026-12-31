@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { holdsAddress } from "./characters.mjs";
+import { claimed, holdsAddress } from "./characters.mjs";
 import { sameLook } from "./same-look.mjs";
 import { verifiedDigest, ToolRegistry } from "./tool-registry.mjs";
 import { ToolReturns, currentVersion, later, named, reasonOf } from "./tool-returns.mjs";
@@ -25,6 +25,8 @@ export const handedInRoute = (path) => ROUTE.test(path);
 const DIGEST = /^[0-9a-f]{64}$/;
 const sha256 = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const fail = (status, error) => ({ status, body: { error } });
+// What a version is, beside the one that it says it brings back: the collector looked at the source of both.
+const beside = (one, other) => (!one.source || !other.source ? null : one.source.own !== other.source.own ? "changed" : one.source.kit !== other.source.kit ? "kit" : "same");
 // What the publisher refuses, and is of the tool. Anything else is a fault of the portal.
 const REFUSALS = new Set(["name_in_use", "tool_identity_mismatch", "area_title_conflict", "tool_bundle_collision", "review_digest_mismatch"]);
 class Stop extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
@@ -95,10 +97,12 @@ export class HandedIn {
   /**
    * Who stops having a tool in use with that manifest, and who begins. Its roles say who it is for, and the permission of
    * the panel who of them has it: whoever begins gets the permission, except a role or a person to whom somebody said no.
-   * `who` names exactly this change. It is null if nobody stops nor begins. A withdrawn one (`away`) is nobody's now: whoever
-   * will have it begins. And `has` is who has it with its manifest of now.
+   * `who` names exactly this change. It is null if nobody stops nor begins. A withdrawn one (`away`), or one whose first
+   * publication was cut (`cut`), is nobody's now: whoever will have it begins. And `has` is who has it with its manifest of now.
+   * `asSaid`: one that was cut would go exactly to whoever its own file says, which is what its page says without more.
    */
-  async #change(tool, manifest, tx = this.db) {
+  async #change({ cut = false, ...tool }, manifest, tx = this.db) {
+    const nobodys = tool.away || cut;
     const [before, after] = [tool.live, manifest].map((one) => ({ all: one.publicacion.nivel === "general", roles: this.#roles(one).map((role) => role.id) }));
     const said = new Map((await tx.query("SELECT role, permitido FROM permisos_herramientas_rol WHERE herramienta=$1", [tool.id])).map((row) => [row.role, row.permitido]));
     const grant = after.roles.filter((role) => !before.roles.includes(role) && !said.has(role));
@@ -113,13 +117,15 @@ export class HandedIn {
     const enters = (one, { role }) => one.all || one.roles.includes(role);
     const pick = (roles, persons) => ({ roles: this.permissions.editable.filter(({ id }) => roles(id)).map(({ id, label }) => ({ id, label })),
       people: people.filter((one) => persons(one) && !roles(one.role)).map(({ id, label }) => ({ id, label })) });
-    const stops = tool.away ? { roles: [], people: [] } : pick((role) => had(role) && !will(role), (one) => enters(before, one) && !enters(after, one));
-    const begins = pick((role) => will(role) && (tool.away || !had(role)), (one) => (tool.away || !enters(before, one)) && enters(after, one));
+    const stops = nobodys ? { roles: [], people: [] } : pick((role) => had(role) && !will(role), (one) => enters(before, one) && !enters(after, one));
+    const begins = pick((role) => will(role) && (nobodys || !had(role)), (one) => (nobodys || !enters(before, one)) && enters(after, one));
     const lists = [stops, begins].map(({ roles, people: some }) => [roles, some].map((all) => all.map((one) => one.id)));
-    return { stops, begins, grant, has: pick(had, (one) => enters(before, one)), who: lists.flat(2).length ? sha256([tool.id, manifest.version, lists]) : null };
+    return { stops, begins, grant, has: pick(had, (one) => enters(before, one)), who: cut || lists.flat(2).length ? sha256([tool.id, manifest.version, lists]) : null,
+      asSaid: cut && tool.live.version === manifest.version && !begins.people.length && begins.roles.length === after.roles.length };
   }
-  // A cut between registration and switching the first link leaves a complete, private folder. Only a
-  // committed publication of this repository, with the exact bytes that were registered, can resume.
+  // A cut between registration and switching the first link leaves a complete, private folder, and this only says what is in
+  // it: a committed publication of this repository, with the exact bytes that were registered. Whoever puts it in use is an
+  // accepted request of that same version (publish), never one that asks for something else.
   async #pending(tool, tx) {
     if (!tool.repository || tool.live) return null;
     const rows = await tx.query("SELECT version, digest FROM tool_bundles WHERE tool_id=$1 AND name=$2 AND source_commit IS NOT NULL", [tool.id, tool.name]);
@@ -158,7 +164,7 @@ export class HandedIn {
     const maker = dir ? await readFile(join(dir, "oiksys-modulo.json"), "utf8").then((text) => JSON.parse(text).dueno).catch(() => null) : null, plain = (text) => String(text ?? "").trim().toLowerCase();
     if (!maker) return null;
     const same = sameLook(maker.nombre) === sameLook(owner);
-    return same && plain(maker.correo) === plain(address) ? null : { name: maker.nombre, same_name: same };
+    return same && plain(maker.correo) === plain(address) ? null : { name: claimed(maker.nombre), same_name: same };
   }
 
   // A file for the person's agent. No session, repository address, unpublished source or trial digest
@@ -199,13 +205,14 @@ export class HandedIn {
       // In use with its repository deleted, it is still here to be withdrawn.
       if (repository.gone && !live) continue;
       if (!repository.public && !repository.gone && !repository.archived) {
+        // Who published each one that has been in use, with the commit that they approved.
+        const published = (number) => { const one = mine?.live && !later(number, mine.live.version) && publications.get(mine.id + "/" + repository.versions[number]?.commit); return one && one.version === number ? one : null; };
         row.history = Object.entries(repository.versions).filter(([, entry]) => !entry.refused || entry.refused === "copy_evicted")
           .sort(([a], [b]) => later(a, b) ? -1 : 1).map(([number, entry]) => {
-            const published = mine?.live && !later(number, mine.live.version) && publications.get(mine.id + "/" + entry.commit);
-            const recorded = published && published.version === number;
-            return { version: number, requested: entry.requested ?? null, submitted: entry.submitted ?? null,
-              owner: named(entry.owner), restore: entry.restore ?? null,
-              published: recorded ? { by: named(published.name), at: Number(published.published_at) } : null,
+            const recorded = published(number), restore = entry.restore && later(number, entry.restore) && published(entry.restore) ? entry.restore : null;
+            return { version: number, requested: claimed(entry.requested), submitted: claimed(entry.submitted),
+              owner: claimed(entry.owner), restore, restored: restore && beside(entry, repository.versions[restore]),
+              published: recorded ? { by: named(recorded.name), at: Number(recorded.published_at) } : null,
               recoverable: Boolean(recorded && !entry.moved && repository.name === mine.name) };
           });
       }
@@ -214,13 +221,15 @@ export class HandedIn {
       const reason = repository.gone ? "gone" : repository.public ? "public" : repository.archived ? "archived" : version ? last.refused ?? null : "no_version", bundle = reason ? null : await this.bundle(last.digest);
       if (!bundle) { list.push({ ...row, state: "refused", reason: reason ?? "damaged", published: live }); continue; }
       const { manifest } = bundle, other = tools.some((tool) => tool.name === manifest.nombre && tool !== mine);
-      const about = { title: manifest.titulo, text: manifest.descripcion, owner: bundle.owner, arrived: last.at ?? null, digest: last.digest, open: trialAddress(last.digest),
+      const about = { title: manifest.titulo, text: manifest.descripcion, owner: claimed(bundle.owner), arrived: last.at ?? null, digest: last.digest, open: trialAddress(last.digest),
         reads: manifest.capacidades.map((one) => one.id), everybody: manifest.publicacion.nivel === "general", roles: this.#roles(manifest).map(({ id, label }) => ({ id, label })), published: live };
       const before = mine?.live ?? mine?.pending?.manifest;
       const different = before?.version === version && (mine.away ? mine.live.digest !== last.digest : mine.live ? await this.published.registry.resolve(mine.name, version, last.digest) !== mine.id : mine.pending.digest !== last.digest);
       const clash = other ? "name_in_use" : mine?.away && !mine.live ? "damaged" : mine && mine.name !== manifest.nombre ? "renamed" : different ? "other_version" : !about.roles.length ? "nobody" : null;
       const state = clash ? "refused" : before && later(version, before.version) ? "update" : mine?.away ? "withdrawn" : live ? "published" : "new";
-      if (["update", "withdrawn"].includes(state)) { const { stops, begins, who } = await this.#change({ id: mine.id, away: mine.away, live: before }, manifest); Object.assign(about, { stops, begins, who }); }
+      const cut = Boolean(mine?.pending);
+      if (cut) about.unfinished = before.version;
+      if ((cut && state === "new") || ["update", "withdrawn"].includes(state)) { const { stops, begins, who, asSaid } = await this.#change({ id: mine.id, away: mine.away, cut, live: before }, manifest); Object.assign(about, { stops, begins, who: asSaid ? null : who }); }
       if (state === "update") about.owner_before = await this.#otherMaker(mine, before, bundle);
       // Who would read why it is returned, or what was said when it was.
       if (["new", "update"].includes(state)) Object.assign(about, { reader: await this.returns.reader(bundle.address), returned: returned.get(`${repository.id} ${last.digest}`) ?? null });
@@ -325,32 +334,25 @@ export class HandedIn {
         // One that was withdrawn stays so until the last step: a cut on the way leaves it withdrawn.
         const away = Boolean(mine?.withdrawn_at);
         let live = away ? await this.#kept(mine, tx) : (await this.published.active(name, tx))?.manifest;
-        let previous = live?.version ?? null;
-        if (away && !live) throw new Stop(409, "damaged");
-        if (mine && !live) {
-          const pending = await this.#pending(mine, tx);
-          if (!pending) throw new Stop(409, "damaged");
-          // On an upgrade the pending page might predate checks. Keep its committed grants,
-          // but prepare the verified replacement in the same private folder without exposing it.
-          if (!this.collector.requireRebuild || from.versions[pending.version]?.digest === pending.digest) {
-            await writer({ command: "activate", id: mine.id, name, version: pending.version, digest: pending.digest, previous: null });
-            previous = pending.version;
-          }
-          live = pending.manifest;
-        }
+        const previous = live?.version ?? null;
+        // One that was cut before it was in use is only compared with: this request can still be refused, and then nothing of
+        // it has moved. If it is accepted, what it asked for is what is put in use, and the one before never is.
+        const cut = mine && !away && !live ? await this.#pending(mine, tx) : null;
+        live ??= cut?.manifest;
+        if (mine && !live) throw new Stop(409, "damaged");
         let grant = roles, all = roles, people = [];
         if (live) {
           if (away && live.version === version && live.digest !== digest) throw new Stop(409, "other_version");
           if (!away && live.version === version) {
             if (await registry.resolve(name, version, digest, tx) !== mine.id) throw new Stop(409, "other_version");
-            return { id: mine.id, again: true };
+            if (!cut) return { id: mine.id, again: true };
           }
           if (live.version !== version && !later(version, live.version)) throw new Stop(409, "older_version");
           // A returned delivery can still be published while a new copy based on the earlier release
           // waits for a decision. A new review must combine those changes too.
           if (base && live.version !== version && from.versions[live.version]?.commit !== base) throw new Stop(409, "base_changed");
-          const change = await this.#change({ id: mine.id, away, live }, manifest, tx);
-          if (change.who !== who) throw new Stop(409, "who_changed");
+          const change = await this.#change({ id: mine.id, away, cut: Boolean(cut), live }, manifest, tx);
+          if (change.who !== who && !(change.asSaid && who === null)) throw new Stop(409, "who_changed");
           grant = change.grant;
           [all, people] = ["roles", "people"].map(kind => [change.stops, change.begins].flatMap(one => one[kind].map(each => each.id)));
           all.push(...grant);
@@ -365,18 +367,21 @@ export class HandedIn {
           [uuid, name, version, commit, actor.id, this.now()]);
         const operation = { id: uuid, name, version, digest, previous };
         await writer({ command: "prepare", ...operation });
-        return { ...operation, away };
+        return { ...operation, away, cut: cut?.version ?? null };
       });
       // Only a committed registration can become visible. Another publisher can have finished it meanwhile.
-      const { away, ...operation } = done, again = done.again || !done.back && await this.db.tx(async tx => {
+      const { away, cut, ...operation } = done, again = done.again || !done.back && await this.db.tx(async tx => {
         const registry = new ToolRegistry(tx);
         await registry.lock(tx);
         if (away) await registry.bringBack(tx, done.id);
         if (await registry.resolve(name, version, digest, tx) !== done.id) throw new Stop(409, "tool_identity_mismatch");
-        const live = (await this.published.active(name, tx))?.manifest;
-        if (live?.version === version) return false;
-        if ((live?.version ?? null) !== done.previous) throw new Stop(409, "older_version");
-        await writer({ command: "activate", ...operation });
+        const live = (await this.published.active(name, tx))?.manifest.version ?? null;
+        if (live === version) return true;
+        // The one that was cut can have been finished meanwhile by its own request: it is what this one was compared with.
+        if (live !== done.previous && live !== cut) throw new Stop(409, "older_version");
+        // The first one that is in use. What was cut before it never was, so nobody published it: only its number stays taken.
+        if (live === null) await tx.run("UPDATE tool_bundles SET source_commit=NULL, published_by=NULL, published_at=NULL WHERE tool_id=$1 AND version<>$2", [done.id, version]);
+        await writer({ command: "activate", ...operation, previous: live });
         return false;
       });
       return { status: 200, body: { id: done.id, name, version, again } };

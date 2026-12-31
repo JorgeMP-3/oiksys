@@ -1,7 +1,7 @@
 // OikSys frame v1 · the panels of a tool that has been handed in, in Inicio: for whoever administers, what it is and what they do
 // with it; for whoever made it, why it was returned and the next step (handed-in-home.js).
 import { html, nothing } from "./lib/lit-html.js";
-import { alerts, attribution, forWhom, readsOf } from "./handed-in.js";
+import { alerts, attribution, forWhom, publishLabel, readsOf } from "./handed-in.js";
 import { ask, askEnd, button, closeButton, facts, icon, linkButton, problemLine } from "./work-controls.js";
 import { momentOf } from "./clients-context.js";
 import T from "./es-handed-in.js";
@@ -41,11 +41,11 @@ export function handedView({ handed, timeZone, close }) {
   }
 
   function arrived(row) {
-    const { tool } = row, { busy, problem } = handed.state(tool.digest), said = alerts(tool), reads = readsOf(tool), one = tool.state === "update" ? T.update(tool.version) : T.publish(tool.everybody, tool.roles.map((role) => role.label));
+    const { tool } = row, { busy, problem } = handed.state(tool.digest), said = alerts(tool), reads = readsOf(tool), one = publishLabel(tool);
     front = tool;
     return shell(row, html`
       <p class="ok-panel-text">${tool.text}</p>
-      ${facts([[t.facts.whom, forWhom(tool)], [t.facts.reads, reads.length ? T.things(reads) : t.nothing], [t.facts.owner, `${tool.owner}, ${t.proves}`], [t.facts.version, t.version(tool.version, tool.published?.version)]])}
+      ${facts([[t.facts.whom, forWhom(tool)], [t.facts.reads, reads.length ? T.things(reads) : t.nothing], [t.facts.owner, `${t.owner(tool.owner)}, ${t.proves}`], [t.facts.version, t.version(tool.version, tool.published?.version)]])}
       ${attribution(tool).map(quiet)}
       ${said.map((text) => html`<p class="ok-note">${text}</p>`)}
       <section class="ok-block-of"><h3>${t.try}</h3>${quiet(t.invented(Object.values(T.invented)))}<div class="ok-known-do">

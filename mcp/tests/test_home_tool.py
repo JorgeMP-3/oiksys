@@ -63,6 +63,10 @@ def test_what_is_over_is_told_as_over_and_only_what_waits_as_waiting(home):
     assert answer['prepared'] == [waiting, MOVED, refused]
     for said in ('Nothing waits for this person', 'Only what says `waiting` still waits for their yes', 'do not advise with it', '4 more changes before these'):
         assert said in answer['message'], answer['message']
+    # The person closed the notice, and the day and the hour went with it: it is not the other appointment of that client.
+    made = {'what': 'Apuntar una cita', 'clients': [CLIENT], 'prepared': 'hoy, 11:06', 'by': 'Claude Code', 'by_you': True, 'answer': 'Dijiste que sí. Hoy, 11:06.', 'result': 'Hecho'}
+    told = [('never take for it another one of the same client' in home({'prepared': rows})['message']) for rows in ([made], [MOVED, made], [MOVED], [waiting], [{**made, 'wrote': [{'text': 'Re: El cartel de Reyes'}]}])]
+    assert told == [True, True, False, False, False]
 
 
 def test_what_may_have_left_is_not_to_be_sent_again(home):

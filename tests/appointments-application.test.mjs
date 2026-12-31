@@ -96,21 +96,79 @@ test("the approved move and its receipt survive together or neither does, even a
   db.close();
   db = new DatabaseSync(file);
   app = book(db, options);
-  assert.deepEqual([app.find(visit.id).revision, app.moved(id(2), bea)], [0, false]);
+  assert.deepEqual([app.find(visit.id).revision, app.receipt(id(2), bea)], [0, false]);
   move();
   db.close();
   db = new DatabaseSync(file);
   app = book(db, options);
   move();
-  assert.deepEqual([app.find(visit.id).revision, app.moved(id(2), bea), app.moved(id(2), ana)], [1, true, false]);
+  assert.deepEqual([app.find(visit.id).revision, app.receipt(id(2), bea), app.receipt(id(2), ana)], [1, true, false]);
   app.cancel({ id: visit.id, revision: 1 });
   move();
   assert.equal(app.find(visit.id), null);
-  assert.equal(app.moved(id(2), bea), true);
+  assert.equal(app.receipt(id(2), bea), true);
   clock = new Date(2027, 0, 29);
   app.forget();
-  assert.equal(app.moved(id(2), bea), false);
+  assert.equal(app.receipt(id(2), bea), false);
   db.close();
+});
+
+test("an approved new appointment and its receipt are saved together or neither is, and it does not come back whatever is done with it", async t => {
+  const file = join(await tempDir(t, "appointments-"), "book.db"), options = { retention: 30, day: () => TODAY, now: () => new Date(2026, 11, 28, 8).getTime() }, seen = new Set(["cl_a"]);
+  let db = new DatabaseSync(file), app = book(db, options);
+  const again = () => { db.close(); db = new DatabaseSync(file); app = book(db, options); }, ask = { client: "cl_a", date: TODAY, time: "11:00", reason: "Clase" };
+  const seal = app.prepareMake(ask, seen), make = (part = id(2)) => app.approvedMake(part, bea, "cl_a", seal);
+  assert.deepEqual(seal, { change: { date: TODAY, time: "11:00", reason: "Clase" }, busy: false });
+  db.exec("CREATE TEMP TRIGGER cut BEFORE INSERT ON approved_moves BEGIN SELECT RAISE(ABORT, 'cut'); END");
+  assert.throws(make, /cut/);
+  again();
+  assert.deepEqual([app.find(id(2)), app.receipt(id(2), bea)], [null, false]);
+  make(); again(); make();
+  const { made_by, revision, time, reason } = app.find(id(2));
+  assert.deepEqual([made_by, revision, time, reason, app.receipt(id(2), bea), app.receipt(id(2), ana)], [bea, 0, "11:00", "Clase", true, false]);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM visits").get().n, 1);
+  // Of another part it is another appointment, and nobody has read that they coincide.
+  assert.throws(() => make(id(3)), (error) => error.code === "slot_taken");
+  // Moved, and then cancelled, by hand: the first yes says nothing more of it.
+  app.move({ id: id(2), revision: 0, date: TODAY, time: "17:00" }, ana);
+  make();
+  assert.equal(app.find(id(2)).time, "17:00");
+  app.cancel({ id: id(2), revision: 1 }, ana);
+  make();
+  assert.deepEqual([app.find(id(2)), app.receipt(id(2), bea)], [null, true]);
+  db.close();
+});
+
+test("a time that was already taken is accepted only with the ones that were there: another one stops it, made or moved, and one that leaves does not", () => {
+  const clock = new Date(2026, 11, 28, 8).getTime(), stops = (run) => assert.throws(run, (error) => error.code === "slot_taken"), long = (n) => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
+  const start = () => {
+    const app = book(new DatabaseSync(":memory:"), { retention: 30, day: () => TODAY, now: () => clock }), at = (n, time, client = "cl_b") => app.make({ id: long(n), client, date: TODAY, time, reason: "Clase" }, ana);
+    at(1, "11:00"); at(2, "09:15", "cl_a"); at(3, "12:00");
+    const make = app.prepareMake({ client: "cl_a", date: TODAY, time: "11:00", reason: "Clase" }, new Set(["cl_a"])), move = app.prepareMove({ client: "cl_a", date: TODAY, time: "11:00" });
+    return { app, at, make, move, run: { make: (n, seal = make) => app.approvedMake(long(n), bea, "cl_a", seal), move: (n, seal = move) => app.approvedMove(long(n), bea, "cl_a", seal) } };
+  };
+  for (const what of ["make", "move"]) {
+    let { app, at, run, ...seals } = start();
+    assert.deepEqual([seals[what].busy, seals[what].others], [true, ["00000001"]]);
+    at(4, "11:00"); stops(() => run[what](9));
+    // The one that came leaves again, and then the one that was there too.
+    app.cancel({ id: long(4), revision: 0 }); app.cancel({ id: long(1), revision: 0 }); run[what](9);
+    assert.equal(app.list({ from: TODAY, days: 1, reads: new Set(["cl_a"]), can: { edit: new Set(), arrive: new Set() } }).items.filter(({ time }) => time === "11:00").length, 1);
+    ({ app, at, run, ...seals } = start());
+    app.move({ id: long(3), revision: 0, date: TODAY, time: "11:00" }, ana); stops(() => run[what](9));
+    // One that waited since the version before only knows that it was taken, and goes on as it did.
+    const { others, ...before } = seals[what];
+    run[what](9, before);
+  }
+  // Two yeses of the same person on that time make one, and so does one of each kind.
+  const { run } = start();
+  run.make(10); run.make(10); stops(() => run.make(11)); stops(() => run.move(12));
+  // Two hundred at the same minute fit in what the portal keeps.
+  const { app, at } = start();
+  for (let n = 100; n < 300; n++) at(n, "18:00");
+  const seal = app.prepareMake({ client: "cl_a", date: TODAY, time: "18:00", reason: "ñ".repeat(120) }, new Set());
+  assert.ok(seal.others.length === 200 && JSON.stringify(seal).length < 4096);
+  app.approvedMake(long(400), bea, "cl_a", seal);
 });
 
 test("an appointment that was cancelled does not come back when somebody asks for it again", () => {

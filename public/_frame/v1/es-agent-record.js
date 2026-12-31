@@ -18,6 +18,7 @@ const CHANGES = {
     made: (n) => one(n, "1 está", `${n} están`), left: (n) => one(n, "1 no está", `${n} no están`),
   },
   "appointments.move": { what: () => "Mover una cita", doubt: (clients) => `De una cita de ${clients} no se sabe si se ha movido`, look: "Abrirla" },
+  "appointments.make": { what: () => "Apuntar una cita", doubt: (clients) => `De una cita de ${clients} no se sabe si se ha apuntado`, look: "Abrirla" },
 };
 /** What one person sends to others, through their mail or a program of outside: that a card says that it is only theirs is enough to have these words. The ones of Inicio (es-proposals.js). */
 const sent = (o, what, check) => ({ what: () => `Enviar un${o === "a" ? "a" : ""} ${what}`, prepared: `L${o} preparó tu agente`, check,

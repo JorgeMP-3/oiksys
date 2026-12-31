@@ -28,3 +28,10 @@ export const legible = (text, allowed = "") => text.isWellFormed() && SEEN.test(
 
 /** Whether the name of a person holds an address, that never goes out. Other characters are read as the same sign («＠», «﹫»), and count as it. */
 export const holdsAddress = (name) => name.normalize("NFKC").includes("@");
+// What parts a name from the words around it. With one inside, a name could close its own marks and go on as if it were us.
+const MARKS = /[<>«»≪≫《》]/u;
+/** A name that comes in a file or a delivery, as it can be shown between «»: one line that hides nothing, without an address. If not, null. */
+export const claimed = (name) => {
+  const text = typeof name === "string" ? bare(name).trim() : "";
+  return text.length <= 120 && legible(text) && !MARKS.test(text) && !holdsAddress(text) ? text : null;
+};
