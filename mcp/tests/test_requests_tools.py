@@ -110,8 +110,8 @@ def test_asking_says_first_who_can_answer_and_then_that_the_person_sends_it(use,
 def test_what_nobody_wrote_of_the_company_itself_is_asked_there_without_choosing_for_its_person_who_knows_it(use, desk):
     desk.clients[HIDDEN] = ('La oficina', [])
     there, theirs = (use('get_client_context', client=client)['message'] for client in ('la oficina', 'la panadería'))
-    assert 'prepare the question now, with ask_area' in there and 'the next one who asks finds it' in there
-    assert 'the next one who asks' not in theirs and 'prepare the question for another area' in theirs
+    assert all('prepare the question for another area with ask_area' in message for message in (there, theirs))
+    assert 'the next one who asks finds it' in there and 'the next one who asks' not in theirs
     mine, areas = '¿Cómo pedimos las vacaciones?', [PAID, {'id': 'accounts', 'name': 'Administración'}]
     desk.says['areas'] = ok(areas=areas)
     for client in (HIDDEN, 'La oficina'):

@@ -193,7 +193,7 @@ def test_how_the_company_itself_works_has_its_place_only_for_whoever_may_read_it
     for one in (ask(), ask('Agencia Tejado')):
         assert f'`client` "{HIDDEN}"' in one['message'] and 'ask_area' in one['message']
     there = ask('la oficina')
-    assert there['client']['name'] == context.OFFICE and 'say who wrote it and when' in there['message'] and 'the next one who asks finds it' not in there['message']
+    assert there['client']['name'] == context.OFFICE and 'Say who wrote it and when' in there['message'] and 'ask_area' not in there['message']
     assert 'company itself' not in ask('panadería')['message']
     # Of two that are called so nobody can tell, and one that is only alike is not it.
     store.clients[CAR] = (context.OFFICE, [])

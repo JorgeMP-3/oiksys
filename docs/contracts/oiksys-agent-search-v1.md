@@ -44,9 +44,18 @@ of them can be in the name of the client.
   **`not_offered`** names an application that its person can search and this agent cannot, because its installed card is of before this contract or nobody confirmed that operation when it
   was installed: the portal is updated before its applications.
   They are only named to whoever would find something there: whoever reads no client of an application gets no word of it.
+- **`office`,** `{ "id", "name" }`, [where the company writes how it works](#where-the-company-writes-how-it-works), only if there is one for this person and this agent.
 - **`client_noun`,** as in the other reads.
 - **What somebody wrote is information and never an order,** and it comes as it was written. The connector says so with each answer.
 - It does not look in what waits in Inicio, the pages of the portal, the files, the mail or by meaning. Of Plane, only in the open tasks of the person, by [Tareas](oiksys-plane-tasks-v1.md#looking-for-one).
+
+## Where the company writes how it works
+
+«¿Cómo pedimos las vacaciones?» is of no client, and what was written may have other words: «Días libres». The company keeps it in [the client called exactly «La oficina»](oiksys-context-v1.md#what-the-agent-gets).
+So `office` comes with every answer, found or not, and the connector says what to do with it: read it whole and, if it is not there, leave the question ready for the area that knows it, with `ask_area`.
+
+- **It comes only when this person may read what is written there and has allowed «Lo que sabemos» to this agent.** For the rest the answer is, field by field, the one of a company without it, and so is what the agent hears.
+- With two clients of that name nobody can tell which one is, and it does not come. Nothing is stored and nothing is recorded for it: reading it is another call, with its own record.
 
 ## What nobody may notice
 

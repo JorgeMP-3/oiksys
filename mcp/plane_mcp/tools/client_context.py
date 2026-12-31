@@ -31,9 +31,8 @@ OTHER_AREA = (' If the answer that the person wants is not written here, do not 
 # How the company itself works. It is said only to whoever may read that client, and to the rest nothing says that there is one.
 OFFICE_IS = (' If they ask how something is done in this company itself (its holidays, its keys, who orders what, how it makes an offer) and not about a client, what its people wrote is in «{name}», perhaps in other words. '
              'Read it now with get_client_context and `client` "{id}". If it is not there either, do not stop at that: prepare the question with ask_area and that same `client`, which works there as any other.')
-OFFICE_HERE = ' This is how the company itself works: say who wrote it and when.'
-OFFICE_ASKS = (' If what they ask is not written here, say so and prepare the question now, with ask_area and this same `client`: what is answered stays here, and the next one who asks finds it. '
-               'Without `area`, it tells you which ones can answer. It never sends anything: the person does, in the portal.')
+OFFICE_HERE = (' This is no client: it is how the company itself works. Say who wrote it and when. What is asked about it with this same `client` and is answered stays here, and the next one who asks finds it: '
+               'so if what they want is not written, say that and leave it asked.')
 WAITING = (' Besides, {many} question(s) wait for this person, about this client or another: others asked them, or asked something back about one of theirs. Say so at the end, in one '
            'sentence, and offer to look at them with my_requests.')
 WHOLE_NAME = ' Say the whole name of the client, the one in "client", because the person may mean another.'
@@ -174,9 +173,10 @@ def register(server, bridge):
                 else:
                     known = bool(found.get('line') or found.get('contacts'))
                     result, about = ('texts', INFORMATION) if found['texts'] else ('only_card', ONLY_CARD) if known else ('nothing_written', NOTHING)
-                    office = found['client']['name'] == OFFICE
-                    message = about + (CARD if known else '') + (OFFICE_HERE if office else '') + ((OFFICE_ASKS if office else OTHER_AREA) if asks else '') + ('' if office else WHOLE_NAME)
+                    message = about + (CARD if known else '') + (OTHER_AREA if asks else '') + WHOLE_NAME
                     answer = {'result': result, 'message': message, 'time_zone': installation.TIME_ZONE, **found}
+                    if found['client']['name'] == OFFICE:
+                        answer['message'] += OFFICE_HERE
         except Unreadable:
             raise ToolError(UNREADABLE) from None
         except Over:
