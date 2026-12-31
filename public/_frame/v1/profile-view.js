@@ -219,29 +219,29 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const look = () => profile.readAgents(), wrong = ["allowRead", "stopRead"].includes(problem?.action) ? problemLine(d.readFailed, retry(look)) : problem?.action === "end" ? problemLine(d[problem.kind](problem.title), problem.kind === "unknown" ? retry(look) : nothing) : nothing;
     if (agents.kind === "down") return wrong === nothing ? problemLine(d.down, retry(look)) : wrong;
     const { connected, ended, may, address } = agents, end = (one) => ask({ title: d.ask(one.program), text: d.askText, body: (close) => askEnd(close, button({ label: d.end, variant: "primary", click: () => { close(); profile.endAgent(one); } })) });
-    const reads = (one) => {
-      if (!one.reads) return nothing;
-      const choice = read => {
-        const label = read.allowed ? d.stopRead : d.allowRead;
-        return html`<small><span>${read.purpose}</span>
-          <button type="button" class="ok-btn is-sm" aria-label=${label + " · " + read.purpose}
-            ?disabled=${!!busy} @click=${() => profile.readAccess(one, read)}>${label}</button></small>`;
-      };
-      const off = new Set(one.reads.map(read => read.disabled).filter(Boolean));
-      return html`
-        ${Array.from(off, name => html`<span class="ok-program-off" role="group" aria-label=${d.programOff(name)}>
-          <strong>${d.programOff(name)}</strong>
-          ${one.reads.filter(read => read.disabled === name).map(choice)}
-        </span>`)}
-        ${one.reads.filter(read => !read.disabled).map(choice)}
-        ${one.reads.some(read => read.proposal) ? html`<small>${d.proposalNote}</small>` : nothing}
-        <small>${d.readNote}</small>`;
+    // While it is being kept no button can be pressed, and the one that was loses the focus: it has it again.
+    const press = (one, read) => async ({ currentTarget }) => { await profile.readAccess(one, read); if (currentTarget.isConnected && document.activeElement === document.body) currentTarget.focus({ preventScroll: true }); };
+    /** One permission: what it is for, in the words of its application, whether it is given, and its button. */
+    const permit = (one) => (read) => {
+      const label = read.allowed ? d.stopRead : d.allowRead;
+      return html`<li><span><b>${read.purpose}</b>${read.allowed ? html`<small class=${read.disabled ? nothing : "ok-let-on"}><span>${icon("check")}${d.allowed}</span></small>` : nothing}</span>
+        <button type="button" class="ok-btn ${read.allowed ? "is-quiet" : ""}" aria-label=${label + " · " + read.purpose} ?disabled=${!!busy} @click=${press(one, read)}>${label}</button></li>`;
     };
-    const line = (one) => html`<li data-key=${one.id}><span><b>${one.program}</b><small><span>${mayDo(one, may)}</span></small><small><span>${one.goesTo ? d.from(one.goesTo) : d.device}</span>${one.verified ? nothing : html`<span>${d.unverified}</span>`}</small><small><span>${d.since(when(one.since))}</span><span>${one.used === null ? d.never : d.used(when(one.used))}</span></small>${reads(one)}</span>
-      <button type="button" class="ok-btn" aria-label=${d.endOf(one.program, when(one.since))} ?disabled=${busy === "end"} @click=${() => end(one)}>${d.end}</button></li>`;
+    const permits = (one, title, rows, note) => (rows.length ? html`<div class="ok-let" role="group" aria-label=${title}><h4>${title}</h4>${note ? html`<p class="ok-quiet">${note}</p>` : nothing}<ul class="ok-todos">${rows.map(permit(one))}</ul></div>` : nothing);
+    /** What reads apart from what prepares a change, and first what the company has turned off. Of several agents, only the first one has it unfolded. */
+    const lets = (one, i) => {
+      if (!one.reads) return nothing;
+      const off = [...new Set(one.reads.map((read) => read.disabled).filter(Boolean))], on = one.reads.filter((read) => !read.disabled), given = one.reads.filter((read) => read.allowed).length;
+      const all = html`<div class="ok-lets">${off.map((name) => permits(one, d.programOff(name), one.reads.filter((read) => read.disabled === name)))}
+        ${permits(one, d.toRead, on.filter((read) => !read.proposal), d.stays)}${permits(one, d.toPrepare, on.filter((read) => read.proposal), d.proposalNote)}</div>`;
+      return html`<p><b>${d.given(given, one.reads.length)}</b>${given || i ? nothing : ` ${d.giveOne}`}</p>${i ? html`<details class="ok-more-of"><summary>${d.permits}</summary>${all}</details>` : all}`;
+    };
+    const line = (one, i) => html`<li data-key=${one.id}><span><b>${one.program}</b><small><span>${d.since(when(one.since))}</span><span>${one.used === null ? d.never : d.used(when(one.used))}</span></small><small><span>${one.goesTo ? d.from(one.goesTo) : d.device}</span>${one.verified ? nothing : html`<span>${d.unverified}</span>`}</small></span>
+      <button type="button" class="ok-btn" aria-label=${d.endOf(one.program, when(one.since))} ?disabled=${busy === "end"} @click=${() => end(one)}>${d.end}</button>
+      <p>${mayDo(one, may)}</p>${lets(one, i)}</li>`;
     const first = connected.slice(0, 5), rest = connected.slice(5);
     return html`${wrong}
-      ${connected.length ? block(d.list, html`<ul class="ok-todos is-agents">${repeat(first, (one) => one.id, line)}</ul>${rest.length ? html`<details class="ok-more-of"><summary>${d.more(rest.length)}</summary><ul class="ok-todos is-agents">${repeat(rest, (one) => one.id, line)}</ul></details>` : nothing}${connected.some((one) => !one.verified) ? quiet(d.unverifiedNote) : nothing}`) : nothing}
+      ${connected.length ? block(d.list, html`<ul class="ok-todos is-agents">${repeat(first, (one) => one.id, line)}</ul>${rest.length ? html`<details class="ok-more-of"><summary>${d.more(rest.length)}</summary><ul class="ok-todos is-agents">${repeat(rest, (one) => one.id, (one) => line(one, 1))}</ul></details>` : nothing}${connected.some((one) => one.reads) ? quiet(d.readNote) : nothing}${connected.some((one) => !one.verified) ? quiet(d.unverifiedNote) : nothing}`) : nothing}
       ${!may ? html`<p class="ok-note">${owner && desk ? html`${d.deniedYou} <a href=${desk.href}>${desk.label}</a>.` : asked(d.denied)}</p>` : connected.length ? html`<details class="ok-more-of"><summary>${d.another}</summary>${connectPart(address, problem)}</details>` : block(d.connect, connectPart(address, problem))}
       ${ended.length ? html`<details class="ok-more-of"><summary>${d.ended} <span>${ended.length}</span></summary><ul class="ok-panel-list">${ended.map((one) => html`<li>${one.program} <span class="ok-quiet">${[d.endedBy[one.by] ?? d.endedOther, one.ended !== null && when(one.ended)].filter(Boolean).join(", ")}</span></li>`)}</ul></details>` : nothing}`;
   }
@@ -255,7 +255,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   // Tu agente: the ones connected, how one is connected, what is installed for the role, and the one of WhatsApp.
   function agentPart(state) {
     const { whatsapp, busy } = state, own = about.plugins?.roles[user()?.role] ?? { install: [], pending: [] };
-    return panel({ sign: "agent", title: g.title }, html`<p class="ok-panel-text">${state.agents.kind === "off" ? `${g.about}. ${g.text}` : d.text}</p>
+    return panel({ sign: "agent", title: g.title }, html`${state.agents.connected?.length ? nothing : html`<p class="ok-panel-text">${state.agents.kind === "off" ? `${g.about}. ${g.text}` : d.text}</p>`}
       ${state.agents.kind === "off" ? nothing : doorPart(state)}
       ${wrong(state, ["opt_in", "revoke"], g)}
       ${!whatsapp ? nothing : block(g.whatsapp, html`<ul class="ok-todos"><li><span><b>${g.number(whatsapp.lastFour)}</b><small>${g.reads}</small></span>${button({ label: whatsapp.action === "opt_in" ? g.accept : g.revoke, variant: whatsapp.action === "opt_in" ? "primary" : undefined, disabled: busy === whatsapp.action, click: () => profile.whatsapp(whatsapp) })}</li></ul>`)}

@@ -513,10 +513,10 @@ def test_agent_can_only_leave_a_list_of_changes_for_its_person(client, ask, monk
     assert sent == []
     result = call()['structuredContent']
     assert {key: result[key] for key in ('result', 'subject', 'things', 'clients')} == {key: PREPARED[key] for key in ('result', 'subject', 'things', 'clients')}
-    assert 'NOTHING has been done' in result['message'] and 'Te toca' in result['message'] and '`without`' in result['message']
+    assert 'NOTHING has been done' in result['message'] and '«Inicio»' in result['message'] and '`without`' in result['message']
     for _ in range(4):
         lost = call()
-        assert lost['isError'] and 'Te toca' in lost['content'][0]['text'] and 'ask you again' in lost['content'][0]['text']
+        assert lost['isError'] and '«Inicio»' in lost['content'][0]['text'] and 'ask you again' in lost['content'][0]['text']
     assert sent == [{'person_id': MARTA, 'connection_id': ask.connection, 'agents_generation': FIRST, 'program': 'Claude Code', 'operation': COPY, 'input': COPIES}] * 5
 
 
@@ -555,7 +555,7 @@ def test_moving_an_appointment_waits_for_the_person_and_only_sends_the_slot(clie
     allow(ask.connection, mcp='write')
     arguments = {'operation': operation, 'input': fields}
     result = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']['structuredContent']
-    assert result['subject'] == '10:00 → 12:00' and 'NOT moved' in result['message'] and 'Te toca' in result['message']
+    assert result['subject'] == '10:00 → 12:00' and 'NOT moved' in result['message'] and '«Inicio»' in result['message']
     assert sent == [{**arguments, 'person_id': MARTA, 'connection_id': ask.connection, 'agents_generation': FIRST, 'program': 'Claude Code'}]
 
 
@@ -579,4 +579,4 @@ def test_a_refused_list_says_what_the_person_can_do_and_never_which_client_is_hi
     assert 'already waits' in refused(409, code='already_proposed')
     assert 'in a minute' in refused(429, code='try_later') and 'tomorrow' in refused(429, code='proposal_limit')
     guesses = refused(429, code='too_many_names')
-    assert 'ten minutes' in guesses and 'Do not try other names' in guesses and '«Te toca»' not in guesses
+    assert 'ten minutes' in guesses and 'Do not try other names' in guesses and '«Inicio»' not in guesses

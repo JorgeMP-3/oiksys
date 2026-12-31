@@ -18,7 +18,7 @@ const OUTSIDE = ["Añadir a pantalla de inicio", "Añadir", "Instalar aplicació
 const THEIRS = { "app-plane": ["ejemplo", "Elementos de trabajo"], "app-vault": ["Accediendo a", "Autoalojado"] };
 // Of a page that only comes later: the one where the program of the agent asks for a yes, which the terminal opens; and
 // what the sheet of somebody says once they have been taken out, which tests/departures-page.test.mjs follows.
-const LATER = { agente: ["Conectar", "Desconectar"], baja: ["Falta quitar el acceso", "Marcar hecho", "Bajas pendientes"] };
+const LATER = { agente: ["Conectar", "Desconectar", "Permitir"], baja: ["Falta quitar el acceso", "Marcar hecho", "Bajas pendientes"] };
 
 /** What a person has to find to follow each answer. `s`: { page, go, see, person, also, found, wide, said }: `see` notes
  * the name it finds, and `also` follows another answer that this one goes through, once for each person. `own` opens the
