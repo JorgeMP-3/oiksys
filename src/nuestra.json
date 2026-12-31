@@ -1,0 +1,21 @@
+[
+  {
+    "titulo": "Nora comparte su página",
+    "cambia": "La hizo con su agente, para ella. Elige con quién, y ve qué verá cada uno: la misma página, con los clientes que ya tiene.",
+    "hoy": null,
+    "por_que": "Hoy la página que hace tu agente solo la abres tú. No hay forma de dársela a nadie.",
+    "abre": "nuestra-compartir.html"
+  },
+  {
+    "titulo": "Bea la encuentra, y hace la suya",
+    "cambia": "Sale en Aplicaciones, con quién la hizo y desde cuándo. Bea pide a su agente una distinta a partir de esa. La de Nora no cambia.",
+    "hoy": "~/oiksys/notes/portal-20261230/tonight/face-and-first-day/day-bea-aplicaciones-wide.png",
+    "abre": "nuestra-encontrar.html#la-mia"
+  },
+  {
+    "titulo": "Un mes después, con doscientas",
+    "cambia": "Marta ve cuáles se usan, quién responde de cada una y quién lo hará si esa persona se va. Con un botón apaga la que quiera, para todos.",
+    "hoy": "~/oiksys/notes/portal-20261230/tonight/admin-people/applications-wide.png",
+    "abre": "nuestra-mes.html"
+  }
+]

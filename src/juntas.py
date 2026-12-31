@@ -1,4 +1,4 @@
-"""juntas.html: every drawn screen beside how it is today. The sentences come from the list of each group (clientes, administracion, primer-dia, agentes, equipo, mensajes, ayuda .json); here is said which ones are seen large, in what order, and which are a state of another.
+"""juntas.html: every drawn screen beside how it is today. The sentences come from the list of each group (clientes, administracion, primer-dia, agentes, equipo, mensajes, ayuda, nuestra .json); here is said which ones are seen large, in what order, and which are a state of another.
 python3 juntas.py            the page
 python3 juntas.py lista      what fotos/juntas.sh has to photograph"""
 import json
@@ -9,13 +9,17 @@ import pc
 
 AQUI = pathlib.Path(__file__).resolve().parent
 OUT, PORTAL, HOME = AQUI.parent, AQUI.parent.parent, pathlib.Path.home()
-T = {x["abre"]: x for g in ("clientes", "administracion", "primer-dia", "agentes", "equipo", "mensajes", "ayuda") for x in json.loads((AQUI / f"{g}.json").read_text(encoding="utf-8"))}
+T = {x["abre"]: x for g in ("nuestra", "clientes", "administracion", "primer-dia", "agentes", "equipo", "mensajes", "ayuda") for x in json.loads((AQUI / f"{g}.json").read_text(encoding="utf-8"))}
 CL = "img/pc-light-cliente.png"
 # Decided by the Home chat on 31 December, at 19:20, inside «de forma autónoma, sin depender de mí»: they are built that night as they are drawn, in this order. What is whole at 5:00 goes into the agency at 7:30.
-CUANDO = {"1": ("Lo primero de esta noche", []), "2": ("Personas, después. Lo demás, al final", []), "3": ("Después. El correo de invitación, al final", []),
+CUANDO = {"6": ("Lo siguiente. No se construye hasta que lo veas", []), "1": ("Lo primero de esta noche", []), "2": ("Personas, después. Lo demás, al final", []), "3": ("Después. El correo de invitación, al final", []),
           "4": ("Ya está construido", [("31 dic", "3:45", "En la agencia")]), "5": ("Lo que echaron en falta tres agentes que pasaron un día como Marta, Bea y Nora, y otro que miró todas las páginas seguidas", [])}
 # group, its place in CUANDO, and its screens: (page, its other states, the picture of today when it is not the one of the list)
 G = [
+    ("De mi página a la nuestra", "6", [
+        ("nuestra-compartir.html", [], None),
+        ("nuestra-encontrar.html#la-mia", [], None),
+        ("nuestra-mes.html", [], None)]),
     ("Clientes y Aplicaciones", "1", [
         ("clientes.html", ["clientes.html#q=ines", "clientes.html#nuevo=Mes%C3%B3n%20Migas", "clientes.html#archivados"], None),
         ("oficina.html", ["oficina.html#vacia", "primer-dia.html#b=plotter"], None),
@@ -51,7 +55,8 @@ G = [
         ("oficina.html#pocas", [], None)]),
 ]
 # what exists today and changes place or goes away: his yes covers it, so he reads it beside the screen
-VA = {"oficina.html": "Hoy sale como un cliente, y tres agentes que hacían de empleados nuevos no la habrían buscado ahí. Yo la pondría además en la barra de arriba. Esta noche se construye sin eso, porque la barra la aceptaste con tres palabras.",
+VA = {"nuestra-compartir.html": "<strong>La pregunta para ti:</strong> ¿te parece bien que cada uno comparta con su grupo sin preguntar, y que solo «Toda la agencia» necesite el sí de quien administra? Es lo que te recomiendo.",
+      "oficina.html": "Hoy sale como un cliente, y tres agentes que hacían de empleados nuevos no la habrían buscado ahí. Yo la pondría además en la barra de arriba. Esta noche se construye sin eso, porque la barra la aceptaste con tres palabras.",
       "aplicaciones.html": "«Menú completo» deja de ser una página: lo que tenía está aquí y en el menú de tu cara.",
       "perfil.html": "Se va «Colores», porque el portal lleva siempre los de OikSys, y «Tu menú», porque ya no hay menú lateral. «Qué ve cada puesto» pasa a Administración.",
       "administracion.html#puestos": "«Ajustes» desaparece: lo que tenía está en Puestos y en Agentes."}
@@ -91,7 +96,7 @@ def par(i, g, s, a, otros, h):
 <div class="dos"><figure><figcaption>{"Construida esta noche" if s == "4" else "Hoy"}</figcaption>{antes}</figure><figure><figcaption>Dibujada</figcaption><a href="{a}">{img(slug(a), "Dibujada")}</a></figure></div>{f'<ul class="mas">{mas}</ul>' if mas else ""}</section>'''
 
 
-ENTRA = f"{len(YA)} de estas {N} pantallas ya se usan en la agencia: son las que lo dicen debajo. Las demás siguen en el dibujo, y se construyen hoy." if YA else "Se construye esta noche, tal como está dibujado. Lo que esté entero a las 5:00 lo abres en la agencia desde las 7:30."
+ENTRA = f"{len(YA)} de estas {N} pantallas ya se usan en la agencia: son las que lo dicen debajo. Las tres primeras son lo siguiente, y esperan tu respuesta. Las demás siguen en el dibujo, y se construyen hoy." if YA else "Se construye esta noche, tal como está dibujado. Lo que esté entero a las 5:00 lo abres en la agencia desde las 7:30. Lo primero de la lista es lo siguiente, y espera tu respuesta."
 body = f'''<main class="jt"><div id="todas"><header><div><h1 class="big">Lo que faltaba del portal, dibujado</h1><p>{ENTRA}</p></div><p>Pulsa una y la ves al lado de la de hoy. Con las flechas ← → pasas a otra.<br>Desde ahí se abre y se prueba con el ratón.</p><p class="pide"><strong>¿Algo no te gusta?</strong><br>Dilo en la ficha de Orca o en el chat, y se cambia.</p></header>{mapa}</div>
 {"".join(par(i, *p) for i, p in enumerate(PARES))}<p class="pie">También: <a href="aprendido.html">lo que he copiado de otros</a> y <a href="antes.html">lo de antes</a>.</p></main>
 <script>addEventListener('keydown',e=>{{const d={{ArrowRight:1,ArrowLeft:-1}}[e.key];if(!d||e.altKey||e.ctrlKey||e.metaKey)return;const s=[document.getElementById('todas'),...document.querySelectorAll('.par')],y=scrollY+60;let i=s.findLastIndex(x=>x.offsetTop<=y);i=Math.max(0,Math.min(s.length-1,i+d));e.preventDefault();s[i].scrollIntoView()}})</script>'''
