@@ -109,11 +109,26 @@ console.log(done.summary);
 - `ToolBoundary`, in `src/main.tsx`, stays round the whole tool: if a screen fails, whoever opened it reads «No se ha podido mostrar», with «Reintentar», instead of a blank page. The error is in the console of the browser. It does not replace the states above.
 - The texts go in `src/es.ts` and the title of the tab in `index.html`.
 
+## What the frame lets through
+
+A tool runs in a closed frame, the same here and in OikSys: what works in `pnpm dev` works there. When something stops, the person reads why under the page, and you, in the terminal of `pnpm dev` with what to use instead.
+
+| You want | Do this |
+|---|---|
+| A form | `onSubmit` with `event.preventDefault()`, and `callOwnApi()` to save. Without an `action` |
+| Copy | `navigator.clipboard.writeText(text)`, in the answer to a press. For a table, columns separated by tabs: it is pasted in a spreadsheet as it is |
+| Print, or a PDF | `window.print()`, in the answer to a press. It prints a copy of the page in light. Say how it looks on paper with `@media print` in your CSS |
+| A file to download | Refused. A button that copies the table, or `window.print()` |
+| Remember something | `callOwnApi()`. `localStorage` and `sessionStorage` are lost when the page is closed |
+| Ask or warn | `Dialog` of `@oiksys/ui`. `alert`, `confirm` and `prompt` show nothing |
+| A link to another site, another window | Refused. Write the address as text, with a button that copies it |
+| A map, a video or another page inside | Refused. The same |
+
 ## Rules
 
 `./devkit comprobar` checks all of these, except where it says «review».
 
-1. For data of OikSys, only `readCapability("<id>")`, `useCapability("<id>")` and `capabilityPath("<id>")` to read and `proposeAction("<id>", …)` for actions, with the id written as it is. For the module's own API, `callOwnApi()` or `useOwnApi()`. No `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `postMessage`, and no `/api/…` address written by hand. Inside OikSys the tool runs in an isolated frame without network, so nothing else would work.
+1. For data of OikSys, only `readCapability("<id>")`, `useCapability("<id>")` and `capabilityPath("<id>")` to read and `proposeAction("<id>", …)` for actions, with the id written as it is. For the module's own API, `callOwnApi()` or `useOwnApi()`. No `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `postMessage`, and no `/api/…` address written by hand. The frame has no network, so nothing else would work.
 2. Only the capabilities of the manifest, with exactly their permissions.
 3. Bundle every script, style sheet, font and image locally. Remove `<link>` hints for `dns-prefetch`, `preconnect` and `prerender`. Also remove `<meta http-equiv="X-DNS-Prefetch-Control" content="off">`. The portal sends the header itself and refuses a page with that tag regardless of its value. During review, check for calls such as React's `prefetchDNS` as well. The box blocks them.
 4. Nothing inline in the HTML: no `<script>` without `src`, no `<style>`, no `style=""`. OikSys does not let it run.
@@ -131,7 +146,7 @@ console.log(done.summary);
 | Tests | `pnpm test`: in Node, against the simulator (`startSimulator()`, in `oiksys/testing.mjs`), without a browser |
 | Types | `pnpm typecheck` |
 | By hand | `pnpm dev`, and `/_sim/` to change the person or make something fail |
-| The build | `pnpm build` and `../../devkit simular .` serve it at `/m/<name>/`. Its reads do not work there: outside OikSys a build gets no data. To see data, `pnpm dev` |
+| The build | `pnpm build` and `../../devkit simular .` serve it at `/m/<name>/`, as OikSys would, with the invented data |
 | Everything | `../../devkit comprobar .` before you say that anything is done |
 
 Test people: `ana` sees the four clients and Plane; `bruno`, one client and no Plane; `carla`, none; `invitado` is somebody from a client, and tools answer 403.
@@ -170,7 +185,7 @@ If the person has the MCP of an OikSys connected, use it to **understand** the d
 - To call something that is not in the catalogue: other addresses of OikSys, the MCP or other servers.
 - To read cookies or tokens of the session, or to ask the person for credentials of any kind: passwords, personal tokens, keys or codes.
 - To write in OikSys, Plane, Meta or the mail in another way than a published action, which the person confirms in OikSys.
-- To keep data of clients in the browser. `localStorage` is only for preferences, such as the chosen period or a column.
+- To keep data in the browser: it is lost when the page is closed.
 - To edit `oiksys/`, turn off a check or change a test so that it passes.
 - To publish or deploy a tool, on OikSys or anywhere else. Whoever maintains OikSys does it, after the review ([`publishing.md`](publishing.md)).
 - To look into the internal infrastructure of the company or of OikSys: servers, networks, databases or their settings. A tool does not need it. To explain how it all fits, [`OIKSYS.md`](OIKSYS.md).

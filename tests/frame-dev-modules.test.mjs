@@ -49,14 +49,14 @@ test("the preview answers the reads of /equipo/ with the shape of its API, and s
   for (const name of ["ejemplo", "muestra"]) {
     const [status, html, policy] = await page(`/m/${name}/?herramientas=ok`);
     assert.equal(status, 200, name);
-    assert.match(html, new RegExp(`<iframe data-caja data-src="/m/${name}/index\\.html" sandbox="allow-scripts"`));
+    assert.match(html, new RegExp(`<iframe data-caja data-src="/m/${name}/index\\.html" sandbox="allow-scripts allow-forms"`));
     assert.match(html, /<link rel="stylesheet" href="\/_frame\/v1\/work\.css[^"]*">[\s\S]*<script type="module" src="\/_frame\/v1\/tool\.js[^"]*">/);
     assert.match(html, /<nav class="ok-menu"[^>]*><ul>/, "inside the frame, with the menu of the person");
     assert.ok(policy.includes(`frame-src ${base}/m/${name}/`) && !policy.includes("oiksys.example"), policy);
     const [inside, document, own] = await page(`/m/${name}/index.html`, asFrame);
     assert.equal(inside, 200);
     assert.ok(document.includes('<script src="/herramientas/guarda.js"></script>') && document.includes("/_shell/v1/shell.css"));
-    assert.ok(own.includes("sandbox allow-scripts") && own.includes(`${base}/_shell/v1/`) && !own.includes("oiksys.example"), own);
+    assert.ok(own.includes("sandbox allow-scripts allow-forms") && own.includes(`${base}/_shell/v1/`) && !own.includes("oiksys.example"), own);
     assert.equal((await page(`/m/${name}/index.html`))[0], 404, "the document of the tool does not open on its own");
   }
   // The stand-in has the pieces a tool is made of, with classes the v1 shell really has.

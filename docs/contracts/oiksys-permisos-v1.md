@@ -253,7 +253,7 @@ GET /internal/permisos/v1/personas/<user_id>
   it does not understand what it reads of one that it does know, it throws away the whole answer and denies. The connector
   does this for people and for agents.
 
-- **An application that [keeps personal keys](oiksys-way-out-v1.md) also gets `agents_generation`,** the UUID that changes when the access of this person ends,
+- **An application that [keeps personal keys](oiksys-way-out-v1.md), and [the bot of the company](oiksys-telegram-v1.md), also gets `agents_generation`,** the UUID that changes when the access of this person ends,
   or `null` if nobody has that `<user_id>`. The keys it keeps are good for one generation.
   And `name`, the one that person has in OikSys, or `null` for whoever is not of the team now. No other service gets either.
 

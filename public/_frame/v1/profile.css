@@ -91,3 +91,17 @@
 @container ok-list (min-width: 56.25rem) {
   .ok-row.is-set { grid-template-columns: 1.125rem calc(min(35rem, 0.55 * (100% - 15.875rem)) + 0.75rem) minmax(0, 1fr); }
 }
+
+/* The Telegram of a person (profile-notices.js): how it is, and one thing to do. While a code waits, the code leads. */
+.ok-row.is-set .ok-modes:has(> :nth-child(3)) { grid-template-columns: repeat(3, auto); }
+.ok-telegram-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 0.5rem 0.75rem; min-width: 0; margin-left: auto; overflow-wrap: anywhere; }
+.ok .ok-telegram-now .ok-btn { min-height: 2.75rem; }
+.ok-telegram:has(.ok-telegram-code) { align-items: start; padding-block: 0.75rem; }
+.ok-telegram-now:has(.ok-telegram-code) { flex: 1 0 100%; justify-content: start; padding-left: 1.875rem; }
+.ok-telegram-code { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.ok-telegram-code strong { font: 700 1.75rem/1.2 var(--ok-font-num); letter-spacing: 0.06em; }
+.ok-telegram-code > span { flex: 1 0 100%; color: var(--ok-fg-2); }
+@container ok-list (min-width: 46rem) {
+  .ok-telegram .ok-telegram-now { grid-column: 3 / -1; justify-content: start; margin-left: 0; padding-left: 0; }
+  .ok .ok-telegram-now > .ok-btn { min-height: 2.25rem; }
+}

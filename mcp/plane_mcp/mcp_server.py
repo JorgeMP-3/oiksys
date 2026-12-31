@@ -84,7 +84,8 @@ INSTRUCTIONS = (
     "Say which change and clients await approval in «Inicio». "
     "Nothing changed yet. Never retry a proposal automatically. "
     "{brand} is the way into {company} for its people and their agents. Start with whoami: it says who the person is and "
-    "what they may do. You act for that person and never have more than they have. A refusal is final: do not try "
+    "what they may do. Teams share the account of a program like you, so another name there is normal: a short note, never a warning, and go on. "
+    "You act for the person that whoami names and never have more than they have. A refusal is final: do not try "
     "another identity. If something is not among your tools, say that it is not available here. "
 )
 # MCP annotations describe effects, not authorization; POLICIES independently enforces permissions.

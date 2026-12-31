@@ -302,9 +302,9 @@ def released_digest(state, revision, directory):
 
 
 def only_card(content):
-    """A program with an MCP of its own is only its manifest: what runs is of the release (docs/contracts/oiksys-outside-mcp-v1.md)."""
+    """A program with an MCP of its own, or a bot, is only its manifest: what runs is of the release (docs/contracts/oiksys-outside-mcp-v1.md)."""
     manifest = json.loads(content)
-    return isinstance(manifest, dict) and isinstance(manifest.get("servidor"), dict) and way_out.is_mcp(manifest)
+    return isinstance(manifest, dict) and isinstance(manifest.get("servidor"), dict) and way_out.is_card(manifest)
 
 
 def copy_server(source, target):
@@ -378,6 +378,8 @@ def describe_change(key, op, manifest):
         way_out.package_line(text["mailReply" if op.get("smtp") == 465 else "mailDraft"])
     elif "mcp" in op:
         way_out.package_line(text["mcpSay"].format(program=visible(manifest["servidor"]["mcp"]["programa"])))
+    elif way_out.is_bot(manifest):
+        way_out.package_line(text["botSay"].format(program=visible(manifest["servidor"]["bot"]["programa"])))
     elif op["leaves"]:
         way_out.package_line(text["changeLeaves"].format(program=visible(manifest["servidor"]["salida"]["programa"])))
         for when, title in (("prepare", "changePrepare"), ("do", "changeDo")):
@@ -501,6 +503,9 @@ def additions(previous, manifest):
         # Whoever installs reads all of it again. Each action is still accepted in the portal, by what the program says of it.
         changes.texts.extend(way_out.mcp_lines(manifest))
         kept["servidor"]["mcp"] = previous["servidor"]["mcp"]
+    if way_out.is_bot(previous) and way_out.is_bot(kept) and kept["servidor"]["bot"] != previous["servidor"]["bot"]:
+        changes.texts.extend([*way_out.bot_lines(manifest), *manifest["servidor"]["bot"]["steps"]])
+        kept["servidor"]["bot"] = previous["servidor"]["bot"]
     before = previous["servidor"].get("salida")
     routes = []
     if "salida" in kept["servidor"]:
@@ -1119,7 +1124,8 @@ def configure(state, revision, door=None):
         }
         if "sign_in" in policies[name]:
             networks["out-" + name] = {}
-            services[app] = way_out.configure(state, name, policies[name], app, keys, mcp=True)
+            services[app] = way_out.configure(state, name, policies[name], app, keys,
+                                              card=way_out.program(read(state / "site/modules" / name / MANIFEST)))
             services[app]["environment"]["TZ"] = zone
             continue
         mounts = [f"{package}/server:/server:ro", f"{package}/credential:/run/secrets/service:ro",

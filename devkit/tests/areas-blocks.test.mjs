@@ -119,7 +119,8 @@ test("simulator exposes blocks and synthetic client choices", async t => {
   assert.equal((await fetch(`${sim.url}/__bloques/cliente/resumen?cliente=bad`)).status, 400);
   assert.equal((await fetch(`${sim.url}/__bloques/inicio/resumen`)).status, 404);
   assert.equal((await fetch(`${sim.url}/__bloques/${m.nombre}/cliente/resumen`)).status, 200);
-  assert.match(await (await fetch(`${sim.url}/_sim/blocks.js`)).text(), /allow-scripts/);
+  assert.equal(config.sandbox, "allow-scripts allow-forms", "the frame of a tool");
+  assert.match(await (await fetch(`${sim.url}/_sim/blocks.js`)).text(), /setAttribute\("sandbox", config\.sandbox\)/);
 });
 
 test("area snapshot collision only warns", () => {

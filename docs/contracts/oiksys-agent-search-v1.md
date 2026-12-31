@@ -15,7 +15,7 @@ named, or which client asks for something. The [connector](oiksys-mcp-connect-v1
 | What | With what it is found |
 |---|---|
 | The name of a client | The line of the search |
-| Its line, who to call there and what is known of it | Also «Lo que sabemos», chosen when the agent was connected. Without it, neither what it says nor that it is there |
+| Its line, who to call there and what is known of it | Also «Lo que sabemos», that comes with the connection. An agent that was connected without it gets neither what it says nor that it is there |
 | What is in an application that has a read or more in «Permitir», as Citas | Also any one of those reads. What is found there says the title, that in Citas is the reason |
 | What is in an application that has none, as Campañas | The line of the search |
 

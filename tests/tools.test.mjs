@@ -7,7 +7,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { createIdentitySigner } from '../src/identity/jwt.mjs';
 import { mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { PublishedTools, validateManifest, mayUse, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage } from "../src/tools.mjs";
+import { PublishedTools, validateManifest, mayUse, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, paperCsp, paperPage, toolPageCsp, toolPage } from "../src/tools.mjs";
 import { readRequest, createRelay } from "../public/herramientas/rele.js";
 import { loadToolsConfig } from "../src/config.mjs";
 import { checkBuild } from "../devkit/check/check.mjs";
@@ -366,7 +366,7 @@ test("CSP: the document of the tool, isolated and with no network; the page of t
   assert.equal(d["connect-src"], "'none'");
   assert.equal(d["form-action"], "'none'");
   assert.equal(d["base-uri"], "'none'");
-  assert.equal(d["sandbox"], "allow-scripts", "without allow-same-origin, popups, top-navigation, forms or modals");
+  assert.equal(d["sandbox"], "allow-scripts allow-forms", "without allow-same-origin, popups, top-navigation or modals");
   assert.equal(d["img-src"], `${APP_ORIGIN}/m/resumen/ data:`);
   assert.equal(d["media-src"], `${APP_ORIGIN}/m/resumen/`);
   assert.equal(d["frame-ancestors"], APP_ORIGIN);
@@ -374,12 +374,12 @@ test("CSP: the document of the tool, isolated and with no network; the page of t
   const page = toolPageCsp(CSP, APP_ORIGIN, "resumen");
   assert.equal(page, CSP.replace("frame-src 'none'", `frame-src ${APP_ORIGIN}/m/resumen/`), "the rest, the same as the shell");
   const html = toolPage(validateManifest(toolManifest("resumen", { titulo: "<b>x</b>" })), { v: 1, x: "</script><script>alert(1)</script>" });
-  assert.match(html, /<iframe data-caja data-src="\/m\/resumen\/index.html" sandbox="allow-scripts" /);
+  assert.match(html, /<iframe data-caja data-src="\/m\/resumen\/index.html" sandbox="allow-scripts allow-forms" /);
   assert.doesNotMatch(html, /<b>x<\/b>|<\/script><script>alert/);
 });
 
 test("guard: the first script of the document, behind the doctype or at the start, even if the tool puts one before <head>", () => {
-  const g = '<script src="/herramientas/guarda.js"></script>';
+  const g = '<script src="/herramientas/guarda.js"></script><script src="/herramientas/inside.js"></script>';
   assert.equal(withGuard("<!doctype html><html><head><script src=a.js></script>"), `<!doctype html>${g}<html><head><script src=a.js></script>`);
   assert.equal(withGuard("\uFEFF  <!DOCTYPE html>\n<script src=antes.js></script><head>"), `\uFEFF  <!DOCTYPE html>${g}\n<script src=antes.js></script><head>`);
   assert.equal(withGuard("<script src=antes.js></script><p>sin doctype"), `${g}<script src=antes.js></script><p>sin doctype`);
@@ -516,16 +516,20 @@ test("BFF with the flag: filtered menu, page with the box, document with session
   assert.equal(doc.status, 200);
   assert.equal(doc.headers.get("reporting-endpoints"), 'csp="/api/bff/v1/csp-informes"');
   assert.equal(doc.headers.get("content-security-policy"), toolCsp(PUBLIC_ORIGIN, "resumen"));
-  assert.match(doc.headers.get("content-security-policy"), new RegExp(`script-src ${PUBLIC_ORIGIN}/herramientas/guarda\\.js `));
+  assert.match(doc.headers.get("content-security-policy"), new RegExp(`script-src ${PUBLIC_ORIGIN}/herramientas/guarda\\.js ${PUBLIC_ORIGIN}/herramientas/inside\\.js `));
   assert.equal(doc.headers.get("x-content-type-options"), "nosniff");
   assert.equal(doc.headers.get("cache-control"), "private, no-store");
   assert.equal(doc.headers.get("access-control-allow-origin"), null);
   assert.equal(doc.headers.get("connection-allowlist"), "(response-origin)");
   assert.equal(doc.headers.get("x-dns-prefetch-control"), "off");
-  assert.equal(await doc.text(), '<!doctype html><script src="/herramientas/guarda.js"></script><title>0.1.0</title>', "the guard, before anything else");
+  assert.equal(await doc.text(), '<!doctype html><script src="/herramientas/guarda.js"></script><script src="/herramientas/inside.js"></script><title>0.1.0</title>', "the guard, before anything else");
   for (const headers of [{}, { "sec-fetch-dest": "document", "sec-fetch-site": "same-origin" }, { "sec-fetch-dest": "document", "sec-fetch-site": "none" },
     { "sec-fetch-dest": "iframe", "sec-fetch-site": "cross-site" }, { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-site" }, { "sec-fetch-dest": "embed", "sec-fetch-site": "same-origin" }])
     assert.equal((await request("/m/resumen/index.html", ana, { headers })).status, 404, JSON.stringify(headers));
+  // The sheet that its page is printed on is ours, empty, and for the same people.
+  const sheet = await request("/m/resumen/~paper.html", ana, framed);
+  assert.deepEqual([sheet.status, sheet.headers.get("content-security-policy"), await sheet.text()], [200, paperCsp(PUBLIC_ORIGIN, "resumen"), paperPage]);
+  for (const [who, headers] of [[ana, {}], [bea, framed.headers], [null, framed.headers]]) assert.equal((await request("/m/resumen/~paper.html", who, { headers })).status, 404);
   // A document with a declarative shadow root, even if it is published and asked for from the frame, does not exist.
   for (const [i, html] of SHADOW_ROOTS.entries()) {
     await writeFile(join(root, "resumen", "0.1.0", `sombra${i}.html`), `<!doctype html><body>${html}`);

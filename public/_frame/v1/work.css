@@ -615,6 +615,10 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 .ok-panel:has(.ok-mail-reply) .ok-known-do .ok-btn { min-height: 2.75rem; }
 .ok-mail-reply .ok-field { margin-block-start: 1rem; }
+.ok-message-to { display: flex; align-items: center; gap: 0.625rem; }
+.ok-work .ok-message-to .ok-face { background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); }
+.ok-message-from { margin-block: 1rem 0; font-weight: 700; }
+.ok-message-from + .ok-field, .ok-message-from + .ok-panel-text { margin-block-start: 0; }
 .ok-mail-reply textarea.ok-input { field-sizing: content; min-height: 7rem; width: 100%; max-height: none; }
 .ok-mail-reply .ok-panel-text { white-space: pre-wrap; margin-block-start: 1rem; }
 /* What is about to leave with somebody's name is read at the size of what is read, also in a very wide window. */
@@ -787,7 +791,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-stage > .caja-prueba > .ok-seg > a { display: inline-flex; align-items: center; text-decoration: none; }
 .ok-stage > .caja-prueba > .ok-btn { margin-left: auto; }
 .ok-stage > iframe { flex: 1; width: 100%; border: 0; background: var(--ok-surface); }
-.ok-stage > [data-caja-cerrada] { padding: 3rem var(--ok-gutter); color: var(--ok-fg-3); }
+.ok-stage > [data-caja-cerrada] { padding: 3rem var(--ok-gutter); color: var(--ok-fg); font-size: 1rem; }
 
 /* ── Writing ────────────────────────────────────────────────────────────── */
 .ok-fill { display: grid; gap: 0.875rem; }

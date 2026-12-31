@@ -95,6 +95,7 @@ From the folder of the tool:
 - **Language.** Code, comments, tests and documents are in English. What a person reads on a screen is in Spanish, in files with `es` in their name (`es.mjs`, `es.ts`). What `@oiksys/client` and `oiksys/server` export has English names too. Three things keep Spanish names: the commands, which a person types; the fields of `oiksys-modulo.json` ([`oiksys-modulo.v1`](../docs/contracts/oiksys-modulo-v1.md)); and the messages between the tool and the portal ([`oiksys-caja.v1`](../docs/contracts/oiksys-caja-v1.md)).
 - **Which OikSys it works for** is in `installation.json`: its address and, in `repositories`, the organisation of GitHub where the tools are handed in. Without it, `proponer` uploads nothing and only leaves the file to send. `administrator`, optional, has the `name` and `mail` of who receives it, and `proponer` says them. The one here belongs to an invented company; `OIKSYS_KIT_INSTALLATION` points at another file.
 - **The roles a tool can be for** come from the company's `roles.json`, beside that file or in the folder `OIKSYS_INSTALLATION_DIR` names. Without it, the kit uses the ones of the invented company, `default-roles.json`: `node scripts/roles.mjs` renews that copy.
+- **The frame** a page is tried in is the portal's: `node scripts/frame.mjs` renews `frame/`.
 - **The colours** of the simulator are a copy of the portal's: `node scripts/tokens.mjs` renews it.
 - **After changing** `ui/`, `client/`, `server/`, `base/` or the catalogue, the tools that already exist need `./devkit preparar <folder>` before `comprobar` accepts them.
 - **The tests:** `npm test` here, or `pnpm test kit` at the root of the repository. They need Linux or macOS, Git and pnpm. They create whole tools and check them, and the first time they download their packages.
@@ -105,4 +106,4 @@ The simulator already answers some reads that are not in the team's catalogue ye
 
 ## Licence
 
-The kit and its templates are under Apache 2.0 ([`LICENSE`](LICENSE)). `ui/`, the interface the portal and the tools share, is under AGPL 3.0 ([`ui/LICENSE`](ui/LICENSE)). The templates use it, so a tool that is given to others with that interface, or offered to them over a network, has to follow the AGPL too.
+The kit and its templates are under Apache 2.0 ([`LICENSE`](LICENSE)). `ui/`, the interface the portal and the tools share, and `frame/`, the portal's scripts of the frame, none of which goes in a tool, are under AGPL 3.0 ([`ui/LICENSE`](ui/LICENSE)). The templates use it, so a tool that is given to others with that interface, or offered to them over a network, has to follow the AGPL too.

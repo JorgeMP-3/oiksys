@@ -116,6 +116,13 @@ function outsideMcp(out) {
   }
   check(unique(out.steps, step => plain(step, 280), 6) && out.steps.length, at + ".steps");
 }
+// A bot of the company, that a person links with theirs (oiksys.telegram.v1, section 1). What is asked of it is written in that contract, and not here.
+function companyBot(out) {
+  const at = "servidor.bot";
+  fields(out, at, ["programa", "steps"]);
+  check(plain(out.programa, 60) && !/oiksys|nexo/i.test(out.programa), at + ".programa");
+  check(unique(out.steps, step => plain(step, 280), 6) && out.steps.length, at + ".steps");
+}
 /** How one operation is done: `find` turns the words of a person into a place, and then it is read or written there. */
 function recipe(m, op, fillers) {
   const at = "agent_operations.mcp", reads = op.tipo === "lectura", step = (one, name, required, optional) => {
@@ -182,8 +189,8 @@ function operation(m, op, keys) {
   const key = op.id + "@" + op.version;
   check(!keys.has(key), at + ".id");
   keys.add(key);
-  // A personal change is a reply to one letter in a personal mailbox, or what a person writes in a program with an MCP.
-  check(plain(op.purpose, 160) && op.por_cliente === m.acceso.por_cliente && (op.por_cliente || op.tipo === "lectura" || m.servidor.mcp || key === "mail.reply@1" && m.servidor.correo) && typeof op.datos_personales === "boolean", at);
+  // A personal change is a reply to one letter in a personal mailbox, what a person writes in a program with an MCP, or to somebody of the company by its bot.
+  check(plain(op.purpose, 160) && op.por_cliente === m.acceso.por_cliente && (op.por_cliente || op.tipo === "lectura" || m.servidor.mcp || m.servidor.bot || key === "mail.reply@1" && m.servidor.correo) && typeof op.datos_personales === "boolean", at);
   check(Object.hasOwn(m.acceso.acciones, "leer") && Array.isArray(op.permisos) && op.permisos.length === 1, at + ".permisos");
   return key;
 }
@@ -193,7 +200,8 @@ function agentRead(m, op, keys, endpoint) {
   fields(op, at, ["id", "version", "dueno", "tipo", "purpose", "permisos", "por_cliente", "datos_personales",
     "method", "path", "input", "output", ...m.servidor.mcp ? ["mcp"] : []], ["salida"]);
   const key = operation(m, op, keys);
-  check(op.tipo === "lectura", at);
+  // Nobody reads anything by a bot: what is written to it stays in it.
+  check(op.tipo === "lectura" && !m.servidor.bot, at);
   check(op.permisos[0] === m.nombre + ":leer", at + ".permisos");
   check(op.method === "GET" && endpoint(op.path) && op.path !== m.servidor.salud, at + ".path");
   const says = m.servidor.mcp ? "where" : op.por_cliente ? "client" : "who";
@@ -234,7 +242,7 @@ function agentRead(m, op, keys, endpoint) {
 const INPUTS = { string: ["maxLength"], date: [], person: [], client: ["action"], "project-item": ["action"], list: ["maxItems", "fields"] };
 const whole = (value, most) => Number.isInteger(value) && value >= 1 && value <= most;
 /** Checks what an agent has to say, and gives how many clients or tasks it always names: each one is looked at with the action it says. */
-function actionInput(given, own, at, depth = 0) {
+function actionInput(given, own, at, { bot = false, depth = 0 } = {}) {
   check(object(given) && Object.keys(given).length >= 1 && Object.keys(given).length <= 12 && depth < 3, at);
   let named = 0;
   for (const [name, spec] of Object.entries(given)) {
@@ -246,10 +254,10 @@ function actionInput(given, own, at, depth = 0) {
     if (spec.type === "string") check(whole(spec.maxLength, 2048), at);
     if ("action" in spec) check(["leer", own].includes(spec.action) && spec.optional === undefined, at);
     if (spec.type === "list") check(whole(spec.maxItems, 40), at);
-    // Whoever is named has to reach the client that is named beside them, so there has to be one.
-    if (spec.type === "person") check(spec.optional === undefined && Object.values(given).some(one => object(one) && "action" in one), at);
+    // Whoever is named has to reach the client that is named beside them, so there has to be one. By a bot they are written to, and there is none.
+    if (spec.type === "person") check(spec.optional === undefined && (bot || Object.values(given).some(one => object(one) && "action" in one)), at);
     // What may be missing is no answer to «in which client».
-    const inside = spec.type === "list" ? actionInput(spec.fields, own, at, depth + 1) : "action" in spec ? 1 : 0;
+    const inside = spec.type === "list" ? actionInput(spec.fields, own, at, { bot, depth: depth + 1 }) : "action" in spec ? 1 : 0;
     named += spec.optional ? 0 : inside;
   }
   return named;
@@ -261,7 +269,7 @@ function agentAction(m, op, keys, endpoint) {
   const key = operation(m, op, keys);
   const own = Object.keys(m.acceso.acciones).find(action => action !== "leer" && op.permisos[0] === m.nombre + ":" + action);
   check(own, at + ".permisos");
-  const named = actionInput(op.input, own, at + ".input");
+  const named = actionInput(op.input, own, at + ".input", { bot: Boolean(m.servidor.bot) });
   const paths = [op.prepare, op.do, op.check];
   check(paths.every(path => endpoint(path) && path !== m.servidor.salud) && new Set(paths).size === 3, at + ".prepare");
   // Undoing is not offered yet. It has its place, so that saying yes to it later is only one more value.
@@ -274,6 +282,8 @@ function agentAction(m, op, keys, endpoint) {
       && Object.keys(op.input).length === 2 && words("where", 200) && words("text", 2048), at);
     return recipe(m, op, FILLERS);
   }
+  if (m.servidor.bot) return check(op.datos_personales && op.leaves === true && op.maxItems === 1 && !("salida" in op) && op.shows.includes("text") && op.shows.includes("who")
+    && Object.keys(op.input).length === 2 && op.input.to?.type === "person" && op.input.text?.type === "string" && !op.input.text.optional, at);
   if (key === "mail.reply@1") {
     const field = (name, length) => op.input[name]?.type === "string" && op.input[name].maxLength === length && !op.input[name].optional;
     check(!("smtp" in op) || op.smtp === 465, at + ".smtp");
@@ -346,7 +356,7 @@ export function application(m) {
     // That one is never of the application, but of the page of the key (oiksys.way-out.v1, section 5).
     && url.split("/")[3] !== "_key";
   const server = m.servidor;
-  fields(server, "servidor", ["salud", "protegida", "timeout_s"], ["salida", "correo", "mcp"]);
+  fields(server, "servidor", ["salud", "protegida", "timeout_s"], ["salida", "correo", "mcp", "bot"]);
   check(endpoint(server.salud), "servidor.salud");
   check(endpoint(server.protegida) && server.protegida !== server.salud, "servidor.protegida");
   check(Number.isInteger(server.timeout_s) && server.timeout_s >= 1 && server.timeout_s <= 60, "servidor.timeout_s");
@@ -371,6 +381,11 @@ export function application(m) {
     // The account is of whoever connected it, and of no client.
     check(!("salida" in server) && !("correo" in server) && !m.acceso.por_cliente && actions.includes("leer") && m.interfaz?.menu === true && m.datos_propios === null, "servidor.mcp");
   }
+  if ("bot" in server) {
+    companyBot(server.bot);
+    // It is used from «Mi perfil» and from an agent: it has no page of its own in the menu.
+    check(!["salida", "correo", "mcp"].some(one => one in server) && !m.acceso.por_cliente && actions.includes("leer") && m.interfaz?.menu === false && m.datos_propios === null, "servidor.bot");
+  }
   if ("agent_operations" in m) agentOperations(m, endpoint);
   const ui = m.interfaz;
   fields(ui, "interfaz", ["menu"], ["inicio", "cliente", "busqueda"]);
@@ -379,8 +394,8 @@ export function application(m) {
   if ("cliente" in ui) check(m.acceso.por_cliente && endpoint(ui.cliente), "interfaz.cliente");
   if ("busqueda" in ui) check(unique(ui.busqueda, a => actions.includes(a)), "interfaz.busqueda");
   return { id: m.nombre, label: m.titulo, path, page: ui.menu, perClient: m.acceso.por_cliente,
-    actions, labels, health: server.salud, protected: server.protegida, timeout: server.timeout_s, wayOut: server.salida ?? null, mail: server.correo ?? null, mcp: server.mcp ?? null,
-    program: (server.salida ?? server.correo ?? server.mcp)?.programa ?? null, keyOf: server.correo || server.mcp ? "persona" : server.salida?.clave.de ?? null, manifest: m };
+    actions, labels, health: server.salud, protected: server.protegida, timeout: server.timeout_s, wayOut: server.salida ?? null, mail: server.correo ?? null, mcp: server.mcp ?? null, bot: server.bot ?? null,
+    program: (server.salida ?? server.correo ?? server.mcp ?? server.bot)?.programa ?? null, keyOf: server.correo || server.mcp || server.bot ? "persona" : server.salida?.clave.de ?? null, manifest: m };
 }
 
 function readApplication(dir, name, policy, matrix) {
@@ -401,8 +416,9 @@ function readApplication(dir, name, policy, matrix) {
   check(!matrix.sections.some(s => s.status === "module" && titleKey(s.label) === titleKey(app.label)), "titulo");
   check(!policy.agents || (app.perClient && app.actions.includes("leer")), field + ".agents");
   // It goes out with an address that somebody accepted, or it is not installed. Without anything declared, there is no address to accept.
-  check(app.mcp ? signInNames(policy.sign_in) : !("sign_in" in policy), field + ".sign_in");
-  check(app.mail ? mailAddress(policy.outside) : app.mcp ? mcpAddress(policy.outside) : app.wayOut ? outsideAddress(policy.outside, app.wayOut) : !("outside" in policy), field + ".outside");
+  // Of a bot, the first name is the one that a browser opens, and the second one its own address, that is the only one called.
+  check(app.mcp ? signInNames(policy.sign_in) : app.bot ? signInNames(policy.sign_in) && policy.sign_in.length === 2 && policy.sign_in[1] === policy.outside : !("sign_in" in policy), field + ".sign_in");
+  check(app.mail ? mailAddress(policy.outside) : app.mcp || app.bot ? mcpAddress(policy.outside) : app.wayOut ? outsideAddress(policy.outside, app.wayOut) : !("outside" in policy), field + ".outside");
   if ("private_outside" in policy) {
     check(policy.private_outside === true && app.keyOf === "persona"
       && policy.outside?.startsWith(app.mail ? "imaps://" : "https://"), field + ".private_outside");

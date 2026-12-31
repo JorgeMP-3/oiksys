@@ -65,7 +65,7 @@ One line for each change, that is [a list with one yes](oiksys-proposals-v1.md).
 ## What is only of its person
 
 An operation whose card says `por_cliente: false` is of a person and of no client: [the mail](oiksys-mail-v1.md), and any
-[program of outside](oiksys-outside-mcp-v1.md). `personal` has it, in two lists, for the person whose agent it was:
+[program of outside](oiksys-outside-mcp-v1.md), or a message by [the bot of the company](oiksys-telegram-v1.md). `personal` has it, in two lists, for the person whose agent it was:
 
 - **`asked`:** one line for each day, agent and read. `read` is the identifier with its version, and `purpose`, what the card calls it. It says that the
   agent asked for it, and not that it was given something: when the account was not connected, or there was no such channel, the line is the same.
@@ -75,7 +75,7 @@ An operation whose card says `por_cliente: false` is of a person and of no clien
 **Whoever administers has none of it:** neither a line, nor a number, nor that there is more. In their answer `personal` is not there, not even empty,
 the hour of an agent is the one of what is of a client, and an agent that only did personal things is not among `agents`.
 
-- **Never what was read, nor the words, nor where or for whom.** That is not in the logs, so nobody can be told either.
+- **Never what was read, nor the words, nor where or for whom.** That is not in the logs, so nobody can be told either. The one exception is who a [message by the bot of the company](oiksys-telegram-v1.md#5-a-message-to-somebody-of-the-company) was for: the log has it, and no answer gives it.
 - **It asks for no permission of today:** it already happened, and it is theirs. It stays when the agent is disconnected and when the program is taken away from the person.
   An application that is not installed gives nothing, as in the rest.
 - **With `?client=` both lists are empty.** With `?agent=` they have only that agent.
