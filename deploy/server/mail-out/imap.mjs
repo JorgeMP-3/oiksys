@@ -3,7 +3,7 @@
 // Based on `correo/` of the previous OikSys, of the same owner. How one signs in is in imap-session.mjs.
 import { Failure } from "./failure.mjs";
 import { serverOf, session } from "./imap-session.mjs";
-import { isFrom, lineOf, readable, senderCheck, unpacked } from "./letter.mjs";
+import { isFrom, lineOf, readable, senderCheck, threadOf, unpacked } from "./letter.mjs";
 
 const DAY = 86400_000, FOLDER = "INBOX";
 /** How many envelopes are looked at, how many at a time, and how much of the text of each letter comes. */
@@ -62,15 +62,10 @@ export function imap({ address, receiver = serverOf(address).host, tls, now = Da
           // A letter with the key of this mailbox inside, such as the one that welcomes its owner, is not given to anybody. It is looked for in what came
           // and in each thing that is given, before it is cut: a page writes a key in many ways, and only its text says what is read.
           if (body && !words || has && (has(JSON.stringify([envelope, attachments])) || body && has(body) || [envelope?.subject, from.name, from.address, ...names].some((one) => typeof one === "string" && has(one)))) return { ...letter, secret: true };
-          if (reply && !more.length && from.address === lineOf(from.address, 254)) {
-            // An envelope may have been shortened or repaired. Only accept one unambiguous original From.
-            const headers = one.headers.toString().replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/);
-            const values = name => headers.filter(line => line.toLowerCase().startsWith(name + ":")).map(line => line.slice(name.length + 1).trim());
-            const [author, ...others] = values("from"), [id, ...ids] = values("message-id");
-            if (author && !others.length && (author === from.address || /^[^<>@,]*<[^<>]+>$/.test(author) && author.endsWith("<" + from.address + ">"))
-              && !ids.length && id && id.length <= 254 && /^<[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+>$/.test(id)) {
-              letter.thread = { id, references: values("references").join(" ").split(/\s+/).filter(value => /^<[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+>$/.test(value) && value.length <= 254).slice(-20) };
-            }
+          if (reply && !more.length) {
+            // An envelope may have been shortened or repaired.
+            const thread = threadOf(from.address, one.headers.toString().replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1)]));
+            if (thread) letter.thread = thread;
           }
           return { ...letter, from: { name: lineOf(from.name, 200), address: lineOf(from.address, 254) }, ...senderCheck(more.length ? null : from.address, one.headers, receiver),
             subject: lineOf(envelope?.subject, 300), text: words, attachments, message: envelope?.messageId ?? null, answered: one.flags?.has("\\Answered") === true };
