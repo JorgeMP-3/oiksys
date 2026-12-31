@@ -21,7 +21,8 @@ NOTHING_YET = 'The person has not allowed you to use any application yet.'
 NOT_ALLOWED = (' What is in not_allowed, and says `allowed` false in the other two lists, exists here, but the person has not allowed you to use it yet. If it is what they ask for, never say that it does not exist, '
                'nor that it is not available, and prepare nothing: tell them its name, exactly as it is, and that they allow it in «Mi perfil», «Tu agente», '
                f'at {PROFILE}. If more than one is missing, say too that the button beside «Leer», or beside «Preparar cambios», allows at once all that is missing in that list. '
-               'Reading their mail is never in it: that one has its own «Permitir». Once they say that they did, call list_app_reads again.')
+               'Reading their mail is never in it: that one has its own «Permitir». Once they say that they did, call list_app_reads again. '
+               'If it is not what they ask for, do not mention it: what waits for them is in my_home, and their mail is no part of that.')
 # Codex reads an answer with a program of its own, that looks among the operations and the changes for what it needs and shows it nothing else: neither the
 # message nor another list. So what is off is there too, and its own name says it. Without it Codex told a person that their account had no permission.
 def off(row):
@@ -136,7 +137,11 @@ ACCOUNT = {
     'reconnect': 'Their account of that program was disconnected. They connect it again in its page, in the portal.',
     'not_ready': 'That program is not ready for anybody yet. Whoever administers finishes it in its page, in the portal.',
     # Somebody of the company, by its bot (docs/contracts/oiksys-telegram-v1.md, section 5).
-    'not_linked': 'It cannot be sent, and nobody can tell you why: nobody of the company has that name, more than one fits it, or they have not linked their Telegram or have blocked the bot. Say all of that to the person, without guessing which. Whoever it is links theirs in «Mi perfil», in the portal. Ask for the whole name only if they gave part of it. Do not try other names.',
+    # In no page does anybody see whether a colleague has linked theirs, so nobody is told it here either. What they do need is a way that works.
+    'not_linked': 'It cannot be sent by Telegram, and nobody can tell you why. Say only that, in one sentence: no list of reasons, and never that this person has not linked theirs or does not work here, because you do not know it. '
+                  'Never ask for a name that the person or you have already written. If you have read in OikSys the whole name of whom they mean, prepare it once more with that one, and with no other. Only if nobody has said it, ask for the whole name, or of which client they are. '
+                  'And offer in that same answer what does work: with ask_area their words wait as a question about a client in the «Inicio» of the people of the area that can answer it. Offer it with those words already written, also what they only wanted to tell, '
+                  'say which client you understand, and that whoever is in that area reads it. Prepare it when they say yes.',
     'sender_name': 'The message would not say who it is from: somebody else of the company has the same name as the person who asks, or one that looks the same. Whoever administers corrects it.',
     'action_closed': 'What this needs is closed for everybody in that program: it is not turned on, or the program has changed it. Whoever administers looks at it in «Programas para agentes».',
     'try_later': 'That program could not be looked at now. They can ask again in a few minutes. Do not retry automatically.',
