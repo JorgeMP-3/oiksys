@@ -1,16 +1,21 @@
-// Tareas in the browser: the open tasks of this person, or the one that was opened. The names of the clients come from the
-// portal, for the ones this person sees there; the server of this application only has their identifiers.
+// Tareas in the browser: the open tasks of this person, or the one that was opened. What they can begin first leads, as large as the
+// window lets it, with its day as the leaf of a calendar: a task has no picture. The names and logos of the clients and the faces of
+// the people come from the portal, for the ones this person sees there; the server of this application only has their identifiers.
+import { face, logo } from "/_frame/v1/faces.js";
+import { render } from "/_frame/v1/lib/lit-html.js";
 import { ask } from "/_frame/v1/session.js";
 import { finishPiece, openPiece } from "/tareas/piece.js";
 import t from "/tareas/es.mjs";
 
 const API = "/api/tareas/v1/", KEY = "/tareas/_key/", host = document.querySelector(".tar"), EVERY = 60_000;
 // The gateway waits twelve seconds for the application.
-const LATE = 15_000;
+const LATE = 15_000, NAMES = 3000;
 // Inicio also opens this page from the rows that are not a task («aviso.…»): those lead to the list.
 const asked = new URLSearchParams(location.search).get("item");
 let item = /^[0-9a-f-]{36}\.[0-9a-f-]{36}$/.test(asked ?? "") ? asked : null;
 let shown = "", turn = 0;
+// Each client as the portal draws it, by its identifier.
+let looks = new Map();
 // While somebody is writing a new one, nothing is read again under it.
 let writing = false;
 
@@ -24,11 +29,11 @@ function el(tag, attributes = {}, ...children) {
   return node;
 }
 /** `again`: whether what does not come is asked for once more. A machine that is busy answers the second time, and nobody has to press anything. */
-async function read(path, again = true) {
-  let response = await ask(path).catch((error) => { if (!again) throw error; });
-  if (again && (!response || response.status >= 500)) { await new Promise((go) => setTimeout(go, 1000)); return read(path, false); }
+async function read(path, again = true, more = {}) {
+  let response = await ask(path, more).catch((error) => { if (!again) throw error; });
+  if (again && (!response || response.status >= 500)) { await new Promise((go) => setTimeout(go, 1000)); return read(path, false, more); }
   // The pass of the portal may have run out on its way, and the next one is new. If it is the session, `ask` stops the page by itself.
-  if (response.status === 401) response = await ask(path);
+  if (response.status === 401) response = await ask(path, more);
   if (!response.ok) throw Object.assign(Error(), { status: response.status, code: await codeOf(response) });
   return response.json();
 }
@@ -48,22 +53,44 @@ async function send(body) {
 const dueOf = ({ due }, today) => (!due ? t.noDue : due === today ? t.dueToday : (due < today ? t.late : t.due)(t.day(due, today)));
 const joined = (clients, names) => new Intl.ListFormat("es", { type: "conjunction" }).format(new Set(clients.map((id) => names.get(id) ?? t.hidden)));
 const head = (...body) => host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...body.filter((one) => one != null));
+/** A piece of the frame, which writes it with a template. */
+const drawn = (template) => { const place = document.createDocumentFragment(); render(template, place); return place; };
+/** The page up to its edges: what leads, on the ground of the brand, and what follows beside it, if there is anything. */
+const page = (lead, rest = null) => head(el("div", { class: "tar-page", "data-alone": !rest }, el("section", { class: "tar-lead" }, el("div", { class: "tar-in" }, ...lead.filter((one) => one != null))), rest ? el("section", { class: "tar-rest" }, ...rest.filter((one) => one != null)) : null));
+/** The day of a task as the leaf of a calendar. It is only to be seen: the sentence beside it says the same in words. */
+function leaf(due, today) {
+  if (!due) return el("span", { class: "tar-leaf", "data-none": true, "aria-hidden": "true" }, el("strong", {}, "—"));
+  const on = new Date(due + "T12:00:00Z"), say = (options) => on.toLocaleDateString("es-ES", { timeZone: "UTC", ...options });
+  return el("span", { class: "tar-leaf", "data-late": due < today, "aria-hidden": "true" }, el("b", {}, say({ month: "short" })), el("strong", {}, String(on.getUTCDate())), el("i", {}, say({ weekday: "long" })));
+}
+const clientOf = (id, names) => (names.has(id) ? el("span", { class: "tar-client" }, el("span", {}, names.get(id)), drawn(logo(looks.get(id) ?? { name: names.get(id) }, "s"))) : null);
+const dueLine = (one, today) => el(one.due ? "time" : "span", { datetime: one.due, class: "tar-due" + (one.due && one.due < today ? " is-late" : "") }, dueOf(one, today));
 const alert = (text, look = "is-warn", ...more) => el("p", { class: `ok-alert ${look}`.trim(), role: "status" }, text, ...more);
-const state = ({ title, text, go }) => el("div", { class: "ok-state" }, el("b", {}, title), el("p", {}, text), go ? el("a", { class: "ok-btn is-primary", href: KEY }, go) : null);
+const state = ({ title, text, go }) => el("div", { class: "tar-first" }, el("h2", { class: "tar-say" }, title), el("p", { class: "tar-more" }, text), go ? el("div", { class: "tar-do" }, el("a", { class: "ok-btn is-primary", href: KEY }, go)) : null);
+/** One task, large or in the list: the same things, and the whole of it is the link. Its day and its logo go after the words, for whoever has them read aloud. */
+function task(one, { names, today, tag = "b" }) {
+  return el("a", { class: "tar-task", href: "?item=" + encodeURIComponent(one.id) }, el(tag, { class: tag === "b" ? "tar-name" : "tar-name tar-say" }, one.title),
+    one.ready ? el("small", { class: "is-ready" }, t.readyShort(one.ready, today)) : one.waits ? el("small", {}, t.waits(one.waits)) : one.left ? el("small", {}, t.left(one.left)) : null,
+    dueLine(one, today), el("small", { class: "tar-how" }, clientOf(one.client, names), el("span", {}, [one.state, one.priority === "none" ? "" : t.priority[one.priority]].filter(Boolean).join(" · "))), leaf(one.due, today));
+}
 
 function drawList({ list, names }, ...notes) {
-  if (list.waiting) return head(state(t.waiting[list.waiting]));
-  if (list.state !== "connected") return head(...notes, state(t.states[list.state]));
-  const row = (one) => el("li", {}, el("a", { href: "?item=" + encodeURIComponent(one.id) }, el("b", {}, one.title), el(one.due ? "time" : "span", { datetime: one.due, class: one.due && one.due < list.today ? "is-late" : null }, dueOf(one, list.today)),
-    one.ready ? el("small", { class: "is-ready" }, t.readyShort(one.ready, list.today)) : one.waits ? el("small", {}, t.waits(one.waits)) : one.left ? el("small", {}, t.left(one.left)) : null,
-    el("small", {}, [names.get(one.client), one.state, one.priority === "none" ? "" : t.priority[one.priority]].filter(Boolean).join(" · "))));
+  if (list.waiting) return page([state(t.waiting[list.waiting])]);
+  if (list.state !== "connected") return page([...notes, state(t.states[list.state])]);
+  // What was left half way asks for a decision, and leads. If not, the first one that does not wait for anybody.
+  const [half, ...halves] = list.unfinished, { items, today } = list, first = half ? null : items.find((one) => !one.waits && !one.left) ?? items[0], rest = items.filter((one) => one !== first), show = { names, today };
   // «There are none» is only said when everything was read.
   const whole = !list.unread.length && !list.outside.length;
-  const half = (one) => el("div", { class: "ok-alert is-warn tar-half", role: "status" }, el("p", {}, t.piece.half(one.title, one.made, one.of), " ", t.piece.halfAbout), button(t.piece.go, () => goOn(one)), button(t.piece.leave, () => goOn(one, true)));
-  head(...notes, list.readOnly ? alert(t.readOnly) : null, ...list.unfinished.map(half), list.creates ? el("p", { class: "tar-new" }, button(t.piece.start, () => write(), "is-primary")) : null, list.renew ? alert(t.renew(list.renew, list.today) + " ", "", el("a", { class: "ok-link", href: KEY }, t.renewDo)) : null,
-    list.unread.length ? alert(t.missing(joined(list.unread, names))) : null, list.outside.length ? alert(t.outside(joined(list.outside, names))) : null, list.unlinked.length ? alert(t.unlinked(list.unlinked.length), "") : null,
-    list.items.length ? el("p", {}, t.count(list.items.length)) : whole ? el("p", {}, t.none) : null, list.items.length ? el("ul", { class: "tar-list" }, ...list.items.map(row)) : null,
-    el("p", { class: "tar-foot" }, el("a", { class: "ok-link", href: KEY }, t.connection)));
+  const decide = (one) => el("div", { class: "tar-do" }, button(t.piece.go, () => goOn(one), "is-primary"), button(t.piece.leave, () => goOn(one, true)));
+  const foot = el("div", { class: "tar-foot" }, list.unlinked.length ? el("p", {}, t.unlinked(list.unlinked.length)) : null, el("p", {}, el("a", { class: "ok-link", href: KEY }, t.connection)));
+  const lead = [el("div", { class: "tar-top" }, items.length ? el("p", {}, t.count(items.length)) : null, list.creates ? button(t.piece.start, () => write(), "is-primary") : null),
+    ...notes, list.readOnly ? alert(t.readOnly) : null, list.unread.length ? alert(t.missing(joined(list.unread, names))) : null, list.outside.length ? alert(t.outside(joined(list.outside, names))) : null,
+    list.renew ? alert(t.renew(list.renew, today) + " ", "", el("a", { class: "ok-link", href: KEY }, t.renewDo)) : null,
+    half ? el("div", { class: "tar-first" }, el("h2", { class: "tar-say" }, t.piece.half(half.title, half.made, half.of)), el("p", { class: "tar-more" }, t.piece.halfAbout), decide(half))
+      : first ? el("div", { class: "tar-first" }, task(first, { ...show, tag: "h2" })) : whole ? el("div", { class: "tar-first" }, el("h2", { class: "tar-say" }, t.none)) : null];
+  const others = [...halves.map((one) => el("div", { class: "tar-half" }, el("p", {}, t.piece.half(one.title, one.made, one.of), " ", t.piece.halfAbout), decide(one))),
+    rest.length ? el("h2", {}, half ? t.count(items.length) : t.after) : null, rest.length ? el("ul", { class: "tar-list" }, ...rest.map((one) => el("li", {}, task(one, show)))) : null].filter(Boolean);
+  return others.length ? page(lead, [...others, foot]) : page([...lead, foot]);
 }
 const button = (text, onclick, look = "", more = {}) => el("button", { type: "button", class: `ok-btn ${look}`.trim(), onclick, ...more }, text);
 /** Writes a new piece, or a copy of `from`. */
@@ -81,8 +108,8 @@ function arrived(said, title, names) {
 }
 async function goOn(one, leave = false) {
   writing = true;
-  const say = el("p", { role: "status" }, t.piece.working(one.made, one.of));
-  head(say);
+  const say = el("p", { class: "tar-say", role: "status" }, t.piece.working(one.made, one.of));
+  page([say]);
   const said = await finishPiece({ read, body: { id: one.id, ...(leave ? { leave } : {}) }, say: (made, of, busy) => { say.textContent = t.piece.working(made, of) + (busy ? " " + t.piece.busy : ""); } });
   if (said.item && !leave) return arrived({ ...said, client: one.client }, one.title, await clientNames());
   writing = false;
@@ -94,7 +121,9 @@ function handOver(one) {
   const body = el("form", { id: "tar-hand", class: "ok-dialog-b", onsubmit: submit }), go = el("button", { type: "submit", form: "tar-hand", class: "ok-btn is-primary", disabled: true }, t.hand.send), leave = button(t.hand.cancel, () => box.close());
   const box = el("dialog", { class: "ok-dialog tar-dialog", "aria-label": t.hand.start, onclose: () => box.remove(), oncancel: (event) => { if (sending) event.preventDefault(); } },
     el("div", { class: "ok-dialog-h" }, el("h2", { class: "ok-h2", tabindex: "-1", autofocus: true }, t.hand.title(one.title))), body, el("div", { class: "ok-dialog-f" }, leave, go));
-  const who = el("select", { required: true, name: "to" }), say = (...what) => { body.replaceChildren(...what); };
+  // The face of whoever is chosen, beside their name. Handing it over does not wait for it.
+  const look = el("span", { class: "tar-face" }), faces = new Map(), seen = () => look.replaceChildren(...(who.value ? [drawn(face(faces.get(who.value) ?? { name: who.selectedOptions[0].textContent }, "l"))] : []));
+  const who = el("select", { required: true, name: "to", onchange: seen }), say = (...what) => { body.replaceChildren(...what); };
   async function offer(...before) {
     go.disabled = true;
     say(...before, el("p", { role: "status" }, t.hand.loading));
@@ -102,7 +131,9 @@ function handOver(one) {
       const { people } = await read(API + "personas?item=" + encodeURIComponent(one.id));
       who.replaceChildren(el("option", { value: "" }, t.hand.pick), ...people.map(({ id, name }) => el("option", { value: id }, name)));
       go.disabled = !people.length;
-      say(...before, ...(people.length ? [el("label", { class: "ok-field" }, el("span", { class: "ok-field-label" }, t.hand.who), el("div", { class: "ok-select" }, who)), el("p", {}, t.hand.about)] : [el("p", {}, t.hand.nobody)]));
+      seen();
+      if (people.length) read("/api/bff/v1/people?ids=" + people.slice(0, 60).map(({ id }) => id).join(), false, { signal: AbortSignal.timeout(NAMES) }).then(({ people: known }) => { for (const person of known) faces.set(person.id, person); seen(); }).catch(() => { /* the initials stay */ });
+      say(...before, ...(people.length ? [el("label", { class: "ok-field" }, el("span", { class: "ok-field-label" }, t.hand.who), el("span", { class: "tar-who" }, look, el("span", { class: "ok-select" }, who))), el("p", {}, t.hand.about)] : [el("p", {}, t.hand.nobody)]));
     } catch (error) { say(error.status === 403 || error.code === "no_key" ? alert(t.hand.not[error.code] ?? t.hand.not.forbidden) : el("div", { role: "alert" }, el("p", {}, t.hand.unread), button(t.retry, () => offer()))); }
   }
   async function submit(event) {
@@ -128,15 +159,15 @@ function handOver(one) {
   offer();
 }
 function drawOne({ one, names }, ...notes) {
-  const field = (name, value) => [el("dt", {}, name), el("dd", {}, value)];
-  head(...notes, el("article", { class: "tar-one" }, el("a", { class: "ok-link", href: "/tareas/" }, t.all), el("h2", {}, one.title), one.open ? null : alert(t.closed, ""),
-    el("dl", {}, ...(names.has(one.client) ? field(t.fields.client, names.get(one.client)) : []), ...field(t.fields.due, dueOf(one, one.today)), ...field(t.fields.state, one.state), ...field(t.fields.priority, t.priority[one.priority] ?? one.priority),
-      ...(one.origin ? field(t.piece.from, el("a", { class: "ok-link", href: one.origin.url, rel: "noopener noreferrer" }, t.piece.fromWhere(one.origin.title, names.get(one.origin.client)))) : [])),
-    el("a", { class: "ok-btn is-primary", href: one.url, rel: "noopener noreferrer" }, t.open), el("p", {}, t.openAbout),
-    one.hand ? one.shared ? el("p", {}, t.hand.shared) : button(t.hand.start, () => handOver(one)) : null, one.copies ? button(t.piece.copy, () => write(one)) : null));
+  const field = (name, value) => el("div", {}, el("dt", {}, name), el("dd", {}, value));
+  page([el("div", { class: "tar-top" }, el("a", { class: "ok-link", href: "/tareas/" }, t.all)), ...notes, el("article", { class: "tar-one tar-first" }, el("h2", { class: "tar-say" }, one.title), one.open ? null : alert(t.closed, ""),
+    el("dl", {}, ...[...(names.has(one.client) ? [field(t.fields.client, clientOf(one.client, names))] : []), field(t.fields.due, dueLine(one, one.today)), field(t.fields.state, one.state), field(t.fields.priority, t.priority[one.priority] ?? one.priority),
+      ...(one.origin ? [field(t.piece.from, el("a", { class: "ok-link", href: one.origin.url, rel: "noopener noreferrer" }, t.piece.fromWhere(one.origin.title, names.get(one.origin.client))))] : [])]),
+    el("div", { class: "tar-do" }, el("a", { class: "ok-btn is-primary", href: one.url, rel: "noopener noreferrer" }, t.open), one.hand && !one.shared ? button(t.hand.start, () => handOver(one)) : null, one.copies ? button(t.piece.copy, () => write(one)) : null),
+    el("p", { class: "tar-more" }, t.openAbout), one.hand && one.shared ? el("p", { class: "tar-more" }, t.hand.shared) : null, leaf(one.due, one.today))]);
 }
 
-const clientNames = () => read("/api/bff/v1/my-clients").then(({ clients }) => new Map(clients.map(({ id, name }) => [id, name])), () => new Map());
+const clientNames = () => read("/api/bff/v1/my-clients").then(({ clients }) => { looks = new Map(clients.map((one) => [one.id, one])); return new Map(clients.map(({ id, name }) => [id, name])); }, () => new Map());
 /** What the page shows now: one task or, if it is no longer there or there is no key, the list, which says why. */
 async function look() {
   const names = clientNames();
@@ -160,17 +191,18 @@ async function load(quiet = false, note = null) {
     // Refused is not a failure: what is there is no longer theirs to see. The portal says why, when the page is opened again.
     if (quiet && shown && error.status >= 400 && error.status < 500 && error.status !== 429) {
       host.setAttribute("aria-busy", "true");
-      host.replaceChildren(el("p", { class: "ok-loading", role: "status" }, t.loading));
+      loading();
       return location.reload();
     }
     if (quiet && shown) { if (!host.querySelector("[data-old]")) host.querySelector(".ok-ph")?.after(el("p", { class: "ok-alert is-warn", role: "status", "data-old": true }, t.old)); shown = "old"; return; }
-    host.replaceChildren(...[note].filter(Boolean), el("div", { class: "ok-state", role: "alert" }, el("p", {}, t.unread), el("button", { type: "button", class: "ok-btn", onclick: () => load() }, t.retry)));
+    page([note, el("div", { class: "tar-first", role: "alert" }, el("h2", { class: "tar-say" }, t.unread), el("div", { class: "tar-do" }, button(t.retry, () => load(), "is-primary")))]);
   }
   host.removeAttribute("aria-busy");
 }
+function loading() { page([el("p", { class: "ok-loading", role: "status" }, t.loading)]); }
 const again = () => { if (!writing && !document.hidden && !document.querySelector("dialog[open]") && !host.hasAttribute("aria-busy")) load(Boolean(shown)); };
 
-host.append(el("p", { class: "ok-loading", role: "status" }, t.loading));
+loading();
 load();
 document.addEventListener("visibilitychange", again);
 for (const back of ["pageshow", "online"]) addEventListener(back, (event) => { if (back !== "pageshow" || event.persisted) again(); });

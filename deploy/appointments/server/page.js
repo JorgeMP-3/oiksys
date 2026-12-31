@@ -38,7 +38,7 @@ const outcome = ({ date, time, revision }, saved = false) => (found) => {
   return !saved && found.revision === revision ? t.unmoved(when(found)) : changed(found);
 };
 const LATE = 10_000, AGAIN = 1000, EVERY = 60_000, NAMES = 3000, MANY = 60;
-// The second of two quick presses is not for the «Deshacer» that has come under it.
+// The second of two quick presses is not for the «Deshacer» that has come under it, nor takes the focus away from it.
 const CALM = 600;
 // The hours of a day, when nobody comes before or after them: the same ones as in Inicio.
 const FROM = 9, TO = 20;
@@ -209,7 +209,7 @@ const drawn = (template) => { const place = document.createDocumentFragment(); r
 function acts(visit) {
   // Two of the same client, also at the same hour, are told apart by whoever only hears the buttons.
   const of = `${names.get(visit.client) ?? t.hidden}, ${visit.time}, ${written(visit.date)}, ${visit.reason}`, may = (what) => visit.can.includes(what), state = going.get(visit.id);
-  if (state) return el("div", { class: "cit-do", "data-going": true }, el("span", { role: "status" }, state === "held" ? t.going(written(visit.date, {})) : t.cancelling),
+  if (state) return el("div", { class: "cit-do", "data-going": true, onmousedown: (event) => { if (Date.now() < calm) event.preventDefault(); } }, el("span", { role: "status" }, state === "held" ? t.going(written(visit.date, {})) : t.cancelling),
     state === "held" ? button(t.undo, uncancel, "is-sm", { "data-cancel": true, "aria-label": `${t.undo}: ${of}` }) : null);
   return el("div", { class: "cit-do" }, visit.arrived ? el("span", { class: "ok-badge is-good" }, t.arrived) : null,
     may("llegada") ? button(visit.arrived ? t.undo : t.arrived, () => arrive(visit), visit.arrived ? "is-sm is-quiet" : "is-sm", { "aria-label": `${visit.arrived ? t.undo : t.arrived}: ${of}` }) : null,
