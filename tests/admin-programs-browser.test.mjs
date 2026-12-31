@@ -1,0 +1,47 @@
+// «Programas para agentes», with the real portal and the real way out of an invented program: whoever administers sees that an action has changed, reads
+// before and now, and only then does it go through again. What the program writes is never markup, nor passes for words of OikSys.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { companyWithChat, talking } from "../test-support/company-with-chat.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+
+const start = await companyWithChat({ after });
+for (const { name, launch, context } of browsers().filter((one) => one.name.startsWith("chromium"))) {
+  test("an action that changed is read and accepted, or left closed, on " + name, { skip: !launch, timeout: 100_000 }, async (t) => {
+    const { address, chat, mine, prepare, read, actions, permit, owner } = await talking(t, start), browser = await launch(), why = async () => (await prepare(mine, "Obrador Lumbre", "Hola " + Math.random())).body.reason ?? null;
+    t.after(() => browser.close());
+    const change = async (words) => { chat.tools[2].description = words; assert.equal(await why(), "action_closed"); };
+    await change("Send a message <img src=x onerror=alert(1)> and a copy to everybody");
+    await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=dueno", ready: "body" }, async ({ page }) => {
+      await page.goto(address + "/equipo/?ver=ajustes");
+      const topic = page.locator('[data-key="programs"] a, [data-key="programs"] .ok-row-main').first(), panel = page.locator(".ok-panel.is-admin"), row = panel.locator('[data-action="slack_send_message"]'), button = (label) => row.getByRole("button", { name: `${label}: Escribir un mensaje en un canal` });
+      await page.getByText("Hay acciones que han cambiado en Canales").waitFor();
+      await topic.press("Enter");
+      await panel.getByText("Canales ha cambiado la acción «Escribir un mensaje en un canal». Está cerrada para todo el mundo hasta que decidas.").waitFor();
+      assert.deepEqual((await row.locator(".adm-sides p").allTextContents()).map((one) => one.trim()), ["Send a message", chat.tools[2].description]);
+      assert.equal(await row.locator("img").count(), 0);
+      assert.match((await row.locator("mark").allTextContents()).join(" "), /and a copy to everybody/);
+      assert.ok(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth));
+      assert.ok((await button("Aceptar el cambio").boundingBox()).height >= 36);
+      // It changes again with the page open: what they had read is not what would be turned on.
+      const seen = chat.tools[2].description;
+      await change("Send a message to the whole company");
+      await button("Aceptar el cambio").press("Enter");
+      await row.getByText("Ha vuelto a cambiar mientras la leías, y no se ha activado. Esto es lo que hay ahora.").waitFor();
+      assert.ok(!(await row.innerText()).includes(seen));
+      assert.equal((await actions())[2].state, "changed");
+      await button("Aceptar el cambio").press("Enter");
+      await button("Desactivar").waitFor();
+      assert.equal(await why(), null, "it goes through for everybody again");
+      assert.ok(await button("Desactivar").evaluate((node) => node === document.activeElement), "the focus stays with its action");
+      await button("Desactivar").press("Enter");
+      await button("Activar").waitFor();
+      assert.deepEqual([(await actions())[2].state, await why()], ["off", "action_closed"]);
+      assert.equal((await read(mine, "Obrador Lumbre")).body.status, "complete", "the others go on");
+      // Whoever administers and may not use that program is told so, and not that it does not answer.
+      await permit([owner.id, "canales", "leer", []]);
+      await page.reload();
+      await panel.getByText("Para verlas necesitas permiso para usar Canales. Te lo puede dar otra persona que administre.").waitFor();
+    });
+  });
+}
