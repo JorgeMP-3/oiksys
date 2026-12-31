@@ -1,11 +1,12 @@
 // The record of Administración: each change in a sentence, with who made it. Texts only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sentenceOf } from "../public/_frame/v1/admin-record.js";
+import { sentenceOf, daysOf } from "../public/_frame/v1/admin-record.js";
 import A from "../public/_frame/v1/es-admin.js";
 
-const tell = (entry) => sentenceOf(entry, { config: null, access: null, permits: { apps: [], tools: [], agentList: [] }, who: (one, nobody = "Alguien") => one?.name ?? nobody,
-  roleName: (id) => ({ studio: "Estudio" })[id] ?? "sin puesto", scope: () => "", verb: (_, action) => action });
+const context = { config: null, access: null, permits: { apps: [], tools: [], agentList: [] }, who: (one, nobody = "Alguien") => one?.name ?? nobody,
+  roleName: (id) => ({ studio: "Estudio" })[id] ?? "sin puesto", scope: () => "", verb: (_, action) => action };
+const tell = (entry) => sentenceOf(entry, context);
 const bea = { name: "Bea" }, ana = { name: "Ana" };
 
 test("what is done on the server has nobody's name, and is not told as if somebody of the team had done it", () => {
@@ -52,4 +53,31 @@ test("nothing of the record is left out: neither how an invitation ended nor tha
   const own = { ...ana, id: "00000000-0000-4000-8000-000000000001" };
   assert.equal(tell({ kind: "problema", action: "problem_deleted", actor: own, target: own }), "Ana borró un problema que contó");
   assert.equal(A.record.quiet, undefined);
+});
+
+test("the record finds both names when the person who invited someone sees their own action, by id alone", () => {
+  const actor = { id: "a", name: "María" }, target = { id: "b", name: "Ma\u200bría" };
+  const entry = { kind: "invitacion", action: "created", actor, target, at: Date.parse("2026-12-30T23:15:00Z") };
+  const own = { ...context, me: actor.id }, sentence = one => sentenceOf(one, own);
+  assert.equal(sentence(entry), "Invitaste a Ma\u200bría");
+  assert.equal(sentence({ ...entry, actor: { ...actor, id: "c" } }), "María invitó a Ma\u200bría");
+  const opts = { who: context.who, timeZone: "Europe/Madrid", sentence, now: Date.parse("2026-12-31T12:00Z"), query: "maria hoy", filter: "people" };
+  const same = { ...entry, target: bea }, yesterday = { ...entry, at: entry.at - 3600000 };
+  const client = { ...entry, kind: "cliente", action: "client_created", target: null, client: { name: "Óptica Sol" } };
+  const agent = { ...entry, kind: "agente", action: "agent_ended" };
+  const read = more => daysOf([entry, same, client, agent, yesterday], { ...opts, ...more });
+  assert.deepEqual(read({}).days[0].entries.map(row => row.entry), [entry, same]);
+  assert.deepEqual(read({ filter: "all", query: "ayer" }).days.map(one => [one.day, one.title]), [["2026-12-30", "Ayer"]]);
+  assert.equal(read({ filter: "clients", query: "sol optica" }).days[0].entries[0].text, "Creaste el cliente Óptica Sol");
+  assert.equal(read({ filter: "agents" }).days[0].entries.length, 1);
+  assert.deepEqual(read({ query: "nadie" }), { latest: "hoy", days: [] });
+});
+
+test("the record only says that a single client was taken away when the two saved lists prove it", () => {
+  const own = { ...context, me: "a", permits: { ...context.permits, owners: new Map() }, clients: [{ id: "c", name: "Óptica Sol" }], archived: new Map(), has: { clients: "ready" } };
+  const entry = { kind: "permiso", app: "clientes", operation: "leer", scope: "persona", actor: { id: "a", name: "Ana" }, target: bea };
+  const text = (before, after) => sentenceOf({ ...entry, before, after }, own);
+  assert.equal(text(["a", "c"], ["a"]), "Quitaste Óptica Sol a Bea");
+  assert.equal(text(["a"], ["a", "c"]), "Diste Óptica Sol a Bea");
+  for (const [before, after] of [["*", ["a"]], [null, ["c"]], [["c", "a"], ["b"]], [["unknown"], []]]) assert.match(text(before, after), /antes, .*; ahora, /);
 });

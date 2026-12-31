@@ -30,7 +30,7 @@ function navigation(catalogue, foot, here, current, search) {
   const link = ({ id, href, label }) => `<li><a href="${esc(href)}"${id === here.id ? ' aria-current="page"' : ""}>${esc(label)}</a></li>`;
   const bar = admin ? [...main, admin] : main;
   const own = bar.some(item => item.id === here.id) ? "" : `<li class="ok-topnav-here"><a${here.href ? ` href="${esc(here.href)}"` : ""} aria-current="page">${here.title}</a></li>`;
-  const tab = main.some(item => item.id === current) ? current : "all";
+  const tab = ["home", "clients", "administration", "perfil", "help", "incidencias"].includes(current) ? current : "all";
   const tabs = main.map(({ id, href, icon, label }) => `<li><a href="${esc(href)}"${id === tab ? ' aria-current="page"' : ""}>${glyph(icon)}<span>${esc(label)}</span></a></li>`);
   const face = [find("incidencias"), foot.find(item => item.id === "help"), admin].filter(Boolean);
   return {

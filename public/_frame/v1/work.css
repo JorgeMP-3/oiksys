@@ -127,6 +127,7 @@
 .ok-agent-menu .ok-who-menu li:not(:has(time)) { display: block; }
 .ok-agent-menu .ok-who-menu time { color: var(--ok-fg-2); font: 500 0.875rem / 1.6 var(--ok-font-num); }
 .ok-agent-menu .is-agent { position: relative; display: grid; place-items: center; width: 1.625rem; height: 1.625rem; background: var(--ok-accent); color: var(--ok-on-accent); }
+.ok-work .ok-agent-menu[data-ok-unconnected] .is-agent { background: transparent; color: var(--ok-fg-2); box-shadow: inset 0 0 0 2px var(--ok-fg-3); }
 .ok-topbar-own.is-agent > svg { height: 72%; fill: currentColor; }
 .ok-topbar-face { position: absolute; right: -0.3125rem; bottom: -0.3125rem; display: grid; place-items: center; width: 0.875rem; height: 0.875rem; border-radius: 50%; overflow: hidden; background: var(--ok-surface-2); color: var(--ok-fg); box-shadow: 0 0 0 2px var(--ok-topbar-me-ground, var(--ok-bg)); font: 700 0.5rem / 1 var(--ok-font); }
 .ok-topbar-face > img { width: 100%; height: 100%; object-fit: cover; }
@@ -286,6 +287,7 @@
   .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own:not(.is-agent):hover { background: color-mix(in srgb, var(--ok-on-hero) 16%, transparent); }
   .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own[aria-current]::after { background: var(--ok-topbar-line); }
   .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own.is-agent { background: var(--ok-hero-piece-apps); color: var(--ok-hero); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-agent-menu[data-ok-unconnected] .is-agent { color: var(--ok-on-hero); box-shadow: inset 0 0 0 2px currentColor; }
   .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-me :is(.ok-topbar-own, summary):focus-visible { outline-color: var(--ok-on-hero); }
 }
 @media (min-width: 60rem) and (max-width: 85rem) {
