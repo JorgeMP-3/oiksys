@@ -1,0 +1,14 @@
+[
+ {
+  "titulo": "Antes de llamar a un cliente",
+  "cambia": "Ves lo último que os habéis escrito, por correo o en un canal, y quién habló el último. Solo sale lo tuyo: cada uno ve lo suyo. En un ordenador normal se ve el último mensaje, y un botón enseña los cinco.",
+  "hoy": "hoy/cliente-31.png",
+  "abre": "cliente-mensajes.html#ya"
+ },
+ {
+  "titulo": "Si no os habéis escrito",
+  "cambia": "Lo dice en el mismo sitio, y nada se mueve.",
+  "hoy": "hoy/cliente-31.png",
+  "abre": "cliente-mensajes.html#ninguno"
+ }
+]

@@ -1,0 +1,26 @@
+/* tus últimos mensajes con ellos: quién habló, cuándo y de qué, sin abrir nada. Lo de ellos en blanco, lo tuyo en gris */
+.mj-l{display:block;margin:0;padding:0;list-style:none}
+.mj{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:0 16px;align-items:center;line-height:1.32}.mj .fc{--s:44px;--fb:light-dark(#e3ebff,#2a2d35);--fi:light-dark(#0039cc,#e9ebef)}
+.mj-l .mj{min-height:68px;padding:9px 0;border-top:1px solid var(--line)}.mj-l li:last-child .mj,.mj-l .mj.va:last-child{border-bottom:1px solid var(--line)}
+.mj-q{min-width:0}.mj-q>b{font-weight:700}.mj-q>time{color:var(--ink2);margin-left:6px;font-size:.92em}.mj-x{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mj-x b{font-weight:640}.mj.mio .mj-q>b,.mj.mio .mj-x{color:var(--ink2)}.mj.mio .mj-q>b{font-weight:640}
+.mj-l .mj-q>time{display:none}.mj-d{display:flex;align-items:center;gap:14px;font-size:15px;color:var(--ink2);white-space:nowrap}.mj-d u{display:none;color:var(--ink);text-underline-offset:4px;text-decoration-thickness:1px}.mj-d svg{width:26px;height:26px;flex:none;color:var(--ink2)}.mj-d svg.sl{border-radius:2px}
+a.mj:hover .mj-d>time,a.mj:focus-visible .mj-d>time{display:none}a.mj:hover .mj-d>u,a.mj:focus-visible .mj-d>u{display:inline}
+.mj-de{color:var(--ink2);font-size:15px}
+/* el sitio está guardado desde el principio: esperar, llegar y no haber nada miden lo mismo */
+.mj-u{display:grid;grid-template-columns:minmax(0,1fr);min-width:0}.mj-u>*{grid-area:1/1;visibility:hidden;margin:0;min-width:0}
+[data-mj=ya] .mj-u>.mj-a,[data-mj=llega] .mj-u>.mj-a,[data-mj=va] .mj-u>.mj-v,[data-mj=no] .mj-u>.mj-n{visibility:visible}[data-mj=llega] .mj-u>.mj-a{animation:mj-llega .25s ease-out}@keyframes mj-llega{from{opacity:0}}
+[data-mj=sin] :is(.mj-1,.mj-t,.mj-m){display:none!important}.mj-1:has(.mj-n) .btn{visibility:hidden}[data-mj=ya] .mj-1 .btn,[data-mj=llega] .mj-1 .btn{visibility:visible}
+p.mj-v{align-self:center;color:var(--ink2)}.mj-n{align-self:center;line-height:1.35}.mj-n b{font-weight:640}.mj-n small{display:block}
+.mj.va i{display:block;background:var(--soft);border-radius:2px}.mj.va>i{width:44px;height:44px;border-radius:50%}.mj.va span i{height:13px;width:34%}.mj.va span i+i{width:78%;margin-top:9px}
+/* en un ordenador normal, una línea a la altura del teléfono */
+.mj-t,.mj-m{display:none}.mj-1{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;min-height:98px;padding:0 var(--pad);border-bottom:1px solid var(--line)}.mj-1 .mj{grid-template-columns:44px minmax(0,1fr)}.mj-1 .btn{min-height:44px;padding-inline:16px;font-size:16px}
+.mj-1 .mj-x{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.mj-1+.sec{padding-top:32px}
+.mj-h{inset:0;margin:auto;width:min(720px,calc(100vw - 32px));height:max-content;max-height:calc(100dvh - 48px);overflow:auto;padding:30px 32px 26px}.mj-h .h2{margin:0}.mj-h>.mj-de{margin:6px 0 18px}.mj-h ul.mj-l{display:block;margin:0}.mj-h li{display:block}.mj-h li time{font:inherit;font-size:15px;color:var(--ink2)}.mj-h::backdrop{background:rgb(0 0 0/.35)}
+@media (max-height:830px) and (min-width:1000px){.mj-1{min-height:72px}.mj-1 .mj-x{-webkit-line-clamp:1}.mj-1+.sec{padding-top:24px}}
+@media (max-width:820px){.mj-1{display:none}.mj-m{display:block;width:100%;text-align:left;margin-top:22px;min-height:92px;padding:10px 0;border-block:1px solid color-mix(in srgb,currentColor 34%,transparent);line-height:1.34}.mj-m .fc{display:none}.mj-m .mj-a,.mj-m .mj-q{display:block}.mj-m .mj-x{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.mj-m .mj-q>time,.mj-m .mj-v{color:inherit;opacity:.93}.mj-m .mj-u>*{align-self:center}
+.mj-h{inset:auto 0 0 0;width:auto;max-height:86dvh;padding:24px 20px 28px}.mj-h .mj{grid-template-columns:44px minmax(0,1fr)}.mj-h .mj-d{display:none}.mj-h .mj-q>time{display:inline}.mj-h .mj-x{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
+/* su pantalla: los cinco, abajo a la izquierda, donde no había nada; lo que falta por hacer, a su lado */
+@media (min-width:2200px) and (min-height:900px){.mj-1{display:none}.mj-t{display:block}
+.cen{grid-template:var(--hd) minmax(0,1fr) auto/minmax(0,.62fr) minmax(0,.6fr) minmax(0,.4fr)}.wait{grid-area:2/1/4/2}.cen .obra{grid-area:2/2/3/4;overflow:auto;scrollbar-width:thin}.cen .mj-t{grid-area:3/2/4/3;padding:20px 0 34px var(--pad)}.cen .falta{grid-area:3/3/4/4;padding:20px var(--pad) 34px 56px}.wait[hidden]~.obra{grid-area:2/1/3/4}.wait[hidden]~.mj-t{grid-area:3/1/4/3}
+[data-mj=sin] .cen .falta{grid-area:3/2/4/4;padding-left:var(--pad)}
+.mj{font-size:19px;grid-template-columns:46px minmax(0,1fr) auto;gap:0 18px}.mj .fc{--s:46px!important}.mj-l .mj{min-height:70px;padding:8px 0}.mj-d,.mj-de{font-size:17px}.mj-d svg{width:28px;height:28px}.mj-t .bar2{margin-bottom:16px;justify-content:space-between}.falta .bar2{margin-bottom:16px}.falta .task{min-height:70px}.falta{display:flex;flex-direction:column}.falta .bar2{display:contents}.falta .bar2 .h2{margin:0 0 16px}.falta .bar2 a{order:9;margin:18px 0 0!important;align-self:flex-start}}

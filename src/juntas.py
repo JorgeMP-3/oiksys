@@ -9,7 +9,7 @@ import pc
 
 AQUI = pathlib.Path(__file__).resolve().parent
 OUT, PORTAL, HOME = AQUI.parent, AQUI.parent.parent, pathlib.Path.home()
-T = {x["abre"]: x for g in ("clientes", "administracion", "primer-dia", "agentes", "equipo") for x in json.loads((AQUI / f"{g}.json").read_text(encoding="utf-8"))}
+T = {x["abre"]: x for g in ("clientes", "administracion", "primer-dia", "agentes", "equipo", "mensajes") for x in json.loads((AQUI / f"{g}.json").read_text(encoding="utf-8"))}
 CL = "img/pc-light-cliente.png"
 # Decided by the Home chat on 31 December, at 19:20, inside «de forma autónoma, sin depender de mí»: they are built that night as they are drawn, in this order. What is whole at 5:00 goes into the agency at 7:30.
 CUANDO = {"1": ("Lo primero de esta noche", []), "2": ("Personas, después. Lo demás, al final", []), "3": ("Después. El correo de invitación, al final", []),
@@ -39,6 +39,7 @@ G = [
         ("conversacion.html#te-toca", ["conversacion.html#guardar", "conversacion.html#visto", "conversacion-cliente.html#te-toca"], "hoy/ya-conversacion.png"),
         ("agentes.html#todos", ["agentes.html#bea", "agentes.html#apagadas"], "hoy/ya-agentes.png")]),
     ("Añadido el 31 de diciembre", "5", [
+        ("cliente-mensajes.html#ya", ["cliente-mensajes.html#ninguno"], None),
         ("inicio-fuera.html#c=pago", ["inicio-fuera.html#c=invitaciones", "inicio-fuera.html#c=respuesta"], None),
         ("cliente-equipo.html#tres", ["cliente-equipo.html#tres.luis", "cliente-equipo.html#nueve", "cliente-equipo.html#uno", "cliente-equipo.html#solo"], None),
         ("administracion.html#baja-cliente", [], None),
