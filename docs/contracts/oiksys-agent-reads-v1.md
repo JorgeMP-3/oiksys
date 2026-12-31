@@ -128,7 +128,7 @@ the hour of an agent is the one of what is of a client, and an agent that only d
  "personal": {
   "asked": {"total": 1, "lines": [
    {"day": "2026-12-30", "agent": {"id": "<uuid>", "program": "Claude Code"}, "app": {"id": "mail", "name": "Buzón"},
-    "read": "mail.written-by@1", "purpose": "Leer en tu correo lo que te ha escrito alguien en los últimos 90 días", "times": 2, "last_at": "2026-12-30T08:23:00.000Z"}]},
+    "read": "mail.written-by@1", "purpose": "Ver en tu correo quién te ha escrito en la última semana y con qué asunto, y leer lo que te ha escrito alguien en los últimos 90 días", "times": 2, "last_at": "2026-12-30T08:23:00.000Z"}]},
   "changes": {"total": 1, "lines": [
    {"id": "<uuid>", "day": "2026-12-30", "agent": {"id": "<uuid>", "program": "Claude Code"}, "app": {"id": "mail", "name": "Buzón"},
     "change": "mail.reply@1", "purpose": "Preparar una respuesta para que la revises antes de enviarla al remitente",

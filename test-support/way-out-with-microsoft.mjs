@@ -26,9 +26,9 @@ function passFor(person, at, more) {
   const text = [{ alg: "RS256", kid: "test", typ: "oiksys.identity.v1+jwt" }, claims].map((value) => Buffer.from(JSON.stringify(value)).toString("base64url")).join(".");
   return text + "." + sign("RSA-SHA256", Buffer.from(text), privateKey).toString("base64url");
 }
-/** The company, with Microsoft on. `registered`: for which things; `times`, the limits. `go`: leaves for the page and gives what the browser brings back. `asked`: what happens when the portal is asked about somebody. */
+/** The company, with Microsoft on. `registered`: for which things; `times`, the limits. `go`: leaves for the page and gives what the browser brings back. `input`, what an agent asks, if it is not only `who`. `asked`: what happens when the portal is asked about somebody. */
 export async function installed(t, { registered = ["read", "send"], times = {} } = {}) {
-  const world = { clock: Date.now(), said: [], who: "Luis", approvals: new Map(), asked: null, administers: new Set([ada]), db: new DatabaseSync(":memory:"), folder: await tempDir(t, "mail-") }, there = world.there = await inventedMicrosoft({ now: () => world.clock }), mail = world.mail = await inventedMail(), out = await submission(mail);
+  const world = { clock: Date.now(), said: [], who: "Luis", approvals: new Map(), input: null, asked: null, administers: new Set([ada]), db: new DatabaseSync(":memory:"), folder: await tempDir(t, "mail-") }, there = world.there = await inventedMicrosoft({ now: () => world.clock }), mail = world.mail = await inventedMail(), out = await submission(mail);
   t.after(() => Promise.all([there.stop(), mail.stop(), out.stop()]));
   for (const app of Object.values(there.apps)) app.back = BACK;
   world.team = new Map([owner, luis, ada].map((id, n) => [id, { member_type: "team", permisos: { mail: { leer: "*", responder: "*", escribir: "*" } }, agents_generation: uuid(8, n + 1) }]));
@@ -39,7 +39,7 @@ export async function installed(t, { registered = ["read", "send"], times = {} }
     const { sub, authorization_version, approval, operation } = JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")), yes = approval && world.approvals.get(approval);
     if (approval) await world.asked?.();
     if (approval && !world.approvals.has(approval)) return res.writeHead(404).end("{}");
-    return say({ user: { id: sub, member_type: "team" }, authorization_version, agents_generation: world.team.get(sub).agents_generation, capabilities: { manage_people: world.administers.has(sub) }, input: operation === READS ? { who: world.who } : inputs.get(sub) ?? {}, ...(yes ? { approval: yes } : {}) });
+    return say({ user: { id: sub, member_type: "team" }, authorization_version, agents_generation: world.team.get(sub).agents_generation, capabilities: { manage_people: world.administers.has(sub) }, input: operation === READS ? world.input ?? { who: world.who } : inputs.get(sub) ?? {}, ...(yes ? { approval: yes } : {}) });
   }));
   world.start = async () => {
     const providers = [...providersFor(mail, { send: out.send }), microsoft({ sends: true, places: there.places, now: () => world.clock })];

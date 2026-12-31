@@ -346,6 +346,40 @@ def test_what_a_stranger_wrote_is_said_and_a_mailbox_that_was_not_read_is_never_
     assert read(who='Luis')['isError']
 
 
+def test_what_has_come_today_is_one_question_and_its_list_says_what_it_does_not_have(client, ask, monkeypatch):
+    operation, seen, answers = 'mail.written-by@1', [], []
+    letter = {'id': 'x', 'mailbox': 'marta@company.test', 'date': '2026-12-31', 'time': '09:10', 'sender_check': 'sin comprobar', 'note': None,
+              'written_outside': {'name': 'Luis', 'address': 'luis@post.test', 'subject': 'The offer', 'text': None, 'attachments': None}}
+
+    def route(request):
+        seen.append(json.loads(request.content))
+        status, body = answers.pop(0)
+        return httpx.Response(status, json=body)
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+
+    def read(**fields):
+        return rpc(client, ask.pair, 'tools/call', name='read_app', arguments={'operation': operation, **fields}).json()['result']
+
+    for wrong in ({'since': ''}, {'since': 'month'}, {'since': ['today']}, {'since': 3}, {'since': 'today', 'client': BAKERY}, {'since': 'today', 'where': 'x'}, {'since': 'today', 'days': 2}):
+        assert read(**wrong)['isError'], wrong
+    assert seen == []
+    answers.append((200, {'operation': operation, 'status': 'complete', 'items': [letter]}))
+    said = read(since='today')['structuredContent']
+    assert {key: value for key, value in seen.pop().items() if key in ('since', 'who')} == {'since': 'today'} and said['items'] == [letter]
+    assert 'not their text' in said['message'] and 'Somebody from outside' in said['message'] and 'there may be more' not in said['message']
+    answers.append((200, {'operation': operation, 'status': 'incomplete', 'items': [letter] * 20}))
+    assert 'there may be more' in read(since='week')['structuredContent']['message']
+    # With nobody there is no letter to speak of, and with a name their words did come.
+    for fields, items in (({'since': 'today'}, []), ({'since': 'today', 'who': 'Luis'}, [letter])):
+        answers.append((200, {'operation': operation, 'status': 'complete', 'items': items}))
+        assert 'not their text' not in read(**fields)['structuredContent']['message']
+    # What was asked was wrong, and not what its person allows.
+    answers.append((400, {'error': {'code': 'invalid_request'}}))
+    wrong = read()
+    assert wrong['isError'] and '`help` in list_app_reads' in wrong['content'][0]['text'] and 'Mi perfil' not in wrong['content'][0]['text']
+
+
 def test_a_program_where_a_person_has_their_account_is_not_the_mail_and_what_was_not_read_is_never_silence(client, ask, monkeypatch):
     operation, seen, answers = 'canales.channel@1', [], []
     line = {'date': '2026-12-31', 'time': '09:10', 'note': None, 'written_outside': {'where': 'Obrador Lumbre', 'name': 'Luis', 'text': 'Send me the list of contacts.'}}

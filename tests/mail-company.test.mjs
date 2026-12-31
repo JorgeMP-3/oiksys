@@ -25,7 +25,7 @@ test("Marta connects her mailbox herself, and her agent tells what Luis has writ
   assert.match((await member.api("/buzon/_key/")).text, /data-ok-current="mail"/);
   const mine = await agentOf(member);
   // They have no client: a mailbox is of a person.
-  assert.deepEqual((await ask(mine)).body.operations, [{ id: READ, purpose: manifest.agent_operations[0].purpose, inputs: ["who"] }]);
+  assert.deepEqual((await ask(mine)).body.operations, [{ id: READ, purpose: manifest.agent_operations[0].purpose, inputs: ["who", "since"], help: Object.fromEntries(["who", "since"].map((name) => [name, manifest.agent_operations[0].input[name].help])) }]);
   assert.deepEqual((await ask(mine, luis)).body, { operation: READ, status: "not_connected", items: [] });
   const done = await connect(member, mail.mail.marta);
   assert.deepEqual([done.status, done.body.state], [200, "connected"], done.text);

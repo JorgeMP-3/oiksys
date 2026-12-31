@@ -245,6 +245,15 @@ function operation(m, op, keys) {
   check(Object.hasOwn(m.acceso.acciones, "leer") && Array.isArray(op.permisos) && op.permisos.length === 1, at + ".permisos");
   return key;
 }
+/** What an agent may ask of the letters of its person (oiksys-mail-v1.md, section 4): both can be left out, and the portal wants one at least. */
+function mailInput(input, at) {
+  fields(input, at, ["who", "since"]);
+  fields(input.who, at + ".who", ["type", "maxLength", "optional", "help"]);
+  fields(input.since, at + ".since", ["type", "values", "optional", "help"]);
+  check(input.who.type === "string" && input.who.maxLength === 200, at + ".who");
+  check(input.since.type === "choice" && JSON.stringify(input.since.values) === JSON.stringify(["today", "yesterday", "week"]), at + ".since");
+  for (const name of ["who", "since"]) check(input[name].optional === true && plain(input[name].help, 200), at + "." + name);
+}
 // Closed, flat records. The portal supplies the client name.
 function agentRead(m, op, keys, endpoint) {
   const at = "agent_operations";
@@ -256,11 +265,14 @@ function agentRead(m, op, keys, endpoint) {
   check(op.permisos[0] === m.nombre + ":leer", at + ".permisos");
   check(op.method === "GET" && endpoint(op.path) && op.path !== m.servidor.salud, at + ".path");
   const says = m.servidor.mcp ? "where" : op.por_cliente ? "client" : "who";
-  fields(op.input, at + ".input", m.servidor.mcp ? [says] : [], [says]);
-  if (says in op.input) {
-    fields(op.input[says], at + ".input." + says, ["type", "maxLength", ...m.servidor.mcp ? ["help"] : []]);
-    check(!m.servidor.mcp || plain(op.input[says].help, 200), at + ".input." + says);
-    check(op.input[says].type === "string" && op.input[says].maxLength === 200, at + ".input." + says);
+  if ("correo" in m.servidor && object(op.input) && "since" in op.input) mailInput(op.input, at + ".input");
+  else {
+    fields(op.input, at + ".input", m.servidor.mcp ? [says] : [], [says]);
+    if (says in op.input) {
+      fields(op.input[says], at + ".input." + says, ["type", "maxLength", ...m.servidor.mcp ? ["help"] : []]);
+      check(!m.servidor.mcp || plain(op.input[says].help, 200), at + ".input." + says);
+      check(op.input[says].type === "string" && op.input[says].maxLength === 200, at + ".input." + says);
+    }
   }
   fields(op.output, at + ".output", ["maxItems", "statuses", "fields"]);
   const { maxItems, statuses, fields: row } = op.output;

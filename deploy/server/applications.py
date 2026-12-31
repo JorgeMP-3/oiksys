@@ -333,6 +333,8 @@ def describe_read(key, op):
     statuses = [text["statuses"][status] for status in op["output"]["statuses"]]
     way_out.package_line(text["read"].format(purpose=visible(op["purpose"]), key=key))
     way_out.package_line(f"  {scope} {rows}")
+    for name, said in input_help(op["input"]):
+        way_out.package_line(text["changeHelp"].format(name=name, help=visible(said)))
     way_out.package_line(text["fields" if op["por_cliente"] else "ownFields"].format(fields=", ".join(fields), limits=", ".join(limits) or text["noText"]))
     outside = [name for name, spec in fields.items() if spec.get("outside")]
     if outside:

@@ -11,6 +11,6 @@ export default {
   },
   passed: (by) => `firma válida de ${by}`, unknown: "sin comprobar", failed: "la firma no es válida",
   truncated: "Solo el principio. El resto está en el correo.",
-  answered: { sent: ({ date, time }) => `Ya se respondió desde OikSys el ${date} a las ${time}.`, maybe: ({ date, time }) => `Puede que ya se respondiera desde OikSys el ${date} a las ${time}. No se sabe si salió.`, outside: () => "Ya se respondió desde el correo." },
+  answered: { sent: ({ date, time }) => `Ya se respondió desde OikSys el ${date} a las ${time}.`, maybe: ({ date, time }) => `Puede que ya se respondiera desde OikSys el ${date} a las ${time}. No se sabe si salió.`, outside: () => "Ya se respondió desde el correo.", unknown: () => "No se ha podido ver si se respondió." },
   secret: "No se enseña: dentro está la clave de este buzón.",
 };
