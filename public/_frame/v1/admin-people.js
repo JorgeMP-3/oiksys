@@ -10,6 +10,7 @@ import { GROUPS, LIST, groupOf, isUuid, reasons, thingOf, valueOf } from "./admi
 import { agentFace, face } from "./faces.js";
 import { goneView } from "./admin-gone.js";
 import { personView } from "./admin-person.js";
+import { directoryOf } from "./profile-rows.js";
 import { problemWords } from "./admin-more.js";
 import { wayOut } from "./work-actions.js";
 import { button, empty, icon, isNarrow, problemLine, programIcon } from "./work-controls.js";
@@ -90,8 +91,10 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
     if (more.length) out.push(more.length === 1 ? P.line.can(P.line.in(verb(more[0].thing, more[0].action), more[0].thing.label)) : P.line.canMany(more.length));
     if (fewer.length) { const names = [...new Set(fewer.map((line) => line.thing.label))]; out.push(names.length === 1 ? P.line.without(P.line.in(verb(fewer[0].thing, fewer[0].action), names[0])) : P.line.less(names.length)); }
     if (thing && has.clients === "ready") {
-      const { value } = valueOf(now, one, thing, "leer"), own = value === "*" ? value : value.map((id) => now.owners.get(id) ?? id), lost = own === "*" ? [] : clients.filter(({ id }) => !own.includes(id));
+      const { value } = valueOf(now, one, thing, "leer"), own = value === "*" ? value : value.map((id) => now.owners.get(id) ?? id);
+      const { list: lost, offices } = directoryOf({ items: own === "*" ? [] : clients.filter(({ id }) => !own.includes(id)) });
       if (lost.length) out.push(lost.length === 1 ? P.line.without(lost[0].name) : P.line.withoutMany(lost.length));
+      for (const office of offices) out.push(P.line.without(office.name));
     }
     return out;
   }
@@ -172,15 +175,15 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
     // Of somebody from outside there is nothing to open or to close: what is known of them goes under it.
     return one.guest || one.waiting ? page(html`${person.person(one)}<div class="adp-below">${person.side(one)}</div>`) : page(person.person(one), person.side(one));
   }
-  /** Who is there when nobody has been opened: the first that waits and, with nobody waiting, the first of the team. Once shown, they stay. */
+  /** Only a computer opens somebody by default. A phone starts with the list, including whoever waits. */
   function defaultOpen() {
     const { open: opened, people: rows } = state();
-    if (opened) { chosen = null; return null; }
+    if (opened || isNarrow()) { chosen = null; return null; }
     if (chosen && rows.some((one) => one.id === chosen)) return chosen;
     // Who waits is not known until the departures have been read, and nobody is changed for another before the eyes of whoever reads.
     if (d.data() === undefined) return null;
     const [first] = waiting();
-    return (chosen = (first ?? (isNarrow() ? null : rows.find((one) => groupOf(one, state().permits, false) === "team")))?.id ?? null);
+    return (chosen = (first ?? rows.find((one) => groupOf(one, state().permits, false) === "team"))?.id ?? null);
   }
   return { list: people, detail, defaultOpen };
 }
