@@ -5,22 +5,23 @@ import { Failure } from "./failure.mjs";
 
 const unavailable = () => { throw new Failure("unreachable"); };
 const encoded = text => Buffer.from(text).toString("base64");
-function subjectOf(subject) {
-  // Fold between UTF-8 encoded words. A stranger never supplies the bytes of a header.
+/** What somebody wrote, a subject or a name, as a header takes it. */
+function headerOf(text) {
+  // Fold between UTF-8 encoded words. Nobody supplies the bytes of a header: a line break inside is one more letter of the word.
   const words = [];
   let word = "";
-  for (const letter of subject) {
+  for (const letter of text) {
     if (Buffer.byteLength(word + letter) > 42) { words.push(word); word = ""; }
     word += letter;
   }
   return [...words, word].map(value => `=?UTF-8?B?${encoded(value)}?=`).join("\r\n ");
 }
 
-function messageOf({ from, to, subject, text, thread, messageId }) {
+function messageOf({ from, name, to, subject, text, thread, messageId }) {
   // A new letter, that answers none, has no thread. Base64 has no dots. Even a line containing only a dot in the text cannot end DATA.
-  return ["From: <" + from + ">", "To: <" + to + ">", "Date: " + new Date().toUTCString(),
+  return ["From: " + (name ? headerOf(name) + "\r\n " : "") + "<" + from + ">", "To: <" + to + ">", "Date: " + new Date().toUTCString(),
     "Message-ID: " + messageId, ...(thread ? ["In-Reply-To: " + thread.id, "References: " + [...thread.references, thread.id].join("\r\n ")] : []),
-    "Subject: " + subjectOf(subject), "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64",
+    "Subject: " + headerOf(subject), "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64",
     "", ...encoded(text.replaceAll("\n", "\r\n")).match(/.{1,76}/g), ".", ""].join("\r\n");
 }
 
@@ -40,9 +41,9 @@ async function response(reader) {
   unavailable();
 }
 
-/** Without a message, test the key by signing in. There are no retries, redirects or unencrypted sessions. */
+/** Without a message, test the key by signing in. There are no retries, redirects or unencrypted sessions. `may`: whether the key may still leave, asked right before it does. */
 export function smtp({ host, port = 465, tls = {} }) {
-  return async ({ account, key, time, signal, message, beforeData }) => {
+  return async ({ account, key, time, signal, message, beforeData, may = () => true }) => {
     const timeout = AbortSignal.timeout(time), stop = signal ? AbortSignal.any([timeout, signal]) : timeout;
     const socket = connect({ host, port, servername: host, ...tls, minVersion: "TLSv1.2", rejectUnauthorized: true, signal: stop });
     const reader = socket[Symbol.asyncIterator]();
@@ -60,6 +61,7 @@ export function smtp({ host, port = 465, tls = {} }) {
       await say(null, 220);
       const features = await say("EHLO [127.0.0.1]", 250);
       if (!features.some(line => /^250[ -]AUTH .*?\bPLAIN\b/i.test(line))) throw new Failure("not_allowed");
+      if (!may()) unavailable();
       await say("AUTH PLAIN " + encoded("\0" + account + "\0" + key), 235);
       if (!message) return;
       const data = messageOf(message);

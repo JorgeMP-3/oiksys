@@ -25,7 +25,7 @@ test("only the holder of both consents prepares one personal reply, and only its
   assert.equal(one.subject, "Re: Reunión del martes");
   const { received_at, ...reply } = part.reply;
   assert.equal(new Date(received_at).toISOString(), received_at);
-  assert.deepEqual(reply, { from: mail.mail.marta, to: "luis@panaderia-sol.example", check: "unknown", answered: null, answered_at: null, ready: false });
+  assert.deepEqual(reply, { from: mail.mail.marta, name: "Mateo Lino", to: "luis@panaderia-sol.example", check: "unknown", answered: null, answered_at: null, ready: false });
   assert.equal(part.text, ANSWER);
   assert.equal(part.client, null);
   assert.deepEqual(mail.look(), before);
@@ -237,9 +237,9 @@ test("an agent disconnected after the yes and before the words leave cannot subm
 });
 
 test("shared mail is readable but never the source of a reply", async t => {
-  const { member, owner, prepare, mail, read } = await mailAgency(t, start);
+  const { member, owner, prepare, mail, read, connect } = await mailAgency(t, start);
   const address = mail.mail.info;
-  const { body } = await owner.api("/api/buzon/_key/shared", "PUT", { provider: "own", address, key: mail.keys[address] });
+  const { body } = await connect(owner, address, "shared");
   const path = "/api/buzon/_key/shared/" + body.mailboxes[0].id + "/readers/" + member.id;
   assert.equal((await owner.api(path, "PUT")).status, 200);
   const shared = (await read()).find(letter => letter.mailbox === address);

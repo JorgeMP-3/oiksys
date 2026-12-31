@@ -223,7 +223,7 @@ A part ends as `done`, or as `stopped` with a reason:
 
 The pass has `canal: "approved"`, the operation, the list and the part. It only exists while that part is being
 asked for, and every request asks `/me` again. There the portal gives `approval`: `id`, `part`, `operation`, `client`, `project`, `seal`, what
-each thing was when it was seen, and `people` if the part names somebody. The program works it out again from what there is now, and **the
+each thing was when it was seen, `people` if the part names somebody, and `name` for [a letter](oiksys-mail-v1.md#preparing-a-reply): the one of its person, that goes out with it, or null. The program works it out again from what there is now, and **the
 [way out](oiksys-way-out-v1.md#who-asks-and-for-what) compares each change with it just before it leaves,** whatever the program asks for.
 
 **If something is put back from an older copy half way,** the part goes on and nothing is created twice, because each thing has in Plane the identifier of its part:

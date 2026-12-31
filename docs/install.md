@@ -598,7 +598,7 @@ sudo deploy/server/oiksys add-app deploy/mail --digest "$REVIEWED_SHA256" --role
 
 - `--outside imaps://mail.example.test`, when installing. It is the name of a server that receives and sends with the same name, without a port if it is 993 and with nothing behind. People can choose it from the first day.
   With another name for the same server the mail is read, and every sender says «sin comprobar»: the check is the one that the server signs with its own name.
-- `--mail "NAME" imaps://imap.example.test smtps://smtp.example.test`, when installing or later. `NAME` is what people read, and the last address is only for a provider that sends with another name. Write it once for each one, up to eight. Whoever administers still has to allow it.
+- `--mail "NAME" imaps://imap.example.test smtps://smtp.example.test`, when installing or later. `NAME` is what people read, and the last address is only for a provider that sends with another name. Write it once for each one, up to eight. Whoever administers still has to allow it, and every sender says «sin comprobar».
   Later, it is the same package with one more server, and it asks for a yes: `sudo deploy/server/oiksys update-app mail deploy/mail --mail "NAME" imaps://imap.example.test`.
 
 **None of them can be changed later,** because the keys of the people are tied to it. It can be turned off in Buzón. The servers of the company on a private network go [as in Tareas](#tareas-the-tasks-of-plane), with

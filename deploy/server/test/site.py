@@ -1592,6 +1592,16 @@ class Installation(unittest.TestCase):
         for name in ("IONOS", " ionos", "ＩＯＮＯＳ", "gmail", "correo  DEL molino"):
             with self.subTest(name), self.assertRaisesRegex(ValueError, "Ese nombre ya lo tiene"):
                 accept([name, "imaps://otro.example.test"])
+        for name in ("IONOS\u200b", "IO\u00adNOS", "Uno\x1b[31m", "Uno\u009b31m", " "):
+            with self.subTest(ascii(name)), self.assertRaisesRegex(ValueError, "signos que no se ven"):
+                accept([name, "imaps://otro.example.test"])
+        with self.assertRaisesRegex(ValueError, "Ese nombre ya lo tiene"):
+            self.way_out.accept(manifest, "imaps://correo.taller.test", True, self.state / "release", private_outside=False, current={}, mail_servers=[["Correo.Taller.test", "imaps://otro.example.test"]])
+        # Nor can two of them be the same server, which would be one for the way out. Two that only look alike are two.
+        for read in (mill[1], mill[1] + ":993", "imaps://IMAP.molino.test"):
+            with self.subTest(read), self.assertRaisesRegex(ValueError, "ya está aceptado, con el nombre «Correo del Molino»"):
+                accept(["Otro", read, "smtps://otro.example.test"])
+        self.assertEqual(len(accept(["Uno", "imaps://a.test:1993"], ["Dos", "imaps://a.test-1993"])["mail"]), 3)
         for wrong in (["Otro"], ["Otro", "imap://otro.test"], ["Otro", "https://otro.test"], ["Otro", "imaps://otro.test", "smtp://otro.test"], ["Otro", "imaps://a.test", "smtps://b.test", "x"]):
             with self.subTest(wrong), self.assertRaisesRegex(ValueError, "--mail"):
                 accept(wrong)
@@ -1602,6 +1612,10 @@ class Installation(unittest.TestCase):
                 module.prepare(self.state, "test", args)
         with self.assertRaisesRegex(ValueError, re.escape(text["noMail"])):
             self.way_out.accept(module.read(REPO / "deploy/plane-tasks" / module.MANIFEST), None, True, self.state / "release", private_outside=False, current={}, mail_servers=[mill])
+        # A later release that brings the name of one of ours does not stop another one.
+        listed = (self.state / "release" / self.way_out.MAIL).with_name("providers.json")
+        listed.write_text(json.dumps([*json.loads(listed.read_text()), {"id": "molino", "name": mill[0], "read": "imaps://imap.molino.example", "send": "smtps://smtp.molino.example", "signs": None}]))
+        self.assertEqual([one["name"] for one in accept(workshop)["mail"]], ["Correo del Molino", "Taller"])
         # A release from before the list takes none of this, and says so.
         (self.state / "release" / self.way_out.MAIL).with_name("providers.json").unlink()
         with self.assertRaisesRegex(ValueError, re.escape(text["updateFirst"])):

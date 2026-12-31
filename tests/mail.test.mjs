@@ -11,6 +11,7 @@ import { imap } from "../deploy/server/mail-out/imap.mjs";
 import { openKeep, YEAR } from "../deploy/server/mail-out/keep.mjs";
 import { holds, isFrom, readable, senderCheck } from "../deploy/server/mail-out/letter.mjs";
 import { mailOut, READS } from "../deploy/server/mail-out/mail-out.mjs";
+import { stampOf } from "../deploy/server/mail-out/providers.mjs";
 import { inventedMail, ORDERS } from "../test-support/invented-mailbox.mjs";
 import { providersFor } from "../test-support/invented-providers.mjs";
 import { listening, uuid } from "../test-support/invented-plane.mjs";
@@ -29,7 +30,7 @@ const byAgent = { canal: "agent", operation: READS, connection_id: uuid(7, 1) };
 
 /** The way out of the mail of an invented company. `world.who` is the one asked about: it is the portal who says it. */
 async function installed(t, { look, times, keys, others } = {}) {
-  const mail = await inventedMail({ keys }), world = { mail, clock: Date.now(), who: "Luis", asked: [], team: new Map([owner, luis, ada].map((id, n) => [id, { member_type: "team", role: id === ada ? "admin" : "member", permisos: { mail: { leer: "*" } }, agents_generation: uuid(8, n + 1) }])) };
+  const mail = await inventedMail({ keys }), world = { mail, clock: Date.now(), who: "Luis", asked: [], team: new Map([owner, luis, ada].map((id, n) => [id, { member_type: "team", role: id === ada ? "admin" : "member", permisos: { mail: { leer: "*" } }, agents_generation: uuid(8, n + 1), email: id === ada ? null : (n ? "luis" : "marta") + "@tejado.test" }])) };
   t.after(() => mail.stop());
   world.team.set(guest, { member_type: "client", role: null, permisos: {}, agents_generation: uuid(8, 9) });
   const portal = await listening(t, createServer(async (req, res) => {
@@ -49,20 +50,21 @@ async function installed(t, { look, times, keys, others } = {}) {
   world.db = new DatabaseSync(":memory:");
   world.start = async ({ credential = CREDENTIAL, tie = mail.address, others: these = others } = {}) => {
     const providers = providersFor(mail, { look, ...these }).map((one) => (one.id === "own" ? { ...one, tie } : one));
+    world.stamp = stampOf(providers[0]);
     world.keep = openKeep({ folder: world.folder, db: world.db, credential, providers, now: () => world.clock });
     world.way = mailOut({ application: "mail", path: "buzon", issuer: ORIGIN, jwk, credential: CREDENTIAL, program: "Correo", steps: ["Crea una clave.", "Cópiala."], providers, keep: world.keep, base: portal + "/", times });
     world.own = await listening(t, createServer(world.way));
   };
   await world.start();
-  world.ask = async (path, { person = owner, method = "GET", body, pass = passFor(person, world.clock, path.includes("/_key/") ? { aud: "clave:mail", email: "marta@tejado.test", email_verified: true } : byAgent), signal } = {}) => {
+  world.ask = async (path, { person = owner, method = "GET", body, pass = passFor(person, world.clock, path.includes("/_key/") ? { aud: "clave:mail" } : byAgent), signal } = {}) => {
     const response = await fetch(world.own + path, { method, redirect: "manual", signal, headers: { "x-oiksys-identity": pass }, ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }) }), text = await response.text();
     return { status: response.status, headers: response.headers, text, body: response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : null };
   };
-  world.connect = (person, address, key = mail.keys[address], provider = "own") => world.ask(API + "me", { person, method: "PUT", body: { provider, address, key } });
+  world.connect = (person, address, key = mail.keys[address], provider = "own") => world.ask(API + "me", { person, method: "PUT", body: { provider, stamp: world.stamp, address, key } });
   world.ready = async () => { const done = await world.connect(owner, mail.mail.marta); assert.equal(done.status, 200, done.text); return done.body; };
   world.read = async (who = "Luis", person = owner, more = {}) => { world.who = who; const { status, body, text } = await world.ask("/letters", { person, ...more }); assert.equal(status, 200, text); return body; };
   world.share = async (address = mail.mail.info, readers = []) => {
-    const done = await world.ask(API + "shared", { person: ada, method: "PUT", body: { provider: "own", address, key: mail.keys[address] } }), box = done.body?.mailboxes?.find((one) => one.address === address);
+    const done = await world.ask(API + "shared", { person: ada, method: "PUT", body: { provider: "own", stamp: world.stamp, address, key: mail.keys[address] } }), box = done.body?.mailboxes?.find((one) => one.address === address);
     assert.equal(done.status, 200, done.text);
     for (const id of readers) assert.equal((await world.ask(`${API}shared/${box.id}/readers/${id}`, { person: ada, method: "PUT" })).status, 200);
     return box;
@@ -118,7 +120,7 @@ test("nobody else reads it, and one mailbox is of one person", async (t) => {
 });
 
 test("whoever has an address learns that somebody else connected it", async (t) => {
-  const world = await installed(t), { mail } = world, taken = async (person = owner, claims) => (await world.ask(API + "me", { person, ...(claims ? { pass: passFor(person, world.clock, { aud: "clave:mail", ...claims }) } : {}) })).body.taken;
+  const world = await installed(t), { mail } = world, taken = async (person = owner, email = "marta@tejado.test") => { world.team.get(person).email = email; return (await world.ask(API + "me", { person })).body.taken; };
   await world.ready();
   assert.equal(await taken(), null, "it is hers and she connected it");
   assert.equal((await world.ask(API + "me", { method: "DELETE" })).status, 200);
@@ -126,12 +128,12 @@ test("whoever has an address learns that somebody else connected it", async (t) 
   assert.equal((await world.connect(luis, mail.mail.marta)).status, 200, "Luis knows her key");
   assert.deepEqual(await taken(), { address: "marta@tejado.test", by: "person" });
   // An address that nobody has checked, or of another person, says nothing of who connected what.
-  assert.equal(await taken(owner, { email: "marta@tejado.test", email_verified: false }), null);
-  assert.equal(await taken(owner, { email: "ada@tejado.test", email_verified: true }), null);
+  assert.equal(await taken(owner, null), null);
+  assert.equal(await taken(owner, "ada@tejado.test"), null);
   assert.equal(await taken(luis), null, "nor to the one who connected it");
   // The one of the company says so, but not to whoever reads it.
   await world.share(mail.mail.info, [luis]);
-  const info = { email: "info@tejado.test", email_verified: true };
+  const info = "info@tejado.test";
   assert.deepEqual([await taken(owner, info), await taken(luis, info)], [{ address: "info@tejado.test", by: "company" }, null]);
 });
 
@@ -144,9 +146,9 @@ test("a mailbox of the company is read by whoever was given it, and by nobody el
   assert.equal((await world.read("Luis", owner)).letters.length, 3, "nothing of it for Marta");
   assert.deepEqual((await world.ask(API + "me", { person: luis })).body.shared, [{ address: "info@tejado.test", state: "connected" }]);
   assert.deepEqual((await world.ask(API + "me", { person: owner })).body.shared, []);
-  for (const [path, method, body] of [["", "GET"], ["", "PUT", { provider: "own", address: mail.mail.luis, key: mail.keys[mail.mail.luis] }], [`/${box.id}`, "DELETE"], [`/${box.id}/readers/${owner}`, "PUT"]]) assert.deepEqual(code(await world.ask(shared + path, { person: owner, method, body })), [403, "forbidden"], "only whoever administers");
+  for (const [path, method, body] of [["", "GET"], ["", "PUT", { provider: "own", stamp: world.stamp, address: mail.mail.luis, key: mail.keys[mail.mail.luis] }], [`/${box.id}`, "DELETE"], [`/${box.id}/readers/${owner}`, "PUT"]]) assert.deepEqual(code(await world.ask(shared + path, { person: owner, method, body })), [403, "forbidden"], "only whoever administers");
   // The one of a person is not put in the list of the company, and the one of the company is not taken by a person.
-  assert.deepEqual(code(await world.ask(shared, { person: ada, method: "PUT", body: { provider: "own", address: mail.mail.marta, key: mail.keys[mail.mail.marta] } })), [409, "account_taken"]);
+  assert.deepEqual(code(await world.ask(shared, { person: ada, method: "PUT", body: { provider: "own", stamp: world.stamp, address: mail.mail.marta, key: mail.keys[mail.mail.marta] } })), [409, "account_taken"]);
   assert.deepEqual(code(await world.connect(luis, mail.mail.info)), [409, "account_taken"]);
   assert.equal((await world.ask(`${shared}/${box.id}/readers/${guest}`, { person: ada, method: "PUT" })).status, 404, "a guest reads none");
   // With their own and the shared one, both.

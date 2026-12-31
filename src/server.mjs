@@ -230,7 +230,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       for (const role of matrix.roles) if (Object.hasOwn(menus, role.id)) { if (menus[role.id]) role.menu = menus[role.id]; else delete role.menu; }
     } });
   const permissionsService = createPermissionsService({ store: permissions, services: config.permissions?.services ?? null,
-    isProxy: config.identity?.isInternalRequest ?? null });
+    isProxy: config.identity?.isInternalRequest ?? null, issuer: () => config.oidc?.client?.issuer ?? null });
   // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
   const context = new ContextStore(db, permissions, now), cards = new ClientCards(context);
   const requests = new RequestStore(db, permissions, context, permissions.editable, now);

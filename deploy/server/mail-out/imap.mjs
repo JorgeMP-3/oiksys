@@ -32,9 +32,9 @@ export function imap({ address, receiver = serverOf(address).host, tls, now = Da
   return {
     key: "fixed", limit: "oiksys",
     /** Whether a key opens a mailbox, and which one. By IMAP it is the one that was asked for: nothing says another. */
-    connect: ({ account, key, time }) => session({ address, tls, account, key, time }, () => ({ account })),
+    connect: ({ account, key, time, may }) => session({ address, tls, account, key, time, may }, () => ({ account })),
     /** Gives `work` what can be done inside. `has`, what looks for the key in what comes from outside. */
-    open: ({ account, key, time, signal, has }, work) => session({ address, tls, account, key, time, signal }, async (client) => {
+    open: ({ account, key, time, signal, has, may }, work) => session({ address, tls, account, key, time, signal, may }, async (client) => {
       const box = await client.mailboxOpen(FOLDER, { readOnly: true }), validity = String(box.uidValidity);
       if (!box.readOnly) throw new Failure("unreachable");
       return work({

@@ -39,6 +39,9 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     CREATE VIEW people AS SELECT m.address AS email, c.since AS since, c.state AS state FROM connections c JOIN mailboxes m ON m.id = c.mailbox WHERE c.does = 'read';
     COMMIT;`);
   const run = (sql, ...values) => db.prepare(sql).run(...values), all = (sql, ...values) => db.prepare(sql).all(...values);
+  // An id that is written in another way now is still that provider: what was connected with it goes on. If the old one is the id of another, nobody
+  // knows of which of the two it was, and the key only opens for the servers that it was given for.
+  for (const { id, was } of providers) if (was && was !== id && !ties.has(was)) for (const table of ["connected_with", "allowed"]) db.prepare(`UPDATE OR IGNORE ${table} SET provider = ? WHERE provider = ?`).run(id, was);
   // Which provider each one is of goes apart, so that the version before this one goes on writing its connections. Without it, it is of the one that was alone then.
   const OF = `COALESCE(w.provider, '${OWN}') AS provider`, WITH = "LEFT JOIN connected_with w ON w.connection = c.id", CONNECTED = `SELECT c.*, m.address, m.shared, ${OF} FROM connections c JOIN mailboxes m ON m.id = c.mailbox ${WITH}`;
   const isOf = (id, provider) => { if (provider !== OWN) run("INSERT INTO connected_with VALUES (?, ?)", id, provider); };
