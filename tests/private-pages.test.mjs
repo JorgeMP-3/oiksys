@@ -81,8 +81,8 @@ test("only the connected author can build and see a read-only private draft", as
   assert.equal((await f.api.nora(inspection)).status, 404);
   await f.db.run("UPDATE oiksys_private_pages SET diagnostic=$1 WHERE id=$2", [JSON.stringify({ status: "checked", ...report }), id]);
   assert.deepEqual(await snapshot(), untouched, "an older frame report must not reach the agent");
-  const visit = async (dest, method = "GET") => {
-    const response = await fetch(f.address + new URL(first.url).pathname, { method, headers: { cookie, "sec-fetch-dest": dest } });
+  const visit = async (dest, method = "GET", url = first.url) => {
+    const response = await fetch(f.address + new URL(url).pathname, { method, headers: { cookie, "sec-fetch-dest": dest } });
     await response.arrayBuffer();
     assert.equal(response.status, 200);
   };
@@ -139,11 +139,19 @@ test("only the connected author can build and see a read-only private draft", as
   const recovered = await write({ id, base: cut.revision });
   assert.equal(recovered.state, "ready");
   assert.equal(recovered.url, first.url);
+  // Two drafts with the same title. A reload must not disclose activity via the order of the list.
+  await visit("document");
+  const other = await write(source);
+  await visit("document", "GET", other.url);
+  const both = await snapshot();
+  assert.deepEqual(both.list.map(one => one.id), [other.id, id]);
+  await visit("document");
+  assert.deepEqual(await snapshot(), both);
   // A stopped portal can leave a reserved copy with no running job.
   await f.db.run("UPDATE oiksys_private_pages SET state='building' WHERE id=$1", [id]);
   assert.equal((await read(id)).state, "busy");
-  assert.equal(f.ok(await ask(agent, "list")).drafts[0].state, "busy");
-  await f.db.run("INSERT INTO oiksys_private_builds (person_id, at) SELECT $1, $2 FROM generate_series(1,10)", [agent.person_id, Date.now()]);
+  assert.equal(f.ok(await ask(agent, "list")).drafts.find(one => one.id === id).state, "busy");
+  await f.db.run("INSERT INTO oiksys_private_builds (person_id, at) SELECT $1, $2 FROM generate_series(1,9)", [agent.person_id, Date.now()]);
   assert.equal((await ask(agent, "write", { id, base: recovered.revision })).status, 400, "hourly budget");
   assert.equal((await read(id)).revision, recovered.revision);
   await pruneDrafts(f.db, Date.now() + 8 * 86400000);
