@@ -11,11 +11,15 @@ export function firstTitle(text) {
   return line.length <= 60 ? line : line.slice(0, 61).replace(/\S+$/u, "").trimEnd();
 }
 
+const validPreview = row => typeof row.in_plane_project === "boolean" && Array.isArray(row.opens) && row.opens.every(app =>
+  typeof app?.id === "string" && typeof app.label === "string" && Array.isArray(app.actions) && app.actions.length > 0 &&
+  app.actions.every(action => typeof action?.id === "string" && (action.label === null || typeof action.label === "string")));
+
 export function sharingOf(body, client) {
   if (body?.schema_version !== SCHEMA || body.client?.id !== client.id || body.client.name !== client.name ||
       !Number.isSafeInteger(body.version) || !Array.isArray(body.people) || !body.people.every(one =>
         typeof one?.id === "string" && typeof one.display_name === "string" && (one.role === null || typeof one.role === "string") &&
-        [one.editable, one.sees, one.all, one.inherited].every(value => typeof value === "boolean") && (!one.all || one.sees && !one.editable))) return null;
+        [one.editable, one.sees, one.all, one.inherited].every(value => typeof value === "boolean") && (!one.all || one.sees && !one.editable) && validPreview(one))) return null;
   return { version: body.version, made: body.created_by_me_at, people: [...body.people].sort((a, b) => Number(b.all) - Number(a.all) || a.display_name.localeCompare(b.display_name, "es") || a.id.localeCompare(b.id)) };
 }
 

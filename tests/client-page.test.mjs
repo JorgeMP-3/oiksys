@@ -489,4 +489,37 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await page.locator(".ok-now.is-lacking").waitFor();
     assert.equal(await clear.count(), 0, "a missing answer cannot be called empty");
   });
+
+  open("client sharing explains other permissions, personal lists and Plane before the press and after undo", "dueno", async ({ page, api, origin, writes, named, calm, done }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "Taller del Prado" })).body;
+    const at = "/api/bff/v1/clients/" + id + "/sharing", { version, people } = (await api(at)).body;
+    const luis = people.find(row => row.display_name === "Luis Pardo"), hugo = people.find(row => row.display_name === "Hugo Olmo");
+    const grant = (person, app, clients) => ({ kind: "persona", user_id: person.id, app, action: "leer", clients });
+    const changes = [{ kind: "rol", role: hugo.role, app: "clientes", action: "leer", clients: [] },
+      grant(hugo, "clientes", null), grant(luis, "clientes", []), ...["context", "crm", "anuncios"].map(app => grant(luis, app, "*"))];
+    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes })).status, 200);
+    // The test company has no project for this new client. Only add the last-known membership to the read.
+    await page.route("**" + at, async route => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch(), json = await response.json();
+      json.people.find(row => row.id === luis.id).in_plane_project = true;
+      await route.fulfill({ response, json });
+    });
+    await page.goto(origin + "/next/clientes/?cliente=" + id);
+    const area = page.locator(".ok-first-people"), effects = area.locator("#ok-first-effects"), face = area.getByTitle(luis.display_name, { exact: true });
+    const warning = await effects.innerText();
+    assert.match(warning, /Si eliges a Hugo, tendrá una lista propia/);
+    assert.doesNotMatch(warning, /Si eliges a Luis/);
+    assert.match(warning, /Si das acceso a Luis,.*Anuncios.*CRM.*Lo que sabemos/);
+    assert.match(await face.innerText(), /Por Plane/);
+    assert.equal(writes.includes(at), false);
+    await face.click();
+    assert.match(await done.innerText(), /También puede usar .*Anuncios.*CRM.*Lo que sabemos/);
+    await calm();
+    await named("Deshacer", done).click();
+    await done.getByText(/sigue viendo la página y los contactos por el proyecto/).waitFor();
+    assert.doesNotMatch(await done.innerText(), /deja de ver/);
+    assert.match(await face.innerText(), /Por Plane/);
+    assert.equal(writes.filter(path => path === at).length, 2);
+  });
 });
