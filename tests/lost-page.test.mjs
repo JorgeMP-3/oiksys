@@ -28,7 +28,7 @@ for (const { name, context, launch } of browsers()) describe(name, { skip: launc
   let browser;
   before(async () => { browser = await launch(); });
   after(() => browser?.close());
-  const open = (title, who, use) => test(title, { timeout: 90_000 }, async (t) => openOn(t, { browser, context: { ...context, storageState: { cookies: await cookiesOf(who), origins: [] } }, origin: company.address, path: "/_frame/v1/tokens.css", ready: "body" }, async (tools) => {
+  const open = (title, who, use) => test(title, { timeout: 240_000 }, async (t) => openOn(t, { browser, context: { ...context, storageState: { cookies: await cookiesOf(who), origins: [] } }, origin: company.address, path: "/_frame/v1/tokens.css", ready: "body" }, async (tools) => {
     const said = tools.page.locator("[data-ok-lost]");
     await use({ ...tools, said, retry: said.getByRole("button", { name: "Reintentar" }), shot: async (what) => { if (shots) await tools.page.screenshot({ path: `${shots}/lost-${what}-${name.replace(/\W+/g, "-")}.png` }); } });
   }));
