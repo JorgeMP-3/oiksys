@@ -224,7 +224,9 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const field = ACTIONS[form.action].missing?.(form, state);
     if (field) return set({ form: { ...form, problem: { kind: "missing", field } } });
     set({ form: { ...form, saving: true, problem: null } });
-    const { undo, left } = ACTIONS[form.action], back = { undo: undo?.(form, state), left: left?.(form, state) }, result = await perform(send, form.action, { ...form, me, local, issuer: where.issuer }, state);
+    const { undo, left } = ACTIONS[form.action], back = { undo: undo?.(form, state), left: left?.(form, state) };
+    back.inherited = inheritedBy(back.undo);
+    const result = await perform(send, form.action, { ...form, me, local, issuer: where.issuer }, state);
     if (form.action === "adopted" && !["unknown", "down", "login"].includes(result.problem?.kind)) kept.set(KEPT(form.person), null);
     if (!result.ok) {
       // Somebody was first: what there is now, with its version for the next try, and what was chosen stays.
@@ -272,6 +274,15 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     if (sent) { set({ form: null, done: { action: "invite", form, undo: null } }); return go({ view: "people", open: sent.id }); }
     set({ form: { ...state.form, saving: false, problem } });
   }
+  // Undoing a personal exception with null restores the current role. Check its scope too, even
+  // when the exception itself has not changed. This also covers clients lent after a departure.
+  function inheritedBy(undo) {
+    const { people, permits } = state;
+    return (undo?.[1].changes ?? []).filter(change => change.kind === "persona" && change.clients === null).map(({ user_id, app, action }) => {
+      const person = people.find(one => one.id === user_id), thing = thingOf(permits, app);
+      return person && thing?.byClient ? valueOf(permits, person, thing, action).role : null;
+    });
+  }
   /** Takes back what this person did, only while it is still as they left it: what somebody else decided later stays. */
   async function undo() {
     const before = state.done;
@@ -280,7 +291,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const read = () => reread(needs), end = (kind, more) => set({ done: { ...before, undo: more ? before.undo : null, problem: { kind } } });
     set({ done: doing });
     if (!await read()) return end("undoUnread", true);
-    if (!before.left(state)) return end("undoMoved", false);
+    if (!before.left(state) || inheritedBy(before.undo).some((scope, i) => !same(scope, before.inherited[i]))) return end("undoMoved", false);
     const result = await perform(send, action, { ...input, me, local }, state);
     if (result.ok) { if (state.done === doing) set({ done: null }); return void await load(); }
     if (result.problem.kind === "changed") { await load(); return end("undoMoved", false); }

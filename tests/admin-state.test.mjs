@@ -10,7 +10,7 @@ function page({ search = "", down = [], fail = null, more = {}, pages, local = t
   const answers = {
     "/roles.json": () => ({ roles: [{ id: "admin", label: "Administrador" }, { id: "studio", label: "Estudio" }], sections: [] }),
     "/api/admin/roles": () => ({ users: [{ id: ME, display_name: "Olga", role: "admin", is_owner: true, is_guest: false }, { id: ANA, display_name: "Ana", role: "studio", is_owner: false, is_guest: false }, ...server.invitations.map((one) => ({ id: one.user_id, display_name: "Nora", role: "studio", is_owner: false, is_guest: false }))] }),
-    "/api/admin/permisos": () => ({ schema_version: "oiksys.permisos.v1", version: server.version, actions: ["leer", "editar", "borrar"], apps: [{ id: "crm", label: "CRM", por_cliente: true }], templates: {}, exceptions: structuredClone(server.exceptions) }),
+    "/api/admin/permisos": () => ({ schema_version: "oiksys.permisos.v1", version: server.version, actions: ["leer", "editar", "borrar"], apps: [{ id: "crm", label: "CRM", por_cliente: true }], templates: structuredClone(server.templates ?? {}), exceptions: structuredClone(server.exceptions) }),
     "/api/admin/client-registry": () => ({ clients: [{ id: NORTH, name: "Norte", state: "active" }, { id: SOUTH, name: "Sur", state: "active" }] }),
     "/api/admin/identities": () => ({ identities: [] }), "/api/admin/invitations": () => ({ invitations: server.invitations }), ...more,
   };
@@ -67,6 +67,22 @@ test("a permission is given, it can be taken back, and only what was ticked is s
   await admin.undo();
   assert.deepEqual(server.exceptions[ANA], {});
   assert.equal(admin.state().done, null);
+});
+
+test("undo cannot restore a role that now gives more clients than the ones taken away", async () => {
+  const { admin, server } = page();
+  server.templates = { studio: { crm: { leer: [NORTH] } } };
+  await admin.start();
+  admin.pick("crm", { target: ana(admin), give: false });
+  admin.change({ scope: "none" });
+  await admin.save();
+  assert.deepEqual(server.exceptions[ANA].crm.leer, []);
+  server.templates.studio.crm.leer = "*";
+  server.version++;
+  await admin.undo();
+  assert.equal(admin.state().done.problem.kind, "undoMoved");
+  assert.equal(server.writes.length, 1);
+  assert.deepEqual(server.exceptions[ANA].crm.leer, []);
 });
 
 test("opening the form ticks nothing by itself, also for somebody who has something", async () => {
