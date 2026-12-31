@@ -83,6 +83,15 @@ def test_what_is_not_a_mark_or_a_day_is_not_even_asked(door):
     assert door.seen == []
 
 
+def test_my_home_says_how_a_letter_was_checked_only_when_there_is_one(door):
+    empty = {'schema_version': 'oiksys.agent-home.v1', 'today': '2027-01-04', 'count': 1, 'more': 0, 'prepared_more': 0, **{key: [] for key in ('waits', 'day', 'next', 'notices', 'prepared', 'failed', 'partial', 'disabled', 'not_allowed', 'not_offered')}}
+    left = {'title': 'El pago', 'says': 'Julia espera tu respuesta, en tu correo', 'from': 'Correo', 'since': 'Hoy a las 9:15', 'url': '/next/?abre=left%3A1'}
+    answer = door('my_home', {**empty, 'waits': [{**left, 'checked': 'la firma no es válida'}]})
+    assert answer['waits'][0]['checked'] == 'la firma no es válida' and 'anybody can write as somebody else' in answer['message']
+    answer = door('my_home', {**empty, 'waits': [left]})
+    assert 'checked' not in answer['waits'][0] and '`checked`' not in answer['message']
+
+
 def test_read_app_asks_for_it_only_when_what_it_read_can_be_left(door):
     def read(**more):
         return door('read_app', {'schema_version': 'oiksys.app-reads.v1', 'operation': 'mail.written-by@1', 'status': 'complete', 'items': [{**LETTER, **more}]}, operation='mail.written-by@1', who='Julia')['message']

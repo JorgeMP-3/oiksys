@@ -200,6 +200,8 @@ export class AppReads {
       if (!one) {
         const gone = await tx.run("DELETE FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND stamp=$3", [person, id, stamp]);
         if (!op && !gone) hidden();
+        // What was left in Inicio with that line goes in the same step: allowed again, it does not come back.
+        await this.left?.taken(tx, person, id);
       } else {
         const who = await this.holder(tx, { ...one, connection_id: id });
         // Once we own the lock a later DELETE must follow this write. A completed one already marked it.

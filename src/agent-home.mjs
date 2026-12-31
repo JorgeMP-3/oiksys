@@ -199,7 +199,7 @@ export class AgentHome extends AgentLook {
     const line = (one, view) => {
       const letter = one.list?.parts[0].letter, own = Boolean(one.list) && ofNobody(one.list), { told, purpose } = names.get(one.id) ?? {}, says = own ? told?.says : words.toldOf(one), said = words.talkOf(one);
       return only({ title: own ? told?.title || purpose || labelOf(one) : nameOf(one), says, asks: isGone(one) || one.left ? "" : said.filter(({ text, quote }) => text && !quote && text !== says).map(({ text }) => text).join(" · "), from: labelOf(one), client: clientOf(one), for_day: one.due, late: one.urgency === "late", urgent: one.urgent, withdrawn: isGone(one),
-        wrote: [...said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), ...(told?.wrote ?? [])], text: one.shows?.picture ? "" : cut(one.body, MOST.text), since: words.since(one.shows?.since ?? one.at), by_agent: names.get(one.id)?.program ?? one.proposal?.program ?? one.left?.program,
+        wrote: [...said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), ...(told?.wrote ?? [])], text: one.shows?.picture ? "" : cut(one.body, MOST.text), since: words.since(one.shows?.since ?? one.at), by_agent: names.get(one.id)?.program ?? one.proposal?.program ?? one.left?.program, checked: one.left?.check,
         // A letter that can only be discarded says so while it waits, and names nobody.
         ...(one.list ? { why: letter?.why ? whyIn(kindOf(one.list.operation), letter.why) : "", ...this.#ending({ operation: one.list.operation, personal: ofNobody(one.list), program: one.list.leaves, parts: one.list.parts }) } : {}), url: at(one, view) });
     };
