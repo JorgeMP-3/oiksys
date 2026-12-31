@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { companyWithApplications, firstWeek, newcomer } from "../test-support/company-with-applications.mjs";
-import { browsers, homeReady, openOn, patient } from "../test-support/work-browser.mjs";
+import { browsers, homeReady, leavesLate, openOn, patient, showsLate } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after }), CLIENTS = ["Obrador Lumbre", "Cocinas Brizal", "Librería Papel de Río", "Autoescuela Timón"];
 // In front of the browser it is ten to twelve of today, whatever the hour of the machine: the two appointments of the day are still to come.
@@ -54,14 +54,16 @@ for (const { name, launch, context } of browsers()) test(`the first day of someb
     await page.reload();
     await lead.first().waitFor();
     await page.locator("#ok-lead-title").dispatchEvent("pointermove");
-    go();
     const line = page.locator(".ok-first-team .is-late");
+    await leavesLate(page);
+    go();
     await line.waitFor();
     assert.equal(await page.locator(".ok-first-foot").count(), 0, "nobody is told that nothing waits");
     await line.getByRole("button", { name: "Ver" }).click();
     await page.locator(".ok-turns [data-key]").first().waitFor();
     assert.equal(await lead.count(), 0);
     await page.unroute(slow);
+    await showsLate(page);
     await db.run("DELETE FROM permisos_persona WHERE user_id=$1 AND action='aprobar'", [id]);
     await page.reload();
     await lead.first().waitFor();
