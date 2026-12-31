@@ -1,5 +1,10 @@
+const any = names => new Intl.ListFormat("es", { type: "disjunction" }).format(names);
+const who = names => names.length ? ` Puede hacerlo ${any(names)}.` : " Ahora no lo tiene nadie que administre.";
 export default {
-  needsTasks: "Para revisarlo hace falta acceso a este cliente en Tareas.",
+  needsTasks: names => "Puede que siga en su proyecto de Plane. Para comprobarlo hay que tener este cliente en Tareas." + who(names), hidden: "Un cliente que no tienes",
+  notYours: (name, names) => `Puede que siga en el proyecto de ${name} en Plane. Tú no puedes comprobarlo: hay que tener ese cliente en Tareas.` + who(names),
+  ownKey: "No se ha podido mirar con tu clave de Plane. Prueba otra vez en un minuto. Si sigue igual, revísala en Tareas.", key: "Tu clave de Plane",
+  marking: "Marcando como hecho…",
   previousProject: "El enlace lleva al último proyecto conocido de este cliente.",
   projects: "Proyectos de Plane por revisar", manageProject: "Gestionar miembros en Plane",
   before: name => `Sigue en el proyecto de ${name} en Plane. Al guardar perderá el acceso en OikSys. Quítaselo también en Plane.`,

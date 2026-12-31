@@ -112,6 +112,8 @@ review checks it.
 - `GET /api/m/<nombre>/salud` is the only route without identity.
 - The rest arrive with `X-Oiksys-Identity`, signed by the portal for `herramienta:<uuid>` and valid for 15 s. The
   portal signs only if the person may use the tool. The server checks it and then applies `alcance`.
+- With `alcance: cliente`, a route that gives the rows of several clients together asks `/me` once in each request, and gives
+  only rows of the clients that it answers. If `/me` does not answer it is 503, never a part.
 - It may call its database and, with `alcance: cliente`, `/internal/identity/v1/me`. Nothing else.
 - The proxy has to add `nosniff` and `Content-Security-Policy: sandbox; default-src 'none'` to every answer.
 - No bodies, identities or rows in the logs.

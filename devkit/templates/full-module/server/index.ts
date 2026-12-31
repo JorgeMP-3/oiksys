@@ -1,30 +1,54 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
-import { ApiError, clientScope, createRouter, dailyRetention, migrate, postgresDatabase, readJson, scopeKey } from '../oiksys/server/index.mjs';
+import { ApiError, clientScope, createRouter, dailyRetention, firstRows, migrate, postgresDatabase, readJson, scopeKey, visibleClients } from '../oiksys/server/index.mjs';
+
+const ROWS = 1000; // in one answer of GET /notes/all
+
+const textOf = (value) => {
+  if (typeof value !== 'string' || !value.trim() || value.length > 4000) throw new ApiError(400, 'invalid_request');
+  return value.trim();
+};
 
 // The server of the module. The simulator and OikSys give it a database, the key of the identity and the address that
 // answers which clients the person sees. `devkit comprobar` tries the isolation through GET /notes, which answers
 // { notes: [{ id, text }] }, and POST /notes, which takes { text } and answers { id, text }: keep both routes, also when
-// the module does something else.
+// the module does something else. PUT /notes/<id> changes one, { text, before }, only if it still says `before`, so that
+// nobody undoes what another has just changed. DELETE takes it away. src/records.ts uses all of them.
 export async function start({ db, manifest, identity, meUrl, port = 0, host = '127.0.0.1' }) {
   const directory = fileURLToPath(new URL('../migrations/', import.meta.url));
   await migrate(db, directory);
   const retention = dailyRetention(() => db.query('DELETE FROM notes WHERE created_at < now() - ($1 * interval \'1 day\')', [manifest.datos_propios.retencion_dias]));
   const server = createRouter({ name: manifest.nombre, identity, handle: async ({ req, url, claims, route }) => {
     const scope = manifest.datos_propios.alcance;
+    // The rows of all the clients of whoever asks, together, in the order in which they were written. `clients` says which
+    // ones it has looked in, and `next` from where to ask for the rest: null when there is no more.
+    if (route === '/notes/all' && req.method === 'GET' && scope === 'cliente') {
+      const [, at, last] = /^(\d{1,18})_([0-9a-f-]{36})$/.exec(url.searchParams.get('after') ?? `0_${'0'.repeat(36)}`) ?? [];
+      if (!at) throw new ApiError(400, 'invalid_request');
+      const clients = await visibleClients({ meUrl, token: req.headers['x-oiksys-identity'], claims });
+      const { rows } = await db.query(`SELECT id, owner AS client, text, at::text FROM (SELECT id, owner, text, (extract(epoch FROM created_at) * 1000000)::bigint AS at FROM notes
+        WHERE owner = ANY(string_to_array($1, ','))) AS seen WHERE (at, id) > ($2::text::bigint, $3) ORDER BY seen.at, id LIMIT ${ROWS + 1}`, [clients.join(','), at, last]);
+      const page = firstRows(rows, ROWS), end = page.at(-1);
+      return { body: { clients, notes: page.map(({ id, client, text }) => ({ id, client, text })), next: page.length < rows.length ? `${end.at}_${end.id}` : null } };
+    }
     const clientId = url.searchParams.get('cliente');
     const clientOwner = scope === 'cliente' || clientId !== null ? await clientScope({ meUrl, token: req.headers['x-oiksys-identity'], claims, clientId }) : null;
     const owner = scope === 'cliente' ? clientOwner : scopeKey(scope, claims);
     if (route === '/notes' && req.method === 'GET') return { body: { notes: (await db.query('SELECT id, text FROM notes WHERE owner = $1 ORDER BY created_at, id', [owner])).rows } };
     if (route === '/notes' && req.method === 'POST') {
-      const data = await readJson(req);
-      if (typeof data?.text !== 'string' || !data.text.trim() || data.text.length > 2000) throw new ApiError(400, 'invalid_request');
-      const note = { id: randomUUID(), text: data.text.trim() };
+      const note = { id: randomUUID(), text: textOf((await readJson(req))?.text) };
       await db.query('INSERT INTO notes (id, owner, text) VALUES ($1, $2, $3)', [note.id, owner, note.text]);
       return { status: 201, body: note };
     }
     const match = route.match(/^\/notes\/([0-9a-f-]{36})$/);
+    if (match && req.method === 'PUT') {
+      const asked = await readJson(req), text = textOf(asked?.text), before = textOf(asked.before);
+      const changed = await db.query('UPDATE notes SET text = $3 WHERE owner = $1 AND id = $2 AND text = $4 RETURNING id, text', [owner, match[1], text, before]);
+      if (changed.rows.length) return { body: changed.rows[0] };
+      const there = await db.query('SELECT id FROM notes WHERE owner = $1 AND id = $2', [owner, match[1]]);
+      throw there.rows.length ? new ApiError(409, 'changed_meanwhile') : new ApiError(404, 'not_found');
+    }
     if (match && req.method === 'DELETE') {
       const removed = await db.query('DELETE FROM notes WHERE owner = $1 AND id = $2 RETURNING id', [owner, match[1]]);
       if (!removed.rows.length) throw new ApiError(404, 'not_found');
