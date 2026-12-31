@@ -496,8 +496,9 @@ for (const { name, wide, launch, context } of browsers()) {
         await box(page).getByLabel("Día").fill(NEXT);
         await box(page).getByLabel("Hora").fill(at);
         await box(page).getByRole("button", { name: "Guardar cambio" }).click();
-        await box(page).waitFor({ state: "detached" });
-        if (time === "09:00") await page.goto(new URL("/citas/", page.url()).href);
+        // Once it is saved the page goes to its week, and the next one is of this week.
+        await week(page).filter({ hasText: at }).waitFor();
+        if (time === "09:00") await page.getByRole("button", { name: "Semana anterior" }).click();
       }
       // Of what was changed by somebody that the portal does not name, nothing is said.
       company.visits.cancel({ id: id(4), revision: 0 }, OTHER);
