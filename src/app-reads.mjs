@@ -37,7 +37,7 @@ function catalogue(signer) {
       if (!instance) continue;
       const stamp = version([instance, ordered(op), app.outside]), gateway = "http://gateway-" + app.id + ":8080";
       if (op.tipo === "accion") {
-        actions.set(id, { ...op, id, stamp, gateway, program: app.program, app: app.program ?? app.label, outsideMcp: app.mcp, permission: op.permisos[0].split(":")[1],
+        actions.set(id, { ...op, id, stamp, gateway, program: app.program, app: app.program ?? app.label, outsideMcp: app.mcp, bot: app.bot, permission: op.permisos[0].split(":")[1],
           listed: { id, purpose: op.purpose, app: app.label, input: op.input } });
         continue;
       }
