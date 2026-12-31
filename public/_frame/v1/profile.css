@@ -18,10 +18,10 @@
   .ok-work .ok-topbar-main { background: linear-gradient(to right, var(--ok-hero) var(--my-left), var(--my-paper) 0); }
   .ok-work .ok-topbar-main > .ok-brand { width: calc(var(--my-left) - var(--ok-topbar-pad)); padding-right: 1rem; color: var(--ok-on-hero); --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); }
   .ok-work .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
-  .ok-work .ok-topnav { margin-left: calc(var(--ok-topbar-pad) - 0.875rem); }
   .ok-profile-me, .ok-profile-access { position: sticky; top: var(--top); min-height: var(--full); max-height: var(--full); overflow: auto; scrollbar-width: thin; }
 }
-@media (min-width: 64rem) and (max-width: 72rem) {
+@media (min-width: 64rem) and (max-width: 71.99rem) {
+  .ok-work .ok-topbar-main { background: linear-gradient(to right, var(--ok-hero) calc(9.5rem + var(--ok-topbar-pad)), var(--my-paper) 0); }
   .ok-work .ok-topbar .ok-search-box { flex: none; min-width: 0; width: 2.875rem; }
   .ok-work .ok-topbar .ok-search-open { justify-content: center; padding: 0; }
   .ok-work .ok-topbar .ok-search-open > :is(span, kbd) { display: none; }
@@ -171,6 +171,7 @@
   .ok-profile { --pad: 1.75rem; }
   .ok-profile-access { padding-inline: 1.375rem; }
 }
+@media (min-width: 105rem) { .ok-work { --my-left: 24.5rem; } }
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
   .ok-work { --my-left: clamp(25rem, 13vw, 28.75rem); --my-right: min(29.4vw, 63.125rem); }
   .ok-profile { --pad: 3.5rem; font-size: 1.25rem; }
