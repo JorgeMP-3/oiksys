@@ -18,9 +18,9 @@ async function office(t) {
   const here = await f.client("Óptica del Río"), there = await f.client("Academia");
   await f.give(OWNER, [here, there], ...ALL);
   await f.give(READER, here, ...READ);
-  async function find(query, person = READER) {
+  async function find(query, person = READER, question = "") {
     f.clock.now += 1000;
-    const { status, body, stored } = await f.as(person, "GET", "/api/bff/v1/buscar?fuentes=respuestas&q=" + encodeURIComponent(query));
+    const { status, body, stored } = await f.as(person, "GET", "/api/bff/v1/buscar?fuentes=respuestas&q=" + encodeURIComponent(query) + (question && "&pregunta=" + encodeURIComponent(question)));
     assert.deepEqual([status, stored, body.fuentes?.length], [200, "private, no-store", 1]);
     return body.fuentes[0];
   }
@@ -123,6 +123,41 @@ test("a whole question finds its text, in the singular or the plural, and of man
   assert.deepEqual([all.estado, all.resultados.length, all.resultados[0].id], ["parcial", 10, exact]);
 });
 
+const HOURS = "Se cambia dos veces al año. Desde el 7 de enero, de nueve a dos y de cuatro a ocho.";
+test("whoever names the client finds what is known of it, never by that name alone, and only of a client that they read", async t => {
+  const f = await office(t), hours = randomUUID(), theirs = randomUUID();
+  const write = async (id, title, text, client = f.here) => assert.equal((await f.write(OWNER, client, id, 0, { title, text })).status, 200);
+  await write(hours, "Horario", HOURS);
+  await write(randomUUID(), "Cómo paga", "A 30 días, por transferencia.");
+  await write(theirs, "Horario", "Solo por las tardes.", f.there);
+  const found = async (...asked) => (await f.find(...asked)).resultados.map(({ id }) => id), marked = ({ url }) => { const where = new URL(url, f.base).searchParams; return HOURS.slice(where.get("desde") ?? 0, where.get("hasta") ?? 0); };
+  for (const query of ["horario optica", "¿Cuál es el horario de la Óptica del Río?", "nueve óptica"]) assert.deepEqual(await found(query), [hours], query);
+  // What is marked is of the text, and not the name that brought it.
+  assert.deepEqual([marked((await f.find("horario optica")).resultados[0]), marked((await f.find("nueve óptica")).resultados[0])], ["", "nueve"]);
+  // The name alone is of the client itself, that is found apart. And of one that they do not read there is nothing.
+  for (const query of ["óptica", "óptica del río", "óptica teléfono", "academia", "horario academia"]) assert.deepEqual(await f.find(query), NONE, query);
+  assert.deepEqual([await found("horario academia", OWNER), await found("horario", OWNER)], [[theirs], [theirs, hours]]);
+  // Another text that says that name is found as always.
+  const named = randomUUID();
+  await write(named, "Cómo se llama", "«La óptica del río», en minúsculas.");
+  assert.deepEqual(await found("óptica"), [named]);
+});
+
+test("with the whole question, the word that names the client brings what has another word of it, and of many the ones that have more", async t => {
+  const f = await office(t), hours = randomUUID(), QUESTION = "¿a qué hora abre la óptica en enero?";
+  const write = async (id, title, text, client = f.here) => assert.equal((await f.write(OWNER, client, id, 0, { title, text })).status, 200);
+  for (let i = 0; i < 12; i++) await write(randomUUID(), "Pedido " + i, "Se entrega en enero.");
+  await write(randomUUID(), "Cómo paga", "A 30 días, por transferencia.");
+  await write(hours, "Horario", HOURS);
+  await write(randomUUID(), "Horario", "En enero abre por las tardes, a otra hora.", f.there);
+  const { estado, resultados } = await f.find("óptica", READER, QUESTION);
+  assert.deepEqual([estado, resultados.length, resultados[0].id, resultados[0].contexto], ["parcial", 10, hours, "Desde el 7 de enero, de nueve a dos y de cuatro a ocho."]);
+  assert.ok(resultados.every(({ cliente }) => cliente.id === f.here), "nothing of a client that they do not read, nor of another one that was not named");
+  assert.deepEqual((await f.find("óptica", READER, "¿la óptica tiene aparcamiento?")), NONE);
+  // The older page does not send it.
+  assert.deepEqual(await f.find("óptica"), NONE);
+});
+
 test("signs do not send every text to the portal and a common match stops after one batch", async t => {
   const f = await office(t);
   const line = "¿Cuándo llega el envío? — Mañana, según la dirección. Cuesta 5 € y «no» se devuelve. “Avisar”.";
@@ -135,7 +170,7 @@ test("signs do not send every text to the portal and a common match stops after 
     if (rows[0]?.body) batches.push(rows.length);
     return rows;
   } }));
-  for (const q of ["envio inexistente", "??", "中文", "(.*)"]) assert.deepEqual(await f.find(q), NONE);
+  for (const q of ["envio inexistente", "optica", "??", "中文", "(.*)"]) assert.deepEqual(await f.find(q), NONE);
   assert.deepEqual(batches, []);
   assert.equal((await f.find("envio")).estado, "parcial");
   assert.ok(batches.length === 1 && batches[0] < 70);
@@ -156,7 +191,7 @@ test("an expired answer search never starts reading and a timeout is local to th
     assert.ok(row.ms > 0 && row.ms <= searchWaits.source, "what is left of the time of the search");
     return catalogue(id, tx);
   };
-  await assert.rejects(context.searchable(READER, [], performance.now() - 1, () => false), /timeout/);
+  await assert.rejects(context.searchable(READER, { all: [], some: [], first: [] }, performance.now() - 1, () => false), /timeout/);
   assert.equal(checked, false);
   const before = await f.db.query("SHOW statement_timeout");
   assert.deepEqual(await f.find("nothing"), NONE);

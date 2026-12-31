@@ -6,6 +6,7 @@ sabemos», among those the person may read now. [Their agent](oiksys-agent-searc
 | Parameter | Rule |
 |---|---|
 | `q` | Required. 2 to 100 characters after trimming. Each of [its words that count](#the-words) must occur as a substring, in any order, ignoring case and accents |
+| `pregunta` | Optional, 2 to 100 characters. What was written whole, when `q` is only [the word of it that says most](#what-the-person-sees). It finds nothing by itself: of many clients, contacts or answers, the ones that are given are the ones with more of its words |
 | `fuentes` | Optional. Any of `clientes`, `contactos`, `herramientas`, `respuestas`, `personas`, separated by commas without repeats. All by default |
 
 ```json
@@ -55,8 +56,9 @@ for what the page looks through by itself, for the applications and [for an agen
 There is no index. The answers are read in the same snapshot as the permissions, before applying the limit.
 The client page checks again when opened.
 
-An answer appears once per text: first those with the words as they were written, and then in client name and ID order, creation time and text ID. All the words that count must
-occur in one version's title and body together. The latest version wins. Only if it does not match can the last confirmed version
+An answer appears once per text: first those with more of the words as they were written, and then in client name and ID order, creation time and text ID. All the words that count must
+occur together in the name of its client and one version's title and body, so «horario autoescuela» finds «Horario» of Autoescuela Timón. One of them at least has to be in the title or the
+body, or, with `pregunta`, one of that question: the name of a client alone finds the client, and not everything that is known of it. The latest version wins. Only if it does not match can the last confirmed version
 shown below it match (`anterior: true`). Deleted texts, other versions, questions and drafts never count.
 
 - `id` is the text UUID. `titulo` combines the client name and the matching title, and `asunto` is the title alone. `contexto` is plain text from the
@@ -83,11 +85,12 @@ face or an icon), its name, and a line with what it is and of whom. A telephone 
 
 - Before anything is written it has the clients of the person, read at that moment, and then the pages of their menu.
 - The order is: pages, clients, contacts, what waits, answers, tools, people and help. Six of each at most, and the line under them
-  says where there are more. After the contacts, a group with something called as they wrote, with [all the words that count](#the-words) in its name,
-  goes before the ones that only speak of it: with «cartel de reyes», the piece «Cartel de Reyes» goes before a message that says it inside. What only speaks of it waits
+  says where there are more. After the contacts, a group with something called as they wrote, with [all the words that count](#the-words) in its name, or some there and the rest in the line under it, that says of which client it is,
+  goes before the ones that only speak of it: with «cartel de reyes», the piece «Cartel de Reyes» goes before a message that says it inside. And what has no other word in its name, before the rest: with
+  «horario autoescuela», what is known as «Horario» of that client goes before its appointment «Primera semana del horario nuevo». What only speaks of it waits
   for the applications that have not answered, 0.6 seconds at most; the rest is shown at once. What answers after that goes at the end.
 - The first one is in hand, and Enter opens it. ↓ and ↑ choose another. Nothing found offers the same words to Ayuda.
-- **When nothing has all the words that count, the page looks once more, with the one that says most alone,** and says it before the results: «Nada con todas esas palabras. Con
+- **When nothing has all the words that count, the page looks once more, with the one that says most alone** and the whole question in `pregunta`, and says it before the results: «Nada con todas esas palabras. Con
   «vacaciones»:». It is the word that names a client of the person or, without one, what comes after an article, and then the longest; and a day or a month, only if there is nothing else. It is one search more for each text, and
   none while somebody has not answered, has failed or was read by halves, because then nobody knows that there is nothing. A 429 is not asked again, and Enter pressed before does not open
   what comes. If there is nothing either, that word is what is offered to Ayuda.
