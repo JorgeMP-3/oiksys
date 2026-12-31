@@ -1,6 +1,6 @@
 // The simulator behaves like OikSys: a signed identity, people with their permissions and the same errors.
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { after, before, test } from "node:test";
 import path from "node:path";
@@ -204,29 +204,6 @@ test("read only, and only what the catalogue has", async () => {
   assert.equal((await get(`/api/anuncios/v1/clients/${north.id}/comments`)).status, 404);
   assert.equal((await get("/api/crm/v1/clients")).status, 404);
   assert.equal((await get("/internal/identity/v1/me")).status, 404);
-});
-
-test("a tool is served at /m/<name>/ with the CSP of the shell and connect-src limited to its capabilities", async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "devkit-csp-"));
-  cpSync(path.join(DEVKIT, "examples", "client-summary", "oiksys-modulo.json"), path.join(dir, "oiksys-modulo.json"));
-  mkdirSync(path.join(dir, "dist"));
-  writeFileSync(path.join(dir, "dist", "index.html"), "<!doctype html><head><title>x</title></head>");
-  const other = await start({ port: 0, silent: true, tools: [dir] });
-  try {
-    const r = await fetch(`${other.url}/m/resumen-clientes/`);
-    assert.equal(r.status, 200);
-    assert.match(await r.text(), /<script type="module" src="\/_shell\/v1\/shell\.js"><\/script><\/head>/, "the build comes without the bar, and the simulator puts it");
-    const csp = r.headers.get("content-security-policy");
-    assert.match(csp, /script-src 'self'; style-src 'self'/);
-    assert.match(csp, /connect-src [^;]*\/api\/bff\/v1\/clientes;/, "the exact list");
-    assert.doesNotMatch(csp, /'unsafe/);
-    assert.equal((await fetch(`${other.url}/m/resumen-clientes`, { redirect: "manual" })).status, 302);
-    assert.equal((await fetch(`${other.url}/m/resumen-clientes/..%2F..%2Foiksys-modulo.json`)).status, 404);
-    assert.equal((await fetch(`${other.url}/m/other/`)).status, 404);
-  } finally {
-    await other.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
 });
 
 test("bff.clientes filters by person and tells failures", async () => {

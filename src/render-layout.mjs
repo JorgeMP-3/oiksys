@@ -119,7 +119,7 @@ export const clientsPage = (o) => workDocument({ ...o, bar: true, current: "clie
  * A tool of the team inside the frame: the build leaves the name of the tool and its box to be filled when somebody opens
  * it (toolInFrame, src/tools.mjs). `data-ok-frame` tells the box to pass on the look (public/herramientas/caja.js).
  */
-export const toolPage = (o) => workDocument({ ...o, current: "tool:[[tool]]", title: "[[title]]", script: "/_frame/v1/tool.js", main: "<!--ok:box-->" }).replace("<html ", '<html data-ok-frame="next" ');
+export const toolPage = (o) => workDocument({ ...o, current: "tool:[[tool]]", title: "[[title]]", script: "/_frame/v1/tool.js", styles: ["/herramientas/caja.css"], main: "<!--ok:box-->" }).replace("<html ", '<html data-ok-frame="next" ');
 /**
  * The frame around a page that the portal does not write, the one of a module: half a page. The server fills it for whoever
  * asks (aroundModule, src/frame-person.mjs), and public/_frame/v1/mount.js puts the page of the module in its place.

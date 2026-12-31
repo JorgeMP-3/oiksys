@@ -3,11 +3,12 @@
 import { ORIGIN } from '../installation.mjs';
 import { open } from 'node:fs/promises';
 import { constants } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { loadCatalogue, routePattern } from '../catalogue/catalogue.mjs';
 import { start } from './server.mjs';
+import { ACCESS, portalFile, TOOL_ID } from './page.mjs';
 import es from './es.mjs';
 
 export async function personalToken(env = process.env, home = homedir()) {
@@ -44,6 +45,7 @@ export async function startReal({ port, interfacePort, manifest, token, fetchImp
     const fail = (status, code) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'private, no-store' }).end(JSON.stringify({ error: { code } }));
     try {
       if (!localRequest(req, interfacePort())) return fail(403, 'forbidden');
+      if (req.method === 'POST' && req.url === '/_sim/notice' && synthetic) return req.pipe(request(synthetic.url + req.url, { method: 'POST', headers: { 'content-type': 'application/json' } }, () => res.writeHead(204).end()).on('error', () => fail(503, 'unavailable')));
       if (req.method !== 'GET') return fail(405, 'method_not_allowed');
       const raw = req.url ?? '', url = new URL(raw, 'http://localhost');
       if (!raw.startsWith('/') || raw.startsWith('//') || url.pathname !== raw.split('?')[0] || url.pathname.includes('//')) return fail(400, 'invalid_request');
@@ -51,6 +53,10 @@ export async function startReal({ port, interfacePort, manifest, token, fetchImp
         const label = JSON.stringify(es.realData(token.slice(0, 12)));
         return res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }).end(`const host=document.querySelector('[data-oiksys-shell]');if(host){const bar=document.createElement('p');bar.className='sim-notice';bar.textContent=${label};host.prepend(bar);}`);
       }
+      const ours = portalFile(url.pathname), access = ACCESS.exec(url.pathname);
+      if (ours) return res.writeHead(200, { 'content-type': ours.type, 'cache-control': 'no-store' }).end(ours.body);
+      if (access) return access[1] === manifest.nombre && !access[3]
+        ? res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'private, no-store' }).end(JSON.stringify({ id: TOOL_ID, nombre: access[1], version: access[2] })) : fail(404, 'not_found');
       if (synthetic && (url.pathname.startsWith('/_shell/') || ['/styles.css', '/nexo-ui.css', '/manifest.webmanifest'].includes(url.pathname))) {
         const response = await fetch(synthetic.url + raw, { redirect: 'manual' });
         return res.writeHead(response.status, { 'content-type': response.headers.get('content-type') ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(Buffer.from(await response.arrayBuffer()));

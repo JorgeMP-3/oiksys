@@ -81,6 +81,7 @@ export default {
   testCancelled: "las pruebas de acciones deben comprobar cancelada_por_persona",
   testStale: "las pruebas de acciones deben comprobar vista_previa_desactualizada",
   ownApiOnlyFull: (file) => `src/${file}: callOwnApi y useOwnApi solo están disponibles en un módulo completo`,
+  stops: (file, line, { said, code }) => `${file}:${line} ${said} ${code}`,
   unusedCapability: (id) => `el manifiesto pide ${id} y el código no lo lee: quítalo si no hace falta`,
 
   // The server of a full module

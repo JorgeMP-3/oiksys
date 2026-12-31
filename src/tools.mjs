@@ -8,6 +8,7 @@
 // (public/herramientas/rele.js), and the owning module checks the permission again.
 import { RESERVED_NAMES, CLIENT_MODULES, ACTION_OWNERS } from "./modules.mjs";
 import { readDocument } from "../devkit/modules/document.mjs";
+import { boxOf, esc, readBoxCatalogue as readCatalogue } from "../devkit/modules/box.mjs";
 import es from "./es.mjs";
 import { lstat, readdir, readFile, readlink, realpath } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
@@ -17,6 +18,7 @@ import { APPS, ACTIONS, APP_ACTIONS } from "./permissions.mjs";
 
 export const TOOL_NAME = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
 export { RESERVED_NAMES };
+export { FILE_CSP, GUARD, INSIDE, NO_LOOKUPS, OPEN_FONT, PAPER, boxConfig, paperCsp, paperPage, toolCsp, toolPageCsp, withGuard } from "../devkit/modules/box.mjs";
 const VERSION = /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/;
 const CAPABILITY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/, PERMISSION = /^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/, ROLE = /^[a-z][a-z0-9_-]{0,40}$/;
 const FIELDS = ["schema", "nombre", "titulo", "descripcion", "tipo", "ruta", "version", "dueno", "capacidades", "permisos", "datos_propios", "publicacion"];
@@ -164,25 +166,6 @@ export async function mayUse(person, manifest, permission) {
   return allowed;
 }
 
-// The catalogue that the box attends: only the reads of the team's part (oiksys-capacidades.v1 §6), with their path,
-// their path parameters and the query ones they admit. It reads the snapshot of the catalogue packed by the BFF
-// (catalogo/capacidades.json); with no snapshot or an invalid one, empty: the box attends nothing.
-const UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
-const escapeRegex = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-// The pattern of a path parameter, whole (anchored), or null if the catalogue does not state it. One that does not
-// compile invalidates the snapshot.
-function patternOf(schema) {
-  if (schema === undefined) return null;
-  if (!isObject(schema)) throw new Error();
-  let pattern = null;
-  if (typeof schema.pattern === "string") pattern = `^(?:${schema.pattern})$`;
-  else if (schema.format === "uuid") pattern = `^${UUID}$`;
-  else if (Array.isArray(schema.enum) && schema.enum.length && schema.enum.every(v => typeof v === "string"))
-    pattern = `^(?:${schema.enum.map(escapeRegex).join("|")})$`;
-  if (pattern !== null) new RegExp(pattern, "u");
-  return pattern;
-}
-
 export function isTeamAction(cap, op) {
   const action = cap?.accion;
   return cap?.tipo === 'accion' && cap.acceso === 'persona' && cap.visibilidad === 'equipo'
@@ -204,121 +187,18 @@ export function isTeamAction(cap, op) {
     && isText(op?.summary, 120);
 }
 
-export function readBoxCatalogue(snapshot) {
-  const capabilities = new Map(), paths = snapshot?.catalogo?.paths;
-  if (snapshot?.catalogo?.info?.["x-oiksys-catalogo"] !== "oiksys-capacidades.v1" || !isObject(paths)) return capabilities;
-  const components = snapshot.catalogo.components?.parameters;
-  const resolveParameter = p => {
-    if (!isObject(p) || !("$ref" in p)) return p;
-    const name = typeof p.$ref === "string" ? /^#\/components\/parameters\/([A-Za-z0-9_.-]+)$/.exec(p.$ref)?.[1] : null;
-    if (!name || !isObject(components) || !Object.hasOwn(components, name)) throw new Error();
-    return components[name];
-  };
-  try {
-    for (const [route, item] of Object.entries(paths)) {
-      const method = item?.get ? "get" : "post", op = item?.[method], cap = op?.["x-oiksys-capacidad"];
-      if (!isObject(item) || Object.keys(item).some(k => k !== method && k !== "parameters") || !cap) throw new Error();
-      const action = cap.tipo === "accion";
-      if (action && !isTeamAction(cap, op)) throw new Error();
-      if (!/^\/api\/[a-z0-9-]+\/v[1-9][0-9]*(?:\/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*|\{[a-z_][a-z0-9_]*\}))+$/.test(route) || route.includes("..")
-        || route.includes('/internal/') || route.includes('/servicio/') || route.includes('/ingesta/')
-        || cap.visibilidad !== "equipo" || (action ? method !== "post" || cap.acceso !== "persona" : method !== "get" || cap.tipo !== "lectura" || !["persona", "propio"].includes(cap.acceso)) || cap.estabilidad !== "estable"
-        || cap.datos_personales !== false || typeof cap.id !== "string" || !CAPABILITY.test(cap.id) || op.operationId !== cap.id
-        || typeof cap.version !== "string" || !/^[1-9][0-9]{0,3}$/.test(cap.version) || route.split("/")[2] !== cap.dueno) throw new Error();
-      // Those of the operation win over those of the path (OpenAPI); a $ref only to #/components/parameters/<name>.
-      const declared = new Map();
-      for (const p of [...(Array.isArray(item.parameters) ? item.parameters : []), ...(Array.isArray(op.parameters) ? op.parameters : [])].map(resolveParameter)) {
-        if (!isObject(p) || typeof p.name !== "string" || !["path", "query"].includes(p.in)) throw new Error();
-        declared.set(`${p.in}:${p.name}`, p);
-      }
-      const pathParams = [...route.matchAll(/\{([a-z_][a-z0-9_]*)\}/g)].map(m => m[1]);
-      const query = [...declared.values()].filter(p => p.in === "query").map(p => p.name);
-      if (query.some(q => !/^[a-z_][a-z0-9_]{0,63}$/.test(q)) || new Set([...pathParams, ...query]).size !== pathParams.length + query.length) throw new Error();
-      // Each path parameter, with the pattern of its type in the catalogue if it declares one (pattern, format uuid or
-      // enum). The relay also always requires an ASCII segment with no «.», «/», «\» or «%» at the start, and no
-      // encodings.
-      const patterns = {};
-      for (const name of pathParams) {
-        const pattern = patternOf(declared.get(`path:${name}`)?.schema);
-        if (pattern !== null) patterns[name] = pattern;
-      }
-      const id = `${cap.id}@${cap.version}`;
-      if (capabilities.has(id)) throw new Error();
-      capabilities.set(id, { ruta: route, pathParams, query: [...query].sort(), patrones: patterns, ...(action ? { tipo: "accion", titulo: op.summary, dueno: cap.dueno } : {}) });
-    }
-  } catch { return new Map(); }
-  return capabilities;
-}
-
-// What the browser's relay needs from a tool: its declared capabilities that are in the catalogue of the box.
-export function boxConfig(manifest, catalogue, { actionsEnabled = false } = {}) {
-  const capabilities = {}, actions = {};
-  for (const { id, version } of manifest.capacidades) {
-    const cap = catalogue.get(`${id}@${version}`);
-    if (cap && (cap.tipo !== "accion" || actionsEnabled)) (cap.tipo === "accion" ? actions : capabilities)[id] = { version, ruta: cap.ruta, query: cap.query, patrones: cap.patrones, ...(cap.tipo === "accion" ? { titulo: cap.titulo } : {}) };
-  }
-  return { v: 1, id: manifest.id, nombre: manifest.nombre, version: manifest.version, capacidades: capabilities,
-    ...(actionsEnabled ? { acciones: actions, titulo: manifest.titulo } : {}),
-    ...(manifest.tipo === "modulo-completo" ? { propia: true } : {}) };
-}
-
-// CSP of the document of a tool and of each of its files. `sandbox allow-scripts` makes its origin opaque also if it is
-// opened outside the frame: no cookies or session. No network (`connect-src 'none'`), no forms or base, and what it
-// loads only from its own folder and from the public sheets and scripts of the shell. The fonts of the new frame
-// (/_frame/v1/fonts/, static and versioned files) are admitted so that a tool paints with its type when the box tells
-// it the look (oiksys-caja.v1, «The look of the frame»); nothing else of /_frame/. The only files of the shell the BFF
-// opens to another origin (Access-Control-Allow-Origin: *), for the frame of a tool, whose origin is opaque and whose
-// fonts are always fetched with CORS: the .woff2 files that are direct children of /brand/ and of /_frame/v1/fonts/. It
-// is tested on the path the server serves, after decoding and normalising it, never on the request target as written:
-// «/_frame/v1/fonts/..%2Fpre.js» is «/_frame/v1/pre.js».
-export const OPEN_FONT = /^\/(?:brand|_frame\/v1\/fonts)\/[^/]+\.woff2$/;
-// The guard of RTC and child frames (public/herramientas/guarda.js): the first script of each document of a tool.
-export const GUARD = "/herramientas/guarda.js";
-export function toolCsp(origin, name) {
-  const own = `${origin}/m/${name}/`, shell = `${origin}/_shell/v1/`;
-  return ["default-src 'none'", `script-src ${origin}${GUARD} ${own} ${shell}`, `style-src ${own} ${shell} ${origin}/styles.css ${origin}/nexo-ui.css`,
-    `img-src ${own} data:`, `font-src ${own} ${origin}/brand/ ${origin}/_frame/v1/fonts/ data:`, `media-src ${own}`, "connect-src 'none'", "frame-src 'none'",
-    "worker-src 'none'", "manifest-src 'none'", "object-src 'none'", "form-action 'none'", "base-uri 'none'",
-    `frame-ancestors ${origin}`, "sandbox allow-scripts"].join("; ") + "; report-uri /api/bff/v1/csp-informes";
-}
-// CSP of everything that is not the document of the tool (code, styles, images…): opened alone, an SVG or anything else
-// runs nothing and does not navigate. As a resource of its document it is used just the same: this CSP does not affect
-// it.
-export const FILE_CSP = "default-src 'none'; sandbox; report-uri /api/bff/v1/csp-informes";
-// The document of the tool with the guard as its first script: after the doctype (or at the start), before any other
-// <script> of the document, even if it goes before <head>. A declarative shadow root (<template shadowrootmode>, or the
-// old shadowroot) in static HTML creates its content without the guard's MutationObserver seeing it: an iframe srcdoc
-// in there would have the whole of WebRTC. So no .html that says «shadowroot» in any form is served or packed
-// (capitals, «/» or spaces between attributes make no difference: the word cannot be split). And only clean UTF-8, with
-// no NUL: another encoding (a UTF-16 BOM wins over the header) would hide it. Returns the text or null.
+// The frame itself is in the kit, which tries the pages in the same one (devkit/modules/box.mjs).
+export const readBoxCatalogue = snapshot => readCatalogue(snapshot, { teamAction: isTeamAction });
+// A declarative shadow root (<template shadowrootmode>, or the old shadowroot) in static HTML creates its content without the
+// guard's MutationObserver seeing it: an iframe srcdoc in there would have the whole of WebRTC. So no .html that says
+// «shadowroot» in any form is served or packed (capitals, «/» or spaces between attributes make no difference: the word cannot
+// be split). And only clean UTF-8, with no NUL: another encoding (a UTF-16 BOM wins over the header) would hide it. Returns
+// the text or null.
 //
-// Nor one with a link that asks for a name in advance: the browser follows it while it reads the document, before the
-// guard can remove it. What counts is in the kit, which has to say the same on the computer of whoever makes the tool.
+// Nor one with a link that asks for a name in advance: the browser follows it while it reads the document, before the guard
+// can remove it. What counts is in the kit, which has to say the same on the computer of whoever makes the tool.
 export const admissibleDocument = bytes => readDocument(bytes).text ?? null;
-// What the policy above does not reach: name lookups and connections opened in advance. With Connection-Allowlist the
-// browser refuses every one that is not to this house, whatever asks for it: measured in Chrome 158, while Chromium 151
-// ignores it. `X-DNS-Prefetch-Control` stops those a browser makes by itself for the links of a page. Where the first is
-// ignored there is the guard, which only closes the links.
-export const NO_LOOKUPS = { "Connection-Allowlist": "(response-origin)", "X-DNS-Prefetch-Control": "off" };
-export function withGuard(html) {
-  const tag = `<script src="${GUARD}"></script>`;
-  const doctype = /^\uFEFF?\s*<!doctype[^>]*>/i.exec(html);
-  return doctype ? html.slice(0, doctype[0].length) + tag + html.slice(doctype[0].length) : tag + html;
-}
-// CSP of the page of the shell that frames it: that of the shell with a single change, the frame can only load (and
-// navigate inside) the folder of that tool. So the frame cannot go to another place with data in the URL.
-export function toolPageCsp(cspShell, origin, name) {
-  const frame = `frame-src ${origin}/m/${name}/`, parts = cspShell.split(";").map(d => d.trim()).filter(d => d && !/^child-src\b/.test(d));
-  const i = parts.findIndex(d => /^frame-src\b/.test(d));
-  if (i < 0) parts.push(frame); else parts[i] = frame;
-  return parts.join("; ");
-}
 
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-// The box: the frame takes the content. caja.js sets the src after listening for its first `load`.
-const boxOf = (manifest, config) => `<iframe data-caja data-src="${esc(manifest.ruta)}index.html" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${esc(manifest.titulo)}"></iframe>
-<p data-caja-cerrada hidden>Esta herramienta se ha cerrado. Vuelve a abrirla desde el menú.</p>
-<script type="application/json" data-caja-config>${JSON.stringify(config).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026")}</script>`;
 /** The page the build left for tools (toolPage, src/render-layout.mjs), with this one. The menu is written afterwards. */
 export const toolInFrame = (html, manifest, config, before = "") => html.replaceAll("[[title]]", () => esc(manifest.titulo)).replace("[[tool]]", () => esc(manifest.nombre)).replace("<!--ok:box-->", () => before + boxOf(manifest, config));
 /** What goes above the box while a version is being tried (handed-in.mjs): which one it is, as whom, and the way back. `people`: the

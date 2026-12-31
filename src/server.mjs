@@ -82,7 +82,7 @@ import { PEOPLE, inventedAnswer, inventedBox, inventedPerson, inventedRoute, una
 import HANDED from "../public/_frame/v1/es-handed-in.js";
 import { HandedIn, TURN, accessOf, handedInRoute, handleHandedIn, trialAddress } from "./handed-in.mjs";
 import { PAGE as CONNECTION_PAGE, ToolConnection, connectionReturn, connectionRoute, handleConnection, pageAt } from "./tool-connection.mjs";
-import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, trialNotice, mayUse } from "./tools.mjs";
+import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PAPER, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, paperCsp, paperPage, toolCsp, toolPageCsp, toolPage, toolInFrame, trialNotice, mayUse } from "./tools.mjs";
 import { INSTALLATION, SERVICES, TIME_ZONE, builtNoun } from "./installation.mjs";
 import { TeamActions } from "./team-actions.mjs";
 
@@ -908,6 +908,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length, ...(built ? { "cache-control": "private, no-store" } : {}) });
       return res.end(req.method === "HEAD" ? undefined : html);
     }
+    if (rest === `/${PAPER}`) return sheetOfPaper(req, res, name);
     // Its frame never needs to go to another file: going to one or another of many would be a way of saying something.
     if (!isDocument && /^i?frame$/.test(req.headers["sec-fetch-dest"] ?? "")) return notFound();
     const file = await publishedTools.file(name, rest.slice(1));
@@ -929,6 +930,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     }
     res.writeHead(200, { "content-type": file.type, "content-length": file.data.length });
     return res.end(req.method === "HEAD" ? undefined : file.data);
+  }
+  // The empty sheet that a page of that folder is printed on: ours, with none of the tool's files. For whoever may open the page.
+  function sheetOfPaper(req, res, name) {
+    for (const [header, value] of Object.entries({ "Content-Security-Policy": paperCsp(PUBLIC_ORIGIN, name), "X-Content-Type-Options": "nosniff", ...NO_LOOKUPS })) res.setHeader(header, value);
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(paperPage) });
+    return res.end(req.method === "HEAD" ? undefined : paperPage);
   }
   // /m/~<digest>/: a version that has been handed in, for whoever administers to open it before publishing it. The
   // same box and the same policies, with the permissions of whoever is looking, and no actions. Nothing leads here from
@@ -963,6 +970,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length, "cache-control": "private, no-store" });
       return res.end(req.method === "HEAD" ? undefined : html);
     }
+    if (inside === `/${PAPER}`) return sheetOfPaper(req, res, `~${digest}`);
     const file = await handedIn.file(bundle, digest, inside.slice(1)), text = file && isDocument ? admissibleDocument(file.data) : null;
     if (!file || (isDocument && text === null)) return notFound();
     res.setHeader("Content-Security-Policy", isDocument ? toolCsp(PUBLIC_ORIGIN, `~${digest}`) : FILE_CSP);
