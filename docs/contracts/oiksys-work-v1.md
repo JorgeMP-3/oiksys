@@ -185,6 +185,9 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   `?client=cl_…`. In up to 12 seconds it expects `{schema_version:"oiksys-work.v1", client_id, messages}` for this same client.
   A message is `{at, mine, people, about, text, opens}` with an ISO timestamp, direction, names from the card, subject,
   beginning and a link or null. [Mail](oiksys-mail-v1.md#the-last-messages-with-a-client) defines the limits.
+  A second possible source is [Slack](oiksys-outside-mcp-v1.md#the-channel-on-a-client-card),
+  `{"id":"slack","name":"Slack","kind":"channel","endpoint":"/api/slack/v1/mensajes"}`. Its `about` is the channel.
+  Merge by descending `at` and keep five across all sources. A retry asks only the sources that failed.
   A 403 or 404 withdraws that source. On failure, timeout or `incomplete:true`, name the unreadable source and offer a retry.
   Only a successful empty answer means there are no messages. Nothing enters search, client facts or history.
 - **`interfaz.busqueda`** with `leer` becomes `search` on the entry of the application in the catalogue: `/api/<path>/v1/buscar`, where the search of

@@ -770,15 +770,17 @@ Then, in this order:
    ```json
    { "display_information": { "name": "OikSys" },
      "oauth_config": { "redirect_urls": ["https://PORTAL/slack/_key/return"],
-       "scopes": { "user": ["channels:read", "groups:read", "channels:history", "groups:history", "chat:write"] } },
+       "scopes": { "user": ["channels:read", "groups:read", "channels:history", "groups:history", "chat:write", "users:read", "users:read.email"] } },
      "settings": { "is_mcp_enabled": true, "token_rotation_enabled": true } }
    ```
 
    The name is what everybody reads under each message that leaves by OikSys. In **Agents**, look that **Slack Model Context Protocol (MCP) Server** is on. In **Basic Information** are the **Client ID** and the **Client Secret**. If the workspace approves its applications one by one, somebody has to approve this one too.
 3. They open **Slack** in **Aplicaciones**, in the portal, paste the two and press **Guardar**.
 4. **Conectar con Slack**, there too. Slack shows the five permissions, and the person says yes.
-5. In **Administración → Ajustes → Programas para agentes** they turn on the three actions.
+5. In **Administración → Ajustes → Programas para agentes** they turn on listing channels, reading and sending as needed.
 6. Each person connects their own account in the same page, and allows their agent in **Mi perfil → Tu agente**.
+
+**Optional, for client cards.** Only this feature needs the last two scopes in the manifest. On an existing Slack registration add those two before enabling it. Whoever administers turns on the membership action too. Each person chooses **Ver mensajes en las fichas** on their Slack page and signs in again with that same account. Their agent needs a separate permission for `slack.recent@1`. Ordinary channel reads and sending keep working without this choice. [What a client card needs from Slack](contracts/oiksys-outside-mcp-v1.md#the-channel-on-a-client-card) includes profile addresses. Where Slack gives only member IDs, this source reports that it could not be read.
 
 | What is seen | What it is |
 |---|---|
