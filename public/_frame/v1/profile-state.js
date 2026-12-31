@@ -4,10 +4,11 @@
 import { patchMissing, permissionsView, proposalPatch, whatsappBlock, withProposal } from "./profile-model.js";
 import { AGENTS, agentsView, endedNow } from "./agents-model.js";
 import { AGENT_READS, readsOf } from "./agent-reads.js";
-import { bodyOf, draftOf, move, toggle, writeOutcome } from "./views-model.js";
-import { addressOf, freeName, openOf } from "./profile-rows.js";
+import { waitingForMe } from "./profile-activity.js";
+import { PROPOSALS } from "./proposals-model.js";
+import { addressOf, openOf } from "./profile-rows.js";
 
-const VIEWS = "/api/views/v1", KEYS = "/api/bff/v1/personal-tokens", PROFILE = "/api/profile", WHATSAPP = "/api/whatsapp-binding";
+const KEYS = "/api/bff/v1/personal-tokens", PROFILE = "/api/profile", WHATSAPP = "/api/whatsapp-binding";
 const good = (answer) => answer?.status >= 200 && answer.status < 300;
 
 /**
@@ -16,19 +17,18 @@ const good = (answer) => answer?.status >= 200 && answer.status < 300;
  * @param {() => Promise<object>} o.session
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {{ local: boolean, guides: object[] | null }} o.about  what the build knows of the installation
- * @param {() => void} o.menuChanged  the menu of the page is written by the server: it is asked again
+ * @param {object} [o.data]  the sources this person can read in Inicio
  */
-export function createProfile({ read, send, session, address, about, ownName = "Mi menú", menuChanged = () => {} }) {
+export function createProfile({ read, send, session, address, about, data = {} }) {
   const listeners = new Set(), waiting = { kind: "loading" };
-  let agentsRun = 0, readsRun = 0;
-  let state = { open: openOf(address.search()), ready: false, session: null, profile: waiting, can: waiting, clients: waiting, keys: about.local ? { kind: "off" } : waiting, whatsapp: null, agents: waiting, agentReads: waiting, doubt: null, menu: waiting, secret: null, busy: null, problem: null, done: null, focus: null };
+  let agentsRun = 0, readsRun = 0, pendingRun = 0;
+  let state = { open: openOf(address.search()), ready: false, session: null, profile: waiting, can: waiting, clients: waiting, keys: about.local ? { kind: "off" } : waiting, whatsapp: null, agents: waiting, agentReads: waiting, doubt: null, pending: { rows: [] }, secret: null, busy: null, problem: null, done: null, focus: null };
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
   const quiet = (url) => read(url).then((body) => ({ status: 200, body }), (error) => ({ status: error?.status ?? 0, body: null }));
 
   // ── Where the page is ──
   function show(open, before = state.open) {
     set({ open, problem: null, ...(open === before ? {} : { secret: null }), ...(before && !open ? { focus: { key: before, at: Date.now() } } : {}) });
-    if (open === "menu" && state.menu.kind === "down") readMenu();
   }
   function go(open, { replace = false } = {}) {
     const query = addressOf(address.search(), open);
@@ -41,7 +41,8 @@ export function createProfile({ read, send, session, address, about, ownName = "
   async function readCan() {
     await known;
     if (state.can.kind === "down") set({ can: waiting });
-    const [clients, permissions, tools] = await Promise.all(["/api/bff/v1/my-clients", "/api/bff/v1/my-permissions", "/api/bff/v1/my-tools"].map(quiet));
+    const [clients, permissions, tools] = await Promise.all([quiet("/api/bff/v1/my-clients"),
+      quiet("/api/bff/v1/profile-permissions").then(answer => answer.status === 404 ? quiet("/api/bff/v1/my-permissions") : answer), quiet("/api/bff/v1/my-tools")]);
     set({ clients: clients.status === 200 && Array.isArray(clients.body?.clients) ? { kind: "ready", items: clients.body.clients } : { kind: "down" },
       // Without Plane the answer still names the applications of the product: the ones this person cannot use are not said.
       can: permissionsView({ permissions, tools, clients, alone: about.local, agents: state.session?.capabilities?.agents === true || !about.local }) });
@@ -61,13 +62,14 @@ export function createProfile({ read, send, session, address, about, ownName = "
   async function readAgents({ asked = false } = {}) {
     readAgentReads();
     if (state.session?.capabilities?.agents !== true) return set({ agents: { kind: "off" } });
+    if (!state.busy || state.busy === "end") readPending();
     const run = ++agentsRun, before = state.agents, now = agentsView(await quiet(AGENTS));
     if (run !== agentsRun) return;
     const { doubt } = state, there = (id) => now.connected.some((one) => one.id === id), fresh = now.kind === "ready" && before.kind === "ready" ? now.connected.filter((one) => !before.connected.some((old) => old.id === one.id)) : [];
     set({ agents: now.kind === "hidden" ? { kind: "off" } : now });
     if (now.kind !== "ready") return;
     if (doubt) return set({ doubt: null, ...(there(doubt.id) ? { problem: { action: "end", kind: "still", title: doubt.program } } : { problem: null, done: { action: "end", title: doubt.program } }) });
-    if (fresh.length) set({ problem: null, done: { action: "arrived", title: fresh.map((one) => one.program).join(", ") } });
+    if (fresh.length) set({ problem: null, done: { action: "arrived", agent: fresh[0].id, title: fresh.map((one) => one.program).join(", ") } });
     else if (asked) set({ problem: { action: "look", kind: "notYet" } });
   }
   /** What they have read is in the portal: it is there also when the agents do not answer, and with their door closed again. */
@@ -111,20 +113,22 @@ export function createProfile({ read, send, session, address, about, ownName = "
     set({ doubt: agent });
     return "unknown";
   }, { title: agent.program });
-  async function readMenu() {
-    if (state.menu.kind === "down") set({ menu: waiting });
-    const [active, catalogue, all] = await Promise.all([VIEWS + "/active", VIEWS + "/catalogue", VIEWS].map(quiet));
-    if (active.status === 404) return set({ menu: { kind: "off" } });
-    if (!good(active) || !good(catalogue) || !good(all)) return set({ menu: { kind: "down" } });
-    const view = active.body.view, own = all.body.own ?? [], mine = own.some((one) => one.id === view.id), draft = draftOf(view, catalogue.body);
-    set({ menu: { kind: "ready", entries: catalogue.body.entries, view, mine, source: active.body.source, own, shared: all.body.shared ?? [], order: draft.menu, saved: draft.menu, inicio: draft.inicio } });
+  async function readPending() {
+    const run = ++pendingRun, pending = await waitingForMe(read, data);
+    if (run === pendingRun) set({ pending });
   }
+  const discard = (row) => act("discard", async () => {
+    const answer = await send(PROPOSALS, { id: row.id, decision: "discard" }).catch(() => null);
+    await Promise.all([readPending(), readAgentReads()]);
+    return good(answer) ? null : "unknown";
+  }, { title: row.title });
+
   // Whether agents are spoken of is known with the session: what a person may do waits for it.
   let known;
   async function start() {
     if (state.session?.down) set({ session: null });
     known = session().then((value) => set({ session: value }), () => set({ session: { down: true } }));
-    const rest = [readCan(), readMenu()];
+    const rest = [readCan()];
     // The rows of the list are drawn once it is known which ones there are: one that is slow does not hold the others.
     await Promise.race([Promise.allSettled([known.then(readKeys), known.then(() => readAgents()), readProfile(), readWhatsapp()]), new Promise((done) => setTimeout(done, 900))]);
     set({ ready: true });
@@ -141,33 +145,6 @@ export function createProfile({ read, send, session, address, about, ownName = "
     set({ busy: null, ...(wrong ? { problem: { action, ...(wrong.kind ? wrong : { kind: wrong }), ...(title && { title }) } } : { done: { action, ...(reads ? { reads } : { title }) } }) });
     return !wrong;
   }
-
-  // The menu.
-  const order = (change) => set({ menu: { ...state.menu, order: change(state.menu.order) }, problem: null });
-  const outcome = (answer) => { const kind = answer ? writeOutcome(answer.status, answer.body?.error?.code) : "down"; return kind === "ok" ? null : kind; };
-  const after = async () => { await readMenu(); menuChanged(); return null; };
-  /** The menu in use is theirs: it changes. It is the role's, or somebody else's: they get one of their own. */
-  const saveMenu = ({ over = null } = {}) => act("menu", async () => {
-    const { menu } = state, { view, mine } = menu;
-    const fields = { name: mine ? view.name : freeName(ownName, menu.own), description: mine ? view.description : "", shared: mine && view.shared, menu: menu.order, inicio: menu.inicio };
-    const saved = await send(mine ? `${VIEWS}/${view.id}` : VIEWS, bodyOf({ id: mine ? view.id : null, revision: over ?? view.revision, ...fields }), mine ? "PUT" : "POST"), wrong = outcome(saved);
-    if (wrong === "conflict" && saved.body?.view) set({ menu: { ...menu, now: saved.body.view.revision } });
-    if (wrong) return wrong;
-    if (!mine || menu.source !== "chosen") { const chosen = outcome(await send(`${VIEWS}/active`, { view_id: saved.body.view?.id ?? saved.body.id }, "PUT")); if (chosen) return chosen; }
-    return after();
-  }, { again: async () => {
-    // What they had put in order stays, over the menu that there is now.
-    const { order } = state.menu;
-    await after();
-    if (state.menu.kind !== "ready") return null;
-    if (state.menu.saved.join() === order.join()) return "saved";
-    set({ menu: { ...state.menu, order } });
-    return null;
-  } });
-  const useMenu = (id, title) => act(id ? "use" : "reset", async () => outcome(await send(`${VIEWS}/active`, { view_id: id }, "PUT")) ?? after(), { title, again: after });
-  const copyMenu = (view) => act("copy", async () => outcome(await send(`${VIEWS}/${view.id}/copy`, {})) ?? after(), { title: view.name, again: after });
-  const changeMenu = (action, view, change) => act(action, async () => outcome(await send(`${VIEWS}/${view.id}`, { ...bodyOf({ ...view, ...change }), revision: view.revision }, "PUT")) ?? after(), { title: change.name ?? view.name, again: after });
-  const removeMenu = (view) => act("remove", async () => outcome(await send(`${VIEWS}/${view.id}`, undefined, "DELETE")) ?? after(), { title: view.name, again: after });
 
   // The role they ask for. Only an older server lacks PATCH: then the whole document is read again and put back.
   let patch = true;
@@ -200,7 +177,6 @@ export function createProfile({ read, send, session, address, about, ownName = "
 
   return {
     state: () => state, subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); }, start, go, moved: () => show(openOf(address.search())), dismiss: () => set({ done: null }),
-    readProfile, readCan, readKeys, readMenu, readAgents, readAgentReads, endAgent, readAccess, allowAll, more, askPost, forget, createKey, withdrawKey, whatsapp, saveMenu, useMenu, copyMenu, changeMenu, removeMenu,
-    put: (id, on) => order((list) => toggle(list, id, on)), step: (id, by) => order((list) => move(list, id, by)),
+    readProfile, readCan, readKeys, readPending, discard, readAgents, readAgentReads, endAgent, readAccess, allowAll, more, askPost, forget, createKey, withdrawKey, whatsapp,
   };
 }
