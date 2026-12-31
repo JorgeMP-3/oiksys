@@ -78,8 +78,9 @@ export class PrivatePages extends AgentLook {
     const { id, revision, state, displayed, diagnostic } = row, { files, ...about } = JSON.parse(row.source);
     if (state === "building" && !this.jobs.has(revision)) return this.describe({ ...row, ...busy }, source);
     const waiting = state === "building" && this.jobs.keys().next().value !== revision;
-    // A ready draft has browser feedback, a failed one has the compiler's diagnostic.
-    const feedback = state === "ready" ? { browser: diagnostic ? JSON.parse(diagnostic) : { status: "unopened" } } : diagnostic && { diagnostic };
+    // The box never contributes a field to an agent reply. Ignore legacy reports even on a restored row.
+    const browser = row.first_opened == null ? { status: "unopened" } : { status: "opened", at: new Date(row.first_opened).toISOString() };
+    const feedback = state === "ready" ? { browser } : ["invalid", "busy"].includes(state) && { diagnostic };
     return { id, revision, state: waiting ? "waiting" : state, ...about, ...feedback,
       ...(displayed && { url: this.origin + draftPath(id), displayed }),
       ...(state === "building" ? { message: (waiting ? "Queued. Tell the person: " + T.privatePages.waiting : "Compiling.") +
@@ -94,8 +95,8 @@ export class PrivatePages extends AgentLook {
       if (before.mark !== mark) hidden();
       const available = data.catalogue.flatMap(group => group.items.map(({ label, href, about }) =>
         ({ kind: group.id, title: label, purpose: about, url: new URL(href, this.origin).href })));
-      const drafts = await tx.query(`SELECT id, revision, state, displayed, source, diagnostic FROM oiksys_private_pages
-        WHERE person_id=$1 AND opened>$2 ORDER BY opened DESC`, [person, liveAfter(this.now())]);
+      const drafts = await tx.query(`SELECT id, revision, state, displayed, source, diagnostic, first_opened FROM oiksys_private_pages
+        WHERE person_id=$1 AND opened>$2 ORDER BY first_opened DESC NULLS FIRST, id`, [person, liveAfter(this.now())]);
       if (data.partial?.some(part => ["tools", "links"].includes(part))) fail(503, "unavailable");
       await this.record(tx, given, [], []);
       return { available, drafts: drafts.map(row => this.describe(row)) };
@@ -104,7 +105,7 @@ export class PrivatePages extends AgentLook {
 
   async copy(tx, person, id) {
     if (!valid(id)) refuse("Use a draft id from list_pages.");
-    const [row] = await tx.query(`SELECT id, revision, state, displayed, source, diagnostic FROM oiksys_private_pages
+    const [row] = await tx.query(`SELECT id, revision, state, displayed, source, diagnostic, first_opened FROM oiksys_private_pages
       WHERE person_id=$1 AND id=$2 AND opened>$3`, [person, id, liveAfter(this.now())]);
     return row ?? refuse("Unknown or expired private draft. Call list_pages.");
   }
@@ -146,7 +147,7 @@ export class PrivatePages extends AgentLook {
         this.reads.check({ given });
         const key = [id, current.person, revision, liveAfter(this.now())];
         const where = " WHERE id=$1 AND person_id=$2 AND revision=$3 AND opened>$4 AND state='building'";
-        if (result.state === "ready") await tx.run(`UPDATE oiksys_private_pages SET state='ready', displayed=revision,
+        if (result.state === "ready") await tx.run(`UPDATE oiksys_private_pages SET state='ready', displayed=revision, first_opened=NULL,
           title=$5, script=$6, style=$7` + where, [...key, title, result.script, result.style]);
         else await tx.run("UPDATE oiksys_private_pages SET state=$5, diagnostic=$6" + where, [...key, result.state, result.diagnostic]);
       });

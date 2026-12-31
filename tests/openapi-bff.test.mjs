@@ -15,7 +15,6 @@ const ROUTER_LINES = {
   },
   "preview": {
     "const API = \"/api/bff/v1/private-pages\", NAME = \"mi-herramienta\";": "Private pages, extracted by bffRoutes.",
-    "const [, id, version] = /^\\/api\\/bff\\/v1\\/private-pages\\/([a-f0-9-]+)\\/([a-f0-9-]+)\\/inspection$/.exec(path) ?? [];": "Private pages, extracted by bffRoutes.",
     "const [, id, version, alias, capability] = /^\\/api\\/bff\\/v1\\/private-pages\\/([a-f0-9-]+)(?:\\/([a-f0-9-]+)\\/(vera|leo)\\/(bff\\.my-[a-z]+))?$/.exec(path) ?? [];": "Private pages, extracted by bffRoutes.",
   },
   "server": {
@@ -221,12 +220,11 @@ function bffRoutes(routers) {
   add('GET', capture(routers.handedIn, /TURN = "([^"]+)"/, 'handed-in tools in Inicio'));
   assert.match(server, /const invented = inventedRoute\(path\);[\s\S]{0,360}req\.method !== "GET"/);
   const draft = capture(routers.preview, /const API = "([^"]+)"/, 'private draft');
-  assert.ok(server.includes('if (drafts && path.startsWith("' + draft + '/")) {'));
-  assert.ok(server.includes('req.method !== (inspection ? "POST" : "GET")'));
+  const draftRoute = server.split('if (drafts && path.startsWith("' + draft + '/")) {')[1];
+  assert.match(draftRoute, /^\s*if \(req\.method !== "GET"\)/);
   add('POST', capture(routers.drafts, /path === "([^"]+)"/, 'private pages for an agent'));
   add('GET', draft + '/{id}');
   add('GET', draft + '/{id}/{version}/{person}/{capability}');
-  add('POST', draft + '/{id}/{version}/inspection');
   add('GET', capture(routers.invented, /BASE = "([^"]+)"/, 'invented reads of a trial') + '/{digest}/{person}/{capability}');
   // What is known of a client: the methods of its three addresses, and the read for an agent.
   assert.match(server, /if \(cardRoute\(path\) \|\| photoRoute\(path\)\) \{/);
@@ -406,7 +404,7 @@ test('mutations of routes, methods and unknown routing are detected', async () =
   const original = await readRouters();
   const expected = [...bffRoutes(original)].sort().join('\n');
   const mutations = [
-    ['a different draft check', r => r.preview = r.preview.replace('inspection$', 'elsewhere$')],
+    ['a different invented viewer', r => r.preview = r.preview.replace('(vera|leo)', '(vera|other)')],
     ['a card without its write', r => r.clientCard = r.clientCard.replace('["GET", "PUT"]', '["GET"]')],
     ['another address of the photos', r => r.photos = r.photos.replace('\\/people\\/', '\\/persons\\/')],
     ['consent route', r => r.agents = r.agents.replace('\\/reads\\/', '\\/other\\/')],

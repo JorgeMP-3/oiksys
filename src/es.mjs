@@ -44,6 +44,8 @@ export default {
   privatePages: { program: "Borradores", purpose: "Ver qué páginas tengo y crear, leer y cambiar mis borradores con datos inventados",
     waiting: "Tu página está en cola. Ya he guardado los cambios.",
     private: "Borrador privado.", invented: "Datos inventados.", as: "Probar como",
+    unreadable: "Hay palabras que no se leen bien.", overflow: "Parte de la página se sale de la pantalla.",
+    error: "Hay un error en la página.", tell: "Díselo a tu agente.",
     clients: {
       vera: [
         [5, "Bruma Café"], [6, "Casa Mimbre"], [7, "Centro de Fisioterapia y Recuperación Deportiva Brisa del Valle"],

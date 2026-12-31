@@ -201,7 +201,7 @@ export const readBoxCatalogue = snapshot => readCatalogue(snapshot, { teamAction
 export const admissibleDocument = bytes => readDocument(bytes).text ?? null;
 
 /** The page the build left for tools (toolPage, src/render-layout.mjs), with this one. The menu is written afterwards. */
-export const toolInFrame = (html, manifest, config, before = "") => html.replaceAll("[[title]]", () => esc(manifest.titulo)).replace("[[tool]]", () => esc(manifest.nombre)).replace("<!--ok:box-->", () => before + boxOf(manifest, config));
+export const toolInFrame = (html, manifest, config, before = "") => html.replace(/\[\[(title|tool)\]\]/g, (_, key) => esc(key === "title" ? manifest.titulo : manifest.nombre)).replace("<!--ok:box-->", () => before + boxOf(manifest, config));
 /** What goes above the box while a version is being tried (handed-in.mjs): which one it is, as whom, and the way back. `people`: the
  * invented ones (invented.mjs). `as`: the one of them who is looking, or null. `missing`: what it reads and has no invented answer. */
 export function trialNotice({ version, address, turn = null, people, as = null, missing = [] }) {

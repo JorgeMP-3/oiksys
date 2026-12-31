@@ -50,6 +50,10 @@ async function bundles() {
   if (files.size !== 3 || !files.has("index.html")) throw new Error("invalid_output");
   const script = one(".js"), style = one(".css");
   if (/<\/(script|style)|<!--|\r|\0/i.test(script + style) || Buffer.byteLength(script + style) > 1_000_000) throw new Error("invalid_output");
+  // A file inlined by Vite would not count as a fourth file. Draft CSS needs no assets.
+  // The trusted portal adds its own font only after this check.
+  if (/data:|(?:url|image-set)\s*\(/i.test(style))
+    return JSON.stringify({ error: "Use the built-in page styles without images or other CSS assets." });
   return JSON.stringify({ script, style });
 }
 

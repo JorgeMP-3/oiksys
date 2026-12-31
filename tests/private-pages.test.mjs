@@ -70,24 +70,37 @@ test("only the connected author can build and see a read-only private draft", as
   assert.equal((await f.api.nora(path + "/" + revision + "/vera/bff.my-clients?other=1")).status, 400);
   for (const last of ["me/bff.my-clients", "vera/bff.my-tools", "vera/bff.my-apps"])
     assert.equal((await f.api.nora(path + "/" + revision + "/" + last)).status, 404);
+  // The box, its reads and the old reporting address cannot affect either agent response.
+  const snapshot = async () => ({ read: await read(id), list: f.ok(await ask(agent, "list")).drafts });
+  const untouched = await snapshot();
+  assert.deepEqual(untouched.read.browser, { status: "unopened" });
+  assert.deepEqual(untouched.list[0].browser, untouched.read.browser);
   const inspection = path + "/" + revision + "/inspection";
   const report = { device: "computer", low: 2, examples: [0], overflow: true, errors: 1, empty: false };
-  assert.equal((await f.api.marta(inspection, "POST", report)).status, 404);
-  for (const bad of [{ low: -1 }, { device: "a name" }, { errors: 900 }, { examples: ["entered value"] },
-    { low: 9, examples: [1, 2, 3, 4, 5, 6] }, { other: "entered value" }])
-    assert.equal((await f.api.nora(inspection, "POST", { ...report, ...bad })).status, 400);
-  assert.deepEqual((await read(id)).browser, { status: "unopened" });
-  assert.equal((await f.api.nora(inspection, "POST", report)).status, 200);
-  const { browser } = await read(id);
-  assert.equal(browser.status, "checked");
-  assert.ok(firstClients.some(client => client.name === browser.examples[0]));
-  assert.equal(browser.low_contrast, 2);
-  assert.equal(browser.horizontal_overflow, true);
-  assert.equal(browser.errors, 1);
+  assert.equal((await f.api.nora(inspection, "POST", report)).status, 405);
+  assert.equal((await f.api.nora(inspection)).status, 404);
+  await f.db.run("UPDATE oiksys_private_pages SET diagnostic=$1 WHERE id=$2", [JSON.stringify({ status: "checked", ...report }), id]);
+  assert.deepEqual(await snapshot(), untouched, "an older frame report must not reach the agent");
+  const visit = async (dest, method = "GET", url = first.url) => {
+    const response = await fetch(f.address + new URL(url).pathname, { method, headers: { cookie, "sec-fetch-dest": dest } });
+    await response.arrayBuffer();
+    assert.equal(response.status, 200);
+  };
+  await visit("document", "HEAD");
+  await visit("iframe");
+  assert.deepEqual(await snapshot(), untouched);
+  await visit("document");
+  const seen = await snapshot();
+  assert.deepEqual(seen.read.browser, { status: "opened", at: new Date(seen.read.browser.at).toISOString() });
+  assert.deepEqual(seen.list[0].browser, seen.read.browser);
+  await visit("document");
+  await clients("leo");
+  assert.equal((await f.api.nora(inspection, "POST", report)).status, 405);
+  assert.deepEqual(await snapshot(), seen);
   const edit = { id, base: revision, edits: [{ file: "App.tsx", find: "null", replace: "<main/>" }] };
   const second = await write(edit);
   assert.notEqual(second.displayed, revision);
-  assert.equal((await f.api.nora(inspection, "POST", report)).status, 404);
+  assert.equal((await f.api.nora(inspection, "POST", report)).status, 405);
   assert.deepEqual((await read(id)).browser, { status: "unopened" });
   assert.equal(second.url, first.url);
   assert.equal(builds[1]["App.tsx"], "export function App(){return <main/>}");
@@ -126,11 +139,19 @@ test("only the connected author can build and see a read-only private draft", as
   const recovered = await write({ id, base: cut.revision });
   assert.equal(recovered.state, "ready");
   assert.equal(recovered.url, first.url);
+  // Two drafts with the same title. A reload must not disclose activity via the order of the list.
+  await visit("document");
+  const other = await write(source);
+  await visit("document", "GET", other.url);
+  const both = await snapshot();
+  assert.deepEqual(both.list.map(one => one.id), [other.id, id]);
+  await visit("document");
+  assert.deepEqual(await snapshot(), both);
   // A stopped portal can leave a reserved copy with no running job.
   await f.db.run("UPDATE oiksys_private_pages SET state='building' WHERE id=$1", [id]);
   assert.equal((await read(id)).state, "busy");
-  assert.equal(f.ok(await ask(agent, "list")).drafts[0].state, "busy");
-  await f.db.run("INSERT INTO oiksys_private_builds (person_id, at) SELECT $1, $2 FROM generate_series(1,10)", [agent.person_id, Date.now()]);
+  assert.equal(f.ok(await ask(agent, "list")).drafts.find(one => one.id === id).state, "busy");
+  await f.db.run("INSERT INTO oiksys_private_builds (person_id, at) SELECT $1, $2 FROM generate_series(1,9)", [agent.person_id, Date.now()]);
   assert.equal((await ask(agent, "write", { id, base: recovered.revision })).status, 400, "hourly budget");
   assert.equal((await read(id)).revision, recovered.revision);
   await pruneDrafts(f.db, Date.now() + 8 * 86400000);
@@ -141,4 +162,31 @@ test("only the connected author can build and see a read-only private draft", as
   await f.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [agent.person_id]);
   assert.deepEqual(await f.db.query("SELECT id FROM oiksys_private_pages"), []);
   assert.equal((await ask(agent, "list")).status, 404);
+});
+
+test("the upgrade forgets old box reports and preserves compiler errors, also after a rollback", async t => {
+  const { copyFile } = await import("node:fs/promises");
+  const { pathToFileURL } = await import("node:url");
+  const { available, migrate } = await import("../src/db.mjs");
+  const { testDb } = await import("../test-support/pg.mjs");
+  const { tempDir } = await import("../test-support/tmp.mjs");
+  const db = await testDb(t, { empty: true });
+  const dir = pathToFileURL(await tempDir(t, "private-upgrade-") + "/");
+  const copy = ({ name }) => copyFile(new URL("../src/migrations/" + name, import.meta.url), new URL(name, dir));
+  const history = await available();
+  await Promise.all(history.filter(one => one.version < 72).map(copy));
+  await migrate(db, dir);
+  await db.run("INSERT INTO oiksys_users(id, status, created) VALUES ('nora','active',1)");
+  const report = '{"status":"checked","low_contrast":2}';
+  await db.run(`INSERT INTO oiksys_private_pages(id, person_id, opened, revision, source, state, diagnostic)
+    VALUES (gen_random_uuid(),'nora',1,gen_random_uuid(),'{}','ready',$1),
+           (gen_random_uuid(),'nora',1,gen_random_uuid(),'{}','invalid','Line 3')`, [report]);
+  await copy(history.find(one => one.version === 72));
+  await assert.rejects(db.tx(async tx => { await migrate(tx, dir); throw new Error("interrupted"); }), /interrupted/);
+  const rows = () => db.query("SELECT state, diagnostic FROM oiksys_private_pages ORDER BY state");
+  assert.equal((await rows())[1].diagnostic, report);
+  assert.deepEqual(await migrate(db, dir), [72]);
+  assert.deepEqual(await migrate(db, dir), []);
+  assert.deepEqual(await rows(), [{ state: "invalid", diagnostic: "Line 3" }, { state: "ready", diagnostic: null }]);
+  assert.deepEqual(await db.query("SELECT first_opened FROM oiksys_private_pages WHERE state='ready'"), [{ first_opened: null }]);
 });
