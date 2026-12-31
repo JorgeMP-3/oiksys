@@ -120,7 +120,7 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
   /** Who has a client in an application that is not in their list. It may be on purpose, so it waits folded. */
   function outside() {
     const rows = state().filter || only !== "all" ? [] : admin.outside(), roles = rows.filter(({ one }) => one.kind === "role").length;
-    return !rows.length ? nothing : html`<details class="ok-more-of adm-outside"><summary>${A.limit.see(roles, rows.length - roles)}</summary><p>${A.limit.given(listLabel())}</p>
+    return !rows.length ? nothing : html`<details class="ok-more-of adm-outside"><summary>${P.outside(roles, rows.length - roles)}</summary><p>${A.limit.given(listLabel())}</p>
       <ul class="ok-todos">${rows.map(({ one, clients, apps }) => html`<li><span><b>${one.kind === "role" ? leads(one, "roles", `${A.kinds.role} ${one.label}`) : leads(one, "people")}</b><small><span>${A.limit.where(clients.map((id) => (id === "*" ? A.limit.every : clientName(id))), apps)}</span></small></span></li>`)}</ul></details>`;
   }
   /** By the mail starts whoever invites: the name and the role are asked next, with what each role opens. */
