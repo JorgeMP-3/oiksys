@@ -5,6 +5,7 @@ import { companyWithMail, READ } from "../test-support/company-with-mail.mjs";
 import { ANSWER, LIST, mailAgency, REPLY, twoQuotes } from "../test-support/mail-agency.mjs";
 
 const start = await companyWithMail({ after });
+const { changeRows } = await import("../public/_frame/v1/proposals-model.js");
 
 test("only the holder of both consents prepares one personal reply, and only its person sees it", async t => {
   const { ask, mine, agentOf, member, owner, read, prepare, list, connect, mail } = await mailAgency(t, start);
@@ -292,4 +293,46 @@ test("a yes that was on its way when another one was taken back sends nothing, a
   assert.equal((await approve(again)).status, 200);
   assert.deepEqual((await result(one.id)).outcome, ["done"]);
   assert.equal(smtp.received.length, 1);
+});
+
+test("the agent of whoever reads their mail is told which letter each answer is for and how it begins, and never the address nor what was corrected", async t => {
+  const agency = await mailAgency(t, options => start({ ...options, hold: 1500 })), { member, mine, home, letHome, agentOf, read, prepare, list, send, approve, result } = agency;
+  await letHome();
+  await send();
+  // Two with the same subject and the same words: only when each letter came tells them apart, as in the page.
+  const [{ proposal: low }, { proposal: high }] = await twoQuotes(agency), page = changeRows({ proposals: await list() }, "Europe/Madrid"), hers = "Esto lo escribo yo.";
+  const look = async (agent = mine) => { const { status, body } = await home(agent); assert.equal(status, 200, JSON.stringify(body)); assert.doesNotMatch(JSON.stringify(body), /@|\.example|euros|Luis|escribo yo/); return body; };
+  const by = (body, id) => body.waits.find(({ url }) => decodeURIComponent(url).includes(id)), wrote = id => { const { title, list: { parts: [{ reply }] } } = page.find(one => one.id === id); return [{ text: title, when: `Asunto del correo al que contesta, que llegó el ${reply.received}` }]; };
+  const first = await look();
+  assert.notEqual(wrote(low.id)[0].when, wrote(high.id)[0].when);
+  for (const { id, title, context } of page) {
+    const one = by(first, id);
+    assert.deepEqual([one.title, one.says, one.wrote, title], ["Preparar una respuesta para que la revises antes de enviarla al remitente", "«Sí, adelante.»", wrote(id), "Re: Presupuesto"]);
+    assert.ok(context.startsWith(one.says + " · "), context);
+  }
+  const sorted = all => all.map(one => JSON.stringify(one)).sort();
+  assert.deepEqual(sorted(first.prepared.map(({ waiting, about, says, wrote }) => [waiting, about, says, wrote])), sorted([low, high].map(({ id }) => [true, undefined, "«Sí, adelante.»", wrote(id)])));
+
+  // Another agent of the same person that only reads their mail is told the same, and one without that line, that there is something.
+  const reader = await agentOf(member), other = await agentOf(member, true);
+  await letHome(reader); await letHome(other);
+  assert.deepEqual((await look(reader)).waits, first.waits);
+  assert.equal((await member.api(other.consent, "DELETE")).status, 200);
+  const closed = await look(other);
+  assert.deepEqual([closed.waits, closed.prepared, closed.not_allowed.includes("Buzón")], [[], [], true]);
+  assert.doesNotMatch(JSON.stringify(closed), /Presupuesto|adelante/);
+
+  // Corrected and taken back, and corrected and sent: which letter it answers, and not how it begins.
+  assert.equal((await approve(low, hers)).status, 200);
+  assert.equal((await member.api(LIST, "POST", { id: low.id, decision: "undo" })).status, 200);
+  assert.equal((await approve(high, hers)).status, 200);
+  assert.deepEqual((await result(high.id)).outcome, ["done"]);
+  // One that left with the words of the agent is told whole.
+  assert.equal((await prepare({ ref: (await read("Luis")).find(({ written_outside: { text } }) => !/euros/.test(text)).id })).status, 200);
+  const whole = (await list()).find(({ parts: [{ text }] }) => text === ANSWER);
+  assert.equal((await approve(whole)).status, 200);
+  assert.deepEqual((await result(whole.id)).outcome, ["done"]);
+  const last = await look();
+  assert.deepEqual([by(last, low.id).says, by(last, low.id).wrote], [undefined, wrote(low.id)]);
+  assert.deepEqual(sorted(last.prepared.map(({ waiting, says, wrote: [{ text }], result }) => [waiting, says, text, result])), sorted([[undefined, "«Sí, el martes a las doce.»", "Re: Reunión del martes", "Tu servidor de correo ha aceptado la respuesta."], [undefined, undefined, "Re: Presupuesto", "Tu servidor de correo ha aceptado la respuesta."], [true, undefined, "Re: Presupuesto", undefined]]));
 });

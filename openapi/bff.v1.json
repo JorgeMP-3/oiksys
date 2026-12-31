@@ -18200,7 +18200,9 @@
                           "answer": { "type": "string" },
                           "result": { "type": "string" },
                           "why": { "type": "string" },
-                          "about": { "type": "string" }
+                          "about": { "type": "string", "description": "Which one it was. Of what goes to one person or place, who it is for, never with an address" },
+                          "says": { "type": "string", "description": "Of what goes to one person or place, its line in the page: how it begins, unless its person corrected it" },
+                          "wrote": { "type": "array", "description": "The subject of the letter that it answers, in the words of whoever wrote it", "items": { "type": "object", "additionalProperties": false, "required": ["text"], "properties": { "by": { "type": "string" }, "text": { "type": "string" }, "when": { "type": "string" } } } }
                         }
                       }
                     },

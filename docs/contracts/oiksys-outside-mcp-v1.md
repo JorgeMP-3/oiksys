@@ -172,7 +172,7 @@ None of them is that there are no messages, except an empty `complete`. `prepare
 
 It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part, without a client, that its person can correct.
 
-`prepare_change("canales.say@1", {where, text})`. The way out finds the place with the account of the person and answers `{account, where, target}`. `target` is encrypted and tied to the person, their connection and that exact place: the portal keeps it and cannot read it. The agent gets that something is waiting, and nothing of where.
+`prepare_change("canales.say@1", {where, text})`. The way out finds the place with the account of the person and answers `{account, where, target}`. `target` is encrypted and tied to the person, their connection and that exact place: the portal keeps it and cannot read it. The agent gets that something is waiting, and nothing of where. In [Inicio](oiksys-agent-home-v1.md#which-one-it-is) it reads later the name of that place and how the message begins, never the account.
 
 **What Inicio has for that part,** in `GET /api/bff/v1/proposals`:
 

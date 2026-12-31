@@ -86,7 +86,9 @@ export async function mailAgency(t, start) {
     }
     throw Error("The reply did not end");
   };
-  return { ...company, permissions, mine, read, prepare, list, send, approve, result };
+  /** That agent may read the Inicio of its person too. */
+  const letHome = async (agent = mine) => { const { reads } = (await member.api("/api/bff/v1/agents")).body.agents.find(({ id }) => id === agent.id); assert.equal((await member.api(`/api/bff/v1/agents/${agent.id}/reads/${reads.find(({ id }) => id === "oiksys-home.read@1").stamp}`, "PUT")).status, 200); };
+  return { ...company, permissions, mine, letHome, read, prepare, list, send, approve, result };
 }
 
 export const [BAKERY, HIDDEN, OTHER] = ["1", "2", "3"].map(n => "cl_" + n.padStart(26, "0"));
@@ -111,11 +113,9 @@ export async function writingAgency(t, start) {
   mine.write = `/api/bff/v1/agents/${mine.id}/proposals/${proposals.find(({ id }) => id === WRITE).stamp}`;
   const allow = (method = "PUT") => member.api(mine.write, method);
   assert.equal((await allow()).status, 200);
-  /** That agent may read the Inicio of its person too. */
-  const letHome = async (agent = mine) => { const { reads } = (await member.api("/api/bff/v1/agents")).body.agents.find(({ id }) => id === agent.id); assert.equal((await member.api(`/api/bff/v1/agents/${agent.id}/reads/${reads.find(({ id }) => id === "oiksys-home.read@1").stamp}`, "PUT")).status, 200); };
   const write = (input = {}, agent = mine) => ask(agent, { operation: WRITE, input: { ...PHOTOS, ...input } });
   const yes = (one, words = {}, person = member) => person.api(LIST, "POST", { id: one.id, decision: "approve", seen: one.seen, subject: one.subject ?? "x", text: one.parts[0].text ?? "x", ...words });
   /** Of the letters that wait, the last one. */
   const waiting = async () => (await agency.list()).filter(one => one.state === "prepared").at(-1);
-  return { ...agency, contact, ines, sees, may, allow, letHome, write, yes, waiting, addresses: mail.mail };
+  return { ...agency, contact, ines, sees, may, allow, write, yes, waiting, addresses: mail.mail };
 }

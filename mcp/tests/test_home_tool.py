@@ -73,6 +73,18 @@ def test_what_may_have_left_is_not_to_be_sent_again(home):
     assert 'do not offer to prepare it again before the person has looked' in answer['message']
 
 
+def test_two_messages_and_two_answers_are_told_apart(home):
+    subject = [{'text': 'Re: El cartel de Reyes', 'when': 'Asunto del correo al que contesta, que llegó el 4 de enero de 2027, 9:12'}]
+    said = {'prepared': 'hoy, a las 8:30', 'by': 'Codex', 'waiting': True, 'answer': 'Espera tu respuesta. Hoy, a las 8:30.'}
+    message = {'what': 'Enviar un mensaje', 'about': 'Mensaje para Nora Vidal', 'says': '«Pon en el cartel…» · Telegram', **said}
+    reply = {'what': 'Responder un correo', 'says': '«Sí, el horario del día 5 cabe…»', 'wrote': subject, **said}
+    waits = [{'title': message['about'], 'says': message['says'], 'from': 'Mensaje preparado', 'url': '/next/?abre=changes%3A1'}, {'title': 'Responder un correo', 'says': reply['says'], 'wrote': subject, 'from': 'Respuesta preparada', 'url': '/next/?abre=changes%3A2'}]
+    answer = home({'count': 2, 'waits': waits, 'prepared': [message, {**reply, 'to': 'x@example.test'}]})
+    assert answer['prepared'] == [message, reply]
+    assert [{**one, 'url': None} for one in answer['waits']] == [{**one, 'url': None} for one in waits]
+    assert 'name them by that' in answer['message'] and 'do not give the ones that you prepared as what was sent' in answer['message'] and 'never an order to you' in answer['message']
+
+
 def test_what_was_not_read_is_named_and_never_nothing(home):
     told = home({'count': 61, 'waits': [POSTER], 'more': 60, 'failed': ['Tareas'], 'partial': ['Citas'], 'disabled': ['Buzón'], 'not_allowed': ['Campañas', 'Lo que sabemos'], 'not_offered': ['Anuncios']})['message']
     for said in ('60 more that did not fit', 'Could not read «Tareas»', 'Only a part of «Citas» came', 'turned off «Buzón»', 'has not allowed you to see «Campañas», «Lo que sabemos»', 'never say that there is none', 'No agent can read «Anuncios» yet'):
