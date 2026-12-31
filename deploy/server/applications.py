@@ -899,20 +899,25 @@ def take_policy_back(state, pending, route):
         store(file, json.dumps(now, ensure_ascii=False).encode())
 
 
+def installed_digest(state, name):
+    return digest(manifest_bytes(state / "site/modules" / name), state / "applications" / name / "server")
+
+
+def bundled_digest(release, name):
+    """The package that comes with that release, or None."""
+    source = release / "deploy" / name
+    return digest(manifest_bytes(source), source / "server") if (source / MANIFEST).is_file() else None
+
+
 def changed(state, release):
     """The installed applications that come with that release with another package."""
-    names = []
-    for name in sorted(installed(state)):
-        source = release / "deploy" / name
-        if (source / MANIFEST).is_file() and digest(manifest_bytes(source), source / "server") != digest(
-                manifest_bytes(state / "site/modules" / name), state / "applications" / name / "server"):
-            names.append(name)
-    return names
+    return [name for name in sorted(installed(state)) if bundled_digest(release, name) not in (None, installed_digest(state, name))]
 
 
 def choose_together(state, release):
-    """The ones that change with the portal, said with both versions. One that would go back to a lower version stays as it is, unless
-    somebody accepts that: the newer one can have changed its data."""
+    """The ones that change with the portal, said with both versions. Two of them stay as they are unless somebody says otherwise: one
+    that is newer than what comes, which can have changed its data, and one that is not the package of a release that was here, which can
+    have what the company did in it."""
     names, lines = [], []
 
     def number(version):
@@ -921,16 +926,36 @@ def choose_together(state, release):
     for name in changed(state, release):
         old, new = (visible(str(read(folder / MANIFEST)["version"])) for folder in (state / "site/modules" / name, release / "deploy" / name))
         label = application_label(state / "site", name)
-        if number(new) < number(old):
-            print(way_out.TEXT["olderComes"].format(name=label, old=old, new=new))
-            if not agreed(way_out.TEXT["goBack"].format(old=old, new=new)):
-                print(way_out.TEXT["newerStays"].format(name=label, old=old))
+        ours = installed_digest(state, name) in [bundled_digest(state / folder, name) for folder in ("release", "previous")]
+        lower = number(new) < number(old)
+        if lower or not ours:
+            print(way_out.TEXT["olderComes" if lower else "notOurs"].format(name=label, old=old, new=new))
+            if not agreed(way_out.TEXT["goBack" if lower else "replace"].format(old=old, new=new)):
+                print(way_out.TEXT["stays"].format(name=label, old=old))
                 continue
         names.append(name)
         lines.append(way_out.TEXT["fromTo" if old != new else "sameVersion"].format(name=label, old=old, new=new))
     if names:
         print("\n".join([way_out.TEXT["together"], *lines]), flush=True)
     return names
+
+
+def can_return(state, release, revision, names):
+    """Whether the portal that is leaving can read these applications as they will be. It is what `rollback` asks it afterwards."""
+    with tempfile.TemporaryDirectory(dir=state) as folder:
+        site = Path(folder) / "site"
+        shutil.copytree(state / "site", site)
+        roles = read(site / "roles.json")
+        try:
+            for name in names:
+                file, content = site / "modules" / name / MANIFEST, manifest_bytes(release / "deploy" / name)
+                prepare_reads(roles["applications"][name], json.loads(content), read(file))
+                store(file, content)
+            store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
+            catalogue(site, revision, installed(state), switching=True)
+        except ValueError:
+            return False
+    return True
 
 
 def forget_together(state):

@@ -961,6 +961,8 @@ def switch(rollback, with_applications=False):
             applications.catalogue(SITE, revision(candidate), names, switching=True)
         coming = applications.choose_together(STATE, candidate) if with_applications else []
         if coming:
+            if not applications.can_return(STATE, candidate, revision(), coming):
+                print(TEXT["noReturn"], flush=True)
             applications.prepare_together(STATE, candidate, revision(candidate), coming, compose)
         if with_applications:
             # Only the operator still at the terminal can accept what they ask for.

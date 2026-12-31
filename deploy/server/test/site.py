@@ -1954,6 +1954,7 @@ class Installation(unittest.TestCase):
                 # What agents can do in it arrives with the release, so somebody has to accept it.
                 del manifest["agent_operations"]
             (package / module.MANIFEST).write_text(json.dumps(manifest))
+            shutil.copytree(package, release / "deploy" / name)
             args.directory, args.action = package, "add-app"
             args.outside = "https://plane.example.test/demo" if name == "plane-tasks" else None
             args.digest = module.digest(module.manifest_bytes(package), package / "server")
@@ -1967,6 +1968,7 @@ class Installation(unittest.TestCase):
             shutil.copytree(release, folder)
             (folder / "revision").write_text("after")
             for name in ("plane-tasks", "appointments"):
+                shutil.rmtree(folder / "deploy" / name)
                 shutil.copytree(REPO / "deploy" / name, folder / "deploy" / name)
 
         # Reading the catalogue starts Node, and here it is read hundreds of times.
@@ -2212,6 +2214,55 @@ class Installation(unittest.TestCase):
                 self.assertIn(f"Tareas (plane-tasks): de la versión 0.0.1 a la {self.version('plane-tasks')}", self.said)
                 self.assertEqual(f"Citas (appointments): de la versión {newer} a la {comes}" in self.said, stays == comes)
                 self.assertEqual(f"Citas (appointments) se queda en la {newer}" in self.said, stays == newer)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_application_that_the_company_changed_is_replaced_only_if_somebody_says_so(self, *_):
+        """With our manifest and our version, and code of its own."""
+        module = self.coming_together()
+        release, own = self.state / "release/deploy/appointments", self.state / "applications/appointments/server/own.mjs"
+        comes = module.read(REPO / "deploy/appointments" / module.MANIFEST)["version"]
+        again = self.again_from_the_start()
+        for change, answer, stays in (("code", "no", True), ("code", "sí", False), ("the portal was updated alone", None, False)):
+            with self.subTest(change=change, answer=answer):
+                again()
+                if change == "code":
+                    own.write_text("export const own = true;\n")
+                else:
+                    # What is installed came with the release before the one that there is.
+                    shutil.copytree(release, self.state / "previous/deploy/appointments")
+                    (release / module.MANIFEST).write_text(json.dumps({**module.read(release / module.MANIFEST), "version": "0.0.2"}))
+                asked = []
+                self.confirm.side_effect = lambda question: asked.append(question) or (answer if "cambiarla" in question else "sí")
+                self.update_all()
+                self.assertEqual((own.exists(), self.version("appointments")), (stays, "0.0.1" if stays else comes))
+                self.assertEqual([comes in question for question in asked], [True, False] if answer else [False])
+                self.assertEqual("Si tu empresa ha hecho cambios en esta aplicación, se pierden" in self.said, bool(answer))
+                self.assertEqual(self.ops["revision"](), "after")
+                self.assertNotEqual(self.version("plane-tasks"), "0.0.1")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_whoever_cannot_go_back_afterwards_reads_it_before_the_first_question(self, *_):
+        module = self.coming_together()
+        again, reader = self.again_from_the_start(), module.catalogue
+        for older in (True, False):
+            with self.subTest(older=older):
+                again()
+                self.confirm.side_effect = lambda _: print("ASKED") or "sí"
+
+                def reads(site, revision, names, *, switching=False):
+                    # The portal that is leaving, with what `rollback` will give it to read.
+                    if older and revision == "before" and "read_instances" in module.policy(site)["plane-tasks"]:
+                        self.assertIn("agent_operations", module.read(site / "modules/plane-tasks" / module.MANIFEST))
+                        raise module.incompatible(site, names)
+                    return reader(site, revision, names, switching=switching)
+
+                with patch.object(module, "catalogue", reads):
+                    self.update_all()
+                self.assertEqual("no se podrá volver con oiksys rollback" in self.said.split("ASKED")[0], older)
+                self.assertIn("ASKED", self.said)
+                self.assertTrue(self.whole(module))
 
     @patch("os.fchown")
     @patch("os.chown")
