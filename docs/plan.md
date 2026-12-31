@@ -30,13 +30,14 @@ Under way. A limit is when the work stops and what there is gets shown:
 |---|---|---|
 | **The owner walks through the invented agency** | Six stops, about sixteen minutes: Inicio, their agent, a task that it finishes, a client, somebody who leaves, and what each agent did. What they correct goes in the same day: the agency closes some minutes for it at 14:00 and at 18:00 | 31 December, 18:00 |
 | **What the night joined goes into the agency** | One house for everything: the same bar on every page, and Citas, Campañas and Tareas in the look of Inicio. The agent that finds what its person finds, a program of outside and a notice in Telegram, both invented. And a whole question that finds its answer | 31 December, 14:00 |
-| **Block 2, the pages that are left** | Clientes, Aplicaciones, Administración, the own profile, the first day, and a place for the office itself. They are drawn, and wait for the owner's yes | 1 January, 18:00 |
+| **Block 2, the pages that are left** | Clientes, Aplicaciones, Administración, the own profile, the first day, and a place for the office itself. They are drawn, and wait for the owner's yes. With it on 31 December at 10:00, Clientes and Aplicaciones are there that day at 18:00, and the rest on 1 January, between 10:00 and 18:00 | 1 January, 18:00 |
 | **Citas meets [the eight conditions](core.md#three-kinds-of-application)** | It says who changed or cancelled an appointment by hand | 1 January, 14:00 |
-| **A morning with three agents at once** | Three people with an agent each, two of them on the same client: what gets in the way, in ten lines | 31 December, 20:00 |
+| **Block 3, the agent sees what its person sees in Inicio** | «What do I have today?» gets what waits for that person, in the same order, and what became of what the agent prepared. Three agents worked a morning at once on 31 December, and this is what was missing most | 31 December, 18:00 |
+| **Blocks 3 and 4, a new letter and a new appointment** | An agent prepares a letter that is not an answer, to somebody that its person can already reach, and an appointment of Citas. Each goes out with a yes. In the agency after its review | 1 January, 14:00 |
 
 Until 1 January, 03:00, blocks 1 to 5 go on together, by night too, because the owner asked twice for more at once. Each piece has files of its own, and the limit is the machine. After that, two lines at most, so that nobody has more than two things waiting to be tried. All of it is tried in one place, the invented agency.
 
-**`main` takes a commit when the whole suite passes on it and it holds no change of access still to be reviewed.** Since 31 December, 04:06, it has [installing in a private network](https://github.com/JorgeMP-3/oiksys/pull/362) with its corrections. What came after has had its reviews, and what they found is corrected: it is tried whole in the night of 1 January.
+**`main` takes a commit when the whole suite passes on it and it holds no change of access still to be reviewed.** Since 31 December, 04:06, it has [installing in a private network](https://github.com/JorgeMP-3/oiksys/pull/362) with its corrections. What came after has had its reviews, and what they found is corrected: it is being tried whole since 09:37 that day.
 
 ## Next
 
