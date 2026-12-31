@@ -40,7 +40,7 @@ def values(previous, connection_id, peer):
 def rotate(session, token, previous, peer):
     """Ordinary clients keep the strict, random rotation. A device remembers just the last change."""
     connection = session.get(AgentConnection, token.connection_id)
-    if not local(session, token, connection) or not peer or peer == 'unknown':
+    if not local(session, token, connection):
         return None
     window = session.get(RenewalWindow, connection.id)
     shared = window is not None and window.repeats > 0
@@ -49,6 +49,10 @@ def rotate(session, token, previous, peer):
         old = session.get(OAuthToken, window.access_hash)
         if old and old.kind == 'access' and old.connection_id == connection.id:
             old.revoked = True
+    if not peer or peer == 'unknown':
+        if window:
+            session.delete(window)
+        return None
     access, refresh = values(previous, connection.id, peer)
     # Two holders must never both follow successive rotations. A recovered pair
     # has exactly one use, even months later or after the audit was swept.

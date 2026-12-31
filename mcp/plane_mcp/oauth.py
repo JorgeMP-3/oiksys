@@ -19,6 +19,7 @@ import re
 import secrets
 import time
 from functools import lru_cache
+from ipaddress import ip_address
 from urllib.parse import unquote, urlencode, urlsplit, urlunsplit
 
 import httpx
@@ -136,6 +137,17 @@ def _nexo_client_error():
 
 def _client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
+
+
+def _renewal_peer(request: Request) -> str:
+    # Private installations use one Serve address for all devices. Never treat
+    # that shared address as evidence of which device asked for the renewal.
+    if (urlsplit(get_settings().public_base_url).hostname or "").endswith(".ts.net"):
+        return "unknown"
+    try:
+        return str(ip_address(_client_ip(request)))
+    except ValueError:
+        return "unknown"
 
 
 # Dynamic registration (RFC 7591) --------------------------------------------------------------------------------------
@@ -380,7 +392,7 @@ async def token(request: Request) -> JSONResponse:
             current = await person_profile(link[0])
             if not current or current.plane_user_id != link[1] or current.generation != link[2]:
                 return _oauth_error('invalid_grant', 'Plane link changed; reconnect')
-    response = await run_in_threadpool(_token, form, request.headers.get("authorization"), _client_ip(request))
+    response = await run_in_threadpool(_token, form, request.headers.get("authorization"), _renewal_peer(request))
     connection_id, affected = None, None
     if response.status_code == 200 and form.get('grant_type') == 'authorization_code':
         with Session(_engine) as session:

@@ -16,6 +16,26 @@ from test_agent_connections import LUIS, MARTA, SECOND, ask, connected, portal, 
 pytestmark = pytest.mark.oiksys_guard
 
 
+@pytest.fixture(autouse=True)
+def source(monkeypatch):
+    # The in-process HTTP client normally presents the literal string "testclient".
+    monkeypatch.setattr(oauth, '_client_ip', lambda req: '192.0.2.1')
+
+
+@pytest.mark.parametrize('address,peer', [
+    ('https://school.music.ts.net:8473', '172.18.0.1'),
+    ('https://door.example', 'unknown'),
+])
+def test_no_recovery_with_a_missing_or_shared_source(client, portal, monkeypatch, address, peer):
+    monkeypatch.setattr(oauth.get_settings(), 'public_base_url', address)
+    monkeypatch.setattr(oauth, '_client_ip', lambda req: peer)
+    connection, original = connected(verified=False)
+    first = pair(renew(client, original))
+    assert renew(client, original).status_code == 400
+    assert whoami(client, first).status_code == 401
+    assert row(connection).ended_by == 'program'
+
+
 def pair(response):
     assert response.status_code == 200
     assert response.headers['cache-control'] == 'no-store'
