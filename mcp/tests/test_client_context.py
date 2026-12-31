@@ -375,6 +375,8 @@ def test_what_sends_a_message_is_found_by_the_words_of_who_asks():
     assert says['prepare_change'].startswith('Send a message by Telegram or in a channel of another program, answer a letter, finish or hand over tasks, move an appointment, copy a piece')
     assert 'only what `list_app_reads` gives now' in says['prepare_change'] and 'send by Telegram' in says['list_app_reads']
     assert 'by Telegram, by mail or in another program: that is prepare_change' in says['prepare_message']
+    # «Dile a Luis y a Nora»: with all of it in one call, nobody is called «Luis y Nora».
+    assert 'one call for each, and never two names in one' in says['prepare_change'] and 'or once for each person who gets a message' in mcp_server.instructions()
 
 
 def test_a_message_in_a_program_waits_for_its_person_and_its_place_does_not_come_back(client, ask, monkeypatch):
