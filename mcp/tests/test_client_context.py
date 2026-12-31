@@ -536,6 +536,34 @@ def test_what_only_lacks_the_yes_of_its_person_is_said_with_its_name_and_where(c
     assert 'not_allowed' not in answer and 'not_allowed' not in answer['message']
 
 
+def test_whoever_a_name_could_be_is_asked_with_their_client(client, ask, monkeypatch):
+    allow(ask.connection, mcp='write')
+    result = {'error': {'code': 'refused'}}
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _: httpx.Response(409, json=result))))
+
+    def prepare(operation='mail.write@1'):
+        return rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments={'operation': operation, 'input': {'to': 'Juli'}}).json()['result']
+
+    contacts = [{'name': 'Julia Brizal', 'client': 'Cocinas Brizal'}]
+    for reason, operation, said in (('perhaps', 'mail.write@1', 'called almost like that'), ('several', 'mail.write@1', 'More than one contact'), ('not_linked', 'telegram.say@1', 'whether you write it as a mail')):
+        result.update(reason=reason, contacts=[{**contacts[0], 'email': HIDDEN}])
+        answer = prepare(operation)
+        given = answer['structuredContent']
+        assert not answer['isError'] and given['result'] == 'which_contact' and given['contacts'] == contacts and said in given['message'], given
+        assert 'Never choose for them' in given['message'] and HIDDEN not in str(answer) and 'more:' not in given['message']
+    result['more'] = 3
+    assert 'There are 3 more' in prepare()['structuredContent']['message']
+    del result['more']
+    for wrong in ([{'name': 'Julia Brizal'}], [{**contacts[0], 'client': 7}], 'all', [contacts[0]] * 21):
+        result['contacts'] = wrong
+        assert prepare()['isError'], wrong
+    # A portal of before, and an agent that may not know who they are.
+    for reason, said in (('several', 'More than one contact'), ('no_contact', 'No contact with an address'), ('not_linked', 'nobody of the company has that name')):
+        result.update(reason=reason, contacts=[])
+        refused = prepare()
+        assert refused['isError'] and said in refused['content'][0]['text']
+
+
 def test_company_switch_is_an_answer_for_discovery_reads_and_proposals(client, ask, monkeypatch):
     allow(ask.connection, mcp='write')
 
