@@ -6,6 +6,7 @@ OikSys as that person: it sees and changes what they can, never more.
 - FastAPI and `mcp==2.3.0`: stateless Streamable HTTP at `/mcp`, JSON responses, no redirects. OAuth with PKCE.
 - Every call checks three things: what the person allowed this agent to do, their OikSys permissions (asked to the
   portal) and the permissions of the application that holds the data. Any doubt denies.
+- [`search_oiksys`](../docs/contracts/oiksys-agent-search-v1.md) finds what the person finds in the search of the portal.
 - [Installed reads](../docs/contracts/oiksys-app-reads-v1.md) use `list_app_reads` and `read_app`, and
   [prepared changes](../docs/contracts/oiksys-proposals-v1.md) use `prepare_change`. Only Tareas
   reaches stock Plane through the way out. No native Plane tools or personal Plane credentials enter the agent path.

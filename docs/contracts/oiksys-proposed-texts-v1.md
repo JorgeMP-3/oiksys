@@ -79,6 +79,8 @@ of [Inicio](oiksys-work-v1.md) and of the page of the client leads to it, one fo
   with a dashed edge. What would replace something that is known goes first, beside what there is now, who confirmed it and when. If that is later than `said.on`, the page says so.
 - **Each one has its own yes, and there is none for all.** S keeps it, C corrects it and T throws it away, only with the answers in sight and nobody writing. Nothing decides about one that
   has not been in front for 0.9 seconds, nor a key that is held down. What was read stays in front, whatever arrives meanwhile.
+- **Whoever was writing may be going on with their sentence,** after Intro, or because what they were correcting was decided in another window. From a field on, no letter decides until they
+  press something that is no part of a sentence (a click, Tab, an arrow), or have typed nothing for 2 seconds. Meanwhile S, C and T are dimmed on their buttons.
 - **A decision waits six seconds with «Deshacer», and nothing has left until then.** Nothing says that it is kept before the server does. Whoever leaves the page or signs out sends it, [as in a piece in large](oiksys-frame-v1.md#a-piece-in-large).
 - A telephone, an address or a word that is often about somebody's own life gets a sentence that asks to read it twice. It is a list of words (`es-private-words.js`): it stops nothing, and misses some.
 - **At the end,** the first thing that nobody has written, with the place to write it, and what was thrown away. That can come back while the page is open, from the words that the browser still

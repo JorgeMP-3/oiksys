@@ -73,12 +73,13 @@ export async function resume(ticket, out, local) {
     const files = sources(history, plan.restore?.commit ?? plan.published.commit);
     number(files, version);
     const conflicts = [];
-    let mine, before;
+    let mine, before, draft;
     if (local) {
       valid(!unresolved(local));
       const from = JSON.parse(readFileSync(join(local, RECORD)));
       valid(from.name === plan.name && from.reference === reference && history.has(from.base)
         && (!from.id || (from.id === plan.repository && from.repositories === REPOSITORIES)));
+      draft = from.draft;
       before = sources(history, from.base);
       mine = new Map(packed(local).files.map(path => [path, readFileSync(join(local, path))]));
       number(before, version);
@@ -91,7 +92,7 @@ export async function resume(ticket, out, local) {
       const bytes = local ? combine(temp, out, file, mine.get(file), before.get(file), files.get(file), conflicts) : files.get(file);
       put(out, file, bytes);
     }
-    const record = { name: plan.name, repositories: REPOSITORIES, id: plan.repository, reference,
+    const record = { name: plan.name, repositories: REPOSITORIES, id: plan.repository, reference, draft,
       requested: plan.requested ?? null, base: plan.published.commit, seen: main, restore: plan.restore?.version ?? null, files: [] };
     put(out, RECORD, JSON.stringify(record, null, 2) + "\n");
     if (conflicts.length) { console.error(es.conflicts(out, conflicts)); return 1; }

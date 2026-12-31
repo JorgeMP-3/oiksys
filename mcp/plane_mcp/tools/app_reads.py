@@ -13,7 +13,7 @@ from plane_mcp.tools.client_context import PROFILE, connection_of
 UNAVAILABLE = 'Could not read the application now. Do not report an empty result.'
 REFUSED = f'Not available for this connection. Stop here. Check «Mi perfil», «Tu agente» at {PROFILE}.'
 # Codex asks here first of all, also for what is not of an application.
-ELSEWHERE = ' This is only about applications. What is known of a client: get_client_context. To propose or keep facts of one: propose_client_facts.'
+ELSEWHERE = ' This is only about applications. A piece, an appointment or a fact whose client is not named: search_oiksys. What is known of a client: get_client_context. To propose or keep facts of one: propose_client_facts.'
 NONE = f'Not available for this connection: it may read no application. For those, check «Mi perfil», «Tu agente» at {PROFILE}.'
 PROGRAM_OFF = ('Tell the person in their language that the company has disabled this program for agents. '
                'Do not report an empty result or retry.')
