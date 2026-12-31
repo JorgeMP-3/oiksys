@@ -1,0 +1,29 @@
+# La oficina: for whoever builds it
+
+Drawn on 31 December 2026. That morning three agents who had never seen OikSys played new employees for a week. All three said that, without the message of whoever runs the company, they would not have looked for the office among the clients. A fourth, who only saw these pictures, found what they needed with «Buscar» and would never have pressed «Clientes».
+
+**Nothing new is stored.** The office is the client called exactly «La oficina»: `COMPANY`, in `public/_frame/v1/es-known-topics.js`. With another name it is a client like any other. Whoever may not open it sees nothing of it, not even its name.
+
+## Where it leaves
+
+- The list of Clientes and its count: 31 clients, and the office apart.
+- «Tus clientes» in Inicio, which is already built.
+- «Clientes» is not lit in the bar of its page, and no text there says «este cliente»: today `es-context.js`, `es-client.js` and `es-requests.js` do.
+
+## What there is
+
+| On the page | Where it comes from |
+|---|---|
+| The box in Clientes, `clientes.html` | The last text of «Lo que sabemos» of the office, with who wrote it and when, and three titles more. From 2200 px wide at the top right; below that, a strip under the search with the last title only |
+| «Está en La oficina: «Cómo se piden las vacaciones»» | What is typed in the search of Clientes, looked for in the titles and texts of the office too |
+| `oficina.html`, on the left | The logo of the company, who may read it, and its appointments in Citas. **To be checked:** which reading tells somebody who does not administer who else may open it. Without one, only «Lo lee todo el equipo» |
+| The question in large, with its box | A question about the office that waits for this person. Its answer goes to whoever asked and stays as a text, as with a client. With no question, the answers take the whole width: press «Contestar a Nuria» and it is seen |
+| «Apuntar algo» | The form that exists, with title and text. It is at the top because at the bottom, small and grey, nobody saw it |
+| «Nadie ha escrito nada sobre «plotter»» | Two ways out: ask the team, or write it, with the word already in the title |
+| «Es de la oficina», `primer-dia.html#b=plotter` | It opens the office with the word already in its search. It comes before the clients, also for somebody who has none (`clientes-vacio.html`) |
+
+## Not drawn
+
+- The office with nothing written: the box says what it is for, and offers «Apuntar algo».
+- The phone was only looked at so that nothing sticks out.
+- «La oficina» as a fourth word of the bar. It is recommended to Jorge, and it is built only if he says so.

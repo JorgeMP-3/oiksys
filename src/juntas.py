@@ -11,8 +11,8 @@ AQUI = pathlib.Path(__file__).resolve().parent
 OUT, PORTAL, HOME = AQUI.parent, AQUI.parent.parent, pathlib.Path.home()
 T = {x["abre"]: x for g in ("clientes", "administracion", "primer-dia", "agentes") for x in json.loads((AQUI / f"{g}.json").read_text(encoding="utf-8"))}
 CL = "img/pc-light-cliente.png"
-# The hours are Arthur's (31 December, 05:29), of the clock, for a yes at 10:00 on the 31st: if it comes later, they all move by the same. The agency is updated at 14:00 and at 18:00.
-CUANDO = {"1": ("Primero · 13 horas de trabajo", [("31 dic", "18:00", "Clientes, Aplicaciones y el menú de tu cara")]),
+# The hours are Arthur's (31 December, 05:29, and 08:33 for La oficina), of the clock, for a yes at 10:00 on the 31st: if it comes later, they all move by the same. The agency is updated at 14:00 and at 18:00.
+CUANDO = {"1": ("Primero · 13 horas de trabajo, sin La oficina", [("31 dic", "18:00", "Clientes, Aplicaciones y el menú de tu cara"), ("1 ene", "10:00", "La oficina")]),
           "2": ("Segundo · 13 horas de trabajo", [("1 ene", "10:00", "Personas, y quien se va"), ("", "14:00", "Lo demás")]),
           "3": ("Tercero · 22 horas de trabajo", [("1 ene", "10:00", "Tu perfil, el primer Inicio y el cliente nuevo"), ("", "18:00", "El correo y la cuenta")]),
           "4": ("Ya está construido", [("31 dic", "3:45", "En la agencia")])}
@@ -20,6 +20,7 @@ CUANDO = {"1": ("Primero · 13 horas de trabajo", [("31 dic", "18:00", "Clientes
 G = [
     ("Clientes y Aplicaciones", "1", [
         ("clientes.html", ["clientes.html#q=ines", "clientes.html#nuevo=Mes%C3%B3n%20Migas", "clientes.html#archivados"], None),
+        ("oficina.html", ["primer-dia.html#b=plotter"], None),
         ("aplicaciones.html", ["aplicaciones.html#sin-conectar", "aplicaciones.html#m-cara"], None)]),
     ("Administración", "2", [
         ("administracion.html", ["administracion.html#baja", "administracion.html#sin-mirar"], None),
@@ -41,7 +42,8 @@ G = [
         ("agentes.html#todos", ["agentes.html#bea", "agentes.html#apagadas"], "hoy/ya-agentes.png")]),
 ]
 # what exists today and changes place or goes away: his yes covers it, so he reads it beside the screen
-VA = {"aplicaciones.html": "«Menú completo» deja de ser una página: lo que tenía está aquí y en el menú de tu cara.",
+VA = {"oficina.html": "Hoy sale como un cliente, y tres agentes que hacían de empleados nuevos no la habrían buscado ahí. Yo la pondría además en la barra de arriba.",
+      "aplicaciones.html": "«Menú completo» deja de ser una página: lo que tenía está aquí y en el menú de tu cara.",
       "perfil.html": "Se va «Colores», porque el portal lleva siempre los de OikSys, y «Tu menú», porque ya no hay menú lateral. «Qué ve cada puesto» pasa a Administración.",
       "administracion.html#puestos": "«Ajustes» desaparece: lo que tenía está en Puestos y en Agentes."}
 slug = lambda a: re.sub(r"[^a-z0-9]+", "-", a.replace(".html", "").replace("%C3%B3", "o").replace("%20", "-").lower()).strip("-")

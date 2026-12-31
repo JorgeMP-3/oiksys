@@ -66,5 +66,7 @@ inicio = f'''<div class="ini pd"><main class="left"><header class="hd on-blue">{
 <aside class="queue" aria-label="Con quién trabajas">{me(NURIA, False)}<h2 class="h2">Con quién vas a trabajar</h2><div class="rows">{team}</div><p class="lat">Y tú</p><div class="rows">{you}</div><p class="foot">Hoy no te espera nada. Lo que te pidan saldrá en esta columna.</p></aside></div>{layers(NURIA, NONE, "")}{tabs(NURIA)}<script>document.querySelector(".ini").classList.remove("ini")</script>'''
 
 if __name__ == "__main__":
-    page("primer-dia.html", "Inicio, el primer día · OikSys", inicio, css=CSS, js=JS)
+    import json
+    import oficina_datos as O
+    page("primer-dia.html", "Inicio, el primer día · OikSys", inicio, css=CSS, js=f"{json.dumps([[s['titulo'] + '. ' + s['texto'], O.NOMBRE, O.LOGO, 'oficina.html#s=' + str(n), ''] for n, s in enumerate(O.SABE)], ensure_ascii=False)}.forEach(x=>D.cosas.push(x));\n" + JS)
     print("ok")

@@ -27,11 +27,14 @@ function ficha({c,g},m){let a=0;const o=(c.obra||[]).filter(o=>{const r=VB(o.a)[
 const corta=c=>`<button class="k-t3" data-c="${c.id}">${logo(c,40)}<span><b>${c.n}</b><small>${c.q}</small></span></button>`;
 function halla(q){const w=limpio(q).split(' ').filter(Boolean),d=q.replace(/\D/g,'');return K.map(c=>{const g=c.g.find(g=>w.every(x=>plain(g.n+' '+g.p).includes(x))||(d.length>2&&g.t.replace(/ /g,'').includes(d)));const s=w.every(x=>plain(c.n+' '+c.q).includes(x));return s||g?{c,g:s?null:g,p:plain(c.n).startsWith(w[0])?0:s?1:2}:null}).filter(Boolean).sort((a,b)=>a.p-b.p||(mias(b.c).length-mias(a.c).length)||a.c.n.localeCompare(b.c.n,'es'))}
 const cab=(t,n)=>`<h3>${t}${n?` <span>${n}</span>`:''}</h3>`;
-function pinta(){const q=KQ.value.trim(),W=K.filter(c=>mias(c).length),E=K.filter(c=>!mias(c).length&&cosas(c).length),R=alfa(K.filter(c=>!cosas(c).length)),t=$('#k-t');let v=[];NOF.hidden=true;NOF.textContent='';
+/* la oficina: lo último que alguien ha escrito en ella; al buscar, lo que habla de eso */
+const KO=$('.k-ofu'),enOfi=q=>{const w=limpio(q).split(' ').filter(x=>x.length>2);return w.length?OF.filter(s=>w.every(x=>plain(s.titulo+' '+s.texto).includes(x))):[]};
+function ofi(l,m=''){const[a,...r]=l;KO.innerHTML=`<a href="oficina.html#s=${a.i}">${fc(a.escribe,40)}<span><b>${marca(a.titulo,m)}</b><span class="k-oft">${marca(a.texto,m)}</span><small>${a.escribe===quien?'Lo escribiste':D.per[a.escribe].corto+' lo escribió'} ${a.cuando}</small></span></a>`+(r.length?`<ul>${r.slice(0,3).map(s=>`<li><a href="oficina.html#s=${s.i}">${marca(s.titulo,m)}</a></li>`).join('')}</ul>`:'')}
+function pinta(){const q=KQ.value.trim(),HO=enOfi(q),W=K.filter(c=>mias(c).length),E=K.filter(c=>!mias(c).length&&cosas(c).length),R=alfa(K.filter(c=>!cosas(c).length)),t=$('#k-t');let v=[];NOF.hidden=true;NOF.textContent='';ofi(HO.length?HO:OF,HO.length?limpio(q):'');
 $$('.k-list [data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filtro));KS.classList.toggle('busca',!!q);
 if(filtro==='archivo'){t.textContent=`${num(AR.length)} archivado${AR.length===1?'':'s'}`;const l=AR.filter(c=>plain(c.nombre).includes(limpio(q)));KR.innerHTML=`<div class="k-ar">${l.map(c=>`<button class="k-t2" data-c="${c.id}"><span class="k-v"><span class="lg no" style="--s:64px;--c:#565b6b">${c.nombre[0]}</span></span><b>${c.nombre}</b><span class="k-fue">${fc(c.quien,40)}<span>${D.per[c.quien].corto}, ${c.cuando}</span></span></button>`).join('')}</div>`;v=l.map(c=>c.id)}
 else if(q){const l=halla(q).filter(({c})=>filtro==='todo'||(filtro==='espera'?W:E).includes(c)),m=limpio(q);t.textContent=l.length?`${num(l.length)} cliente${l.length===1?'':'s'}`:'Ningún cliente';KR.innerHTML=l.length<5?`<div class="k-g1 k-hay">${l.map(x=>ficha(x,m)).join('')}</div>`:`<div class="k-g2">${l.map(({c,g})=>`<button class="k-t2" data-c="${c.id}"><span class="k-v">${logo(c,64)}</span><span><b>${marca(c.n,g?'':m)}</b><small>${g?`${marca(g.n,m)}, ${g.t}`:mias(c)[0]?.corto||cosas(c)[0]?.corto||c.q}</small></span></button>`).join('')}</div>`;v=l.map(x=>x.c.id);
-if(!l.length){NOF.hidden=false;NOF.innerHTML=quien==='marta'?`Nadie se llama así, ni hay ese teléfono. <button data-nuevo="${esc(q)}"><u>Crear «${esc(q)}»</u></button>`:'Entre los tuyos nadie se llama así, ni hay ese teléfono. Si te falta un cliente, pídeselo a Marta.'}}
+if(!l.length){NOF.hidden=false;NOF.innerHTML=HO.length?`Está en <a href="oficina.html#s=${HO[0].i}"><u>La oficina: «${HO[0].titulo}»</u></a>.`:quien==='marta'?`Nadie se llama así, ni hay ese teléfono. <button data-nuevo="${esc(q)}"><u>Crear «${esc(q)}»</u></button>`:'Entre los tuyos nadie se llama así, ni hay ese teléfono. Si te falta un cliente, pídeselo a Marta.'}}
 else{t.textContent=filtro==='marcha'?`${num(E.length)} en marcha`:W.length?`Te espera${W.length>1?'n':''} ${num(W.length).toLowerCase()} cliente${W.length>1?'s':''}`:'Ningún cliente te espera';
 KR.innerHTML=(filtro!=='marcha'&&W.length?`<div class="k-g1" style="--n:${Math.max(3,Math.min(4,W.length))}">${W.map(tarjeta).join('')}</div>`:'')+(filtro!=='espera'&&E.length?(filtro==='todo'?cab('En marcha'):'')+`<div class="k-g2">${E.map(fila).join('')}</div>`:'')+(filtro==='todo'?cab('Los demás',`${R.length}, de la A a la Z`)+`<div class="k-g3">${R.map(corta).join('')}</div>`:'');v=[...W,...E,...R].map(c=>c.id)}
 const vis=$$('[data-c]',KR).map(b=>b.dataset.c);if(!vis.length)return;elige(vis.includes(sel)?sel:vis[0])}
@@ -40,7 +43,7 @@ KQ.addEventListener('keydown',e=>{if(e.key==='/'){e.preventDefault();openF()}if(
 /* las teclas valen en toda la página: flechas para pasar de uno a otro, Intro para abrirlo */
 addEventListener('keydown',e=>{if(V.open||F.open||!KN.hidden||e.target.closest?.('.pop,.menu')||$('.pop:popover-open'))return;const l=$$('[data-c]',KR).map(b=>b.dataset.c),i=l.indexOf(sel);
 if(e.key==='ArrowDown'||e.key==='ArrowUp'){const n=l[i+(e.key==='ArrowDown'?1:-1)];if(n){e.preventDefault();elige(n,true)}}
-if(e.key==='Enter'&&(e.target===KQ||e.target===B||e.target.closest('[data-c]'))){e.preventDefault();if(l.length)$('[data-abre],[data-vuelve]',KI)?.click()}
+if(e.key==='Enter'&&(e.target===KQ||e.target===B||e.target.closest('[data-c]'))){e.preventDefault();if(l.length)$('[data-abre],[data-vuelve]',KI)?.click();else $('a',NOF)?.click()}
 if(e.key.length===1&&/[\p{L}\d]/u.test(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.matches('input,textarea'))KQ.focus()});
 document.addEventListener('dblclick',e=>{if(e.target.closest('[data-c]'))$('[data-abre]',KI)?.click()});
 /* archivar y recuperar: dice qué va a pasar, y se deshace */
@@ -63,5 +66,8 @@ else if(x=q('[data-archiva]')){if(!twice(e))archiva(x.dataset.archiva)}else if(x
 const MARCAS=document.createElement('div');MARCAS.hidden=true;MARCAS.innerHTML=K.flatMap(c=>c.cosas).filter(x=>x.big).map(x=>`<i data-wait="${x.big}"></i>`).join('');B.prepend(MARCAS); // la primera del documento: es la que toca pc.js
 new MutationObserver(l=>{for(const m of l){const w=m.target.dataset.wait,h=m.target.hidden;if(h===hechos.has(w))continue;h?hechos.add(w):hechos.delete(w);const s=sel;pinta();if(por(s))elige(s)}}).observe(MARCAS,{subtree:true,attributes:true,attributeFilter:['hidden']});
 alCambiar.push(()=>{if(quien==='bea'){filtro=filtro==='archivo'?'todo':filtro;if(!KN.hidden)crea(false)}pinta()});
+OF.forEach(s=>D.cosas.push([s.titulo+'. '+s.texto,'La oficina','c-tejado','oficina.html#s='+s.i,'']));
+/* lo que se encuentra al buscar y es un dato abre su página */
+F.addEventListener('click',e=>{if(e.target.closest('a[data-t*="#s="]'))e.stopImmediatePropagation()},true);
 avisa('Falta construir: buscar por persona o teléfono.');mira(quien);{const h=decodeURIComponent(location.hash.slice(1)),[k,v]=h.split('=');if(k==='cl'){sel=v;pinta()}if(k==='archivados'){filtro='archivo';sel='';pinta()}if(k==='nuevo')crea(true);else if(!touch)KQ.focus({preventScroll:true})
 if(k==='nuevo'&&v){KN.n.value=v;boceto()}}

@@ -1,9 +1,15 @@
 [
   {
     "titulo": "Clientes",
-    "cambia": "Ve a la vez los 31 clientes, con cuáles pasa algo y a quién llamar, sin bajar ni abrir nada.",
+    "cambia": "Ve a la vez los 31 clientes, con cuáles pasa algo y a quién llamar, sin bajar ni abrir nada. La oficina va aparte, arriba a la derecha.",
     "hoy": "hoy/clientes-d.png",
     "abre": "clientes.html"
+  },
+  {
+    "titulo": "La oficina",
+    "cambia": "Busca aquí cómo se piden las vacaciones o se reserva la furgoneta. Si no está, lo pregunta o lo escribe.",
+    "hoy": "hoy/oficina-l.png",
+    "abre": "oficina.html"
   },
   {
     "titulo": "Te llaman por teléfono",
