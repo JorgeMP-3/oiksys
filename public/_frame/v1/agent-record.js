@@ -37,7 +37,7 @@ export function shownDays(days, today, count, back = 0) {
 /** How each state is said: who answered, and what is known of the doing. `tone`: open, it is not over or nobody knows; done; no. */
 const TONES = { waiting: "open", doing: "open", partly: "open", unknown: "open", done: "done", discarded: "no", expired: "no", withdrawn: "no", refused: "no" };
 const sum = (one, key) => one.clients.reduce((all, client) => all + client[key], 0);
-export const counted = (one) => ({ things: sum(one, "things"), made: sum(one, "made"), unknown: sum(one, "unknown") });
+export const counted = (one) => ({ things: one.things ?? sum(one, "things"), made: sum(one, "made"), unknown: sum(one, "unknown") });
 /** One mark for each thing: `done`, `doubt`, nobody knows, or `none`. */
 export const marksOf = ({ things, made, unknown }) => [...Array(made).fill("done"), ...Array(unknown).fill("doubt"), ...Array(things - made - unknown).fill("none")];
 /**

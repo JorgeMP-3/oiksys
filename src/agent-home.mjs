@@ -33,14 +33,18 @@ const MOST = { waits: 50, day: 40, next: 10, notices: 20, prepared: 30, text: 60
 const NEWS = 7 * DAY;
 // What goes with «Lo que sabemos», and what only the session of that person in Plane, or their browser, can open.
 const KNOWN = new Set(["requests", "context", "unconfirmed", "proposed"]), OF_SESSION = new Set(["tasks", "reception", "signals", "notifications", "agents", "clients"]);
-/** Whether a change goes to one person or place, and so is of no client that is said: the answer to a letter, a new one, a message. */
-const ofNobody = ({ parts }) => parts.every(({ client }) => client === null);
+/** Whether a change goes to one person or place, and so is of no client that is said: the answer to a letter, a new one, a message. One of a client that its person has lost says no client either, and it is not one of these. */
+const ofNobody = ({ parts: [{ reply, letter, message }] }) => Boolean(reply || letter || message);
 /** Who a new letter is for, if that can be told: a contact in the card of a client that the person sees, to an agent that has «Lo que sabemos». Whoever only wrote to them is of nobody. */
 const contactOf = (list, known) => (known && list?.parts[0].letter?.contact) || null;
 /** Whether an agent that has a program open is told which one of these it is. */
 const canTell = (one, known) => ofNobody(one) && (!one.parts[0].letter || Boolean(contactOf(one, known)));
-/** How a change is for this agent: of a program that is closed for it, only what it prepared itself with a line that is still allowed is told. */
-const toldIn = ({ prepared, owns }, app, operation, own) => { const state = prepared[app] ?? "not_allowed"; return own && state === "not_allowed" ? owns[operation] ?? state : state; };
+/** How a change is for this agent: of a program that is closed for it, only what it prepared itself with a line that is still allowed is told.
+ * `gone`: it waits, and nobody can answer it now. When its person has nothing in that program any more, that is told to whoever prepared it or could read there. */
+const toldIn = ({ prepared, owns, had }, app, operation, own, gone = false) => { const state = prepared[app] ?? "not_allowed"; return own && state === "not_allowed" ? owns[operation] ?? state : gone && state === "none" && (own || had.includes(app)) ? "open" : state; };
+/** What the log says of something of ours that broke: what, and in which line of the code. Never its message, that may have something of a person. Null for what was only not there, was refused or came late. */
+const faultOf = error => (/^[a-z_]{1,40}_invalid$/.test(error?.message) ? error.message : error?.status || ["TimeoutError", "AbortError"].includes(error?.name) || error?.message === "fetch failed" ? null
+  : `${String(error?.name ?? "Error").slice(0, 60)} ${/^ {4}at .*?([\w.-]+\.m?js:\d+):\d+\)?$/m.exec(error?.stack)?.[1] ?? ""}`.trim());
 const cut = (text, most) => { const all = Array.from(text); return all.length > most ? all.slice(0, most - 1).join("").trimEnd() + "…" : text; };
 const only = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined && value !== null && value !== "" && value !== false && !(Array.isArray(value) && !value.length)));
 
@@ -58,9 +62,9 @@ export class AgentHome extends AgentLook {
    * @param {{ page: (identity: object) => Promise<object | null>, portal: Record<string, (identity: object, params: URLSearchParams) => Promise<object>>, did: AgentReads, timeZone: string, now: () => number, limit?: number, wakes?: number, answers?: number }} o
    *   `page`: what the server says in the page of that person (person-menu.mjs). `portal`: what it answers to each read of Inicio that is its own. `did`: what their agents have done
    */
-  constructor(reads, { page, portal, did, timeZone, now, limit = LIMIT, wakes = WAKES, answers = ANSWERS }) {
+  constructor(reads, { page, portal, did, timeZone, now, limit = LIMIT, wakes = WAKES, answers = ANSWERS, log = console.error }) {
     super(reads, { id: HOME_READ, dueno: HOME, purpose: T.agentHome.purpose });
-    Object.assign(this, { page, portal, did, timeZone, now, limit, wakes, answers, may: searchRateLimit(now, PER_SECOND) });
+    Object.assign(this, { page, portal, did, timeZone, now, limit, wakes, answers, log, may: searchRateLimit(now, PER_SECOND) });
   }
 
   /** Whether what their agents prepared in a program is for this one: its person lets it read there or, where nothing is read, prepare there. `none`: that person has nothing there now, and there is nothing to allow. */
@@ -91,9 +95,9 @@ export class AgentHome extends AgentLook {
     // Its page sends rows to Inicio, and nobody has told this agent how to ask for them: that is said, or it would be taken for nothing.
     for (const one of this.reads.unhomed) if (permitted(allowed.who, one) && (one.por_cliente === false || (await this.clients(tx, person, one.dueno)).length)) closed.not_offered.push(one.label);
     for (const app of new Set([...this.reads.actions.values()].map(({ dueno }) => dueno))) prepared[app] = await this.#opens(tx, allowed, app);
-    const owns = await this.#owns(tx, allowed);
-    return { identity: { id: person, is_guest: false, ...effective }, clients, known, apps, prepared, owns, closed,
-      mark: version([allowed.who.role, allowed.who.permisos, effective, allowed.grants, program, known, clients, prepared, owns, closed, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
+    const owns = await this.#owns(tx, allowed), had = [...new Set([...this.reads.reads.values(), ...this.reads.actions.values()].filter(allowed.has).map(({ dueno }) => dueno))].sort();
+    return { identity: { id: person, is_guest: false, ...effective }, clients, known, apps, prepared, owns, had, closed,
+      mark: version([allowed.who.role, allowed.who.permisos, effective, allowed.grants, program, known, clients, prepared, owns, had, closed, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
   }
 
   /** What one application sends to Inicio of this person. It asks the portal who it is for: the same is looked at again then, so what was taken away meanwhile closes it. */
@@ -111,7 +115,7 @@ export class AgentHome extends AgentLook {
     const person = given.person_id, all = readsOf({ status: 200, body: await this.turn(() => this.did.own(person, person, { agent: null, client: null })) });
     if (all.kind !== "ready") throw new Error("agent_reads_invalid");
     sentIn(all.changes.lines.filter(({ personal }) => !personal).flatMap(({ clients }) => clients.map(client => ({ client }))), scope.clients);
-    const when = at => longMoment(at, new Date(this.now()), this.timeZone), recent = all.changes.lines.filter(({ at }) => Date.parse(at) >= this.now() - NEWS), stateOf = ({ app, change, agent }) => toldIn(scope, app.id, change, agent.id === given.connection_id), mine = recent.filter(one => stateOf(one) === "open");
+    const when = at => longMoment(at, new Date(this.now()), this.timeZone), recent = all.changes.lines.filter(({ at }) => Date.parse(at) >= this.now() - NEWS), stateOf = ({ app, change, agent, clients }) => toldIn(scope, app.id, change, agent.id === given.connection_id, !clients.length), mine = recent.filter(one => stateOf(one) === "open");
     for (const one of recent) if (stateOf(one) !== "open") closed[stateOf(one)]?.push(one.app.name);
     const shown = mine.slice(0, MOST.prepared), parts = await this.#parts(person, shown.map(({ id }) => id));
     return { more: mine.length - shown.length, rows: shown.map(one => {
@@ -147,6 +151,8 @@ export class AgentHome extends AgentLook {
     return endingFor({ operation, parts, personal: op ? op.por_cliente === false : personal, program: op?.app ?? program, bot: Boolean(op?.bot) });
   }
 
+  /** The agent is told that a source could not be read. Why, when the fault is ours, only the log can say. */
+  #broke(source, error) { const fault = faultOf(error); if (fault) this.log(`BFF unexpected agent-home ${source}: ${fault}`); }
   /** Inicio as its page puts it together, with what this agent may read, and what is missing. */
   async #inicio(given, scope, data) {
     const apps = new Map(scope.apps.map(one => [one.op.path, one])), closed = structuredClone(scope.closed), items = data.catalogue.find(({ id }) => id === "applications")?.items ?? [], names = new Map();
@@ -167,9 +173,9 @@ export class AgentHome extends AgentLook {
     };
     const now = () => new Date(this.now()), { sources } = homeReads({ data: { ...data, sources: data.sources.filter(id => !outside.includes(id) && !shut.includes(id) && itsOwn(id)) }, read, pages: PAGES, store: null });
     // Nobody is looking at a page, so what comes late goes to its place.
-    const home = createHome({ sources, address: { search: () => "" }, timeZone: this.timeZone, calm: () => true, now, pause: () => new Promise(done => { setTimeout(done, this.wakes); }) });
+    const home = createHome({ sources: Object.fromEntries(Object.entries(sources).map(([id, ask]) => [id, async (...from) => { try { return await ask(...from); } catch (error) { this.#broke(id, error); throw error; } }])), address: { search: () => "" }, timeZone: this.timeZone, calm: () => true, now, pause: () => new Promise(done => { setTimeout(done, this.wakes); }) });
     let became = null, timer;
-    const both = Promise.all([home.start(), this.#became(given, scope, closed).then(found => { became = found; }, () => {})]);
+    const both = Promise.all([home.start(), this.#became(given, scope, closed).then(found => { became = found; }, error => { this.#broke("became", error); })]);
     await Promise.race([both, new Promise(done => { timer = setTimeout(done, this.limit); })]).finally(() => clearTimeout(timer));
     const words = homeWords({ data, timeZone: this.timeZone, now }), lacks = home.lacks(), state = Object.entries(home.state().sources);
     // An application that this person has and that is not in their page: who may read it could not be known.

@@ -96,6 +96,10 @@ def test_what_was_not_read_is_named_and_never_nothing(home):
     for closed in ('failed', 'partial', 'disabled', 'not_allowed', 'not_offered'):
         assert 'Nothing waits' not in home({closed: ['Tareas']})['message']
     assert home({})['message'].startswith('Nothing waits for this person')
+    # What is missing is read before how to tell the rest: an agent that found it at the end said that nothing was left.
+    for part in ('failed', 'partial'):
+        message = home({'count': 1, 'waits': [POSTER], 'prepared': [MOVED], part: ['Citas']})['message']
+        assert message.startswith('BEFORE ANYTHING ELSE') and message.index('«Citas»') < 400
 
 
 def test_an_outage_a_refusal_the_switch_and_a_hurry_are_four_things(home):

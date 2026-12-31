@@ -29,14 +29,17 @@ NOTHING = 'Nothing waits for this person in «Inicio» now. '
 LATER = 'What they left for later in their browser is here too: if they say that they put it off, it is so. '
 PREPARED = ('`prepared` is what became of what their agents left prepared these days; `by_you`, what you did. Only what says `waiting` still waits for their yes. The rest is over: '
             'never tell it as pending, and do not advise with it. `result` says how it ended, as its program does: what is done is there, also if you do not see it anywhere else. If something was not done, `why`. '
-            'One whose `answer` says that they cannot answer it now is not done and is not in «Inicio»: they have lost a client of it, or the permission, and whoever administers can give it back. '
+            'One whose `answer` says that they cannot answer it now is not done and is not in «Inicio»: they have lost a client of it, or the permission, and whoever administers can give it back. Tell it too when they ask what is left for them. '
+            'Without `clients`, it is of one that they do not see any more: do not say which one, also if you remember it. '
             'If nobody knows whether it left or was done, it may be: say it so, with what `result` says to do, and do not offer to prepare it again before the person has looked. '
             'Two messages or two answers are told apart by who each one is for, `about`, by how it begins, `says`, and by the subject of the letter that it answers, in `wrote`: name them by that. '
             'If how it begins is not here, only their page has its words: say so, and do not give the ones that you prepared as what was sent. ')
 WHICH = 'Where there is neither `about` nor `wrote`, which one it was is not kept here any more: say so if you tell it, and never take for it another one of the same client that you see here or read somewhere else. '
 MORE = 'There are {count} more that did not fit: say how many wait in all, `count`. '
 MORE_PREPARED = 'There are {count} more changes before these. '
-FAILED = 'Could not read {names}: say so, and never that there is nothing there. '
+# What is missing goes before how to tell the rest: with it at the end, one agent answered «no te queda nada» with it in front.
+MISSING = 'BEFORE ANYTHING ELSE: this answer is not whole. Begin by telling the person what is missing, in one sentence, and never say that nothing is left for them. '
+FAILED = 'Could not read {names}: there may be something there that waits for them, and they can see it in «Inicio», at {home}. '
 PARTIAL = 'Only a part of {names} came: say that there may be more. '
 OFF_THERE = 'The company has turned off {names} for agents. There may be something there and it is not here: say so, and never that there is none. '
 CLOSED = (f'The person has not allowed you to see {{names}}. There may be something there, also changes that another agent prepared, and it is not here: never say that there is none. What you prepared there yourself is here if they still let you prepare it. '
@@ -83,10 +86,16 @@ def change(one):
 
 def told(body):
     """What the agent has to know of this answer, besides what is in it."""
-    message = DATA if any(body[key] for key in ('waits', 'day', 'next', 'notices')) else ''
-    missing = any(body[key] for key in ('failed', 'partial', 'disabled', 'not_allowed', 'not_offered'))
-    if not body['waits'] and not missing:
-        message = NOTHING + message
+    message = ''
+    for key, text in (('failed', FAILED), ('partial', PARTIAL), ('disabled', OFF_THERE), ('not_allowed', CLOSED), ('not_offered', NOT_YET)):
+        if names := [f'«{name}»' for name in body[key]]:
+            message += text.format(names=', '.join(names), home=installation.PORTAL_ORIGIN + '/next/')
+    if message:
+        message = (MISSING if body['failed'] or body['partial'] else '') + message
+    elif not body['waits']:
+        message = NOTHING
+    if any(body[key] for key in ('waits', 'day', 'next', 'notices')):
+        message += DATA
     if body['waits']:
         message += LATER
     if body['prepared']:
@@ -96,9 +105,6 @@ def told(body):
     for key, text in (('more', MORE), ('prepared_more', MORE_PREPARED)):
         if body[key]:
             message += text.format(count=int(body[key]))
-    for key, text in (('failed', FAILED), ('partial', PARTIAL), ('disabled', OFF_THERE), ('not_allowed', CLOSED), ('not_offered', NOT_YET)):
-        if names := [f'«{name}»' for name in body[key]]:
-            message += text.format(names=', '.join(names))
     return message.strip()
 
 
