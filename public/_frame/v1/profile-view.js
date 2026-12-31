@@ -24,7 +24,7 @@ import { recordView } from "./agent-record-view.js";
 import D from "./es-agent-record.js";
 import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile-model.js";
 import { connectHref, planeProjectCount } from "./plane-link.js";
-import { addressOf, keysOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
+import { addressOf, canDo, keysOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
 import { longMoment, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, icon, inHand, linkButton, plain, problemLine } from "./work-controls.js";
 
@@ -100,10 +100,14 @@ export function mountProfile(place, { profile, about, data, who, role, source, l
   const desk = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "administration") ?? null;
   const places = ({ can, clients }) => placesOf({ catalogue: data.catalogue, partial: data.partial, sections: about.sections, view: can, of: clients.items?.length ?? 0 });
   // A grant's origin belongs to the action, not the whole application. Keep different scopes separate.
-  function why({ cells = [] }) {
+  function why({ cells = [] }, clientCount = 0) {
     const grants = cells.filter(cell => cell.origin);
     if (!grants.length) return nothing;
-    const reason = ({ kind, at, by }) => kind === "personal" ? c.personal(by, longMoment(at)) : c[kind];
+    const reason = ({ kind, at, by }) => {
+      if (kind !== "personal") return c[kind];
+      const when = longMoment(at);
+      return clientCount ? c.clientsFrom(clientCount, by, when.split(",")[0]) : c.personal(by, when);
+    };
     const reasons = [...new Set(grants.map(cell => reason(cell.origin)))];
     if (reasons.length === 1) return html`<small>${reasons[0]}</small>`;
     return html`<details class="ok-more-of"><summary>${c.why}</summary>${grants.map(cell => html`<p>${cell.label ?? c.actions[cell.action]} · ${reason(cell.origin)}</p>`)}</details>`;
@@ -117,7 +121,7 @@ export function mountProfile(place, { profile, about, data, who, role, source, l
     const line = item => {
       const plane = ["plane", "plane-tasks"].includes(item.id) && data.notes?.includes("connect_plane") && session?.plane_connected === false;
       const line = html`${programSign(item.id, item.label, item.icon)}<span><b>${item.label}</b>
-        <small>${plane ? T.plane.off : item.text || item.about || (item.out ? c.outside : "")}</small></span>`;
+        <small>${plane ? T.plane.off : canDo(item, list.length)}</small></span>`;
       return html`<li><a href=${plane ? pages.all + "#sin-conectar" : item.href} target=${!plane && item.out ? "_blank" : nothing} rel="noopener">${line}</a>${why(item)}</li>`;
     };
     const available = [...open.filter(one => apps.some(app => app.id === one.id)), ...tools];
@@ -126,7 +130,7 @@ export function mountProfile(place, { profile, about, data, who, role, source, l
         <div class="ok-profile-clients">${list.map(one => {
           const label = refs.has(one.id) ? one.name + " · " + refs.get(one.id) : one.name;
           return html`<a href=${clientPageOf(one.id, pages.clients)} aria-label=${label} title=${label}>${logo(one)}</a>`;
-        })}</div>${why(can.rows?.find(one => one.id === "clientes") ?? {})}` : clients.kind === "loading" ? waits : problemLine(T.unreadLong, retry(profile.readCan))}
+        })}</div>${why(can.rows?.find(one => one.id === "clientes") ?? {}, list.length)}` : clients.kind === "loading" ? waits : problemLine(T.unreadLong, retry(profile.readCan))}
       ${available.length ? html`<h2>${c.and}</h2><ul class="ok-profile-apps">${available.map(line)}</ul>` : nothing}
       ${can.kind === "down" || can.tools?.kind === "down" ? problemLine(can.kind === "down" ? c.down : c.toolsDown, retry(profile.readCan)) : nothing}
       ${help()}
@@ -254,7 +258,7 @@ export function mountProfile(place, { profile, about, data, who, role, source, l
         ${off.length ? html`<p>${d.byCompany}</p>` : nothing}
         ${since || !one && agents.kind === "ready" ? html`<p>${since || (newAgent ? d.intro : d.text)}</p>` : nothing}
         ${fresh ? html`<p>${d.first}</p>` : nothing}
-        ${agents.kind === "off" ? html`<p>${g.about}. ${g.text}</p>` : nothing}</div>
+        ${agents.kind === "off" ? html`<p>${about.guides ? g.about + ". " + g.text : D.own.closed}</p>` : nothing}</div>
       ${newAgent ? connect.view(agents.address, state.problem, false) : nothing}
       ${rows.length ? html`<ul class="ok-agent-now">${rows.map(activity)}</ul>` : nothing}
       ${hasRecord(state) ? link("registro", html`<span><b>${d.seeAll}</b><small>${d.record}</small></span>`) : nothing}
@@ -272,8 +276,6 @@ export function mountProfile(place, { profile, about, data, who, role, source, l
     return html`${connected.some(one => one.reads?.some(read => inGroup(problem, one, !!read.proposal))) ? nothing : wrong}
       ${repeat(first, one => one.id, (one, index) => grants(one, index, state))}
       ${rest.length ? html`<details class="ok-more-of"><summary>${d.more(rest.length)}</summary>${repeat(rest, one => one.id, one => grants(one, 1, state))}</details>` : nothing}
-      ${connected.some(one => one.reads) ? quiet(d.readNote) : nothing}
-      ${connected.some(one => !one.verified) ? quiet(d.unverifiedNote) : nothing}
       ${!may ? html`<p class="ok-note">${owner && desk ? html`${d.deniedYou} <a href=${desk.href}>${desk.label}</a>.` : asked(d.denied)}</p>` : connected.length ? html`<details class="ok-more-of"><summary>${d.another}</summary>${connect.view(address, problem, true)}</details>` : nothing}
       ${ended.length ? html`<details class="ok-more-of"><summary>${d.ended} <span>${ended.length}</span></summary><ul class="ok-panel-list">${ended.map((one) => html`<li>${one.program} <span class="ok-quiet">${[d.endedBy[one.by] ?? d.endedOther, one.ended !== null && when(one.ended)].filter(Boolean).join(", ")}</span></li>`)}</ul></details>` : nothing}`;
   }

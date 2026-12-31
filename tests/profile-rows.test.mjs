@@ -1,7 +1,7 @@
 // What each thing of Mi perfil means, without a screen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { grantText, keysOf, meantBy, placesOf, postOf } from "../public/_frame/v1/profile-rows.js";
+import { canDo, grantText, keysOf, meantBy, placesOf, postOf } from "../public/_frame/v1/profile-rows.js";
 import { roleMenu } from "../public/_frame/v1/profile-rows.js";
 import { rolesOf } from "../src/render-profile.mjs";
 
@@ -65,4 +65,14 @@ test("a role that could not be read is not «none»: they may have asked for one
   assert.deepEqual([postOf(user, { kind: "down" }), postOf(user, { kind: "loading" })], [{ kind: "unread" }, { kind: "loading" }]);
   assert.deepEqual([postOf(user, ready(null)), postOf({ ...user, is_owner: true }, ready(null))], [{ kind: "none", free: true }, { kind: "none", free: false }]);
   assert.deepEqual([postOf(user, ready({ proposed_role: "studio" })).kind, postOf({ role: "studio" }, ready({ proposed_role: "studio" })).kind, postOf({ role: "studio" }, { kind: "down" }).kind], ["waiting", "confirmed", "confirmed"]);
+});
+
+
+test("the summary names what the person does, with counts only for a smaller scope", () => {
+  const see = some("leer", 4), edit = some("editar", 4);
+  assert.equal(canDo({ id: "plane-tasks", cells: [see] }, 4), "Ves tus tareas");
+  assert.equal(canDo({ id: "adverts", cells: [some("leer", 2)] }, 4), "Ves los anuncios en 2 de tus 4 clientes");
+  assert.equal(canDo({ id: "appointments", cells: [see, edit, some("llegada", 4)] }, 4), "Ves, apuntas y anulas citas");
+  assert.equal(canDo({ id: "appointments", cells: [see, some("editar", 2)] }, 4), "Ves citas. Apuntas y anulas citas en 2 de tus 4 clientes");
+  assert.equal(canDo({ id: "other", cells: [{ action: "leer", label: "Ver pedidos", scope: "yes" }] }, 0), "Puedes ver pedidos");
 });

@@ -104,7 +104,7 @@ for (const { name, launch, context } of browsers()) {
       const theirs = await wire.connect(db, ANA, { program: "De otra persona" });
       await go();
       const text = await part.innerText();
-      for (const said of [/Claude Code/, /Nombre sin comprobar/, /ayer, \d{1,2}:\d{2}/, /Lo que sabemos de tus clientes: ver\. Para lo demás necesita tu permiso\. No puede cambiar ni borrar nada\./, /un dispositivo/]) assert.match(text, said);
+      for (const said of [/Claude Code/, /El nombre lo pone el propio programa/, /ayer, \d{1,2}:\d{2}/, /Lee lo que sabemos de tus clientes, y lo que marques aquí\. Nunca aprueba, envía ni borra, ni ve más que tú\./]) assert.match(text, said);
       assert.doesNotMatch(text, /De otra persona/);
       await look("two");
       await button(/^Desconectar Claude Code/).click();

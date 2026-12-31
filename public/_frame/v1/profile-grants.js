@@ -81,7 +81,7 @@ export function grantView(profile, redraw) {
       document.querySelector(".ok-profile-agent h2")?.focus();
     };
     return html`<div id=${id} class="ok-cut" ?data-asking=${asking} @keydown=${event => { if (asking && event.key === "Escape") ask(false); }}>
-      <p>${asking ? d.ask(one.program) + " " + d.askText : d.beforeCut}</p>
+      <p>${asking ? d.ask(one.program) + " " + d.askText : d.beforeCut + (one.verified ? "" : " " + d.unverifiedNote)}</p>
       ${asking ? html`<div><button type="button" class="ok-btn is-primary" ?disabled=${busy} @click=${end}>${d.confirm}</button>
         <button type="button" class="ok-btn" @click=${() => ask(false)}>${d.keep}</button></div>`
         : html`<button type="button" class="ok-btn" aria-label=${d.endOf(one.program, when(one.since))} ?disabled=${busy} @click=${event => { if (!twice(event)) ask(true); }}>${several ? d.end : d.cut}</button>`}
@@ -89,13 +89,17 @@ export function grantView(profile, redraw) {
   }
   return (one, index, state) => {
     const { may, connected } = state.agents, several = connected.length > 1, rows = one.reads ?? [], given = rows.filter(row => row.allowed).length;
+    // A connection with wider or narrower access still needs its own explanation.
+    const usual = may && rows.length && ["read", "write"].includes(one.areas.mcp) && one.areas.context === "read"
+      && Object.entries(one.areas).every(([area, level]) => ["mcp", "context"].includes(area) || level === "none");
     const toRead = rows.filter(row => !row.proposal).sort((a, b) => apart(a) - apart(b)), toPrepare = rows.filter(row => row.proposal);
     return html`<section class="ok-lets" data-key=${one.id}>
       <header><h3>${d.heading}${several ? " · " + quoted(one.program) : ""}</h3>
-        <p>${mayDo(one, may)}</p>
+        <p>${usual ? d.summary : mayDo(one, may)}</p>
         ${several ? html`<p>${d.since(when(one.since))}. ${one.used === null ? d.never : d.used(when(one.used))}.</p>` : nothing}
-        <p class="ok-grant-info">${one.goesTo ? d.from(one.goesTo) : d.device}${one.verified ? nothing : " · " + d.unverified}
-          ${rows.length ? html` · <span>${d.given(given, rows.length)}</span>` : nothing}</p></header>
+        ${one.goesTo ? html`<p>${d.from(one.goesTo)}</p>` : nothing}
+        <p class="ok-sr">${one.goesTo ? nothing : d.device} ${one.verified ? nothing : d.unverified}
+          ${rows.length ? html`<span>${d.given(given, rows.length)}</span>` : nothing}</p></header>
       ${group(one, index, false, toRead, state)}${group(one, index, true, toPrepare, state)}
       ${cut(one, several, !!state.busy)}
     </section>`;

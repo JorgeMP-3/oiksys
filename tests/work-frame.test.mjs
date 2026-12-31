@@ -81,11 +81,12 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.equal(await page.evaluate(() => document.documentElement.dataset.okMode), "dark");
     });
 
-    open("the look of the company is chosen in Mi perfil, and it is marked", "/next/perfil/", async ({ page }) => {
-      const company = page.locator('main [data-ok-theme-set="company"]');
-      if (!await company.count()) return; // An installation without a look of its own.
-      await company.click();
-      assert.deepEqual([await page.evaluate(() => document.documentElement.dataset.okTheme), await company.getAttribute("aria-pressed")], ["company", "true"]);
+    open("the profile keeps the two modes of OikSys", "/next/perfil/", async ({ page }) => {
+      const me = page.locator(".ok-profile-me");
+      await me.getByRole("button", { name: "Oscuro" }).click();
+      await me.getByRole("button", { name: "Oscuro", pressed: true }).waitFor();
+      assert.equal(await me.locator("[data-ok-theme-set]").count(), 0);
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.okMode), "dark");
     });
 
     open("signing out in Mi perfil is asked once, and when it fails it says so and can be tried again", "/next/perfil/", async ({ page, writes }) => {

@@ -10064,11 +10064,11 @@
               }
             } } }
           },
-          "400": { "description": "No parameters allowed" },
-          "401": { "description": "No session" },
-          "403": { "description": "Guest or probe" },
-          "405": { "description": "Not a GET" },
-          "503": { "description": "Unavailable permissions, person or client list" }
+          "400": { "description": "No parameters allowed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "No session", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "403": { "description": "Guest or probe", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "405": { "description": "Not a GET", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "503": { "description": "Unavailable permissions, person or client list", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         }
       }
     },

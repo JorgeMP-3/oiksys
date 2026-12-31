@@ -1,7 +1,8 @@
 // OikSys frame v1 · the Spanish text of Mi perfil: the name of each part, what its row says of it and what can be done
 // inside. `{who}` is who administers, by name. What a company does not have is not named (render-profile.mjs).
-import { catalogue, phrase } from "./client-words.js";
+import { agree, catalogue, phrase } from "./client-words.js";
 
+const small = ["cero", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${/^h?i(?![aeou])/i.test(names.at(-1)) ? "e" : "y"} ${names.at(-1)}`);
 
@@ -18,7 +19,22 @@ export default catalogue({
     role: "Puesto", department: "Departamento", empty: "Ninguno", save: "Pedir el cambio", saveFirst: "Pedir este puesto", other: "Pedir otro puesto", note: "De tu puesto depende lo que puedes abrir.", did: "Pedido. Falta que lo confirmen", kept: "Guardado", failed: "No se ha guardado. Prueba otra vez.", unknown: "No se sabe si se ha guardado. Esto es lo que hay ahora: si falta, hazlo otra vez.",
   },
   can: {
-    count: (n) => n === 1 ? phrase`Ves un cliente` : phrase`Ves ${n} clientes`, and: "Y abres", why: "Por qué", role: "Por tu puesto", team: "Por ser del equipo",
+    count: (n) => n === 1 ? phrase`Ves un cliente` : phrase`Ves ${small[n] ?? n} clientes`,
+    clientsFrom: (n, by, day) => {
+      const what = n === 1 ? agree("lo", "la") : agree("los", "las");
+      return by ? `Te ${what} dio ${by} ${day}` : `Te ${what} dieron a ti ${day}`;
+    },
+    fewer: (n, total) => phrase`en ${n} de tus ${total} clientes`,
+    use: names => `Puedes ${list(names)}`,
+    does: {
+      "plane-tasks": { leer: "ves tus tareas", crear: "creas y copias tareas", terminar: "terminas tus tareas", pasar: "pasas tus tareas a otra persona" },
+      appointments: { leer: "ves citas", editar: "apuntas y anulas citas", llegada: "avisas de que han llegado", both: "ves, apuntas y anulas citas" },
+      adverts: { leer: "ves los anuncios" },
+      campaigns: { leer: "ves las piezas", editar: "subes piezas y versiones", aprobar: "apruebas piezas o pides cambios" },
+      mail: { leer: "conectas tu correo y lo lees con tu agente", responder: "respondes desde tu buzón", escribir: "escribes desde tu buzón" },
+      telegram: { leer: "recibes avisos y mensajes", escribir: "escribes por Telegram" },
+      canales: { leer: "lees tus canales con tu agente", escribir: "escribes en tus canales" },
+    }, and: "Y abres", why: "Por qué", role: "Por tu puesto", team: "Por ser del equipo",
     personal: (by, when) => [by ? `Te lo dio ${by}` : "Te lo dieron a ti", when].filter(Boolean).join(" · "),
     outside: "Quién entra se decide allí", detail: "Qué puedes ver y por qué",
     title: "Qué puedes ver", clients: (n, label) => `${n} en ${label}`, places: (n) => many(n, "sitio", "sitios"), ask: "¿Te falta algo?", askWho: "Pídeselo a {who}.", askYou: "Administras tú: cámbialo en", 
@@ -48,7 +64,7 @@ export default catalogue({
       askedApp: (name) => `Ha consultado ${name}`, seeAll: "Todo lo que ha hecho", seeMore: "Más propuestas en Inicio",
       record: "Qué clientes ha consultado, qué ha pedido cambiar y qué contestaste tú", proposalsDown: "No se han podido leer todas las propuestas.",
       heading: "Lo que le dejas", choose: "Ábrelo para elegir", soFar: "Nada todavía", count: (n, total) => `${n} de ${total}`,
-      beforeCut: "Si lo cortas, deja de entrar al momento. Para volver tendrás que conectarlo otra vez.", cut: "Cortar mi agente", confirm: "Sí, cortarlo", keep: "Dejarlo",
+      beforeCut: "Cerrar sesión no lo para: para eso, córtalo.", cut: "Cortar mi agente", confirm: "Sí, cortarlo", keep: "Dejarlo",
       programOff: name => `La empresa ha desactivado ${name} para agentes.`,
       given: (n, all) => (n === 0 ? "Todavía no le has dado ningún permiso." : n === all ? (n === 1 ? "Le has dado su permiso." : `Le has dado los ${all} permisos.`) : `Le has dado ${n} de ${all} permisos.`), giveOne: "Pulsa «Permitir» en lo que quieras que lea o prepare.",
       permits: "Ver sus permisos", toRead: "Leer", toPrepare: "Preparar cambios", allowed: "Permitido", notGiven: "Sin permitir",
@@ -59,7 +75,7 @@ export default catalogue({
       // Reading one's mail is not given among other things.
       apart: "Se decide aparte, porque es tu correo.", lacksMail: "Para contestar, también tiene que poder leer tu correo.",
       left: (names, some) => `No se ha podido permitir ${names}.${some ? " Lo demás, sí." : ""}`, leftAll: "No se ha podido permitir nada. Prueba otra vez.",
-      readNote: "Salir del portal no detiene al agente. Para impedir que siga leyendo, quita el permiso o desconecta el agente.", stays: "Lo que lea puede quedar en el chat.",
+      summary: "Lee lo que sabemos de tus clientes, y lo que marques aquí. Nunca aprueba, envía ni borra, ni ve más que tú.", stays: "Lo que lea puede quedar en el chat.",
       readFailed: "No se pudo confirmar el permiso. Vuelve a mirar la lista.",
       text: "Un agente es tu programa de inteligencia artificial. Entra con tu cuenta y nunca puede más que tú.", down: "Los agentes no responden ahora: no podemos saber cuáles tienes conectados.", list: "Conectados", connect: "Conectar tu agente", another: "Conectar otro agente", which: "Qué programa usas",
       select: "¿Qué programa usas?", other: "¿Qué otro programa usas?",
@@ -76,7 +92,7 @@ export default catalogue({
       paste: (program) => `Abre esta página en el ordenador donde usas ${program}. Copia esta línea, pégala en el terminal (en Windows, PowerShell) y pulsa Intro:`,
       steps: ["Se abre el navegador. Entra con tu cuenta si te lo pide y pulsa «Conectar». Te avisa de que nadie ha comprobado el programa: es normal si acabas de pegar la línea.", "El programa te dice en inglés que ya está. Cierra esa pestaña y vuelve aquí: tu agente sale en la lista. Para probarlo, pregúntale «¿Quién soy en {company}?»."],
       copy: "Copiar", copied: "Copiado", check: "Ver si ya está conectado", notYet: "Todavía no hay ningún agente nuevo. Termina los pasos y vuelve a mirar.", denied: "Tu cuenta no tiene permiso para conectar un agente. Pídeselo a {who}.", deniedYou: "Tu cuenta no tiene permiso para conectar un agente. Dátelo en",
-      unnamed: "Programa sin nombre", unverified: "Nombre sin comprobar", unverifiedNote: "El nombre lo pone el propio programa. Si no reconoces un agente, desconéctalo.", since: (when) => `Conectado ${when}`, used: (when) => `Entró por última vez ${when}`, never: "Todavía no ha entrado", from: (host) => `Entra desde ${host}`, device: "Entra desde un dispositivo", more: (n) => `Ver ${n} más`,
+      unnamed: "Programa sin nombre", unverified: "Nombre sin comprobar", unverifiedNote: "El nombre lo pone el propio programa. Si no lo reconoces, córtalo.", since: (when) => `Conectado ${when}`, used: (when) => `Entró por última vez ${when}`, never: "Todavía no ha entrado", from: (host) => `Entra desde ${host}`, device: "Entra desde un dispositivo", more: (n) => `Ver ${n} más`,
       // With no application among what the person allowed, and each application by its name otherwise.
       alone: { read: "Solo ver, y nunca más que tú. No puede cambiar ni borrar nada.", write: "Ver y cambiar, y nunca más que tú. No puede borrar nada.", delete: "Ver, cambiar y borrar, y nunca más que tú." }, known: "Lo que sabemos de tus clientes", rest: "Para lo demás necesita tu permiso.", levels: { read: "ver", write: "ver y cambiar", delete: "ver, cambiar y borrar" },
       // Of what is known, an agent changes nothing: it asks and drafts, and a person approves.

@@ -30,6 +30,30 @@ export function grantText(row, of = 0) {
   const text = groups.map(({ where, names }) => T.list(names) + (where ? ` · ${where}` : "")).join("; ");
   return text ? text[0].toLocaleUpperCase("es") + text.slice(1) : null;
 }
+/** The short sentence beside a program. Only combine actions covering the same clients. */
+export function canDo({ id, cells = [], about, out }, total) {
+  const c = T.can, groups = new Map(), phrases = c.does[id];
+  for (const cell of cells) {
+    if (["none", "no"].includes(cell.scope)) continue;
+    const key = cell.scope === "some" && cell.count < total ?
+      JSON.stringify([cell.count, cell.unnamed ? cell.action : cell.names]) : "";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(cell);
+  }
+  if (!groups.size) return out ? c.outside : about;
+  return [...groups].map(([key, group]) => {
+    const actions = group.map(cell => cell.action);
+    let line;
+    if (actions.every(action => phrases?.[action])) {
+      const both = id === "appointments" && actions.includes("leer") && actions.includes("editar");
+      const lines = both ? [phrases.both] : actions.map(action => phrases[action]);
+      line = T.list(lines);
+      line = line[0].toLocaleUpperCase("es") + line.slice(1);
+    } else line = c.use(group.map(cell => (cell.label ?? c.actions[cell.action] ?? cell.action).toLocaleLowerCase("es")));
+    return key ? line + " " + c.fewer(group[0].count, total) : line;
+  }).join(". ");
+}
+
 /** The clients behind «3 clientes», once for each application: those of its widest action. */
 export const namesOf = (row) => { const some = row.cells.filter((cell) => cell.scope === "some" && cell.names).sort((a, b) => b.count - a.count)[0]; return some ? { names: some.names, unnamed: some.unnamed } : null; };
 
