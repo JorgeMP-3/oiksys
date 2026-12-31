@@ -20,6 +20,7 @@ nothing is decided, sent, marked as seen or put off from here.
 | The questions between areas, what is known of a client and nobody has confirmed, what changed in it and what an agent proposed for it | Also «Lo que sabemos», that comes with the connection |
 | What became of a change that was prepared in a program, and the one that waits for a yes | Also a read of that program or, where it has none, the change itself |
 | Of a change that is of no client, as the answer to a letter | What it does and what became of it. **Never the address, the name, the subject nor the words:** its page has them, and the agent was not told them when it prepared it |
+| Of those, a [new letter](oiksys-mail-v1.md#writing-first) to a contact in the card of a client that they see | Also «Lo que sabemos», which has that contact. What its row says in the page: who it is for, the subject and how it begins, and never the address. From the yes on, who it is for and what became of it: **what its person corrected is not told.** One to somebody who only wrote to them is of nobody, as an answer |
 | Problems and Herramientas that somebody handed in | The line of Inicio |
 
 What stays closed is named in `not_allowed`, with the name of its place, only to whoever has something there.
@@ -61,7 +62,7 @@ what somebody withdrew today is told each time and not once. What is on the page
 
 - **`waits`** is what the page has in «Te esperan», **in its order**, with what was withdrawn today in its place (`withdrawn: true`, and it asks for nothing). `count` is the number that the page says, and `more`, how many of them are not here: fifty at most.
   `title`, `from` (the name of its application, or of its place), and `url`, where it opens in the portal, are always there. The rest, when there is something to say:
-  - `says`, the line under its name. `asks`, what somebody asks of this person and who. `for_day`, `late` and `urgent`. `since`. `by_agent`, which agent prepared it. `text`, the first 600 characters of its own text. Of a change that ended and still has to be seen, `result` and `why`, as in `prepared`.
+  - `says`, the line under its name. `asks`, what somebody asks of this person and who. `for_day`, `late` and `urgent`. `since`. `by_agent`, which agent prepared it. `text`, the first 600 characters of its own text. Of a change that ended and still has to be seen, `result` and `why`, as in `prepared`. Of a letter that waits and cannot leave any more, only `why`.
   - **`wrote`, what somebody wrote of it, in their very words,** with who and when: the change that they ask for, or the one that was asked for the version before. It is always apart from what the portal says: where the line of the page quotes it, `says` stops before.
 - **`day`**, the appointments of today by their hour, of every client at once: also the ones whose hour is `past` and nobody has marked as arrived. `noted_by`, who noted it when it was somebody else. **`next`**, the ones after today that the page has, and **`notices`**, the news that ask for nothing.
 - **`prepared`** is what became of [the changes](oiksys-proposals-v1.md) that the agents of this person prepared for the last seven days, the last one first and thirty at most, in the words of [«Lo que ha hecho tu agente»](oiksys-agent-reads-v1.md). **Only what says `waiting: true` still waits.** `answer` is
@@ -113,4 +114,4 @@ An application that [sends rows to Inicio](oiksys-work-v1.md) and wants them to 
 One row in [`oiksys_app_reads`](oiksys-app-reads-v1.md) for each reading, in the transaction that ends it: the person, the connection, the program, `oiksys-home.read@1` and the clients of which something came out. **Never what came out.** What was given of what is known of a client is also in
 [`oiksys_context_reads`](oiksys-context-v1.md#for-the-agent-of-a-person), with the version of each text. Without its row, nothing is given. Its person and whoever administers see it under «Inicio» in [what each agent has done](oiksys-agent-reads-v1.md#what-it-asked-an-application-for).
 
-Proved in `tests/agent-home.test.mjs`, `tests/agent-home-page.test.mjs`, `tests/home-words.test.mjs` and `mcp/tests/test_home_tool.py`.
+Proved in `tests/agent-home.test.mjs`, `tests/first-letter.test.mjs` (a new letter), `tests/agent-home-page.test.mjs`, `tests/home-words.test.mjs` and `mcp/tests/test_home_tool.py`.

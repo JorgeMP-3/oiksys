@@ -24,6 +24,7 @@ const sent = (o, what, check) => ({ what: () => `Enviar un${o === "a" ? "a" : ""
   is: { waiting: "Aún no ha salido", doing: "Aún no consta si ha salido", done: `Enviad${o}`, refused: "Sin enviar", unknown: "No se sabe si salió" } });
 const MESSAGE = { ...sent("o", "mensaje", (app) => `No se volverá a enviar. Compruébalo en ${app}.`), doubt: (app) => `De un mensaje de ${app} no se sabe si salió` };
 CHANGES["mail.reply"] = { ...sent("a", "respuesta", () => "No se volverá a enviar. Compruébalo en tu correo."), doubt: () => "De una respuesta de tu correo no se sabe si salió" };
+CHANGES["mail.write"] = { ...sent("o", "correo", () => "No se volverá a enviar. Compruébalo en tu correo."), doubt: () => "De un correo tuyo no se sabe si salió" };
 const OTHER = { doubt: (clients, n) => one(n, `De un cambio de ${clients} no se sabe si se ha hecho`, `De ${n} cambios de ${clients} no se sabe si se han hecho`), look: "Abrirlo" };
 const MADE = { made: (n) => one(n, "1 hecho", `${n} hechos`), left: (n) => one(n, "1 sin hacer", `${n} sin hacer`) }, of = (change, personal) => ({ ...MADE, ...OTHER, ...(personal ? MESSAGE : {}), ...CHANGES[change.split("@")[0]] });
 const is = ({ change, personal }, state) => of(change, personal).is?.[state];

@@ -91,6 +91,10 @@ and with the same permission, and never the logo or the colour. So the agent of 
 known of it gets nothing, although the page of that person has the contacts. The record keeps the identifier and the version of
 each contact given, and never its words.
 
+**To write to a contact** the agent only says the name, and OikSys takes the address from here, only for a client that its person sees. The agent learns that
+a letter waits, or one refusal for everything that is not one contact with an address, and [its person reads the rest](oiksys-mail-v1.md#writing-first).
+For that, being able to see the client is enough, as on its page.
+
 ## What removing does not reach
 
 The backups made before still carry the contact, and what a person or an agent had already read, copied or sent is theirs

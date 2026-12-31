@@ -4,7 +4,7 @@ import { programName } from "./agents-model.js";
 import { row } from "./home-model.js";
 import W from "./es-work.js";
 import { clean as typed, visible } from "./typed.js";
-import T, { kindOf, messageKind } from "./es-proposals.js";
+import T, { kindOf, letterKind, messageKind } from "./es-proposals.js";
 
 export const PROPOSALS = "/api/bff/v1/proposals";
 const STATES = ["prepared", "approved", "ended"], PARTS = ["waiting", "stopping", "done", "stopped"], OUTCOMES = ["done", "differs", "unknown", "none"];
@@ -24,14 +24,24 @@ function messageOf({ program, from, account, place, where, everybody } = {}) {
   return { ...(from === undefined ? {} : { from: clean(from) }), program: clean(program), account: account && clean(account), place: clean(place), where: clean(where), everybody };
 }
 /** The beginning of the words, for a list where many go to the same place. */
-const brief = (text, most = 48) => { const all = [...clean((text ?? "").replace(/\s+/g, " "))]; return all.length > most ? all.slice(0, most - 1).join("").replace(/[\s,;:]+\S*$/, "") + "…" : all.join(""); };
+const brief = (text, most = 48) => { const all = [...clean((text ?? "").replace(/\s+/g, " "))]; return all.length > most ? all.slice(0, most - 1).join("").replace(/[\s,;:]+\S*$/, "").replace(/\.$/, "") + "…" : all.join(""); };
 /** A letter without the line of its greeting, «Hola, Inés:», that is the same in all the ones for that person. */
 const ungreeted = (text) => text.replace(/^[^\n]{1,40}[:,]\s*\n\s*(?=\S)/u, "");
 const folded = (text) => text.normalize("NFKC").toLowerCase();
 /** The words of a message that call everybody in its place, compared as the server does. */
 export const callsIn = ({ everybody }, text) => everybody.filter((one) => folded(text).includes(folded(one)));
+/** A letter that answers none: who it is for, by the card of a client or because they wrote. With `why` it cannot go any more, and of a client that is not seen there is nothing else. */
+function letterOf({ from, to, contact, wrote, ready, why } = {}, timeZone) {
+  const client = (one) => words(one?.id) && words(one.name), lost = why === "client";
+  if (!words(from) || typeof ready !== "boolean" || ![null, "contact", "client"].includes(why) || (lost ? to !== null || contact !== null || wrote !== null : !words(to) || (contact === null) === (wrote === null))
+    || contact && (!words(contact.name) || contact.role !== null && !words(contact.role) || !client(contact.client))
+    || wrote && (wrote.name !== null && typeof wrote.name !== "string" || !["passed", "failed", "unknown"].includes(wrote.check) || !moment(wrote.received_at) || wrote.known !== null && !(words(wrote.known?.name) && client(wrote.known.client)))) invalid();
+  const named = (one) => one && { name: clean(one.name), role: one.role ? clean(one.role) : null, client: { id: one.client.id, name: clean(one.client.name) } };
+  return { from, to, contact: named(contact), wrote: wrote && { ...wrote, name: clean(wrote.name ?? ""), known: named(wrote.known), received: arrival(wrote.received_at, timeZone, "long") }, ready, why };
+}
 function partOf(part, waits, mail, timeZone) {
-  const reply = mail ? part?.reply : null, message = part?.message ? messageOf(part.message) : null;
+  const reply = mail ? part?.reply : null, message = part?.message ? messageOf(part.message) : null, letter = part?.letter ? letterOf(part.letter, timeZone) : null, lost = letter?.why === "client";
+  if (letter && (mail || message || part.client !== null || part.things !== 1 || !lost && !words(part.text))) invalid();
   if (message && (mail || part.client !== null || part.things !== 1 || waits && !words(part.text))) invalid();
   if (mail && (!words(reply?.from) || !words(reply.to) || !words(part.text) || part.client !== null
     || reply.received_at != null && !moment(reply.received_at)
@@ -42,8 +52,8 @@ function partOf(part, waits, mail, timeZone) {
   if (client !== null && !(words(client?.id) && words(client.name)) || !whole(things) || !things
     || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due)) && (one.notes === undefined || Array.isArray(one.notes) && one.notes.every(words))))
     || without !== null && !Array.isArray(without) || text !== null && typeof text !== "string"
-    || (waits ? !client && !mail && !message || !items : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
-  return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
+    || (waits ? !client && !mail && !message && !letter || !items && !lost : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
+  return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), ...(letter ? { letter } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
     items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, notes: one.notes?.map(clean) ?? [] })) ?? null,
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
@@ -104,18 +114,18 @@ export function changeRows(body, timeZone) {
   return body.proposals.map((one) => {
     const waits = one?.state === "prepared";
     if (!words(one?.id) || !words(one.operation) || !words(one.program) || !STATES.includes(one.state) || !moment(one.at) || waits && !words(one.seen) || !Array.isArray(one.parts) || !one.parts.length || !waits && !(moment(one.yes_at) && moment(one.begins_at))) invalid();
-    const parts = one.parts.map((part, n) => ({ n, ...partOf(part, waits, one.operation === "mail.reply@1", timeZone) })), kind = parts[0].message ? messageKind(parts[0].message) : kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
+    const parts = one.parts.map((part, n) => ({ n, ...partOf(part, waits, one.operation === "mail.reply@1", timeZone) })), { message, letter } = parts[0], kind = message ? messageKind(message) : letter ? letterKind(letter) : kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
     const over = one.state === "ended", good = over && parts.every((part) => part.state === "done" && part.outcome?.every((what) => what === "done")), running = one.state === "approved";
     const names = [...new Set(parts.map(({ client }) => client?.name).filter(Boolean))], ids = new Set(parts.map(({ client }) => client?.id ?? null));
     // One for each client, also when two have the same name, and an empty one for whoever is not in sight.
     const clients = [...new Map(parts.map(({ client }) => [client?.id, client?.name ?? ""])).values()], people = [...new Set(parts.flatMap(({ items }) => (items ?? []).flatMap(({ who }) => who.map(({ name }) => name))))];
-    if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject)) || parts[0].message && all !== 1) invalid();
-    const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply;
+    if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject)) || (message || letter) && all !== 1 || one.operation === "mail.write@1" && !letter || letter && letter.why !== "client" && !words(one.subject)) invalid();
+    const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply, ended = over && !good ? parts[0].outcome?.[0] ?? "unknown" : null;
     return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
-      context: parts[0].message ? kind.line(brief(parts[0].text), over && !good ? parts[0].outcome?.[0] ?? "unknown" : null) : (reply ? [kind.line(brief(ungreeted(parts[0].text), 32)), arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
+      context: message ? kind.line(brief(parts[0].text), ended) : letter ? kind.line(clean(one.subject ?? ""), brief(ungreeted(parts[0].text ?? ""), 32), ended) : (reply ? [kind.line(brief(ungreeted(parts[0].text), 32)), arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
-      list: { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, leaves, disabled, parts, all, made, good } });
+      list: { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject: words(one.subject) ? clean(one.subject) : null, ...(letter ? { fate: kind.line("", "", ended) } : {}), leaves, disabled, parts, all, made, good } });
   });
 }
 
@@ -129,10 +139,11 @@ const SOON = 1500, CALM = 10_000, FIRST = 60_000;
  */
 export function createChanges({ send, home, away = () => false, wait = setTimeout, now = Date.now }) {
   const listeners = new Set(), busy = new Set(), problems = new Map(), tell = () => { for (const one of listeners) one(); };
-  // What its person writes over the words of the agent, in memory only, until they decide: `{ seen, text }`, with what was on the screen when they began. Whatever
-  // else changes meanwhile, reading the list again never brings back the words of the agent. `moved`: that something did, and the page says it.
-  const drafts = new Map(), draft = list => drafts.get(list.id)?.text ?? list.parts[0].text, moved = list => list.state === "prepared" && draft(list) !== list.parts[0].text && drafts.get(list.id).seen !== list.seen;
-  const edit = (list, text) => drafts.set(list.id, { seen: drafts.get(list.id)?.seen ?? list.seen, text });
+  // What its person writes over the words of the agent, in memory only, until they decide: `{ seen, text, subject }`, with what was on the screen when they began.
+  // Whatever else changes meanwhile, reading the list again never brings back the words of the agent. `moved`: that something did, and the page says it.
+  const drafts = new Map(), draft = list => drafts.get(list.id)?.text ?? list.parts[0].text, subject = list => drafts.get(list.id)?.subject ?? list.subject;
+  const keep = (list, words) => drafts.set(list.id, { seen: list.seen, ...drafts.get(list.id), ...words }), edit = (list, text) => keep(list, { text }), retitle = (list, title) => keep(list, { subject: title });
+  const moved = list => list.state === "prepared" && drafts.has(list.id) && drafts.get(list.id).seen !== list.seen && (draft(list) !== list.parts[0].text || subject(list) !== list.subject);
   let timer = null, since = 0, pending = new Set();
   const load = () => home.load("changes"), stateOf = (key) => home.find(key)?.list.state;
   /** Until it begins, its person can take the yes back. The page only shows it: who decides is the server. */
@@ -142,8 +153,8 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
     if (busy.has(key)) return;
     busy.add(key); problems.delete(key); tell();
     try {
-      const { reply, message } = decision === "approve" ? list.parts[0] : {}, own = message ? "message" : reply ? "reply" : null, text = own && typed(draft(list));
-      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" ? { seen: list.seen } : {}), ...(own ? { text } : {}), ...(message && callsIn(message, text).length ? { everybody: true } : {}) }).catch(() => null), good = answer?.status === 200;
+      const { reply, message, letter } = decision === "approve" ? list.parts[0] : {}, own = message ? "message" : letter ? "letter" : reply ? "reply" : null, text = own && typed(draft(list));
+      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" ? { seen: list.seen } : {}), ...(own ? { text } : {}), ...(letter ? { subject: typed(subject(list)) } : {}), ...(message && callsIn(message, text).length ? { everybody: true } : {}) }).catch(() => null), good = answer?.status === 200;
       if (good) drafts.delete(list.id);
       if (decision === "approve") {
         since = now();
@@ -167,5 +178,5 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
     since ||= now();
     timer = wait(async () => { if (!away()) await Promise.resolve(load()).catch(() => {}); timer = null; follow(); }, now() - since < FIRST ? SOON : CALM);
   }
-  return { draft, edit, moved, decide, follow, holds, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, again: tell, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
+  return { draft, edit, subject, retitle, moved, decide, follow, holds, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, again: tell, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
 }

@@ -1507,7 +1507,7 @@ class Installation(unittest.TestCase):
         with redirect_stdout(StringIO()) as output:
             module.prepare(self.state, "test", args)
         said = " ".join(output.getvalue().replace("| ", "").split())
-        for line in (text["mailGoes"].format(program="Correo", address=args.outside), text["mailKey"], text["mailReply"], text["ofPerson"], text["outsideFields"].format(fields="name, address, subject, text, attachments").strip(), text["optIn"]):
+        for line in (text["mailGoes"].format(program="Correo", address=args.outside), text["mailKey"], text["mailReply"], text["mailWrite"], text["ofPerson"], text["outsideFields"].format(fields="name, address, subject, text, attachments").strip(), text["optIn"]):
             self.assertIn(" ".join(line.split()), said)
         module.apply(self.state, MagicMock())
         module.configure(self.state, "test")

@@ -2,13 +2,14 @@
 // one yes for all of it, how it goes and what became of each thing. Its styles are in proposals.css.
 import { html, nothing } from "./lib/lit-html.js";
 import { button, closeButton, icon, problemLine } from "./work-controls.js";
+import { firstLetter } from "./first-letter.js";
 import { mailReply, replyResult } from "./mail-reply.js";
 import { outsideMessage } from "./outside-message.js";
 import { momentOf } from "./clients-context.js";
 import { longDay, namedDay } from "./work-dates.js";
 import { agentFace, face, logo } from "./faces.js";
 import { apartIn, callsIn, whyOf } from "./proposals-model.js";
-import T, { kindOf, messageKind } from "./es-proposals.js";
+import T, { kindOf, letterKind, messageKind } from "./es-proposals.js";
 
 // The day is part of what they say yes to: also its year, when it is not this one.
 const dayOf = (due) => { const year = due.slice(0, 4); return longDay(due) + (year === String(new Date().getFullYear()) ? "" : ` de ${year}`); };
@@ -107,8 +108,8 @@ export function changesView({ changes, me = null, timeZone, close }) {
     const { list } = row, { state, all, leaves, parts, disabled: off } = list, kind = kindOf(list.operation), waits = state === "prepared", held = changes.holds(row), doing = changes.busy(row.key), problem = changes.problem(row.key);
     const now = [row.key, state, held, list.seen].join(" ");
     if (now !== fresh.what) fresh = { what: now, since: performance.now() };
-    const does = (decision) => () => changes.decide(row, decision), where = T.where(leaves), wrong = problem || changes.moved(list) ? problemLine(problem ? T.problems[problem] : T.moved) : nothing, closes = (event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); };
-    if (parts[0].reply || parts[0].message) return letter(row, { waits, held, doing, off, wrong, does, closes, where });
+    const does = (decision) => () => changes.decide(row, decision), where = T.where(leaves), moved = !parts[0].letter?.why && changes.moved(list), wrong = problem || moved ? problemLine(problem ? T.problems[problem] : T.moved) : nothing, closes = (event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); };
+    if (parts[0].reply || parts[0].message || parts[0].letter) return letter(row, { waits, held, doing, off, wrong, does, closes, where });
     const going = held || state !== "approved" ? null : parts.find((one) => ["waiting", "stopping"].includes(one.state)), lacks = state === "ended" && !list.good ? missing(row) : { said: "", errand: "" };
     const [title, who, small] = saying(row, { held, waits, going, lacks }), sheets = byClient(parts), rows = sheets.map(rowsOf);
     const reads = waits || held, compares = reads && kind.compares && sheets.length > 1, note = reads && kind.starts ? kind.starts + (compares && new Set(parts.map(({ text, items }) => JSON.stringify([text, items?.map(({ title: name, due }) => [name, due])]))).size > 1 ? " " + T.compared : "") : "";
@@ -126,17 +127,17 @@ export function changesView({ changes, me = null, timeZone, close }) {
       <footer class="ok-changes-foot">${buttons === nothing ? nothing : html`<div class="ok-changes-do">${buttons}</div>`}${about ? html`<p>${about}</p>` : nothing}</footer>
     </article>`;
   }
-  /** The reply to a letter and the message for a program of outside are written here, so they stay on paper. */
+  /** The reply to a letter, a new one and the message for a program of outside are written here, so they stay on paper. */
   function letter(row, { waits, held, doing, off, wrong, does, closes, where }) {
-    const { list } = row, { state, all, leaves, parts: [part] } = list, { message } = part, kind = message ? messageKind(message) : kindOf(list.operation), blocked = part.reply?.ready === false, calls = waits && !off && message ? callsIn(message, changes.draft(list)) : [], quiet = (label, decision) => button({ label, variant: "quiet", disabled: doing, click: press(does(decision)) }), first = (label, decision, disabled = doing) => button({ label: doing ? T.busy : label, variant: "primary", disabled, click: press(does(decision)) });
+    const { list } = row, { state, all, leaves, parts: [part] } = list, { message } = part, first_ = part.letter, kind = message ? messageKind(message) : first_ ? letterKind(first_) : kindOf(list.operation), gone = waits && first_?.why, blocked = gone || (part.reply ?? first_)?.ready === false, calls = waits && !off && message ? callsIn(message, changes.draft(list)) : [], quiet = (label, decision) => button({ label, variant: "quiet", disabled: doing, click: press(does(decision)) }), first = (label, decision, disabled = doing) => button({ label: doing ? T.busy : label, variant: "primary", disabled, click: press(does(decision)) });
     return html`<article class="ok-panel is-changes" data-state=${state} aria-labelledby="ok-panel-title" @keydown=${closes}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
       ${waits ? html`<p class="ok-meta">${row.proposal.program} · ${momentOf(row.at, Date.now(), timeZone)}</p>` : nothing}
-      <div role="status">${waits ? nothing : state === "ended" && !list.good ? html`<p class="ok-alert is-warn"><span>${replyResult(part, kind)}</span></p>` : html`<p class="ok-panel-text">${held ? `${T.held}. ${T.soon}` : state === "approved" ? `${kind.doing()} ${T.alone}` : replyResult(part, kind)}</p>`}</div>
-      ${(message ? outsideMessage : mailReply)(list, kind, changes, doing || off)}
+      <div role="status">${gone ? html`<p class="ok-alert is-warn"><span>${kind.why[gone]}</span></p>` : waits ? nothing : state === "ended" && !list.good ? html`<p class="ok-alert is-warn"><span>${replyResult(part, kind)}</span></p>` : html`<p class="ok-panel-text">${held ? `${T.held}. ${T.soon}` : state === "approved" ? `${kind.doing()} ${T.alone}` : replyResult(part, kind)}</p>`}</div>
+      ${(message ? outsideMessage : first_ ? firstLetter : mailReply)(list, kind, changes, doing || off)}
       ${state === "approved" && !held ? wrong : html`<footer class="ok-change-foot">
-        ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : blocked ? kind.offline(part.reply) : kind.will(all, where)}</p>` : nothing}
+        ${waits && !gone ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : blocked ? kind.offline(part.reply ?? first_) : kind.will(all, where)}</p>` : nothing}
         <div class="ok-known-do">${wrong}${calls.length ? html`<p class="ok-alert is-warn" role="alert"><span>${kind.calls(calls)}</span></p>` : nothing}${held ? quiet(T.undo, "undo") : waits ? html`${blocked ? nothing : first(kind.yes(all, calls.length > 0), "approve", doing || off)}${quiet(T.discard, "discard")}` : first(T.understood, "read")}</div>
       </footer>`}
     </article>`;

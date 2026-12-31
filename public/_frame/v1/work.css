@@ -645,9 +645,11 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-message-from { margin-block: 1rem 0; font-weight: 700; }
 .ok-message-from + .ok-field, .ok-message-from + .ok-panel-text { margin-block-start: 0; }
 .ok-mail-reply textarea.ok-input { field-sizing: content; min-height: 7rem; width: 100%; max-height: none; }
+.ok-mail-reply textarea.ok-input.is-line { min-height: 0; resize: none; }
 .ok-mail-reply .ok-panel-text { white-space: pre-wrap; margin-block-start: 1rem; }
 /* What is about to leave with somebody's name is read at the size of what is read, also in a very wide window. */
-.ok-mail-reply, .ok-mail-reply textarea.ok-input { font-size: 1rem; }
+.ok-mail-reply, .ok-mail-reply .ok-input { font-size: 1rem; }
+.ok-mail-reply .ok-field + .ok-field { margin-block-start: 0.25rem; }
 .ok-change-foot > .ok-known-do > :is(.ok-alert, .ok-problem) { flex: 1 0 100%; margin: 0; }
 .ok-known-do, .ok-known-half { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .ok-known-half > p { flex: 1 0 100%; color: var(--ok-warn); font-weight: 500; overflow-wrap: anywhere; }

@@ -1,4 +1,4 @@
-// Submission to the accepted mail server, TLS from the first byte. One account, one recipient and one plain reply.
+// Submission to the accepted mail server, TLS from the first byte. One account, one recipient and one plain letter.
 // The caller checks the live approval and writes the durable receipt after 354, before any message data leaves.
 import { connect } from "node:tls";
 import { Failure } from "./failure.mjs";
@@ -17,9 +17,9 @@ function subjectOf(subject) {
 }
 
 function messageOf({ from, to, subject, text, thread, messageId }) {
-  // Base64 has no dots. Even a line containing only a dot in the text cannot end DATA.
+  // A new letter, that answers none, has no thread. Base64 has no dots. Even a line containing only a dot in the text cannot end DATA.
   return ["From: <" + from + ">", "To: <" + to + ">", "Date: " + new Date().toUTCString(),
-    "Message-ID: " + messageId, "In-Reply-To: " + thread.id, "References: " + [...thread.references, thread.id].join("\r\n "),
+    "Message-ID: " + messageId, ...(thread ? ["In-Reply-To: " + thread.id, "References: " + [...thread.references, thread.id].join("\r\n ")] : []),
     "Subject: " + subjectOf(subject), "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64",
     "", ...encoded(text.replaceAll("\n", "\r\n")).match(/.{1,76}/g), ".", ""].join("\r\n");
 }
@@ -51,6 +51,8 @@ export function smtp({ host, port = 465, tls = {} }) {
       if (command) socket.write(command + "\r\n");
       const { code, lines } = await response(reader);
       if (expected === 235 && code === 535) throw new Failure("reconnect");
+      // Nobody has that address, or the server does not take it: nothing of the letter has left yet, and trying again is of no use.
+      if (command?.startsWith("RCPT") && code >= 550 && code <= 553) throw Object.assign(Error("address refused"), { code: "address_refused" });
       if (code !== expected) unavailable();
       return lines;
     };
