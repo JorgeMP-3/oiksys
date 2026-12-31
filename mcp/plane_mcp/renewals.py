@@ -7,6 +7,8 @@ import base64
 import hmac
 import json
 import time
+from time import monotonic
+from uuid import uuid4
 
 from plane_mcp import tokens
 from plane_mcp.config import get_settings
@@ -27,11 +29,11 @@ def local(session, token, connection):
     return client is not None and client.kind == 'dcr'
 
 
-def values(previous, connection_id, peer):
+def values(previous, connection_id, peer, rotation_id):
     # Both the server secret and the original high-entropy input (never its stored hash)
     # are needed to reproduce this one pair. A different source cannot collect a lost reply.
     def value(prefix):
-        message = json.dumps(['oiksys.renewal.v1', prefix, connection_id, peer, previous], separators=(',', ':'))
+        message = json.dumps(['oiksys.renewal.v1', prefix, rotation_id, connection_id, peer, previous], separators=(',', ':'))
         mac = hmac.digest(get_settings().jwt_secret.encode(), message.encode(), 'sha256')
         return prefix + base64.urlsafe_b64encode(mac).rstrip(b'=').decode()
     return value(tokens.ACCESS_PREFIX), value(tokens.REFRESH_PREFIX)
@@ -53,11 +55,14 @@ def rotate(session, token, previous, peer):
         if window:
             session.delete(window)
         return None
-    access, refresh = values(previous, connection.id, peer)
+    # This public nonce is replaced at each rotation. Restoring a pre-rotation
+    # backup and issuing again must not recreate a previously retired pair.
+    rotation_id = uuid4().hex
+    access, refresh = values(previous, connection.id, peer, rotation_id)
     # Two holders must never both follow successive rotations. A recovered pair
     # has exactly one use, even months later or after the audit was swept.
-    session.merge(RenewalWindow(connection_id=connection.id, previous_hash=token.token_hash,
-                                access_hash=tokens.digest(access), rotated_at=int(time.time()),
+    session.merge(RenewalWindow(connection_id=connection.id, rotation_id=rotation_id, previous_hash=token.token_hash,
+                                access_hash=tokens.digest(access), rotated_at=int(time.time()), started=monotonic(),
                                 recoverable=not shared, repeats=0))
     return access, refresh
 
@@ -73,9 +78,10 @@ def repeat(session, token, previous, peer):
     age = now - window.rotated_at if latest else None
     attempt = window.repeats + 1 if latest else None
     pair = None
-    if (latest and window.recoverable and 0 <= age < SECONDS and 1 <= attempt <= MAX_REPEATS and token.expires_at > now
+    if (latest and window.recoverable and window.rotation_id and 0 <= age < SECONDS
+            and 0 <= monotonic() - window.started < SECONDS and 1 <= attempt <= MAX_REPEATS and token.expires_at > now
             and connection.expires_at and connection.expires_at > now and peer and peer != 'unknown'):
-        access, refresh = values(previous, connection.id, peer)
+        access, refresh = values(previous, connection.id, peer, window.rotation_id)
         # A short-lived access can already have expired. Return zero time left and
         # leave it expired. The client can still use the corresponding live renewal.
         bearer = session.get(OAuthToken, tokens.digest(access))

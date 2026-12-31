@@ -98,9 +98,11 @@ class OAuthToken(SQLModel, table=True):
 class RenewalWindow(SQLModel, table=True):
     """Only the last rotation of a local program. Nothing here can be sent to the token endpoint."""
     connection_id: str = Field(primary_key=True)
+    rotation_id: str
     previous_hash: str
     access_hash: str
     rotated_at: int
+    started: float
     recoverable: bool
     repeats: int = 0
 

@@ -172,7 +172,10 @@ This is a deliberate exception to strict reuse detection in [RFC 9700 §4.14](ht
 **A stolen bearer presented under the same conditions during the minute is indistinguishable from a retry.**
 The address is an extra restriction, not proof of identity. Multiple devices can share an address. The connector
 reconstructs the pair using HMAC-SHA256 with separate labels, the server secret, the original presented value,
-connection ID and peer. Neither the old nor the new value is stored. The database only has token fingerprints.
+connection ID, peer and a fresh random rotation ID. This public ID is replaced at the next rotation. Issuing
+again from a pre-rotation backup yields a different pair. Neither the old nor the new value is stored. The
+database only has token fingerprints. Both wall time and elapsed time must be within the minute. A clock
+moving before the rotation, a change of server secret or an unavailable device address can require reconnecting.
 The SQLite writer lock covers rotation, repeat limits and the audit. Rolling back leaves the new tables unused.
 
 For 30 days the connector records each such repeat on a live connection in `renewalaudit`. An installation
@@ -228,7 +231,7 @@ On Mac the directory is 0700 and file 0600. On Windows,
 protects the bytes through fixed Windows PowerShell code and private pipes. Only use a personal OS account.
 The portal cut is immediate. An offline computer cannot erase a file remotely. On the next call or launch,
 `invalid_grant` or `invalid_client` clears the local copy. Reopening after that starts a fresh consent.
-Temporary failures keep it. From version 1.0.1 the bridge retries a lost renewal response once. Outside the
+Temporary failures keep it. From version 1.0.2 the bridge retries a lost renewal response once. Outside the
 [recovery interval](#a-renewal-whose-answer-was-lost) the person may have to connect again.
 
 Rehearse on an isolated Linux test machine with Docker and the root frozen dependencies. Run `mcp/build.sh`, then

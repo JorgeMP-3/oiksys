@@ -6,9 +6,9 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
-from sqlmodel import Session, select
+from sqlmodel import Session, create_engine, select
 
-from plane_mcp import oauth, oauth_storage, renewals, tokens
+from plane_mcp import migrations, oauth, oauth_storage, renewals, tokens
 from plane_mcp.db import _engine
 from plane_mcp.models import OAuthClient, OAuthToken, RenewalAudit, RenewalWindow, User
 from test_agent_connections import LUIS, MARTA, SECOND, ask, connected, portal, renew, row, whoami  # noqa: F401
@@ -141,6 +141,44 @@ def test_isolated_lost_answers_still_recover_after_a_clean_rotation(client, port
     assert whoami(client, original).status_code == 200
     assert [event.result for event in audit(connection)] == ['repeated'] * 3
     assert row(connection).revoked_at is None
+
+
+def test_issuing_again_after_rollback_gives_a_fresh_pair(client, portal):
+    connection, original = connected(verified=False)
+    with Session(_engine) as db:
+        token = db.get(OAuthToken, tokens.digest(original.refresh_token))
+        before = renewals.rotate(db, token, original.refresh_token, '192.0.2.1')
+        db.flush()
+        db.rollback()
+    after = pair(renew(client, original))
+    assert before[0] != after.access_token and before[1] != after.refresh_token
+    assert pair(renew(client, original)).refresh_token == after.refresh_token
+    assert row(connection).revoked_at is None
+
+
+@pytest.mark.parametrize('wall,elapsed', [(40, 70), (0, 3600), (-2, 1), (10, -1)])
+def test_clock_changes_do_not_reopen_the_minute(client, portal, monkeypatch, wall, elapsed):
+    connection, original = connected(verified=False)
+    new = pair(renew(client, original))
+    with Session(_engine) as db:
+        window = db.get(RenewalWindow, UUID(connection).hex)
+    monkeypatch.setattr(renewals, 'time', SimpleNamespace(time=lambda: window.rotated_at + wall))
+    monkeypatch.setattr(renewals, 'monotonic', lambda: window.started + elapsed)
+    assert renew(client, original).status_code == 400
+    assert whoami(client, new).status_code == 401
+    assert row(connection).ended_by == 'program'
+
+
+def test_a_window_from_a_previous_test_build_cannot_recover():
+    engine = create_engine('sqlite://')
+    with engine.begin() as db:
+        db.exec_driver_sql('CREATE TABLE renewalwindow(connection_id TEXT PRIMARY KEY, repeats INTEGER)')
+        db.exec_driver_sql("INSERT INTO renewalwindow VALUES ('sample', 0)")
+    for _ in range(2):
+        migrations.connection_door_columns(engine)
+    with engine.connect() as db:
+        assert db.exec_driver_sql("SELECT recoverable, rotation_id, started FROM renewalwindow").one() == (0, '', 0)
+    engine.dispose()
 
 
 def test_only_two_repeats_and_the_first_expiry_never_moves(client, portal):
