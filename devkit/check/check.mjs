@@ -434,8 +434,11 @@ export function checkSecrets(dir) {
 
 // All together --------------------------------------------------------------------------------------------------------
 
+// These are the programs of the tool and of its packages. The sign-in to GitHub, if the kit was given one, is not for them.
+const SIGN_IN = new Set(["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]);
+const withoutSignIn = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !SIGN_IN.has(name.toUpperCase())));
 function run(dir, command, args) {
-  const r = spawnSync(command, args, { cwd: dir, encoding: "utf8", ...(process.platform === "win32" ? { shell: true } : {}), env: { ...process.env, OIKSYS_DEVKIT: DEVKIT, CI: "1", FORCE_COLOR: "0", NO_COLOR: "1" } });
+  const r = spawnSync(command, args, { cwd: dir, encoding: "utf8", ...(process.platform === "win32" ? { shell: true } : {}), env: { ...withoutSignIn(), OIKSYS_DEVKIT: DEVKIT, CI: "1", FORCE_COLOR: "0", NO_COLOR: "1" } });
   const output = `${r.stdout ?? ""}${r.stderr ?? ""}`.replace(/\x1b\[[0-9;]*m/g, "").trim();
   return { ok: r.status === 0, output: r.error ? String(r.error) : output };
 }
@@ -484,7 +487,7 @@ export async function check(dir, { quick = false, rename = false, report = () =>
   step("secrets", checkSecrets(dir));
 
   if (!quick) {
-    const pnpmVersion = spawnSync("pnpm", ["--version"], { cwd: dir, encoding: "utf8" });
+    const pnpmVersion = spawnSync("pnpm", ["--version"], { cwd: dir, encoding: "utf8", env: withoutSignIn() });
     const noPnpm = pnpmVersion.status !== 0;
     let version;
     try { version = JSON.parse(read(dir, "package.json")).packageManager?.match(/^pnpm@(\d+\.\d+\.\d+)/)?.[1]; } catch {}
