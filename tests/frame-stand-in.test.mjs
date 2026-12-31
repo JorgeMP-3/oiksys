@@ -21,8 +21,10 @@ test("«no disponible»: the frame with the module's entry, what happens and the
   assert.match(main(html), /<h1 class="ok-outside-title">Anuncios no está disponible ahora<\/h1>/);
   assert.deepEqual(links(html), [["ok-link", "/next/incidencias/", "avísalo en Incidencias"], ["ok-btn is-primary", "/anuncios/", "Reintentar"], ["ok-btn", "/next/", "Volver a Inicio"]]);
   assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=|\{marca\}|\{name\}/i);
-  // Without Incidencias in the installation it is not offered.
-  assert.doesNotMatch(main(unavailablePage({ section: ads, site, lockup: "" })), /incidencias/i);
+  // Without Incidencias in the installation, the problem is told in Ayuda, as in every company.
+  const alone = unavailablePage({ section: ads, site, lockup: "" });
+  assert.deepEqual(links(alone)[0], ["ok-link", "/next/guias/?ver=problemas#crear", "cuenta el problema"]);
+  assert.doesNotMatch(main(alone), /incidencias/i);
   // A name is text, never markup.
   assert.doesNotMatch(unavailablePage({ section: { ...ads, label: "<b>x</b>" }, site, lockup: "" }), /<b>x/);
 });
