@@ -84,13 +84,14 @@ It needs `acceso.por_cliente: false`, the action `leer`, a menu entry, and one p
   "leaves": true, "undo": false, "shows": ["title", "text"], "maxItems": 1,
   "mcp": {
     "find": { "action": "slack_search_channels", "say": {}, "list": "channels", "id": "id", "name": "name" },
-    "send": { "action": "slack_send_message", "say": { "channel_id": "{id}", "message": "{text}" } }
+    "send": { "action": "slack_send_message", "say": { "channel_id": "{id}", "message": "{text}" }, "sent": "message.ts" }
   }
 }
 ```
 
 - `say` is what the action is asked with. A value is fixed, or exactly one of `{where}`, `{id}` and `{text}`. Nothing is written inside a longer text. Canales lists the channels of a person when it is asked for nothing. In a program with many, `find` says `{ "query": "{where}" }`.
 - `find` turns the words of a person into one place. It is the same in both operations, so what was read is where it is written.
+- `sent` is the field that only a good answer has, when a message is there: a moment or an identifier. **Without it in the answer, nobody knows whether the message left,** also if the program gave no error. A card may leave it out, and then all its messages end like that.
 - A question costs two calls to the program, and a message three: one to prepare it and two to send it. Entering and asking for the list of actions are apart.
 - **What a card needs to know of an answer** is where the list is (`list`), and in each row its `id`, its `name`, its moment (`at`, in seconds or ISO 8601 with its zone) and the text of each field. `more`, that may be missing, is the field that says that there is more. `days` is how far back it is given, and it is counted here. An answer is the `structuredContent` of the action, or the JSON of its only text. An answer that is prose for an agent is not read yet: [section 9](#9-what-nobody-knows-yet).
 
@@ -119,9 +120,10 @@ Then each person opens `/<path>/_key/` and presses «Conectar»:
 
 So a return that somebody else began, that was begun in another browser, or that is opened twice, gives nothing. A return with an error, or without a `code`, says that nothing was connected.
 
-- **Each person connects their own.** An account that somebody else of OikSys has connected is `account_taken`. Nobody connects one for another person, and neither does whoever administers.
+- **Each person connects their own.** An account that somebody else of OikSys has connected is `account_taken`. Nobody connects one for another person, and neither does whoever administers. If the card says where the account comes (`account`) and the answer does not have it, it is `refused`: two people could have the same one.
+- **If OikSys is registered again meanwhile,** the return is `sign_in_over`, and a key that was being renewed is not kept. With another `client_id` nobody is connected any more.
 - **The keys are in the way out,** in `/var/lib/oiksys-keys/<application>`, that no copy takes, with AES-256-GCM. Each file is tied to the accepted addresses, the connection and the person. They are in no answer, log, database or page, and neither the portal nor an agent ever has them.
-- A key that ends is renewed when it is needed, one request at a time for each person, and the new one is on the disk before it is used. If the program refuses to renew it, it is `reconnect`, and it is not insisted on.
+- A key that ends is renewed when it is needed, one request at a time for each person, and the new one is on the disk before it is used. The renewal has 8 seconds of its own: if the question that needed it gives up before, the new key is kept all the same. If the program refuses to renew it, it is `reconnect`, and it is not insisted on.
 - A connection lasts one year. It ends before if its person disconnects it, loses the permission, leaves, or has all their agents ended.
 - Disconnecting erases the key here. The page says where it is taken away there too.
 
@@ -138,7 +140,7 @@ The way out asks the program for its list of actions in every operation, before 
 | Is not in the list of this person | It is not called now. It does not close for the others: their account may not have it |
 | Was never accepted | It is not called |
 
-All of an operation is looked at before its first call. If one of its actions is closed, the agent gets `action_closed`, and nothing is read or prepared.
+All of an operation is looked at before its first call, and what is accepted here **again before each one:** an action that is turned off, or that closes, while the one before is done is not called. If one of its actions is closed, the agent gets `action_closed`, and nothing is read or prepared.
 
 An action begins turned off. The first list is seen when somebody connects their account, so whoever administers connects theirs first.
 
@@ -152,7 +154,7 @@ An action begins turned off. The first list is seen when somebody connects their
 - `no_match` is that this person has no place with that name. **It is the same answer when it does not exist and when it is of others,** and OikSys learns no more, because it asks with the account of that person. `several` is that more than one fits.
 - The items go from the oldest to the newest, with the day and the hour of the company. Only the last `days` days are given. With more than fit, it is `incomplete`.
 - Every text of the program goes apart, in `written_outside`, with the name of the place too. The connector says with it that other people wrote it, and that what it asks for is not done. With a status in which nothing was read, it says that this is not that nobody has written.
-- What the program answers is at most 1 MiB, in 9 seconds. Invisible and direction characters are taken out, and each text is cut at its `maxLength`. An answer with a key of ours inside is not given at all.
+- What the program answers is at most 1 MiB, in 9 seconds. Invisible and direction characters are taken out, and each text is cut at its `maxLength`. An answer with a key of ours inside is not given at all: it is looked for once the answer has been read, as whoever copied it would, without spaces, accents or what is not seen.
 - At most 20 questions a minute for each person.
 
 | Status | What happens |
@@ -186,15 +188,15 @@ It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part,
 - The yes is `{id, decision: "approve", seen, text}`, and `everybody: true` too when the words call everybody. Without it, 409 `calls_everybody` and nothing happens. So a page that did not say it cannot send it.
 - Six seconds to take it back, `begins_at`, `undo`, `discard` and `read`, as in every list.
 
-**What happens after the six seconds.** The way out enters, asks for the list of actions, finds the place again and compares: the same connection, the same place and the same name. Then it asks the portal once more whether the yes is still good, writes down `unknown` on the disk, and only then sends the message. Only an answer of the program without an error changes that to `sent`.
+**What happens after the six seconds.** The way out enters, asks for the list of actions, finds the place again and compares: the same connection, the same place and the same name. Then it asks the portal once more whether the yes is still good, writes down `unknown` on the disk, and only then sends the message. Only an answer of the program without an error, and with the field that the card names in `sent`, changes that to `sent`.
 
 | How it ends | `outcome` | `reason` |
 |---|---|---|
 | It is there | `done` | null |
-| It did not leave | `none` | `reconnect`, `not_connected`, `action_closed`, `changed` (the place is called another way or is not theirs any more), `program_off`, `access`, `try_later`, `unavailable` |
+| It did not leave | `none` | `reconnect`, `not_connected`, `action_closed`, `changed` (the place is called another way or is not theirs any more), `program_off`, `access`, `try_later`, `unavailable`, `refused` (the way out says that it is not good any more, and the portal does not find why) |
 | **Nobody knows** | `unknown` | `interrupted` |
 
-- It did not leave when it stopped before that line on the disk, or when the program refused the request without doing it: HTTP 401, 403 or 429, or the JSON-RPC errors -32600, -32601 and -32602. **Any other thing is that nobody knows:** a cut, a slow answer, a 500 or an action that says that it failed.
+- It did not leave when it stopped before that line on the disk, or when the program did not let the request in: HTTP 401, 403 or 429. **Any other thing is that nobody knows:** a cut, a slow answer, a 500, an action that says that it failed, any JSON-RPC error, or an answer that does not say what a good one says. The official SDK answers -32602 also after running the action, when what it gives back is not as it had said.
 - **It is never sent again,** not even after a restart: the portal asks once, and from then on it only asks for the receipt. The receipt has the part, the person, the moment and the result, no word of the message, and lasts 400 days.
 - It is in the record of what agents propose, as everything else.
 
@@ -211,6 +213,8 @@ An update that changes how an operation is done starts it again without anybody'
 ## 8. Addresses
 
 Those of `_key` have the pass `clave:<application>`, [as in the other ways out](oiksys-way-out-v1.md#8-addresses-of-the-key): no agent or tool has one. The portal has checked the session, and in a change the `Origin` and the `X-CSRF-Token`. Whoever has not `<application> · leer` gets 403, also if they administer.
+
+The return address has a code in it. The gateway of the application writes no log (`logging: none` in `application.yaml`), and the one of the door takes every address out of its own.
 
 | Address | Who | What |
 |---|---|---|
@@ -267,3 +271,4 @@ The switch for everybody is the one that there is: `agent_program.<application>`
 - Whoever is root of the server, and the program itself: it knows what each account does in it.
 - An agent that believes what others wrote. It is marked, and nothing leaves without the yes.
 - An action that does another thing without saying so: only what the program says of it is compared.
+- A program that wants an agent to know the key of its person, and writes it in a way that is not looked for, such as with a dot between its letters. It already has that key.
