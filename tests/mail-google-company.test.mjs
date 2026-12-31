@@ -39,7 +39,7 @@ async function installed(t, { bare = false } = {}) {
   world.team = new Map([owner, luis, ada].map((id, n) => [id, { member_type: "team", permisos: { mail: may }, agents_generation: uuid(8, n + 1) }]));
   const portal = await listening(t, createServer(async (req, res) => {
     const say = (body) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
-    if (req.url !== "/identity/v1/me") { await world.between?.(); return say({ user_id: req.url.split("/").at(-1), ...world.team.get(req.url.split("/").at(-1)) }); }
+    if (req.url !== "/identity/v1/me") { await world.between?.(); return say({ user_id: req.url.split("/").at(-1), ...world.team.get(req.url.split("/").at(-1)), manage_people: req.url.endsWith(ada) }); }
     const { sub, authorization_version } = JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")), one = world.team.get(sub);
     return say({ user: { id: sub, member_type: "team" }, authorization_version, agents_generation: one.agents_generation, capabilities: { manage_people: sub === ada }, input: { who: world.who } });
   }));

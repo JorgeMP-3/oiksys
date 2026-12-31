@@ -263,6 +263,7 @@ GET /internal/permisos/v1/personas/<user_id>
 - **The one that [keeps the mailboxes](oiksys-mail-v1.md) also gets `email`,** the address that this person of the team proved in the company's own
   sign-in ([when it is valid](oiksys-directorio-v1.md#when-an-address-is-valid)). It is `null` if there is none, or if two active people proved the
   same one. No other service gets it here.
+  And `manage_people`, whether they administer now. A mailbox of the company can take longer to connect than the pass of whoever connects it lasts, and it is asked again before anything is kept.
 
 `member_type` is `client` for a guest and `null` for somebody unknown, removed or not classified, both with empty
 `permisos`.

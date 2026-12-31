@@ -66,7 +66,7 @@ export default catalogue({
     closed: "Ahora no se pueden conectar agentes desde aquí. Lo que hizo el tuyo sigue a la vista.",
     // `clients`, `alone`: whether there is something of a client, and something that is only of this person.
     seen: (clients, alone) => [clients && (alone ? "Cada logo es un cliente, y quien administra también lo ve." : "Cada logo es un cliente. Quien administra ve esto mismo."), alone && "Cada icono es algo solo tuyo, y quien administra no lo ve."].filter(Boolean).join(" "),
-    alone: "Solo lo ves tú", apart: "Quien administra ve lo de los clientes. Lo que es solo tuyo, no.",
+    alone: "Solo lo ves tú", lost: "De un cliente que ya no ves", apart: "Quien administra ve lo de los clientes. Lo que es solo tuyo, no.",
     none: "Nada en los últimos 30 días, de los clientes que ves ahora. Lo que haga saldrá aquí. Quien administra verá lo de los clientes, y no lo que es solo tuyo.",
     older: "Hay más de estos 30 días que no cabe aquí.", down: "No se ha podido leer qué ha hecho tu agente.",
   },

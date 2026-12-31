@@ -1,7 +1,7 @@
 // What the agents of the people have read of a client (oiksys.agent-reads.v1): of which one, which agent and when. The tables of
 // the context and of the requests keep it, in the same transaction as each answer, and nothing is written here. What was read
 // never leaves, nor its title. What they asked the applications for, and the changes that they proposed, are in agent-record.mjs.
-import { appsIn, askedLine, askedLines, askedRows, changeLine, changeLines, changeRows, folded, personalAsked, personalAskedLine, personalChangeLine, personalChanges, sight } from "./agent-record.mjs";
+import { appsIn, askedLine, askedLines, askedRows, changeLine, changeLines, changeRows, folded, lostChangeLine, lostChanges, personalAsked, personalAskedLine, personalChangeLine, personalChanges, sight } from "./agent-record.mjs";
 import { CLIENT_ID } from "./clients.mjs";
 import { fail, invalid, iso } from "./context.mjs";
 import { UUID } from "./roles.mjs";
@@ -44,9 +44,9 @@ export class AgentReads {
     const changes = folded(await changeRows(tx, { since, person }), this.now()).filter(row => day(row.at) >= first);
     const sees = await sight(tx, this.permissions, looking, appsIn(asked, changes)), acts = { asked: client => askedLines(asked, sees, client), changes: client => changeLines(changes, sees, client) };
     // Only when the rows are of one person, who is the one that looks. For whoever administers there is not even an empty list.
-    if (person !== null) acts.personal = { asked: () => personalAsked(asked), changes: () => personalChanges(changes) };
+    if (person !== null) acts.personal = { asked: () => personalAsked(asked), changes: () => personalChanges(changes), lost: () => lostChanges(changes, sees) };
     // Only from what is in sight: the name in a line of another client would say something of what is not.
-    const named = new Map([...lines, ...acts.changes(null), ...acts.asked(null), ...(acts.personal ? [...acts.personal.changes(), ...acts.personal.asked()] : [])].filter(row => row.program).map(row => [row.agent, row.program]));
+    const named = new Map([...lines, ...acts.changes(null), ...acts.asked(null), ...(acts.personal ? [...acts.personal.lost(), ...acts.personal.changes(), ...acts.personal.asked()] : [])].filter(row => row.program).map(row => [row.agent, row.program]));
     for (const row of asked) row.program ??= named.get(row.agent) ?? null;
     return acts;
   }
@@ -54,7 +54,7 @@ export class AgentReads {
   acted(acts, { agent, client }, who, whose = () => ({})) {
     const some = (rows, line) => { const own = rows.filter(row => agent === null || row.agent === agent); return { total: own.length, lines: own.slice(0, READS_MOST).map(row => ({ ...line(row), ...whose(row) })) }; };
     const day = at => this.context.day(at), of = rows => client === null ? rows() : [], { personal } = acts;
-    return { asked: some(acts.asked(client), askedLine), changes: some(acts.changes(client), row => changeLine(row, day, who)),
+    return { asked: some(acts.asked(client), askedLine), changes: { ...some(acts.changes(client), row => changeLine(row, day, who)), ...(personal ? { lost: some(of(personal.lost), row => lostChangeLine(row, day)).lines } : {}) },
       ...(personal ? { personal: { asked: some(of(personal.asked), personalAskedLine), changes: some(of(personal.changes), row => personalChangeLine(row, day)) } } : {}) };
   }
   line(row) {

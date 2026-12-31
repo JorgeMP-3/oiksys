@@ -17,7 +17,8 @@ const answersSeen = async (page, lines, answers) => {
     assert.deepEqual(await page.evaluate(([one, other]) => {
       const seen = (what) => { const { left, top, width: w, height: h } = what.getBoundingClientRect(); return top >= 0 && top + h <= innerHeight && [0.1, 0.9].every((at) => what.contains(document.elementFromPoint(left + Math.min(w / 2, 40), top + h * at))); };
       const all = [...document.querySelectorAll(one)];
-      return [0, Math.floor(all.length / 2), all.length - 1].flatMap((n) => { all[n].scrollIntoView({ block: "center" }); return [all[n], ...document.querySelectorAll(other)].filter((what) => !seen(what)).map((what) => `${n}: ${what.textContent}`); });
+      return [0, Math.floor(all.length / 2), all.length - 1].flatMap((n) => { all[n].scrollIntoView({ block: "center" }); const answers = [...document.querySelectorAll(other)], { left, bottom } = answers.at(-1).getBoundingClientRect(), under = Array.from({ length: Math.max(0, Math.floor((innerHeight - bottom) / 4)) }, (_, step) => document.elementFromPoint(left + 4, bottom + step * 4));
+        return [...[all[n], ...answers].filter((what) => !seen(what)), ...under.filter((what) => all.includes(what))].map((what) => `${n}: ${what.textContent}`); });
     }, [lines, answers]), [], `${width} × ${height}`);
   }
   await page.setViewportSize({ width: 1440, height: 900 });

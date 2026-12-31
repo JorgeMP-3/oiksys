@@ -73,7 +73,7 @@ export function recordView({ redraw, client, person }) {
       const { yes, result } = told(one), said = saidOf(one, longMoment, who(one)), all = marksOf(counted(one)), names = one.clients.map(({ name }) => name), answered = ["yes", "no"].includes(yes.what);
       return html`<li data-tone=${result.tone} data-state=${one.state}>${agentFace(faceOf(one), "l")}
         <div class="ok-rec-what"><b>${one.href ? html`<a href=${one.href}>${said.what}</a>` : said.what}</b><small><time datetime=${one.prepared}>${first(longMoment(one.prepared))}</time>${apart.has(one.agent.id) ? html` · ${called(one.agent)}` : nothing}</small></div>
-        <div class="ok-rec-of">${one.clients.slice(0, 4).map((each) => placeOf(each, client))}<span>${D.list(names)}${one.personal ? html`<small>${D.own.alone}</small>` : nothing}</span></div>
+        <div class="ok-rec-of">${one.clients.slice(0, 4).map((each) => placeOf(each, client))}<span>${names.length ? D.list(names) : D.own.lost}${one.personal ? html`<small>${D.own.alone}</small>` : nothing}</span></div>
         <div class="ok-rec-yes" data-answered=${String(answered)}>${answered ? face(faceOf(one), "l") : html`<span class="ok-rec-nobody" aria-hidden="true"></span>`}<span><b>${said.yes}</b><small>${said.when}</small></span></div>
         <div class="ok-rec-end"><span class="ok-rec-marks" ?data-one=${all.length === 1} aria-hidden="true">${all.length <= MARKS ? marks(all) : nothing}</span><b>${said.result}</b></div></li>`;
     }

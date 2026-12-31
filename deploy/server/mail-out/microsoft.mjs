@@ -57,7 +57,7 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
     whose: ({ iss, tid, email }, { tenant }) => (text(tid).toLowerCase() === tenant.toLowerCase() && text(iss).toLowerCase() === `https://login.microsoftonline.com/${tenant.toLowerCase()}/v2.0` ? email : null),
     // Its `sub` is another one in each registration, and here there are two. This one is the same in both, and it only comes if `profile` is asked for.
     sameAs: ({ oid }) => oid,
-    more: { response_mode: "query" }, apart: true, wants: ["tenant", "until"], wrongIn: ({ client, secret, tenant, until }, at) => (!GUID.test(tenant) ? "tenant" : !GUID.test(client) ? "client"
+    more: { response_mode: "query" }, apart: true, wants: ["tenant", "until"], written: (one) => ({ ...one, client: one.client.toLowerCase(), tenant: one.tenant.toLowerCase() }), wrongIn: ({ client, secret, tenant, until }, at) => (!GUID.test(tenant) ? "tenant" : !GUID.test(client) ? "client"
       // Beside each secret its page shows another identifier, that opens nothing: many copy that one.
       : GUID.test(secret) ? "secret" : !/^\d{4}-\d\d-\d\d$/.test(until) || !(Date.parse(until) > at && Date.parse(until) < at + LONGEST) ? "until" : null) });
   const until = (time, signal) => (signal ? AbortSignal.any([AbortSignal.timeout(time), signal]) : AbortSignal.timeout(time));
@@ -90,7 +90,15 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
       inbox = await look(got.access);
     }
     if (typeof inbox.id !== "string" || !inbox.id) throw new Failure("unreachable");
-    return { key: got.key ?? null, inbox: inbox.id, use: (route) => call(route, { ...ways, access: got.access }) };
+    /** It can also end half way: then another one is asked for, once, for all that is being asked at that moment. */
+    let again = null;
+    const use = (route) => call(route, { ...ways, access: got.access }).catch(async (error) => {
+      if (!error.refused) throw error;
+      again ??= accessOf(asked, true).then((next) => { got = next; });
+      await again;
+      return call(route, { ...ways, access: got.access });
+    });
+    return { key: got.key ?? null, inbox: inbox.id, use };
   }
 
   return {
@@ -156,8 +164,7 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
       const stop = until(time, signal), { access, key: next } = await accessOf({ key, registration, what: "send", signal: stop, may, renewing }, true);
       if (!message) return { key: next ?? key };
       const mime = Buffer.from(messageOf({ ...message, name: null }));
-      await beforeData();
-      await call("/me/sendMail", { account, access, signal: stop, may, mime });
+      await call("/me/sendMail", { account, access, signal: stop, may, before: beforeData, mime });
     } : null,
   };
 }
