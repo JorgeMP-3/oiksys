@@ -1481,6 +1481,7 @@ def main():
         applications.status(STATE)
         tools.status(STATE)
         print(agents.TEXT["open"].format(name=door()) if door() else agents.TEXT["closed"])
+        print(agents.TEXT["draftsOn" if drafts(RELEASE, json.loads(SETTINGS.read_text())) else "draftsOff"])
         if args.action == "status" and subprocess.check_output(
                 ["docker", "ps", "-q", "--filter", "name=^/oiksys-portal-1$"]).strip():
             compose("exec", "-T", "portal", "node", "bootstrap.mjs", "status")

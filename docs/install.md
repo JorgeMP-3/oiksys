@@ -986,11 +986,16 @@ grants. Repeat any later removals before opening the restored host to the team.
 
 ## The door for agents
 
-**Private page drafts are off by default.** With the door open, run `sudo deploy/server/oiksys open-drafts` to let each person allow a connected agent to create their own read-only previews with invented data.
-It starts the networkless rebuilder. The tools, collector and publisher remain off unless enabled separately.
-Run `sudo deploy/server/oiksys close-drafts` to close the previews and their MCP operations.
-[Limits, expiry, consent and the two invented people](contracts/oiksys-private-pages-v1.md).
-
+**Private page drafts are off by default.** With the agent door open, run `sudo deploy/server/oiksys open-drafts`.
+Check `sudo deploy/server/oiksys status` for «Borradores privados activados» and a running rebuilder.
+In Mi perfil → Tu agente each person selects their connection and enables **Borradores** individually.
+The networkless compiler runs alone. Published tools, collector and publisher stay off unless enabled separately.
+In a five-application lab a cold start took 167 s and 1.37 GiB of disk including build cache. Allow a brief portal restart (about 4 s here).
+The services used 642 MiB before, 679 MiB idle with drafts and 1,215 MiB at peak during two successive 20 s builds.
+These working sets exclude about 0.9 GiB already in swap. The compiler alone used 16 MiB idle and peaked at 503 MiB (1 GiB limit).
+Run `sudo deploy/server/oiksys close-drafts` to hide previews and agent operations and stop the drafts-only compiler.
+Repeating either command preserves the setting. Closing and a normal update keep grants and saved drafts, including the previous preview.
+The [seven-day expiry and removal on departure](contracts/oiksys-private-pages-v1.md) still apply. An interrupted build can be retried.
 
 People connect their own agent, such as Claude Code or Codex, to the company. The agent enters as that person and does
 nothing that they cannot do. **The door has an address of its own and is closed until you give it one.** While it is closed
