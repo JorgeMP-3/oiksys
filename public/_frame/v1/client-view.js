@@ -7,6 +7,7 @@ import W from "./es-work.js";
 import K from "./es-context.js";
 import { ago, clientPage, dayOf, leadOf } from "./client-model.js";
 import { momentOf } from "./clients-context.js";
+import { readersView } from "./client-readers-view.js";
 import { agentFace, face, glow, logo } from "./faces.js";
 import { addressOf } from "./home-model.js";
 import { isCompany } from "./known-topics.js";
@@ -34,7 +35,7 @@ const dial = (phone) => "tel:" + phone.replace(/[^+0-9]/g, "");
  *   decided: (key: string) => boolean, asked: (texts: object[], client: string) => Set<string>, open: (series: object[], key: string, find: (key: string) => object | null, back?: object) => unknown }} o  `open`: a piece, large, over the page. `find`: that piece as it waits now.
  *   `decided`: whether this person has just answered about it. `asked`: the questions of a client that are said under a note of it
  */
-export function clientView({ clients, data, blocks, known, office, companyLogo, offered, card, people, decided, asked, blockOf, period, away, refOf, notRead, names, asking, fits, acts, draw, open }) {
+export function clientView({ clients, data, blocks, known, questionsForReaders, office, companyLogo, offered, card, people, decided, asked, blockOf, period, away, refOf, notRead, names, asking, fits, acts, draw, open }) {
   const ui = { shows: "all", all: new Set() }, moment = (iso) => momentOf(iso, Date.now(), data.time_zone), today = () => dayOf(new Date(), data.time_zone);
   const app = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id);
   const more = (id) => { ui.all.add(id); draw(); };
@@ -65,6 +66,7 @@ export function clientView({ clients, data, blocks, known, office, companyLogo, 
       ${answer?.kind === "down" ? problemLine(company ? T.office.down : T.down, html`<button type="button" @click=${() => clients.retry("card")}>${W.retry}</button>`) : nothing}
       ${deciding ? offered.list(one.id) : html`${company ? (offered.wholeTeam(one.id) && clients.answer("context")?.kind === "ready" ? html`<p class="ok-office-team">${T.office.team}</p>` : nothing) : contacts.length ? html`<ul class="ok-cl-people">${repeat(few, ({ id }) => id, (each, n) => person(each, !n, writes))}</ul>${rest("people", contacts, PEOPLE, T.lead.rest)}`
         : ready ? html`<div class="ok-cl-none"><p>${T.empty.contacts}</p>${writes ? button({ label: T.empty.contact, click: () => card.open(one.id, "contact") }) : nothing}</div>` : nothing}
+      ${readersView({ clients, data, people, asking, questionsForReaders, one, blocks: ownOf(one), wholeTeam: company && offered.wholeTeam(one.id) })}
       ${page.next.length || page.off.length || page.last.length ? html`<ul class="ok-cl-next" aria-label=${T.next.name}>${page.next.slice(0, FEW).map((next) => html`<li><a href=${next.href}><b ?data-late=${next.late}>${company && /^\p{L}{3}$/u.test(next.when) ? `${next.when} ${Number(next.due.slice(-2))}` : next.when}</b><span>${next.said}${didLine(next)}</span></a></li>`)}
         ${page.off.map((off) => html`<li class="is-off"><a href=${off.href}><b><s>${off.when}</s></b><span><s>${off.said}</s>${off.last.person.name ? didLine(off) : html`<small>${off.state}</small>`}</span></a></li>`)}
         ${page.last.slice(0, 1).map((last) => html`<li class="is-last"><a href=${last.href}><span>${last.state}</span><span>${last.said}</span></a></li>`)}</ul>` : nothing}`}

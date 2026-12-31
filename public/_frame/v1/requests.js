@@ -541,6 +541,8 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
     /** Nobody else can answer about that client now. Until it is known, it is not said. */
     alone: (client) => others.get(client) === false,
     form: () => form, half: (client) => Boolean(half(client)), busy: (id) => (["busy", "seen"].includes(acts.get(id)) ? acts.get(id) : false), problem: (id) => (["busy", "seen"].includes(acts.get(id)) ? null : acts.get(id) ?? null),
+    /** Activity of the readers of this client, from the questions the page already reads. */
+    forReaders: (client) => lists.get(client)?.kind === "ready" ? [...rowsOf(client), ...theirsOf(client)].filter((one) => one.client?.id === client) : [],
     /** What they asked about that client: what waits, and what was answered less than a week ago. */
     of(client) {
       const list = lists.get(client);

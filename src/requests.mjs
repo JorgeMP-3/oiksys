@@ -263,6 +263,17 @@ export class RequestStore {
     return others.map(({ id, role, every }) => ({ id, name: readable(who(id).display_name), administers: every && roles.effectiveRole({ id, is_guest: false }, role, admins).can_manage_roles }));
   }
 
+  /** The same readers for the client page. Only a name that can be shown can have a face. */
+  async readersOf(person, clientId) {
+    return this.permissions.snapshot(async tx => {
+      await this.context.access(tx, person, clientId);
+      const others = await this.colleagues(tx, person, clientId);
+      if (others === null) fail(404, "not_found");
+      const people = others.filter(one => one.name).map(({ id, name }) => ({ id, name }));
+      return { schema_version: "oiksys.client-colleagues.v1", client_id: clientId, people, unnamed: others.length - people.length };
+    });
+  }
+
   /** Whom this person can ask something, of any client that they read: everybody that `areasFor` would give for one of them. */
   async askable(tx, person) {
     const team = await this.permissions.amongAll(await this.known(tx), tx), found = new Set();
@@ -433,7 +444,7 @@ export class RequestStore {
   }
 }
 
-const ROUTE = /^\/api\/bff\/v1\/(?:clients\/([^/]+)\/request-areas|requests(?:\/([^/]+)(?:\/(draft|approve|seen)|\/(messages)\/([^/]+))?)?)$/;
+const ROUTE = /^\/api\/bff\/v1\/(?:clients\/([^/]+)\/(request-areas|colleagues)|requests(?:\/([^/]+)(?:\/(draft|approve|seen)|\/(messages)\/([^/]+))?)?)$/;
 export const requestsRoute = path => ROUTE.test(path);
 export const uuid = value => typeof value === "string" && UUID.test(value) ? value.toLowerCase() : invalid();
 export const orNull = value => value === null ? null : uuid(value);
@@ -498,13 +509,13 @@ const DOES = { draft: { PUT: "draft", DELETE: "discard" }, messages: { PUT: "say
 
 /** As `handleContext`: `authorized(tx)` says who the person is now, inside the transaction that writes. The caller has checked the session, and `Origin` and CSRF in a write. */
 export async function handleRequests(store, { path, search, method, body, identity, authorized }) {
-  const [, clientId, given, own_, messages, message] = ROUTE.exec(path), step = own_ ?? messages, reading = { id: identity.id, owner: identity.is_owner === true };
+  const [, clientId, detail, given, own_, messages, message] = ROUTE.exec(path), step = own_ ?? messages, reading = { id: identity.id, owner: identity.is_owner === true };
   if (identity.is_guest !== false) fail(403, "forbidden");
   const listing = clientId === undefined && given === undefined;
   if (search && !listing) invalid();
   const does = DOES[step ?? (given === undefined ? "list" : "request")], write = Object.hasOwn(does, method) ? does[method] : fail(405, "method_not_allowed");
   const { own, few } = store.turns;
-  if (clientId !== undefined) return own(identity.id, () => few(() => store.areasFor(reading, clientId)));
+  if (clientId !== undefined) return own(identity.id, () => few(() => detail === "colleagues" ? store.readersOf(identity.id, clientId) : store.areasFor(reading, clientId)));
   if (listing) {
     // Of one client, it reads the whole company for whoever waits there, so it takes its turn. Not inside `list`: that of an agent has the turn of its person already.
     const wanted = goesOn(search), list = () => store.list(reading, wanted);
