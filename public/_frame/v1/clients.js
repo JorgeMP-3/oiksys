@@ -10,6 +10,7 @@ import { createProposed } from "./proposed-texts.js";
 import { createCard } from "./client-card.js";
 import { createPeople } from "./people.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
+import { createUnsent } from "./unsent.js";
 import { createNoteAnswers, sendAnswer } from "./note-answers.js";
 import { perform, problemText, wayOut } from "./work-actions.js";
 import { plain } from "./work-controls.js";
@@ -44,8 +45,11 @@ const address = {
     history.replaceState(null, "", archive ? target.replace(/(#.*)?$/, (_, hash) => "#archivados" + (hash ? "&" + hash.slice(1) : "")) : target);
   },
 };
+// What they have written and not sent, in a conversation or over what an agent prepared, is the same as in Inicio.
+const unsent = createUnsent({ read, send, drafts });
+sentOnLeaving(unsent, { out: leaving });
 // The notices of the agents and the problems people tell are of no client.
-const work = homeReads({ data, read, pages: PAGES });
+const work = homeReads({ data, read, pages: PAGES, unsent });
 delete work.sources.agents;
 delete work.sources.problems;
 const reads = clientReads({ read, blocks, work, manages, session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
@@ -79,9 +83,10 @@ sentOnLeaving(proposed.decisions, { out: leaving });
 let proposedDone = null;
 proposed.decisions.subscribe(() => { const last = proposed.decisions.last(); if (last?.kind === "done" && last.key !== proposedDone) { proposedDone = last.key; clients.ended("proposed"); } });
 // What this person asks about a client, from its page.
-const asking = createAsking({ read, send, drafts, done: (...did) => { clients.tell(...did); clients.ended("requests"); }, told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
+const asking = createAsking({ read, send, drafts, unsent, done: (...did) => { clients.tell(...did); clients.ended("requests"); }, told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
 
 let drawn = () => {};
+unsent.subscribe(() => drawn());
 // What is decided here waits six seconds, one thing at a time: the answers that come from a note of the client, and the ones about a
 // piece in large (`action`), which can still be taken back once it is closed.
 const notes = createNoteAnswers({ read, tell: () => drawn() }), answer = sendAnswer(send), settled = new Set();
