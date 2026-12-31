@@ -3,7 +3,7 @@
 // program, and only the actions that whoever administers accepted go through. Nothing of a message, a key or an error of the outside goes to the output.
 import { createCipheriv, createDecipheriv, createHash, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { bare } from "../mail-out/letter.mjs";
+import { bare, UNSEEN } from "../mail-out/letter.mjs";
 import { repeated } from "../way-out/way-out.mjs";
 import { conversation, textOf } from "./client.mjs";
 import { Failure } from "./failure.mjs";
@@ -24,9 +24,9 @@ const part = (text) => JSON.parse(Buffer.from(text, "base64url")), sha = (text) 
 
 const start = (text, most) => (text.length <= most ? text : text.slice(0, most).replace(/[\uD800-\uDBFF]$/, ""));
 /** Without what is not seen or changes the order of what is read. `lines`: with its lines. */
-function cleaned(value, most, lines = false) {
+export function cleaned(value, most, lines = false) {
   if (typeof value !== "string" && typeof value !== "number") return null;
-  const text = String(value).toWellFormed().replace(/\r\n?/g, "\n").replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (one) => (lines && one === "\n" ? one : " ")).replace(/[\p{Cf}\p{Co}\p{Cn}\u{e0000}-\u{e0fff}]/gu, "");
+  const text = String(value).toWellFormed().replace(/\r\n?/g, "\n").replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (one) => (lines && one === "\n" ? one : " ")).replace(UNSEEN, "");
   const clean = (lines ? text : text.replace(/\s+/gu, " ")).trim();
   return clean ? { text: clean.length > most ? start(clean, most - 1) + "…" : clean, cut: clean.length > most } : null;
 }

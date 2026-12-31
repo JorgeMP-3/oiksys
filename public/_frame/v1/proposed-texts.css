@@ -18,7 +18,7 @@
 /* ── The one that is decided ────────────────────────────────────────────── */
 .ok-pt-large { min-width: 0; margin: auto 0; padding: 1.625rem 0; }
 .ok-work .ok-pt-large h3 { color: var(--mark); font: var(--ok-head-weight) 1.5625rem / 1.1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); overflow-wrap: anywhere; }
-.ok-work .ok-pt-large .ok-pt-text { --size: clamp(2.125rem, min(6.1cqi, 7vh), 4rem); margin: 0.75rem 0 1.5rem; font: 860 var(--size) / 1.03 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; white-space: pre-line; }
+.ok-work .ok-pt-large .ok-pt-text { --size: clamp(2.125rem, min(6.1cqi, 7vh), 4rem); margin: 0.75rem 0 1.5rem; font: 860 var(--size) / 1.03 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; white-space: pre-wrap; }
 .ok-work .ok-pt-large[data-long] .ok-pt-text { --size: clamp(1.875rem, min(4.7cqi, 5.6vh), 3.125rem); line-height: 1.08; }
 .ok-work .ok-pt-large[data-long="very"] .ok-pt-text { font: 500 1.25rem / 1.4 var(--ok-font); letter-spacing: 0; text-wrap: pretty; }
 /* What there is now, crossed out, and beside it what there would be. */
