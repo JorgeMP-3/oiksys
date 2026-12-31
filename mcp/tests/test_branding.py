@@ -25,7 +25,7 @@ def test_name_reaches_metadata_and_new_sessions(client, cimd_document, simulated
     assert names(client) == ['OikSys', 'OikSys', 'OikSys', 'OikSys Issues identity']
     result = initialize(client)
     assert result['serverInfo']['name'] == result['serverInfo']['title'] == 'OikSys'
-    assert result['instructions'].startswith('For live data always call `list_app_reads`')
+    assert result['instructions'].startswith('"¿Qué tengo hoy?", what became of what you prepared: my_home. ')
     assert 'OikSys is the way into Empresa Ejemplo for its people and their agents.' in result['instructions']
     assert 'Nexo' not in result['instructions']
     assert not [r for r in simulated_plane['requests'] if r.url.path == '/api/oiksys/marca/']
