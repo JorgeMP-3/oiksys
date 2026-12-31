@@ -27,7 +27,7 @@ import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile
 import { connectHref, planeProjectCount } from "./plane-link.js";
 import { addressOf, canDo, directoryOf, keysOf, placesOf, postOf, readSummary, roleMenu, untilOf, usesOf } from "./profile-rows.js";
 import { longMoment, shortMoment } from "./work-dates.js";
-import { ask, askEnd, button, doneLine, empty, icon, inHand, linkButton, plain, problemLine } from "./work-controls.js";
+import { ask, askEnd, button, detailPanel, doneLine, empty, icon, inHand, linkButton, plain, problemLine } from "./work-controls.js";
 
 const c = T.can, k = T.keys, g = T.agent, d = g.door, r = T.post;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
@@ -163,18 +163,10 @@ export function mountProfile(place, { profile, about, data, people, who, contact
   // ── What is open ──────────────────────────────────────────────────────────
   // The seven second pages all have the same way back. Keep Escape for the field being edited.
   function panel({ title, lead, does = nothing }, body) {
-    const back = event => {
-      if (event.key === "Escape" && !event.defaultPrevented && !event.target.closest("input, select, textarea, video")) go(null);
-    };
-    return html`<article class="ok-panel is-profile" ?data-do=${does !== nothing} aria-labelledby="ok-profile-title" @keydown=${back}>
-      <nav class="ok-profile-tabs" aria-label=${T.title}>
-        <a href=${at(null)} @click=${jump(null)}>${T.title}</a>
-        <h2 class="ok-panel-title" id="ok-profile-title" tabindex="-1"><a href=${at(profile.state().open)} aria-current="page" @click=${jump(profile.state().open)}>${title}</a></h2>
-      </nav>
-      ${lead ? html`<h3 class="ok-profile-statement">${lead}</h3>` : nothing}
-      ${does === nothing ? nothing : html`<div class="ok-panel-do">${does}</div>`}
-      ${body}
-    </article>`;
+    const { open } = profile.state();
+    return detailPanel({ section: "profile", title, actions: does, body, close: () => go(null),
+      statement: lead ? html`<h3 class="ok-profile-statement">${lead}</h3>` : nothing,
+      tabs: { label: T.title, text: T.title, back: at(null), current: at(open), here: () => go(open) } });
   }
   const block = (title, body, id = title) => html`<section class="ok-block-of" aria-label=${id}><header><h3>${title}</h3></header>${body}</section>`;
   const wrong = (state, actions, texts, way = nothing) => (state.problem && actions.includes(state.problem.action) ? problemLine(texts[state.problem.kind] ?? texts.failed ?? texts.down, way) : nothing);

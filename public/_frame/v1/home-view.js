@@ -183,7 +183,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       ${mine && above.length ? html`<p class="ok-own-note" role="status"><span>${above.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(above.map(({ id }) => t.moreNames[id]))) : t.moreIn[above[0].id][0]}</span>${above.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${shown.length ? rows(shown) : nothing}
       ${hidden.size ? html`<button class="ok-older" type="button" @click=${() => { set({ pending: true }); focusRow(pending[FEW].key, true); }}>${t.unconfirmed.more} <span>${t.unconfirmed.left(rest)}</span></button>` : rest ? html`<p class="ok-list-note">${t.unconfirmed.rest(rest)}</p>` : nothing}
-      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked || away.length || (shown.length && !home.lacking().length) || (mine && (lists.coming.length || lists.past.length)) ? nothing : empty(mine ? ["", (home.lacking().length ? t.unseen(named(home.lacking())) : t.empty.mine)[1]] : t.empty[view])}${mine ? start() : nothing}`}
+      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked || away.length || (shown.length && !home.lacking().length) || (mine && (lists.coming.length || lists.past.length)) ? nothing : empty(["", (mine && home.lacking().length ? t.unseen(named(home.lacking())) : t.empty[view])[1]])}${mine ? start() : nothing}`}
       ${mine && lists.past.length ? html`<h3 class="ok-turns-later">${I.pastName}</h3>${rows(lists.past)}` : nothing}
       ${away.length ? html`<h3 class="ok-turns-later">${I.laterName}</h3>${rows(away, true)}` : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? html`<section aria-labelledby="ok-g-seen"><h3 class="ok-turns-later" id="ok-g-seen">${t.seen}</h3>${rows(lists.seen)}</section>` : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
@@ -328,7 +328,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const coming = view === "mine" && reading && !home.later().length;
     const title = reading ? I.reading : unsure ? I.unsure
       : view === "mine" ? home.later().length ? I.apart : (home.lacking().length ? t.unseen("") : t.empty.mine)[0]
-      : home.beyond().arrived ? I.choose : t.empty.arrived[1];
+      : home.beyond().arrived ? I.choose : t.empty.arrived[0];
     return html`<div class=${coming ? "ok-lead is-quiet is-coming" : "ok-lead is-quiet"}><div class="ok-lead-say"><h2 class="ok-lead-title" id="ok-lead-title" tabindex="-1">${title}</h2></div></div>`;
   }
 
