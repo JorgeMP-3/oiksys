@@ -313,6 +313,7 @@ From a task of theirs that is not a step, a person copies it to another client. 
 | `replace` without `text` | The agent does not see the text of the piece, and its person says «en ese, a 45 €». So it is the only price in euros that there is in the title, the steps and the text. With none it is 409 `price_missing`, with two different ones `price_several`. A number alone in `with` keeps the euros as they were written |
 | Labels and people | The ones that go without anybody choosing: those of `choices` that the piece has and exist there, of its kind and of `carried`. Who is not in that project is said by name, and their step stays without anybody |
 | The same piece, copied there before | [Its person reads when](oiksys-proposals-v1.md#the-same-copy-again). The same copy made while the list waited stops that part with `already_copied` |
+| Another account of Plane in between, or Tareas or its way out put back from an older copy | [Nothing else is created, or it goes on without repeating](oiksys-proposals-v1.md#4-doing-it) |
 | Somebody who leaves in between | Nothing is created without them on its own, as the page does: that part stops with `changed` |
 | What its person reads | The title, the steps and the text that would be created, worked out from it and with nothing left out. Beside the words of a link is where it leads, and a mention has the name of that person. Also when the agent has changed the words of the link |
 
