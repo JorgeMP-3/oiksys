@@ -40,7 +40,9 @@ export async function recentOf({ account, contacts, since, now, has }, envelopes
     const letter = await read(one).catch(error => { if (error.code !== "gone") throw error; return null; });
     const people = letter && who(letter);
     if (!people || one.sent !== letter.sent || one.at !== letter.at || letter.secret) { complete = false; continue; }
+    // Only an incoming letter can have a receiving server's verdict. Providers without one cannot vouch for the sender.
     const row = { mine: letter.sent, people, at: new Date(letter.at).toISOString(),
+      sender_check: letter.sent ? null : letter.sender_check ?? "unknown", signed_by: letter.sent ? null : letter.signed_by ?? null,
       about: lineOf(letter.subject, 300)?.replace(/^(?:(?:re|rv|fw|fwd)\s*:\s*)+/i, "") || "", text: beginning(letter.text?.body) ?? "", open: letter.open ?? null };
     if (has?.(Object.values(row).join(" "))) { complete = false; continue; }
     letters.push(row);
