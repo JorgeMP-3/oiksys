@@ -4,7 +4,7 @@
 import { holdsAddress } from "./characters.mjs";
 
 export const AUDIT_LIMIT = 50, AUDIT_MAX = 200;
-const CURSOR = /^(\d{1,16}):(acceso|adopted_resend|agente|ajuste|cliente|github|identidad|invitacion|membresia|mfa|permiso|problema|rol):(\d{1,19})$/;
+const CURSOR = /^(\d{1,16}):(acceso|adopted_resend|agente|ajuste|cliente|github|identidad|invitacion|lista|membresia|mfa|permiso|problema|rol):(\d{1,19})$/;
 
 // `?limit=N&before=<cursor>`; anything else is a 400.
 export function auditQuery(search) {
@@ -48,6 +48,7 @@ export async function auditLog(db, { limit, before }) {
         FROM agent_audit a WHERE NOT EXISTS (SELECT 1 FROM agent_audit done WHERE done.request_id = a.id)
       UNION ALL SELECT r.at, 'github', r.id, r.actor_id, NULL, r.action || '_requested', r.organisation, NULL, NULL, NULL, NULL, NULL, NULL
         FROM tool_connection_audit r WHERE r.request_id IS NULL AND NOT EXISTS (SELECT 1 FROM tool_connection_audit done WHERE done.request_id = r.id)
+      UNION ALL SELECT at, 'lista', id, actor, NULL, 'list_loaded', NULL, clients::text, people::text, NULL, NULL, NULL, NULL FROM oiksys_list_loads
     ) e ${where} ORDER BY at DESC, kind DESC, id DESC LIMIT $1`, before ? [limit + 1, ...before] : [limit + 1]);
   // The subject is the id that was audited: linking with Plane later does not change it. Its name is looked up by that
   // id and, if it is not there, by its Plane UUID.
@@ -70,6 +71,8 @@ export async function auditLog(db, { limit, before }) {
       ...(row.kind === "permiso" ? { scope: row.scope, ...(row.role ? { role: row.role } : {}), app: row.key,
         operation: row.operation, before: parse(row.before), after: parse(row.after) } : {}),
       ...(row.kind === "agente" ? { program: row.key } : {}),
+      // Only how many: the clients and the people are each in their own entry.
+      ...(row.kind === "lista" ? { clients: Number(row.before), people: Number(row.after) } : {}),
       ...(row.kind === "github" ? { organisation: row.key } : {}),
       ...(row.kind === "acceso" ? { role: row.role, section: row.key, before: row.before, after: row.after } : {}),
       ...(row.kind === "cliente" ? { client: { id: row.key, name: clients.get(row.key) ?? "" }, before: parse(row.before), after: parse(row.after) } : {}),

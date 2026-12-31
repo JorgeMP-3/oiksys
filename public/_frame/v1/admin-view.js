@@ -35,7 +35,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   // Inside a sentence only the first letter changes: a name that is in it keeps its capital.
   const small = (text) => text.charAt(0).toLowerCase() + text.slice(1);
   const says = (thing, actions, value, which = scope(thing, value)) => { const what = A.list(actions.map((action, i) => (i ? small(verb(thing, action)) : verb(thing, action)))); return which ? `${what}, ${which}` : what; };
-  const status = (one) => A.status[one.unsure ? "unknown" : one.status];
+  const status = (one) => A.status[one.unsure ? "unknown" : one.invite?.state === "prepared" && one.status === "invited" ? "prepared" : one.status];
   const leads = (one, view, text = name(one)) => html`<a href=${admin.href(one.id, view)} @click=${(event) => { if (plain(event)) { event.preventDefault(); admin.go({ view, open: one.id }); } }}>${text}</a>`;
   /** Who can, when it is not whoever is looking. */
   const onlyOwner = (target) => (!admin.locked(target) ? nothing : html`<p class="ok-note">${!state().admins ? A.only.unread : (target.kind === "role" ? A.only.role : target.mine ? A.only.self : A.only.person)(admin.owners())}</p>`);
@@ -166,10 +166,11 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   function person(one) {
     const may = admin.may(one), wants = admin.asks(one), role = () => admin.ask("role", { person: one, role: one.proposed ?? one.role ?? "" }), go = (action, more = {}) => () => admin.ask(action, { person: one, ...more }), item = (id, action, more) => ({ id, label: A.menu[id], run: go(action ?? id, more) });
     const items = [may.role && wants !== "role" && { id: "role", label: A.menu.role, run: role }, may.resend && item("resend"), may.factor && item(one.required ? "factorOff" : "factorOn", "factor", { required: !one.required }), may.type && !one.unknown && item("type", "type", { type: one.type }), may.link && item("link", "link", { subject: "" }),
-      may.whatsapp && !one.whatsapp && item("whatsapp", "whatsapp", { number: "" }), may.change && one.whatsapp?.state === "unverified" && item("whatsappOk"), may.adopted && !one.waiting && item("adopted"), may.change && one.whatsapp && item("whatsappOff"), may.unlink && item("unlink"), may.cancel && item("cancelInvite"), may.off && item("off")].filter(Boolean).map((entry) => (["unlink", "cancelInvite", "off", "whatsappOff"].includes(entry.id) ? { ...entry, label: html`<span class="adm-grave">${entry.label}</span>` } : entry));
+      may.whatsapp && !one.whatsapp && item("whatsapp", "whatsapp", { number: "" }), may.change && one.whatsapp?.state === "unverified" && item("whatsappOk"), may.adopted && !one.waiting && item("adopted"), may.change && one.whatsapp && item("whatsappOff"), may.unlink && item("unlink"), may.cancel && { ...item("cancelInvite"), label: A.menu[may.send ? "unlist" : "cancelInvite"] }, may.off && item("off")].filter(Boolean).map((entry) => (["unlink", "cancelInvite", "off", "whatsappOff"].includes(entry.id) ? { ...entry, label: html`<span class="adm-grave">${entry.label}</span>` } : entry));
     const give = (variant) => (may.permit ? button({ label: p.give, variant, click: () => admin.pick(null, { target: one, give: true }) }) : nothing);
     // The main button is what this person lacks; when nothing is missing, it is giving a permission.
     const [firstAction, second] = wants === "role" && may.role ? [button({ label: A.asks.role, variant: "primary", click: role }), give()] : wants === "unknown" && may.type ? [button({ label: A.menu.type2, variant: "primary", click: go("type", { type: null }) }), nothing] : one.status === "failed" ? [may.retry ? button({ label: A.menu.retry, variant: "primary", click: go("retry") }) : nothing, give()]
+      : may.send ? [button({ label: A.menu.send, variant: "primary", click: go("send") }), give()]
       : one.waiting ? [may.adopted ? button({ label: A.menu.adopted, variant: "primary", click: go("adopted") }) : nothing, nothing]
       : one.status === "out" ? [may.on ? button({ label: A.menu.on, variant: "primary", click: go("on") }) : nothing, give()] : [give("primary"), may.role ? button({ label: A.menu.role, click: role }) : nothing];
     const rest = items.filter((entry) => !(entry.id === "role" && second !== nothing && wants !== "role" && !["failed", "out"].includes(one.status))), buttons = html`${firstAction}${second}${rest.length ? menu({ title: T.more, items: rest, trigger: { label: T.more, icon: "dots", only: true } }) : nothing}`;
@@ -232,7 +233,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     permit: (form) => (form.changes ? nothing : permitForm(form)),
   };
   function wordsOf(form) {
-    const { action, person: who } = form, own = f[action], whose = who ? name(who) : "", grave = GRAVE.has(action) || form.taking || (action === "adopt" && form.back);
+    const { action, person: who } = form, own = f[action === "cancelInvite" && who.invite?.state === "prepared" ? "unlist" : action], whose = who ? name(who) : "", grave = GRAVE.has(action) || form.taking || (action === "adopt" && form.back);
     if (action === "permit") return form.changes ? { title: form.title, text: form.text, yes: form.taking ? p.take : p.back, grave } : { title: form.give ? p.giveTo(name(form.target)) : p.changeFor(thingOf(state().permits, form.thing)?.label ?? "", name(form.target)), text: form.give ? "" : `${A.list(form.actions.map((one) => verb(thingOf(state().permits, form.thing), one)))}.`, yes: form.give ? p.give : p.save };
     if (action === "level") return { title: A.roles.level(form.label, roleName(form.role)), text: "", yes: p.save };
     if (action === "factor") return { title: own.title(whose, form.required), text: own.text(form.required), yes: own.yes(form.required) };
@@ -241,7 +242,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     if (action === "githubOff") return { title: own.title(form.organisation), text: own.text, yes: own.yes, grave };
     if (action === "token") return { title: own.title(form.token.prefix, form.name), text: own.text, yes: own.yes, grave };
     if (action === "adopt") return { title: own.title(form.links.length, form.back), text: own.text(form.names, form.back), yes: own.yes(form.back), grave };
-    const text = typeof own.text === "function" ? own.text(["resend", "retry"].includes(action) ? who.invite.email : whose) : own.text;
+    const text = typeof own.text === "function" ? own.text(["send", "resend", "retry"].includes(action) ? who.invite.email : whose) : own.text;
     return { title: typeof own.title === "function" ? own.title(whose) : own.title, text: text + (!admin.local && own.plane ? own.plane : ""), yes: own.yes, grave };
   }
   /** What went wrong and what to do next: again, or look. Nothing is sent twice by itself. */

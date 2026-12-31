@@ -47,12 +47,13 @@ export class AgentLook {
     const { proyectos } = await this.reads.context.permissions.clients(person, app, "leer", tx, true);
     return clients.map(one => ({ ...one, project: proyectos[one.id] ?? null }));
   }
+  async administers(tx, person) { return (await this.reads.context.permissions.roles.effective({ id: person, is_guest: false }, tx)).can_manage_roles === true; }
   /** Whether it may look in that application, and why not. One that has a line of its own in «Permitir» stays closed until its person allows one: not for what is of the company,
-   *  that says nothing of a client nor of what that line opens. */
+   *  that says nothing of a client nor of what that line opens. That goes only to whoever administers, so to the rest it is nothing, also with the program turned off. */
   async inside(tx, given, { who, has }, op) {
     const ofCompany = op.por_cliente === false, clients = !ofCompany && permitted(who, op) ? await this.clients(tx, given.person_id, op.app.id) : [];
     const own = ofCompany ? [] : [...this.reads.reads.values()].filter(({ dueno }) => dueno === op.app.id);
-    if (!(ofCompany ? permitted(who, op) : clients.length)) return { why: "none" };
+    if (!(ofCompany ? permitted(who, op) && await this.administers(tx, given.person_id) : clients.length)) return { why: "none" };
     const { enabled, version: programVersion } = await programState(tx, op.app.id);
     if (!enabled) return { why: "disabled" };
     return own.length && !own.some(has) ? { why: "not_allowed" } : { clients, programVersion };

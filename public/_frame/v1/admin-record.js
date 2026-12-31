@@ -15,8 +15,8 @@ const plainValue = (value, roleName) => (value === true ? A.yes.toLowerCase() : 
  * @param {object} o  what was read of the settings, the pages and the permissions, and the names of people, roles and scopes
  */
 export function sentenceOf(entry, { config, access, permits, who, roleName, scope, verb }) {
-  // The installer's initial grants and the lists written by the update (docs/contracts/oiksys-permisos-v1.md).
-  const actor = entry.actor?.id === "bff:install" ? r.install : entry.actor?.id === "bff:clients-list" ? r.update : who(entry.actor, entry.kind === "identidad" ? r.host : r.system), target = who(entry.target);
+  // The installer's initial grants, the lists written by the update (docs/contracts/oiksys-permisos-v1.md) and what whoever has the server loads (oiksys-lists-v1.md).
+  const actor = entry.actor?.id === "bff:install" ? r.install : entry.actor?.id === "bff:clients-list" ? r.update : entry.actor?.id === "bff:list" ? r.host : who(entry.actor, entry.kind === "identidad" ? r.host : r.system), target = who(entry.target);
   // What the server does by itself when somebody comes in, or when an application is tried.
   if (Object.hasOwn(r.probe, entry.action)) return r.probe[entry.action];
   if (entry.action === "email_set") return r.emailSet(target);
@@ -29,6 +29,7 @@ export function sentenceOf(entry, { config, access, permits, who, roleName, scop
   if (entry.action === "client_renamed" && entry.before && entry.after) return r.renamed(actor, r.clientVerbs.client_renamed, entry.before, entry.after);
   if (entry.kind === "cliente") return r.client(actor, r.clientVerbs[entry.action] ?? entry.action, entry.client?.name || r.someone);
   if (Object.hasOwn(r.agents, entry.action)) return r.agents[entry.action](actor, entry.program ? quoted(programName(entry.program)) : r.someone, target);
+  if (entry.kind === "lista") return r.list(actor, entry.clients, entry.people);
   if (entry.kind === "github" && Object.hasOwn(r.github, entry.action)) return r.github[entry.action](actor, entry.organisation);
   if (entry.kind === "permiso") {
     const thing = [...permits.apps, ...permits.tools].find((one) => one.id === entry.app) ?? { label: entry.app, byClient: true, names: {} };

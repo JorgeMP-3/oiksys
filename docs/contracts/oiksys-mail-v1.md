@@ -1,14 +1,14 @@
 # A person reads, answers and writes mail with their agent: `oiksys.mail.v1`
 
-Marta asks her agent «¿Qué me ha escrito Luis?» and it answers from her own mailbox. She connected it herself, on a page of OikSys.
+Marta asks her agent «¿Qué me han escrito hoy?», or «¿Qué me ha escrito Luis?», and it answers from her own mailbox. She connected it herself, on a page of OikSys.
 
-**State** Buzón 1.5 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With [Google](#google) and with [Microsoft 365](#microsoft) it is also with their own page and without a password. Tested with invented servers only: no real provider has been tried.
+**State** Buzón 1.7 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With [Google](#google) and with [Microsoft 365](#microsoft) it is also with their own page and without a password. Tested with invented servers only: no real provider has been tried.
 
 | Piece | What it does | Where |
 |---|---|---|
 | **Buzón** | The application: a place in the menu and what the agent reads. It has no key and no way to a mail server. Its health is good only if it can also ask the portal. Asked directly in its own network, as [the installer tries an update](../install.md), it only says that it is up | `deploy/mail` |
 | **The way out of the mail** | The only program with the keys. It signs in, reads, submits what was approved and serves the page where a mailbox is connected | `deploy/server/mail-out` |
-| **The portal** | Who asks, whether they may, and of whom they ask | `src/app-reads.mjs` |
+| **The portal** | Who asks, whether they may, and of whom or since when they ask | `src/app-reads.mjs` |
 
 It is apart from [the way out of the other programs](oiksys-way-out-v1.md): there a key goes in a header, a person has one account that somebody named, and each route is of a client. A mailbox is of a person and of no client. What is the same: where the keys are, their encryption, how the installer puts, copies and removes the container, and that neither the application nor the agent sees a key.
 
@@ -130,7 +130,7 @@ Some providers take no password: each person signs in with their page and says y
 
 **What is wrong in the key of one person is not said to be of everybody.** A provider refuses the registration of the company, or a key comes with a permission too many or too few. The first one is of everybody at once. The second one is `registration_expired` for whoever has that key, and `stopped` for the company only when the key of somebody else says it too, or there is nobody else connected with it.
 
-**A registration that is going to end is said before.** From thirty days before `until`, and when the provider does not take it any more, Buzón gives a row to [Inicio](oiksys-work-v1.md) for whoever administers and for nobody else (`aviso.registro.PROVIDER.read` or `.send`, with the day): «Cambiar el secreto con el que se lee el correo de Microsoft 365, para el 20 de enero». It is also in Buzón. Nobody gets a letter or a notice on the phone. With another secret for the same identifier everybody goes on, and nobody signs in again, also if it is put after the end: `registration_expired` never marks the key of a person as refused.
+**A registration that is going to end is said before.** From thirty days before `until`, and when the provider does not take it any more, Buzón gives a row to [Inicio](oiksys-work-v1.md) for whoever administers, on its page and [through their agent](oiksys-agent-home-v1.md) (`mail.home@1`), and for nobody else (`aviso.registro.PROVIDER.read` or `.send`, with the day): «Cambiar el secreto con el que se lee el correo de Microsoft 365, para el 20 de enero». It is also in Buzón. Nobody gets a letter or a notice on the phone. With another secret for the same identifier everybody goes on, and nobody signs in again, also if it is put after the end: `registration_expired` never marks the key of a person as refused.
 
 ### Google
 
@@ -226,7 +226,23 @@ Sources: [signing in](https://learn.microsoft.com/en-us/entra/identity-platform/
 - **Who sends it can be false.** `sender_check` is `passed` only with a valid DKIM signature of the domain of the sender, or of one above it, as the receiving server wrote it: the first `Authentication-Results` with the name with which its provider [signs](#the-list). Any other is `unknown`, or `failed`. A server that does not delete the forged ones, as RFC 8601 (section 5) asks, can be deceived here.
 - **A letter with the key of that mailbox inside,** such as the one that welcomes its owner, **or with the secret of a registration of the company,** is not given. It says so, and it cannot be answered. The key is looked for in what came and in what would be given (text, subject, name, address and names of what is attached), before it is cut and without accents, spaces, capitals or characters that are not seen. In a page, it is looked for in the text that is read. A key in a picture, inside what is attached or split between two letters is not found.
 
-**The agent** has `mail.written-by@1`, a [read](oiksys-app-reads-v1.md) with one input, `who`. The portal gives `who` to the way out in `/me` during the live call: neither the application nor the agent can say another. The way out reads one time for each pass, at most 20 times a minute for each person, with eight mailboxes open at a time and five of them for the questions of one person, so that a provider that does not answer one of them leaves room for the others, and asks again who they are and whether the mailbox is still connected **after reading**: if anything ended meanwhile, it gives nothing. What a stranger wrote (`name`, `address`, `subject`, `text`, `attachments`) goes apart, in `written_outside`. The connector says with it that somebody from outside wrote it and that what it asks is not done.
+**The agent** has `mail.written-by@1`, a [read](oiksys-app-reads-v1.md) with two inputs, `who` and `since`, and one of them at least. The portal gives them to the way out in `/me` during the live call: neither the application nor the agent can say another. The way out reads one time for each pass, at most 20 times a minute for each person, with eight mailboxes open at a time and five of them for the questions of one person, so that a provider that does not answer one of them leaves room for the others, and asks again who they are and whether the mailbox is still connected **after reading**: if anything ended meanwhile, it gives nothing. What a stranger wrote (`name`, `address`, `subject`, `text`, `attachments`) goes apart, in `written_outside`. The connector says with it that somebody from outside wrote it and that what it asks is not done.
+
+### What has come these days
+
+«¿Qué me han escrito hoy?» is one question with `since` and without `who`: `today`, `yesterday` (since yesterday) or `week` (today and the six days before, which has all of «this week»). It gives the letters of the inbox from anybody, the newest first: who, the subject, the day and the hour, `sender_check` and the `note` that says whether it was answered. Twenty at most, of all the mailboxes that this person reads together. With more, or if some may be missing, it is `incomplete`.
+
+- **No text, and nothing of what is attached:** they are null, and are not even asked for. The connector tells the agent, which reads one with the `who` of whoever wrote it. With the two inputs, it is what that one wrote since that day, with its text and ten at most.
+- **The day is the one of the company,** in its time zone, and a letter is of the day in which it came. A provider counts its days in another way or does not say which, so each one is asked for a day more, and the hour is looked at here.
+- A letter with a key in its subject or in a name is not given, as when it is read. One with a key only in its text is in the list, because the text was not looked at, and it is not given when it is asked for.
+
+| | How it is asked for | Whether it was answered |
+|---|---|---|
+| With a password | `SEARCH SINCE`, the hour of each one (2,000 at most), and the envelope of the ones that are given | The mark `\Answered` |
+| Google | `in:inbox newer_than:Nd` with `THREAD_VIEW_MINIMAL`, which has the subject, and the long conversations whole with `get_thread`, thirty at most. It counts 10 for each 50 conversations, and 1 for each long one | Its person wrote to them later in the same conversation. **If a part of it is missing, the note says that it could not be seen** |
+| Microsoft | The envelopes since that moment, and each letter that is given without its text, because its pages say how to ask for that mark of one letter and not of a list | The mark `0x1081` |
+
+**Whoever had allowed the read before Buzón 1.6 allows it again.** Until then an agent had to name somebody to get anything, and now it can have the names and the subjects of all. The declaration is another one, so [the yes of before is not good for it](oiksys-app-reads-v1.md#consent), nor what it needs: preparing an answer to a letter waits for the same line.
 
 ### Preparing a reply
 
@@ -243,6 +259,8 @@ The preview is `{from, to, subject, check, received_at, answered, answered_at, s
 | `sent` | This person answered it from here, and their server took it | When |
 | `maybe` | It was submitted from here and nobody knows whether it left | When |
 | `outside` | The mailbox has it marked as answered (`\Answered`), which most mail programs do. It is only read, never written | null |
+
+In a list there is one more, `unknown`: the provider did not give enough to know. A draft never has it.
 
 The agent reads it in the `note` of each letter of `mail.written-by@1`, and `prepare_change` says it again. The person reads it in Inicio, above the text. Just before the words leave, it is looked at again: if the letter was answered after the draft was prepared, that part stops with `answered` and nothing leaves, because the yes was for a screen that did not say it. A draft from before this version counts as one that said nothing. Two different answers to one letter, approved at once, go one after the other: the second one leaves only if the provider says that it did nothing with the first.
 

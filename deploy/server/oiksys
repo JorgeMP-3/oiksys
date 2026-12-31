@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Operate one self-contained installation per Docker host."""
 import argparse
+import base64
 from contextlib import suppress
 import fcntl
 import getpass
@@ -45,6 +46,8 @@ SETTINGS = STATE / "settings.json"
 LOCK = Path("/run/lock/oiksys.lock")
 QUIET = 30
 COMPANY = ".company-change"
+FILL = "deploy/server/fill.mjs"
+LIST_BYTES = 1_000_000
 STARTED = time.monotonic()
 TEXT = json.loads((SERVER / "iam/es.json").read_text())
 
@@ -796,6 +799,62 @@ def change_company(args):
     print(TEXT["companyChanged"])
 
 
+def in_portal(order):
+    """Ask deploy/server/fill.mjs, with the portal open. The lists go through its input: no argument, log or file has them."""
+    return json.loads(compose("exec", "-T", "portal", "node", FILL, input=json.dumps(order).encode(), stdout=subprocess.PIPE).stdout)
+
+
+def after_reading(order, lock):
+    """Say what would happen, ask, and do exactly that. The lock is let go while somebody reads: the nightly copy does not wait for them."""
+    if not (RELEASE / FILL).exists():
+        raise OperatorError(TEXT["fillOlder"])
+    order["owner"] = json.loads(SETTINGS.read_text())["FIRST_ADMIN"]
+    try:
+        said = in_portal(order)
+    except (subprocess.CalledProcessError, ValueError) as error:
+        raise OperatorError(TEXT["fillFailed"]) from error
+    print(said["text"], flush=True)
+    if "question" not in said:
+        sys.exit(said["code"])
+    fcntl.flock(lock, fcntl.LOCK_UN)
+    try:
+        answer = input("\n" + said["question"])
+    except (EOFError, KeyboardInterrupt):
+        answer = ""
+    if unicodedata.normalize("NFC", answer).strip().lower() not in said["answers"]:
+        sys.exit(TEXT["fillNo"])
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(TEXT["fillBusy"])
+    if (STATE / "maintenance").exists() or (STATE / "recovery").exists():
+        sys.exit(TEXT["fillBusy"])
+    try:
+        done = in_portal({**order, "yes": said["yes"]})
+    except (subprocess.CalledProcessError, ValueError) as error:
+        raise OperatorError(TEXT["fillUnknown"]) from error
+    print("\n" + done["text"])
+    sys.exit(done["code"])
+
+
+def fill(args, lock):
+    """The clients and the people of the company, from the two lists that whoever installs has written. Nobody is written to."""
+    files = {}
+    for kind in ("clients", "people"):
+        path = getattr(args, kind)
+        if path:
+            try:
+                data = path.read_bytes()
+            except OSError as error:
+                raise OperatorError(TEXT["fillUnread"].format(name=path)) from error
+            if len(data) > LIST_BYTES:
+                sys.exit(TEXT["fillLong"].format(name=path.name))
+            files[kind] = {"name": path.name, "data": base64.b64encode(data).decode()}
+    if not files:
+        sys.exit(TEXT["fillWhat"])
+    after_reading({"action": "fill", "files": files}, lock)
+
+
 def check_database():
     # The pinned PostgreSQL 18 image enables page checksums at initdb. This
     # read-only check also refuses a cluster that was not shut down cleanly.
@@ -1184,6 +1243,11 @@ def main():
     pages = commands.add_parser("tools-off", help="take in no more tools until «tools» is run again. Nothing is deleted").add_mutually_exclusive_group(required=True)
     pages.add_argument("--keep-pages", action="store_true", help="the pages that are published go on, with their permissions")
     pages.add_argument("--close-pages", action="store_true", help="nobody opens them")
+    filling = commands.add_parser("fill", help="add clients and people from two lists saved as CSV. It asks before it keeps anything, and writes to nobody")
+    filling.add_argument("--clients", type=Path, metavar="FILE")
+    filling.add_argument("--people", type=Path, metavar="FILE")
+    commands.add_parser("invite", help="write to the people who came in a list and nobody has invited yet. It asks first").add_argument(
+        "email", nargs="?", help="only to this one")
     commands.add_parser("recover").add_argument("email")
     commands.add_parser("open-agents", help="let people connect their agents at a name of its own").add_argument("name")
     commands.add_parser("close-agents", help="close that door and end every connection")
@@ -1325,6 +1389,10 @@ def main():
     elif args.action == "start":
         detach()
         start()
+    elif args.action == "fill":
+        fill(args, lock)
+    elif args.action == "invite":
+        after_reading({"action": "invite", "email": args.email and args.email.strip().lower()}, lock)
     elif args.action == "resend":
         compose("run", "--rm", "--no-deps", "-T", "portal", "node", "bootstrap.mjs", "resend")
     elif args.action == "recover":
