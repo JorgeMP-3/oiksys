@@ -67,7 +67,7 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
       const still = () => { const one = pageOf(left.what.provider) === provider && offs.get(provider.id) === left.what.offs && registrationOf(provider, what); return one?.client === client ? one : null; }, now = () => still() ?? no(409, "sign_in_over"), may = () => still() !== null;
       if (!provider || left.what.generation !== generation) no(409, "sign_in_over");
       if (use === "send" ? !sends : use === "shared" && !administers) no(403, "forbidden");
-      const registration = now(), refuse = (status, why, more) => { keep.note(who, address, "refused_on_arrival", why); no(status, why, more); }, outside = async (work) => { try { return await room(provider.id, work); } catch (error) { return refuse(...may() ? WHY[error.code] ?? [503, "outside_unavailable"] : [409, "sign_in_over"]); } };
+      const registration = now(), refuse = (status, why, more) => { keep.note(who, address, "refused_on_arrival", why); no(status, why, more); }, outside = async (work) => { try { return await room(work); } catch (error) { return refuse(...may() ? WHY[error.code] ?? [503, "outside_unavailable"] : [409, "sign_in_over"]); } };
       const came = await outside(() => provider.page.arrive({ registration, back, code, verifier: left.verifier, nonce: left.nonce, what, may, signal: AbortSignal.timeout(within(wait.connect)) })), mine = { provider: provider.id, address: came.account, signed: came.id };
       arriving.add(mine);
       try {
@@ -149,7 +149,7 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
       const may = () => { const current = keep.connection(one.id); return pageOf(one.provider) === provider && current?.since === one.since && stateOf(current) === "connected"; };
       const has = holds(key, keep.secrets());
       let said;
-      try { said = await room(provider.id, () => provider.question({ account: one.address, key, time: wait.read, days, registration, may, answer: answer && { again: before.again, choice: answer.choice } })); }
+      try { said = await room(() => provider.question({ account: one.address, key, time: wait.read, days, registration, may, answer: answer && { again: before.again, choice: answer.choice } })); }
       catch ({ code, alone }) {
         if (!may()) no(409, "not_connected");
         this.heard(one, code, alone);

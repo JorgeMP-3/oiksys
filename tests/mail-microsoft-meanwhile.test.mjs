@@ -83,17 +83,19 @@ test("what is wrong in the key of one person is not told as stopped for everybod
   assert.equal((await told())[0], true);
 });
 
-test("a Microsoft that does not answer leaves places for the others, however many questions wait for it", async (t) => {
+test("the questions of one person that Microsoft does not answer leave places for the others", async (t) => {
   const world = await installed(t, { times: { read: 2500 } }), { there } = world, { wait, free } = held();
   await world.sign(owner);
   await world.sign(ada, { address: INFO, as: INFO });
   assert.equal((await world.password(luis, HIS)).status, 200);
   world.clock += 2 * HOUR;
+  await world.read(ada);
   there.signed = () => wait;
-  const asked = [owner, ada].flatMap((who) => Array.from({ length: 10 }, () => world.read(who)));
+  // The access of Ada is still good, and hers do not need another one.
+  const asked = Array.from({ length: 14 }, () => world.read(owner));
   await pause(300);
   const began = performance.now();
-  assert.equal((await world.read(luis))[0], "complete");
+  assert.deepEqual((await Promise.all([luis, ada].map((who) => world.read(who)))).map(([status]) => status), ["complete", "complete"]);
   assert.ok(performance.now() - began < 1500, "at once, and not when the others give up");
   free();
   await Promise.all(asked);

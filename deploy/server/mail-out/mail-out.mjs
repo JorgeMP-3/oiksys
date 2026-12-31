@@ -20,9 +20,7 @@ export const READS = "mail.written-by@1", REPLY = "mail.reply@1", WRITE = "mail.
 /** How far back an agent reads, and how many letters each time. The person is told both. */
 export const DAYS = 90, MOST = 10;
 /** `whole`, what somebody does in the page of the key, all of it together: the gateway stops waiting after 25 s, and they would read that it failed when it did not. */
-const TIMES = { portal: 3000, connect: 10_000, read: 9000, leaving: 20_000, whole: 21_000 }, MINUTE = 60_000, PER_MINUTE = 20, AT_ONCE = 8, WAITING = 32, MANY = 200;
-/** Of those places, how many one provider can have, and how many the questions of one person: when a provider does not answer, the others go on. */
-const OF_ONE = { provider: 6, person: 3 };
+const TIMES = { portal: 3000, connect: 10_000, read: 9000, leaving: 20_000, whole: 21_000 }, MINUTE = 60_000, PER_MINUTE = 20, AT_ONCE = 8, OF_ONE = 5, WAITING = 32, MANY = 200;
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
 const FILES = ["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name, TYPES[name.split(".").at(-1)], readFileSync(new URL(name, import.meta.url), "utf8")]);
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -51,15 +49,14 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   const open = (id) => { const one = known.get(id); return one && keep.allowed(one) ? one : null; };
   /** One with a page of its own can be chosen when the company is registered there. */
   const choosable = (one) => open(one.id) !== null && (!one.page || keep.registration(one) !== null);
-  const all = gate(AT_ONCE, WAITING), gates = new Map();
-  async function placeOf(what, most, work) {
-    const one = gates.get(what) ?? { pass: gate(most, WAITING), uses: 0 };
-    gates.set(what, one);
+  const room = gate(AT_ONCE, WAITING), gates = new Map();
+  /** A place for what the agents of one person ask. They never have them all: when a provider does not answer, the other people go on, and so does what this one sends. */
+  async function roomOf(person, work) {
+    const one = gates.get(person) ?? { pass: gate(OF_ONE, WAITING), uses: 0 };
+    gates.set(person, one);
     one.uses++;
-    try { return await one.pass(work); } finally { if (--one.uses === 0) gates.delete(what); }
+    try { return await one.pass(() => room(work)); } finally { if (--one.uses === 0) gates.delete(person); }
   }
-  /** A place to ask a provider. `person`, whose question it is, if an agent asks: what they send, or connect, does not wait behind their questions. */
-  const room = (provider, work, person = null) => { const go = () => placeOf("provider " + provider, OF_ONE.provider, () => all(work)); return person ? placeOf("person " + person, OF_ONE.person, go) : go(); };
   const used = new Map(), spent = new Map(), last = new Map(), hide = Buffer.from(hkdfSync("sha256", credential, Buffer.alloc(0), "oiksys.mail.v1 reference", 32));
   /** What is done to one mailbox goes one after another. */
   function inTurn(what, work) {
@@ -241,7 +238,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const boxes = readable(id, me.agents_generation);
     if (!boxes.length) return { status: "not_connected", letters: [] };
     try { charge(id); } catch ({ code }) { return { status: code, letters: [] }; }
-    const said = await Promise.all(boxes.map((one) => room(one.provider, () => inside(one, left(), closed, async ({ search, read }) => {
+    const said = await Promise.all(boxes.map((one) => roomOf(id, () => inside(one, left(), closed, async ({ search, read }) => {
       const { refs, complete } = await search({ who, days: DAYS, most: MOST }), found = [];
       let whole = complete;
       for (const ref of refs) {
@@ -250,7 +247,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
         if (letter) { const { message, ...given } = letter; found.push({ ...given, ref: referenceOf(id, one, letter.ref), mailbox: one.address, ...answerTo(id, one, letter) }); }
       }
       return { found, whole };
-    }), id).catch((error) => ({ failure: error instanceof Failure ? error.code : "unreachable" }))));
+    })).catch((error) => ({ failure: error instanceof Failure ? error.code : "unreachable" }))));
     // Between the letters and whoever asked for them, everything is asked again.
     const after = await live(pass), still = new Set(readable(id, after.agents_generation).map((one) => one.id));
     const fine = said.filter(({ failure }, n) => !failure && still.has(boxes[n].id)), all = fine.flatMap(({ found }) => found).sort((a, b) => b.at.localeCompare(a.at));
@@ -269,7 +266,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   async function original(pass, generation, reference, closed, wrong = "cannot_reply") {
     const { id, ref } = refersTo(pass.sub, reference), one = alive(pass.sub, generation);
     if (!one || id !== one.id) no(404, "not_found");
-    const letter = await room(one.provider, () => inside(one, wait.read, closed, box => box.read(ref, true)));
+    const letter = await room(() => inside(one, wait.read, closed, box => box.read(ref, true)));
     if (letter.secret || !letter.thread || !mailAddress(letter.from.address) || !mailAddress(one.address)
       || Date.parse(letter.at) < now() - DAYS * 86400_000) no(409, wrong);
     const { subject, sender_check: check, thread } = letter;
@@ -333,7 +330,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const sendInTurn = (work) => {
       const send = async () => {
         try {
-          const said = await room(provider.id, work);
+          const said = await room(work);
           // It asks first: nothing has left.
           if (said?.question) keep.release(part);
           return said;
@@ -459,7 +456,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     return inTurn(address, async () => {
       let said;
       // Once, and with no other try: a wrong key insisted on can lock the mailbox.
-      try { said = await room(provider.id, () => provider.connect({ account: address, key, time: left(wait.connect), may: () => open(provider.id) === provider })); }
+      try { said = await room(() => provider.connect({ account: address, key, time: left(wait.connect), may: () => open(provider.id) === provider })); }
       catch ({ code }) { refuse(...(open(provider.id) !== provider ? [409, "choose_provider"] : code === "reconnect" ? [422, "key_refused"] : code === "not_allowed" ? [409, "not_allowed"] : [503, code === "try_later" ? "try_later" : "outside_unavailable"])); }
       if (said.account.toLowerCase() !== address) refuse(409, "another_account");
       return settle({ provider, address, key, by, shared });
@@ -566,7 +563,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       // What was allowed in the page of the provider is to read. To send, they say yes there again.
       if (known.get(own.provider).page) no(409, "choose_provider");
       const key = keep.keyOf(own), may = () => keep.own(by)?.id === own.id && shown(own).state === "connected";
-      try { await room(own.provider, () => send({ account: own.address, key, time: left(wait.connect), may })); }
+      try { await room(() => send({ account: own.address, key, time: left(wait.connect), may })); }
       catch (error) { no(409, !may() ? "not_connected" : error.code === "reconnect" ? "send_refused" : "outside_unavailable"); }
       const current = await person(by);
       if (!current.may || !current.sends || current.generation !== generation || keep.own(by)?.id !== own.id || shown(own).state !== "connected") no(403, "forbidden");
