@@ -22,7 +22,7 @@ import { PublishedTools, trialNotice } from "../src/tools.mjs";
 import { build } from "../test-support/build.mjs";
 import { gitHost } from "../test-support/git-host.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { ANA, BEA, GUEST, OWNER, bff } from "../test-support/tools.mjs";
+import { ANA, BEA, GUEST, OWNER, activateVersion, bff } from "../test-support/tools.mjs";
 
 const KEY = "synthetic-key-of-the-collector", API = "/api/admin/handed-in", STUDIO = "00000000-0000-4000-8000-000000000009", ADMIN = "00000000-0000-4000-8000-000000000008";
 const manifest = (name, version, more = {}) => JSON.stringify({ schema: "oiksys-modulo.v1", nombre: name, titulo: `Título de ${name}`, descripcion: "Lo que hace, inventado.", tipo: "herramienta-ligera", ruta: `/m/${name}/`, version,
@@ -52,15 +52,27 @@ async function start(t, options = {}) {
     git("update-ref", `refs/tags/v${version}`, commit);
     return commit;
   }
-  let env = null, cut = false, verify, source = repositories({ address: host.address, key: KEY });
+  let env = null, cut = false, lost = false, stop = null, verify, source = repositories({ address: host.address, key: KEY });
   const kept = () => join(env.toolsRoot, ".handed-in");
   const activated = [];
   const collector = { look: () => look({ dir: kept(), source, verify }), publish: operation => {
     if (cut && operation.command === "activate") { cut = false; throw new Error("interrupted"); }
     if (operation.command === "activate") activated.push(operation.version);
-    return publishCopy(() => env)(operation);
+    const done = publishCopy(() => env)(operation);
+    if (operation.command === "prepare" && stop) stop.ready = true;
+    if (lost && operation.command === "activate") { lost = false; return done.then(() => { throw new Error("no answer"); }); }
+    return done;
   } };
   env = await bff(t, { dist: join(built, "dist"), members: { [STUDIO]: 15, [ADMIN]: 15 }, names: { [STUDIO]: "Nora de Estudio" }, collector, ...options });
+  // A press that is left between its two steps, with nothing open: what this gives lets it finish. Two of them cross in the order that the test
+  // says, and never in the one of the clock. A refused press has only the first step.
+  const { db } = env.server, tx = db.tx.bind(db);
+  db.tx = async (...work) => { if (stop?.ready) { const { reached, gate } = stop; stop = null; reached(); await gate; } return tx(...work); };
+  const half = async (press) => {
+    let go; const gate = new Promise((done) => { go = done; }), there = new Promise((reached) => { stop = { reached, gate, ready: false }; }), answer = press();
+    await Promise.race([there, answer]); stop = null;
+    return () => { go(); return answer; };
+  };
   for (const id of [STUDIO, ADMIN]) await env.server.roleStore.seen({ id, display_name: "Persona", is_guest: false });
   await env.server.db.run("INSERT INTO role_assignments VALUES ($1,'studio',$3,0), ($2,'admin',$3,0)", [STUDIO, ADMIN, OWNER]);
   const as = async (id) => {
@@ -72,7 +84,7 @@ async function start(t, options = {}) {
       menu: async () => (await (await get("/api/herramientas/v1")).json()).herramientas.map((one) => one.nombre) };
   };
   const upgrade = check => { collector.requireRebuild = true; verify = check; };
-  return { host, hand, env, as, kept, upgrade, activated, interrupt: () => { cut = true; }, use: (next) => { source = next; } };
+  return { host, hand, env, as, kept, upgrade, activated, interrupt: () => { cut = true; }, loseAnswer: () => { lost = true; }, half, use: (next) => { source = next; } };
 }
 
 test("from the repository to Ana: opened, published with its permission, changed, and the permission stays", { timeout: 120_000 }, async (t) => {
@@ -837,8 +849,8 @@ test("an upgrade closes legacy trials until the pinned files have passed a rebui
 });
 
 // A first publication that was cut has its permission and no page. A press is what puts it in use, and only one that is accepted.
-async function cut(t, more = to("paid"), by = OWNER) {
-  const all = await start(t), { hand, env, as, interrupt, activated } = all, owner = await as(OWNER), db = env.server.db;
+async function cut(t, more = to("paid"), by = OWNER, options) {
+  const all = await start(t, options), { hand, env, as, interrupt, activated } = all, owner = await as(OWNER), db = env.server.db;
   const people = Object.fromEntries(await Promise.all(Object.entries({ ana: ANA, bea: BEA, studio: STUDIO, admin: ADMIN }).map(async ([name, id]) => [name, await as(id)])));
   const only = async () => (await (await owner.get(API)).json()).tools.find((one) => one.name === "gasto");
   const next = async (version, content, delivery) => { const commit = await hand("gasto", version, files("gasto", version, version, content), delivery); await owner.look(); return { ...await only(), commit }; };
@@ -927,11 +939,66 @@ test("what an owner was giving to those who administer is not finished by one of
   assert.equal((await owner.publish(await only())).status, 200); assert.deepEqual(await admin.menu(), ["gasto"]);
 });
 
+// What is written of each version, newest first: who published it, or null. And whether an agent gets the file of the one in use, and the one to bring back each.
+const record = async ({ owner, only }) => { const { history } = await only(), file = async (query = "") => (await owner.get("/api/herramientas/v1/gasto/edicion" + query)).status;
+  return { by: history.map((one) => [one.version, one.published?.by ?? null]), file: await file(), back: await Promise.all(history.map(async (one) => [one.version, one.recoverable, await file("?version=" + one.version)])) }; };
+const NAMES = { [OWNER]: "Olga Ejemplo", [ADMIN]: "Ada Ejemplo" };
+
 test("a later version that was approved goes on if the one that was cut is finished in the same moment", { timeout: 120_000 }, async t => {
-  const { owner, ana, studio, next, first, activated, env } = await cut(t), second = await next("0.2.0", to("studio"));
-  const answers = await Promise.all([owner.publish(first), owner.publish(second)]);
-  assert.deepEqual(answers.map((one) => one.status), [200, 200], JSON.stringify(answers));
-  assert.deepEqual([activated.at(-1), await readlink(join(env.toolsRoot, "gasto/actual")), await ana.menu(), await studio.menu()], ["0.2.0", "0.2.0", [], ["gasto"]]);
+  for (const [first, second] of [["0.1.0", "0.2.0"], ["0.2.0", "0.3.0"]]) await t.test(`${first} and ${second}, the first one ends before`, async t => {
+    const all = await cut(t, to("paid"), OWNER, { names: NAMES }), { owner, admin, ana, studio, next, activated, half, env } = all;
+    const one = first === "0.1.0" ? all.first : await next(first, to("paid")), other = await next(second, to("studio"));
+    const [go, goOn] = [await half(() => owner.publish(one)), await half(() => admin.publish(other))];
+    assert.deepEqual([(await go()).status, (await goOn()).status], [200, 200]);
+    assert.deepEqual([activated, await readlink(join(env.toolsRoot, "gasto/actual")), await ana.menu(), await studio.menu()], [[first, second], second, [], ["gasto"]]);
+    const never = first === "0.1.0" ? [] : ["0.1.0"], { by, file, back } = await record(all);
+    assert.deepEqual([by, file], [[[second, "Ada Ejemplo"], [first, "Olga Ejemplo"], ...never.map((version) => [version, null])], 200], "each one says who put it in use");
+    assert.deepEqual(back, [[second, true, 200], [first, true, 200], ...never.map((version) => [version, false, 404])]);
+  });
+});
+
+test("a version that another one overtook between its two steps was never published, and the one in use keeps its record", { timeout: 120_000 }, async t => {
+  const all = await cut(t, to("paid"), OWNER, { names: NAMES }), { owner, admin, next, first, activated, half } = all, OVERTAKEN = { status: 409, body: { error: "older_version" } };
+  // Over one that was cut: the later one ends first.
+  const second = await next("0.2.0", to("paid"));
+  let presses = [await half(() => owner.publish(first)), await half(() => admin.publish(second))];
+  assert.equal((await presses[1]()).status, 200); assert.deepEqual(await presses[0](), OVERTAKEN);
+  assert.deepEqual([activated, await record(all)], [["0.2.0"], { by: [["0.2.0", "Ada Ejemplo"], ["0.1.0", null]], file: 200, back: [["0.2.0", true, 200], ["0.1.0", false, 404]] }]);
+  // Over one in use, in both orders.
+  const third = await next("0.3.0", to("paid")), fourth = await next("0.4.0", to("paid"));
+  presses = [await half(() => owner.publish(third)), await half(() => admin.publish(fourth))];
+  assert.equal((await presses[0]()).status, 200); assert.deepEqual(await presses[1](), OVERTAKEN);
+  const fifth = await next("0.5.0", to("paid")), sixth = await next("0.6.0", to("paid"));
+  presses = [await half(() => admin.publish(fifth)), await half(() => owner.publish(sixth))];
+  assert.equal((await presses[1]()).status, 200); assert.deepEqual(await presses[0](), OVERTAKEN);
+  assert.deepEqual(activated, ["0.2.0", "0.3.0", "0.6.0"]);
+  assert.deepEqual((await record(all)).by, [["0.6.0", "Olga Ejemplo"], ["0.5.0", null], ["0.4.0", null], ["0.3.0", "Olga Ejemplo"], ["0.2.0", "Ada Ejemplo"], ["0.1.0", null]]);
+});
+
+test("a version whose publication was cut with another one in use is never said to be published, and what was in use always is", { timeout: 120_000 }, async t => {
+  const all = await cut(t, to("paid"), OWNER, { names: NAMES }), { owner, admin, next, first, only, env, interrupt, loseAnswer } = all;
+  // The answer of the publisher is lost: it is in use, and it says who approved it. The same press again changes nothing.
+  loseAnswer(); assert.equal((await admin.publish(first)).status, 503);
+  const before = await only(), [{ published }] = before.history;
+  assert.deepEqual([before.state, published.by], ["published", "Ada Ejemplo"]); assert.ok(Math.abs(Date.now() - published.at) < 60_000);
+  assert.equal((await owner.publish(first)).body.again, true); assert.deepEqual((await only()).history[0].published, published);
+  const second = await next("0.2.0", to("paid"));
+  interrupt(); assert.equal((await owner.publish(second)).status, 503);
+  assert.equal((await owner.publish(await next("0.3.0", to("paid")))).status, 200);
+  assert.deepEqual(await record(all), { by: [["0.3.0", "Olga Ejemplo"], ["0.2.0", null], ["0.1.0", "Ada Ejemplo"]], file: 200, back: [["0.3.0", true, 200], ["0.2.0", false, 404], ["0.1.0", true, 200]] });
+  const fourth = await next("0.4.0", to("paid"), { requested: "Ana", by: "Bea", restore: "0.2.0" });
+  assert.equal(fourth.history[0].restore, null, "nobody has used what it says that it brings back");
+  // Whoever maintains the server goes back by hand (deploy/herramientas/README.md). What was in use before that goes on saying who published it.
+  await activateVersion(env.toolsRoot, "gasto", "0.1.0");
+  assert.equal((await owner.publish(await next("0.5.0", to("paid")))).status, 200);
+  assert.deepEqual((await record(all)).by, [["0.5.0", "Olga Ejemplo"], ["0.4.0", null], ["0.3.0", "Olga Ejemplo"], ["0.2.0", null], ["0.1.0", "Ada Ejemplo"]]);
+});
+
+test("a first publication that the earlier program noted and never finished is not said to be published either", { timeout: 120_000 }, async t => {
+  const all = await cut(t, to("paid"), OWNER, { names: NAMES }), { owner, db, next } = all;
+  await db.run("UPDATE tool_bundles SET published_at=abs(published_at)");
+  assert.equal((await owner.publish(await next("0.2.0", to("paid")))).status, 200);
+  assert.deepEqual((await record(all)).by, [["0.2.0", "Olga Ejemplo"], ["0.1.0", null]]);
 });
 
 test("a later delivery can finish an interrupted first publication and concurrent publications grant once", async t => {
