@@ -70,8 +70,9 @@ decisions.subscribe(() => {
   if (last?.kind === "refused" && !["unknown", "down"].includes(last.problem.kind)) { notes.again(last.key); if (last.problem.kind === "context" && one) clients.retry("context"); }
 });
 clients.subscribe(() => { const one = clients.client(); if (one) notes.seen(clients.rowsOf(one.id)); });
-/** A piece in large, over the page. `back`: what was being answered, when somebody has taken it back. */
-const openPiece = async (series, at, find, back) => (await import("./layer.js")).openLayer({ series, at, find, back, decisions });
+/** A piece in large, over the page. `there`: whether the page has it, waiting or not. `back`: what was being answered, when somebody has taken it back. */
+const openPiece = async (series, at, { find, there, back }) => (await import("./layer.js")).openLayer({ series, at, find, back, decisions, reread: async () => { await fresh; return there; } });
+let fresh = null;
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
 const show = () => {
@@ -97,7 +98,7 @@ top.offer(manages);
 addEventListener("popstate", clients.moved);
 // In the bar at the top, «Clientes» goes back to the list without loading the page again.
 document.querySelector('.ok-topnav [aria-current="page"]')?.addEventListener("click", (event) => { if (plain(event) && clients.state().chosen.kind !== "list") { event.preventDefault(); clients.open(null); } });
-returned((sure) => { if (has("context")) proposed.again(clients.client()?.id); return clients.fresh(sure); });
+returned((sure) => { if (has("context")) proposed.again(clients.client()?.id); return fresh = clients.fresh(sure); });
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);

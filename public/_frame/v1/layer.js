@@ -7,8 +7,8 @@ import { icon, problemLine } from "./work-controls.js";
 import { perform, pressOf, problemText, wayOut } from "./work-actions.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { agoMoment, forDay } from "./work-dates.js";
-import { clientPageOf } from "./client-id.js";
-import { data, drafts, leaving, send, session, PAGES } from "./work-frame.js";
+import { CLIENT_ID, clientPageOf } from "./client-id.js";
+import { data, drafts, leaving, read, returned, send, session, PAGES } from "./work-frame.js";
 import { face, logo } from "./faces.js";
 import L from "./es-layer.js";
 import T from "./es-work.js";
@@ -34,7 +34,14 @@ function decisionsHere() {
   return own;
 }
 
+// Whether what is in front is still for whoever looks is asked here, and not by each page: the search opens a piece over any of them.
+// It is asked on coming back to the tab, and from time to time while it is left open.
+const EVERY = 120_000;
 let opened = null;
+returned((sure) => opened?.check?.(sure));
+/** The clients of this person, by their identifier, or null when nobody knows. */
+const theirClients = () => read("/api/bff/v1/my-clients").then(({ clients }) => new Set(clients.map(({ id }) => id))).catch((error) => ([403, 404].includes(error?.status) ? new Set() : null));
+
 /**
  * @param {object} o
  * @param {{ key: string, title?: string, name?: string, client?: { id: string | null, name: string } | null, label?: string, href?: string, due?: string | null, state?: string, shows?: object, answering?: object }[]} o.series
@@ -42,13 +49,14 @@ let opened = null;
  * @param {string} [o.at]  the key of the one that opens
  * @param {(key: string) => void} [o.changed]  its application has taken a decision about that one
  * @param {(key: string) => object | null} [o.find]  that piece as it is now, or null when it does not wait any more
+ * @param {() => Promise<(key: string) => boolean>} [o.reread]  once the page has read everything again, whether it still has that piece, waiting or not
  * @param {ReturnType<typeof createDecisions>} [o.decisions]  the ones of the page, when it has them
  * @param {{ answer: string, words?: string } | null} [o.back]  what was being answered, when it opens because somebody has taken it back
  * @returns {Promise<void>}  it ends when the layer closes. The focus goes back to where it was
  */
-export async function openLayer({ series, at, changed = () => {}, find = null, back = null, decisions = decisionsHere() }) {
+export async function openLayer({ series, at, changed = () => {}, find = null, reread = null, back = null, decisions = decisionsHere() }) {
   if (opened || !series.length) return;
-  opened = true;
+  opened = {};
   const giveBack = document.activeElement;
   await dress();
   const box = document.createElement("dialog"), me = data.person ?? {}, seen = new Set(), failed = new Set();
@@ -175,6 +183,25 @@ export async function openLayer({ series, at, changed = () => {}, find = null, b
   };
   const unsubscribe = decisions.subscribe(heard);
   told = decisions.last();
+  /**
+   * What was read goes when it is not theirs any more: the piece in front closes, and the others leave the series. That is when its
+   * client is not in their list and, with `sure`, also when nobody can say that it is still there.
+   */
+  async function check(sure = false) {
+    const [clients, there] = await Promise.all([theirClients(), sure ? reread?.() : null]);
+    const theirs = ({ key, client }) => {
+      const known = clients && CLIENT_ID.test(client?.id ?? "") ? clients.has(client.id) : null;
+      return known !== false && (!sure || (there ? there(key) : known === true));
+    };
+    if (!box.open || series.every(theirs)) return;
+    const front = series[n];
+    if (!theirs(front)) return box.close();
+    series = series.filter(theirs);
+    n = series.indexOf(front);
+    draw();
+  }
+  opened.check = check;
+  const watch = setInterval(() => document.hidden || check(), EVERY);
 
   box.className = "ok-layer ok-work";
   box.setAttribute("aria-labelledby", "ok-layer-title");
@@ -202,6 +229,7 @@ export async function openLayer({ series, at, changed = () => {}, find = null, b
   if (back) { if (back.words) drafts.set(draftOf(series[n], back.answer), back.words); if (back.words) write(back.answer); }
   await new Promise((done) => box.addEventListener("close", done, { once: true }));
   both.removeEventListener("change", draw);
+  clearInterval(watch);
   unsubscribe();
   clearTimeout(hush);
   box.remove();
