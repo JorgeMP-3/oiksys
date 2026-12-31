@@ -1882,10 +1882,9 @@ class Installation(unittest.TestCase):
         self.update_all()
         self.assertTrue(self.whole(module))
         did = [" ".join(call) for call in self.did]
-        self.assertEqual(did.count("down"), 1)
-        self.assertFalse([call for call in did if call.startswith("rm") and ("proxy" in call or "portal" in call)])
+        self.assertEqual([call for call in did if call.startswith("down") or "proxy" in call and call.startswith(("rm", "stop"))], ["down --timeout 3"])
         # The door is the last to go and the first to come, and says meanwhile that it is being updated.
-        order = [next(i for i, call in enumerate(did) if text in call) for text in ("detach", "stop login portal postgres", "down", "up -d --no-deps proxy", "app-appointments", "invitations", "probe app-plane-tasks", "--wait-timeout 120 proxy", "check_site", "gateway-")]
+        order = [next(i for i, call in enumerate(did) if text in call) for text in ("detach", "rm -sf login portal postgres", "down", "up -d --no-deps proxy", "app-appointments", "invitations", "probe app-plane-tasks", "--wait-timeout 120 proxy", "check_site", "gateway-")]
         self.assertEqual(order, sorted(order), did)
 
     @patch("os.fchown")

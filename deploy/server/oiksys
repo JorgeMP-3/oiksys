@@ -520,14 +520,6 @@ def serve(timeout, mailbox):
                 raise
     waiting = trying()
     open_applications(name for name in applications.installed(STATE) if name not in waiting)
-
-
-def open_applications(names):
-    for name in names:
-        try:
-            compose("up", "-d", "--no-deps", *applications.services(STATE, name))
-        except subprocess.CalledProcessError:
-            print("Could not start application", name, file=sys.stderr)
     if door():
         try:
             build_connector()
@@ -536,6 +528,14 @@ def open_applications(names):
             print("Could not start the door for agents", file=sys.stderr)
     elif agents.supported(RELEASE) and (STATE / "connector").exists():
         compose("rm", "-sf", "connector", connector=True)
+
+
+def open_applications(names):
+    for name in names:
+        try:
+            compose("up", "-d", "--no-deps", *applications.services(STATE, name))
+        except subprocess.CalledProcessError:
+            print("Could not start application", name, file=sys.stderr)
 
 
 def write_pages(site, folder):
@@ -905,8 +905,11 @@ def close():
         running = compose("ps", "--services", stdout=subprocess.PIPE, text=True).stdout.split()
         behind = [name for name in running if name != "proxy"]
         if behind:
-            compose("stop", *behind)
-    compose("down")
+            compose("rm", "-sf", *behind)
+        # Only the door is left. Somebody slow at it does not hold it up: nothing behind it can finish an answer.
+        compose("down", "--timeout", "3")
+    else:
+        compose("down")
 
 
 def opened(marker):
