@@ -52,3 +52,16 @@ const program = (folder, app, read, mcp, prepare) => ({
 });
 export const DRIVE = program("drive", "filing", "document", "https://drivemcp.googleapis.com/mcp/v1self", drive);
 export const CALENDAR = program("calendar", "diary", "week", "https://calendarmcp.googleapis.com/mcp/v1self", calendar);
+
+function invoices(office) {
+  office.tools.splice(0, office.tools.length, tool("list_invoices", "status"));
+  const invoice = (reference, name, dueDate, amount) => ({ reference, customer: { name }, dueDate, balance: { amount, currency: "EUR" }, status: "unpaid" });
+  office.use = (who, action, given) => {
+    if (action !== "list_invoices" || given.status !== "unpaid" || Object.keys(given).length !== 1) return { error: "invalid_arguments" };
+    return { invoices: who === "marta" ? [
+      invoice("F-207", "Obrador Lumbre", "2026-12-30", "408.50"),
+      invoice("F-212", "Café de la Plazuela", "2027-01-08", "172.05"),
+    ] : [] };
+  };
+}
+export const INVOICES = { ...program("invoice", "bills", "unpaid", "https://bills.example.test/mcp", invoices), SIGN_IN: ["https://bills.example.test"] };

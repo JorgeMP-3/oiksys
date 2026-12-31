@@ -1,0 +1,60 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "bills",
+  "tipo": "aplicacion",
+  "version": "1.0.0",
+  "titulo": "Facturas de prueba",
+  "descripcion": "Consulta las facturas que aún no se han cobrado.",
+  "ruta": "/bills/",
+  "dueno": { "nombre": "OikSys", "correo": "bills@oiksys.example" },
+  "capacidades": [],
+  "permisos": [],
+  "agent_operations": [{
+    "id": "bills.unpaid", "version": "1", "dueno": "bills", "tipo": "lectura",
+    "purpose": "Consultar las facturas sin cobrar con su número, cliente, vencimiento, importe pendiente, moneda y estado",
+    "permisos": ["bills:leer"], "por_cliente": false, "datos_personales": true,
+    "method": "GET", "path": "/api/bills/v1/unpaid",
+    "input": {},
+    "output": {
+      "maxItems": 40,
+      "statuses": ["complete", "incomplete", "no_match", "several", "not_connected", "reconnect", "not_ready", "action_closed", "try_later", "unreachable"],
+      "fields": {
+        "note": { "type": "string", "maxLength": 200, "nullable": true },
+        "number": { "type": "string", "maxLength": 64, "outside": true },
+        "customer": { "type": "string", "maxLength": 200, "outside": true },
+        "due": { "type": "string", "maxLength": 10, "outside": true },
+        "outstanding": { "type": "string", "maxLength": 32, "outside": true },
+        "currency": { "type": "string", "maxLength": 3, "outside": true },
+        "state": { "type": "string", "maxLength": 20, "outside": true }
+      }
+    },
+    "mcp": {
+      "read": { "action": "list_invoices", "say": { "status": "unpaid" }, "list": "invoices", "more": "nextPageToken",
+        "columns": {
+          "number": { "from": "reference", "type": "text" },
+          "customer": { "from": "customer.name", "type": "text" },
+          "due": { "from": "dueDate", "type": "date" },
+          "outstanding": { "from": "balance.amount", "type": "decimal" },
+          "currency": { "from": "balance.currency", "type": "text" },
+          "state": { "from": "status", "type": "text", "equals": "unpaid" }
+        } }
+    }
+  }],
+  "datos_propios": null,
+  "publicacion": { "nivel": "general" },
+  "servidor": {
+    "salud": "/api/bills/salud", "protegida": "/api/bills/v1/account", "timeout_s": 12,
+    "mcp": {
+      "programa": "Facturas de prueba", "place": "Factura", "everybody": [],
+      "sign_in": {
+        "authorize": "/o/oauth2/v2/auth", "token": "/token", "fixed": { "access_type": "offline" },
+        "scope": "invoices.read",
+        "answer": { "access": "access_token", "refresh": "refresh_token", "expires": "expires_in", "account": "user_id" }
+      },
+      "actions": { "list_invoices": { "words": "Ver las facturas sin cobrar de tu cuenta", "writes": false } },
+      "steps": ["Crea una aplicación en Facturas de prueba y copia la dirección de vuelta."]
+    }
+  },
+  "acceso": { "por_cliente": false, "acciones": { "leer": "Conectar una cuenta y consultar sus facturas pendientes" } },
+  "interfaz": { "menu": true }
+}
