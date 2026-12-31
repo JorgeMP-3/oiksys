@@ -11676,7 +11676,7 @@
     "/api/bff/v1/work-notices": {
       "get": {
         "operationId": "workNotices.read",
-        "summary": "Read my choice of mail when somebody is waiting for me",
+        "summary": "Read my choice of notices when somebody is waiting for me",
         "security": [{ "sesion": [] }],
         "x-oiksys-sin-capacidad": "A preference of the signed-in person only.",
         "responses": {
@@ -11691,19 +11691,19 @@
       },
       "put": {
         "operationId": "workNotices.choose",
-        "summary": "Turn my work notices on or off",
+        "summary": "Turn my work notices on or off, or choose where I get them",
         "security": [{ "sesion": [] }],
         "x-oiksys-sin-capacidad": "Only the signed-in person can change their preference.",
         "parameters": [
           { "name": "Origin", "in": "header", "required": true, "schema": { "type": "string" } },
           { "name": "X-CSRF-Token", "in": "header", "required": true, "schema": { "type": "string" } }
         ],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkNotices" } } } },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkNoticesChoice" } } } },
         "responses": {
           "200": { "description": "Saved choice", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkNotices" } } } },
           "400": { "description": "Invalid choice or unexpected query" },
           "401": { "description": "Authentication required" },
-          "403": { "description": "Not a team member with own login, or Origin or CSRF check failed" },
+          "403": { "description": "Not a team member with own login, no access to Telegram, or Origin or CSRF check failed" },
           "404": { "description": "Work mail unavailable here" },
           "405": { "description": "Method not allowed" },
           "413": { "description": "Body over 256 bytes" },
@@ -19804,7 +19804,14 @@
     "schemas": {
       "WorkNotices": {
         "type": "object", "additionalProperties": false, "required": ["enabled"],
-        "properties": { "enabled": { "type": "boolean", "default": true } }
+        "properties": { "enabled": { "type": "boolean", "default": true },
+          "way": { "type": "string", "enum": ["mail", "telegram"], "description": "Only with Telegram installed, and for whoever may use it" },
+          "telegram": { "type": "string", "enum": ["on", "off"], "description": "Whether whoever administers has it turned on. While it is off the notices go by mail" } }
+      },
+      "WorkNoticesChoice": {
+        "type": "object", "additionalProperties": false, "required": ["enabled"],
+        "properties": { "enabled": { "type": "boolean" },
+          "way": { "type": "string", "enum": ["mail", "telegram"], "description": "Only with enabled true, and with Telegram installed" } }
       },
       "ToolSource": {
         "type": "object", "additionalProperties": false, "required": ["version", "commit"],

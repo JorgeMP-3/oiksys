@@ -63,6 +63,7 @@ import { PHOTO_BODY, handlePhoto, photoRoute, photosOf } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { WorkNotices } from "./work-notices.mjs";
 import { posterSource } from "./poster-notices.mjs";
+import { telegramNotices } from "./telegram-notices.mjs";
 import { AgentReads, agentReadsRoute, handleAgentReads } from "./agent-reads.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
 import { ProposedTexts, createProposedTextsService, handleProposedTexts, proposedTextsRoute } from "./proposed-texts.mjs";
@@ -327,7 +328,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const signInOpen = Boolean(identities) && config.oidc.signIn === true;
   const notices = signInOpen && config.accountsGateway?.notices
     ? new WorkNotices({ requests, sectionAccess, gateway: config.accountsGateway, issuer: config.oidc.client.issuer,
-      posters: posterSource(config.identity?.signer, fetchImpl) }) : null;
+      posters: posterSource(config.identity?.signer, fetchImpl), telegram: telegramNotices({ permissions, signer: config.identity?.signer, fetchImpl }) }) : null;
   let revoking = null;
   // Tokens that the AS already gave but could not be stored or queued (database down): they are retried here, first by
   // queueing them and, if the database is still down, by revoking them directly at the AS.
@@ -1409,8 +1410,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (req.method === "GET") return json(res, 200, await notices.preference(identity.id));
           if (req.method !== "PUT") throw new OAuthError(405, "method_not_allowed");
           const input = await requestBody(req, 256);
-          if (typeof input?.enabled !== "boolean" || Object.keys(input).length !== 1) throw new OAuthError(400, "invalid_request");
-          const saved = await notices.choose(identity.id, input.enabled, tx => currentPerson(tx, roles, identity, session.id, now(),
+          // Where, only with them turned on and in a company that has Telegram.
+          const chooses = notices.telegram && input?.enabled === true && ["mail", "telegram"].includes(input.way);
+          if (typeof input?.enabled !== "boolean" || Object.keys(input).length !== (chooses ? 2 : 1)) throw new OAuthError(400, "invalid_request");
+          const saved = await notices.choose(identity.id, input.enabled, input.way, tx => currentPerson(tx, roles, identity, session.id, now(),
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
           if (!saved) throw new OAuthError(403, "forbidden");
           return json(res, 200, saved);
