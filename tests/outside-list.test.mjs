@@ -2,6 +2,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { application } from "../devkit/modules/application.mjs";
+import { structured } from "../deploy/server/mcp-out/structured.mjs";
 import { companyWithChat, reading } from "../test-support/company-with-chat.mjs";
 import { INVOICES } from "../test-support/invented-office.mjs";
 
@@ -34,12 +35,24 @@ test("only the list on the card, in one call, with all columns outside", async t
   assert.equal(partial.items[0].written_outside.customer, item.customer.name);
   rows([], { nextPageToken: "more" });
   assert.equal((await get()).status, "incomplete");
-  rows(Array(41).fill(item));
+  rows([item], { next_page_token: "more" });
+  assert.equal((await get()).status, "incomplete");
+  for (const extra of [{ ok: false }, { error: "failed" }, { hasMore: 1 }, { next_page_token: null }]) {
+    rows([], extra);
+    assert.equal((await get()).status, "unreachable");
+  }
+  const distinct = Array.from({ length: 41 }, (_, i) => ({ ...item, reference: "A" + i }));
+  rows(distinct);
   const limited = await get();
   assert.equal(limited.status, "incomplete");
   assert.equal(limited.items.length, 40);
+  for (const bad of [[item, item], [item, { ...item, balance: { ...item.balance, amount: "12" } }],
+    [...distinct, distinct[0]], [{ ...item, reference: "A".repeat(65) }]]) {
+    rows(bad);
+    assert.equal((await get()).status, "unreachable");
+  }
   for (const bad of [{ status: "paid" }, { dueDate: "2026-02-29" }, { customer: {} }, { balance: { amount: "1e2", currency: "EUR" } }, { balance: { amount: 0.1, currency: "EUR" } }]) {
-    rows([...Array(40).fill(item), { ...item, ...bad }]);
+    rows([...distinct.slice(0, 40), { ...item, ...bad }]);
     const rejected = await get();
     assert.equal(rejected.status, "unreachable");
     assert.deepEqual(rejected.items, []);
@@ -52,7 +65,12 @@ test("only the list on the card, in one call, with all columns outside", async t
 test("no place, free arguments, writes or unmarked fields in a list", () => {
   const original = JSON.parse(readFileSync(INVOICES.PACKAGE + "/oiksys-modulo.json"));
   application(original);
+  const missing = structuredClone(original.agent_operations[0]);
+  delete missing.mcp.read.more;
+  assert.throws(() => structured({ invoices: [], nextPageToken: "more" }, missing), { code: "unreachable" });
   for (const change of [
+    op => op.mcp.read.unique = "due", op => op.mcp.read.unique = "absent", op => op.output.fields.number.nullable = true,
+    op => delete op.mcp.read.more, op => op.mcp.read.incomplete = ["hasMore", "hasMore"],
     op => op.input.where = { type: "string", maxLength: 200, help: "Free input" },
     op => op.mcp.find = {}, op => op.mcp.read.say.status = "{where}", op => op.mcp.read.say.id = "{id}",
     op => delete op.output.fields.due.outside, op => delete op.mcp.read.columns.customer,

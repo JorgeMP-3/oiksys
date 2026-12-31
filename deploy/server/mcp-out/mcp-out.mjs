@@ -11,7 +11,7 @@ import { conversation, textOf } from "./client.mjs";
 import { Failure } from "./failure.mjs";
 import { covered, layoutOf, proseReader } from "./prose.mjs";
 import t from "./es.mjs";
-import { cleaned, exactName, findArgs, pick, structured, weekOf, when } from "./structured.mjs";
+import { cleaned, exactName, findArgs, pick, structured, structuredList, weekOf, when } from "./structured.mjs";
 export { cleaned };
 
 class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
@@ -241,11 +241,15 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     }
     const found = await telling("tools/list", talk.actions());
     look(found);
-    return work((name, say) => {
+    const stillOpen = () => {
       const known = keep.actions();
-      if (!actions.every((one_) => found.has(one_) && known.get(one_)?.state === "on" && known.get(one_).accepted.print === found.get(one_).print)) throw new Failure("action_closed", { undone: true });
+      return actions.every(name => found.has(name) && known.get(name)?.state === "on" && known.get(name).accepted.print === found.get(name).print);
+    };
+    const answer = await work((name, say) => {
+      if (!stillOpen()) throw new Failure("action_closed", { undone: true });
       return privateRead ? talk.call(name, say) : telling(name, talk.call(name, say));
     }, found);
+    return [answer, stillOpen];
   }
   /** Keeps what the program says of its actions. What changed closes for everybody. */
   function look(found) {
@@ -272,7 +276,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     const all = new Map();
     for (let page = 0, from = null; page < PAGES; page++) {
       const said = await call(find.action, { ...filled(find.say, { where }), ...findArgs(find, where), ...(from === null ? {} : { [find.next]: from }) });
-      const { rows, more, next } = exact ? structuredPlaces(said, find) : rowsOf(said, find, quiet);
+      const { rows, more, next } = exact ? structuredList(said, find) : rowsOf(said, find, quiet);
       for (const row of rows) {
         const key = pick(row, find.id), original = pick(row, find.name), called = cleaned(original, 200)?.text;
         if (exact) {
@@ -283,6 +287,13 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
             if (exactName(called) === exactName(where)) throw new Failure("unreachable");
             continue;
           }
+          if (exactName(called) !== exactName(where)) continue;
+          const owned = find.owned && pick(row, find.owned), trashed = find.trashed && pick(row, find.trashed);
+          if ([owned, trashed].some(value => value !== undefined && typeof value !== "boolean")) throw new Failure("unreachable");
+          // A repeated result on a later page cannot erase a warning or bring a discarded file back.
+          const index = JSON.stringify([key, called]), before = all.get(index);
+          all.set(index, { id: key, name: called, shared: owned === false || before?.shared, trashed: trashed || before?.trashed });
+          continue;
         }
         // A place may move from one page to the next one while they are asked for.
         if (["string", "number"].includes(typeof key) && String(key).length <= 200 && called) all.set(JSON.stringify([key, called]), { id: key, name: called });
@@ -294,15 +305,10 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     return { more: true, all: [...all.values()] };
   }
   /** The place that a person means: the one with that whole name, or the only one that has those words. If some have not come, one of them may be called almost the same: only the name as it is written says which one. */
-  function structuredPlaces(said, find) {
-    const rows = pick(said, find.list), next = find.more ? pick(said, find.more) : undefined;
-    if (!Array.isArray(rows) || next !== undefined && (typeof next !== "string" || next.length > 4096)) throw new Failure("unreachable");
-    return { rows, more: Boolean(next), next: next || null };
-  }
   async function placeOf(call, find, where, exact = false) {
     const { all, more } = await placesOf(call, find, where, { exact });
     if (exact) {
-      const matches = all.filter(one => exactName(one.name) === exactName(where));
+      const matches = all.filter(one => !one.trashed);
       if (more || matches.length > 1) throw new Failure("several");
       if (!matches.length) throw new Failure("no_match");
       return matches[0];
@@ -330,7 +336,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     const { channel, members } = recent.mcp, { find, read } = operations.get(channel).mcp;
     try {
       charge(pass.sub);
-      return await inside(one, [find.action, read.action, members.action], within(closed, wait.work), async call => {
+      const [answer, stillOpen] = await inside(one, [find.action, read.action, members.action], within(closed, wait.work), async call => {
         // Never send the client's name or addresses to Slack. No partial channel names or guesses on an unfinished list.
         const { all, more } = await placesOf(call, find, undefined, { quiet: true });
         const name = plain(me.client_name), matches = all.filter(place => name && plain(place.name) === name);
@@ -344,6 +350,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
         const names = withMembers(one.account, me.contacts, await call(members.action, filled(members.say, { id })));
         return fromChannel({ ...rows, place, account: one.account, names, since, now: now(), momentOf });
       }, true);
+      return { ...answer, stillOpen };
     } catch (error) { return empty(failureOf(error).code); }
   }
 
@@ -357,7 +364,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     const query = agent ? "" : "?client=" + client, me = await live(pass, query), target = me.clientes?.[0]?.id;
     if (!target || me.clientes.length !== 1 || !agent && target !== client || typeof me.client_name !== "string" || !Array.isArray(me.contacts)) no(403, "forbidden");
     const one = alive(pass.sub, me.agents_generation);
-    const result = await recentChannel(pass, me, one, closed), after = await live(pass, query);
+    const read = await recentChannel(pass, me, one, closed), after = await live(pass, query);
+    const result = read.stillOpen && !read.stillOpen() ? { messages: [], status: "action_closed" } : read;
     if (after.agents_generation !== me.agents_generation || after.clientes?.[0]?.id !== target || after.client_name !== me.client_name
         || JSON.stringify(after.contacts) !== JSON.stringify(me.contacts) || keep.own(pass.sub)?.id !== one?.id || result.messages.length && (!same(one) || !enabled(one))) no(403, "forbidden");
     if (agent) return forAgent(target, result, when);
@@ -377,23 +385,24 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (how.columns ? me.input !== undefined : typeof where !== "string" || !where.trim()) no(403, "forbidden");
     if (stateOf(one) !== "connected") return none(stateOf(one));
     const exact = Boolean(how.document || how.week), range = how.week ? weekOf(now()) : {};
-    let place, rows, more, result;
+    let place, rows, more, result, stillOpen;
     try {
       charge(pass.sub);
-      ({ place, rows, more, result } = await inside(one, actionsOf(op), within(closed, wait.work), async (call) => {
+      [{ place, rows, more, result }, stillOpen] = await inside(one, actionsOf(op), within(closed, wait.work), async (call) => {
         const place = find && await placeOf(call, find, where, exact), said = await call(how.action, filled(how.say, { where, id: place?.id, ...range }));
         if (exact || how.columns) {
-          try { return { result: structured(said, op, place?.name, range) }; }
+          try { return { result: structured(said, op, place?.name, range, place) }; }
           catch (error) { tellOnce({ not_understood: how.action }, { fields: fieldsOf(said, "", 1) }); throw error; }
         }
         return { place, ...rowsOf(said, how) };
-      }));
+      });
       const strange = rows?.find((row) => momentOf(pick(row, how.at)) === null);
       if (strange) { tellOnce({ not_understood: how.action, field: nameOf(how.at) }, { layout: { [nameOf(how.at)]: layoutOf(pick(strange, how.at)) } }); throw new Failure("unreachable"); }
     } catch (error) { return none(failureOf(error).code); }
     // Between what was read and whoever asked for it, everything is asked again.
     const after = await live(pass);
     if (alive(pass.sub, after.agents_generation)?.id !== one.id || !same(one)) return none("reconnect");
+    if (!stillOpen()) return none("action_closed");
     if (result) return { operation, ...result };
     const since = now() - how.days * DAY, moments = rows.map((row) => momentOf(pick(row, how.at))), all = rows.map((row, n) => ({ row, at: moments[n] })).filter(({ at }) => at >= since).sort((a, b) => a.at - b.at);
     // The newest come first. If the last one is from before those days, all the ones of those days have come, although the program has more.
@@ -428,13 +437,14 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     const me = await live(pass), where = me.input?.where, one = alive(pass.sub, me.agents_generation);
     if (typeof where !== "string" || !where.trim()) no(403, "forbidden");
     if (stateOf(one) !== "connected") no(409, stateOf(one));
-    let place;
+    let place, stillOpen;
     try {
       charge(pass.sub);
-      place = await inside(one, actionsOf(op), within(closed, wait.work), (call) => placeOf(call, op.mcp.find, where));
+      [place, stillOpen] = await inside(one, actionsOf(op), within(closed, wait.work), call => placeOf(call, op.mcp.find, where));
     } catch (error) { no(409, failureOf(error).code); }
     const after = await live(pass);
     if (alive(pass.sub, after.agents_generation)?.id !== one.id || !same(one)) no(409, "reconnect");
+    if (!stillOpen()) no(409, "action_closed");
     return { account: one.name, where: place.name, target: targetOf(pass.sub, one, place) };
   }
   const receipt = (pass) => { const result = keep.outcome(pass.approved_part, pass.sub); return { done: true, items: [result === "sent" ? "done" : result ?? "none"] }; };
@@ -551,7 +561,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
   async function lookAs(who) {
     const one = keep.own(who);
     if (stateOf(one) !== "connected") return null;
-    return inside(one, [], AbortSignal.timeout(wait.sign), (call, found) => found);
+    const [found] = await inside(one, [], AbortSignal.timeout(wait.sign), (call, found) => found);
+    return found;
   }
   const shown = (one) => {
     if (!one) return null;

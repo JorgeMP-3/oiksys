@@ -115,19 +115,31 @@ The [Drive](../../test-support/agency/drive-card/oiksys-modulo.json) and
 They use published schemas against invented programs, with no route to the internet.
 
 Both use `where` and a structured `find`. The name must match **in full**, ignoring case and
-normalizing Unicode to NFC. No word, punctuation or accent is dropped. A card can pair `more`
+normalizing Unicode to NFC. No word, punctuation or accent is dropped. The card must pair `more`
 (response path to the next page token) with `next` (argument for that token). A repeated token or a
 sixth page means `several`, even with one match so far. The same ID and name repeated on two pages
 count once. A missing list, invalid ID or non-text name fails the read. An absent, null or blank
 name cannot match. A name that would change when cleaned or shortened is skipped unless the
 result would match the requested name. That collision refuses the read, even with a clean match.
 
+All structured lists (including both searches, calendar events and column lists) require a
+`more` path. A search cursor must be a string when present. For events and rows a boolean is
+also allowed. An optional `incomplete` array names one to four additional paths, for example
+`["incompleteSearch", "next_page_token"]`. True or a nonempty string at any of these paths
+prevents choosing a document or calendar (`several`) or gives `incomplete` for events and rows.
+Only the primary search cursor can be followed. Invalid markers, a top-level `error` field or
+`ok: false` reject the answer, including an error alongside document text. Missing markers mean
+the end. The card must cover the provider's actual signals. Silent omissions cannot be detected.
+
 For a program with a query language, `find.equals: {"argument":"query","field":"title"}` sends
 one equality with the name as a single-quoted literal. Backslashes and single quotes are escaped.
 The card can only name a field and an argument. Neither a template nor a query from the agent is accepted.
 
-* **Document.** `read.document` is the path to one string in an object. `say` takes `{id}`.
-  Optional `title` must match the name found. Optional `unsupported` names a flag that refuses
+* **Document.** Optional `find.owned` and `find.trashed` name boolean fields on each result.
+  False ownership adds a note. Trashed files are excluded. An absent flag makes no claim.
+  `read.document` is the path to one string in an object. `say` takes `{id}`.
+  The required `read.title` must match the name found. Where `read.id` names a field, a returned
+  ID must also match. Optional `unsupported` names a flag that refuses
   the read when true. Optional `more` names a flag for truncated content. There is one item with
   `written_outside: {where, text}` and the way out's `note`. An explicit empty string gives null
   and a note. Missing or non-text content is `unreachable`. If the flag is true or the text exceeds
@@ -142,6 +154,11 @@ The card can only name a field and an argument. Neither a template nor a query f
   [calendar list](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_calendars)
   gives the ID. [Events](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_events)
   have either two timestamps with offsets or two real calendar dates. The end is exclusive.
+  Equal timestamps denote an instant, included at the start of the week and excluded at its end.
+  Optional `read.cancelled` is the exact value of the mapped `fields.status` for cancellation.
+  A cancellation without any date or time is skipped. A partial interval is still invalid.
+  Dated cancellations carry a note. Where the local clock changes between the two instants,
+  the note gives both UTC offsets so that a repeated hour can be distinguished.
   Whole days retain their dates and have null times and a note. Timed events use local dates and
   hours. Only events overlapping this week are returned, in provider order, with the name of the
   calendar and the mapped text fields in `written_outside`. An invalid interval rejects the whole
@@ -175,6 +192,8 @@ can be cut. A `text` column may require an exact value with `equals`. Only expli
 columns accept null. A missing column, invalid value or wrong list shape rejects the entire answer,
 even if the bad row is beyond the limit. The way out keeps the provider order and reports
 `incomplete` for another page (nonempty string or true at `more`), excess rows or a clipped text.
+Optional `read.unique` names a non-nullable text column, such as the invoice number. A repeated,
+clipped or altered value in that column rejects the entire list, even beyond the display limit.
 These are invented fields. No invoice service or self-registration protocol is implied.
 
 ### An answer in prose
@@ -278,6 +297,9 @@ The way out asks the program for its list of actions in every operation, before 
 | Was never accepted | It is not called |
 
 All of an operation is looked at before its first call, and what is accepted here **again before each one:** an action that is turned off, or that closes, while the one before is done is not called. If one of its actions is closed, the agent gets `action_closed`, and nothing is read or prepared.
+
+The way out checks the accepted actions again after the last answer and portal permission check,
+before returning content or a prepared target. This cannot undo a message already sent.
 
 An action begins turned off. The first list is seen when somebody connects their account, so whoever administers connects theirs first.
 

@@ -35,14 +35,33 @@ export function weekOf(now) {
   return { weekStart: when(first).date + "T00:00:00", weekEnd: when(next).date + "T00:00:00", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
 }
 
-function documentOf(said, how, fields, name) {
-  const value = pick(said, how.document), title = how.title && pick(said, how.title);
-  requireShape(typeof value === "string" && (!how.title || title === name));
+function checkAnswer(said) {
+  requireShape(said && typeof said === "object" && !Array.isArray(said) && !Object.hasOwn(said, "error") && said.ok !== false);
+}
+
+/** Only the primary search cursor can be followed. Other signs of a partial result rule out an exact choice. */
+export function structuredList(said, how) {
+  checkAnswer(said);
+  requireShape(typeof how.more === "string");
+  const rows = pick(said, how.list), cursor = pick(said, how.more);
+  requireShape(Array.isArray(rows));
+  if (how.next) requireShape(cursor === undefined || typeof cursor === "string" && cursor.length <= 4096);
+  const marks = [cursor, ...(how.incomplete ?? []).map(path => pick(said, path))];
+  requireShape(marks.every(value => value === undefined || typeof value === "boolean" || typeof value === "string"));
+  const next = how.next && cursor && !marks.slice(1).some(Boolean) ? cursor : null;
+  return { rows, more: marks.some(Boolean), next };
+}
+
+function documentOf(said, how, fields, name, place) {
+  checkAnswer(said);
+  const value = pick(said, how.document), id = how.id && pick(said, how.id);
+  requireShape(typeof value === "string" && how.title && pick(said, how.title) === name && (id === undefined || id === place?.id));
   if (how.unsupported) requireShape([false, undefined].includes(pick(said, how.unsupported)));
   const text = cleaned(value, fields.text.maxLength, true), more = how.more && pick(said, how.more);
   requireShape(more === undefined || typeof more === "boolean");
   const cut = text?.cut || more;
-  return { status: cut ? "incomplete" : "complete", items: [{ where: name, text: text?.text ?? null, note: cut ? t.cut : text ? null : t.empty }] };
+  const note = [place?.shared && t.shared, cut ? t.cut : text ? null : t.empty].filter(Boolean).join(" ") || null;
+  return { status: cut ? "incomplete" : "complete", items: [{ where: name, text: text?.text ?? null, note }] };
 }
 
 const day = (value) => typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
@@ -52,17 +71,24 @@ function timestamp(value) {
   requireShape(Number.isFinite(ms));
   return ms;
 }
-function eventOf(row, week, range) {
+function offset(minutes) {
+  const absolute = Math.abs(minutes), two = n => String(n).padStart(2, "0");
+  return (minutes > 0 ? "-" : "+") + two(Math.floor(absolute / 60)) + ":" + two(absolute % 60);
+}
+function eventOf(row, week, range, cancelled) {
   const date = pick(row, week.date), endDate = pick(row, week.endDate), time = pick(row, week.time), endTime = pick(row, week.endTime);
+  if (cancelled && [date, endDate, time, endTime].every(value => value === undefined)) return null;
   if (date !== undefined || endDate !== undefined) {
     requireShape(day(date) && day(endDate) && date < endDate && time === undefined && endTime === undefined);
     if (date >= range.weekEnd.slice(0, 10) || endDate <= range.weekStart.slice(0, 10)) return null;
     return { date, time: null, endDate, endTime: null };
   }
   const start = timestamp(time), end = timestamp(endTime);
-  requireShape(start < end);
-  if (start >= Date.parse(range.weekEnd) || end <= Date.parse(range.weekStart)) return null;
-  return { ...when(start), endDate: when(end).date, endTime: when(end).time };
+  requireShape(start <= end);
+  const first = Date.parse(range.weekStart);
+  if (start >= Date.parse(range.weekEnd) || (start === end ? start < first : end <= first)) return null;
+  const from = new Date(start).getTimezoneOffset(), to = new Date(end).getTimezoneOffset();
+  return { ...when(start), endDate: when(end).date, endTime: when(end).time, note: from !== to && t.clock(offset(from), offset(to)) };
 }
 
 function columnsOf(row, columns, fields) {
@@ -87,20 +113,26 @@ function columnsOf(row, columns, fields) {
 }
 
 /** Validate every row before applying a limit. Nobody receives a plausible partial answer to a malformed list. */
-export function structured(said, { mcp: { read }, output: { fields, maxItems } }, name, range) {
-  if (read.document) return documentOf(said, read, fields, name);
-  const rows = pick(said, read.list), more = read.more && pick(said, read.more);
-  requireShape(Array.isArray(rows) && (more === undefined || typeof more === "boolean" || typeof more === "string"));
-  const items = [];
+export function structured(said, { mcp: { read }, output: { fields, maxItems } }, name, range, place) {
+  if (read.document) return documentOf(said, read, fields, name, place);
+  const { rows, more } = structuredList(said, read);
+  const items = [], seen = new Set();
   let partial = false;
   for (const row of rows) {
     if (read.columns) {
       const item = columnsOf(row, read.columns, fields);
+      if (read.unique) {
+        const key = item[read.unique];
+        requireShape(key === pick(row, read.columns[read.unique].from) && !seen.has(key));
+        seen.add(key);
+      }
       if (item.note) partial = true;
       items.push(item);
       continue;
     }
-    const event = eventOf(row, read.week, range), outside = {};
+    const cancelled = read.cancelled && pick(row, read.fields.status) === read.cancelled;
+    const event = eventOf(row, read.week, range, cancelled), outside = {};
+    if (cancelled && !event) continue;
     let cut = false;
     for (const [key, path] of Object.entries(read.fields)) {
       const value = pick(row, path), spec = fields[key];
@@ -112,7 +144,7 @@ export function structured(said, { mcp: { read }, output: { fields, maxItems } }
     }
     if (!event) continue;
     if (cut) partial = true;
-    const note = [!event.time && t.allDay, cut && t.cut].filter(Boolean).join(" ") || null;
+    const note = [cancelled && t.cancelled, !event.time && t.allDay, event.note, cut && t.cut].filter(Boolean).join(" ") || null;
     items.push({ ...event, where: name, note, ...outside });
   }
   return { status: more || items.length > maxItems || partial ? "incomplete" : "complete", items: items.slice(0, maxItems) };
