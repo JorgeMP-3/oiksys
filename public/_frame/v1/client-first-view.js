@@ -8,6 +8,7 @@ import { MOST } from "./client-card-model.js";
 import { readLogo } from "./company-logo.js";
 import { momentOf } from "./clients-context.js";
 import F from "./es-client-first.js";
+import R from "./es-client-readers.js";
 import C from "./es-client.js";
 import K from "./es-context.js";
 import P from "./es-proposed.js";
@@ -145,16 +146,23 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
       groups.get(key).push(row);
     }
     const warnings = [...groups.values()].map(group => F.opens(group.map(label), group[0].opens));
+    if (!manages && !rows.length) warnings.push(R.card);
     if (inherited.length) warnings.push(F.own(inherited.map(label)));
     if (project.length) warnings.push(F.throughPlane(project.map(label)));
+    const status = row => {
+      if (!manages) return R.reads;
+      if (row.all) return F.all;
+      if (row.in_plane_project) return row.sees ? F.alsoProject : F.project;
+      return row.sees ? F.granted : F.denied;
+    };
     const entry = row => {
-      const status = row.all ? F.all : row.in_plane_project ? row.sees ? F.alsoProject : F.project : row.sees ? F.granted : F.denied;
-      const shown = html`${face(people.of(row), "l")}<b>${label(row)}</b><small>${status}</small>`;
+      const shown = html`${face(people.of(row), "l")}<b>${label(row)}</b><small>${status(row)}</small>`;
       return row.editable ? html`<button type="button" class="ok-first-person" title=${row.display_name} aria-pressed=${String(row.sees)}
         aria-describedby=${warnings.length ? "ok-first-effects" : nothing} ?disabled=${state.busy} @click=${() => first.change(state, row)}>${shown}</button>`
         : html`<div class="ok-first-person" title=${row.display_name}>${shown}</div>`;
     };
-    return html`<section class="ok-cl-part ok-first-people"><h3 class="ok-cl-h">${F.who(rows.filter(row => row.sees || row.in_plane_project).map(label))}</h3>
+    const title = manages ? F.who(rows.filter(row => row.sees || row.in_plane_project).map(label)) : rows.length ? R.also(rows.length) : R.solo;
+    return html`<section class="ok-cl-part ok-first-people"><h3 class="ok-cl-h">${title}</h3>
       ${editable.length ? html`<p>${F.hint}</p>` : nothing}
       ${warnings.length ? html`<p id="ok-first-effects">${warnings.map(line => html`<span>${line}</span>`)}</p>` : nothing}
       <div>${rows.map(entry)}</div></section>`;

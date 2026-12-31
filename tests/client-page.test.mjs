@@ -33,6 +33,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const group = page.locator(".ok-readers"), list = group.getByRole("dialog"), line = group.locator(".ok-readers-line");
     await line.click();
     await list.waitFor();
+    assert.match(await list.getByRole("heading").innerText(), /Quién más puede leer «Lo que sabemos»/);
     assert.equal(await list.evaluate((one) => document.activeElement === one), true);
     assert.equal(await list.locator("[data-chosen], button, a").count(), 0);
     assert.doesNotMatch(await list.innerText(), /Bea Soto|@/);
@@ -521,5 +522,23 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.doesNotMatch(await done.innerText(), /deja de ver/);
     assert.match(await face.innerText(), /Por Plane/);
     assert.equal(writes.filter(path => path === at).length, 2);
+  });
+
+  open("a sole reader of the texts is warned that others can open the card and contacts", "dueno", async ({ page, api, go, as }) => {
+    const at = "/api/bff/v1/clients/" + id, name = "María Olmo";
+    assert.equal((await api(at + "/contacts/" + randomUUID(), "PUT", { version: 0, name, role: "Pedidos", phone: null, email: null })).status, 200);
+    const { version, people } = (await api(at + "/sharing")).body;
+    const nora = people.find(person => person.display_name === "Nora Vidal");
+    const changes = people.map(person => ({ kind: "persona", user_id: person.id, app: "context", action: "leer", clients: [] }));
+    changes.push({ kind: "persona", user_id: nora.id, app: "clientes", action: "leer", clients: [id] });
+    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes })).status, 200);
+    await go();
+    const crowd = page.locator(".ok-readers");
+    assert.match(await crowd.innerText(), /Solo tú puedes leer «Lo que sabemos»/);
+    assert.match(await crowd.innerText(), /Otras personas podrían ver la página y los contactos/);
+    assert.doesNotMatch(await crowd.innerText(), /Solo lo ves tú/);
+    await as("nora");
+    assert.equal((await api(at + "/context")).status, 403);
+    assert.ok((await api(at + "/card")).body.contacts.some(person => person.name === name));
   });
 });

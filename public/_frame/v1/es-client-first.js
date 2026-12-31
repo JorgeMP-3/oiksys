@@ -21,7 +21,7 @@ export default {
   easier: "Con un agente, esto sale de una conversación y tú solo dices sí o no.", connect: "Conectar el mío",
   empty: "Nadie ha apuntado nada todavía. ¿Sabes algo de esto?", cues: ["Quién aprueba", "Cuándo llamar", "Cómo pagan", "Lo que no les gusta"],
   another: "Apunta algo nuevo", write: "Apunta algo que haya que saber", change: "Cambiar el título",
-  who: people => people.length ? `Lo veis ${names.format(["tú", ...people])}` : "Solo lo ves tú",
+  who: people => people.length ? `${agree("Lo veis", "La veis")} ${names.format(["tú", ...people])}` : "Quién ve esta página",
   hint: "Pulsa una cara para dar o quitar acceso a la página y los contactos.", granted: agree("Ya lo ve", "Ya la ve"), denied: agree("No lo ve", "No la ve"), all: clientText("Ve todos los clientes"), someone: "Alguien del equipo",
   project: "Por Plane", alsoProject: "También por Plane",
   throughPlane: people => `Según el último dato de Plane, ${names.format(people)} ${people.length === 1 ? "ve" : "ven"} ${page} por el proyecto. Aquí no se cambia.`,
