@@ -31,13 +31,13 @@ for (const { name, launch, context } of browsers(["computer"])) {
             const tab = !bar && document.querySelector("[data-ok-applications], [data-ok-clients]");
             const profile = !bar && document.querySelector("[data-ok-profile]");
             const title = document.querySelector(bar ? ".ok-topnav a" : tab ? ".ok-bar [aria-current]" : ".ok-band-title");
-            return { bar, title: profile ? getComputedStyle(title.closest(".ok-band")).clipPath : tab ? title.innerText : box(title), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
+            return { bar, title: profile ? getComputedStyle(title.closest(".ok-band")).clipPath : tab ? title.innerText : box(title), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth, clipped: bar && [...document.querySelectorAll(".ok-topnav a")].some(link => link.scrollWidth > link.clientWidth) };
           }));
         }
         // The pages with the bar at the top are the same among them, and so are the ones with the menu at the side.
         for (const [i, one] of seen.entries()) {
           const first = seen.find(({ bar }) => bar === one.bar);
-          assert.deepEqual(one, { ...first, ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), ...(!one.bar && PAGES[i] === "/next/clientes/" && { title: "Clientes" }), ...(!one.bar && PAGES[i] === "/next/perfil/" && { title: "inset(50%)" }), wide: 0 }, `${PAGES[i]} at ${width}`);
+          assert.deepEqual(one, { ...first, ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), ...(!one.bar && PAGES[i] === "/next/clientes/" && { title: "Clientes" }), ...(!one.bar && PAGES[i] === "/next/perfil/" && { title: "inset(50%)" }), wide: 0, clipped: false }, `${PAGES[i]} at ${width}`);
         }
       }
     });
@@ -138,7 +138,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       for (const path of PAGES) {
         await page.goto(origin + path);
         const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(".ok-topnav > ul > li > [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
-        assert.deepEqual(marked, path === "/next/perfil/" ? [] : [title], `${path} has its own name lit in the bar`);
+        assert.deepEqual(marked, ["/next/perfil/", "/next/guias/"].includes(path) ? [] : [title], `${path} has its own name lit in the bar`);
         assert.equal(h1, 1, `${path} has one title`);
       }
     });
