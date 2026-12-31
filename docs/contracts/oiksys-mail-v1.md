@@ -2,7 +2,7 @@
 
 Marta asks her agent «¿Qué me ha escrito Luis?» and it answers from her own mailbox. She connected it herself, on a page of OikSys.
 
-**State** Buzón 1.4 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. Tested with invented mail servers only: no real provider has been tried. Signing in with the page of Google or Microsoft is outside this version.
+**State** Buzón 1.4 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With Google it can also be with [its own page](#google) and without a password. Tested with invented servers only: no real provider has been tried. Signing in with the page of Microsoft is outside this version.
 
 | Piece | What it does | Where |
 |---|---|---|
@@ -77,9 +77,68 @@ How one signs in is apart from what is read. A provider is `{id, name, servers, 
 
 `signs` is the name with which the servers of a provider write `Authentication-Results`. **It is null while nobody has seen it in a letter of there, and then every sender is `unknown`:** another name, or a guess, would let a stranger pass for checked. It is filled in after seeing it, with where. One that whoever installs accepted signs with its name if it reads and sends with the same one, and with two it is null too.
 
-A provider that signs in with a page of its own, with a registration of the company or with reading and sending apart is another function beside `byPassword`, with the same shape. `key` is already `fixed`, `renewable` or `replaced`, and `read` and `send` are two connections.
+A provider that signs in with [a page of its own](#with-the-page-of-the-provider) is another function beside `byPassword`, with the same shape.
 
 A letter is `{ref, conversation, at, from: {name, address}, sender_check, signed_by, subject, text: {origin, truncated, body}, attachments, message, answered}`. `message` is its Message-ID, or null, and does not leave the way out. `answered` is whether the mailbox has it marked as answered. `conversation` is null when the provider has none. `origin` is `plain` or `html`. `attachments` has names only: what is attached is never asked for.
+
+### With the page of the provider
+
+Some providers take no password: each person signs in with their page and says yes there. Such a provider has a `page` too (`sign-in.mjs`, `own-page.mjs`), and it is OAuth 2.0 with a code, PKCE and an identity token. It is the same for any of them. What is only of one is in its file.
+
+**The company is registered there once.** Whoever administers creates the registration in the account of the company, and pastes its identifier and its secret in Buzón, with `https://PORTAL/buzon/_key/return` as the address to come back to. The secret is one more key: a file with the others, encrypted, tied to its provider, and in no answer, record or log. Until there is a registration, nobody can choose that provider. Another secret for the same identifier changes nothing for anybody. **Another identifier ends every connection of that provider,** because what each person allowed was to the one of before.
+
+**What comes back is good for the person who left, in that tab, once, for ten minutes.**
+
+1. The page makes a secret, keeps it in `sessionStorage` and sends only its hash. The way out remembers who left, for what, which mailbox was expected and with which registration, and gives the address of the provider.
+2. Whoever comes back brings `code` and `state`, which leave the address bar and the history at once. The page sends them with its secret. Another person, another tab, a second time or a restart of the way out is `sign_in_over`, and nothing is asked for.
+3. The way out exchanges the code, with the verifier that never left it.
+4. **Before keeping anything,** it compares the account that signed in there with the mailbox that was expected (`another_account`, which says which one it was), and what was given with what was asked for. Less is `less_given`, with which part: `read` or `send`, `account` (whose it is) or `lasting` (that it is good when they are not there). More is `more_given`, and is not kept either.
+5. It opens the mailbox once. Then, as with a password, it asks the portal again, and keeps the key.
+
+What is not kept is ended there too, unless that account is connected here: the provider would end that one as well.
+
+**A yes to reading does not allow sending.** Each one is asked for on its own, with its own permission and its own key. The way out renews a key only for the one thing that it is for, and refuses it if the provider no longer says that permission. Taking the sending off deletes its key and leaves the reading. Disconnecting the mailbox ends there everything that its person allowed. If the provider does not confirm it, the page says that it has to be taken away there.
+
+**When a provider wants to ask its person** before an agent reads, the agent gets `needs_confirmation` and does not wait. Buzón shows the question to its person, in the words of the provider, with only the answers that last. An answer is for the question that they read, once.
+
+**What Microsoft will need and is not built.** Its key is replaced at each renewal: `renew` already gives the new one, which has to be on the disk before the access is used, one renewal at a time for each connection. Its registration has an end date for everybody at once: a field beside the secret, and a notice before it. `registration_expired` already marks nobody's key as refused.
+
+### Google
+
+For a company with Google Workspace, and for an account that signs in only with the page of Google. A loose Gmail with an application password is in the [list](#the-list). Read in the public pages of Google on 31 December 2026. **Nothing of this has been tried against Google.**
+
+**The door: the MCP that Google has made for agents,** `https://gmailmcp.googleapis.com/mcp/v1`, with four of its actions (`search_threads`, `get_thread`, `get_message`, `send_message`) and no other.
+
+| Door | Permission to read | Why, or why not |
+|---|---|---|
+| **MCP of Gmail** | `gmail.readonly` | From 1 February 2027 the [terms for AI tools](https://workspace.google.com/terms/ai-tools) ask that whatever an agent does in Workspace goes through it. The company governs it in its console, with a page made for that |
+| Gmail API | `gmail.readonly` | The same permissions, simpler, and it gives all the headers. Those terms leave it to programs of a company for itself, declared by its administrator, and never to a personal account. If a company were that case, only `google-door.mjs` would change |
+| IMAP and SMTP with a token | `https://mail.google.com/` | It has one permission for everything: reading, sending and deleting. A yes to reading would allow sending |
+
+- **Permissions:** `gmail.readonly` to read, `gmail.send` to send, and `openid email` to know whose the mailbox is. One registration for the company. Two would separate nothing: Google ends a permission for the whole project.
+- **Never the delegation of a whole domain,** nor a service account. There is no code for it. Each key is of who said yes.
+- **Reading.** `in:inbox newer_than:90d from:"…"`, with whole words, with accents and without. What Google finds is compared again here, as by IMAP. Google shows five letters of each conversation: the longer ones are asked for whole, ten at most. If something was left, or Google says that it kept some to itself, the answer is `incomplete`. A letter over 2 MiB gives only its beginning, `truncated`.
+- **Every sender is `unknown`.** This door gives the headers only of letters with nothing attached, and nobody has seen here with which name Google signs them. The same rule as `signs` in the list.
+- `answered` is `outside` if its person wrote to that sender later in the same conversation. Google has no mark for it.
+- **Sending.** Google sets who sends it and its identifier. A reply goes in its conversation with `replyThreadId`. What is irreversible is written before the first call, because Google may not ask anything. If Google says that it did nothing, the receipt is taken back (`none`). Any other failure is `unknown`, and it is never sent again.
+- **Google may ask before sending too.** It is answered «this once», never «always», because its person has just read that address, that subject and that text in Inicio and has said yes. The [guide of Google](https://developers.google.com/workspace/guides/mcp-elicitation) says that a program must show its question. **This is our reading of it, and the owner may prefer to show both.**
+
+**What has to be done once in Google,** in the project of the company: enable the Gmail API and the Gmail MCP API; a consent screen `Internal` (Workspace, without review by Google) or, for personal accounts, `External`; a client of the type web, with the address to come back to and marked as of an agent. With `External` in testing each key ends after 7 days, and without the review of Google 100 accounts at most can say yes.
+
+**What it costs to keep.** It is free. Google counts 5,000 a day for each project: a search counts 10 and the rest 1, so a question is between 11 and 50, and a company has a few hundred a day at best. Over that, `try_later`. Four actions and the version `2026-07-28` of the protocol are what can change under us. A key ends if its person changes their password, takes it away there or does not use it in six months, and if the company forbids it.
+
+**Those terms also forbid keeping what was read after a disconnection.** No letter is ever copied here. What does stay is [a prepared reply](oiksys-proposals-v1.md#5-what-is-kept): its address, subject and hour, until it expires or for a week after it ends, also if the mailbox was disconnected meanwhile. It cannot be sent, and it is not deleted at that moment. That is missing.
+
+**What nobody can know without an account:**
+
+- The exact shape of each answer, whether it has `internalDate`, and whether the scopes of the answer say only what was asked for.
+- Whether the search minds accents, and whether `from:` finds a piece of an address.
+- With which defaults a new Workspace asks its people, for which letters, and whether the questions come in Spanish.
+- Whether a reply has `In-Reply-To` for whoever does not use Gmail, and from which address it goes when the account has others.
+- Whether Google takes an address to come back to that is only of a private network.
+- With which name it writes `Authentication-Results`.
+
+Sources: [setting it up](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server), [its actions](https://developers.google.com/workspace/gmail/api/reference/mcp), [questions](https://developers.google.com/workspace/guides/mcp-elicitation), [what it counts](https://developers.google.com/workspace/guides/quota-pricing), [permissions](https://developers.google.com/workspace/gmail/api/auth/scopes), [signing in](https://developers.google.com/identity/protocols/oauth2/web-server), [clients](https://support.google.com/cloud/answer/15549257), [who can say yes](https://support.google.com/cloud/answer/15549945).
 
 ## 4. Reading by IMAP
 
@@ -152,9 +211,9 @@ One closed list for every provider, and none of them is «there is no mail».
 | `not_connected` | They have no mailbox here | How to connect it |
 | `reconnect` | The key was refused, ended, or cannot be opened. **It is tried once.** Insisting can lock the account | «Tu correo se ha desconectado. Conéctalo otra vez» |
 | `not_allowed` | The company does not allow it there | «Tu empresa no permite leer el correo desde aquí» |
-| `registration_expired` | The registration of OikSys ended, for everybody. Not used by IMAP | «El correo está parado para todos» |
+| `registration_expired` | The registration of OikSys in the provider is not good, for everybody. Nobody's key is given up. Not used by IMAP | «El correo está parado para todos» |
 | `try_later` | Too many questions, or the server is busy | «Prueba en unos minutos» |
-| `needs_confirmation` | The provider asks the person first. Not used by IMAP | That they confirm it there |
+| `needs_confirmation` | The provider asks the person first. Not used by IMAP | That they answer it in Buzón |
 | `unreachable` | It does not answer, it breaks half way or its certificate is not good | «No he podido mirar tu correo» |
 | `gone` | That letter is not there any more, or the server counts again. The rest is given, as `incomplete` | |
 

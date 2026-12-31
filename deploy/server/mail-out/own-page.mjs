@@ -11,7 +11,7 @@ const WHY = { reconnect: [409, "sign_in_over"], registration_expired: [409, "reg
 
 /**
  * @param {{ keep: object, open: Function, back: string, wait: { connect: number, read: number }, days: number, room: Function, inTurn: Function, person: Function, alive: Function, stateOf: Function, addressOf: Function, settle: Function, end: Function, no: Function }} o
- *   what the way out already does (mail-out.mjs): `open`, a provider that can be used now; `back`, the address of this page where they come back; `settle`, keeps a key that was looked at; `end`, takes a connection away; `no`, refuses
+ *   what the way out already does (mail-out.mjs): `open`, a provider that can be used now; `back`, the address of this page where they come back; `settle`, keeps a key that was looked at, and says whether the one before may still work (`works`); `end`, takes a connection away; `no`, refuses
  */
 export function ownPages({ keep, open, back, wait, days, room, inTurn, person, alive, stateOf, addressOf, settle, end, no }) {
   const begun = signIns({ now: keep.now }), asked = new Map(), asking = new Set(), stopped = new Set();
@@ -24,6 +24,7 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
   }
 
   return {
+    back,
     /** The address that they open. `use`: `me`, their mailbox; `send`, sending from it; `shared`, one of the company. What was begun is kept here, and nothing of it goes and comes with them. */
     begin(who, generation, { administers, sends }, { use, provider: id, address: asks, mark }) {
       if (use === "send" ? !sends : use === "shared" ? !administers : use !== "me") no(403, "forbidden");
@@ -50,7 +51,7 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
           if (came.extra) refuse(409, "more_given");
           if (use !== "send") {
             await outside(() => provider.connect({ account: address, key: came.key, time: wait.connect, registration }));
-            return settle({ provider, address, key: came.key, by: who, shared: use === "shared", still: now });
+            return { use, ...await settle({ provider, address, key: came.key, by: who, shared: use === "shared", still: (current) => { if (current !== generation) no(403, "forbidden"); now(); } }) };
           }
           await outside(() => provider.send({ account: address, key: came.key, time: wait.connect, registration }));
           const current = await person(who), own = keep.own(who);
@@ -60,7 +61,7 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
           keep.disable(who);
           keep.enable(own, came.key);
           keep.note(who, address, "sending_on");
-          return { works: false };
+          return { use, works: false };
         });
       } catch (error) { await giveBack(provider, came).catch(() => {}); throw error; }
     },
