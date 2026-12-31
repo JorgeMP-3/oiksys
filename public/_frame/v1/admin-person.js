@@ -242,7 +242,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
       ${lately(one)}${account(one)}`;
   }
   /** What somebody without access would have again: it can be changed before letting them in. */
-  const later = (one) => html`${one.guest ? nothing : html`<details class="adp-rest"><summary>${O.title}</summary>${canOpen(one)}${admin.may(one).permit && state().has.clients === "ready" ? html`<p class="adp-small"><button type="button" class="adp-text" @click=${() => admin.pick(LIST, { target: one, give: false, actions: ["leer"] })}>${C.change}</button></p>` : nothing}</details>`}
+  const later = (one) => html`${one.guest ? nothing : html`<details class="adp-rest"><summary>${O.later}</summary>${canOpen(one)}${admin.may(one).permit && state().has.clients === "ready" ? html`<p class="adp-small"><button type="button" class="adp-text" @click=${() => admin.pick(LIST, { target: one, give: false, actions: ["leer"] })}>${C.change}</button></p>` : nothing}</details>`}
     ${lately(one)}${account(one)}${acts(one) === nothing ? nothing : html`<div class="adp-do">${acts(one)}</div>`}`;
   const agent = (one) => html`${hero(one, { title: one.name, about: one.paused ? A.kinds.paused : A.kinds.agent, acts: button({ label: A.permits.give, variant: "primary", click: () => admin.pick(null, { target: one, give: true }) }) })}${agentPermits(one)}`;
 

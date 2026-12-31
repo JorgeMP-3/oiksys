@@ -82,11 +82,11 @@
 .ok-work .adp-row .ok-row-main > .ok-face { overflow: hidden; font: 700 calc(var(--s) * 0.38) / 1 var(--ok-font); color: var(--ok-on-accent-soft); }
 .ok-work .adp-row .ok-agent { --s: 3.25rem; }
 .ok-work .adp-row b { display: block; overflow-wrap: anywhere; font-size: 1.0625rem; font-weight: 660; line-height: 1.2; }
-.ok-work .adp-row b > i { font-style: normal; font-weight: 500; opacity: 0.8; }
+.adp-you { font-weight: 500; opacity: 0.8; }
 .ok-work .adp-row small { display: block; margin-top: 0.125rem; overflow-wrap: anywhere; }
 .ok-work .adp-row .ok-btn { position: relative; z-index: 1; min-height: 2.75rem; padding: 0 0.5rem; border-color: transparent; background: none; color: var(--ok-link); font-size: 1rem; font-weight: 600; text-decoration: underline; text-underline-offset: 0.1875rem; }
 .ok-work .adp-row:hover { background: color-mix(in srgb, var(--ok-fg) 6%, var(--adp-side)); }
-.ok-work .adp-row[data-waits] { min-height: 6.25rem; }
+.ok-work .adp-row[data-waits] { min-height: 6.25rem; padding-right: 0.75rem; }
 .ok-work .adp-row[data-waits] .ok-row-main { gap: 1rem; }
 .ok-work .adp-row[data-waits] .ok-row-main > .ok-face { --s: 4.5rem; }
 .ok-work .adp-row[data-waits] b { font-size: 1.25rem; font-weight: 760; letter-spacing: -0.015em; }
@@ -198,6 +198,7 @@
 /* ── What they can open, and why ────────────────────────────────────────── */
 .adp-opens > li { --adp-s: 3.5rem; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.25rem 1rem; padding: 0.8125rem 0; border-bottom: 1px solid var(--ok-line); }
 .adp-opens > li:first-child { padding-top: 0; }
+.adp-opens > li:has(em) > .adp-mark { align-self: start; }
 .adp-opens > li > span:not(.adp-mark, .adp-agent, .ok-logo) { min-width: 0; overflow-wrap: anywhere; }
 .adp-opens b { font-weight: 680; line-height: 1.3; }
 .adp-opens small { display: block; }
@@ -346,6 +347,8 @@
   .adp-names > summary { padding-block: 0.6875rem; }
 }
 @media (pointer: coarse) { .ok-work .adp-only button, .ok-work .adp-text { min-height: 2.75rem; } }
+/* Among words, what is pressed is as tall as a finger without parting the lines. */
+@media (max-width: 44.99rem), (pointer: coarse) { .ok-work .adp-switches small > .adp-text { margin-block: -0.625rem; } .ok-work .adp-all .adm-outside > summary { min-height: 2.75rem; } }
 @media print {
   .is-admin[data-view="people"] > .ok-list-area { display: none !important; }
   .ok-work .is-admin[data-view="people"] > :is(.adp-open, .adp-side) { height: auto; margin: 0; overflow: visible; }

@@ -78,8 +78,9 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
     return !row ? "" : !row.name ? P.waits.hidden : row.failed || !row.checked ? P.waits.maybe(row.name) : P.waits.plane(row.name);
   }
   const all = () => [...state().people, ...admin.agents()], groupIn = (one) => (waits(one) ? "asks" : groupOf(one, state().permits, false));
-  /** Whoever waits, in the order of the list. */
-  function waiting() { return state().people.filter(waits); }
+  /** Whoever waits: first who has left and may still come in somewhere, and then in the order of the list. */
+  const inOrder = (rows) => [...rows].sort((a, b) => (b.status === "out") - (a.status === "out"));
+  function waiting() { return inOrder(state().people.filter(waits)); }
   /** What Plane says that is not as it should be. While it has not answered there is nothing to say. */
   const planeApart = (one) => (one.plane === undefined || one.unsure || state().has.plane !== "ready" ? "" : one.plane === null ? A.planeApart.none : one.plane.active ? "" : A.planeApart.off);
   function apart(one) {
@@ -106,7 +107,7 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
   function row(one) {
     const wants = waits(one), size = wants ? "wait" : "row";
     return html`<li class="ok-client adm-row adp-row" data-key=${one.id} ?data-waits=${Boolean(wants)} ?data-open=${isOpen(one)}>
-      <a class="ok-row-main" href=${admin.href(one.id)} aria-current=${isOpen(one) ? "true" : nothing} @click=${(event) => { if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.button)) { event.preventDefault(); open(one); } }}>${one.kind === "agent" ? agentMark(one, false) : portrait(one, size)}<span><b>${name(one)}${one.mine ? html` <i>${P.you}</i>` : nothing}</b><small>${wants || lineOf(one)}</small></span></a>
+      <a class="ok-row-main" href=${admin.href(one.id)} aria-current=${isOpen(one) ? "true" : nothing} @click=${(event) => { if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.button)) { event.preventDefault(); open(one); } }}>${one.kind === "agent" ? agentMark(one, false) : portrait(one, size)}<span><b>${name(one)}${one.mine ? html` <span class="adp-you">${P.you}</span>` : nothing}</b><small>${wants || lineOf(one)}</small></span></a>
       ${one.kind === "person" && one.status === "invited" && admin.may(one).cancel ? button({ label: P.cancel, about: P.ofInvite(name(one)), click: () => admin.ask("cancelInvite", { person: one }) }) : nothing}</li>`;
   }
   /** Under the list, so that nothing moves when Plane answers: who is there and not here. With more that does not answer, all of it is said above, once. */
@@ -132,15 +133,28 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
   const TEAM = new Set(["team", "invited", "agents"]);
   /** Of the team is whoever has a place in it, also while they have not come in; the rest is out of it. */
   const inPart = (one) => { if (only === "all") return true; const team = one.kind === "agent" || (!one.guest && !one.unknown && TEAM.has(groupOf(one, state().permits, false))); return (only === "team") === team; };
+  /** Whoever is opened from another page may be far down in the list: it goes to them once, and then it stays where whoever reads puts it. */
+  let placed = null;
+  function inSight(id) {
+    if (!id || id === placed) return;
+    requestAnimationFrame(() => {
+      const row = document.querySelector(`.adp-all [data-key="${CSS.escape(id)}"]`), box = row?.closest(".adp-all");
+      if (!row) return;
+      placed = id;
+      const at = row.getBoundingClientRect(), within = box.getBoundingClientRect();
+      if (box.scrollHeight > box.clientHeight) box.scrollTop += Math.min(0, at.top - within.top) || Math.max(0, at.bottom - within.bottom);
+    });
+  }
   function people() {
     const { filter, people: rows } = state(), words = plainText(filter).split(/\s+/).filter(Boolean), groups = new Map();
     for (const one of all()) if (inPart(one)) { const text = plainText(`${name(one)} ${lineOf(one)} ${waits(one)}`); if (words.every((word) => text.includes(word))) { const id = groupIn(one); groups.set(id, [...(groups.get(id) ?? []), one]); } }
+    inSight(state().open ?? chosen);
     const now = admin.one(state().open ?? chosen), said = now?.kind === "person" && (now.status === "out" || d.projects(now).length > 0), example = [rows[0] && firstWord(name(rows[0])), P.only.team.toLowerCase(), ...(d.data()?.programs ?? []).filter((app) => app.kind !== "integrated").slice(0, 1).map(d.label)].filter(Boolean);
     return html`<div class="adp-head"><h1 class="adp-h2">${P.title}</h1><div class="adp-only" role="group" aria-label=${P.which}>${Object.entries(P.only).map(([id, label]) => html`<button type="button" data-only=${id} aria-pressed=${String(only === id)} @click=${() => { only = only === id ? "all" : id; redraw(); }}>${label}</button>`)}</div></div>
       <label class="adp-find">${icon("search")}<span class="ok-sr">${P.find}</span><input type="search" .value=${filter} maxlength="80" placeholder=${P.example(example)} autocomplete="off" spellcheck="false" @input=${(event) => admin.filter(event.target.value)}></label>
       <div class="adp-all">${lacks()}${said ? nothing : d.problem()}
         ${groups.size ? nothing : filter || only !== "all" ? html`<p class="ok-list-note" role="status">${P.none}</p>` : empty(A.nobody)}
-        ${repeat(GROUPS.filter((id) => groups.has(id)), (id) => id, (id) => html`<h2 class="adp-group">${typeof P.groups[id] === "function" ? P.groups[id](groups.get(id).length) : P.groups[id]}</h2><ul class="ok-rows">${repeat(groups.get(id), (one) => one.id, row)}</ul>`)}
+        ${repeat(GROUPS.filter((id) => groups.has(id)), (id) => id, (id) => html`<h2 class="adp-group">${typeof P.groups[id] === "function" ? P.groups[id](groups.get(id).length) : P.groups[id]}</h2><ul class="ok-rows">${repeat(id === "asks" ? inOrder(groups.get(id)) : groups.get(id), (one) => one.id, row)}</ul>`)}
         ${inPlane()}${outside()}</div>${invite()}`;
   }
 
