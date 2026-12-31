@@ -27,6 +27,9 @@ def tarea(t):
     return f'<a class="k-ta" href="#" data-say="Aquí se abre Plane, en esta tarea."><span class="k-hoja{" tarde" if n < 0 else ""}" style="--h:88px"><i>{MESES[d.month - 1][:3]}</i><strong>{d.day}</strong></span><span><b>{t["que"]}</b><small{" class=tarde" if n < 0 else ""}>{cu}</small><small class="k-de">{sg(t["cliente"], 24)}{C[t["cliente"]]["nombre"]}</small></span></a>'
 
 
+# The ones that have nothing to say today, and any other that this page does not know: its mark, its name and the sentence of its card
+RESTO = [("buzon", "Buzón", "Lee tu correo con tu agente, revisa lo que te prepara y envíalo desde tu buzón"), ("telegram", "Telegram", "Recibe tus avisos y escribe a alguien de la empresa")]
+resto = "".join(f'<a href="#" data-say="Aquí se abre {n}.">{lg("a-" + i, 56)}<span><b>{n}</b><small>{d}</small></span></a>' for i, n, d in RESTO)
 tareas = "".join(tarea(t) for t in M.TAREAS if t["quien"] == "bea")
 apps = f'''<div class="kap"><section class="k-lead on-blue"><header class="hd">{pc.BRAND}{nv}{fd}</header>
 <div class="k-dos3"><div class="k-dice">{nombre("campanas", "Campañas")}<h1 class="big" id="k-n">Tres piezas te esperan</h1><p class="k-nora">{fc("nora", 48)}<span>Nora las necesita mañana</span></p><div class="do"><button class="btn w" data-go1 data-big="cartel-reyes">Verlas en grande <kbd>Intro</kbd></button></div></div><div class="k-tres">{tres}</div></div></section>
@@ -36,6 +39,7 @@ apps = f'''<div class="kap"><section class="k-lead on-blue"><header class="hd">{
 <section class="k-casa"><div class="k-tir" data-tiradas>{fc("luis", 112)}<div>{nombre("tiradas", "Tiradas")}<h3>Cuántas copias pedir a la imprenta, y lo que cuestan</h3><p><span class="k-b">La hizo Luis</span><span class="k-m">Según su archivo, la hizo Luis. La usáis los cuatro</span></p><button class="k-quita k-m" data-retira><u>Retirarla</u></button></div></div>
 <div class="k-nueva k-m" data-entrega>{fc("nora", 112)}<div><h3>Medidas espera tu sí</h3><p>El tamaño de cada formato, para no buscarlo. Según su archivo, la hizo Nora</p><div class="do"><button class="btn p" data-publica>Que la use el equipo</button><button class="btn o" data-say="Aquí se abre Medidas, para probarla antes.">Probarla</button></div></div></div>
 <div class="k-otra k-b">{pc.ag(76)}<div><h3>¿Te falta una?</h3><p>Cuéntale a tu agente qué necesitas y te ayuda a hacerla. <a href="#" data-say="Aquí se abre la guía para hacer una aplicación con tu agente."><u>Cómo la hizo Luis</u></a></p></div></div></section>
+<section class="k-res" aria-label="Otras">{resto}</section>
 <section class="k-sl">{nombre("slack", "Slack")}{nombre("claves", "Contraseñas")}<p class="k-fuera">Se abren aparte, con la cuenta que tienes allí. Aquí no sabemos qué pasa dentro</p></section>
-<p class="k-baja k-m">Quien deja la empresa pierde a la vez Campañas, Citas y Tiradas. De Plane, Slack y Contraseñas hay que quitarlo allí. <a href="administracion.html#aplicaciones"><u>Quién lo quita</u></a></p></div></div>{U.capas()}'''
+<p class="k-baja k-m">Quien deja la empresa pierde a la vez las aplicaciones de OikSys. De Plane, Slack y Contraseñas hay que quitarlo allí. <a href="administracion.html#aplicaciones"><u>Quién lo quita</u></a></p></div></div>{U.capas()}'''
 pc.page("aplicaciones.html", "Aplicaciones · OikSys", apps, css=U.leer("clientes_comun.css") + U.leer("clientes_apps.css"), js=U.leer("clientes_comun.js") + "\n" + U.solo("clientes_apps.js"))

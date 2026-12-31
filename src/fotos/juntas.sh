@@ -1,9 +1,11 @@
 #!/bin/sh
-# Takes the pictures of juntas.html and writes the page: sh juntas.sh. One turn of the browser, by the lane of the short ones.
+# Takes the pictures of juntas.html and writes the page: sh juntas.sh, or only of some pages, sh juntas.sh perfil aplicaciones. One turn of the browser, by the lane of the short ones.
 C=oiksys-integration-20261225; S=$(cd "$(dirname "$0")" && pwd); D=$(cd "$S/../.." && pwd); O=$D/img/juntas; R=/root/hosea-juntas; L=$(mktemp)
 mkdir -p "$O"; python3 "$S/../juntas.py" lista > "$L"
-python3 - "$L" "$O" <<'P'
+python3 - "$L" "$O" "$@" <<'P'
 import json, pathlib, shutil, sys
+if sys.argv[3:]:
+    x = json.load(open(sys.argv[1])); x["dibujo"] = [d for d in x["dibujo"] if d[1].split(".html")[0] in sys.argv[3:]]; x["hoy"] = {}; json.dump(x, open(sys.argv[1], "w"))
 for n, p in json.load(open(sys.argv[1]))["hoy"].items(): shutil.copyfile(p, pathlib.Path(sys.argv[2]) / f"{n}.png")
 P
 incus exec $C -- sh -c "rm -rf $R; mkdir -p $R/d $R/hoy $R/o"

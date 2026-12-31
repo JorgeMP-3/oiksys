@@ -30,7 +30,7 @@ G = [
         ("administracion.html#puestos", [], None),
         ("administracion.html#registro", [], None)]),
     ("Tu perfil y el primer día", "3", [
-        ("perfil.html", ["perfil.html#plane-parado", "agentes.html#mio"], None),
+        ("perfil.html", ["perfil.html#recien", "perfil.html#plane-parado", "agentes.html#mio"], None),
         ("correo.html", [], None),
         ("cuenta.html", ["cuenta.html#usado", "cuenta.html#sin-cara"], None),
         ("primer-dia.html", ["primer-dia.html#b=plotter", "clientes-vacio.html"], None),

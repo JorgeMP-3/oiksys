@@ -7,10 +7,22 @@ from pc import use, lg, ico, fc, ag, sg
 
 L = M.CLIENTES
 AG = '''<p class="h2">Tu agente</p><p>Lee lo que tú puedes ver y te propone. No aprueba ni envía nada: decides tú.</p><ul><li><time>10:02</time><span>Ha escrito la respuesta para Luis.</span></li><li><time>9:40</time><span>Propone pasar una tarea al lunes.</span></li><li><time>9:38</time><span>Ha leído lo que sabemos de Obrador Lumbre.</span></li></ul><a class="lk" href="perfil.html#agente">Lo que le dejas, y cortarlo</a>'''
-# what each switch says, whether it is on, and its program: the company can stop one (perfil.html#plane-parado)
-DEJA = [("Ver tus tareas de Plane", "Las abiertas, con su cliente y su fecha", 1, "plane"), ("Ver la próxima cita de un cliente", "El día y la hora, en Citas", 1, "citas"),
-        ("Prepararte el cierre de una tarea", "Lo apruebas tú, en Inicio", 1, "plane"), ("Prepararte el traspaso de una tarea", "Lo apruebas tú, en Inicio", 0, "plane")]
-APPS = [("a-campanas", "Campañas", "Ves las piezas, subes versiones y las apruebas"), ("a-citas", "Citas", "Ves, apuntas y anulas citas"), ("a-tareas", "Plane", "Ves tus tareas"), ("a-tiradas", "Tiradas", "La usas")]
+# What an agent can be given today, all of it: the program with its mark, and under it each thing with the words of its card and whether Bea gives it.
+# Each line is one yes. The button of a group gives what is written under it, and never what goes «aparte».
+DEJA = [("leer", "Leer", "Lo que lea puede quedar en el chat.", [
+            ("inicio", "Inicio", "a-inicio", [("Leer lo que te espera en Inicio y qué ha pasado con lo que te preparó", 1)]),
+            ("buscar", "Búsqueda", "a-buscar", [("Buscar en OikSys lo mismo que encuentras tú", 0)]),
+            ("citas", "Citas", "a-citas", [("Ver la fecha y hora de la próxima cita de un cliente", 1)]),
+            ("plane", "Plane", "a-tareas", [("Ver tus tareas abiertas con cliente, estado y fecha", 1)]),
+            ("slack", "Slack", "a-slack", [("Leer lo que se ha dicho en los últimos 7 días en un canal tuyo", 0)]),
+            ("buzon", "Buzón", "a-buzon", [("Leer en tu correo lo que te ha escrito alguien en los últimos 90 días", 0, "aparte")])]),
+        ("preparar", "Preparar cambios", "Lo revisas y lo apruebas tú, en Inicio.", [
+            ("citas", "Citas", "a-citas", [("Preparar una cita nueva con un cliente", 1), ("Preparar un cambio de día u hora de una cita", 1)]),
+            ("plane", "Plane", "a-tareas", [("Preparar una tarea nueva para otra persona", 0), ("Preparar tareas tuyas para darlas por terminadas", 1), ("Preparar tareas tuyas para pasarlas a otra persona", 0), ("Preparar copias de una pieza para otros clientes", 0)]),
+            ("buzon", "Buzón", "a-buzon", [("Preparar la respuesta a un correo", 0, "lee"), ("Preparar un correo nuevo a un contacto de un cliente, o a quien te haya escrito", 0)]),
+            ("telegram", "Telegram", "a-telegram", [("Preparar un mensaje de Telegram para alguien de la empresa", 0)]),
+            ("slack", "Slack", "a-slack", [("Preparar un mensaje tuyo en un canal", 0)])])]
+APPS = [("a-campanas", "Campañas", "Ves las piezas, subes versiones y las apruebas"), ("a-citas", "Citas", "Ves, apuntas y anulas citas"), ("a-tareas", "Plane", "Ves tus tareas"), ("a-tiradas", "Tiradas", "La usas"), ("a-buzon", "Buzón", "Tu correo, con lo que te prepara tu agente"), ("a-telegram", "Telegram", "Tus avisos, y mensajes a la empresa")]
 HOY = [("10:02", "Ha escrito la respuesta para Luis", "Espera tu sí", "index.html#c=pregunta", fc("luis", 52)), ("9:40", "Propone pasar una tarea al lunes", "Espera tu sí", "index.html#c=fotos", lg("a-tareas", 52)),
        ("9:38", "Ha leído lo que sabemos de Obrador Lumbre", "Dos veces hoy", "cliente.html", lg("l-lumbre", 52))]
 
@@ -22,6 +34,19 @@ def uno(x):
     return f'<a {ir} title="{x["n"]}" aria-label="{x["n"]}">{d}</a>'
 
 
+def linea(de, t, on, como=""):
+    """One yes. The first word is the same in most of them, so what tells them apart is what stands out."""
+    verbo, resto = t.split(" ", 1)
+    dice = "Se decide aparte, porque es tu correo." if como == "aparte" else ""
+    return f'<li><button class="sw" aria-pressed="{"true" if on else "false"}" data-deja="{t}" data-de="{de}"{f" data-{como}" if como else ""}><span>{verbo} <b>{resto}</b><small{"" if dice else " hidden"}>{dice}</small></span><i></i></button></li>'
+
+
+def grupo(g, n, nota, programas):
+    """Closed, it says how many are given and in which programs. Open, each program once, with its mark and what is of it."""
+    prs = "".join(f'<li class="pr" data-app="{n1}"><span title="{n1}">{lg(m, 44)}</span><ul aria-label="{n1}">{"".join(linea(i, *x) for x in ls)}</ul></li>' for i, n1, m, ls in programas)
+    return f'<details class="gr" id="{g}"><summary><h3>{n}</h3><span class="cu"></span><small class="en"></small>{ico("atras")}</summary><div class="cab"><p>{nota}</p><button class="btn o" data-todo></button></div><ul class="prs">{prs}</ul></details>'
+
+
 body = f'''<div class="mio"><aside class="id on-blue" aria-label="Tú">{pc.BRAND}<div class="in"><span class="cara">{fc("bea", 240)}</span><h1 class="big">Bea Soto</h1><p>Equipo</p>
 <div class="foto"><button class="btn g" data-pon data-say="Aquí eliges una foto de tu ordenador y la encuadras.">Cambiar la foto</button><button class="btn g" data-inis>Mejor, mis iniciales</button><small>Las ve el equipo. Un cliente, nunca.</small></div>
 <div class="modo" role="group" aria-label="Claro u oscuro"><button data-modo="light">{ico("sol")}Claro</button><button data-modo="dark"><i class="luna"></i>Oscuro</button></div>
@@ -31,8 +56,7 @@ body = f'''<div class="mio"><aside class="id on-blue" aria-label="Tú">{pc.BRAND
 <ul class="hoy">{"".join(f'<li><a href="{h}"><time>{t}</time>{p}<span><b>{a}</b><small>{b}</small></span></a></li>' for t, a, b, h, p in HOY)}</ul>
 <a class="todo" href="agentes.html#mio"><span><b>Todo lo que ha hecho</b><small>Qué clientes ha consultado, qué ha pedido cambiar y qué contestaste tú</small></span></a></div>
 <div class="sin" hidden><div class="sig">{ag(200)}</div><div><h2 class="big">No tienes ningún agente</h2><p class="lin">Es tu programa de inteligencia artificial, con tu cuenta. Lee lo que tú ves y te propone: decides tú.</p><div class="do"><button class="btn p" data-say="Aquí sale la línea que se pega en Claude Code.">Conectar Claude Code</button><button class="btn o" data-say="Aquí sale la dirección que se pega en ChatGPT.">Conectar ChatGPT</button></div></div></div></section>
-<section class="sec deja"><h2 class="h2">Lo que le dejas</h2><ul>{"".join(f'<li><button class="sw" aria-pressed="{"true" if on else "false"}" data-deja="{t}" data-de="{p}"><span><b>{t}</b><small>{s}</small></span><i></i></button></li>' for t, s, on, p in DEJA)}</ul>
-<p class="lin nunca"><b>Nunca</b> aprueba, envía ni borra. Y nunca ve más que tú.</p>
+<section class="sec deja" id="deja"><header><h2 class="h2">Lo que le dejas</h2><p><b>Nunca</b> aprueba, envía ni borra. Y nunca ve más que tú.</p></header><div class="grs">{"".join(grupo(*g) for g in DEJA)}</div>
 <div class="corta"><p>Si lo cortas, deja de entrar al momento. Para volver tendrás que conectarlo otra vez.</p><div class="do"><button class="btn o" data-corta>Cortar mi agente</button></div></div></section></main>
 <aside class="know puedo" aria-label="Lo que puedes abrir">{ad.me("bea")}<div class="sc"><h2 class="h2">Ves los {len(K.todos())} clientes</h2><div class="cinco">{"".join(map(uno, K.todos()))}</div>
 <h2 class="h2 dos2">Y abres</h2><ul class="abro">{"".join(f'<li><a href="#" data-say="Aquí se abre {n}.">{lg(i, 56)}<span><b>{n}</b><small>{t}</small></span></a></li>' for i, n, t in APPS)}<li><a href="#" data-say="Aquí se abre Slack.">{lg("a-slack", 56)}<span><b>Slack</b><small>Quién entra se decide allí</small></span></a></li></ul>

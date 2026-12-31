@@ -111,6 +111,7 @@ LAYERS = f'''<dialog class="vis" aria-label="La pieza, en grande"><div class="tb
 <div class="toast" popover="manual" role="status"></div>'''
 
 APPS = [("tareas", "Plane", "Las tareas"), ("campanas", "Campañas", "Las piezas"), ("citas", "Citas", "Dos hoy"), ("slack", "Slack", "Los mensajes"), ("tiradas", "Tiradas", "La hizo Luis")]
+MAS = [("buzon", "Buzón", "Tu correo"), ("telegram", "Telegram", "Tus avisos")]  # only the search finds them: Inicio stays as it was accepted
 
 
 def data():
@@ -127,7 +128,7 @@ def data():
     cosas += [[c["nombre"], "Cliente. " + c["que_es"], c["logo"], "", ""] for k, c in C.items() if k != "lumbre" and c["logo"]]
     cosas += [[p["nombre"], f'{C[p["cliente"]]["nombre"]}. {pz[p["id"]]["para"]}', p["versiones"][-1]["arte"], "#" + p["id"], "pieza campanas"] for p in M.PIEZAS if p["id"] != "cartel-reyes"]
     cosas += [[s["titulo"] + ". " + s["texto"], "Lo que sabemos de Obrador Lumbre", "l-lumbre", f"cliente.html#s={n}", ""] for n, s in enumerate(M.SABEMOS["lumbre"]) if n >= 3]
-    cosas += [[x["nombre"], x["puesto"], x["cara"], "", ""] for x in M.PERSONAS.values()] + [[n, "Aplicación. " + s, "a-" + i, "", ""] for i, n, s in APPS]
+    cosas += [[x["nombre"], x["puesto"], x["cara"], "", ""] for x in M.PERSONAS.values()] + [[n, "Aplicación. " + s, "a-" + i, "", ""] for i, n, s in APPS + MAS]
     lum = [p["id"] for p in M.PIEZAS if p["cliente"] == "lumbre"]
     return json.dumps({"per": {k: dict(x, ini=ini(x["nombre"])) for k, x in M.PERSONAS.items()}, "cl": {k: {"nombre": c["nombre"], "logo": c["logo"]} for k, c in C.items() if c["logo"]}, "pz": pz, "orden": lum, "cosas": cosas}, ensure_ascii=False).replace(" €", "\u00a0€")
 

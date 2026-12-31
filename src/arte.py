@@ -153,6 +153,10 @@ app("tareas", "#5b45d6", f'<g {W}><path d="M11 17l3 3 5-6M11 31l3 3 5-6M25 17h12
 # las de OikSys llevan el color de OikSys (azul, o cian en oscuro); las de fuera, el suyo
 app("campanas", "var(--ng)", '<rect x="10" y="12" width="28" height="24" rx="2" fill="var(--nf)"/><circle cx="18" cy="20" r="3" fill="var(--nt)"/><path d="M12 34l9-9 5 5 5-6 6 7v3z" fill="var(--ng)"/>')
 app("citas", "var(--ng)", '<rect x="10" y="11" width="28" height="27" rx="2" fill="var(--nf)"/><rect x="10" y="11" width="28" height="7" fill="var(--nt)"/><text class="ps" x="24" y="33.500" font-size="15" text-anchor="middle" fill="var(--ng)">30</text>')
+app("buzon", "var(--ng)", '<rect x="9" y="13" width="30" height="22" rx="2" fill="var(--nf)"/><path d="M9 15a2 2 0 0 1 2-2h26a2 2 0 0 1 2 2L24 26z" fill="var(--nt)"/>')
+app("inicio", "var(--ng)", '<path d="M12 22h24v15H12z" fill="var(--nf)"/><path d="M24 9l16 14H8z" fill="var(--nt)"/><path d="M20.500 28h7v9h-7z" fill="var(--ng)"/>')
+app("buscar", "var(--ng)", '<path d="M27.500 27.500l9 9" stroke="var(--nt)" stroke-width="5" stroke-linecap="round"/><circle cx="21" cy="21" r="9" fill="none" stroke="var(--nf)" stroke-width="4"/>')
+app("telegram", "#2a86c8", '<path d="M8.500 23.500L39 11.500 33.500 37l-9-6.500-5 5-1.500-9z" fill="#fff"/><path d="M18 26.500L33.500 17l-9 13.500" fill="#2a86c8"/>')
 app("anuncios", "#e8710a", '<path d="M11 21h6l15-8v22l-15-8h-6z" fill="#fff"/><path d="M17 28l3 9h5l-3-8z" fill="#ffd9b3"/><path d="M36 19c2.500 3 2.500 7 0 10" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>')
 app("webs", "#0b84b8", '<rect x="9" y="12" width="30" height="24" rx="2" fill="#fff"/><rect x="9" y="12" width="30" height="6" fill="#a5dcf3"/><path d="M14 24h12M14 29h8" stroke="#0b84b8" stroke-width="2.500"/><rect x="29" y="23" width="6" height="9" fill="#ffd34d"/>')
 app("slack", "#5c2a66", '<path d="M20 12l-3 24M32 12l-3 24M12.500 19.500h24M11.500 28.500h24" stroke="#fff" stroke-width="3.500" stroke-linecap="round" fill="none"/>')
