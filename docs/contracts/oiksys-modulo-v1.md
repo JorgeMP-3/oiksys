@@ -218,6 +218,10 @@ The standalone server reserves the page path `/source/` for the release archive.
   `/data` directory. Put the application's own database there. Each application implements its declared retention.
   The container has 256 MiB of memory, half a CPU and at most 64 processes or threads. The default installation
   shares disk space with PostgreSQL without a per-application quota.
+- **Told to end, it finishes what it has in hand and ends** ([`ending.mjs`](../../deploy/server/ending.mjs), which the installer loads
+  before it, so a package needs nothing for it). It gets no more requests, the ones under way are answered, and the process ends when
+  nothing holds it. A timer that repeats does: write `setInterval(…).unref()`, or every closing waits for it. After ten seconds it is
+  stopped wherever it is, so save in one transaction and answer after it. Its way out ends after it.
 - `TZ` is the time zone of the company (`installation.timeZone`): today, on the server, is its day.
 - `OIKSYS_APPLICATION` is the audience and `OIKSYS_ORIGIN` the issuer. Verify the
   [signed pass](oiksys-identity-v1.md#the-pass) with the public JWK in `/run/identity.jwk`.

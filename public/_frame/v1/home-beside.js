@@ -20,8 +20,6 @@ const WIDE = 1.2;
 /** A program of outside is said by its address, and not by words. */
 const isAddress = (line) => /^[^\s]+\.[^\s]+$/.test(line);
 /** What an application is for, in the first words of its own line. */
-/** A program of outside is said by its address, and not by words. */
-const isAddress = (line) => /^[^\s]+\.[^\s]+$/.test(line);
 const briefly = (about) => /^[^,.;:(]*/.exec(about ?? "")[0].trim();
 /** The logo of a client, or its first letter. Its name goes beside it, in words. */
 export const clientMark = ({ name, logo }) => html`<span class="ok-client-mark" title=${name} aria-hidden="true">${logo ? html`<img src=${logo.src} width=${logo.width} height=${logo.height} alt="" data-on=${logo.on} decoding="async" @error=${(event) => event.target.remove()}>` : [...name][0].toUpperCase()}</span>`;
