@@ -45,6 +45,12 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       await field.press("Tab");
       await warned.waitFor({ state: "detached" });
       const send = button("Enviar mensaje");
+      // Something else of it is another when they say yes: nothing leaves, and their words are still in the box.
+      mine.verified = true;
+      await send.click();
+      await panel.getByText(/^Algo ha cambiado desde que lo abriste/).waitFor();
+      assert.deepEqual([await field.inputValue(), said().length], ["El cartel está mañana a las 10", before]);
+      await field.press("Tab");
       assert.ok((await send.boundingBox()).height >= 44);
       assert.ok(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth));
       await send.press("Enter");

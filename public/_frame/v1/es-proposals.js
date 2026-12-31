@@ -173,6 +173,7 @@ export default catalogue({
     cannot_receive: "Esa persona ya no puede recibirla.", already_copied: "Esta pieza ya se copió aquí después de prepararlo, y no se ha copiado otra vez.", changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,
   },
   discard: "Descartar", understood: "Entendido", busy: "Un momento…",
+  moved: "Algo ha cambiado mientras escribías. Tu texto sigue como lo dejaste: mira a quién va antes de enviarlo.",
   problems: {
     reply: "Escribe la respuesta en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
     message: "Escribe el mensaje en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
