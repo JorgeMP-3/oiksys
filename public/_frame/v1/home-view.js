@@ -7,7 +7,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import I from "./es-home.js";
 import { asking } from "./admins-model.js";
-import { activeIn, countOf, flat, addressOf, notedBy, pageOf } from "./home-model.js";
+import { activeIn, countOf, flat, addressOf, listed, notedBy, pageOf } from "./home-model.js";
 import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
@@ -26,6 +26,8 @@ const SOURCE_ICON = { tasks: "task", reception: "chat", ads: "ads", offers: "sig
 const FEW = 5;
 // After a decision the buttons do nothing for a moment: the second of two quick presses is not for what has come under it.
 const CALM = 600;
+// How much of a row has to be in sight to have been read.
+const SEEN = 0.75;
 // How many logos are where another row has its picture.
 const MARKS = 4;
 const names = (people) => people.map((person) => person.name).join(", ");
@@ -36,10 +38,10 @@ const nameOf = (row) => row.shows?.name || row.title;
 /**
  * @param {Element} place
  * @param {{ home: object, data: object, read: (url: string) => Promise<any>, notes?: { id: string, href?: string, what?: string, close?: () => void }[], panels?: Record<string, { panel: (row: object) => unknown, follow: () => void, whole?: boolean }>,
- *   decisions: ReturnType<typeof import("./decisions.js").createDecisions>, later: ReturnType<typeof import("./later.js").createLater>, open: (series: object[], key: string) => unknown }} o
+ *   decisions: ReturnType<typeof import("./decisions.js").createDecisions>, later: ReturnType<typeof import("./later.js").createLater>, told: ReturnType<typeof import("./withdrawn.js").createTold>, open: (series: object[], key: string) => unknown }} o
  *   panels: the sources whose rows have a panel of their own, on a sheet beside the name or, with `whole`, in all the place of the lead; `open`: a piece in large
  */
-export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, open, people = null }) {
+export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, told, open, people = null }) {
   const left = settling(place), at = heights(isStacked);
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
   const ofPlane = ({ id }) => ["connect_plane", "connect_ask"].includes(id), unlinked = notes.some(ofPlane);
@@ -82,8 +84,12 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const dayOf = (row) => (row.due ? forDay(row.due, row.today) : ""), isPast = (row) => home.lists().past.some((one) => one.key === row.key);
   /** Whose an appointment is, when it is not of whoever looks. */
   const noted = (row) => { const name = notedBy(row, data.person)?.name; return name ? I.noted(I.given(name)) : ""; };
+  /** Who withdrew what waited for them, and at what time of today, where the company is. */
+  const clock = new Intl.DateTimeFormat("es-ES", { timeZone: data.time_zone, hour: "numeric", minute: "2-digit" }), isGone = (row) => row.kind === "withdrawn";
+  const withdrew = (row, name) => I.withdrew(name, clock.format(new Date(row.at)));
   /** The line under its name: who is waiting and for when, or what is known of it. */
   function lineOf(row) {
+    if (isGone(row)) return withdrew(row, row.shows.person?.name && I.given(row.shows.person.name));
     const { person, asks, hour, back } = row.shows ?? {}, day = dayOf(row), days = row.due ? daysTo(row) : 0, late = row.urgency === "late", app = row.out ? T.home.sources.notifications : "";
     if (hour && day) return [(isPast(row) ? I.wasAt : I.at)(I.for(namedDay(row.due, row.today) || day), hour), noted(row)].filter(Boolean).join(" · ");
     // What has to be changed, and not only that something has.
@@ -104,7 +110,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (whose.length > 1) return html`<span class="ok-turn-see is-many">${whose.slice(0, whose.length > MARKS ? MARKS - 1 : MARKS).map(mark)}${whose.length > MARKS ? html`<span class="ok-client-mark">+${whose.length - MARKS + 1}</span>` : nothing}</span>`;
     if (picture) return html`<span class="ok-turn-see">${shot({ ...picture, alt: "" })}${person?.name ? face(person, "s") : nothing}</span>`;
     if (row.proposal || row.prepared) return html`<span class="ok-turn-see">${agentFace(data.person, "l")}</span>`;
-    if (row.due) return html`<span class="ok-turn-see">${leaf(row)}</span>`;
+    if (row.due && !isGone(row)) return html`<span class="ok-turn-see">${leaf(row)}</span>`;
     return html`<span class="ok-turn-see">${person?.name ? face(person, "l") : row.face || row.author || row.sender ? signOf(row) : iconOf(row)}</span>`;
   }
   // Two clients with the same name are told apart by the end of their reference. What comes with only that name is of neither.
@@ -162,7 +168,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     // What nobody has confirmed is never many: the rest comes when somebody asks for it.
     const pending = mine ? all.filter((row) => row.source === "unconfirmed") : [];
     ui.pending ||= pending.slice(FEW).some((row) => row.key === front);
-    const hidden = new Set(ui.pending || pending.length <= FEW + 1 ? [] : pending.slice(FEW).map((row) => row.key)), shown = all.filter((row) => !hidden.has(row.key)), rest = hidden.size + (mine ? far : 0);
+    const hidden = new Set(ui.pending || pending.length <= FEW + 1 ? [] : pending.slice(FEW).map((row) => row.key)), shown = listed(lists, view).filter((row) => !hidden.has(row.key)), rest = hidden.size + (mine ? far : 0);
     const rows = (items, isLater) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, front, isLater))}</ul>`;
     const held = late ? html`<p class="ok-own-note is-late" data-foot role="status"><span ?data-late=${home.overdue() > 0}>${t.held[view](late, home.overdue(), home.urgent())}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
     // What this person can put right about their own account: one line above the list, with where it is done.
@@ -180,16 +186,16 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       ${heading}${own}
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), parts.length && t.partial(named(parts)), apps.length && t.incomplete(named(apps))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing}
       ${mine && above.length ? html`<p class="ok-own-note" role="status"><span>${above.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(above.map(({ id }) => t.moreNames[id]))) : t.moreIn[above[0].id][0]}</span>${above.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
-      ${none ? nothing : rows(shown)}
+      ${shown.length ? rows(shown) : nothing}
       ${hidden.size ? html`<button class="ok-older" type="button" @click=${() => { set({ pending: true }); focusRow(pending[FEW].key, true); }}>${t.unconfirmed.more} <span>${t.unconfirmed.left(rest)}</span></button>` : rest ? html`<p class="ok-list-note">${t.unconfirmed.rest(rest)}</p>` : nothing}
-      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked || away.length || (mine && (lists.coming.length || lists.past.length)) ? nothing : empty(mine ? ["", (home.lacking().length ? t.unseen(named(home.lacking())) : t.empty.mine)[1]] : t.empty[view])}${mine ? start() : nothing}`}
+      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked || away.length || (shown.length && !home.lacking().length) || (mine && (lists.coming.length || lists.past.length)) ? nothing : empty(mine ? ["", (home.lacking().length ? t.unseen(named(home.lacking())) : t.empty.mine)[1]] : t.empty[view])}${mine ? start() : nothing}`}
       ${mine && lists.past.length ? html`<h3 class="ok-turns-later">${I.pastName}</h3>${rows(lists.past)}` : nothing}
       ${away.length ? html`<h3 class="ok-turns-later">${I.laterName}</h3>${rows(away, true)}` : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? html`<section aria-labelledby="ok-g-seen"><h3 class="ok-turns-later" id="ok-g-seen">${t.seen}</h3>${rows(lists.seen)}</section>` : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
       ${mine ? sources.map(([id, source]) => (!source.next ? nothing : source.failed ? listProblem(t.olderDown, () => home.load(id, true)) : html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older(source.beyond)}</button>`)) : nothing}
       ${view === "arrived" ? sources.map(([, { all: link, beyond }]) => (link ? html`<a class="ok-older" href=${link} target="_blank" rel="noopener">${t.allInPlane(beyond)}</a>` : nothing)) : nothing}
       ${held}
-      ${all.length > 1 && !late ? html`<p class="ok-turns-foot">${key("↑")}${key("↓")}<span>${I.walk}</span></p>` : nothing}
+      ${shown.length > 1 && !late ? html`<p class="ok-turns-foot">${key("↑")}${key("↓")}<span>${I.walk}</span></p>` : nothing}
     </section>`;
   }
 
@@ -227,6 +233,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   /** Who has said what, as a person would tell it. */
   function talk(row) {
     const { person, asks, since, before, back } = row.shows ?? {}, me = data.person ?? {}, out = [];
+    if (isGone(row)) out.push(line(face(person, "l"), withdrew(row, person?.name), ""));
     if (before) out.push(line(face(before.person ?? null, "l"), html`<q>${before.text}</q>`, before.person?.id === me.id ? I.yourWords(agoMoment(before.at)) : I.theirWords(before.person?.name, agoMoment(before.at))));
     if (back) out.push(line(face(person, "l"), html`<q>${back}</q>`, [I.asks(person?.name ?? "", asks), agoMoment(since)].filter(Boolean).join(" · ")));
     else if (person?.name && asks) out.push(line(face(person, "l"), I.asks(person.name, asks), since ? I.since(agoMoment(since)) : ""));
@@ -261,6 +268,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
         ${was ? html`<img class="is-old" src=${was.small} width=${was.width} height=${was.height} alt="" decoding="async">` : nothing}${keyed(picture.src, html`<img class="is-first" src=${picture.small} width=${picture.width} height=${picture.height} alt=""><img class="is-new" src=${picture.src} width=${picture.width} height=${picture.height} alt=${picture.alt} decoding="async">`)}</a>`;
     }
     if (own) return html`<div class="ok-lead-paper">${own(row, home.state().view)}</div>`;
+    if (isGone(row)) return html`<div class="ok-lead-sign">${iconOf(row)}</div>`;
     const { any, all } = known(row);
     return any && !(row.due && !row.body && !row.ads?.length) ? html`<div class="ok-lead-paper"><div class="ok-panel">${all}</div></div>` : row.due ? day(row) : html`<div class="ok-lead-sign">${iconOf(row)}</div>`;
   }
@@ -282,7 +290,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       if (has("openPlane") && row.href) out.push(out.length ? linkButton({ label: a.openPlane, href: row.href, out: true }) : mainLink(a.openPlane, row.href, true));
       if (has("open") && row.href && !picture) out.push(out.length ? linkButton({ label: a.open, href: row.href }) : mainLink(a.open, row.href));
     }
-    if (row.kind !== "notice") {
+    if (row.kind !== "notice" && !isGone(row)) {
       const one = whenLater(row);
       if (one !== nothing) out.push(one);
     }
@@ -291,7 +299,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   function lead(row) {
     // One that has the whole place draws it up to its edges, with its own name and its own buttons, and is given what only is known here.
     if (panels[row.source]?.whole) return html`<div class="ok-lead is-whole">${panels[row.source].panel(row, home.state().view, { logoOf, later: row.kind === "notice" ? nothing : whenLater(row) })}</div>`;
-    const state = home.state(), problem = state.problems.get(row.key), page = pageOfClient(row.client), { hour } = row.shows ?? {}, day_ = row.due ? (hour ? I.at(namedDay(row.due, row.today) || dayOf(row), hour).replace(/^, /, "") : dayOf(row)) : "", name = nameOf(row), said = I.lead(name, row.kind === "notice" ? "" : day_);
+    const state = home.state(), problem = state.problems.get(row.key), page = pageOfClient(row.client), { hour } = row.shows ?? {}, day_ = row.due ? (hour ? I.at(namedDay(row.due, row.today) || dayOf(row), hour).replace(/^, /, "") : dayOf(row)) : "", name = nameOf(row), said = I.lead(name, row.kind === "notice" || isGone(row) ? "" : day_);
     const kicker = row.client?.name && !row.proposed ? html`${mark(row.client)}${page ? html`<a href=${page}>${row.client.name}</a>` : html`<span>${row.client.name}</span>`}${refOf(row.client)}` : html`<span class="ok-lead-kind">${iconOf(row)}${labelOf(row)}</span>`;
     return html`<article class="ok-lead" data-long=${said.length > 90 ? "very" : said.length > 42 ? "" : nothing} data-kind=${row.shows?.picture ? "picture" : panels[row.source] ? "panel" : "day"} aria-labelledby="ok-lead-title">
       <div class="ok-lead-say">
@@ -341,6 +349,11 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const row = home.row(home.front());
     if (row && !home.state().open && panels[row.source] && !isStacked() && event.target.closest(".ok-panel button")) home.go({ view: home.state().view, open: row.key }, { replace: true });
   } };
+  // What was withdrawn is told once: which of its rows are in sight, or open.
+  const eye = new IntersectionObserver((some) => { for (const { target, intersectionRatio } of some) told.sight(target.dataset.key, intersectionRatio >= SEEN); }, { threshold: SEEN });
+  function tell(lists, open) {
+    for (const { key } of lists.withdrawn) { const row = place.querySelector(`.ok-turns [data-key="${CSS.escape(key)}"]`); if (row) eye.observe(row); if (key === open) told.opened(key); }
+  }
   // What comes by itself is not drawn under a finger.
   const draw = unmoved(place, () => {
     const state = home.state(), { view, focus } = state, lists = home.lists(), front = home.front(), row = home.row(front);
@@ -353,7 +366,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       ${/* What became of what they had in front is said in the same place, always in sight: the list may be scrolled far from its top. */ doneLine(last())}
     </div>`, place);
     // What is missing is said over the rows, and it comes and goes by itself.
-    const rows = flat(lists, view).length, lacking = home.lacks().again.join(" ");
+    const rows = listed(lists, view).length, lacking = home.lacks().again.join(" ");
     // Another view is another list: nothing comes up under the finger there.
     if (view !== seen.view) left(false); else if (rows < seen.rows || state.came !== seen.came || lacking !== seen.lacking) left();
     Object.assign(seen, { rows, view, came: state.came, lacking });
@@ -363,6 +376,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (focus !== seen.focus && focus && (!state.open || !isStacked()) && (document.activeElement === document.body || !document.activeElement?.closest("dialog"))) focusRow(focus.key, true);
     if (front !== seen.front && front && !isStacked()) place.querySelector(`[data-key="${CSS.escape(front)}"]`)?.scrollIntoView({ block: "nearest" });
     Object.assign(seen, { open, focus, front });
+    tell(lists, open);
     for (const own of Object.values(panels)) own.follow();
     around.follow();
     // Their clients, once the rows are in sight. That nothing sends rows may be known later, with a slow source.

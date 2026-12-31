@@ -83,6 +83,18 @@ export function recentOf(body, { id: app, label, home, href }) {
 }
 
 /**
+ * What waited for this person and somebody withdrew («What was withdrawn today»): which one it was, where it was in the list, and
+ * who withdrew it and when. One that is not right is left out, and so is one that waits again.
+ * @param {Set<string>} waiting  the ones that wait
+ */
+export function withdrawnOf(body, waiting) {
+  const seen = new Set(waiting), text = (value) => (typeof value === "string" ? value.trim() : "");
+  const right = (item) => typeof item?.id === "string" && item.id.trim() && !seen.has(item.id) && line(item.title, LONG.title) && instant(item.at) && seen.add(item.id);
+  return (Array.isArray(body.withdrawn) ? body.withdrawn : []).filter(right).slice(0, RECENT).map((item) => ({ id: item.id, title: line(item.title, LONG.title), at: item.at, due: DAY.test(item.due ?? "") && displayDate(item.due) ? item.due : null,
+    client: text(item.client?.id) ? { id: text(item.client.id), name: line(item.client.name, LONG.title) } : null, shows: { person: personOf(item.person), since: instant(item.since) } }));
+}
+
+/**
  * The pieces of a client, in the block of an application: what each one shows and how it is. One that is not right is left out,
  * and the rest stay.
  * @param {{ endpoint: string, href: string }} block

@@ -4,6 +4,7 @@ import { about, agentRows, applicationRows, clientRows, incomingReader, notifica
 import { namePeople } from "./application-work.js";
 import { parseAgentNotices } from "../../agent-notices.js";
 import { answersRead, readRequests } from "./requests.js";
+import { toldOf } from "./withdrawn.js";
 import { changesSeen, readChanges } from "./context-changes.js";
 import { readUnconfirmed } from "./context-unconfirmed.js";
 import { handedRows } from "./handed-in-home.js";
@@ -49,7 +50,9 @@ export function homeReads({ data, read, pages, held }) {
       }
     }
     await people;
-    return rows;
+    // What was withdrawn is told once.
+    const told = toldOf(data.person?.id ?? "");
+    return Object.assign(rows.filter((one) => one.kind !== "withdrawn" || !told.has(one.key)), about(rows));
   };
   return { sources: Object.fromEntries((data.sources ?? []).filter((id) => Object.hasOwn(READS, id)).map((id) => [id, READS[id]])) };
 }

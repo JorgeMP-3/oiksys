@@ -611,7 +611,7 @@ Then, in this order:
 What nobody can promise from here: a key of IMAP opens the whole mailbox. OikSys limits how it is used. Turning off submission leaves reading connected. Taken away here, the key still works in the mail until it is deleted there.
 
 The keys are in `/var/lib/oiksys-keys/mail`, outside the installation, and **no copy has them**: after restoring on another server everybody connects again.
-A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail` comes first.
+A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail --keep-data` comes first.
 Google and Microsoft accounts that no longer take a key by IMAP cannot be connected yet. [The contract](contracts/oiksys-mail-v1.md) says the rest.
 
 ### A program with an MCP of its own
@@ -641,7 +641,7 @@ Then, in this order:
 5. Each person connects their account in the same page, and allows their agent in **Mi perfil → Tu agente**.
 
 The keys and the registration are in `/var/lib/oiksys-keys/<name>`, outside the installation, and **no copy has them**: after restoring on another server, OikSys is registered again and everybody connects again.
-A release from before this does not open with one installed: `remove-app` comes first.
+A release from before this does not open with one installed: `remove-app` with its name and `--keep-data` comes first.
 
 ### Telegram, notices and messages by a bot of the company
 
@@ -665,7 +665,7 @@ both are others, with `--private-outside` and one line in `private-outside/teleg
 
 **Turning it off** in «Programas para agentes» stops the messages, and the notices go by mail meanwhile. The links stay.
 The key and the links are in `/var/lib/oiksys-keys/telegram`, outside the installation, and **no copy has them**: after restoring on another server the key is pasted again, everybody links theirs again, and until then their notices go by mail.
-A release from before this does not open with it installed: `remove-app telegram` comes first. The bot goes on in Telegram until it is deleted in @BotFather. **It has been tested with an invented Telegram, and never with the real one.** [The contract](contracts/oiksys-telegram-v1.md) says the rest.
+A release from before this does not open with it installed: `sudo deploy/server/oiksys remove-app telegram --keep-data` comes first. It erases the key of the bot and every link here, and the notices go by mail. The bot goes on in Telegram until it is deleted in @BotFather. **It has been tested with an invented Telegram, and never with the real one.** [The contract](contracts/oiksys-telegram-v1.md) says the rest.
 
 ### Campañas, what somebody has to approve
 
@@ -697,7 +697,7 @@ Opening it in Campañas stops the notice for that version. Its picture in a list
 
 **A piece uploaded by mistake can be withdrawn** by whoever uploaded it, in Campañas, while nobody has approved it and every version of it is theirs. Nobody else can, not even an
 administrator. It leaves Campañas, Inicio, the page of the client, the search and the work email for everybody at once, and **its pictures are deleted, with no way back** once the six seconds of
-«Deshacer» have gone by. What it was stays for 730 days, without its pictures: its client, its name, its day, the names of its files, what was said of it, who withdrew it and when. No page shows
+«Deshacer» have gone by. Whoever was going to approve it reads in Inicio, once and only that day, its name, who withdrew it and at what time. What it was stays for 730 days, without its pictures: its client, its name, its day, the names of its files, what was said of it, who withdrew it and when. No other page shows
 it, and root reads it on the server. The backups that were already made still have the pictures:
 
 ```sh

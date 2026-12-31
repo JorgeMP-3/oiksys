@@ -253,6 +253,26 @@ If nothing was asked for in the last version that was decided, there is none: wh
   left. A portal of before does not read it: the application never puts it in `items`.
 - A piece that waits again, because another version has come, is in `items` and not here.
 
+##### What was withdrawn today
+
+`withdrawn`, beside `items`, is what waited for this person and whoever uploaded it took back **today, where the company is**. Without it, the row
+goes from their Inicio and nobody says a word:
+
+```json
+{ "schema_version": "oiksys-work.v1", "items": [],
+  "withdrawn": [{ "id": "…", "title": "Cartel de rebajas", "client": { "id": "cl_…" }, "due": "2027-01-07", "since": "2026-12-31T07:40:00.000Z", "person": { "id": "<uuid>" }, "at": "2026-12-31T08:12:00.000Z" }] }
+```
+
+- `id`, `title` and `at`, the instant when it was withdrawn, are asked for. `person` is who withdrew it. `client`, `due` and `since` are the ones that it had as an item, and
+  Inicio puts it in the place that they give.
+- **Only for whoever was going to decide on it:** its last version waited for an answer, and this person reads that client and decides on what is of it **now**. Never for whoever withdrew
+  it, nor when that version had an answer already.
+- The last one goes first, and there are 20 at most. One that is not right is left out, and so is one that is in `items` too.
+- **It is apart because nobody has to do anything with it.** It is not counted, it never leads by itself, there is nothing to answer or to open in the application, the search does not find it, and it does not keep
+  Inicio from saying that nothing is left. There is no mail and no notice of it. A portal of before does not read it, and with an application of before nothing is said.
+- **It is told once.** Inicio says «Nora lo retiró a las 9:12» under its name. When it has been open, or in sight for a second, that browser does not say it the next time that they come.
+  Nobody reads it when that day has ended.
+
 ##### The pieces of a client
 
 The block of `interfaz.cliente` can bring, beside `items`, the pieces of that client:
@@ -274,7 +294,7 @@ The block of `interfaz.cliente` can bring, beside `items`, the pieces of that cl
 [Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour and who noted it.
 
 **What is drawn today:** Inicio draws all of it: the item that leads and the list with their picture, their hour or their day, the hours of today, and what was
-done since yesterday. The page of a client draws its lead, its pieces with who did what came last, and what comes next. **What has an hour is something that takes place then,** as an appointment, and waits for nobody: it is in the day, and it is not counted. Once its hour is past, where the
+done since yesterday, and in its place what was withdrawn today. The page of a client draws its lead, its pieces with who did what came last, and what comes next. **What has an hour is something that takes place then,** as an appointment, and waits for nobody: it is in the day, and it is not counted. Once its hour is past, where the
 company is, it never leads and is not what comes next with that client: while the application goes on sending it, it is at the end of the list, under «Su hora ya ha pasado», where it
 can still be finished. A term has only its day (`due`), without `time`.
 
@@ -596,10 +616,10 @@ The page says the same as when a row is finished, and tells apart three ways of 
 [Campañas](../../deploy/campaigns) offers it. The buttons are in [the piece in large](oiksys-frame-v1.md#a-piece-in-large), beside its picture. An answer waits six seconds there too, and can be taken back with its words.
 
 **What was withdrawn is nowhere.** An application may let whoever uploaded something by mistake withdraw it. From that moment none of its answers has it: neither the rows of Inicio, nor
-[the record of a client](#4-clientes), nor what it finds for the search, nor the [work email](oiksys-work-notices-v1.md). It says so only to whoever was already deciding on it and may
-still see that client, with that `409`. In Campañas, only the person who uploaded the piece and all its versions withdraws it, and only while none has been approved. The withdrawal and
+[the record of a client](#4-clientes), nor what it finds for the search, nor the [work email](oiksys-work-notices-v1.md). It says so only to whoever was going to decide on it and may
+still see that client: with that `409` if they were already deciding, and otherwise with [one line, that day](#what-was-withdrawn-today). In Campañas, only the person who uploaded the piece and all its versions withdraws it, and only while none has been approved. The withdrawal and
 an approval are each one write: the first one stays, and the second reads what has happened. Its pictures are deleted in that same write. What is kept, as long as a piece,
-is which one it was, the names of its files, what was said of it, who withdrew it and when. No page shows it: root reads it on the server
+is which one it was, the names of its files, what was said of it, who withdrew it and when. Besides that line, no page shows it: root reads it on the server
 ([the guide](../install.md#campañas-what-somebody-has-to-approve)).
 
 *Proved:* (T) the two answers with the real Campañas and the state of Inicio; a newer version, one already decided, one withdrawn, the same press twice, whoever uploaded it and whoever loses the permission or the client meanwhile; an answer

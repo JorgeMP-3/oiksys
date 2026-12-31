@@ -12,7 +12,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { campaigns, MOST } from "../deploy/campaigns/server/application.mjs";
 import { cleanJpeg } from "../deploy/campaigns/server/jpeg.mjs";
-import { addDays, FOUND, HALF_WAY, localDay, pieces, Refused, SHOWN, WAITING } from "../deploy/campaigns/server/pieces.mjs";
+import { addDays, FOUND, HALF_WAY, localDay, pieces, RECENT, Refused, SHOWN, WAITING } from "../deploy/campaigns/server/pieces.mjs";
 import { applicationRows } from "../public/_frame/v1/home-model.js";
 import { createHome } from "../public/_frame/v1/home-state.js";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -78,7 +78,8 @@ const say = (app, n, key, decision = "approve", text) => app.decide({ id: id(1),
 
 test("the story: a version is uploaded, a change is asked for, another one comes and is approved, and it is known which is the good one", () => {
   let now = 1000;
-  const app = store({ now: () => ++now }), rows = (person, reads = all, can = both) => app.home({ reads, can, person }).items.map(({ answers, ...one }) => one);
+  // Each thing that is done has a moment of its own. Reading takes none.
+  const app = store({ now: () => ++now }), rows = (person, reads = all, can = both) => { const before = now, { items } = app.home({ reads, can, person }); now = before; return items.map(({ answers, ...one }) => one); };
   assert.deepEqual(first(app), { id: id(1), n: 1 });
   const seen = { id: id(1), title: "Cartel de Reyes", due: "2027-01-03", client: { id: "cl_bakery" }, picture: { src: "/api/campanas/v1/imagen?v=" + id(101), small: "/api/campanas/v1/miniatura?v=" + id(101), width: 30, height: 40, alt: "Cartel de Reyes, versión 1" } };
   assert.deepEqual([rows(uploader), rows(approver)], [[], [{ ...seen, context: "Por aprobar, versión 1", text: "Ábrela para ver la imagen y aprobarla, o para pedir un cambio.", person: { id: uploader }, asks: "espera tu visto bueno", since: "1970-01-01T00:00:01.003Z", revision: 1 }]]);
@@ -238,6 +239,30 @@ test("whoever uploaded a piece by mistake withdraws it, and it is seen nowhere: 
   // The record lasts as long as a piece does.
   now += 729 * 86400_000; app.forget(); assert.equal(count("withdrawn"), 1);
   now += 2 * 86400_000; app.forget(); assert.equal(count("withdrawn"), 0);
+});
+
+test("whoever was going to approve a piece is told that day that it was withdrawn, and nobody else", async (t) => {
+  let now = Date.parse("2026-12-29T07:40:00Z");
+  const app = pieces(new DatabaseSync(":memory:"), { retention: 730, now: () => now }), told = (person, o = { reads: all, can: both }) => app.home({ ...o, person }).withdrawn, names = (...how) => told(...how).map(({ title }) => title);
+  first(app); first(app, { id: id(2), picture: id(102), name: "Carta" }); first(app, { id: id(3), picture: id(103), name: "Coro", client: "cl_choir" }); first(app, { id: id(4), picture: id(104), name: "Tarjeta" });
+  // Of the first one she had asked for a change, and the new version waits for her. Of the second one she has asked for it, and it waits for nobody.
+  say(app, 1, 201, "changes", "Más grande"); waiting(app, 111); app.add({ id: id(1), after: 1, picture: id(111), file: "v2.psd" }, uploader); app.decide({ id: id(2), n: 1, key: id(202), decision: "changes", text: "Otra foto" }, approver);
+  assert.deepEqual(told(approver), []);
+  now = Date.parse("2026-12-29T08:12:00Z");
+  for (const [n, last] of [[1, 2], [2, 1], [3, 1]]) app.withdraw({ id: id(n), n: last }, uploader);
+  assert.deepEqual(told(approver, { reads: bakery, can: { edit: none, approve: bakery } }), [{ id: id(1), title: "Cartel de Reyes", due: "2027-01-03", client: { id: "cl_bakery" }, person: { id: uploader }, since: "2026-12-29T07:40:00.000Z", at: "2026-12-29T08:12:00.000Z" }]);
+  assert.deepEqual([names(approver), names(outsider)], [["Cartel de Reyes", "Coro"], ["Cartel de Reyes", "Coro"]], "everybody who may approve it, and the last one first");
+  // Not whoever withdrew it, nor who sees that client and does not decide there, nor who decides somewhere else, nor who has lost the client or the permission meanwhile.
+  const nobody = { uploader: [uploader], "only reads": [approver, { reads: all, can: { edit: all, approve: none } }], "without the client": [approver, { reads: none, can: both }], "of another client": [approver, { reads: new Set(["cl_other"]), can: { edit: none, approve: new Set(["cl_other"]) } }] };
+  for (const [who, how] of Object.entries(nobody)) assert.deepEqual(told(...how), [], who);
+  assert.deepEqual(names(approver, { reads: all, can: { edit: all, approve: bakery } }), ["Cartel de Reyes"], "of each client, what they decide there");
+  // Reading it changes nothing, and the day after nobody is told.
+  assert.deepEqual([names(approver).length, app.withdrawals().length], [2, 3]);
+  now += 20 * 3600_000;
+  assert.deepEqual([names(approver), app.withdrawals().length], [[], 3]);
+  // However many are withdrawn in one day, the last ones.
+  for (let n = 0; n < RECENT + 5; n++) { first(app, { id: id(500 + n), picture: id(600 + n), name: `Pieza ${n}` }); now += 1000; app.withdraw({ id: id(500 + n), n: 1 }, uploader); }
+  assert.deepEqual([names(approver).length, names(approver)[0]], [RECENT, `Pieza ${RECENT + 4}`]);
 });
 
 test("nobody else withdraws a piece, nor whoever uploaded it once it has been approved, or while it has something that they have not seen or is of somebody else", () => {
@@ -555,6 +580,11 @@ test("by its addresses, only whoever uploaded a piece withdraws it, and whoever 
   assert.ok(app.find(id(1)));
   assert.deepEqual(await withdraw(uploader), [200, undefined]);
   assert.deepEqual([(await call(approver, "inicio")).body.items, (await call(approver, "lista")).body.items, (await call(approver, "buscar?word=cartel")).body.found, (await call(approver, "cliente?client=cl_bakery")).body.work], [[], [], [], []]);
+  // In Inicio, one line for whoever was about to approve it, with what they may do at that moment.
+  const told = async (person) => { const { status, body: said } = await call(person, "inicio"); return status === 200 ? said.withdrawn.map(({ title, person: by }) => [title, by.id]) : status; }, { leer, aprobar } = may[approver];
+  assert.deepEqual([await told(approver), await told(uploader), await told(outsider)], [[["Cartel de Reyes", uploader]], [], []]);
+  may[approver].aprobar = []; assert.deepEqual(await told(approver), [], "they no longer decide there"); Object.assign(may[approver], { leer: ["cl_choir"], aprobar });
+  assert.deepEqual(await told(approver), [], "the client was taken from them meanwhile"); Object.assign(may[approver], { leer, aprobar });
   for (const path of ["pieza?item=" + id(1), "imagen?v=" + id(101), "miniatura?v=" + id(101)]) assert.equal((await call(uploader, path)).status, 404, path);
   const press = { id: id(1), key: id(201) };
   for (const [path, body] of [["decision", { ...press, n: 1, decision: "approve" }], ["inicio", { ...press, revision: 1, answer: "approve" }]]) { const { status, body: said } = await call(approver, path, body); assert.deepEqual([status, said.error.code], [409, "withdrawn"], path); }
