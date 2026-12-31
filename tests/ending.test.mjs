@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { readFile, writeFile } from "node:fs/promises";
 import { Agent, createServer, request } from "node:http";
+import { connect } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -13,6 +14,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 
 const LOADED = fileURLToPath(new URL("../deploy/server/diagnose.mjs", import.meta.url));
 
+const PICTURE = 6_000_000;
 /** Like Tareas: it writes outside, reads there again, notes it in a database of its own and only then answers. */
 const PROGRAM = `
 import { createServer } from "node:http";
@@ -26,7 +28,7 @@ const server = createServer(async (req, res) => {
   try {
     if (id) for (const step of ["write", "read"]) await (await fetch(outside + step + "/" + id)).text();
     if (id) db.prepare("INSERT INTO kept VALUES (?)").run(id);
-    res.end("kept");
+    res.end(id.startsWith("picture") ? Buffer.alloc(${PICTURE}, "p") : "kept");
   } catch { res.writeHead(502).end(); }
 }).listen(0, "127.0.0.1", () => process.send(server.address().port));
 process.send("started");
@@ -52,7 +54,7 @@ async function program(t, { holds = "", delay = 60 } = {}) {
     return Object.assign(new Promise((done) => sent.on("response", (res) => { res.resume(); res.on("end", () => done(res.statusCode)); }).on("error", ({ code }) => done(code)).end()), { sent }); };
   const kept = () => { const db = new DatabaseSync(file); try { assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok"); return new Set(db.prepare("SELECT id FROM kept").all().map(({ id }) => id)); } finally { db.close(); } };
   const end = async () => { const at = performance.now(), over = once(child, "exit"); child.kill("SIGTERM"); const [code, signal] = await over; return { code, signal, took: performance.now() - at }; };
-  return { child, ask, kept, end, seen };
+  return { child, port, ask, kept, end, seen };
 }
 
 test("with nothing left to do it ends at once, with connections kept open on both sides", async (t) => {
@@ -86,6 +88,27 @@ test("whoever asked has gone, and the change is finished all the same", async (t
   gone.sent.destroy();
   assert.equal((await end()).code, 0);
   assert.ok(seen.read.has("gone") && kept().has("gone"));
+});
+
+for (const connection of ["keep-alive", "close"]) test(`somebody slow gets the whole answer that was leaving, with «Connection: ${connection}»`, async (t) => {
+  const { port, end, kept } = await program(t), socket = connect(port, "127.0.0.1");
+  t.after(() => socket.destroy());
+  let got = 0, head = 0;
+  socket.on("data", (chunk) => { if (!head) got -= head = chunk.indexOf("\r\n\r\n") + 4; got += chunk.length; });
+  socket.write(`GET /picture HTTP/1.1\r\nHost: a\r\nConnection: ${connection}\r\n\r\n`);
+  await once(socket, "data");
+  // Nobody takes the rest for a while: some of it is still in the program, and some in the system.
+  socket.pause();
+  const over = end(), closed = once(socket, "close");
+  assert.equal(await Promise.race([over.then(() => "ended"), wait(800, "goes on")]), "goes on");
+  assert.ok(got < PICTURE / 2, `${got} bytes were enough for all of it to have left`);
+  socket.resume();
+  await closed;
+  assert.equal(got, PICTURE);
+  const { code, took } = await over;
+  assert.equal(code, 0);
+  assert.ok(took < 5000, `${took} ms`);
+  assert.ok(kept().has("picture"));
 });
 
 test("told before it listens, it ends too", async (t) => {
