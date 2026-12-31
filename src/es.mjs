@@ -41,6 +41,9 @@ export default {
   },
   // The search of the portal by the agent of a person (agent-search.mjs): its line in «Permitir», and its name among the programs.
   agentSearch: { purpose: "Buscar en OikSys lo mismo que encuentro yo", program: "Búsqueda", known: "Lo que sabemos" },
+  privatePages: { program: "Borradores", purpose: "Ver qué páginas tengo y crear, leer y cambiar mis borradores con datos inventados",
+    waiting: "Tu página está en cola. Ya he guardado los cambios.",
+    private: "Borrador privado.", invented: "Datos inventados.", as: "Probar como" },
   // Inicio, read by the agent of a person (agent-home.mjs). `became`: how it is called when it could not be read.
   // `leaves`: what it leaves there for its person alone (left-waiting.mjs).
   agentHome: { purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", leaves: "Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta", program: "Inicio", became: "qué ha pasado con lo que prepararon tus agentes" },

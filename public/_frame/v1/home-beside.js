@@ -7,7 +7,7 @@ import F from "./es-first-day.js";
 import PAGES from "./pages.js";
 import { worksOf } from "./application-work.js";
 import { clientPageOf, refsOf } from "./client-id.js";
-import { asksToRepair, flat, notedBy, ofDay } from "./home-model.js";
+import { asksToRepair, byClient, flat, notedBy, ofDay } from "./home-model.js";
 import { isCompany } from "./known-topics.js";
 import { shot, wall } from "./wall.js";
 import { vars } from "./set-vars.js";
@@ -31,7 +31,15 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
   // The latest work of each client: a picture, "none" when every application has said that there is none, or null while nobody knows.
   const works = new Map(), queue = [];
   let going = 0;
-  const everyRow = () => { const lists = home.lists(); return [...flat(lists, "mine"), ...lists.coming, ...home.later()]; };
+  // Use the directory's client matches, including a signal shared by several clients and an unambiguous name alone.
+  const everyRow = () => {
+    const lists = home.lists(), rows = new Map([...flat(lists, "mine"), ...lists.coming].map((row) => [row.key, row]));
+    const out = [];
+    for (const [id, items] of byClient(lists, clients() ?? [])) {
+      for (const { key, pending } of items) if (rows.has(key)) out.push({ ...rows.get(key), client: { id }, pending });
+    }
+    return out;
+  };
   /** What is already here is not asked for again: the piece that waits, or the one that was done last. */
   const seenOf = (id, rows) => rows.find((row) => row.client?.id === id && row.shows?.picture)?.shows.picture ?? home.recent().find((one) => one.client?.id === id && one.picture)?.picture ?? null;
   async function workOf(id) {

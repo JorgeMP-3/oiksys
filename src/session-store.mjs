@@ -148,6 +148,8 @@ export class SessionStore {
 
 // Check the local return path on both sides of sign-in. `_key/` is the page where the account of an application is connected.
 export function safeNext(value) {
+  // A private draft is the only return with a tilde. No inner file or query.
+  if (typeof value === "string" && /^\/m\/~draft-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\/$/.test(value)) return value;
   return typeof value === "string" && value.length <= 200 && /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+(?:\/|\/_key\/)?$/.test(value)
     && !/^\/shell\/?$/.test(value) ? value : null;
 }

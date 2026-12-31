@@ -32,8 +32,8 @@ const c = T.can, k = T.keys, g = T.agent, d = g.door, r = T.post;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const labelOf = (options, id) => options.find(([key]) => key === id)?.[1] ?? id;
 
-/** @param {Element} place  @param {{ profile: object, about: object, data: object, who: () => string, contact: () => object | null, role: string, source: Element | null }} o */
-export function mountProfile(place, { profile, about, data, who, contact, role, source, looksOf }) {
+/** @param {Element} place  @param {{ profile: object, about: object, data: object, people: object, who: () => string, contact: () => object | null, role: string, source: Element | null }} o */
+export function mountProfile(place, { profile, about, data, people, who, contact, role, source, looksOf }) {
   const seen = { open: null, focus: null, agent: false, held: false }, ui = { post: null, role: null, copied: false }, { go } = profile;
   const at = (open) => addressOf(location.search, open) || location.pathname, asked = (text) => text.replace("{who}", who());
   const retry = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
@@ -84,7 +84,7 @@ export function mountProfile(place, { profile, about, data, who, contact, role, 
       <div class="ok-my-account">
         ${prefs.map(one => html`<a href=${one.href}>${one.label}</a>`)}
         ${session?.login_propio && about.second ? html`<a href=${about.second}>${T.second.title}</a>` : nothing}
-        <button type="button" data-ok-logout>${account.out}</button>
+        <button type="button" data-ok-logout>${T.out}</button>
         ${source ? html`<a class="ok-profile-code" href=${source.getAttribute("href")} download>${account.code}</a>` : nothing}
       </div></aside>`;
   }
@@ -144,10 +144,12 @@ export function mountProfile(place, { profile, about, data, who, contact, role, 
         ${!desk && about.roles.length ? link("puestos", T.posts.title) : nothing}
         ${about.local ? nothing : link("plane", T.plane.title)}
         ${keys.kind === "off" ? nothing : link("claves", k.title)}</div>
-      <h2>${link("guardado", T.stored.title)}</h2>
+      <h2>${T.stored.title}</h2>
       <ul class="ok-profile-stored"><li>${T.account.saved}</li>
         ${session?.user?.is_guest === false ? html`<li>${data.person?.photo ? F.stored : F.none}</li>` : nothing}
-        <li>${T.account.mode}</li>${hasRecord(state) ? html`<li>${T.account.activity}</li>` : nothing}</ul>
+        <li>${T.account.mode}</li>${hasRecord(state) ? html`<li>${T.account.activity}</li>` : nothing}
+        ${state.profile.value ? html`<li>${link("guardado", T.stored.previous)}</li>` : nothing}</ul>
+      ${state.profile.kind === "down" ? problemLine(T.unreadLong, retry(profile.readProfile)) : nothing}
     </aside>`;
   }
   // Where the door is open, or the company has the guides to connect one.
@@ -234,12 +236,12 @@ export function mountProfile(place, { profile, about, data, who, contact, role, 
   }
 
   // A proposal opens where it can be read in full and approved. No second way to approve it.
-  const stopped = row => row.list?.disabled && (row.list.leaves ?? kindOf(row.list.operation).app);
+  const stopped = row => row.list?.disabled && d.program(row.list.operation.split(".")[0], row.list.leaves ?? kindOf(row.list.operation).app);
   function activity(row) {
     const off = stopped(row), time = html`<time datetime=${row.at} title=${longMoment(row.at)}>${shortMoment(row.at)}</time>`;
     const program = row.list?.operation.split(".")[0] ?? row.app?.id ?? row.source;
     const client = row.client && profile.state().clients.items?.find(one => one.id === row.client.id);
-    const mark = row.face ? face(row.face) : client && !row.list ? logo(client) : programSign(program, off || row.app?.name || row.label || row.title, row.icon);
+    const mark = row.face ? face(people.of(row.face)) : client && !row.list ? logo(client) : programSign(program, off || row.app?.name || row.label || row.title, row.icon);
     if (row.key) {
       const title = html`<span><b>${row.title}</b><small>${off ? d.notNow(off, untilOf(Date.parse(row.at) + 86400000)) : [row.context, d.yes].filter(Boolean).join(" · ")}</small></span>`;
       return off ? html`<li data-off>${time}${mark}${title}${button({ label: d.discard, disabled: !!pending, click: () => defer(d.discarding, async () => { await profile.discard(row); return null; }) })}</li>`
@@ -253,7 +255,7 @@ export function mountProfile(place, { profile, about, data, who, contact, role, 
   }
   function lead(state) {
     const { agents, pending: proposals, agentReads } = state, connected = agents.connected ?? [], [one] = connected, several = connected.length > 1;
-    const off = [...new Set([...connected.flatMap(agent => agent.reads?.map(read => read.disabled) ?? []), ...proposals.rows.map(stopped)].filter(Boolean))];
+    const off = [...new Set([...connected.flatMap(agent => agent.reads?.map(read => read.disabled && d.program(read.id?.split(".")[0], read.disabled)) ?? []), ...proposals.rows.map(stopped)].filter(Boolean))];
     const count = proposals.rows.length, rows = highlights(proposals, agentReads);
     const fresh = one && !several && one.reads?.length && !one.reads.some(choice => choice.allowed);
     const newAgent = agents.kind === "ready" && agents.may && !one;
@@ -316,10 +318,10 @@ export function mountProfile(place, { profile, about, data, who, contact, role, 
 
   function storedPart(state) {
     const s = T.stored, sign = "source";
-    if (state.profile.kind !== "ready") return panel({ sign, title: s.title }, state.profile.kind === "down" ? problemLine(T.unreadLong, retry(profile.readProfile)) : waits);
+    if (state.profile.kind !== "ready") return panel({ sign, title: s.previous }, state.profile.kind === "down" ? problemLine(T.unreadLong, retry(profile.readProfile)) : waits);
     const rows = chosen(state), forget = () => ask({ title: s.ask, text: s.text, body: (close) => askEnd(close, button({ label: s.remove, variant: "primary", click: () => { close(); ui.post = null; profile.forget(); } })) });
-    if (!state.profile.value) return panel({ sign, title: s.title }, quiet(s.none));
-    return panel({ sign, title: s.title, does: button({ label: s.remove, disabled: state.busy === "forget", click: forget }) }, html`${wrong(state, ["forget"], s)}<p class="ok-panel-text">${s.about}</p>${rows.length ? html`<dl class="ok-about">${rows.map((one) => html`<div><dt>${s.rows[one.id]}</dt><dd>${T.list(one.values)}</dd></div>`)}</dl>` : nothing}`);
+    if (!state.profile.value) return panel({ sign, title: s.previous }, quiet(s.none));
+    return panel({ sign, title: s.previous, does: button({ label: s.remove, disabled: state.busy === "forget", click: forget }) }, html`${wrong(state, ["forget"], s)}<p class="ok-panel-text">${s.about}</p>${rows.length ? html`<dl class="ok-about">${rows.map((one) => html`<div><dt>${s.rows[one.id]}</dt><dd>${T.list(one.values)}</dd></div>`)}</dl>` : nothing}`);
   }
 
   const parts = { puesto: postPart, permisos: canPart, plane: planePart, claves: keysPart, registro: recordPart, puestos: postsPart, guardado: storedPart };

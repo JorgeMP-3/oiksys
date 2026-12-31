@@ -124,7 +124,6 @@ let fresh = null;
 
 const top = band({ onBack: () => clients.open(null) });
 const backName = document.querySelector(".ok-band-back span");
-const current = document.querySelectorAll('.ok-topnav [aria-current="page"], .ok-bar [aria-current="page"]');
 const show = () => {
   const { list, chosen, registered } = clients.state(), one = clients.client();
   // A zero says that there is none: whoever registers them sees it when the registry says so.
@@ -136,8 +135,7 @@ const show = () => {
   top.open(chosen.kind !== "list");
   const office = isCompany(one?.name);
   if (backName) backName.textContent = office ? T.close : T.titles.clients;
-  for (const link of current) office ? link.removeAttribute("aria-current") : link.setAttribute("aria-current", "page");
-  document.title = office ? `${one.name} · OikSys` : one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
+  document.title = one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
 };
 clients.subscribe(show);
 // With the list read, a page that has been loaded again goes back to what was being written, without waiting for the rest.

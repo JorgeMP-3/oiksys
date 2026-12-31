@@ -71,6 +71,9 @@ A missing identifier leaves the read off.
 
 ## Consent
 
+Where the operator has opened [private page drafts](oiksys-private-pages-v1.md), each connection has a separate line here for them. It is the only permission to create, read or change the author’s private working copies.
+
+
 In Mi perfil → Tu agente the person can allow each read separately on each connection. The own connection list
 includes `reads` with `id`, `app` (program name as in `not_allowed`), `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
 declaration. It is public and grants no access. A stale page cannot allow a different declaration.
@@ -80,7 +83,7 @@ preserves the person's last choice, including a withdrawal made while it was off
 `PUT /api/bff/v1/agents/<id>/reads/<stamp>` and `DELETE` there take the person's session, Origin and CSRF.
 They return `{allowed}`. There is no address that allows several. The button beside «Leer», and the one beside «Preparar cambios», send one `PUT` for
 each line of that list that was not allowed on that screen, one after another, and each one is looked at as if it had been pressed alone: with one refused, the
-others stay. A line that came later is not among them, and reading one's mail never is. It has its own button only. Old and new connections start off. No ten-minute grant carries over.
+others stay. A line that came later is not among them. Reading mail and writing private drafts each need their own button. Old and new connections start off. No ten-minute grant carries over.
 Signing out of the portal does not disconnect the agent. Withdraw the read or disconnect the agent to stop it.
 The portal keeps the choice across restarts in `oiksys_app_read_grants` for that person, connection, generation,
 operation and stamp. The stamp covers installation identity, exact declaration and outside address.

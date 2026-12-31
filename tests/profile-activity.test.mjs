@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { highlights, waitingForMe } from "../public/_frame/v1/profile-activity.js";
 import { missing, programsOf } from "../public/_frame/v1/agents-model.js";
+import T from "../public/_frame/v1/es-profile.js";
 import { placeOf } from "../public/_frame/v1/home-model.js";
 
 const at = "2026-12-30T10:00:00Z", client = { id: "cl_1", name: "Benimar" }, person = { id: "me" };
@@ -32,6 +33,17 @@ test("the decisions come first and open the same question, client or proposal as
   assert.deepEqual(three, [...two, { client, at, source: "known" }]);
 });
 
+test("the proposal heading counts in words and stopped programs have the same names as their doors", () => {
+  const d = T.agent.door;
+  assert.equal(d.proposes(1, false), "Tu agente te propone una cosa");
+  assert.equal(d.proposes(3, true), "Tus agentes te proponen tres cosas");
+  assert.equal(d.proposes(10, false), "Tu agente te propone diez cosas");
+  assert.equal(d.proposes(11, true), "Tus agentes te proponen 11 cosas");
+  const apps = programsOf([{ id: "mail.reply@1", app: "Correo" }, { id: "plane-tasks.give@1", disabled: "Plane" }, { id: "other.send@1", app: "Correo" }]);
+  assert.deepEqual(apps.map(app => app.name), ["Buzón", "Tareas", "Correo"]);
+  assert.equal(d.stopped(apps.slice(0, 2).map(app => app.name), false), "Tu agente no entra en Buzón y Tareas");
+});
+
 test("what cannot be read is said, and no other source is asked for", async () => {
   const asked = [];
   const result = await waitingForMe(async url => { asked.push(url); throw Object.assign(new Error(), { status: 503 }); }, { person, sources: ["changes"] });
@@ -39,7 +51,7 @@ test("what cannot be read is said, and no other source is asked for", async () =
   assert.deepEqual(result, { rows: [], failed: true, more: false });
 });
 
-test("all sixteen choices keep their card text and group by program, with mail and stopped programs excluded from bulk grants", async () => {
+test("all seventeen choices keep their card text and group by program, with both mail reads and stopped programs excluded from bulk grants", async () => {
   const rows = [{ app: "Inicio", id: "oiksys-home.read@1" }, { app: "OikSys", id: "oiksys.search@1" }];
   for (const folder of ["deploy/appointments", "deploy/plane-tasks", "deploy/mail", "deploy/telegram", "test-support/agency/chat-card"]) {
     const card = JSON.parse(await readFile(new URL("../" + folder + "/oiksys-modulo.json", import.meta.url), "utf8"));
@@ -48,10 +60,17 @@ test("all sixteen choices keep their card text and group by program, with mail a
       rows.push({ id: op.id + "@" + op.version, app, purpose: op.purpose, proposal: op.tipo === "accion", disabled: app === "Plane" ? app : null });
     }
   }
-  for (const [proposal, count, programs, bulk] of [[false, 6, 6, 4], [true, 10, 5, 6]]) {
+  for (const [proposal, count, programs, bulk] of [[false, 7, 6, 4], [true, 10, 5, 6]]) {
     const group = rows.filter(row => !!row.proposal === proposal), apps = programsOf(group);
     assert.deepEqual([group.length, apps.length, missing(group.filter(row => !row.disabled)).length], [count, programs, bulk]);
     assert.deepEqual(apps.flatMap(app => app.rows), group);
+    const mail = apps.find(app => app.id === "mail");
+    assert.equal(mail.name, "Buzón");
+    assert.equal(apps.find(app => app.id === "plane-tasks").name, "Tareas");
+    if (!proposal) {
+      assert.deepEqual(mail.rows.map(row => row.id), ["mail.written-by@1", "mail.recent@1"]);
+      assert.ok(missing(group).every(row => !mail.rows.includes(row)));
+    }
   }
   assert.equal(programsOf([{ id: "one.read", app: "Agenda" }, { id: "two.read", app: "Agenda" }]).length, 2);
 });

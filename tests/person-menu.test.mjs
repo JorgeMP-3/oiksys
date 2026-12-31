@@ -141,7 +141,11 @@ for (const panel of ["0", "sombra", "1"]) test("the page follows the module's id
       assert.deepEqual(scope.map(c => c.id), panel !== "1" ? [project.id] : grant && section === "ads" ? [client.id] : []);
       assert.equal(ids(html).includes(section), scope.length > 0, module);
       if (section !== "boards") assert.equal(data(html).blocks.some(b => b.id === section), scope.length > 0);
-      if (person === ANA && section === "ads") assert.equal(links(html).includes("/anuncios/"), scope.length > 0);
+      if (section === "ads") {
+        assert.ok(links(html).includes("/next/todo/"));
+        const applications = data(html).catalogue.find(group => group.id === "applications");
+        assert.equal(applications.items.some(item => item.href === "/anuncios/"), scope.length > 0);
+      }
     }
   }
   await check(ANA, false);

@@ -2,7 +2,7 @@
 import { LETTERS, RECENT, REPLY, mailContacts } from "./mail-reply.mjs";
 import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
-import { OURS, programs, programState, requireProgram } from "./agent-programs.mjs";
+import { OURS, programLabel, programState, requireProgram } from "./agent-programs.mjs";
 import { ACTION_LABELS, INSTALLED } from "./modules.mjs";
 import { clientCalled, INPUTS, inputOf, resultOf } from "./app-read-schema.mjs";
 
@@ -82,7 +82,7 @@ export class AppReads {
     Object.assign(this, catalogue(signer));
   }
   /** What the portal itself does for an agent. None is in the list of what it can ask: each one has a tool of its own. */
-  get #ours() { return [this.home, this.left, this.search].filter(Boolean).map(({ op }) => op); }
+  get #ours() { return [this.home, this.left, this.search, this.pages].filter(Boolean).map(({ op }) => op); }
   /** What a person allows apart from the changes: Inicio, what is left there, the search of the portal, and what each program reads. */
   get readable() { return [...this.#ours, ...this.reads.values()]; }
 
@@ -129,8 +129,8 @@ export class AppReads {
       return (one, may) => choices.flatMap(op => {
         const allowed = grants.some(g => g.connection_id === one.id && g.generation === one.agents_generation && g.stamp === op.stamp);
         const readsProgram = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op);
-        return allowed || readsProgram && mayPropose(who, op, one) ? [{ id: op.id, app: programs.get(op.dueno).label, purpose: op.purpose, stamp: op.stamp, allowed,
-          ...(readsProgram && disabled.has(op.dueno) ? { disabled: programs.get(op.dueno).label } : {}),
+        return allowed || readsProgram && mayPropose(who, op, one) ? [{ id: op.id, app: programLabel(op.dueno), purpose: op.purpose, stamp: op.stamp, allowed,
+          ...(readsProgram && disabled.has(op.dueno) ? { disabled: programLabel(op.dueno) } : {}),
           ...(op.tipo === "accion" ? { proposal: true } : {}) }] : [];
       });
     });
@@ -264,7 +264,7 @@ export class AppReads {
     const who = await this.holder(tx, given), grants = await tx.query(`SELECT operation, stamp FROM oiksys_app_read_grants
       WHERE person_id=$1 AND connection_id=$2 AND generation=$3`, [given.person_id, given.connection_id, given.agents_generation]);
     const granted = op => grants.some(g => g.operation === op.id && g.stamp === op.stamp), op = ops.find(own => !granted(own));
-    return op && lacksLine(who, op, one, granted) && (await programState(tx, op.dueno)).enabled ? { app: programs.get(op.dueno).label, purpose: op.purpose } : null;
+    return op && lacksLine(who, op, one, granted) && (await programState(tx, op.dueno)).enabled ? { app: programLabel(op.dueno), purpose: op.purpose } : null;
   }
 
   async list(given) {
@@ -285,7 +285,7 @@ export class AppReads {
         const enabled = new Set(), disabled = new Set();
         for (const id of new Set(may.map(op => op.dueno))) {
           if ((await programState(tx, id)).enabled) enabled.add(id);
-          else if (visible.has(id)) disabled.add(programs.get(id).label);
+          else if (visible.has(id)) disabled.add(programLabel(id));
         }
         const result = { operations: [], changes: [] };
         for (const op of allowed) if (enabled.has(op.dueno)) {
@@ -295,7 +295,7 @@ export class AppReads {
         // What only lacks «Permitir», with the name that it has in Mi perfil. Neither the name nor the `id` allows anything, and no input goes with them: whoever looks for one of these
         // among the operations or the changes finds there that it is off, and not that it does not exist. The search and Inicio are no operation: they have a tool each.
         const waiting = may.filter(op => enabled.has(op.dueno) && lacksLine(who, op, one, granted));
-        if (waiting.length) result.not_allowed = waiting.map(op => ({ app: programs.get(op.dueno).label, purpose: op.purpose, ...(OURS.has(op.dueno) ? {} : { id: op.id, kind: op.tipo === "accion" ? "change" : "read" }) }));
+        if (waiting.length) result.not_allowed = waiting.map(op => ({ app: programLabel(op.dueno), purpose: op.purpose, ...(OURS.has(op.dueno) ? {} : { id: op.id, kind: op.tipo === "accion" ? "change" : "read" }) }));
         // A missing personal permission is different from consent withheld on this connection.
         // Only give labels for a program the agent can already use. No targets or callable inputs.
         const missing = changes.filter(op => enabled.has(op.dueno) && visible.has(op.dueno)

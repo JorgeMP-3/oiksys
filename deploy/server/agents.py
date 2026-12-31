@@ -40,12 +40,12 @@ def address(settings, release):
     return settings.get(SETTING) or None if supported(release) else None
 
 
-def change(settings, name):
+def change(settings, name, key=SETTING):
     # Changing the mail relay turns settings.json into a link. Replace what it leads to.
     file = settings.resolve()
     with tempfile.NamedTemporaryFile("w", dir=file.parent, delete=False) as stream:
         os.fchmod(stream.fileno(), 0o600)
-        stream.write(json.dumps({**read(file), SETTING: name}, ensure_ascii=False) + "\n")
+        stream.write(json.dumps({**read(file), key: name}, ensure_ascii=False) + "\n")
         stream.flush()
         os.fsync(stream.fileno())
     Path(stream.name).replace(file)

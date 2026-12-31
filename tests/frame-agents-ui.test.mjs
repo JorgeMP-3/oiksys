@@ -61,6 +61,16 @@ for (const { name, launch, context } of browsers()) {
       });
     });
 
+    open("a proposed answer shows the initials of the person who asked when no picture is available", async ({ page, go, part }) => {
+      await wire.connect(db, OWNER);
+      const request = { id: "one", question: "¿Cuándo abren?", client: { id: "one", name: "Calamiga" },
+        asked_at: new Date().toISOString(), asked_by: { id: ANA, display_name: "Ana Alonso" },
+        your_turn: true, drafted_program: "Codex", drafted_by: { id: OWNER }, state: "drafted" };
+      await page.route("**/api/bff/v1/requests", route => route.fulfill({ json: { schema_version: "oiksys.requests.v1", mine: [], to_send: [], to_answer: [request] } }));
+      await go();
+      assert.equal(await part.locator(".ok-agent-now .ok-face").textContent(), "AA");
+    });
+
     open("with none, it says how to connect one, and finds it as soon as the person comes back", async ({ page, origin, go, look, part, done, button, back }) => {
       await page.goto(origin + "/next/perfil/");
       await part.getByText("¿Qué programa usas?", { exact: true }).waitFor();
@@ -76,6 +86,10 @@ for (const { name, launch, context } of browsers()) {
       await part.getByRole("link", { name: "Descargar para Claude", exact: true }).click();
       assert.equal((await download).suggestedFilename(), "claude.mcpb");
       await part.getByText(/Ábrelo con doble clic/).waitFor();
+      const manual = part.locator(".ok-connect-steps details");
+      assert.equal(await manual.evaluate(el => el.open), false);
+      await manual.getByText("¿No se abre claude.mcpb con doble clic?").click();
+      assert.match(await manual.innerText(), /Extension Developer.+Install Extension.+claude\.mcpb/);
       await button("Ver la línea").click();
       const line = part.locator(".ok-secret code");
       assert.equal(await line.innerText(), `claude mcp add --scope user --transport http gestoria-alameda ${AGENTS.address}; claude mcp logout gestoria-alameda; claude mcp login gestoria-alameda`);

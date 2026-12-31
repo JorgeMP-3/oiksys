@@ -2,14 +2,14 @@
 // when, who said yes and what became of it. It is folded from logs that can only be added to, and nothing is written here.
 // No word of an appointment, a task or a change is in them. `AgentReads` (agent-reads.mjs) opens the transaction and says who looks.
 import { iso } from "./context.mjs";
-import { OURS, programs } from "./agent-programs.mjs";
+import { OURS, programLabel } from "./agent-programs.mjs";
 import { APPS, INSTALLED } from "./modules.mjs";
 
 const DAY = 86_400_000, MINUTE = 60_000;
 // Until 30 December 2026 what the portal read to prepare a change of one task went to the log of the reads, with the name of that change.
 const PREPARED = ["plane-tasks.finish@1", "plane-tasks.handover@1"];
 // The search of the portal (oiksys.agent-search.v1) and Inicio (oiksys.agent-home.v1) are there with names of their own, and they ask for no permission but the one of the client.
-const NAMES = new Map([...APPS.map(app => [app.id, app.label]), ...[...OURS].map(id => [id, programs.get(id).label])]);
+const NAMES = new Map([...APPS.map(app => [app.id, app.label]), ...[...OURS].map(id => [id, programLabel(id)])]);
 // The manifest makes the identifier of an operation begin with its application: also of a version that is no longer installed.
 const appOf = operation => operation.split(".")[0];
 

@@ -64,6 +64,7 @@ test("what an agent may do names only what its person allowed, and never more th
 test("one press gives what is not allowed yet in its group, and reading one's mail never goes among other things", () => {
   const line = (id, own = {}) => ({ id, purpose: id, allowed: false, ...own }), of = (...rows) => missing(rows).map((read) => read.id);
   const tasks = line("plane-tasks.mine@1"), next = line("appointments.next@1"), mail = line("mail.written-by@1");
+  assert.deepEqual(of(tasks, line("oiksys-pages.draft@1"), next), ["plane-tasks.mine@1", "appointments.next@1"]);
   assert.deepEqual(of(tasks, mail, next), ["plane-tasks.mine@1", "appointments.next@1"]);
   assert.deepEqual(of({ ...tasks, allowed: true }, mail, next), ["appointments.next@1"]);
   assert.deepEqual(of({ ...tasks, allowed: true }, mail, { ...next, allowed: true }), []);

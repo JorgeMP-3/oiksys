@@ -89,6 +89,8 @@ import { createMcpPersonService } from "./identity/mcp-person.mjs";
 import { createDirectoryService } from "./directory.mjs";
 import { JevStore, createJevService } from "./jev.mjs";
 import { EventsStore, createEventsService } from "./events.mjs";
+import { PrivatePages, createDraftService, pruneDrafts } from "./private-pages.mjs";
+import { preview } from "./private-preview.mjs";
 import { PEOPLE, inventedAnswer, inventedBox, inventedPerson, inventedRoute, unanswered } from "./invented.mjs";
 import HANDED from "../public/_frame/v1/es-handed-in.js";
 import { HandedIn, TURN, accessOf, handedInRoute, handleHandedIn, trialAddress } from "./handed-in.mjs";
@@ -260,6 +262,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   if (appReads) appReads.home = new AgentHome(appReads, { now, timeZone: TIME_ZONE, did: agentReads,
     page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }),
     portal: homePortal({ db, membership, permissions, context, requests, proposedTexts, problems, changes: () => changes, left: () => appReads.left, handedIn: () => handedIn }) });
+  if (appReads && config.pageDrafts) appReads.pages = new PrivatePages(appReads, { origin: PUBLIC_ORIGIN,
+    page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }) });
+  const draftService = createDraftService({ store: appReads?.pages, services: config.permissions?.services,
+    isProxy: config.identity?.isInternalRequest });
   // A list of changes of any program that declares them (oiksys.proposals.v1).
   const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold, requests }) : null;
   // What each person has written in Inicio and not sent (oiksys.unsent.v1). No service of an agent has it.
@@ -904,6 +910,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     res.writeHead(status, { "content-type": "text/html; charset=utf-8", "content-length": page.length, "cache-control": "private, no-store" });
     res.end(req.method === "HEAD" ? undefined : page);
   }
+  const drafts = config.pageDrafts && preview({ db, now, origin: PUBLIC_ORIGIN, catalogue: currentBoxCatalogue,
+    sessionOf: pageSession, sheet: sheetOfPaper, render: async (session, fill) => {
+      const page = await pageOf(session), built = page && await readFile(join(company.live().dist, "_frame/v1/tool.html"), "utf8").catch(() => null);
+      return built && renderFrame(fill(built), page);
+    } });
   // /m/<name>/: the page with the box (session and permission of whoever is looking), in the new frame for the team;
   // /m/<name>/<file>.html: the document of the tool (the same); the rest of its files, public like the code of the
   // shell. Everything of the tool goes with its isolated CSP (sandbox, no network). What is not published, or they may
@@ -911,6 +922,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   async function serveTool(req, res, url, name, rest) {
     const notFound = () => !rest || rest === "/" ? errorPage(req, res, 404)
       : res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
+    if (drafts && name.startsWith("~draft-")) return drafts.serve(req, res, url, name, rest, notFound);
     if (!publishedTools || !name) return notFound();
     if (handedIn && name.startsWith("~")) return serveTrial(req, res, name.slice(1), rest, notFound);
     const active = await publishedTools.active(name);
@@ -1047,6 +1059,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (req.url?.split("?")[0] === "/internal/client-registry/v1/clients") return internalRegistry(req, res);
     if (await permissionsService(req, res)) return;
     if (await appReadService(req, res)) return;
+    if (await draftService(req, res)) return;
     if (await listService(req, res)) return;
     if (await mailGoneService(req, res)) return;
     if (await contextService(req, res)) return;
@@ -2089,6 +2102,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, await handedIn.turn(identity));
         }
+        if (drafts && path.startsWith("/api/bff/v1/private-pages/")) {
+          const inspection = path.endsWith("/inspection");
+          if (req.method !== (inspection ? "POST" : "GET")) throw new OAuthError(405, "method_not_allowed");
+          if (inspection && url.search) throw new OAuthError(400, "invalid_request");
+          const answer = inspection ? await drafts.inspect(session, path, await requestBody(req, 512)) : await drafts.answer(session, path, url.search);
+          if (!answer) throw new OAuthError(404, "not_found");
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, answer.status, answer.body);
+        }
         // What a version reads while it is tried as an invented person: only invented answers, and only for whoever administers.
         const invented = inventedRoute(path);
         if (invented) {
@@ -2239,7 +2261,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       if (!["GET", "HEAD"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
       const enM = path.match(/^\/m\/([^/]*)(\/.*)?$/);
-      if (publishedTools && (enM || path === "/m")) return await serveTool(req, res, url, enM?.[1] ?? "", enM?.[2] ?? "");
+      if ((publishedTools || drafts) && (enM || path === "/m")) return await serveTool(req, res, url, enM?.[1] ?? "", enM?.[2] ?? "");
       // It is decided on the path already normalized: «/x/..%2Froles.json» is «/roles.json».
       const clean = posix.normalize(path), local = await store.get(cookies(req).get(COOKIE)), live = Boolean(local && local.expires > now());
       const portalPage = !extname(clean) || extname(clean) === ".html", home = clean === "/" || clean === "/index.html";
@@ -2330,6 +2352,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // The pruning of the notices of Eventos goes here, without looking at the flag: when it is off, what was received
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
+    pruneDrafts(db, now()).catch(() => {});
     notices?.drain().catch(() => {}); proposedTexts.prune().catch(() => {}); appReads?.left.prune().catch(() => {});
     changes?.prune().catch(() => {}); changes?.follow().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
