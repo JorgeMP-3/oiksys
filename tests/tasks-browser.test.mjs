@@ -121,17 +121,21 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.deepEqual(await page.locator(".tar-name").allInnerTexts(), ["Factura de noviembre", "Revisar el presupuesto de la estantería", "Pedir las fotos nuevas", "Cartel de Reyes", "Ideas para la primavera"]);
       await page.locator(".tar-client", { hasText: "Librería Papel de Río" }).first().waitFor();
       assert.equal(await wide(page), 0);
-      // The one that leads is opened in Plane from here, at the address that its own page has. If that address cannot be read, there is no button, and the list is as it was.
-      const there = `${company.plane.address}/demo/browse/${shortName(bookshop)}-${company.plane.projects[bookshop].tasks[3].created}/`, inPlane = page.getByRole("link", { name: "Abrir en Plane" });
-      assert.deepEqual([await page.locator(".tar-first").getByRole("link", { name: "Abrir en Plane" }).getAttribute("href"), await inPlane.count()], [there, 1]);
-      const one = "**/api/tareas/v1/tarea?*", asked = page.waitForEvent("requestfailed", (request) => request.url().includes("/v1/tarea?"));
-      await page.route(one, (route) => route.abort());
+      // The one that leads is opened in Plane from here, at the address that its own page has, asked for once and only when it is pressed. If it does not come, its page opens.
+      const place = `${company.plane.address}/demo/browse/${shortName(bookshop)}-${company.plane.projects[bookshop].tasks[3].created}/`, inPlane = page.getByRole("link", { name: "Abrir en Plane" }), asked = [], went = [];
+      page.on("request", (request) => { if (request.url().includes("/v1/tarea?")) asked.push(request.url()); if (request.url() === place) went.push(request.headers().referer); });
+      await page.route(place, (route) => route.fulfill({ contentType: "text/html", body: "<title>Plane</title>" }));
+      await inPlane.dblclick();
+      await page.waitForURL(place);
+      assert.deepEqual([asked.length, went], [1, [undefined]]);
       await go("/tareas/");
-      await asked;
-      assert.deepEqual([await inPlane.count(), await page.locator(".tar-task").count()], [0, 5]);
-      await page.unroute(one);
-      await page.locator(".tar-first").click();
+      assert.equal(asked.length, 1);
+      await page.route("**/api/tareas/v1/tarea?*", (route) => route.abort(), { times: 1 });
+      await inPlane.click();
       await page.locator(".tar-one").getByRole("heading", { name: "Factura de noviembre" }).waitFor();
+      await go("/tareas/");
+      await page.locator(".tar-first").click();
+      await page.locator(".tar-one").waitFor();
 
       await go("/next/");
       // On a computer it leads already, and a press on its row would open it at once.
@@ -140,7 +144,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await page.locator(".ok-lead").getByRole("link", { name: "Abrir", exact: true }).click();
       await page.locator(".tar-one").waitFor();
       assert.match(await said(page.locator(".tar-one")), /Factura de noviembre Cliente Librería Papel de Río(?: L)? Fecha Venció el .* Estado Por hacer Prioridad Urgente/);
-      assert.equal(await inPlane.getAttribute("href"), there);
+      assert.equal(await inPlane.getAttribute("href"), place);
       await page.getByRole("link", { name: "Todas mis tareas" }).click();
       await page.locator(".tar-list").waitFor();
     });

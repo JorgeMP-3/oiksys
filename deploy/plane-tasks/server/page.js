@@ -67,20 +67,27 @@ const clientOf = (id, names) => (names.has(id) ? el("span", { class: "tar-client
 const dueLine = (one, today) => el(one.due ? "time" : "span", { datetime: one.due, class: "tar-due" + (one.due && one.due < today ? " is-late" : "") }, dueOf(one, today));
 const alert = (text, look = "is-warn", ...more) => el("p", { class: `ok-alert ${look}`.trim(), role: "status" }, text, ...more);
 const state = ({ title, text, go }) => el("div", { class: "tar-first" }, el("h2", { class: "tar-say" }, title), el("p", { class: "tar-more" }, text), go ? el("div", { class: "tar-do" }, el("a", { class: "ok-btn is-primary", href: KEY }, go)) : null);
-/** Where a task is in Plane, once it is known. The list does not say it. */
-const places = new Map();
-/** «Abrir en Plane» of the one that leads. Its address is asked for when the page is already there: until it comes, the button has its place and is not seen. */
-function opens(id) {
-  const link = el("a", { class: "ok-btn is-primary", href: places.get(id), rel: "noopener noreferrer" }, t.open);
-  if (!places.has(id)) read(API + "tarea?item=" + encodeURIComponent(id), false).then(({ url }) => { places.set(id, url); link.href = url; }, () => {});
-  return el("div", { class: "tar-do" }, link);
+/** «Abrir en Plane» of the one that leads. The list does not say where it is there, and Plane answers each key few times a minute: it is asked for when it is
+    pressed, and not in every visit. If it does not come, its own page opens, which has the same button or says why not. */
+function opens(id, href) {
+  let going = false;
+  async function go(event) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (going) return;
+    going = true;
+    const { url = href } = await read(API + "tarea?item=" + encodeURIComponent(id), false).catch(() => ({}));
+    going = false;
+    el("a", { href: url, rel: "noopener noreferrer" }).click();
+  }
+  return el("div", { class: "tar-do" }, el("a", { class: "ok-btn is-primary", href, onclick: go }, t.open));
 }
 /** One task, large or in the list: the same things, and the whole of it is the link. Its day and its logo go after the words, for whoever has them read aloud. */
 function task(one, { names, today, large = false }) {
   const href = "?item=" + encodeURIComponent(one.id);
   return el(large ? "article" : "a", large ? { class: "tar-first tar-task" } : { class: "tar-task", href }, large ? el("h2", { class: "tar-name tar-say" }, el("a", { href }, one.title)) : el("b", { class: "tar-name" }, one.title),
     one.ready ? el("small", { class: "is-ready" }, t.readyShort(one.ready, today)) : one.waits ? el("small", {}, t.waits(one.waits)) : one.left ? el("small", {}, t.left(one.left)) : null,
-    dueLine(one, today), el("small", { class: "tar-how" }, clientOf(one.client, names), el("span", {}, [one.state, one.priority === "none" ? "" : t.priority[one.priority]].filter(Boolean).join(" · "))), large ? opens(one.id) : null, leaf(one.due, today));
+    dueLine(one, today), el("small", { class: "tar-how" }, clientOf(one.client, names), el("span", {}, [one.state, one.priority === "none" ? "" : t.priority[one.priority]].filter(Boolean).join(" · "))), large ? opens(one.id, href) : null, leaf(one.due, today));
 }
 
 function drawList({ list, names }, ...notes) {

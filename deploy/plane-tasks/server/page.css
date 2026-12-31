@@ -42,7 +42,6 @@
 .tar-first .tar-name a:focus-visible::after { outline: var(--ok-focus-w) solid var(--ok-on-hero); }
 .tar-first .tar-name a:hover { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.12em; }
 .tar-task > .tar-do { position: relative; justify-self: start; }
-.tar-task > .tar-do > :not([href]) { visibility: hidden; }
 .tar-first.tar-task > .tar-due { margin-top: 1.25rem; font-size: 1.5rem; font-weight: 700; }
 .tar-first.tar-task > small { margin-top: 0.75rem; font-size: 1.1875rem; }
 .tar-first .tar-client { gap: 0.625rem; }
