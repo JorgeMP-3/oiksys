@@ -207,7 +207,7 @@ export function mountHelp(place, { help, problems, portraits, about, news, data,
     const is = help.administers();
     return is === "ready" ? body() : is === "denied" ? missing(a.only) : is === "loading" ? waiting() : html`<article class="ok-panel">${empty([a.down], button({ label: W.retry, click: () => help.load() }))}</article>`;
   }
-  const own = problems && problemViews({ problems, me: data.person?.id, administers: data.catalogue?.some((one) => one.items.some((item) => item.id === "administration")), reach, ui: { row, group, panel, missing, portrait } });
+  const own = problems && problemViews({ problems, me: data.person?.id, administers: data.catalogue?.some((one) => one.items.some((item) => item.id === "administration")), reach, ui: { row, group, panel, missing, portrait, draw } });
   const opened = ({ view, open }) => (view === "guides" ? guidePage(open) : view === "news" ? newsPage(open) : own ? own.page(open) : open === "actividad" ? ofAdmin(activityPage) : open.startsWith("persona-") ? ofAdmin(() => personPage(open.slice(8))) : problemPage(open));
 
   // ── The questions ─────────────────────────────────────────────────────────

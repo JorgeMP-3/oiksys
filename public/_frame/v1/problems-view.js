@@ -6,7 +6,7 @@ import W from "./es-work.js";
 import T from "./es-help.js";
 import { GROUPS, LIMITS, placeIn } from "./problems-model.js";
 import { together } from "./together.js";
-import { longMoment, shortMoment } from "./work-dates.js";
+import { agoMoment, longMoment, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, empty, icon, loading, problemLine } from "./work-controls.js";
 
 const t = T.told, f = T.form;
@@ -14,15 +14,21 @@ const t = T.told, f = T.form;
 /**
  * @param {object} o
  * @param {ReturnType<typeof import("./problems-state.js").createProblems>} o.problems  @param {string} o.me  @param {boolean} o.administers
- * @param {() => string[] | null} o.reach  who else administers, by name; `null` until it is known  @param {{ row: Function, group: Function, panel: Function, missing: Function, portrait: Function }} o.ui  what Ayuda draws its lists with
+ * @param {() => string[] | null} o.reach  who else administers, by name; `null` until it is known  @param {{ row: Function, group: Function, panel: Function, missing: Function, portrait: Function, draw: Function }} o.ui  what Ayuda draws its lists with
  */
 export function problemViews({ problems, me, administers, reach, ui }) {
+  let writing = null;
   const named = (person) => (person?.id === me ? t.you : person?.name || t.someone);
   const again = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
   const why = (kind, by) => (kind === "changed" ? t.why.changed(by) : t.why[kind] ?? t.why.failed), wrong = ({ action, kind, who }) => (action === "delete" ? t.delete.why[kind] : null) ?? why(kind, who);
 
   // ── The list ──
-  const context = ({ author, last, kind }) => [author.id === me ? null : author.name || t.someone, kind === "tool" ? t.tool : null, last.text ? together(last.by.id === author.id ? last.text : `${named(last.by)}: ${last.text}`) : last.did ? t.did[last.did](named(last.by)) : null];
+  function context({ author, last, kind, updated_at, revision }) {
+    const mine = author.id === me, by = named(last.by);
+    const what = last.did ? t.did[last.did](by) : last.by.id === me ? (revision === 1 ? t.told : t.replied)
+      : last.by.id === author.id && revision === 1 ? T.problems.by(by) : t.answered(by);
+    return [!mine && author.id !== last.by.id ? author.name || t.someone : null, kind === "tool" ? t.tool : null, `${what} ${agoMoment(updated_at)}`];
+  }
   function list() {
     const { kind, items, next, part } = problems.state().list;
     if (kind === "loading") return loading();
@@ -30,7 +36,7 @@ export function problemViews({ problems, me, administers, reach, ui }) {
     if (kind === "down") return empty(T.problems.down, button({ label: W.retry, click: () => problems.load() }));
     const some = (n) => (next ? T.least(n) : n);
     const row = (item) => ui.row({ key: item.id, sign: item.kind === "tool" ? "tool" : "issues",
-      title: html`${ui.portrait(item.last.by)}${item.title}`, context: context(item), when: shortMoment(item.updated_at) });
+      title: html`${ui.portrait(item.last.by)}${item.title}`, context: context(item) });
     return html`
       ${part ? html`<p class="ok-list-note is-only" role="status">${T.problems.part} ${again(() => problems.load())}</p>` : nothing}
       ${items.length ? html`<div class="ok-help-groups">${GROUPS.map((id) => {
@@ -71,14 +77,23 @@ export function problemViews({ problems, me, administers, reach, ui }) {
     return ui.panel({ kind: item.kind === "tool" ? t.tool : t.one, sign: item.kind === "tool" ? "tool" : "issues", title: item.title }, html`
       <p class="ok-quiet"><b class="ok-state-word" data-state=${solved ? "closed" : "open"}>${solved ? t.states.solved : item.waits_for === "author" ? (mine ? t.states.you : t.states.author) : mine ? t.states.waiting : t.states.asks}</b>${mine ? nothing : html`<span>${T.problems.by(item.author.name || t.someone)}</span>`}</p>
       <ol class="ok-said-list" aria-label=${t.all}>${repeat(item.messages, (one) => one.id, (one, i) => message(one, i, item))}</ol>
-      ${item.page || item.device ? html`<p class="ok-quiet ok-said-from">${t.from([item.page, item.device].filter(Boolean).join(" · "))}</p>` : nothing}
       ${!mine && !item.author.active ? html`<p class="ok-list-note is-only">${t.left(item.author.name || t.someone)}</p>` : nothing}
       ${may("reply") && reply ? answer(item, reply, { mine, solved }) : nothing}
+      ${item.page || item.device ? html`<p class="ok-quiet ok-said-from">${t.from([item.page, item.device].filter(Boolean).join(" · "))}</p>` : nothing}
       ${problem ? problemLine(wrong(problem)) : nothing}
       ${may("delete") ? html`<div>${button({ label: t.delete.open, variant: "quiet", disabled: Boolean(busy), click: () => remove(item) })}</div>` : nothing}`);
   }
   function answer(item, own, { mine, solved }) {
     const send = (to) => (event) => { event.preventDefault(); problems.say(to); }, off = own.sending || own.drawing, bad = own.problem;
+    // The person who told it can accept the answer directly. A draft or an unsuccessful send always opens the editor.
+    if (mine && writing !== own.id && !own.text && !own.picture && !bad) {
+      const start = () => { writing = own.id; ui.draw(); document.querySelector(".ok-answer textarea")?.focus(); };
+      const waiting = item.waits_for === "author";
+      return html`<div class="ok-answer-actions">
+        ${waiting && item.can.includes("solve") ? button({ label: t.solve, variant: "primary", disabled: off, click: send("solved") }) : nothing}
+        ${button({ label: solved ? t.reopen : waiting ? t.still : t.more, disabled: off, click: start })}
+      </div>`;
+    }
     const says = solved ? (mine ? t.again : t.reopenAsk) : mine ? t.more : t.answerTo(item.author.name || t.someone);
     return html`<form class="ok-fill ok-answer ok-writes-in" data-ok-kept novalidate @submit=${send(solved ? "open" : null)}>
       ${bad ? problemLine(why(bad, own.who), nothing, "ok-answer-problem") : nothing}

@@ -70,6 +70,7 @@ export default {
   // The ones that the portal keeps itself (problems-view.js): a conversation between who tells one and who administers.
   told: {
     privacy: "No pongas datos de nadie.", one: "Problema", tool: "Herramienta", you: "Tú", someone: "Alguien", all: "Lo que se ha dicho", fresh: "Nuevo", sending: "Enviando…",
+    told: "Lo contaste", answered: (name) => `Contestó ${name}`, replied: "Contestaste",
     none: ["Todavía no has contado ninguno", "Lo que cuentes saldrá aquí, con lo que te contesten."], denied: ["Tu cuenta no puede contar problemas", "Solo puede quien es del equipo."],
     groups: { answered: "Te han contestado", asks: "Por contestar", open: "Abiertos", solved: "Resueltos" }, states: { solved: "Resuelto", you: "Espera tu respuesta", author: "Contestado", waiting: "Sin contestar todavía", asks: "Por contestar" },
     gone: ["Este problema ya no está", "Puede que alguien lo haya borrado."], from: (what) => `Se envió desde ${what}`, left: (name) => `${name} ya no es del equipo: no verá lo que contestes.`,

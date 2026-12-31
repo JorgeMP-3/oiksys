@@ -87,6 +87,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
     test("who answers second reads the first before sending, and what they wrote is still there", (t) => as(t, "empleado", async ({ page: own, api }) => {
       const { body: { item } } = await api("/api/problems/v1", "POST", { request_id: crypto.randomUUID(), kind: "problem", title: "Falta un botón", text: "", page: null, device: null, picture: null });
       await go(own, `${PROBLEMS}&abrir=${item.id}`);
+      await own.getByRole("button", { name: "Añadir algo" }).click();
       await own.getByLabel("Añadir algo").fill("En el móvil");
       await as(t, "dueno", async ({ api: admin }) => { assert.equal((await admin(`/api/problems/v1/${item.id}/messages`, "POST", { request_id: crypto.randomUUID(), revision: 1, text: "¿Cuál?", picture: null, state: null })).status, 201); });
       await own.getByRole("button", { name: "Enviar" }).click();
@@ -95,7 +96,8 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       assert.equal(await own.getByLabel("Añadir algo").inputValue(), "En el móvil");
       await own.getByRole("button", { name: "Enviar" }).click();
       await own.locator(".ok-said").getByText("En el móvil").waitFor();
-      const under = await own.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); const done = document.querySelector(".ok-done").getBoundingClientRect(), send = document.querySelector(".ok-answer [type=submit]").getBoundingClientRect(); return { covered: send.bottom > done.top && send.top < done.bottom && send.right > done.left, below: innerHeight - done.bottom }; });
+      await own.getByRole("button", { name: "Añadir algo" }).waitFor();
+      const under = await own.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); const done = document.querySelector(".ok-done").getBoundingClientRect(), send = document.querySelector(".ok-answer-actions button").getBoundingClientRect(); return { covered: send.bottom > done.top && send.top < done.bottom && send.right > done.left, below: innerHeight - done.bottom }; });
       if (!wide) assert.deepEqual(under, { covered: false, below: 0 }, "what has just been done covers nothing that cannot be brought out");
       if (wide) assert.equal(await own.getByRole("button", { name: "Más acciones" }).count(), 0, "somebody has answered: they cannot delete it any more");
     }));
