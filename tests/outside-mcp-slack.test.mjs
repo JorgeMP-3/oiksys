@@ -187,7 +187,7 @@ test("who wrote each thing, what is not a word of theirs, and whether that is al
   // Slack says that there are more: they are missing, unless the ones that came go back further than what is given.
   const says = (sentence) => { chat.faults = { slack_read_channel: { text: (said) => JSON.stringify({ ...JSON.parse(said), pagination_info: sentence }) } }; };
   for (const [sentence, status] of [["There are more messages available. To view the next page, use cursor: `x`\n", "incomplete"], ["Something of Marta Roble", "incomplete"], ["End of results - No more pages available.\n", "complete"], ["", "complete"]]) { says(sentence); assert.equal((await given())[0], status, sentence); }
-  assert.deepEqual(lines.map((line) => JSON.parse(line)).filter(({ more }) => more), [{ more: "slack_read_channel", layout: { pagination_info: ["There are more messages xxxxxxxxx. xx xxxx xxx xxxx xxxx, xxx xxxxxx: `x`", ""] } }], "once, and covered");
+  assert.deepEqual(lines.map((line) => JSON.parse(line)).filter(({ more }) => more), [{ more: "slack_read_channel", layout: { pagination_info: ["There are more messages xxxxxxxxx. To xxxx xxx xxxx xxxx, xxx cursor: `x`", ""] } }], "once, and covered");
   says("There are more messages available.");
   chat.write("C01OBRADOR", "nora", "De hace mucho", Date.now() - 9 * 24 * HOUR);
   assert.deepEqual([(await given())[0], (await given())[1].length], ["complete", 2]);
