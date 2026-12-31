@@ -267,6 +267,31 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await page.getByText(/^(Cambiar logo|Añadir a alguien|Cambiar nombre|Archivar)/).count(), 0);
   });
 
+  open("only the confirmed words link to their site, including the last confirmed version and an office search hit", "dueno", async ({ page, api, origin, named }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "La oficina" })).body;
+    const url = "https://archivos.example/campana?uno=1&dos=2#fotos", text = `Léelo en ${url}. <b>En papel</b> https://ana@otro.example/ http://otro.example/`;
+    const note = randomUUID(), at = `/api/bff/v1/clients/${id}/context/${note}`, path = origin + "/next/clientes/?cliente=" + id;
+    assert.equal((await api(at, "PUT", { version: 0, title: "Archivos", text })).status, 200);
+    await page.goto(path);
+    const line = page.locator(".ok-known .ok-known-text"), link = line.locator("a");
+    assert.equal(await line.innerText(), text);
+    assert.equal(await line.locator("a, b").count(), 0);
+    await named("Confirmar: Archivos").click();
+    assert.equal(await link.innerText(), url);
+    assert.deepEqual(await link.evaluate(one => [one.href, one.target, one.rel, one.title]), [url, "_blank", "noopener noreferrer", "archivos.example"]);
+    assert.equal(await line.innerText(), text);
+    await page.getByLabel("Busca en lo que sabemos de la oficina").fill("fotos");
+    assert.equal(await link.locator("mark").innerText(), "fotos");
+    const start = text.indexOf("campana");
+    await page.goto(path + `&texto=${note}&version=1&desde=${start}&hasta=${start + 7}`);
+    assert.equal(await link.locator("#ok-found").innerText(), "campana");
+    assert.equal(await link.getAttribute("href"), url);
+    assert.equal((await api(at, "PUT", { version: 1, title: "Archivos", text: "https://otra.example/" })).status, 200);
+    await page.reload();
+    assert.equal(await page.locator(".ok-known-before a").innerText(), url);
+    assert.equal(await page.locator(".ok-known > .ok-known-text a").count(), 0);
+  });
+
   open("the new client keeps both drafts and all first steps in place until the next visit after a note", "dueno", async ({ page, api, named, origin, writes, calm }) => {
     const { id } = (await api("/api/admin/client-registry", "POST", { name: "Café de la Plazuela" })).body;
     const at = "/api/bff/v1/clients/" + id;
