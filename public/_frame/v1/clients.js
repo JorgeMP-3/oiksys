@@ -87,7 +87,7 @@ proposed.decisions.subscribe(() => { const last = proposed.decisions.last(); if 
 const asking = createAsking({ read, send, drafts, unsent, done: (...did) => { clients.tell(...did); clients.ended("requests"); }, told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
 
 let drawn = () => {};
-const first = createFirst({ read, send, manages, draw: () => drawn() });
+const first = createFirst({ read, send, session, manages, draw: () => drawn() });
 unsent.subscribe(() => drawn());
 // What is decided here waits six seconds, one thing at a time: the answers that come from a note of the client, and the ones about a
 // piece in large (`action`), which can still be taken back once it is closed.
