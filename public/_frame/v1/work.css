@@ -660,6 +660,10 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-kept { display: grid; gap: 0.625rem; min-width: 0; }
 .ok-work .ok-kept h3, .ok-panel.is-request .ok-block-of h3 { margin: 0; color: var(--ok-fg-2); font: var(--ok-strong) var(--ok-t-small) / 1.3 var(--ok-font); outline: none; }
 .ok-kept-from { color: var(--ok-fg-2); font-size: var(--ok-t-body); line-height: 1.5; }
+/* What the note it comes from says, and the way to answer with it as it is. */
+.ok-kept-note { display: grid; gap: 0.5rem; min-width: 0; }
+.ok-work .ok-kept-note > .ok-known-text { font-size: var(--ok-t-body); line-height: 1.5; }
+.ok-panel.is-request .ok-kept-note > .ok-known-do { margin: 0; }
 .ok-kept-text { display: grid; gap: 0.25rem; min-width: 0; padding: 0.875rem 1rem; border: 1px solid var(--ok-line-strong); border-left: 3px solid var(--ok-accent); border-radius: var(--ok-r-ctl); background: var(--ok-surface); overflow-wrap: anywhere; }
 .ok-panel.is-request .ok-about + .ok-block-of { padding-top: 0; border-top: 0; }
 .ok-panel.is-request .ok-known-before { background: var(--ok-surface); }
@@ -837,8 +841,6 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-work .ok-fill .ok-pick { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; border-top: 1px solid var(--ok-line); cursor: pointer; }
 .ok-work .ok-fill .ok-pick > span { color: var(--ok-fg); font-size: var(--ok-t-body); font-weight: 400; }
 .ok-pick input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; padding: 0; color-scheme: var(--ok-scheme); accent-color: var(--ok-accent); }
-/* The way to answer with a note as it is goes under its words, and not under its mark. */
-.ok-fill fieldset > .ok-known-do { padding: 0 0 0.75rem 1.875rem; }
 .ok-work .ok-pick-more > summary { min-height: 2.75rem; padding: 0.625rem 0; border-top: 1px solid var(--ok-line); color: var(--ok-link); font-size: var(--ok-t-body); cursor: pointer; overflow-wrap: anywhere; }
 @media (min-width: 60rem) and (pointer: fine) {
   .ok-fill :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { min-height: var(--ok-h); font-size: var(--ok-t-body); }

@@ -230,7 +230,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
         assert.equal(await own.getByRole("radio").count(), 0);
         await button(own, "Aprobar").click();
       } else {
-        assert.deepEqual(await own.getByRole("radio").evaluateAll((them) => them.filter((it) => it.checkVisibility()).map((it) => [it.closest("label").innerText.replace(/\s+/g, " "), it.checked])), [["Como un texto más", true], ["En lugar de «Encargos» Ahora dice: Se cierran el 4 de enero. Lo dijo Elena.", false]]);
+        assert.deepEqual(await own.getByRole("radio").evaluateAll((them) => them.filter((it) => it.checkVisibility()).map((it) => [it.closest("label").innerText.replace(/\s+/g, " "), it.checked])), [["Como un texto más", true], ["En lugar de «Encargos»", false]]);
+        await own.getByText("Ahora dice: Se cierran el 4 de enero. Lo dijo Elena.").waitFor();
         await button(own, "Esto ya lo contesta: Encargos").click();
       }
       await olga.page.locator(".ok-done", { hasText: "Contestado" }).waitFor();

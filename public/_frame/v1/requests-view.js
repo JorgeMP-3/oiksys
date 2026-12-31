@@ -76,12 +76,12 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
       ${texts.map((one) => box("", one, may.approve.still_right ? answersIt(one, state) : nothing))}
       ${may.draft ? nothing : quiet(Q.known.only)}</section>`;
   }
-  /** The note that the answer comes from, as it is now, and who confirmed it. Without one nothing is said. */
-  function from(client, source) {
+  /** The note that the answer comes from, as it is now, and who confirmed it. Without one nothing is said. `way`: its words, and the way to answer with them. */
+  function from(client, source, way = nothing) {
     const text = source?.text;
     if (!text?.id) return nothing;
     const { by, at } = text.confirmed ?? {};
-    return html`<p class="ok-kept-from">${Q.kept.from} <a href=${clientPageOf(client.id, PAGES.clients, text)}>${text.title}</a>. ${!at ? Q.kept.unsure : by?.id === me ? Q.kept.yourself(when(at)) : Q.kept.sure(whoOf(by), when(at))}${source.changed ? html` <b>${Q.kept.moved}</b>` : nothing}</p>`;
+    return html`<p class="ok-kept-from">${Q.kept.from} <a href=${clientPageOf(client.id, PAGES.clients, text)}>${text.title}</a>. ${!at ? Q.kept.unsure : by?.id === me ? Q.kept.yourself(when(at)) : Q.kept.sure(whoOf(by), when(at))}${source.changed ? html` <b>${Q.kept.moved}</b>` : nothing}</p>${way}`;
   }
   /** On a computer «Aprobar» is always in sight, and where the answer goes may be further down: whoever has not said it is taken there. On a phone it is over the button, and nothing moves under the finger. */
   const shows = (approve) => {
@@ -91,15 +91,14 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
   };
   // The draft whose notes are unfolded because one was chosen: choosing another thing after that moves nothing under the finger.
   let unfolded = null;
-  /** Where it goes: one more text, or in place of one that there is. The note that it comes from is in sight, with the way to answer with it as it is. The others are one line. */
+  /** Where it goes: one more text, or in place of one that there is. The note that it comes from is in sight, and its words are above (`from`). The others are one line. */
   function placed(request, approve, { busy, place, front }) {
     const { draft, review: { texts } } = request, source = sourceOf(request), others = texts.filter((one) => one !== source);
     const on = (choice, id = null) => place?.choice === choice && place.text_id === id, chosen = others.find(({ id }) => on("replaces", id));
-    const pick = (choice, one, words) => html`<label class="ok-pick"><input type="radio" name="ok-where" .checked=${on(choice, one?.id)} ?disabled=${Boolean(busy)} @change=${() => answers.choose(choice, one?.id, front)}><span>${words}${one ? html`<small class="ok-known-text">${Q.kept.now} ${one.text}</small>` : nothing}</span></label>`;
+    const pick = (choice, one, words) => html`<label class="ok-pick"><input type="radio" name="ok-where" .checked=${on(choice, one?.id)} ?disabled=${Boolean(busy)} @change=${() => answers.choose(choice, one?.id, front)}><span>${words}${one && one !== source ? html`<small class="ok-known-text">${Q.kept.now} ${one.text}</small>` : nothing}</span></label>`;
     const instead = (one) => pick("replaces", one, Q.kept.instead(one.title));
     if (!place || chosen) unfolded = draft.id;
-    return html`<div class="ok-fill"><fieldset><legend>${Q.kept.place}</legend>${approve.new ? pick("new", null, Q.kept.another) : nothing}
-      ${source ? html`${instead(source)}${approve.still_right ? answersIt(source, { busy, front }) : nothing}` : nothing}
+    return html`<div class="ok-fill"><fieldset><legend>${Q.kept.place}</legend>${approve.new ? pick("new", null, Q.kept.another) : nothing}${source ? instead(source) : nothing}
       ${approve.new && others.length ? html`<details class="ok-pick-more" ?open=${unfolded === draft.id}><summary>${Q.kept.others(chosen?.title)}</summary>${others.map(instead)}</details>` : others.map(instead)}</fieldset></div>`;
   }
   /** What will be kept, word by word, whose it is, who will read it and what is already there: all of it before the button. */
@@ -108,16 +107,17 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
     const { busy, place, front, changed } = state, may = changed ? NOTHING : could, several = review?.texts.length > 0 && may.approve.replaces;
     // With the very words of the note that it comes from there is nothing to write, nor to choose.
     const already = !changed && place?.choice === "still_right" ? sourceOf(request) : null, approving = busy === "approving" || Boolean(already && busy === already.id);
+    const note = several && !already ? sourceOf(request) : null, source = from(client, draft.source, note ? html`<div class="ok-kept-note"><p class="ok-known-text">${Q.kept.now} ${note.text}</p>${may.approve.still_right ? answersIt(note, state) : nothing}</div>` : nothing);
     const acts = [
       (may.approve.new || may.approve.replaces) && button({ label: said ? (approving ? L.kept.approving : L.kept.approve) : approving ? Q.kept.approving : Q.kept.approve, variant: "primary", disabled: Boolean(busy), click: ({ target }) => { answers.approve(undefined, front); if (several && !place) shows(target); } }),
       may.draft && button({ label: answers.half(answers.state().id) ? Q.resume : said ? L.change : Q.kept.change, disabled: Boolean(busy), click: () => answers.write(front) }),
       may.discard && button({ label: busy === "discarding" ? Q.kept.discarding : Q.kept.discard, variant: "quiet", disabled: Boolean(busy), click: () => askDiscard(draft, front) }),
       talk.opens(request, state, "quiet"),
     ].filter(Boolean);
-    const kept = said ? html`${talk.keeps(request)}${from(client, draft.source)}` : html`<h3 id="ok-kept" tabindex="-1">${Q.kept.name}</h3>
+    const kept = said ? html`${talk.keeps(request)}${source}` : html`<h3 id="ok-kept" tabindex="-1">${Q.kept.name}</h3>
         <div class="ok-kept-text"><b>${draft.title}</b><p class="ok-known-text">${draft.text}</p></div>
         ${quiet(author?.id === me ? Q.kept.yours(when(at), program) : Q.kept.wrote(whoOf(author), when(at), program))}
-        ${from(client, draft.source)}
+        ${source}
         ${review ? html`<p>${Q.kept.where(client.name, review.readers)}</p>` : nothing}`, rest = html`
       ${already ? html`<p>${Q.kept.already(already.title)}</p>` : several ? placed(request, may.approve, state) : known({ review, may: { ...may, draft: true } }, state)}
       ${could.approve.new || could.approve.replaces ? nothing : quiet(Q.kept.stuck)}
