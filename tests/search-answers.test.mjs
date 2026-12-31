@@ -134,7 +134,7 @@ test("whoever names the client finds what is known of it, never by that name alo
   for (const query of ["horario optica", "¿Cuál es el horario de la Óptica del Río?", "nueve óptica"]) assert.deepEqual(await found(query), [hours], query);
   // What is marked is of the text, and not the name that brought it.
   assert.deepEqual([marked((await f.find("horario optica")).resultados[0]), marked((await f.find("nueve óptica")).resultados[0])], ["", "nueve"]);
-  // The name alone is of the client itself, that is found apart. And of one that they do not read there is nothing.
+  // The name alone is of the client itself, that is found apart, also if a piece of it is inside another word («río», «Horario»). And of one that they do not read there is nothing.
   for (const query of ["óptica", "óptica del río", "óptica teléfono", "academia", "horario academia"]) assert.deepEqual(await f.find(query), NONE, query);
   assert.deepEqual([await found("horario academia", OWNER), await found("horario", OWNER)], [[theirs], [theirs, hours]]);
   // Another text that says that name is found as always.

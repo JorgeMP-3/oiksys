@@ -58,13 +58,17 @@ function placeOf(text, word) {
   return [at, form.length + (/^e?s(?![\p{L}\p{N}])/u.exec(text.slice(at + form.length, at + form.length + 3))?.[0].length ?? 0)];
 }
 
-/** All of `words` in one version of a text or in the name of its client, and one of `asked` at least in the text itself: whoever only names a client does not get all that is known of it. */
+/**
+ * All of `words` in one version of a text, or some of them in the name of its client and in the text one of `asked` that the name does not have: whoever only
+ * names a client does not get all that is known of it.
+ */
 function answer(row, words, asked, previous) {
   const {id, client_id: client, name} = row;
   const [version, title, text] = previous ? [row.k_version, row.k_title, row.k_body] : [row.version, row.title, row.body];
-  const body = fold(text), heading = fold(title);
-  if (!matches(words, [fold(name), heading, body].join(' ')) || !asked.some(one => has(heading + ' ' + body, one))) return null;
-  const word = asked.find(one => !has(heading, one) && has(body, one)) ?? asked.find(one => has(body, one));
+  const body = fold(text), heading = fold(title), own = heading + ' ' + body, called = fold(name), says = asked.filter(one => !has(called, one) && has(own, one));
+  if (!matches(words, own) && !(says.length && matches(words, called + ' ' + own))) return null;
+  // What is marked says something of the client, and not its name, if there is anything else.
+  const word = [...says, ...asked].find(one => !has(heading, one) && has(body, one)) ?? asked.find(one => has(body, one));
   const {excerpt, start, end} = passage(text, ...(word ? placeOf(body, word) : [0, 0]));
   const url = clientPageOf(client, PAGES.clients, {id, version});
   if (!url) return null;

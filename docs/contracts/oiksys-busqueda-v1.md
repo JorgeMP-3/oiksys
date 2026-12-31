@@ -57,9 +57,9 @@ There is no index. The answers are read in the same snapshot as the permissions,
 The client page checks again when opened.
 
 An answer appears once per text: first those with more of the words as they were written, and then in client name and ID order, creation time and text ID. All the words that count must
-occur together in the name of its client and one version's title and body, so «horario autoescuela» finds «Horario» of Autoescuela Timón. One of them at least has to be in the title or the
-body, or, with `pregunta`, one of that question: the name of a client alone finds the client, and not everything that is known of it. The latest version wins. Only if it does not match can the last confirmed version
-shown below it match (`anterior: true`). Deleted texts, other versions, questions and drafts never count.
+occur together in one version's title and body, or some of them in the name of its client: «horario autoescuela» finds «Horario» of Autoescuela Timón. Then the title or the body needs one at least
+that this name does not have, of `q` or of `pregunta`: the name of a client alone finds the client, and not everything that is known of it. The latest version wins. Only if it does not match can
+the last confirmed version shown below it match (`anterior: true`). Deleted texts, other versions, questions and drafts never count.
 
 - `id` is the text UUID. `titulo` combines the client name and the matching title, and `asunto` is the title alone. `contexto` is plain text from the
   matching sentence, shortened around a match if long, or the start of the body for a title alone.
