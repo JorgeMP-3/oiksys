@@ -6,7 +6,7 @@ import I from "./es-home.js";
 import PAGES from "./pages.js";
 import { worksOf } from "./application-work.js";
 import { clientPageOf, refsOf } from "./client-id.js";
-import { flat } from "./home-model.js";
+import { flat, notedBy } from "./home-model.js";
 import { shot, wall } from "./wall.js";
 import { vars } from "./set-vars.js";
 import { shortDay } from "./work-dates.js";
@@ -28,6 +28,8 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
   const works = new Map(), queue = [];
   let going = 0;
   const everyRow = () => { const lists = home.lists(); return [...flat(lists, "mine"), ...lists.coming, ...home.later()]; };
+  // Its hour is past: it is still one of the hours of today, and not what comes next with its client.
+  const ofToday = () => [...home.lists().coming, ...home.lists().past, ...home.later()];
   /** What is already here is not asked for again: the piece that waits, or the one that was done last. */
   const seenOf = (id, rows) => rows.find((row) => row.client?.id === id && row.shows?.picture)?.shows.picture ?? home.recent().find((one) => one.client?.id === id && one.picture)?.picture ?? null;
   async function workOf(id) {
@@ -56,7 +58,7 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
         <span class="ok-ruler-line" aria-hidden="true"></span><span class="ok-ruler-past" aria-hidden="true" ${vars({ "--at": `${ruler.past}%` })}></span>
         ${ruler.hours.map(({ hour, at }) => html`<span class="ok-ruler-hour" aria-hidden="true" ${vars({ "--at": `${at}%` })}>${hour}</span>`)}
         ${ruler.now === null ? nothing : html`<time class="ok-ruler-now" datetime=${now} ?data-says=${ruler.says} ${vars({ "--at": `${ruler.now}%` })}><span>${now}</span></time>`}
-        <ul>${ruler.events.map(({ row, at, left, lane }) => html`<li ${vars({ "--at": `${at}%`, "--left": `${left}%`, "--lane": lane })}><a href=${row.href} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view: "mine", open: row.key }); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }}>${row.client?.name ? clientMark({ ...row.client, logo: clients()?.find(({ id }) => id === row.client.id)?.logo }) : nothing}<b>${row.shows.hour}</b><span>${row.shows.name}</span></a></li>`)}</ul>
+        <ul>${ruler.events.map(({ row, at, left, lane }) => html`<li ${vars({ "--at": `${at}%`, "--left": `${left}%`, "--lane": lane })}><a href=${row.href} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view: "mine", open: row.key }); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }}>${row.client?.name ? clientMark({ ...row.client, logo: clients()?.find(({ id }) => id === row.client.id)?.logo }) : nothing}<b>${row.shows.hour}</b><span>${row.shows.name}</span>${notedBy(row, data.person)?.name ? html`<small>${I.noted(I.given(notedBy(row, data.person).name))}</small>` : nothing}</a></li>`)}</ul>
       </div></section>`;
   }
   function their(rows) {
@@ -82,7 +84,7 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
       <li><a href=${PAGES.all}><span class="ok-programs-sign is-all">${icon("apps")}</span><span><b>${I.all}</b><small>${I.allAbout}</small></span></a></li></ul></section>`;
   }
   return {
-    draw() { if (!home.state().together) return nothing; const rows = everyRow(); return html`${day(rows)}${their(rows)}${recent()}${programs()}`; },
+    draw() { if (!home.state().together) return nothing; const rows = everyRow(); return html`${day(ofToday())}${their(rows)}${recent()}${programs()}`; },
     /** After the rows are in sight, and only for the clients that are: the latest work of whoever has none here. */
     follow() {
       const all = clients();

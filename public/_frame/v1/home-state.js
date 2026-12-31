@@ -65,7 +65,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   const find = (key) => rows().find((row) => row.key === key) ?? null;
   /** A row with what the list knows of it: the day it was compared with, and how near it is. Also one that is not in the list now. */
   const dressed = (key) => {
-    const row = key && find(key), of = (all) => [...all.mine.flatMap((group) => group.rows), ...all.coming].find((one) => one.key === key);
+    const row = key && find(key), of = (all) => [...all.mine.flatMap((group) => group.rows), ...all.coming, ...all.past].find((one) => one.key === key);
     return row ? of(lists) ?? of(listsOf([row], { now: now(), timeZone })) ?? row : null;
   };
   // The read a row came from: a row of Anuncios is `offers:…` or `ads:…`, and both come from `signals`.
