@@ -55,8 +55,8 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       await page.goto(f.address + "/next/"); await homeReady(page);
       assert.deepEqual([await over.count(), await said()], [0, before]);
       assert.equal(writes.filter((path) => path.endsWith("/opened")).length, 1);
-      // The address that their agent gave them still leads to it.
-      await page.goto(new URL(answers[0].url, f.address).href); await homeReady(page);
+      // The address that their agent gave them still leads to it. On a phone it takes the place of the list.
+      await page.goto(new URL(answers[0].url, f.address).href);
       await lead.getByText("Hasta el 4 de enero a las 14:00.").waitFor();
       assert.deepEqual([plain(await lead.locator(".ok-lead-title").innerText()), await over.count(), writes.filter((path) => path.endsWith("/opened")).length], [question, 0, 1]);
       if (shots) await page.screenshot({ path: `${shots}/replied-address-${wide ? "computer" : "phone"}.png` });
