@@ -27,9 +27,6 @@ export default {
     on: { light: "En oscuro lleva un fondo blanco, porque si no sus colores no se verían.", dark: "Lleva un fondo oscuro, porque si no sus colores no se verían." } },
   words: { label: "¿Cómo llamáis a los clientes?", common: ["cliente", "paciente", "alumno", "socio", "obra", "expediente"], other: "Otra palabra", one: "Uno", many: "Varios", gender: "Se dice", m: (many) => `los ${many}`, f: (many) => `las ${many}`,
     examples: ["Nuevo cliente", "Todos los clientes", "¿De qué cliente es?", "Ningún cliente se llama así."], missing: "Escribe la palabra, para uno y para varios.", invalid: "En minúsculas y solo con letras: paciente, obra nueva." },
-  menus: { label: "Menú de cada puesto", role: "Puesto", phone: "Los primeros, y abajo en el móvil", after: "Después", last: "Los últimos", up: (name) => `Subir ${name}`, down: (name) => `Bajar ${name}`, take: (name) => `Quitar ${name}`, put: "Poner", putOf: (name) => `Poner ${name} en el menú`,
-    first: "Siempre la primera", reset: "Volver al orden de OikSys", empty: "Este puesto todavía no puede abrir ninguna página.", note: "El orden no da ni quita permisos. Quien ha ordenado su menú en Mi perfil sigue con el suyo." },
-
   look: {
     title: name => `Así se ve ${name}`, entry: "Al entrar", heading: "Entra a tu espacio de trabajo", login: "Entrar",
     invitation: "Cuando entra alguien nuevo", place: name => `Ya tienes sitio en ${name}`,

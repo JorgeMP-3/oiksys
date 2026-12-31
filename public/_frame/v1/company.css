@@ -40,14 +40,6 @@
 [data-ok-mode="dark"] .ok-work .is-company .ok-btn:not(.is-icon) { color: var(--ok-fg); border-color: var(--ok-line-strong); }
 .ok-work .is-company .co-pending .ok-btn.is-primary:not(.is-icon) { background: var(--ok-action); color: var(--ok-on-action); border-color: var(--ok-action); }
 
-/* The menu of a role: a row each, in the places it has on each device. */
-.ok-work .co-menus { gap: 1rem; }
-.co-places > h3, .co-look h3 { color: var(--ok-fg-3); font: 500 var(--ok-t-caption) / 1.3 var(--ok-font); }
-.co-places li { display: flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; border-bottom: 1px solid var(--ok-line); }
-.co-places li > .ok-ic { flex: none; width: 1.125rem; height: 1.125rem; margin-right: 0.5rem; color: var(--ok-fg-3); }
-.co-places li > b { min-width: 0; margin-right: auto; overflow-wrap: anywhere; font-weight: 500; }
-.co-places small { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
-
 /* What somebody invited to the company sees. */
 .is-company .co-look { scroll-margin-block-start: calc(var(--ok-head) + var(--ok-views-h)); }
 .ok-work .co-look > h2 { font-size: clamp(2.125rem, 5.9cqi, 7.25rem); }

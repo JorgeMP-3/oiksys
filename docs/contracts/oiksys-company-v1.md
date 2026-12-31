@@ -1,7 +1,6 @@
 # What a company makes its own: `oiksys-company.v1`
 
-Whoever administers changes the name of their company, its logo, its word for a client and the order of the menu of each
-role, in Administración › Empresa. The next page anybody loads has it. Nobody goes to the server and nobody is closed out.
+In Administración › Empresa, an administrator edits the name, logo and client noun. The page returns `menus` unchanged on `PUT`. The per-role order of Aplicaciones is still editable with `oiksys company` on the server.
 
 - **None of it is a permission.** An entry of a menu that somebody may not open is left out, as always, and whoever put
   their own menu in order in Mi perfil keeps it.

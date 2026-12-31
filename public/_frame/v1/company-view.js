@@ -1,10 +1,9 @@
 // OikSys frame v1 · «Empresa». Only the preview follows the draft. The real frame changes after the server saves it.
 import { html, nothing } from "./lib/lit-html.js";
-import { repeat } from "./lib/directives/repeat.js";
 import C from "./es-company.js";
 import T from "./es-work.js";
 import { clientText } from "./client-words.js";
-import { IN_TABS, NAME_MAX, nounOf, nounProblem, placesOf, tidy, WORD_MAX } from "./company-model.js";
+import { NAME_MAX, nounOf, nounProblem, tidy, WORD_MAX } from "./company-model.js";
 import { readLogo } from "./company-logo.js";
 import { longMoment } from "./work-dates.js";
 import { problemText } from "./work-actions.js";
@@ -35,7 +34,6 @@ export function companyOf({ company, redraw }) {
     const trial = { ...current, singular: tidy(current.singular), plural: tidy(current.plural) };
     return nounProblem(trial) ? state().server.company.noun ?? PLAIN : trial;
   };
-  const labelOf = entry => entry.id === "clients" ? upper(noun().plural) : entry.label;
   const wrong = part => state().shown?.part === part ? state().shown.problem : null;
   const field = ({ id, label, value, problem, max, input, capital = "off" }) => html`<label><span>${label}</span>
     <input id=${id} type="text" .value=${value} maxlength=${max} autocomplete="off" autocapitalize=${capital} spellcheck="false" enterkeyhint="done"
@@ -106,24 +104,6 @@ export function companyOf({ company, redraw }) {
     </fieldset>`;
   }
 
-  // ── The menu of a role ──
-  const roleNow = () => { const { server, role } = company.state(); return server.roles.find((one) => one.id === role) ?? server.roles[0]; };
-  const roles = (label) => html`<label><span>${label}</span><span class="ok-select"><select @change=${(event) => company.seeRole(event.target.value)}>${company.state().server.roles.map((one) => html`<option value=${one.id} .selected=${one.id === roleNow().id}>${one.label}</option>`)}</select></span></label>`;
-  function menus() {
-    const M = C.menus, role = roleNow(), { chosen, rest, away } = placesOf(draft().menus[role.id], role.entries), home = chosen[0]?.id === "home" ? 1 : 0;
-    const save = (ids, focus) => { company.changeMenu(role.id, [...ids, ...away]); requestAnimationFrame(() => document.querySelector(`[data-entry="${CSS.escape(focus)}"] button:not(:disabled)`)?.focus()); };
-    const ids = chosen.map((entry) => entry.id), move = (at, by) => { const next = [...ids]; [next[at], next[at + by]] = [next[at + by], next[at]]; save(next, ids[at]); };
-    const row = (entry, at) => { const name = labelOf(entry); return html`<li data-entry=${entry.id}>${icon(entry.icon)}<b>${name}</b>
-      ${at < 0 ? button({ label: M.put, about: name, click: () => save([...ids, entry.id], entry.id) }) : at < home ? html`<small>${M.first}</small>`
-      : html`${button({ label: M.up(name), icon: "up", only: true, variant: "quiet", disabled: at === home, click: () => move(at, -1) })}${button({ label: M.down(name), icon: "down", only: true, variant: "quiet", disabled: at === ids.length - 1, click: () => move(at, 1) })}${button({ label: M.take(name), icon: "close", only: true, variant: "quiet", click: () => save(ids.filter((id) => id !== entry.id), entry.id) })}`}</li>`; };
-    const group = (title, entries, from) => (entries.length ? html`<section class="co-places"><h3>${title}</h3><ul>${repeat(entries, (entry) => entry.id, (entry, i) => row(entry, from < 0 ? -1 : from + i))}</ul></section>` : nothing);
-    return html`<fieldset class="co-menus"><legend>${M.label}</legend>
-      ${roles(M.role)}
-      ${role.entries.length ? html`${group(M.phone, chosen.slice(0, IN_TABS), 0)}${group(M.after, chosen.slice(IN_TABS), IN_TABS)}${group(M.last, rest, -1)}` : html`<p class="ok-quiet">${M.empty}</p>`}
-      ${draft().menus[role.id] ? html`<div>${button({ label: M.reset, click: () => company.changeMenu(role.id, null) })}</div>` : nothing}
-      <p class="ok-fill-note">${M.note}</p></fieldset>`;
-  }
-
   // The mark of the real bar, copied into a non-interactive preview. Only this copy gets the name being tried.
   function brand(name) {
     const copy = mark?.cloneNode(true), text = copy?.querySelector(".ok-brand-company");
@@ -167,9 +147,11 @@ export function companyOf({ company, redraw }) {
   }
 
   const busy = () => state().saving || checking || state().problem?.kind === "unknown";
-  const parts = () => company.parts();
+  const parts = () => company.parts().filter(part => part !== "menus");
   function save(event) {
     if (event.detail > 1 || busy() || ui.reading) return;
+    // A draft from an older tab may include a menu edit that this page no longer shows.
+    if (draft().menus !== state().server.company.menus) company.change({ menus: state().server.company.menus });
     company.save();
   }
   function discard() {
@@ -224,7 +206,7 @@ export function companyOf({ company, redraw }) {
             <fieldset class="co-fields" ?disabled=${busy()}>
               <div>${field({ id: "co-name", label: C.name.label, value: draft().name, max: NAME_MAX, problem, capital: "words", input: name => company.change({ name }) })}
                 ${problem ? problemLine(C.name[problem], nothing, "co-name-problem") : nothing}</div>
-              ${logo()}${words()}${menus()}
+              ${logo()}${words()}
             </fieldset>
           </form>
           ${foot()}
