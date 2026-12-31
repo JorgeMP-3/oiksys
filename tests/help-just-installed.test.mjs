@@ -75,7 +75,7 @@ for (const { name, launch, context } of browsers()) {
       assert.deepEqual([new URL(page.url()).pathname, new URL(page.url()).searchParams.get("ver")], [HELP, "problemas"]);
       await page.goto(new URL("/next/todo/", page.url()).href);
       assert.match(await page.locator("main").getByRole("link", { name: /^Ayuda/ }).innerText(), /^Ayuda\s+Guías\.?$/, "Menú completo does not say that there are news");
-      const menu = await page.locator(".ok-side a, .ok-tabbar a").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
+      const menu = await page.locator(".ok-topbar a, .ok-bar a").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
       assert.deepEqual([menu.includes(HELP), menu.filter((href) => /noticias|incidencias/.test(href))], [true, []]);
     });
   });

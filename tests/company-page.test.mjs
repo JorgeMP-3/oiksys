@@ -30,7 +30,8 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await look.getByText("Activa tu cuenta de Pérez & Hijos").waitFor().catch(() => {});
     assert.match(await look.innerText(), /instalación de Pérez & Hijos/);
     assert.match(await look.innerText(), /Nuevo paciente/);
-    assert.equal(await look.locator(".co-rail li span").nth(1).innerText(), moved);
+    assert.equal(await look.locator(".co-phone li span").nth(1).innerText(), moved);
+    assert.match(await look.locator(".co-top").innerText(), /Inicio\s+Pacientes\s+Aplicaciones/);
     assert.deepEqual(writes, [], "looking sends nothing");
     if (!wide) await page.goBack();
     await save(page);

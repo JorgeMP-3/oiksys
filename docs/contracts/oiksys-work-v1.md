@@ -19,7 +19,7 @@ Four rules hold everywhere:
 
 ## 1. The page the server writes
 
-The build leaves one document for each page, the same for everybody, with marks (`<!--ok:menu-->`). On each request the
+The build leaves one document for each page, the same for everybody, with marks (`<!--ok:pages-->`). On each request the
 server calls `writeFrame` (`src/frame-person.mjs`), which fills them:
 
 ```js
@@ -29,7 +29,7 @@ writeFrame(html, { person, menu, foot, search, data })
 | Field | What it is |
 |---|---|
 | `person` | `{ name, role }`: the visible name, and the name of the role or `""` |
-| `menu` | The entries of this person **in their order**, already filtered. The page shows the first six, and the first four on the phone. The rest is in Menú completo |
+| `menu` | The entries of this person **in their order**, already filtered. A phone has the first four at its foot, and on a computer it is the order of «Aplicaciones» ([the bar](oiksys-frame-v1.md#the-bar-at-the-top)). Everything is in Menú completo |
 | `foot` | `all` (Menú completo), `help` (Ayuda) and, only for who administers (`can_manage_roles`), `administration` |
 | `search` | Whether the installation has the search box |
 | `data` | What the scripts read, below |
@@ -89,7 +89,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
 | `partial` | Only when something of this page did not arrive in time: `tools`, `order`, `links`, `photo`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools and team links, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
-| `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
+| `catalogue` | **The whole list, not only their menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
 
@@ -312,7 +312,7 @@ keeps its sources. Each failed read reports an error. Project membership remains
 
 ### The frame around it
 
-A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `role`, `initials`, `catalogue`, `data`) and
+A document of the build has marks (`<!--ok:pages-->`, `foot`, `tabs`, `name`, `role`, `initials`, `catalogue`, `data`) and
 `<body class="ok ok-work">`. On each request `src/server.mjs` gets what this person may open (`src/person-menu.mjs`) and
 `writeFrame` (`src/frame-person.mjs`) fills the marks.
 
@@ -597,6 +597,7 @@ same field. With `synthetic`, the list and the block say «Datos de ejemplo». W
 
 **The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
 the order of Inicio, and how many more there are: what is theirs to do and, last, what has arrived. A client with nothing says nothing.
+Of an appointment it says «Cita», and not «Te toca», and whose it is when somebody else noted it.
 A source that fails, whole or in part, is said once above the list, with «Reintentar»; one that has more than what is here, with a link to Inicio.
 While one has not answered, a line at the foot says that something may be missing beside a name; it moves none of them.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
