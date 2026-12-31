@@ -575,7 +575,7 @@ The page says the same as when a row is finished, and tells apart three ways of 
 |---|---|
 | `409` `newer_version` | «Ha llegado una versión nueva y no se ha enviado nada. Mírala antes de decidir.», and the row with the new one |
 | `409` `already_answered` | «Ya estaba decidido antes de tu respuesta». It does not say who: it may have been this person, in another window |
-| `409` `withdrawn` | «Lo ha retirado quien lo subió», and the row leaves the list |
+| `409` `withdrawn` | «Quien subió la pieza la ha retirado», and the row leaves the list |
 | Any other `409` | «Alguien lo ha cambiado antes», or «Ya no está en tu lista» |
 
 [Campañas](../../deploy/campaigns) offers it. The buttons are in [the piece in large](oiksys-frame-v1.md#a-piece-in-large), beside its picture. An answer waits six seconds there too, and can be taken back with its words.
