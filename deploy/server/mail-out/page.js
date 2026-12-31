@@ -90,8 +90,8 @@ function asking(at, name, first = null) {
   };
   const paint = (one) => box.replaceChildren(...one === null ? [el("h2", { class: "ok-h2" }, t.there.asks(name)), el("p", {}, t.there.waits), el("div", { class: "mail-do" }, button(t.there.see, () => answer("GET"), "is-primary"))]
     : !one.choices.length ? [el("h2", { class: "ok-h2" }, t.there.asks(name)), el("p", {}, t.there.each(name)), el("div", { class: "mail-do" }, later())]
-      // Its words are of the provider, as they came.
-      : [el("h2", { class: "ok-h2" }, one.title || t.there.asks(name)), ...one.text.split("\n").filter(Boolean).map((line) => el("p", {}, line)), el("div", { class: "mail-do" }, one.choices.map((each, n) => button(each.label, () => answer("PUT", { question: one.id, choice: each.id }), n ? "" : "is-primary")), later())]);
+      // Its words are of the provider, as they came. A line that it wrote whole in bold is shown so, without the marks.
+      : [el("h2", { class: "ok-h2" }, one.title || t.there.asks(name)), ...one.text.split("\n").filter(Boolean).map((line) => { const bold = /^\*\*([^*]+)\*\*\s*$/.exec(line)?.[1]; return el("p", {}, bold ? el("b", {}, bold) : line); }), el("div", { class: "mail-do" }, one.choices.map((each, n) => button(each.label, () => answer("PUT", { question: one.id, choice: each.id }), n ? "" : "is-primary")), later())]);
   paint(first);
   return box;
 }
@@ -126,7 +126,7 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
     tried.set(id, { provider: body.provider, address: body.address });
     if (await press(url, "PUT", body, t.done, to.name)) tried.delete(id);
   } }, providers.length > 1 ? el("fieldset", { class: "mail-choice" }, el("legend", {}, t.which), providers.map((one) => el("label", {}, el("input", { type: "radio", name: id + "-provider", value: one.id, required: true, checked: one === now, onchange: () => choose(one) }), el("span", {}, one.name))))
-    : el("p", { class: "mail-one" }, t.only, el("b", {}, providers[0].name)), absent && el("p", { class: "ok-meta" }, absent), rest);
+    : el("p", { class: "mail-one" }, t.only, el("b", {}, providers[0].name)), absent && el("p", { class: "mail-absent" }, absent), rest);
 }
 
 function sending(state, { name: whom, page }, address) {

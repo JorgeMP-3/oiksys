@@ -176,6 +176,16 @@ What is not done 24 hours after `yes_at` stops.
 
 Only for [a personal change](#a-personal-change) the approval also requires `text`, the complete reviewed message, and for a [new letter](oiksys-mail-v1.md#writing-first) `subject` too. If it has one of the words of `message.everybody` it needs `everybody: true` too, or it is 409 `calls_everybody`. The server stores them in the displayed part and its seal in the approval transaction, with whether they are still the ones that the agent prepared, for [its agent](oiksys-agent-home-v1.md#which-one-it-is). A reply or a letter prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
 
+### When the program asks its person
+
+Some programs want an answer of their person before an agent does something there, as [Google before a letter leaves](oiksys-mail-v1.md#google). Only for [a personal change](#a-personal-change), and only when nothing has been done, the program can answer the approved call with
+`{"done": false, "items": ["none"], "question": {"id", "from", "title", "text", "choices": [{"id", "label", "denies"}]}}`. Then:
+
+- **The list waits again,** with `question` in its part, and `asked` in the log. Its words are the ones that already had the yes, and cannot be corrected. `approve` is 409 `changed`.
+- **Its person answers with** `{"id", "decision": "answer", "seen", "choice"}`, one of the choices that are there. It is another yes: with its own `seen`, once, and with six seconds to take it back. Until it ends the part has `answer`, with what they chose.
+- The program gets `answer: {question, choice}` inside the `seal`, and decides whether it is still good. `question_over`: it is not. `denied`: they said no.
+- Without an answer it expires, as any other. Its agent only knows that it waits.
+
 ### Words that its person can correct
 
 A change of a client has it too when its card is of **one** thing, `maxItems: 1`, with a `title` and a `text` among its input: today, [giving somebody a task](#giving-somebody-a-task).
@@ -374,3 +384,4 @@ Whoever receives it is in the same request that creates it, and Plane tells nobo
 The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. After that, only who, with which connection, which change, in which
 clients, how many things, who received it and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T). There is also each one that a program refused to prepare, with its reason.
 Its person and whoever administers [read it](oiksys-agent-reads-v1.md#the-changes-that-it-proposed), of the clients that they see. A personal change, only its person.
+What was prepared from a mailbox goes before that, [when it is disconnected](oiksys-mail-v1.md#disconnecting) (T, `tests/mail-gone.test.mjs`).

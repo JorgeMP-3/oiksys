@@ -17,6 +17,8 @@ const monthOf = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UT
 const DAY = 86_400_000;
 // Intro from another place of the page, that was meant for what was there before, is not a yes to what has just come. Nor is the second press of a double click.
 const NEW = 900;
+/** The words of a line that whoever asks wrote whole in bold, without its marks. */
+const wholeBold = (line) => /^\*\*([^*]+)\*\*\s*$/.exec(line)?.[1];
 
 /** A text with the words that are not the same for the other clients marked: nobody has to compare eight lines by eye. */
 const compared = (text, others) => (others.length ? apartIn(text, others).map((one) => (one.apart ? html`<mark class="ok-apart">${one.text}</mark>` : one.text)) : text);
@@ -136,7 +138,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
       ${waits ? html`<p class="ok-meta">${row.proposal.program} · ${momentOf(row.at, Date.now(), timeZone)}</p>` : nothing}
       <div role="status">${gone ? html`<p class="ok-alert is-warn"><span>${kind.why[gone]}</span></p>` : waits ? question ? html`<p class="ok-panel-text">${T.question.before(question.from)}</p>` : nothing : answer && (held || answer.denies && state === "approved") ? html`<p class="ok-panel-text">${T.question.said(answer.from, answer.label)}${answer.denies ? "" : ` ${T.soon}`}</p>` : state === "ended" && !list.good ? html`<p class="ok-alert is-warn"><span>${replyResult(part, kind)}</span></p>` : html`<p class="ok-panel-text">${held ? `${T.held}. ${T.soon}` : state === "approved" ? `${kind.doing()} ${T.alone}` : replyResult(part, kind)}</p>`}</div>
-      ${question ? html`<section class="ok-mail-asks" aria-labelledby="ok-mail-asks"><h3 id="ok-mail-asks"><bdi>${question.title || T.question.title(question.from)}</bdi></h3>${question.text.split("\n").filter(Boolean).map((one) => html`<p><bdi>${one}</bdi></p>`)}</section>` : nothing}
+      ${question ? html`<section class="ok-mail-asks" aria-labelledby="ok-mail-asks"><h3 id="ok-mail-asks"><bdi>${question.title || T.question.title(question.from)}</bdi></h3>${question.text.split("\n").filter(Boolean).map((one) => html`<p>${wholeBold(one) ? html`<b><bdi>${wholeBold(one)}</bdi></b>` : html`<bdi>${one}</bdi>`}</p>`)}</section>` : nothing}
       ${(message ? outsideMessage : first_ ? firstLetter : mailReply)(list, kind, changes, doing || off)}
       ${state === "approved" && !held ? wrong : html`<footer class="ok-change-foot">
         ${waits && !gone ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : blocked ? kind.offline(part.reply ?? first_) : question ? T.question.how : kind.will(all, where)}</p>` : nothing}
