@@ -64,7 +64,7 @@ export function moreOf({ admin, looks, redraw, name, roleName, scope, verb, lead
   const value = (setting) => (Array.isArray(setting.value) ? A.first(setting.value.map(roleName), 3) || A.noneRoles : setting.value ? A.yes : A.no);
   // How it is now, in a sentence. Each setting of Jev needs the one before, so counting them is enough.
   const changedIn = (settings) => settings.filter(({ actions }) => state().programs[actions]?.actions?.some((one) => one.state === "changed")).map(({ label }) => label);
-  const summary = (topic) => topic.id === "programs" ? [A.programsOff(topic.settings.filter(one => !one.value).map(one => one.label)), ...(changedIn(topic.settings).length ? [P.changed(changedIn(topic.settings))] : [])].join(". ") : (topic.settings.length && A.settingNow[topic.id] ? A.settingNow[topic.id][topic.id === "jev" ? topic.settings.filter((one) => one.value).length : Number(topic.settings[0].value)] : topic.settings.length ? value(topic.settings[0]) : s[topic.id][2] ?? s[topic.id][1].replace(/^([^.]*)\.$/, "$1"));
+  const summary = (topic) => topic.off ? A.teamTools.now[topic.off.state] : topic.id === "programs" ? [A.programsOff(topic.settings.filter(one => !one.value).map(one => one.label)), ...(changedIn(topic.settings).length ? [P.changed(changedIn(topic.settings))] : [])].join(". ") : (topic.settings.length && A.settingNow[topic.id] ? A.settingNow[topic.id][topic.id === "jev" ? topic.settings.filter((one) => one.value).length : Number(topic.settings[0].value)] : topic.settings.length ? value(topic.settings[0]) : s[topic.id][2] ?? s[topic.id][1].replace(/^([^.]*)\.$/, "$1"));
   const topics = (row) => html`<ul class="ok-rows">${repeat(state().topics, (one) => one.id, (one) => row(one, html`<b>${s[one.id][0]}</b><span class="ok-client-next">${summary(one)}</span>`))}</ul>`;
 
   function settingForm(topic) {
@@ -118,10 +118,15 @@ export function moreOf({ admin, looks, redraw, name, roleName, scope, verb, lead
       ${past.length ? html`<details class="ok-more-of"><summary>${k.past} <span>${past.length}</span></summary><ul class="ok-panel-list">${past.map((one) => html`<li>${one.program}, ${whose(one)} <span class="ok-quiet">${k.ended(one.ended && moment(one.ended), k.why[one.by])}</span></li>`)}</ul></details>` : nothing}`;
   }
   const github = githubPanel({ admin, moment }), programs = programsPanel({ admin, moment });
+  /** The tools of the team are off. It was ordered on the server, so here it is only said. */
+  function teamTools({ off }) {
+    const t = A.teamTools, lines = [t.pages[off.state], ...(off.left ? off.left.map((one) => t.left(one.application)) : [t.unread]), t.on];
+    return lines.map((line) => html`<p class="ok-panel-text">${line}</p>`);
+  }
   function guests() {
     const { people, has } = state(), all = people.filter((one) => one.guest);
     return html`<section class="ok-block-of"><header><h3>${A.guests.who}</h3></header>${all.length ? html`<ul class="ok-todos">${all.map((one) => html`<li><span><b>${name(one)}</b></span></li>`)}</ul>` : has.guests === "ready" ? quiet(A.guests.none) : problemLine(A.guests.down, html`<button type="button" @click=${admin.start}>${T.retry}</button>`)}</section>`;
   }
-  const topic = (one, { panel }) => panel({ kind: A.kinds.setting, sign: "administration", title: s[one.id][0], body: html`<p class="ok-panel-text">${s[one.id][1]}${one.id === "guests" && !admin.local ? ` ${s.guestsPlane}` : ""}</p>${one.settings.length ? settingForm(one) : nothing}${{ jev, tokens, adoption, guests, github, connected, programs }[one.id]?.(one) ?? nothing}` });
+  const topic = (one, { panel }) => panel({ kind: A.kinds.setting, sign: "administration", title: s[one.id][0], body: html`<p class="ok-panel-text">${s[one.id][1]}${one.id === "guests" && !admin.local ? ` ${s.guestsPlane}` : ""}</p>${one.settings.length ? settingForm(one) : nothing}${{ jev, tokens, adoption, guests, github, connected, teamTools, programs }[one.id]?.(one) ?? nothing}` });
   return { record, topics, topic };
 }

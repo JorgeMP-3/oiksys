@@ -423,7 +423,7 @@ def compose(*args, initializing=False, connector=False, **options):
         files.extend(["-f", agents.MANIFEST])
         if ports and agent:
             files.extend(["-f", manifests[1]])
-    tools.compose(STATE, config, files, lab)
+    tools.compose(STATE, RELEASE, config, files, lab)
     overlay = STATE / applications.OVERLAY
     if overlay.is_file():
         files.extend(["-f", str(overlay)])
@@ -548,9 +548,9 @@ def start():
         first_start(marker)
     config = json.loads(SETTINGS.read_text())
     build()
+    tools.prepare(STATE)
+    tools.check(STATE, RELEASE)
     if tools.enabled(STATE):
-        tools.prepare(STATE)
-        tools.check(STATE, RELEASE)
         build_tools(RELEASE)
         if (STATE / "maintenance").is_file() and (STATE / "maintenance").read_text() == "tools":
             # A replaced secret is a new inode. Do not reuse the previous container's mount.
@@ -558,6 +558,8 @@ def start():
     routes = applications.configure(STATE, revision(), door())
     if config.get(agents.SETTING) and not door():
         print(agents.TEXT["waits"], file=sys.stderr)
+    if tools.place(STATE) == tools.KEPT and not tools.keeps(RELEASE):
+        print(tools.TEXT["pagesWait"], file=sys.stderr)
     say("accounts")
     compose("up", "-d", "--wait", "--wait-timeout", "720", "invitations",
             *(["mailbox"] if config["LAB"] == "1" else []))
@@ -590,22 +592,56 @@ def start():
 
 
 def enable_tools(name):
-    """With a token for that organisation or, without a name, for an owner to connect GitHub from Administración."""
-    if name is None and tools.enabled(STATE):
+    """With a token for that organisation or, without a name, for an owner to connect GitHub from Administración. After
+    `tools-off` it brings back what there was, with the token or the application that it had."""
+    before = tools.place(STATE)
+    if name is None and before == tools.ON:
         print(tools.TEXT["already"])
         return
     applications.check_private_routes(SITE)
-    key = tools.read_key(STATE, RELEASE, name, json.loads(SETTINGS.read_text())["LAB"] == "1")
+    again = name is None and before is not None
+    if again:
+        tools.check(STATE, RELEASE, whole=True)
+        print(tools.TEXT["warningApp"], flush=True)
+    else:
+        key = tools.read_key(STATE, RELEASE, name, json.loads(SETTINGS.read_text())["LAB"] == "1")
     detach()
     build_tools(RELEASE)
+    decide_tools(tools.ON, None if again else lambda: tools.save(STATE, name, key))
+    print(tools.TEXT["again"] if before not in (None, tools.ON) else tools.TEXT["ready"].format(name=name) if name else tools.TEXT["readyApp"])
+
+
+def disable_tools(keep):
+    """Nothing new comes in nor is published. The pages of before go on, or nobody opens them. Nothing is deleted."""
+    now, target = tools.place(STATE), tools.KEPT if keep else tools.CLOSED
+    if now is None:
+        sys.exit(tools.TEXT["never"])
+    if keep and not tools.keeps(RELEASE):
+        raise OperatorError(tools.TEXT["keepOlder"])
+    if now != target:
+        applications.check_private_routes(SITE)
+        detach()
+        decide_tools(target)
+    tools.status(STATE)
+
+
+def decide_tools(target, before=None):
+    """The mark says what was ordered, so that `start` finishes it if this is cut anywhere."""
     marker = STATE / "maintenance"
-    applications.store(marker, b"tools")
+    applications.store(marker, target.encode())
     flush_directory(STATE)
-    tools.save(STATE, name, key)
+    if before:
+        before()
+    place_tools(target)
     start()
     marker.unlink()
     flush_directory(STATE)
-    print(tools.TEXT["ready"].format(name=name) if name else tools.TEXT["readyApp"])
+
+
+def place_tools(target):
+    if tools.place(STATE) not in (None, target):
+        compose("rm", "-sf", *tools.services(STATE, json.loads(SETTINGS.read_text())["LAB"] == "1"))
+        tools.move(STATE, target)
 
 
 def change_door(name):
@@ -955,11 +991,17 @@ def repair():
                 went_back(unconfirmed)
             else:
                 old.rename(RELEASE)
-    if marker.read_text() in ("backup", "tools"):
+    order = marker.read_text()
+    if order in tools.PLACES:
+        place_tools(order)
+        start()
+    elif order == "backup":
         start()
     else:
         rebuild()
     marker.unlink(missing_ok=True)
+    if order in tools.PLACES:
+        tools.status(STATE)
     clean_images()
 
 
@@ -1045,6 +1087,9 @@ def main():
         commands.add_parser(action).add_argument("archive", type=Path)
     commands.add_parser("tools", help="enable handed-in tools, or replace the read-only key of an organisation").add_argument(
         "organization", type=str.lower, nargs="?", help="only to read it with a token. Without it, an owner connects GitHub from Administración")
+    pages = commands.add_parser("tools-off", help="take in no more tools until «tools» is run again. Nothing is deleted").add_mutually_exclusive_group(required=True)
+    pages.add_argument("--keep-pages", action="store_true", help="the pages that are published go on, with their permissions")
+    pages.add_argument("--close-pages", action="store_true", help="nobody opens them")
     commands.add_parser("recover").add_argument("email")
     commands.add_parser("open-agents", help="let people connect their agents at a name of its own").add_argument("name")
     commands.add_parser("close-agents", help="close that door and end every connection")
@@ -1143,6 +1188,8 @@ def main():
         install(args)
     elif args.action == "tools":
         enable_tools(args.organization)
+    elif args.action == "tools-off":
+        disable_tools(args.keep_pages)
     elif args.action == "smtp":
         change_relay(args)
     elif args.action == "company":
@@ -1162,6 +1209,8 @@ def main():
         nightly.status(STATE)
         watch.status(STATE)
         weekly.status(STATE, RELEASE)
+        # A copy from before they were turned off brings them back on.
+        tools.status(STATE)
     elif args.action in ("update", "rollback"):
         try:
             switch(args.action == "rollback")
