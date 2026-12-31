@@ -327,7 +327,9 @@ export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()
     const next = ({ rows }) => rows[0]?.due ? rows[0].due + (rows[0].row.shows?.hour || "") : "9";
     groups.active.sort((a, b) => next(a).localeCompare(next(b)));
   }
-  return { ...groups, results };
+  // Only the full directory, without the office, can give its waiting cards more room on a wide screen.
+  const count = groups.waiting.length, waitingColumns = text || results.length > 6 || !count ? null : [1, 2, 4].includes(count) ? 2 : 3;
+  return { ...groups, results, waitingColumns };
 }
 
 const comparable = (name) => seen(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean);

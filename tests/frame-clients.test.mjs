@@ -226,6 +226,16 @@ test("the address of Clientes: the period of a client and the filter of the list
   assert.deepEqual([listFilterOf(""), listFilterOf("?buscar=a&buscar=b"), listFilterOf("?buscar=" + "a".repeat(200)).length], ["", "", 80]);
 });
 
+test("Only a small directory gives more room to waiting clients, irrespective of how few match a search", () => {
+  const clients = Array.from({ length: 6 }, (_, id) => ({ id, name: "Taller " + id }));
+  clients.push({ id: 6, name: "La oficina" });
+  const columns = (count, query = "") => directoryOf(clients, query, id => id < count ? [{ pending: true, row: {} }] : [], new Map()).waitingColumns;
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(count => columns(count)), [null, 2, 2, 3, 2, 3, 3]);
+  assert.equal(columns(5, "Taller 1"), null);
+  clients.push({ id: 7, name: "La oficina del barrio" });
+  assert.equal(columns(2), null);
+});
+
 test("The directory groups today's work, ongoing work and the rest, keeping only the exact name of the office apart", () => {
   const list = ["Alba", "Bulevar", "Colina", "Duna", "La oficina", "La oficina del barrio"].map(name => ({ name, id: name }));
   const rows = new Map([
