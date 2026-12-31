@@ -529,8 +529,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     }
     const waits = async () => (await other.api("/api/bff/v1/requests")).body.to_answer.filter(({ question }) => ASKED.includes(question));
     for (const { id, question } of await waits()) assert.equal((await other.api(`/api/bff/v1/requests/${id}/draft`, "PUT", { draft_id: null, title: question.slice(1, -1), text: "El lunes." })).status, 200);
-    // Only questions wait for her, so that when one goes the other one leads.
-    await desk.route((url) => !/^\/(api\/bff|auth)\//.test(url.pathname), (route) => (route.request().resourceType() === "fetch" ? route.abort() : route.continue()));
+    // Only these questions wait for her, so that when one goes the other one leads, and after that one nothing does: a text that another walk has left without confirming would.
+    await desk.route((url) => !/^\/(api\/bff\/v1\/requests|auth)\//.test(url.pathname), (route) => (route.request().resourceType() === "fetch" ? route.abort() : route.continue()));
     await desk.route((url) => url.pathname === "/api/bff/v1/requests", async (route) => { const response = await route.fetch(), body = await response.json(); await route.fulfill({ response, json: { ...body, to_answer: body.to_answer.filter(({ question }) => ASKED.includes(question)) } }); });
     await desk.goto(demo.address + HOME);
     await desk.locator(".ok-list-area[aria-busy=false]").waitFor();
